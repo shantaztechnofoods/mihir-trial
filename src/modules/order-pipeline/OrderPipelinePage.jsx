@@ -7,6 +7,8 @@ import { sendPOWhatsApp, waErrorToast } from "../../utils/whatsapp.js";
 import { poTaxLines } from "../../utils/gst.js";
 import { getActiveCompany, normalizePOSettings } from "../../utils/poTemplate.js";
 import { POModal } from "./POModal.jsx";
+import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
+import { receivedLabel } from "../../utils/poReceive.js";
 import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
 import { fmtDate, parseDate } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
@@ -29,6 +31,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   const [showCreatePO, setShowCreatePO] = useState(false);
   const [createPrefill,setCreatePrefill]= useState(null);
   const [receiveToast, setReceiveToast] = useState(null);
+  const [receiveSheet, setReceiveSheet] = useState(null); // po object: "Receive goods" sheet
   const [qtyModal,     setQtyModal]     = useState(null); // { item } — Low Stock order qty picker
   const [reverseModal, setReverseModal] = useState(null); // poId — Super Admin reverse-receive
   const [reverseReason,setReverseReason]= useState("");
@@ -139,8 +142,14 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     onFollowUpDone(fuModal.id, fuFreq, fuFreq === "custom" ? isoToDisplayDate(fuCustom) : fmtDate(d));
     setFuModal(null); setFuFreq(1); setFuCustom("");
   };
+  // Every Mark Received button opens the "Receive goods" sheet first (receive only what actually arrived).
   const handleReceive = (poId) => {
-    onReceivePO(poId);
+    const po = pos.find((p) => p.id === poId);
+    if (po) setReceiveSheet(po);
+  };
+  const confirmReceive = (poId, receivedLines) => {
+    setReceiveSheet(null);
+    onReceivePO(poId, receivedLines);
     setReceiveToast(poId); setTimeout(() => setReceiveToast(null), 3000);
   };
   const openCreatePO = (item, overrideQty) => {
@@ -230,6 +239,10 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
   return (
     <div className="flex-1 overflow-hidden flex flex-col">
+      {receiveSheet && canDo("pipeline","receive") && (
+        <ReceiveGoodsSheet po={receiveSheet} onClose={() => setReceiveSheet(null)}
+                           onConfirm={(lines) => confirmReceive(receiveSheet.id, lines)} />
+      )}
       {receiveToast && (
         <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(34,197,94,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
@@ -759,7 +772,10 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                               <div className="text-[9px] font-mono text-slate-500">{li.code}</div>
                             </td>
                             <td className="px-2 py-2 text-[10px] text-slate-400 text-center">{li.unit||"—"}</td>
-                            <td className="px-3 py-2 text-[11px] font-mono text-slate-500 text-right">{li.qty}</td>
+                            <td className="px-3 py-2 text-[11px] font-mono text-slate-500 text-right">
+                              {li.qty}
+                              {receivedLabel(li) && <div className="text-[10px] font-bold text-amber-700 whitespace-nowrap">{receivedLabel(li)}</div>}
+                            </td>
                             <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">₹{li.rate?.toLocaleString("en-IN")}</td>
                             <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">₹{li.amount?.toLocaleString("en-IN")}</td>
                           </tr>

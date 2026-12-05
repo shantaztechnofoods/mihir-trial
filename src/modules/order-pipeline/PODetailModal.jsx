@@ -3,12 +3,12 @@
 import React, { useState, useEffect } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { poTaxLines } from "../../utils/gst.js";
+import { receivedLabel } from "../../utils/poReceive.js";
 import { Btn, StatusBadge } from "../../shared/ui/primitives.jsx";
 
 // ─── PO DETAIL MODAL ──────────────────────────────────────────────────────────
 
 export function PODetailModal({ po, onClose, onApprove, onMarkOrdered, onMarkReceived, onEdit, onDelete }) {
-  const [confirmReceive, setConfirmReceive] = useState(false);
   const [confirmDelete,  setConfirmDelete]  = useState(false);
   useEffect(() => {
     const h = (e) => { if (e.key === "Escape") onClose(); };
@@ -102,7 +102,7 @@ export function PODetailModal({ po, onClose, onApprove, onMarkOrdered, onMarkRec
                           <div className="text-[11px] font-semibold text-slate-900">{li.name}</div>
                           <div className="text-[9px] text-slate-500 font-mono">{li.code}</div>
                         </td>
-                        <td className="px-3 py-2 text-[11px] font-mono text-slate-500">{li.qty} {li.unit}</td>
+                        <td className="px-3 py-2 text-[11px] font-mono text-slate-500">{li.qty} {li.unit}{receivedLabel(li) && <div className="text-[10px] font-bold text-amber-700">{receivedLabel(li)}</div>}</td>
                         <td className="px-3 py-2 text-[11px] font-mono text-slate-400">₹{li.rate.toLocaleString("en-IN")}</td>
                         <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-700">₹{li.amount.toLocaleString("en-IN")}</td>
                       </tr>
@@ -124,17 +124,6 @@ export function PODetailModal({ po, onClose, onApprove, onMarkOrdered, onMarkRec
             </div>
           )}
 
-          {confirmReceive && (
-            <div className="p-4 rounded-xl" style={{ background: "rgba(34,197,94,0.05)", border: "1px solid rgba(34,197,94,0.35)" }}>
-              <div className="text-xs font-bold text-green-700 mb-1"><LeadIcon e="📦" />Confirm GRN — Mark as Received?</div>
-              <div className="text-[10px] text-slate-500 mb-3">All line item quantities will be added to inventory stock automatically.</div>
-              <div className="flex gap-2">
-                <button onClick={onMarkReceived} className="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-900" style={{ background: "rgba(34,197,94,0.8)", border: "1px solid rgba(34,197,94,0.5)", color: "#fff" }}><LeadIcon e="✅" />Confirm Received</button>
-                <button onClick={() => setConfirmReceive(false)} className="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 transition-all">Cancel</button>
-              </div>
-            </div>
-          )}
-
           {confirmDelete && (
             <div className="p-4 rounded-xl" style={{ background: "rgba(239,68,68,0.05)", border: "1px solid rgba(239,68,68,0.35)" }}>
               <div className="text-xs font-bold text-red-600 mb-1">Delete this PO?</div>
@@ -153,7 +142,7 @@ export function PODetailModal({ po, onClose, onApprove, onMarkOrdered, onMarkRec
             <Btn variant="ghost" size="sm" onClick={onEdit}><LeadIcon e="✏️" />Edit</Btn>
           )}
           {["draft","pending"].includes(po.status) && (
-            <Btn variant="red" size="sm" onClick={() => { setConfirmDelete(true); setConfirmReceive(false); }}><LeadIcon e="🗑️" />Delete</Btn>
+            <Btn variant="red" size="sm" onClick={() => setConfirmDelete(true)}><LeadIcon e="🗑️" />Delete</Btn>
           )}
           <div className="flex-1" />
           {["pending","review"].includes(po.status) && (
@@ -163,7 +152,7 @@ export function PODetailModal({ po, onClose, onApprove, onMarkOrdered, onMarkRec
             <Btn variant="primary" size="sm" onClick={onMarkOrdered}><LeadIcon e="📦" />Mark Ordered</Btn>
           )}
           {["approved","ordered"].includes(po.status) && (
-            <button onClick={() => { setConfirmReceive(true); setConfirmDelete(false); }}
+            <button onClick={() => { setConfirmDelete(false); onMarkReceived(); }}
                     className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-slate-900 border transition-all"
                     style={{ background: "#15803d", borderColor: "rgba(34,197,94,0.5)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
               <LeadIcon e="✅" />Mark Received

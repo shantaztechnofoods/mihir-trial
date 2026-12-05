@@ -35,7 +35,11 @@ const stock = async (code) => { const all = await ls(p, "erp_items"); for (const
 await p.locator("button, a").filter({ hasText: /^Order Pipeline/ }).first().click(); await p.waitForTimeout(1000);
 const btn = p.getByRole("button", { name: /Mark Received/ }).first();
 ok("Mark Received is offered for the ordered PO", await btn.isVisible());
-await btn.click(); await p.waitForTimeout(1200);
+await btn.click(); await p.waitForTimeout(600);
+// 5 Dec — Mark Received opens the "Receive goods" sheet, pre-filled with the ordered qty (full receive here).
+const rcv = p.getByRole("button", { name: /^Receive \d+(\.\d+)? of \d+/ });
+ok("Receive goods sheet shows \"Receive 12 of 12\"", (await rcv.textContent())?.trim() === "Receive 12 of 12", await rcv.textContent());
+await rcv.click(); await p.waitForTimeout(1200);
 
 ok("BOLT-M8: +10 received, 3 auto-fulfilled to the pending shortfall → 107", (await stock("BOLT-M8")) === 107, String(await stock("BOLT-M8")));
 ok("GREASE: +2 → 7", (await stock("GREASE")) === 7, String(await stock("GREASE")));

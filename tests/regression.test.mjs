@@ -305,6 +305,8 @@ const AUDIT_EVENT_TYPES = [
   "machine_created", "machine_stage", "machine_completed", "production_started",
   "pending_fulfilled",
   "po_created", "po_received", "po_deleted", "po_deleted_received",
+  // 2026-12-05 — partial PO receive: one event per line that came in short.
+  "po_short_received",
   "inward_manual",
   // Added by the full-system-check audit — item master-data mutations and
   // company settings changes now emit audit events too.
