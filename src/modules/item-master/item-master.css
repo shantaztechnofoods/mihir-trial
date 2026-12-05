@@ -16,3 +16,86 @@
   .wu-attn-chip { background: var(--sunk) !important; border: 0 !important; color: var(--ink-2) !important; font-family: var(--font-ui) !important; font-weight: 500 !important; font-size: 11.5px !important; border-radius: 999px !important; }
   .wu-attn-chip[data-status="critical"] { color: var(--bad) !important; }
 }
+
+/* ═══ Phone card list (<768px, owner yes 5 Dec 13:59) ════════════════════════
+   Below 768px each table row is drawn as one card: name, code · category, a big
+   stock number with its unit, Min, a status chip (icon + word) and a coloured left
+   bar, then 44px  −  +  ⋯  buttons. Same <table>, same rows, same handlers: search,
+   filters, sort, draw-30-then-more, Show all and Print are untouched. Desktop and
+   tablet (≥768px) keep the table exactly as before. Visual only. */
+.im-chip, .im-more { display: none; }
+@media screen and (max-width: 767.98px) {
+  /* the table becomes a plain list of cards on the page background */
+  .wu-imtable-box { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+  .wu-imtable-box > .overflow-x-auto { overflow: visible !important; }
+  .wu-imtable-box table, .wu-imtable-box tbody { display: block; width: 100%; }
+  .wu-imtable-box thead { display: none; }
+  .wu-imtable-box tbody { display: grid; gap: 10px; padding: 2px 0 12px; }
+  .wu-imtable-box tbody > tr:not(.wu-imrow) { display: block; border: 0 !important; }
+  .wu-imtable-box tbody > tr:not(.wu-imrow) > td { display: block; }
+
+  /* one card */
+  .wu-imtable-box tr.wu-imrow {
+    position: relative; display: grid !important;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "name name stock unit" "code cat min min" "status status act act";
+    align-items: center; column-gap: 6px; row-gap: 4px;
+    padding: 14px 14px 12px 18px; border: 0 !important; border-radius: 18px; overflow: hidden;
+    background: #fff !important;
+    box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(20, 40, 50, .07), 0 6px 16px -10px rgba(40, 60, 75, .25);
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wu-imtable-box tr.wu-imrow::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 4px; border-radius: 0 4px 4px 0; background: #16a34a; }
+  .wu-imtable-box tr.wu-imrow[data-im-status="warning"]::before { background: #d97706; }
+  .wu-imtable-box tr.wu-imrow[data-im-status="critical"]::before { background: #dc2626; }
+  .wu-imtable-box tr.wu-imrow:active { background: #f7f9fa !important; }
+  .wu-imtable-box tr.wu-imrow > td { display: block; padding: 0 !important; border: 0 !important; max-width: none !important; min-width: 0; background: transparent !important; }
+
+  .wu-imtable-box .im-c-name { grid-area: name; font-size: 16px !important; font-weight: 650 !important; line-height: 1.25; letter-spacing: -.01em; color: var(--ink, #0f1b24) !important; align-self: start; }
+  .wu-imtable-box .im-c-name > .truncate { white-space: normal; overflow: visible; text-overflow: clip; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .wu-imtable-box .im-c-code { grid-area: code; font-size: 13px !important; font-weight: 500 !important; color: var(--ink-3, #5b6b75) !important; }
+  .wu-imtable-box .im-c-cat { grid-area: cat; display: flex !important; align-items: center; font-size: 13px; color: var(--ink-3, #5b6b75); }
+  .wu-imtable-box .im-c-cat::before { content: "·"; margin: 0 6px 0 2px; }
+  .wu-imtable-box tr.wu-imrow .im-c-cat span.wu-cat { border: 0 !important; padding: 0 !important; font-size: 13px !important; color: var(--ink-3, #5b6b75) !important; background: transparent !important; }
+  .wu-imtable-box .im-c-stock { grid-area: stock; justify-self: end; align-self: start; }
+  .wu-imtable-box .im-c-stock > div { gap: 0 !important; }
+  .wu-imtable-box .im-c-stock > div > span { font-family: inherit !important; font-size: 26px !important; font-weight: 800 !important; line-height: 1 !important; letter-spacing: -.02em; color: var(--ink, #0f1b24) !important; }
+  .wu-imtable-box tr[data-im-status="warning"] .im-c-stock > div > span { color: #b45309 !important; }
+  .wu-imtable-box tr[data-im-status="critical"] .im-c-stock > div > span { color: #b91c1c !important; }
+  .wu-imtable-box .im-c-stock > div > div { display: none; }
+  .wu-imtable-box .im-c-unit { grid-area: unit; align-self: start; padding-top: 12px !important; font-size: 13px !important; font-weight: 600; color: var(--ink-3, #5b6b75) !important; }
+  .wu-imtable-box .im-c-min { grid-area: min; justify-self: end; font-family: inherit !important; font-size: 13px !important; color: var(--ink-3, #5b6b75) !important; }
+  .wu-imtable-box .im-c-min::before { content: "Min "; }
+  .wu-imtable-box .im-c-rate, .wu-imtable-box .im-c-vendor, .wu-imtable-box .im-c-loc { display: none !important; }
+  .wu-imtable-box .im-c-status { grid-area: status; padding-top: 8px !important; }
+  .wu-imtable-box .im-c-status .wu-status { display: none !important; }
+  .wu-imtable-box .im-chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px; font-size: 14px; font-weight: 600; background: rgba(22, 163, 74, .10); color: #15803d; }
+  .wu-imtable-box .im-chip[data-im-chip="warning"] { background: rgba(217, 119, 6, .12); color: #b45309; }
+  .wu-imtable-box .im-chip[data-im-chip="critical"] { background: rgba(220, 38, 38, .10); color: #b91c1c; }
+  .wu-imtable-box .im-c-act { grid-area: act; justify-self: end; padding-top: 8px !important; }
+  .wu-imtable-box .im-c-act > div { gap: 8px !important; }
+  .wu-imtable-box .im-c-act .wu-rowbtn[title="Remove Stock"] { order: 1; }
+  .wu-imtable-box .im-c-act .wu-rowbtn[title="Add Stock"] { order: 2; }
+  .wu-imtable-box .im-c-act .wu-rowbtn[title="Edit"] { display: none !important; }
+  .wu-imtable-box .im-c-act :is(.wu-rowbtn, .im-more) {
+    width: 44px !important; height: 44px !important; min-width: 44px !important; min-height: 44px !important; border-radius: 12px !important;
+    font-size: 20px !important; font-weight: 700 !important; color: var(--ink, #0f1b24) !important;
+    background: #f2f5f7 !important; border: 0 !important; box-shadow: inset 0 0 0 1px rgba(20, 40, 50, .08) !important;
+  }
+  .wu-imtable-box .im-more { display: inline-flex; align-items: center; justify-content: center; order: 3; }
+
+  /* dark */
+  html[data-theme="dark"] .wu-imtable-box tr.wu-imrow { background: #13262a !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .07), 0 8px 18px -10px rgba(0, 0, 0, .6); }
+  html[data-theme="dark"] .wu-imtable-box tr.wu-imrow:active { background: #172e33 !important; }
+  html[data-theme="dark"] .wu-imtable-box :is(.im-c-name, .im-c-stock > div > span) { color: #eef3f5 !important; }
+  html[data-theme="dark"] .wu-imtable-box :is(.im-c-code, .im-c-cat, .im-c-cat .wu-cat, .im-c-unit, .im-c-min) { color: #a9bcc0 !important; }
+  html[data-theme="dark"] .wu-imtable-box tr[data-im-status="warning"] .im-c-stock > div > span { color: #fbbf24 !important; }
+  html[data-theme="dark"] .wu-imtable-box tr[data-im-status="critical"] .im-c-stock > div > span { color: #f87171 !important; }
+  html[data-theme="dark"] .wu-imtable-box .im-chip { background: rgba(74, 222, 128, .12); color: #6bd99a; }
+  html[data-theme="dark"] .wu-imtable-box .im-chip[data-im-chip="warning"] { background: rgba(251, 191, 36, .12); color: #fbbf24; }
+  html[data-theme="dark"] .wu-imtable-box .im-chip[data-im-chip="critical"] { background: rgba(248, 113, 113, .12); color: #fca5a5; }
+  html[data-theme="dark"] .wu-imtable-box .im-c-act :is(.wu-rowbtn, .im-more) { background: rgba(255, 255, 255, .06) !important; color: #eef3f5 !important; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .10) !important; }
+}
+@media screen and (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
+  .wu-imtable-box tr.wu-imrow { transition: background-color 120ms ease-out; }
+}
