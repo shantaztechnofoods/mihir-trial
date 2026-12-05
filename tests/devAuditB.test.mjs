@@ -41,7 +41,9 @@ test("#5: the worst fire-and-forget mirrors now surface", () => {
   assert.ok(op.includes('notSaved("PO update", r.error)'));
   assert.ok(op.includes('notSaved("PO receive: pending update", r.error)') && op.includes('notSaved("PO receive: pending delete", r.error)'));
   const inw = read("src/modules/inward/handlers.js");
-  assert.ok(inw.includes('notSaved("Inward: pending update", r.error)') && inw.includes('notSaved("Inward: pending delete", r.error)'));
+  // 074: with Supabase the inward pending update/delete mirrors are replaced by ONE
+  // fulfil_pending_on_inward() transaction; its failure surfaces the same way.
+  assert.ok(inw.includes('notSaved("Inward: pending fulfil",') && inw.includes("await fulfilPendingOnInward(code,"));
 });
 
 // ── #4 behaviour: handleCreatePO retries a taken number, never drops the PO ──

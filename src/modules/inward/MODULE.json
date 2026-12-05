@@ -45,7 +45,8 @@
     "003_transactional",
     "011_inventory_engine_items",
     "012_stock_movements",
-    "013_record_stock_movement"
+    "013_record_stock_movement",
+    "074_dev_audit_safety"
   ],
   "edgeFunctions": [],
   "serverless": [],

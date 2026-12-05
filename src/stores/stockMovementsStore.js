@@ -28,10 +28,17 @@ export function inferMovementType(eventType, delta) {
   const e = String(eventType || "").toLowerCase();
   if (e.includes("correction") || e.includes("adjust"))      return "manual_adjustment";
   if (e.includes("reversed") || e.includes("reverse"))       return "manual_adjustment";
+  // 074 — an "… — undo (…)" puts back what the same flow just took (or takes
+  // back what it just returned); it is not a purchase. The database checks
+  // the permission per movement type (migration 074).
+  if (e.includes("— undo") || e.includes("- undo"))           return Number(delta) >= 0 ? "return_in" : "production_issue";
   if (e.includes("bom"))                                     return "production_issue";
   if (e.includes("fulfill"))                                 return "production_issue";
   if (e.includes("manual out") || e.includes("outward"))     return "production_issue";
-  if (e.includes("po") || e.includes("inward") || e.includes("restock") || e.includes("receive")) return "purchase_in";
+  if (e.includes("pending part issued"))                     return "production_issue";
+  // "po" only as the "PO: <id>" prefix — a BOM key such as "POUCH-1" inside a
+  // label must not turn an issue into a purchase.
+  if (/^po[\s:]/.test(e) || e.includes("inward") || e.includes("restock") || e.includes("receive")) return "purchase_in";
   return Number(delta) >= 0 ? "purchase_in" : "production_issue";
 }
 
