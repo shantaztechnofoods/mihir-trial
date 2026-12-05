@@ -9,7 +9,7 @@ import { topPriceMoves, periodRange, shortDate, inr } from "../../utils/priceHis
 import { Sparkline } from "../../shared/components/PriceHistory.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 
-const PERIODS = [["thisMonth", "This month", "इस महीने"], ["lastMonth", "Last month", "पिछले महीने"], ["last90", "Last 90 days", "90 दिन"]];
+const PERIODS = [["thisMonth", "This month"], ["lastMonth", "Last month"], ["last90", "Last 90 days"]];
 const pctTxt = (p) => `${p > 0 ? "+" : ""}${Math.abs(p) >= 10 ? Math.round(p) : p.toFixed(1)}%`;
 
 function Change({ m }) {
@@ -17,8 +17,8 @@ function Change({ m }) {
   return (
     <span className={`ph-delta ${up ? "ph-up" : "ph-down"}`}>
       <span className="ph-num ph-amt">{up ? "↑" : "↓"} {inr(Math.abs(m.diff))}</span>
-      <span className="ph-word">{up ? "महँगा" : "सस्ता"}</span>
-      <span className="ph-pct ph-num">{pctTxt(m.pct)}</span>
+      <span className="ph-word">{up ? "costlier" : "cheaper"}</span>
+      <span className="ph-pct ph-num">({pctTxt(m.pct)})</span>
     </span>
   );
 }
@@ -40,23 +40,23 @@ export function PriceChangesSheet({ pos = [], onClose, onOpenItem }) {
       <div className="ph-sheet ph-moves" role="dialog" aria-modal="true" aria-labelledby="ph-sheet-title" ref={ref} data-price-changes>
         <div className="ph-sheet-head">
           <div className="min-w-0">
-            <div id="ph-sheet-title" className="ph-sheet-title"><LineChart size={18} aria-hidden />Price changes · रेट में बदलाव</div>
+            <div id="ph-sheet-title" className="ph-sheet-title"><LineChart size={18} aria-hidden />Price changes</div>
             <div className="ph-sheet-sub">
-              {range.label} · {rows.length ? <><b className="ph-up">{ups} महँगे</b> · <b className="ph-down">{rows.length - ups} सस्ते</b> · tap a row for its price history</> : "no rate changed"}
+              {range.label} · {rows.length ? <><b className="ph-up">{ups} costlier</b> · <b className="ph-down">{rows.length - ups} cheaper</b> · tap a row to see its price history</> : "no rate changed"}
             </div>
           </div>
           <button type="button" className="ph-x" onClick={onClose} aria-label="Close price changes"><X size={18} /></button>
         </div>
         <div className="ph-sort ph-periods" role="group" aria-label="Period">
-          {PERIODS.map(([k, en, hi]) => (
-            <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)}>{en}<span className="ph-hi">{hi}</span></button>
+          {PERIODS.map(([k, en]) => (
+            <button key={k} type="button" aria-pressed={period === k} onClick={() => setPeriod(k)}>{en}</button>
           ))}
         </div>
 
         <div className="ph-sheet-body">
           {rows.length === 0 ? (
             <div className="ph-panel ph-empty">
-              <div className="ph-empty-t">इस समय में किसी रेट में बदलाव नहीं</div>
+              <div className="ph-empty-t">No price changed in this period</div>
               <div className="ph-empty-s">No item was bought at a different rate in {range.label.toLowerCase()}. Try “Last 90 days”.</div>
             </div>
           ) : (
@@ -64,7 +64,7 @@ export function PriceChangesSheet({ pos = [], onClose, onOpenItem }) {
               <div className="ph-table-wrap">
                 <table className="ph-table">
                   <thead>
-                    <tr><th>Item</th><th>पहले → अब</th><th className="r">बदलाव · Change</th><th>Vendor</th><th>PO</th><th className="r">Trend</th><th aria-hidden /></tr>
+                    <tr><th>Item</th><th>Old → New</th><th className="r">Change</th><th>Vendor</th><th>PO</th><th className="r">Trend</th><th aria-hidden /></tr>
                   </thead>
                   <tbody>
                     {rows.map((m) => (
@@ -73,8 +73,8 @@ export function PriceChangesSheet({ pos = [], onClose, onOpenItem }) {
                         <td><div className="ph-item-name">{m.name}</div><div className="ph-item-code">{m.code}</div></td>
                         <td className="ph-fromto ph-num">{inr(m.from.rate)}<span className="ph-arrow">→</span><b className="ph-big">{inr(m.to.rate)}</b><span className="ph-unit">/{m.unit}</span></td>
                         <td className="r"><Change m={m} /></td>
-                        <td className="ph-vendor-cell">{m.to.vendor}{m.from.vendor !== m.to.vendor && <div className="ph-item-code">पहले {m.from.vendor}</div>}</td>
-                        <td className="ph-nowrap"><span className="ph-mono">{m.to.poId}</span> <span className="ph-muted">· {shortDate(m.to.date)}</span><div className="ph-item-code">पहले {m.from.poId} · {shortDate(m.from.date)}</div></td>
+                        <td className="ph-vendor-cell">{m.to.vendor}{m.from.vendor !== m.to.vendor && <div className="ph-item-code">was {m.from.vendor}</div>}</td>
+                        <td className="ph-nowrap"><span className="ph-mono">{m.to.poId}</span> <span className="ph-muted">· {shortDate(m.to.date)}</span><div className="ph-item-code">was {m.from.poId} · {shortDate(m.from.date)}</div></td>
                         <td className="r"><Sparkline values={m.points} tone={m.diff > 0 ? "warn" : "ok"} /></td>
                         <td className="r"><ChevronRight size={16} aria-hidden className="ph-chev" /></td>
                       </tr>
@@ -90,7 +90,7 @@ export function PriceChangesSheet({ pos = [], onClose, onOpenItem }) {
                       <div className="ph-fromto ph-num">{inr(m.from.rate)}<span className="ph-arrow">→</span><b className="ph-big">{inr(m.to.rate)}</b><span className="ph-unit">/{m.unit}</span></div>
                     </div>
                     <div className="ph-card-right"><Change m={m} /><ChevronRight size={16} aria-hidden className="ph-chev" /></div>
-                    <div className="ph-card-sub"><span><b>{m.to.vendor}</b></span><span className="ph-mono">{m.to.poId}</span><span>{shortDate(m.to.date)}</span><span>पहले {m.from.poId}</span></div>
+                    <div className="ph-card-sub"><span><b>{m.to.vendor}</b></span><span className="ph-mono">{m.to.poId}</span><span>{shortDate(m.to.date)}</span><span>was {m.from.poId}</span></div>
                   </button>
                 ))}
               </div>

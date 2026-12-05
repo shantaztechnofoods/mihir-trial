@@ -27,16 +27,16 @@ export function Sparkline({ values = [], width = 64, height = 20, tone = "pri", 
   );
 }
 
-// Plain words for the shop floor: "↑ ₹5 महँगा  +50%" / "↓ ₹2 सस्ता  −13%".
+// Plain words for the shop floor: "↑ ₹5 costlier (+50%)" / "↓ ₹2 cheaper (−13%)".
 function Delta({ cmp, compact = false }) {
   if (!cmp) return null;
-  if (cmp.dir === "same") return <span className="ph-delta ph-same"><Minus size={14} aria-hidden /><span>पिछली बार जितना</span>{!compact && <span className="ph-pct">Same rate</span>}</span>;
+  if (cmp.dir === "same") return <span className="ph-delta ph-same"><Minus size={14} aria-hidden /><span>Same as last time</span></span>;
   const up = cmp.dir === "up";
   return (
     <span className={`ph-delta ${up ? "ph-up" : "ph-down"} ${compact ? "ph-delta-sm" : ""}`}>
       <span className="ph-num ph-amt">{up ? "↑" : "↓"} {inr(Math.abs(cmp.diff))}</span>
-      <span className="ph-word">{up ? "महँगा" : "सस्ता"}</span>
-      <span className="ph-pct ph-num">{pctTxt(cmp.pct)}</span>
+      <span className="ph-word">{up ? "costlier" : "cheaper"}</span>
+      <span className="ph-pct ph-num">({pctTxt(cmp.pct)})</span>
     </span>
   );
 }
@@ -46,14 +46,14 @@ export function RateHint({ history = [], rate, unit, open = false, onToggle }) {
   const cmp = compareRate(rate, history);
   const last = history[history.length - 1];
   if (!last) {
-    return <div className="ph-hint ph-hint-empty" role="status"><History size={13} aria-hidden />पहली बार खरीद — इसका पुराना रेट नहीं है (first purchase)</div>;
+    return <div className="ph-hint ph-hint-empty" role="status"><History size={13} aria-hidden />First time buying this item. No old rate yet.</div>;
   }
   const tone = cmp?.dir === "up" ? "warn" : cmp?.dir === "down" ? "ok" : "pri";
   return (
     <div className={`ph-hint ph-hint-${tone}`} role="status" aria-live="polite">
       <span className="ph-last">
         <History size={13} aria-hidden />
-        <span>पिछली बार <b className="ph-num ph-big">{inr(last.rate)}</b>{unit ? <span className="ph-unit">/{unit}</span> : null}</span>
+        <span>Last time <b className="ph-num ph-big">{inr(last.rate)}</b>{unit ? <span className="ph-unit">/{unit}</span> : null}</span>
         <span className="ph-sep" aria-hidden>·</span><span className="ph-mono">{last.poId}</span>
         <span className="ph-sep" aria-hidden>·</span><span>{shortDate(last.date)}</span>
         <span className="ph-sep" aria-hidden>·</span><span className="ph-vendor">{last.vendor}</span>
@@ -129,6 +129,19 @@ function StepChart({ history, unit, height = 168, draft, W = 640 }) {
   );
 }
 
+// Change vs the purchase before: "↑ ₹5 costlier" over "(+50%)", so the cell stays narrow.
+function ChangeCell({ h }) {
+  if (h.pct == null) return <span className="ph-muted">First</span>;
+  if (h.change === 0) return <span className="ph-muted">Same</span>;
+  const up = h.change > 0;
+  return (
+    <span className={`ph-chg ${up ? "ph-up" : "ph-down"}`}>
+      <span className="ph-chg-main"><span className="ph-num">{up ? "↑" : "↓"} {inr(Math.abs(h.change))}</span> {up ? "costlier" : "cheaper"}</span>
+      <span className="ph-pct ph-num">({pctTxt(h.pct)})</span>
+    </span>
+  );
+}
+
 export function PriceHistoryPanel({ history = [], unit = "", compact = false, draftRate = null, onOpenPO }) {
   const stats = useMemo(() => priceStats(history), [history]);
   const [wrapRef, chartW] = useWidth();
@@ -143,26 +156,32 @@ export function PriceHistoryPanel({ history = [], unit = "", compact = false, dr
   }
   const draft = draftRate > 0 ? { rate: Number(draftRate), poId: "This PO" } : null;
   const rows = [...history].reverse();
+  const poRef = (h) => (
+    <>
+      {onOpenPO ? <button type="button" className="ph-link" onClick={() => onOpenPO(h.poId)}>{h.poId}</button> : <span className="ph-mono">{h.poId}</span>}
+      {h.unconfirmed && <span className="ph-tag">{h.status}</span>}
+    </>
+  );
   const shown = compact ? rows.slice(0, 5) : rows;
   const tiles = [
-    ["सबसे कम · Min", inr(stats.min), "ok"],
-    ["औसत · Avg", inr(Math.round(stats.avg * 100) / 100), ""],
-    ["सबसे ज़्यादा · Max", inr(stats.max), "warn"],
-    ["कुल खरीद · Bought", `${stats.totalQty.toLocaleString("en-IN")}`, "", ` ${unit}`],
+    ["Lowest", inr(stats.min), "ok"],
+    ["Average", inr(Math.round(stats.avg * 100) / 100), ""],
+    ["Highest", inr(stats.max), "warn"],
+    ["Total bought", `${stats.totalQty.toLocaleString("en-IN")}`, "", ` ${unit}`],
   ];
   return (
     <div className={`ph-panel ${compact ? "ph-compact" : ""}`}>
       <div className="ph-lines">
         <div className="ph-line1">
           <History size={16} aria-hidden />
-          <span className="ph-lk">पिछली बार</span>
+          <span className="ph-lk">Last time</span>
           <b className="ph-num ph-big">{inr(stats.last.rate)}</b>{unit && <span className="ph-unit">/{unit}</span>}
           <span className="ph-ld">{stats.last.vendor} · <span className="ph-mono">{stats.last.poId}</span> · {longDate(stats.last.date)}</span>
         </div>
         {stats.cheapest && (
           <div className="ph-line1 ph-line-best">
             <Award size={16} aria-hidden />
-            <span className="ph-lk">सबसे सस्ता</span>
+            <span className="ph-lk">Cheapest</span>
             <b className="ph-num ph-big">{inr(stats.cheapest.last)}</b>{unit && <span className="ph-unit">/{unit}</span>}
             <span className="ph-ld"><b>{stats.cheapest.vendor}</b>{stats.vendors.length > 1 ? ` · others: ${stats.vendors.slice(1).map((v) => `${v.vendor} ${inr(v.last)}`).join(", ")}` : " · only vendor so far"}</span>
           </div>
@@ -177,32 +196,44 @@ export function PriceHistoryPanel({ history = [], unit = "", compact = false, dr
         ))}
       </div>
       <div className="ph-chart-wrap" ref={wrapRef}><StepChart history={history} unit={unit} draft={draft} height={compact ? 150 : 190} W={chartW} /></div>
-      <div className="ph-table-wrap">
-        <table className="ph-table">
+      {/* Desktop: 5 compact columns that fit the item modal without sideways scroll. */}
+      <div className="ph-table-wrap ph-hist-table">
+        <table className="ph-table ph-table-fit">
           <thead>
-            <tr><th>Date</th><th>PO</th><th>Vendor</th><th className="r">Qty</th><th className="r">Rate</th><th className="r">Change</th></tr>
+            <tr><th>Date · PO</th><th>Vendor</th><th className="r">Qty</th><th className="r">Rate</th><th className="r">Change</th></tr>
           </thead>
           <tbody>
             {shown.map((h, i) => (
               <tr key={`${h.poId}-${i}`}>
-                <td className="ph-nowrap">{longDate(h.date)}</td>
-                <td className="ph-nowrap">
-                  {onOpenPO ? <button type="button" className="ph-link" onClick={() => onOpenPO(h.poId)}>{h.poId}</button> : <span className="ph-mono">{h.poId}</span>}
-                  {h.unconfirmed && <span className="ph-tag">{h.status}</span>}
+                <td>
+                  <div className="ph-nowrap">{longDate(h.date)}</div>
+                  <div className="ph-sub">{poRef(h)}</div>
                 </td>
                 <td className="ph-vendor-cell">{h.vendor}</td>
-                <td className="r ph-num">{h.qty.toLocaleString("en-IN")} <span className="ph-unit">{h.unit || unit}</span></td>
+                <td className="r ph-num ph-nowrap">{h.qty.toLocaleString("en-IN")} <span className="ph-unit">{h.unit || unit}</span></td>
                 <td className="r ph-num"><b>{inr(h.rate)}</b></td>
-                <td className="r">
-                  {h.pct == null ? <span className="ph-muted">पहली · First</span>
-                    : h.change === 0 ? <span className="ph-muted">वही · Same</span>
-                    : <Delta compact cmp={{ dir: h.change > 0 ? "up" : "down", diff: h.change, pct: h.pct }} />}
-                </td>
+                <td className="r"><ChangeCell h={h} /></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+      {/* Phone: one card per purchase, newest first. */}
+      <ul className="ph-hist-cards" aria-label="Purchases, newest first">
+        {shown.map((h, i) => (
+          <li key={`${h.poId}-${i}`} className="ph-hcard">
+            <div className="ph-hcard-top">
+              <b className="ph-num ph-big">{inr(h.rate)}</b><span className="ph-unit">/{h.unit || unit}</span>
+              <span className="ph-hcard-chg"><ChangeCell h={h} /></span>
+            </div>
+            <div className="ph-hcard-sub">
+              <span className="ph-vendor">{h.vendor}</span>
+              <span>{h.qty.toLocaleString("en-IN")} {h.unit || unit}</span>
+            </div>
+            <div className="ph-hcard-sub"><span>{longDate(h.date)}</span><span>{poRef(h)}</span></div>
+          </li>
+        ))}
+      </ul>
       {compact && rows.length > shown.length && <div className="ph-more">Showing last {shown.length} of {rows.length} purchases · full history in Item Master</div>}
     </div>
   );
