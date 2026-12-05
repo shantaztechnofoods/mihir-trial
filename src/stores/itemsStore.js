@@ -94,6 +94,9 @@ function fromRow(r) {
     // override them per-BOM, so this array is the TEMPLATE, not the live list.
     // Empty array for legacy rows / pre-037 schemas.
     checkPoints:        Array.isArray(r.check_points) ? r.check_points : [],
+    // Row creation time — Item Master's idle-stock check counts an item that
+    // has never moved from this date (utils/idleStock.js). Already in select("*").
+    createdAt:          r.created_at || null,
   };
 }
 
