@@ -26,6 +26,7 @@
       "config/env.js"
     ],
     "utils": [
+      "utils/failMessage.js",
       "utils/handoverLogic.js"
     ]
   },

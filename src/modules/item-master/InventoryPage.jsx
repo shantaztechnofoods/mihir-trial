@@ -15,6 +15,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
 import { ERP_INSTANCE } from "../../config/env.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
+import { failMessage } from "../../utils/failMessage.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import EmptyArt from "../../shared/ui/EmptyArt.jsx";
 import "./item-master.css";
@@ -609,7 +610,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const handleAddItem = async (machine, newItem) => {
     if (onCreateItem) {
       const res = await onCreateItem(machine, newItem);
-      if (!res?.success) { alert("Failed to create item: " + (res?.error || "unknown error")); return; }
+      if (!res?.success) { alert(failMessage("save the new item", res?.error)); return; }
     } else {
       // Legacy in-place fallback (only hit if InventoryPage rendered without onCreateItem)
       const itemWithHistory = { ...newItem, history: [{ date: fmtDate(new Date()), event: "Opening", change: 0, qty: newItem.stock }] };
@@ -643,7 +644,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
     if (!item) return;
     if (onDeleteItem) {
       const res = await onDeleteItem(category, code);
-      if (!res?.success) { alert("Failed to archive: " + (res?.error || "unknown error")); return; }
+      if (!res?.success) { alert(failMessage("archive this item", res?.error)); return; }
     } else {
       setItems(prev => ({ ...prev, [category]: prev[category].filter(i => i.code !== code) }));
     }
@@ -665,7 +666,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
     const merged       = { history: existing.history || [], trend: existing.trend || [], ...updatedItem };
     if (onUpdateItem) {
       const res = await onUpdateItem(origCode, origCategory, merged, category);
-      if (!res?.success) { alert("Failed to update item: " + (res?.error || "unknown error")); return; }
+      if (!res?.success) { alert(failMessage("save the item changes", res?.error)); return; }
     } else {
       setItems((prev) => {
         const next = { ...prev };

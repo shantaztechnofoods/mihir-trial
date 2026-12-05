@@ -82,7 +82,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
             <div className="text-xs font-black text-slate-900">+{toast.qty} {toast.unit} — {toast.item}</div>
             <div className="text-[10px] text-slate-500 mt-0.5">From: {toast.vendor}</div>
           </div>
-          <button onClick={() => setToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
       )}
 

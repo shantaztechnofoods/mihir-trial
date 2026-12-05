@@ -249,7 +249,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
             <div className="text-xs font-black text-slate-900">{waToast}</div>
             <div className="text-[10px] text-slate-500 mt-0.5">Add a valid mobile number in Vendor Master.</div>
           </div>
-          <button onClick={() => setWaToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button onClick={() => setWaToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
       )}
 
@@ -687,7 +687,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                           className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg text-amber-700 border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 transition-all">
                     <LeadIcon e="📄" />PDF
                   </button>
-                  <button onClick={() => setViewPO(null)} className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-red-500/20 hover:text-red-400 text-slate-500 transition-all flex items-center justify-center text-sm font-bold ml-0.5">✕</button>
+                  <button onClick={() => setViewPO(null)} aria-label="Close PO details" className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-red-500/20 hover:text-red-400 text-slate-500 transition-all flex items-center justify-center text-sm font-bold ml-0.5">✕</button>
                 </div>
               </div>
               {/* Progress Steps */}
@@ -1065,13 +1065,13 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
               <div className="px-5 pt-4">
                 <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-2">Order Quantity <span className="text-red-600">*</span></div>
                 <div className="flex items-center gap-2">
-                  <button onClick={() => setQtyInput(v => String(Math.max(1, (parseInt(v, 10) || 0) - 1)))}
+                  <button onClick={() => setQtyInput(v => String(Math.max(1, (parseInt(v, 10) || 0) - 1)))} aria-label="Decrease quantity"
                           className="w-9 h-9 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/10 border border-slate-200 transition-all text-lg font-bold flex items-center justify-center flex-shrink-0">−</button>
                   <input type="number" min="1" value={qtyInput}
                          onChange={e => setQtyInput(e.target.value)}
                          className="flex-1 text-center bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold text-slate-900 outline-none modal-input"
                          style={{ fontVariantNumeric: "tabular-nums" }} />
-                  <button onClick={() => setQtyInput(v => String((parseInt(v, 10) || 0) + 1))}
+                  <button onClick={() => setQtyInput(v => String((parseInt(v, 10) || 0) + 1))} aria-label="Increase quantity"
                           className="w-9 h-9 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-white/10 border border-slate-200 transition-all text-lg font-bold flex items-center justify-center flex-shrink-0">+</button>
                 </div>
                 {item.lastPurchaseRate > 0 && (

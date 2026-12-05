@@ -1415,7 +1415,7 @@ export default function App() {
                 <div className="text-sm font-black text-slate-900">⌨ Keyboard Shortcuts</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">Press <kbd className="px-1 py-0.5 text-[9px] font-mono rounded bg-slate-100 border border-slate-200">Esc</kbd> to close</div>
               </div>
-              <button onClick={() => setShowShortcuts(false)} className="text-slate-500 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
+              <button onClick={() => setShowShortcuts(false)} aria-label="Close keyboard shortcuts" className="text-slate-500 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
             </div>
             <div className="px-5 py-4 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-[11px]">
               <div>
@@ -1497,7 +1497,7 @@ export default function App() {
             <div className="text-[12px] font-bold text-red-300">Stock update rejected</div>
             <div className="text-[11px] text-slate-400 mt-0.5 break-words">{stockError}</div>
           </div>
-          <button onClick={() => setStockError(null)} className="text-slate-600 hover:text-slate-500 text-xs flex-shrink-0">✕</button>
+          <button onClick={() => setStockError(null)} aria-label="Close stock error" className="text-slate-600 hover:text-slate-500 text-xs flex-shrink-0">✕</button>
         </div>
       )}
 
@@ -1521,7 +1521,7 @@ export default function App() {
                   What you see on screen has not been stored. Reload to see the real state, then try again.
                 </div>
               </div>
-              <button onClick={() => dismissSaveError(e.id)}
+              <button onClick={() => dismissSaveError(e.id)} aria-label="Close save error"
                       className="text-slate-500 hover:text-slate-300 text-xs flex-shrink-0 px-1">✕</button>
             </div>
           ))}
@@ -1538,7 +1538,7 @@ export default function App() {
                 <div className="toast-title">{t.title}</div>
                 {t.message && <div className="toast-message">{t.message}</div>}
               </div>
-              <button className="toast-close" onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}>✕</button>
+              <button className="toast-close" aria-label="Close message" onClick={() => setToasts((prev) => prev.filter((x) => x.id !== t.id))}>✕</button>
             </div>
           ))}
         </div>
