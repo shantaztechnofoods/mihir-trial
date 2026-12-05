@@ -7,10 +7,11 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { monthIndex } from "../../utils/parseDate.js";
 import { fmtDate, parseStoreQty } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
+import { stockCorrectionPreview } from "./stockCorrection.js";
 
 // ─── ITEM DETAIL MODAL ───────────────────────────────────────────────────────
 
-export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateStock, onEdit, vendorList = [], outwardLog = [], bomDefs = {}, machineLog = [], inwardLog = [], pos = [], focusSection = null }) {
+export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateStock, onCorrectStock, onEdit, vendorList = [], outwardLog = [], bomDefs = {}, machineLog = [], inwardLog = [], pos = [], focusSection = null }) {
   useEffect(() => {
     const h = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", h);
@@ -18,6 +19,11 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
   }, [onClose]);
   const [adjustMode, setAdjustMode] = useState(null);
   const [adjustQty,  setAdjustQty]  = useState("");
+  const [corrOpen,   setCorrOpen]   = useState(false);
+  const [corrQty,    setCorrQty]    = useState("");
+  const [corrReason, setCorrReason] = useState("");
+  const [corrBusy,   setCorrBusy]   = useState(false);
+  const [corrErr,    setCorrErr]    = useState("");
   const [mvFilter,   setMvFilter]   = useState("all");
   const [mvDateFrom, setMvDateFrom] = useState("");
   const [mvDateTo,   setMvDateTo]   = useState("");
@@ -45,6 +51,22 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
     onUpdateStock(adjustMode === "add" ? qty : -qty);
     setAdjustMode(null);
     setAdjustQty("");
+  };
+
+  const corrPreview = stockCorrectionPreview(item.stock, corrQty, corrReason);
+  const closeCorrection = () => { setCorrOpen(false); setCorrQty(""); setCorrReason(""); setCorrErr(""); };
+  const handleCorrect = async () => {
+    if (!onCorrectStock || corrBusy || !corrPreview.valid) return;
+    setCorrBusy(true); setCorrErr("");
+    try {
+      const res = await onCorrectStock(category, item.code, corrPreview.newQty, corrReason.trim());
+      if (res?.success) { closeCorrection(); onClose(); }
+      else setCorrErr(res?.error || "Stock correction failed.");
+    } catch (e) {
+      setCorrErr(e?.message || "Stock correction failed.");
+    } finally {
+      setCorrBusy(false);
+    }
   };
 
   const glowColor = item.status === "critical" ? "rgba(239,68,68,0.25)" : item.status === "warning" ? "rgba(217, 119, 6,0.25)" : "rgba(34,197,94,0.18)";
@@ -260,6 +282,44 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                 </button>
               </div>
               {adjustOver && <div data-adjust-err className="text-[10px] text-red-600 mt-2">Only {item.stock} {item.unit} in stock — cannot remove {adjustParsed}.</div>}
+            </div>
+          )}
+
+
+          {/* Super Admin stock correction → handleInventoryCorrection */}
+          {onCorrectStock && corrOpen && (
+            <div data-stock-correct className="p-4 rounded-xl" style={{ background: "rgba(217,119,6,0.05)", border: "1px solid rgba(217,119,6,0.35)" }}>
+              <div className="text-[9px] font-black text-amber-700 uppercase tracking-[0.08em] mb-3">Correct stock (Super Admin)</div>
+              <div className="flex gap-2 flex-wrap">
+                <label className="flex flex-col gap-1 text-[10px] font-medium text-slate-500 w-28">
+                  New qty
+                  <input type="number" min="0" step="any" value={corrQty} autoFocus
+                         onChange={e => setCorrQty(e.target.value)}
+                         className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 outline-none modal-input"
+                         style={{ fontVariantNumeric: "tabular-nums" }} />
+                </label>
+                <label className="flex flex-col gap-1 text-[10px] font-medium text-slate-500 flex-1 min-w-[140px]">
+                  Reason (required)
+                  <input type="text" value={corrReason} maxLength={200}
+                         onChange={e => setCorrReason(e.target.value)}
+                         onKeyDown={e => e.key === "Enter" && handleCorrect()}
+                         placeholder="e.g. Physical count"
+                         className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder-slate-500 outline-none modal-input" />
+                </label>
+              </div>
+              {corrPreview.label && <div data-stock-correct-preview className="text-[11px] font-bold text-slate-700 mt-2" style={{ fontVariantNumeric: "tabular-nums" }}>{corrPreview.label} {item.unit}</div>}
+              {(corrErr || (corrQty !== "" && corrPreview.error)) && <div className="text-[10px] text-red-600 mt-1">{corrErr || corrPreview.error}</div>}
+              <div className="flex gap-2 mt-3">
+                <button onClick={handleCorrect} disabled={!corrPreview.valid || corrBusy}
+                        className="px-4 py-2 rounded-xl text-xs font-bold text-white transition-all duration-200 disabled:opacity-50"
+                        style={{ background: "#b45309", border: "1px solid rgba(180,83,9,0.5)", color: "#ffffff" }}>
+                  {corrBusy ? "Saving…" : "Save correction"}
+                </button>
+                <button onClick={closeCorrection}
+                        className="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 transition-all">
+                  Cancel
+                </button>
+              </div>
             </div>
           )}
 
@@ -696,6 +756,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               own that state, so Add/Remove Stock used to throw a ReferenceError. */}
           {onUpdateStock && <Btn variant="green"  size="sm" onClick={() => setAdjustMode("add")}>+ Add Stock</Btn>}
           {onUpdateStock && <Btn variant="orange" size="sm" onClick={() => setAdjustMode("remove")}>− Remove Stock</Btn>}
+          {onCorrectStock && <Btn variant="ghost" size="sm" onClick={() => { setAdjustMode(null); setCorrOpen(true); }}>Correct stock</Btn>}
         </div>
       </div>
     </div>

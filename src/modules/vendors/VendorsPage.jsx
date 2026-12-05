@@ -12,6 +12,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
+import { failMessage } from "../../utils/failMessage.js";
 
 // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
 
@@ -25,6 +26,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
   const [profileVendor, setProfileVendor] = useState(null);
   const [toast,         setToast]         = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [archiving,     setArchiving]     = useState(false);
   useEffect(() => {
     if (showModal || showImport || editingVendor || profileVendor || confirmDelete) return;
     const t = setTimeout(() => {
@@ -89,7 +91,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(46, 80, 214,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg"><Glyph e="🏭" size={18} /></span>
           <div className="text-xs font-black text-slate-900">{toast}</div>
-          <button onClick={() => setToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
       )}
 
@@ -173,16 +175,26 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
               )}
               <div className="flex gap-3 justify-end">
                 <Btn variant="ghost" size="sm" autoFocus onClick={() => setConfirmDelete(null)}>Cancel</Btn>
-                <Btn variant="orange" size="sm" onClick={async () => {
-                  const res = await onDeleteVendor(confirmDelete.id);
+                <Btn variant="orange" size="sm" disabled={archiving} onClick={async () => {
+                  // One archive at a time: a double tap used to fire two archive
+                  // calls and the second showed a false "failed" message.
+                  if (archiving) return;
+                  const target = confirmDelete;
+                  setArchiving(true);
+                  let res;
+                  try { res = await onDeleteVendor(target.id); }
+                  catch (err) { res = { success: false, error: err?.message }; }
+                  finally { setArchiving(false); }
                   if (res?.success) {
-                    showToast(`${confirmDelete.name} archived`);
+                    showToast(`${target.name} archived`);
                   } else {
-                    showToast(`Failed: ${res?.error || "unknown error"}`);
+                    showToast(failMessage(`archive ${target.name}`, res?.error));
                   }
                   setConfirmDelete(null);
-                  if (profileVendor?.id === confirmDelete.id) setProfileVendor(null);
-                }}>Archive vendor</Btn>
+                  // Functional form: read the profile that is open NOW, not the one
+                  // captured before the await.
+                  setProfileVendor((prev) => (prev?.id === target.id ? null : prev));
+                }}>{archiving ? "Archiving…" : "Archive vendor"}</Btn>
               </div>
             </div>
           </div>
@@ -353,7 +365,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                     <div className="text-[15px] font-bold text-[#111827] leading-tight">{v.name}</div>
                     <div className="text-[11px] text-slate-500 mt-0.5">{v.category}</div>
                   </div>
-                  <button onClick={() => setProfileVendor(null)} className="text-slate-400 hover:text-slate-600 text-sm leading-none transition-colors">✕</button>
+                  <button onClick={() => setProfileVendor(null)} aria-label="Close vendor profile" className="text-slate-400 hover:text-slate-600 text-sm leading-none transition-colors">✕</button>
                 </div>
 
                 {/* Summary stats */}

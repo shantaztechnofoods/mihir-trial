@@ -99,6 +99,10 @@ offline dev.
     message inside the app is in English — never Hindi/Devanagari.
     `tests/englishOnlyUi.test.mjs` fails the build if Hindi appears in `src/`.
 
+12. **Every new feature updates `docs/FEATURE-MAP.md` in the same PR; read it
+    before proposing ideas.** `tests/featureMap.test.mjs` fails when a page
+    component or `handle*` handler in `src/` is not named in the map.
+
 ## 3. Post-mortem: the 2b71bbc regression (why these rules exist)
 
 On 2026-07-19, commit `2b71bbc` ("Fix critical stock/pending bugs; add

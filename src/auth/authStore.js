@@ -40,7 +40,10 @@ export const DEFAULT_ROLES = {
   },
   "Store Manager": {
     label: "Store Manager", icon: "📦", color: "#15803d", badge: "Store",
-    pages: ["dashboard","inventory","inward","outward","pending","machines","history","reports"],
+    // 2026-12-05 — owner decision (2026-11-04): store keepers do NOT see
+    // Machine Tracker, so "machines" is not in this default page list. Only the
+    // built-in default changes; roles already saved in the database are untouched.
+    pages: ["dashboard","inventory","inward","outward","pending","history","reports"],
     actions: {
       inventory: { add: false, edit: false, delete: false, adjust: true  },
       pipeline:  { create: false, approve: false, reject: false, ordered: false, receive: false, delete: false },

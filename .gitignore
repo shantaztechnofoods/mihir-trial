@@ -42,3 +42,4 @@ supabase/.temp/
 .rehearsal/
 rehearsal-report.md
 live-backup*/
+graphify-out/

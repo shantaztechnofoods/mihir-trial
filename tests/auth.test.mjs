@@ -294,3 +294,12 @@ test("Auth error: unknown / server error stays in the safe default bucket (not m
   assert.equal(categoriseSupabaseAuthError({ status: 500, message: "Internal server error" }), "invalid-credentials");
   assert.equal(categoriseSupabaseAuthError({ status: 429, message: "Too many requests" }),     "invalid-credentials");
 });
+
+// 2026-12-05 — owner decision (2026-11-04): store keepers must NOT see Machine
+// Tracker. Only the built-in default role changes; saved DB roles are untouched.
+test("Store Manager default role does not include Machine Tracker", () => {
+  assert.equal(DEFAULT_ROLES["Store Manager"].pages.includes("machines"), false);
+  assert.equal(resolveCanView(storeMgr, DEFAULT_ROLES, "machines"), false);
+  assert.equal(resolveCanView(storeMgr, DEFAULT_ROLES, "inventory"), true);
+  assert.equal(resolveCanView(production, DEFAULT_ROLES, "machines"), true);
+});
