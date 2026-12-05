@@ -5,45 +5,31 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { DEFAULT_ROLES } from "../../auth/authStore.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { failMessage } from "../../utils/failMessage.js";
+import {
+  LayoutDashboard, Package, ArrowDownToLine, ArrowUpFromLine, Hourglass, RefreshCw, Wrench, Factory,
+  BarChart3, Bot, ScrollText, ShieldCheck, Settings, User, KeyRound, MessageCircle, FileText, Search, Lock, Eye,
+} from "lucide-react";
+import {
+  ROLE_PAGE_ROWS, ROLE_MODULE_ACTIONS, ACTION_LABELS, lockedPagesFor, normalizeRoleForm, applyLocks,
+  setPage, setAction, setRow, rowState, copyPermissionsFrom, pageSummary, previewPages, filterRows, isDirty,
+} from "../../utils/roleEditor.js";
 
-const ALL_MODULES = [
-  { key: "inventory", label: "Item Master",     actions: ["add", "edit", "delete", "adjust"] },
-  { key: "pipeline",  label: "Purchase Orders", actions: ["create", "approve", "reject", "ordered", "receive", "delete"] },
-  { key: "outward",   label: "BOM / Outward",   actions: ["bom", "manual", "editBOM"] },
-  { key: "machines",  label: "Machine Tracker", actions: ["updateStage"] },
-  { key: "vendors",   label: "Vendors",         actions: ["add", "edit", "delete"] },
-  { key: "inward",    label: "Inward",          actions: ["submit"] },
-  { key: "pending",   label: "Pending Stock",   actions: ["fulfill", "clear"] },
-  { key: "users",     label: "User Mgmt",       actions: ["view", "create", "edit", "delete"] },
-  { key: "roles",     label: "Role Mgmt",       actions: ["view", "create", "edit", "delete"] },
-];
+// Rows, action keys and labels live in utils/roleEditor.js (pure, unit-tested).
+const PAGE_LABELS = Object.fromEntries(ROLE_PAGE_ROWS.map((r) => [r.page, r.label]));
 
-const ALL_PAGES = [
-  "dashboard", "inventory", "inward", "outward", "pending",
-  "pipeline", "machines", "vendors", "analytics", "ai", "history", "audit", "settings", "users", "roles",
-];
-
-const PAGE_LABELS = {
-  dashboard: "Dashboard", inventory: "Item Master", inward: "Inward", outward: "BOM/Outward",
-  pending: "Pending Stock", pipeline: "Order Pipeline", machines: "Machine Tracker",
-  vendors: "Vendors", analytics: "Analytics", ai: "AI Assistant", history: "History & Reports",
-  audit: "Audit Trail", settings: "Settings", users: "User Management", roles: "Role Management",
+// Same stroked icons as the sidebar (navItems.js), so a row looks like the menu item it controls.
+const PAGE_ICONS = {
+  dashboard: LayoutDashboard, inventory: Package, inward: ArrowDownToLine, outward: ArrowUpFromLine,
+  pending: Hourglass, pipeline: RefreshCw, machines: Wrench, vendors: Factory, analytics: BarChart3,
+  ai: Bot, whatsapp: MessageCircle, history: ScrollText, reports: FileText, audit: ShieldCheck,
+  settings: Settings, users: User, roles: KeyRound,
 };
 
 const COLORS = ["#2640B0","#2E50D6","#15803d","#b45309","#be185d","#0f766e","#6d28d9","#B45309"];
 const ICONS  = ["👑","🛒","📦","🔧","🔑","📊","🏭","⚙️","👤","🔐"];
 
 function makeEmptyRole() {
-  const actions = {};
-  ALL_MODULES.forEach((m) => {
-    actions[m.key] = {};
-    m.actions.forEach((a) => { actions[m.key][a] = false; });
-  });
-  return {
-    label: "", icon: "👤", color: "#2640B0", badge: "",
-    pages: ["dashboard"],
-    actions,
-  };
+  return normalizeRoleForm({ label: "", icon: "👤", color: "#2640B0", badge: "", pages: ["dashboard"], actions: {} });
 }
 
 export default function RoleManagementPage({ canDo }) {
@@ -57,7 +43,6 @@ export default function RoleManagementPage({ canDo }) {
   const [newRoleKey, setNewRoleKey] = useState("");
   const [keyErr,     setKeyErr]     = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState(null);
-  const [activeTab,  setActiveTab]  = useState("pages");
   // Owner rule: every irreversible action asks "Are you sure?" first.
   const [resetConfirm, setResetConfirm] = useState(false);
 
@@ -78,45 +63,49 @@ export default function RoleManagementPage({ canDo }) {
   const canCreate = isSuperAdmin || canDo?.("roles", "create");
   const canDelete = isSuperAdmin || canDo?.("roles", "delete");
 
+  // Snapshot taken when the editor opens: drives the "Unsaved changes" bar and Discard.
+  const [initialForm, setInitialForm] = useState(null);
+  const [pageQuery, setPageQuery] = useState("");
+  const [showPreview, setShowPreview] = useState(false);
+  const [copySource, setCopySource] = useState("");
+
+  const resetEditorExtras = () => { setPageQuery(""); setShowPreview(false); setCopySource(""); };
+
   const openEdit = (key, role) => {
-    const conf = JSON.parse(JSON.stringify(role));
-    ALL_MODULES.forEach((m) => {
-      if (!conf.actions) conf.actions = {};
-      if (!conf.actions[m.key]) conf.actions[m.key] = {};
-      m.actions.forEach((a) => { if (conf.actions[m.key][a] === undefined) conf.actions[m.key][a] = false; });
-    });
+    const conf = normalizeRoleForm(role, key);
     setEditKey(key);
     setEditForm(conf);
+    setInitialForm(conf);
     setIsNew(false);
     setNewRoleKey(key);
     setKeyErr("");
-    setActiveTab("pages");
+    resetEditorExtras();
     setShowModal(true);
   };
 
   const openAdd = () => {
+    const blank = makeEmptyRole();
     setEditKey(null);
-    setEditForm(makeEmptyRole());
+    setEditForm(blank);
+    setInitialForm(blank);
     setIsNew(true);
     setNewRoleKey("");
     setKeyErr("");
-    setActiveTab("pages");
+    resetEditorExtras();
     setShowModal(true);
   };
 
-  const togglePage = (page) => {
-    setEditForm((f) => {
-      const has = f.pages.includes(page);
-      return { ...f, pages: has ? f.pages.filter((p) => p !== page) : [...f.pages, page] };
-    });
+  const formKey = isNew ? newRoleKey.trim() : editKey;
+  const dirty = isDirty(initialForm, editForm);
+  const togglePage = (page) => setEditForm((f) => setPage(f, page, !(f.pages || []).includes(page), formKey));
+  const toggleAction = (module, action) => setEditForm((f) => setAction(f, module, action, !f.actions?.[module]?.[action]));
+  const setWholeRow = (page, on) => setEditForm((f) => setRow(f, page, on, formKey));
+  const copyFrom = (srcKey) => {
+    setCopySource(srcKey);
+    if (!srcKey) return;
+    setEditForm((f) => copyPermissionsFrom(f, roles[srcKey], formKey));
   };
-
-  const toggleAction = (module, action) => {
-    setEditForm((f) => ({
-      ...f,
-      actions: { ...f.actions, [module]: { ...f.actions[module], [action]: !f.actions[module][action] } },
-    }));
-  };
+  const discardChanges = () => { if (initialForm) setEditForm(initialForm); setCopySource(""); };
 
   const handleSave = async () => {
     if (!editForm.label.trim()) return;
@@ -124,7 +113,7 @@ export default function RoleManagementPage({ canDo }) {
     if (!key) { setKeyErr("Role name/key is required"); return; }
     if (isNew && roles[key]) { setKeyErr("A role with this key already exists"); return; }
     const oldRole = roles[key] || null;
-    const newRole = { ...editForm, label: editForm.label.trim(), badge: editForm.badge.trim() || editForm.label.trim() };
+    const newRole = applyLocks({ ...editForm, label: editForm.label.trim(), badge: editForm.badge.trim() || editForm.label.trim() }, key);
     // AWAIT Supabase persistence — only update UI on success (B3 fix)
     const op  = isNew ? createRoleSupa : updateRoleSupa;
     const res = await op(key, newRole);
@@ -243,7 +232,7 @@ export default function RoleManagementPage({ canDo }) {
                 </div>
               </div>
               <div className="mb-3">
-                <div className="text-[10px] text-slate-500 mb-1.5 font-medium">Pages ({(role.pages || []).length})</div>
+                <div className="text-[10px] text-slate-500 mb-1.5 font-medium">{pageSummary(role).text}</div>
                 <div className="flex flex-wrap gap-1">
                   {(role.pages || []).map((p) => (
                     <span key={p} className="px-1.5 py-0.5 rounded text-[9px] text-slate-600" style={{ background: "rgba(26,31,46,0.06)" }}>{PAGE_LABELS[p] || p}</span>
@@ -258,7 +247,7 @@ export default function RoleManagementPage({ canDo }) {
       {/* Edit/Add Modal */}
       {showModal && editForm && (
         <div role="dialog" aria-modal="true" aria-label={isNew ? "New role" : `Edit role ${editForm.label}`} className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-2xl rounded-2xl flex flex-col mx-4" style={{ background: "#ffffff", border: "1px solid rgba(26,31,46,0.1)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)", maxHeight: "min(90vh, 90dvh)" }}>
+          <div className="re-modal w-full max-w-4xl rounded-2xl flex flex-col mx-4" style={{ background: "#ffffff", border: "1px solid rgba(26,31,46,0.1)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)", maxHeight: "min(90vh, 90dvh)" }}>
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(26,31,46,0.07)" }}>
               <h3 className="font-bold text-sm" style={{ color: "var(--text-strong)" }}>{isNew ? "New Role" : `Edit: ${editForm.label}`}</h3>
@@ -312,66 +301,109 @@ export default function RoleManagementPage({ canDo }) {
                 </div>
               </div>
 
-              {/* Tabs */}
-              <div className="flex gap-1 mb-4 p-1 rounded-lg" style={{ background: "rgba(26,31,46,0.05)" }}>
-                {["pages", "actions"].map((tab) => (
-                  <button key={tab} onClick={() => setActiveTab(tab)}
-                    className="flex-1 py-1.5 rounded-md text-xs font-semibold transition-all capitalize"
-                    style={{ background: activeTab === tab ? "rgba(26,31,46,0.1)" : "transparent", color: activeTab === tab ? "var(--text-strong)" : "var(--text-muted)" }}>
-                    {tab === "pages" ? "Page Access" : "Action Permissions"}
-                  </button>
-                ))}
-              </div>
-
-              {activeTab === "pages" && (
-                <div className="grid grid-cols-2 gap-2">
-                  {ALL_PAGES.map((page) => (
-                    <label key={page} className="flex items-center gap-2.5 px-3 py-2 rounded-lg cursor-pointer transition-all"
-                           style={{ background: "rgba(26,31,46,0.04)", border: "1px solid rgba(26,31,46,0.07)" }}>
-                      <input type="checkbox" checked={(editForm.pages || []).includes(page)} onChange={() => togglePage(page)}
-                        className="rounded" style={{ accentColor: editForm.color }} />
-                      <span className="text-xs text-slate-700">{PAGE_LABELS[page] || page}</span>
+              {/* Permissions: one grid, pages as rows */}
+              <section className="re-perm" aria-label="What this role can see and do">
+                <div className="re-toolbar">
+                  <div className="re-title">
+                    <h4>Access</h4>
+                    <span className="re-chip" data-role-summary aria-live="polite">{pageSummary(editForm).text}</span>
+                  </div>
+                  <div className="re-tools">
+                    <label className="re-search">
+                      <Search size={14} aria-hidden="true" />
+                      <span className="sr-only">Search pages</span>
+                      <input type="search" value={pageQuery} onChange={(e) => setPageQuery(e.target.value)} placeholder="Search pages" />
                     </label>
-                  ))}
+                    <label className="re-copy">
+                      <span className="sr-only">Copy from role</span>
+                      <select value={copySource} onChange={(e) => copyFrom(e.target.value)}>
+                        <option value="">Copy from role…</option>
+                        {Object.entries(roles).filter(([k]) => k !== editKey).map(([k, r]) => (
+                          <option key={k} value={k}>{r.label || k}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="button" className="re-btn" aria-pressed={showPreview} onClick={() => setShowPreview((v) => !v)}>
+                      <Eye size={14} aria-hidden="true" /> Preview as this role
+                    </button>
+                  </div>
                 </div>
-              )}
 
-              {activeTab === "actions" && (
-                <div className="space-y-4">
-                  {ALL_MODULES.map((mod) => (
-                    <div key={mod.key} className="rounded-xl p-4" style={{ background: "rgba(26,31,46,0.04)", border: "1px solid rgba(26,31,46,0.06)" }}>
-                      <div className="text-xs font-semibold mb-3" style={{ color: "var(--text-strong)" }}>{mod.label}</div>
-                      <div className="flex flex-wrap gap-2">
-                        {mod.actions.map((action) => {
-                          const checked = editForm.actions?.[mod.key]?.[action] ?? false;
-                          return (
-                            <label key={action} className="flex items-center gap-1.5 cursor-pointer px-2.5 py-1.5 rounded-lg transition-all"
-                                   style={{ background: checked ? `${editForm.color}15` : "rgba(26,31,46,0.05)", border: `1px solid ${checked ? editForm.color + "40" : "rgba(26,31,46,0.08)"}` }}>
-                              <input type="checkbox" checked={checked} onChange={() => toggleAction(mod.key, action)}
-                                className="rounded" style={{ accentColor: editForm.color }} />
-                              <span className="text-[11px] text-slate-700 capitalize">{action}</span>
-                            </label>
-                          );
-                        })}
+                {showPreview && (
+                  <div className="re-preview" data-role-preview>
+                    <div className="re-preview-head">Sidebar for {editForm.label.trim() || "this role"}</div>
+                    {previewPages(editForm).length ? (
+                      <ul>{ROLE_PAGE_ROWS.filter((r) => (editForm.pages || []).includes(r.page)).map((r) => {
+                        const Icon = PAGE_ICONS[r.page] || FileText;
+                        return <li key={r.page}><Icon size={14} aria-hidden="true" />{r.label}</li>;
+                      })}</ul>
+                    ) : (
+                      <p className="re-muted">No pages. Users with this role will see an empty menu.</p>
+                    )}
+                    <p className="re-muted">Read-only preview. Modules switched off in Settings stay hidden for everyone.</p>
+                  </div>
+                )}
+
+                <div className="re-grid" role="table" aria-label="Page access and actions">
+                  <div className="re-row re-head" role="row">
+                    <span role="columnheader">Page</span>
+                    <span role="columnheader">Can open</span>
+                    <span role="columnheader">Can do</span>
+                    <span role="columnheader" className="re-right">Whole row</span>
+                  </div>
+                  {filterRows(pageQuery).map((row) => {
+                    const Icon = PAGE_ICONS[row.page] || FileText;
+                    const on = (editForm.pages || []).includes(row.page);
+                    const locked = lockedPagesFor(formKey).includes(row.page);
+                    const state = rowState(editForm, row.page);
+                    const acts = ROLE_MODULE_ACTIONS[row.module] || [];
+                    return (
+                      <div key={row.page} className={`re-row${on ? " is-on" : ""}`} role="row" data-page-row={row.page}>
+                        <span className="re-page" role="cell"><Icon size={16} aria-hidden="true" />{row.label}</span>
+                        <span role="cell" className="re-cell-open">
+                          <button type="button" role="switch" aria-checked={on} disabled={locked}
+                            aria-label={`${row.label}: can open`} className="re-switch" onClick={() => togglePage(row.page)}
+                            title={locked ? "Always on for Super Admin" : undefined}>
+                            <span className="re-knob" />
+                          </button>
+                          {locked && <Lock size={12} aria-label="Locked" className="re-lock" />}
+                        </span>
+                        <span role="cell" className="re-acts">
+                          {acts.length ? acts.map((a) => {
+                            const checked = !!editForm.actions?.[row.module]?.[a];
+                            return (
+                              <button key={a} type="button" className="re-pill" aria-pressed={checked}
+                                aria-label={`${row.label}: ${ACTION_LABELS[a] || a}`} onClick={() => toggleAction(row.module, a)}>
+                                {ACTION_LABELS[a] || a}
+                              </button>
+                            );
+                          }) : <span className="re-muted">View only</span>}
+                        </span>
+                        <span role="cell" className="re-right re-rowbtns">
+                          <button type="button" className="re-link" disabled={state === "all"} onClick={() => setWholeRow(row.page, true)} aria-label={`${row.label}: turn all on`}>All</button>
+                          <button type="button" className="re-link" disabled={state === "none" || locked} onClick={() => setWholeRow(row.page, false)} aria-label={`${row.label}: turn all off`}>None</button>
+                        </span>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
+                  {filterRows(pageQuery).length === 0 && (
+                    <div className="re-empty">No page matches “{pageQuery}”. <button type="button" className="re-link" onClick={() => setPageQuery("")}>Clear search</button></div>
+                  )}
                 </div>
-              )}
+                <p className="re-muted re-foot-note">The database enforces these rules too; hiding a page here is not the only lock.</p>
+              </section>
             </div>
 
-            {/* Modal Footer */}
-            <div className="flex gap-2.5 px-6 py-4 flex-shrink-0" style={{ borderTop: "1px solid rgba(26,31,46,0.07)" }}>
-              <button onClick={() => setShowModal(false)}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
-                style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
-                Cancel
-              </button>
-              <button onClick={handleSave} disabled={!editForm.label.trim() || (isNew && !newRoleKey.trim())}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all"
-                style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", opacity: (!editForm.label.trim() || (isNew && !newRoleKey.trim())) ? 0.4 : 1, color: "#ffffff" }}>
-                {isNew ? "Create Role" : "Save Changes"}
-              </button>
+            {/* Footer: unsaved-changes bar */}
+            <div className={`re-bar${dirty ? " is-dirty" : ""}`} data-unsaved={dirty ? "true" : "false"}>
+              <span className="re-bar-msg" aria-live="polite">{dirty ? "Unsaved changes" : "No changes"}</span>
+              <div className="re-bar-btns">
+                <button onClick={() => setShowModal(false)} className="re-btn">Cancel</button>
+                {dirty && <button onClick={discardChanges} className="re-btn">Discard</button>}
+                <button onClick={handleSave} disabled={!editForm.label.trim() || (isNew && !newRoleKey.trim())} className="re-btn re-primary">
+                  {isNew ? "Create Role" : "Save Changes"}
+                </button>
+              </div>
             </div>
           </div>
         </div>

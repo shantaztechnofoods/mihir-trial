@@ -27,10 +27,12 @@
     ],
     "utils": [
       "utils/failMessage.js",
-      "utils/handoverLogic.js"
+      "utils/handoverLogic.js",
+      "utils/roleEditor.js"
     ]
   },
   "npm": [
+    "lucide-react",
     "react"
   ],
   "migrations": [
