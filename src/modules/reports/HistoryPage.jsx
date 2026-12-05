@@ -272,8 +272,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   const machineRows = machineLog.filter((m) => {
     if (!matchDate(m.createdDate)) return false;
     if (machineFilter && m.bomKey !== machineFilter) return false;
-    if (serialFilter  && !m.serialNo.toLowerCase().includes(serialFilter.toLowerCase())) return false;
-    if (q && !`${m.bomKey}${m.bomLabel}${m.serialNo}${m.stage}`.toLowerCase().includes(q)) return false;
+    if (serialFilter  && !(m.serialNo || "").toLowerCase().includes(serialFilter.toLowerCase())) return false;
+    if (q && ![m.bomKey, m.bomLabel, m.serialNo, m.stage].map((x) => x || "").join("").toLowerCase().includes(q)) return false;
     return true;
   });
   const machineCols = [
@@ -338,7 +338,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     reserved_fmt:  `${i.reservedStock ?? 0} ${i.unit || ""}`.trim(),
     available_fmt: `${i.availableStock ?? i.stock} ${i.unit || ""}`.trim(),
     status_label:  i.status === "critical" ? "Critical" : i.status === "warning" ? "Low" : "Safe",
-    value_fmt:     i.lastPurchaseRate ? `₹${(i.stock * i.lastPurchaseRate).toLocaleString("en-IN")}` : "—",
+    value_fmt:     i.lastPurchaseRate ? `₹${((Number(i.stock) || 0) * (Number(i.lastPurchaseRate) || 0)).toLocaleString("en-IN")}` : "—",
   }));
 
   // ── LOW STOCK REPORT ── (status critical/warning OR available ≤ reorder level)
@@ -377,16 +377,19 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   // ── VENDOR HISTORY ──
   const vendorMap = {};
   pos.forEach((p) => {
-    if (!vendorMap[p.vendor]) vendorMap[p.vendor] = { vendor: p.vendor, orders: 0, value: 0, received: 0, itemNames: new Set() };
-    vendorMap[p.vendor].orders++;
-    vendorMap[p.vendor].value += p.amount || 0;
-    if (p.status === "received") vendorMap[p.vendor].received++;
-    (p.lineItems||[]).forEach((l) => vendorMap[p.vendor].itemNames.add(l.name));
+    // A PO with no vendor used to crash the search (undefined.toLowerCase) and a text amount
+    // ("1200") was glued on as a string, so the value showed as "01200…".
+    const vk = p.vendor || "Unknown vendor";
+    if (!vendorMap[vk]) vendorMap[vk] = { vendor: vk, orders: 0, value: 0, received: 0, itemNames: new Set() };
+    vendorMap[vk].orders++;
+    vendorMap[vk].value += Number(p.amount) || 0;
+    if (p.status === "received") vendorMap[vk].received++;
+    (p.lineItems||[]).forEach((l) => { if (l && l.name) vendorMap[vk].itemNames.add(l.name); });
   });
   const vendorRows = Object.values(vendorMap)
     .filter((v) => {
       if (vendorFilter && v.vendor !== vendorFilter) return false;
-      if (q && !v.vendor.toLowerCase().includes(q)) return false;
+      if (q && !(v.vendor || "").toLowerCase().includes(q)) return false;
       return true;
     })
     .sort((a,b) => b.value - a.value);
@@ -1000,7 +1003,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             {/* KPI summary */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label:"Total PO Value",  value:`₹${pos.reduce((s,p)=>s+(p.amount||0),0).toLocaleString("en-IN")}`, icon:"💰", color:"#2E50D6" },
+                { label:"Total PO Value",  value:`₹${pos.reduce((s,p)=>s+(Number(p.amount)||0),0).toLocaleString("en-IN")}`, icon:"💰", color:"#2E50D6" },
                 { label:"Total POs",       value:pos.length,                                                           icon:"📋", color:"#2640B0" },
                 { label:"Machines Tracked",value:machineLog.length,                                                    icon:"🔧", color:"#15803d" },
                 { label:"Inward Entries",  value:inwardLog.length,                                                     icon:"📥", color:"#047857" },

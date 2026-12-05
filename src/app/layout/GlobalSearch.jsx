@@ -70,27 +70,27 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
   const LIMIT = 5;
 
   const matchedItems = lq.length < 2 ? [] : allItems.filter((i) =>
-    i.name.toLowerCase().includes(lq) ||
-    i.code.toLowerCase().includes(lq) ||
+    (i.name || "").toLowerCase().includes(lq) ||
+    (i.code || "").toLowerCase().includes(lq) ||
     (i.category || "").toLowerCase().includes(lq) ||
     (i.location || "").toLowerCase().includes(lq) ||
     (i.status || "").toLowerCase().includes(lq)
   );
   const matchedPOs = lq.length < 2 ? [] : pos.filter((p) =>
-    p.id.toLowerCase().includes(lq) ||
-    p.vendor.toLowerCase().includes(lq) ||
+    String(p.id || "").toLowerCase().includes(lq) ||
+    (p.vendor || "").toLowerCase().includes(lq) ||
     (p.status || "").toLowerCase().includes(lq) ||
-    (p.lineItems || []).some((l) => l.name.toLowerCase().includes(lq) || (l.code || "").toLowerCase().includes(lq))
+    (p.lineItems || []).some((l) => (l.name || "").toLowerCase().includes(lq) || (l.code || "").toLowerCase().includes(lq))
   );
   const matchedVendors = lq.length < 2 ? [] : vendorList.filter((v) =>
-    v.name.toLowerCase().includes(lq) ||
+    (v.name || "").toLowerCase().includes(lq) ||
     (v.category || "").toLowerCase().includes(lq) ||
     (v.phone || "").includes(lq) ||
     (v.contactPerson || "").toLowerCase().includes(lq) ||
     (v.email || "").toLowerCase().includes(lq)
   );
   const matchedMachines = lq.length < 2 ? [] : machineLog.filter((m) =>
-    m.bomKey.toLowerCase().includes(lq) ||
+    (m.bomKey || "").toLowerCase().includes(lq) ||
     (m.bomLabel || "").toLowerCase().includes(lq) ||
     (m.serialNo || "").toLowerCase().includes(lq) ||
     (m.stage || "").toLowerCase().includes(lq) ||
