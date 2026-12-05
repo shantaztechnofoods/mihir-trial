@@ -585,12 +585,12 @@ export default function UserManagementPage({ canDo }) {
 
               <div className="flex gap-2.5 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} disabled={submitting}
-                  className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
+                  className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
                   style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
                   Cancel
                 </button>
                 <button type="submit" disabled={submitting}
-                  className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all"
+                  className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
                   style={{
                     background: submitting ? "rgba(38, 64, 176,0.4)" : "#2640B0",
                     boxShadow: submitting ? "none" : "0 4px 12px rgba(38, 64, 176,0.35)",
@@ -634,7 +634,7 @@ export default function UserManagementPage({ canDo }) {
               </div>
               <div className="flex gap-2.5 pt-2">
                 <button type="button" onClick={() => !resetSubmitting && setShowResetModal(false)} disabled={resetSubmitting}
-                  className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
+                  className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
                   style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)", opacity: resetSubmitting ? 0.5 : 1 }}>
                   Cancel
                 </button>
@@ -651,7 +651,7 @@ export default function UserManagementPage({ canDo }) {
                       handleResetPassword();
                     }
                   }}
-                  className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2"
+                  className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2"
                   style={{
                     background: "linear-gradient(135deg,#2E50D6,#2640B0)",
                     opacity: (resetSubmitting || !resetPw.pw || resetPw.pw !== resetPw.confirm) ? 0.5 : 1,
@@ -685,7 +685,7 @@ export default function UserManagementPage({ canDo }) {
                 type="button"
                 onClick={() => { if (!deleteSubmitting) setDeleteConfirm(null); }}
                 disabled={deleteSubmitting}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
+                className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
                 style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)", opacity: deleteSubmitting ? 0.5 : 1 }}
               >
                 Cancel
@@ -701,7 +701,7 @@ export default function UserManagementPage({ canDo }) {
                   if (!deleteSubmitting) handleDelete(deleteConfirm);
                 }}
                 disabled={deleteSubmitting}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-2"
+                className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2"
                 style={{
                   background: "#dc2626",
                   boxShadow: deleteSubmitting ? "none" : "0 4px 12px rgba(239,68,68,0.35)",
