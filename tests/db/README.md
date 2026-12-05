@@ -84,3 +84,16 @@ correction, service role still work; `receive_pending_part` by a department rece
 the 16 rewritten policies give the same answers. The file re-runs the migration once (idempotency).
 `build_local_db.sh` now finds the migrations and `supabase_stubs.sql` relative to the repo (override with `MIG=`),
 and the stubs add the hosted `rls_auto_enable()` function that 073 refers to.
+
+## 076 — purchase_orders / vendors read lock
+
+`bash tests/db/build_local_db.sh 076` then
+`su postgres -c "psql -q -d erp_test -f tests/db/076_lock_po_vendor_read_tests.sql"`
+(run from the repo root: the file `\i`s the 076 migration and its rollback).
+Proves department staff, Production, disabled users and anon read 0 POs and
+0 vendors; super admin, Admin, Purchase Manager, Store Manager and
+Production Head (dashboard/history pages) still read all; per-user page
+overrides are honoured; writes and `receive_po` are unchanged; rollback
+restores the old rule. Note: `074_dev_audit_safety_tests.sql` asserts the
+074-era full-receive inward rows — run it against `build_local_db.sh 074`
+(one check differs on 075+, by design of 075).
