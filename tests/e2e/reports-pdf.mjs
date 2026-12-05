@@ -32,7 +32,15 @@ const augment = () => {
   const hs = J("erp_handovers");
   hs.push(hop(51, "Assembly", "Mechanical", 8));
   hs.push(hop(52, "Mechanical", "Electrical", 6, { overrunMinutes: 95, actualDurationMinutes: 575, overrunNarration: "Shaft re-machined, bearing seat out of tolerance" }));
-  hs.push(hop(53, "Electrical", "Trial", 4, { acceptedAt: new Date(Date.parse(iso(4)) + 300 * 60e3).toISOString() }));
+  // 2026-12-05: the late accept must fall on working days. The factory is closed every
+  // Tuesday (handoverLogic DEFAULT_WEEKLY_OFF_DAYS), and closed days don't count towards
+  // the accept window, so a hop sent and accepted on a Tuesday is never "late". When the
+  // test ran on a Saturday, "4 days ago" was a Tuesday and the late accept vanished.
+  // Pick the first of 4 / 3 / 5 days ago whose send AND accept (+5 h) days, in IST, are
+  // both working days. Same data, same assertions; only the day moves.
+  const istDay = (ms) => new Date(ms + 5.5 * 3600e3).getUTCDay();
+  const dLate = [4, 3, 5].find((d) => { const s = Date.now() - d * 86400e3; return istDay(s) !== 2 && istDay(s + 300 * 60e3) !== 2; });
+  hs.push(hop(53, "Electrical", "Trial", dLate, { acceptedAt: new Date(Date.parse(iso(dLate)) + 300 * 60e3).toISOString() }));
   hs.push(hop(54, "Trial", "Ready", 1.2));
   S("erp_handovers", hs);
   S("erp_checklist_responses", [
@@ -52,7 +60,7 @@ const augment = () => {
   const au = J("erp_audit");
   au.unshift({ id: 8001, ts: iso(5), date: "", user: "Super Admin", type: "machine_hold_set", module: "Machine", action: "Put ON HOLD", ref: "M-10", serialNo: "SN-105", details: { machineId: 5, department: "Electrical", reason: "Motor supplier late" } });
   au.unshift({ id: 8002, ts: iso(4.6), date: "", user: "Super Admin", type: "machine_hold_released", module: "Machine", action: "Released", ref: "M-10", serialNo: "SN-105", details: { machineId: 5, department: "Electrical", reason: "" } });
-  au.unshift({ id: 8003, ts: iso(3.8), date: "", user: "Mahesh Joshi", type: "handover_accepted", module: "Machine", action: "Accepted", ref: "M-10", serialNo: "SN-105", details: { handoverId: 53, machineId: 5, wasOverdue: true, holdReason: "Trial bay busy with another machine" } });
+  au.unshift({ id: 8003, ts: iso(dLate - 0.2), date: "", user: "Mahesh Joshi", type: "handover_accepted", module: "Machine", action: "Accepted", ref: "M-10", serialNo: "SN-105", details: { handoverId: 53, machineId: 5, wasOverdue: true, holdReason: "Trial bay busy with another machine" } });
   S("erp_audit", au);
 };
 
