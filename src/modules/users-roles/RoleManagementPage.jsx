@@ -421,12 +421,12 @@ export default function RoleManagementPage({ canDo }) {
             </div>
             <div className="flex gap-2.5 mt-6">
               <button onClick={() => setResetConfirm(false)} autoFocus
-                className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
+                className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
                 style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
                 Cancel
               </button>
               <button onClick={() => { setResetConfirm(false); handleReset(); }}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all"
+                className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
                 style={{ background: "#dc2626", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
                 Reset all roles
               </button>
@@ -446,12 +446,12 @@ export default function RoleManagementPage({ canDo }) {
             </div>
             <div className="flex gap-2.5 mt-6">
               <button onClick={() => setDeleteConfirm(null)}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
+                className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
                 style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
                 Cancel
               </button>
               <button onClick={() => handleDelete(deleteConfirm)}
-                className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all"
+                className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
                 style={{ background: "#dc2626", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
                 Delete Role
               </button>

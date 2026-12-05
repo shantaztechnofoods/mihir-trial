@@ -60,7 +60,7 @@ export function ModulesPanel({ settings, onSaveModules }) {
       })}
       <div className="mt-4 flex items-center gap-3 flex-wrap">
         <button type="button" data-save-modules disabled={busy || !dirty} onClick={save}
-                className="text-xs font-bold px-4 py-2 rounded-xl"
+                className="text-xs font-bold px-4 py-2 rounded-lg"
                 style={{ background: dirty ? "#2640B0" : "rgba(17,24,39,0.08)", color: dirty ? "#fff" : "#6b7280", minHeight: 40 }}>
           <SaveMorph busy={busy} saved={msg.startsWith("Saved") ? msg : null}><LeadLabel text="💾 Save modules" /></SaveMorph>
         </button>

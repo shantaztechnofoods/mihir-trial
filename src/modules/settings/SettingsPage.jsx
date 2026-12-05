@@ -154,7 +154,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
     } catch {}
   };
 
-  const inpCls = "w-full bg-white border border-slate-200 rounded-xl px-4 py-2.5 text-[13px] text-[#111827] placeholder-slate-400 outline-none focus:border-red-400/60 transition-colors";
+  const inpCls = "w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-[13px] text-[#111827] placeholder-slate-400 outline-none focus:border-blue-500/40 transition-colors";
 
   // SLabel / Toggle / Section are hoisted to module scope (above SETTINGS_DEFAULTS).
   // Defining them inside this component remounted every <Section> subtree on each
@@ -198,7 +198,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
           </span>
         )}
         <button onClick={() => handleSave()}
-                className="st-save inline-flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-xl transition-all duration-200"
+                className="st-save inline-flex items-center gap-2 text-xs font-bold px-4 py-2 rounded-lg transition-all duration-200"
                 style={{ background: saved ? "var(--st-okBg, rgba(22,163,74,0.12))" : "var(--st-saveBg, #2640B0)", color: saved ? "var(--st-okTx, #15803d)" : "var(--st-saveTx, #fff)", border: saved ? "var(--st-okBorder, 1px solid rgba(22,163,74,0.35))" : "var(--st-saveBorder, 1px solid rgba(38, 64, 176,0.45))", boxShadow: saved ? "none" : "var(--st-saveShadow, 0 0 12px rgba(46, 80, 214,0.3))" }}>
           <SaveMorph saved={saved} hold={2500}><LeadLabel text="💾 Save Changes" /></SaveMorph>
         </button>
@@ -593,7 +593,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                         <span className="text-[11px] text-slate-500 mr-1">Weekly off:</span>
                         {DAYS.map((d, i) => (
                           <button key={d} type="button" disabled={!canConfig} onClick={() => toggleDay(i)} aria-pressed={off.includes(i)}
-                                  className="text-[11px] font-bold px-2.5 py-1 rounded-md border transition-all disabled:opacity-60"
+                                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg border transition-all disabled:opacity-60"
                                   style={off.includes(i) ? { background: "#4338ca", color: "#fff", borderColor: "#4338ca" } : { background: "#fff", color: "#475569", borderColor: "rgba(17,24,39,0.15)" }}>
                             {d}
                           </button>
@@ -757,7 +757,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                     else alert("❌ Failed: " + (res?.error || "Unknown error"));
                   } catch (err) { alert("❌ Error: " + err.message); }
                 }}
-                  className="w-full py-3 rounded-xl text-[13px] font-bold text-white transition-all hover:scale-[1.01] active:scale-[0.99]"
+                  className="w-full py-3 rounded-lg text-[13px] font-bold text-white spring-tap focus-ring"
                   style={{ background: "#128c7e", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
                   📩 Send test message
                 </button>
@@ -812,7 +812,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                   <div className="text-[11px] text-slate-500 mt-0.5">Download a full backup file of all ERP data</div>
                 </div>
                 <button onClick={handleBackup}
-                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-xl border transition-all"
+                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-lg border transition-all"
                         style={{ color: backupOk ? "#15803d" : "#2E50D6", background: backupOk ? "rgba(22,163,74,0.10)" : "rgba(46, 80, 214,0.06)", borderColor: backupOk ? "rgba(22,163,74,0.28)" : "rgba(46, 80, 214,0.22)" }}>
                   {backupOk ? "✅ Downloaded" : "⬇ Backup Now"}
                 </button>
@@ -825,7 +825,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                   <div className="text-[11px] text-slate-500 mt-0.5">Download all inventory items as a CSV file (opens in Excel)</div>
                 </div>
                 <button onClick={handleExportExcel}
-                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-xl border transition-all text-green-400 hover:bg-green-500/10 border-green-500/20 hover:border-green-500/40">
+                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-lg border transition-all bg-green-50 text-green-700 border-green-200 hover:bg-green-100 hover:border-green-300">
                   <LeadIcon e="⬇" />Export Excel
                 </button>
               </div>
