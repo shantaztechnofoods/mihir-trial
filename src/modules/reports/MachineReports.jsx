@@ -10,6 +10,7 @@ import { TC_SHEET_CSS, TrialCertificateSheet } from "../trial-certificate/index.
 import { svgDataUri } from "../../shared/format.js";
 import { RPT_LEGAL_NAME, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import { reportShows, resolveReportMaster } from "./reportMaster.js";
+import { localIsoDate } from "../../stores/localDate.js";
 
 // ── 1. Customer report — only what a customer should see ────────────────
 // No employee names, delays, holds, ratings, internal remarks or pending
@@ -218,7 +219,7 @@ export function OnHoldReport({ period = "this_month", machineLog = [], handovers
   const label = (RPT_PERIODS.find(([k]) => k === period) || [null, "This month"])[1];
   const periodText = from === -Infinity ? "All time" : `${label} · ${rptFmtD(from)} to ${rptFmtD(Math.min(to, now))}`;
   return (
-    <ReportSheet kind="hold" settings={settings} title="On hold report" subtitle={periodText} refText={`HOLD-${new Date(now).toISOString().slice(0, 7)}`} generatedBy={generatedBy}>
+    <ReportSheet kind="hold" settings={settings} title="On hold report" subtitle={periodText} refText={`HOLD-${localIsoDate(new Date(now)).slice(0, 7)}`} generatedBy={generatedBy}>
       <div className="mr-summary rpt-summary-4" data-report-glance>
         {[{ k: "Machines held", v: machines.size }, { k: "Hold events", v: rows.length }, { k: "Still on hold", v: rows.filter((r) => r.open).length, red: rows.some((r) => r.open) }, { k: "Total time held", v: rows.length ? rptDur(totalMin) : "None" }]
           .map((g) => <div key={g.k} className={`mr-sum ${g.red ? "is-red" : ""}`}><div className="mr-sum-v">{g.v}</div><div className="mr-label">{g.k}</div></div>)}
@@ -277,7 +278,7 @@ export function PendingJobsReport({ includeDone = false, dept = "", machineLog =
   const age = (p) => { const t = rptMs(p.raisedAt); if (t == null) return ""; const end = p.status === "resolved" ? (rptMs(p.resolvedAt) || now) : now; return rptDur(Math.max(0, (end - t) / 60000)); };
   const critOpen = list.filter((p) => p.critical && pendingItemIsOpen(p)).length;
   return (
-    <ReportSheet kind="pending" settings={settings} title="Pending jobs report" subtitle={`${includeDone ? "Open and completed" : "Open"} jobs${dept ? ` · ${dept}` : " · all departments"}`} refText={`PJ-${new Date(now).toISOString().slice(0, 10)}`} generatedBy={generatedBy}>
+    <ReportSheet kind="pending" settings={settings} title="Pending jobs report" subtitle={`${includeDone ? "Open and completed" : "Open"} jobs${dept ? ` · ${dept}` : " · all departments"}`} refText={`PJ-${localIsoDate(new Date(now))}`} generatedBy={generatedBy}>
       <div className="mr-summary rpt-summary-4" data-report-glance>
         {[{ k: "Jobs listed", v: list.length }, { k: "Awaiting part / work", v: counts.awaiting || 0, red: (counts.awaiting || 0) > 0 }, { k: "Received, work to do", v: (counts.partial || 0) + (counts.received || 0) }, { k: "Critical open", v: critOpen, red: critOpen > 0 }]
           .map((g) => <div key={g.k} className={`mr-sum ${g.red ? "is-red" : ""}`}><div className="mr-sum-v">{g.v}</div><div className="mr-label">{g.k}</div></div>)}

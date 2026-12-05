@@ -916,7 +916,15 @@ export default function App() {
 
   const logAudit = (entry) => { appendAuditWithUser(entry); };
 
-  const handleUpdateStock = async (category, code, delta, eventType = null) => {
+  const handleUpdateStock = async (category, code, rawDelta, eventType = null) => {
+    // 2026-12-05 (bug hunt) — a string qty ("5") made `stock + delta` a string
+    // concat (10 + "5" = "105"); an empty/garbage input made it NaN and the
+    // NaN reached the stock column and the RPC. Coerce once, refuse non-numbers.
+    const delta = Number(rawDelta);
+    if (!Number.isFinite(delta)) {
+      flashStockError(`${code}: invalid quantity "${rawDelta}" — nothing was changed`);
+      return { success: false, error: "invalid quantity" };
+    }
     const dateStr = fmtDate(new Date());
     const event   = eventType || (delta > 0 ? "Restock" : "Usage");
     // 2026-12-05 (audit #11) — find the item by code even if the caller passed
@@ -932,8 +940,9 @@ export default function App() {
     // change is -5, not -10. 2026-12-05 (audit #12) — computed from the latest
     // items BEFORE setItems (not inside the updater, which React may run later
     // than the RPC below), so the RPC and the UI always use the same value.
-    const clampedStock = before ? roundQty(Math.max(0, before.stock + delta)) : null;
-    const actualDelta  = before ? roundQty(clampedStock - before.stock) : delta;
+    const beforeStock  = before ? (Number(before.stock) || 0) : 0;
+    const clampedStock = before ? roundQty(Math.max(0, beforeStock + delta)) : null;
+    const actualDelta  = before ? roundQty(clampedStock - beforeStock) : delta;
     if (before) {
       itemsRef.current = { ...cur, [cat]: cur[cat].map((i) => (i.code === code ? { ...i, stock: clampedStock } : i)) };
     }
@@ -945,7 +954,7 @@ export default function App() {
         ...prev,
         [c]: prev[c].map((i) => {
           if (i.code !== code) return i;
-          const newStock = roundQty(Math.max(0, i.stock + actualDelta));
+          const newStock = roundQty(Math.max(0, (Number(i.stock) || 0) + actualDelta));
           return {
             ...i,
             stock:   newStock,
@@ -970,8 +979,8 @@ export default function App() {
     // Only log when called as a standalone manual adjust (no eventType from a calling flow).
     // BOM/Inward/Outward/Receive flows pass an eventType and log their own audit entries.
     if (!eventType && before) {
-      const newStock = roundQty(Math.max(0, before.stock + delta));
-      const applied  = roundQty(newStock - before.stock);   // what really moved (stock floors at 0)
+      const newStock = roundQty(Math.max(0, beforeStock + delta));
+      const applied  = roundQty(newStock - beforeStock);   // what really moved (stock floors at 0)
       logAudit({
         type: "stock_adjust", module: "Inventory",
         action: `Stock Adjusted: ${before.name} ${before.stock} → ${newStock} (${applied > 0 ? "+" : ""}${applied})`,
@@ -1204,7 +1213,7 @@ export default function App() {
                               archivedItems={archivedItems} onRestoreItem={guarded.restoreItemRow}
                               onBulkAddItems={handleBulkAddItems}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
-    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r.success) notSaved("Manual inward", r.error); }); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo} />,
+    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r?.success) notSaved("Manual inward", r?.error); }, (e) => notSaved("Manual inward", e)); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo} />,
     outward:   <OutwardPage {...outwardPageProps} />,
     pending:   <PendingPage   pendingLog={pendingLog} items={items} bomDefs={bomDefs}
                               machineLog={machineLog}

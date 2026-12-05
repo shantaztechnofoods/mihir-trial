@@ -48,6 +48,7 @@
     "utils": [
       "utils/gst.js",
       "utils/parseDate.js",
+      "utils/poReceive.js",
       "utils/poTemplate.js",
       "utils/priceHistory.js",
       "utils/vendorOnTime.js",

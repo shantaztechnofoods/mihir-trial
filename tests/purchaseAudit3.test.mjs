@@ -17,7 +17,7 @@ const slice = (start, end) => {
 };
 
 test("PO receive logs pending_fulfilled for stock that went to shortfalls", () => {
-  const h = slice("const handleReceivePO = async (id) => {", "const handleDeletePO");
+  const h = slice("const handleReceivePO = async (id, receivedLines) => {", "const handleDeletePO");
   assert.match(h, /type: "pending_fulfilled", module: "Pending"/);
   assert.match(h, /auto: "po", po: id/);
   assert.match(h, /Object\.entries\(lineDeductions\)\.forEach/);

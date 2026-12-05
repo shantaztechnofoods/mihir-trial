@@ -445,7 +445,7 @@ export function createOutwardHandlers(shell) {
         setPendingLog((prev) => prev.filter((p) => !issueIds.includes(String(p.issueId))));
         if (isSupabaseEnabled()) {
           orphans.forEach((p) => {
-            if (p.id) pendingDelete(p.id).then((r) => { if (!r.success) notSaved("Remove from rack: pending delete", r.error); });
+            if (p.id) pendingDelete(p.id).then((r) => { if (!r?.success) notSaved("Remove from rack: pending delete", r?.error); }, (e) => notSaved("Remove from rack: pending delete", e));
           });
         }
       }
@@ -455,14 +455,14 @@ export function createOutwardHandlers(shell) {
     if (issueIds.length) {
       setOutwardLog((prev) => prev.filter((e) => !issueIds.includes(String(e.id))));
       if (isSupabaseEnabled()) {
-        issueIds.forEach((iid) => deleteOutwardByIssueId(iid).then((r) => { if (!r.success) notSaved("Remove from rack: outward delete", r.error); }));
+        issueIds.forEach((iid) => deleteOutwardByIssueId(iid).then((r) => { if (!r?.success) notSaved("Remove from rack: outward delete", r?.error); }, (e) => notSaved("Remove from rack: outward delete", e)));
       }
     }
 
     // 4) Remove the machine itself
     setMachineLog((prev) => prev.filter((m) => String(m.id) !== String(machineId)));
     if (isSupabaseEnabled()) {
-      machineDelete(machineId).then((r) => { if (!r.success) notSaved("Remove from rack: machine delete", r.error); });
+      machineDelete(machineId).then((r) => { if (!r?.success) notSaved("Remove from rack: machine delete", r?.error); }, (e) => notSaved("Remove from rack: machine delete", e));
     }
 
     logAudit({

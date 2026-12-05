@@ -23,7 +23,8 @@
     "handleUpdateItemRow"
   ],
   "stores": [
-    "stores/itemsStore.js"
+    "stores/itemsStore.js",
+    "stores/localDate.js"
   ],
   "shared": [
     "shared/components/ArchivedSection.jsx",

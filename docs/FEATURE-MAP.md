@@ -420,8 +420,10 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 * **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:110`),
   Edit `:406`, **Reset PW** `:413` (`handleResetPassword` `:273`, `:651`), **Disable/Enable** `:420` (`handleToggleStatus` `:237`), Delete `:434`
   (`handleDelete` `:198`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
-* **Role Management** (`RoleManagementPage`): Page Access + Action Permissions per role `:317`, Create Role / Save Changes `:369`
-  (`handleSave` `:120`), Delete Role `:420` (`handleDelete` `:141`), **Reset to Defaults** `:184`, `:395` (`handleReset` `:154`).
+* **Role Management** (`RoleManagementPage`): Role editor: one grid (pages as rows, Can open + actions, row All/None) `:347`,
+  **Copy from role** `:320`, "Sees N of 17 pages" chip, **Preview as this role** `:327`, unsaved bar, search, phone cards;
+  logic `utils/roleEditor.js`. Create Role / Save Changes `:404` (`handleSave` `:110`), Delete Role `:456` (`handleDelete` `:131`),
+  **Reset to Defaults** `:177` (`handleReset` `:144`).
 * Owner rule: never create users or change permissions without the owner's clear yes.
 
 ---
@@ -666,7 +668,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleCreateMachine` | `src/modules/outward/handlers.js:193` |
 | `handleCreateMachineFirst` | `src/modules/outward/OutwardPage.jsx:153` |
 | `handleCreatePO` | `src/modules/order-pipeline/handlers.js:26` |
-| `handleDelete` | `src/modules/users-roles/RoleManagementPage.jsx:141` |
+| `handleDelete` | `src/modules/users-roles/RoleManagementPage.jsx:131` |
 | `handleDeleteAttachment` | `src/modules/machine-tracker/handlers.js:1146` |
 | `handleDeleteBOM` | `src/modules/bom/handlers.js:119` |
 | `handleDeleteChecklistTemplate` | `src/modules/settings/handlers.js:119` |
@@ -704,7 +706,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleRemoveRackMachine` | `src/modules/bom/handlers.js:16` |
 | `handleRenameBOM` | `src/modules/bom/handlers.js:176` |
 | `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:187` |
-| `handleReset` | `src/modules/users-roles/RoleManagementPage.jsx:154` |
+| `handleReset` | `src/modules/users-roles/RoleManagementPage.jsx:144` |
 | `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:273` |
 | `handleResolvePendingItem` | `src/modules/pending-jobs/handlers.js:69` |
 | `handleRestoreBOM` | `src/modules/bom/handlers.js:160` |
