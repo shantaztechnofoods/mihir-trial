@@ -36,10 +36,10 @@ test("#5: the worst fire-and-forget mirrors now surface", () => {
   const bom = read("src/modules/bom/handlers.js");
   for (const l of ["BOM update", "BOM create", "BOM duplicate", "BOM rename", "BOM label update",
                    "BOM rename: machine cascade", "BOM rename: outward cascade", "BOM rename: pending cascade"])
-    assert.ok(bom.includes(`notSaved("${l}", r.error)`), l);
+    assert.ok(bom.includes(`notSaved("${l}", r?.error)`), l);
   const op = read("src/modules/order-pipeline/handlers.js");
-  assert.ok(op.includes('notSaved("PO update", r.error)'));
-  assert.ok(op.includes('notSaved("PO receive: pending update", r.error)') && op.includes('notSaved("PO receive: pending delete", r.error)'));
+  assert.ok(op.includes('notSaved("PO update", r?.error)'));
+  assert.ok(op.includes('notSaved("PO receive: pending update", r?.error)') && op.includes('notSaved("PO receive: pending delete", r?.error)'));
   const inw = read("src/modules/inward/handlers.js");
   // 074: with Supabase the inward pending update/delete mirrors are replaced by ONE
   // fulfil_pending_on_inward() transaction; its failure surfaces the same way.

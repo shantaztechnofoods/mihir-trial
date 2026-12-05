@@ -9,7 +9,9 @@
   ],
   "dependsOn": {},
   "handlers": [],
-  "stores": [],
+  "stores": [
+    "stores/localDate.js"
+  ],
   "shared": [
     "shared/components/LeadIcon.jsx",
     "shared/components/PageHeader.jsx"

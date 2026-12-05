@@ -40,6 +40,7 @@
     "stores/attachmentsStore.js",
     "stores/checklistsStore.js",
     "stores/handoverStore.js",
+    "stores/localDate.js",
     "stores/machinesStore.js",
     "stores/outwardStore.js",
     "stores/pendingItemsStore.js",

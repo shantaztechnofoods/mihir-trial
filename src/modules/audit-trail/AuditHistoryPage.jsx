@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { getAuditLog, subscribeAudit } from "../../auth/auditStore.js";
 import { fetchAuditFromSupabase } from "./auditFetch.js";
 import { isSupabaseEnabled } from "../../config/env.js";
+import { localIsoDate } from "../../stores/localDate.js";
 
 const MODULE_LABELS = {
   Auth: "🔐 Authentication",
@@ -110,7 +111,7 @@ function exportCSV(rows) {
   const blob = new Blob([head + "\n" + body], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url;
-  a.download = `audit_trail_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+  a.download = `audit_trail_${localIsoDate()}.csv`; a.click();
   URL.revokeObjectURL(url);
 }
 
@@ -134,7 +135,7 @@ function exportExcel(rows) {
   const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url;
-  a.download = `audit_trail_${new Date().toISOString().slice(0, 10)}.xls`; a.click();
+  a.download = `audit_trail_${localIsoDate()}.xls`; a.click();
   URL.revokeObjectURL(url);
 }
 
