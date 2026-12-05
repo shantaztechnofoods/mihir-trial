@@ -7,7 +7,7 @@ import { roundQty } from "../../shared/format.js";
 import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
 
 export function createInwardHandlers(shell) {
-  const { flashStockError, handleUpdateStock, items, logAudit, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog } = shell;
+  const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog } = shell;
 
   const handleInwardComplete = async (code, category, inwardQty) => {
     // Auto-fulfill pending entries for this item with the newly received stock
@@ -35,7 +35,9 @@ export function createInwardHandlers(shell) {
             // pending update could then be refused, leaving the shortfall open.
             const fr = await fulfilPendingOnInward(code, fulfillments.map(({ entry, canFulfill }) => ({ id: entry.id, qty: canFulfill })));
             if (!fr.success) {
-              flashStockError(`${fulfillments[0].entry.name || code}: received, but the pending shortfall could not be fulfilled — ${fr.error || "refused"}. Fulfil it from Pending Stock.`);
+              // Nothing moved (one transaction): stock stays in the store, the
+              // shortfall stays open — say so (red "Not saved" toast, #347).
+              notSaved("Inward: pending fulfil", `${fulfillments[0].entry.name || code}: ${fr.error || "refused"} — fulfil it from Pending Stock`);
               return;
             }
             reconcileItems();   // pull the stock the database just moved

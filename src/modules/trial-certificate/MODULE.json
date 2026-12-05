@@ -18,6 +18,7 @@
     "handleUpdateTrialCertificate"
   ],
   "stores": [
+    "stores/localDate.js",
     "stores/machinesStore.js"
   ],
   "shared": [

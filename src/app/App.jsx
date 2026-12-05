@@ -215,6 +215,11 @@ export default function App() {
     }
     return out;
   });
+  // 2026-12-05 (audit #12) — latest items for handleUpdateStock's clamp. Synced
+  // on every render; handleUpdateStock also advances it so batched calls in one
+  // tick clamp against each other's result, exactly like the functional updater.
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   // 2026-11-05 — archived (never deleted) items for Item Master → Archived (N).
   const [archivedItems, setArchivedItems] = useState([]);
@@ -376,7 +381,7 @@ export default function App() {
     const adminWrites = currentUser?.role === "Admin" ? adminSettingsPatch(before, newSettings, SETTINGS_DEFAULTS.report) : null;
     const res = adminWrites ? await saveSettingsKeys(newSettings, adminWrites) : await saveSettings(newSettings);
     if (!res.success) {
-      console.warn("[App] handleSaveSettings: Supabase save failed —", res.error);
+      saveFailed("Settings", res.error);
       return res;
     }
     // Audit trail: company settings (name, GST, address, phone, PO template,
@@ -445,6 +450,14 @@ export default function App() {
       return [...prev, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, what, detail, at: new Date() }];
     });
   }, []);
+  // dev-audit #5 — the ONE call for a fire-and-forget mirror that failed:
+  // logs it (saveFailed → OfflineBanner) AND shows the persistent red toast.
+  // Local state is kept as-is (the toast tells the operator the screen is not
+  // stored and to reload); handlers that already roll back keep doing so.
+  const notSaved = useCallback((where, err) => {
+    saveFailed(where, err);
+    flashSaveError(where, `Not saved — check the network and try again. (${(err && (err.message || err)) || "unknown error"})`);
+  }, [flashSaveError]);
   const dismissSaveError = useCallback((id) => {
     setSaveErrors((prev) => prev.filter((e) => e.id !== id));
   }, []);
@@ -906,37 +919,49 @@ export default function App() {
   const handleUpdateStock = async (category, code, delta, eventType = null) => {
     const dateStr = fmtDate(new Date());
     const event   = eventType || (delta > 0 ? "Restock" : "Usage");
-    const before  = items[category]?.find((i) => i.code === code);
+    // 2026-12-05 (audit #11) — find the item by code even if the caller passed
+    // a stale/wrong category; never crash on a missing category.
+    const catOf = (src) => ((src[category] || []).some((i) => i.code === code)
+      ? category
+      : Object.keys(src).find((c) => Array.isArray(src[c]) && src[c].some((i) => i.code === code)) || category);
+    const cur     = itemsRef.current || {};
+    const cat     = catOf(cur);
+    const before  = (cur[cat] || []).find((i) => i.code === code);
     // The real delta actually applied after the stock-floor clamp. A negative
     // over-issue (stock 5, delta -10) lands local stock at 0, so the applied
-    // change is -5, not -10. We capture it from inside the functional updater
-    // (which sees the latest prev, same as the clamp) and send THAT to Supabase
-    // — otherwise the DB drifts negative while the UI shows 0 and a reload
-    // reads back the wrong number. Deterministic given prev, so a StrictMode
-    // double-invoke is harmless.
-    let actualDelta = delta;
+    // change is -5, not -10. 2026-12-05 (audit #12) — computed from the latest
+    // items BEFORE setItems (not inside the updater, which React may run later
+    // than the RPC below), so the RPC and the UI always use the same value.
+    const clampedStock = before ? roundQty(Math.max(0, before.stock + delta)) : null;
+    const actualDelta  = before ? roundQty(clampedStock - before.stock) : delta;
+    if (before) {
+      itemsRef.current = { ...cur, [cat]: cur[cat].map((i) => (i.code === code ? { ...i, stock: clampedStock } : i)) };
+    }
     // Optimistic local update (immediate UI)
-    setItems((prev) => ({
-      ...prev,
-      [category]: prev[category].map((i) => {
-        if (i.code !== code) return i;
-        const newStock = roundQty(Math.max(0, i.stock + delta));
-        actualDelta    = roundQty(newStock - i.stock);
-        return {
-          ...i,
-          stock:   newStock,
-          status:  recomputeStatus(newStock, i.min),
-          trend:   [...i.trend.slice(1), newStock],
-          history: [{ date: dateStr, event, change: actualDelta, qty: newStock }, ...(i.history || [])],
-        };
-      }),
-    }));
+    setItems((prev) => {
+      const c = catOf(prev);
+      if (!Array.isArray(prev[c])) return prev;
+      return {
+        ...prev,
+        [c]: prev[c].map((i) => {
+          if (i.code !== code) return i;
+          const newStock = roundQty(Math.max(0, i.stock + actualDelta));
+          return {
+            ...i,
+            stock:   newStock,
+            status:  recomputeStatus(newStock, i.min),
+            trend:   [...(i.trend || []).slice(1), newStock],
+            history: [{ date: dateStr, event, change: actualDelta, qty: newStock }, ...(i.history || [])],
+          };
+        }),
+      };
+    });
     // Persist to Supabase (no-op when local mode). Send the clamped actualDelta
     // so the DB matches the UI exactly.
     if (isSupabaseEnabled()) {
       const res = await updateStockAndHistory(category, code, actualDelta, event);
       if (!res.success) {
-        console.warn("[App] handleUpdateStock: Supabase persist failed —", res.error);
+        saveFailed("Stock movement", res.error);
         flashStockError(`${before?.name || code}: ${res.error || "movement rejected"}`);
         reconcileItems();   // revert optimistic UI to DB truth
         return { success: false, error: res.error };
@@ -993,7 +1018,7 @@ export default function App() {
         return machineAppendHistory(m.id, { entries: [entry], fullHistory: [...(m.history || []), entry] });
       })).then((results) => {
         const failed = results.filter((r) => !r.success);
-        if (failed.length) console.warn("[App] notifyMachineComplete: Supabase failed", failed);
+        if (failed.length) notSaved(`Machine history ("All materials issued", ${failed.length} machine${failed.length === 1 ? "" : "s"})`, failed.map((r) => r.error).filter(Boolean).join("; "));
       });
     }
   };
@@ -1078,7 +1103,7 @@ export default function App() {
   const shellRegistry = {};
   const call = makeShellCall(shellRegistry);
   const shell = {
-    logAudit, canDo, currentUser, settings, goToPage, flashSaveError, flashStockError,
+    logAudit, canDo, currentUser, settings, goToPage, flashSaveError, flashStockError, notSaved,
     handleUpdateStock, handleRegisterSignature, handleSaveSettings, inFlightRef, rackSlotReservationRef,
     allUsers, checklistTemplates, setAllUsers, setAttachments, setChecklistResponses, setChecklistTemplates,
     setDeptRatings, setHandovers, setMachineLog, setOutwardLog, setPendingHandoverItems, setSettings,
@@ -1178,7 +1203,7 @@ export default function App() {
                               onDeleteBOM={guarded.deleteBOM}
                               archivedItems={archivedItems} onRestoreItem={guarded.restoreItemRow}
                               onBulkAddItems={handleBulkAddItems} />,
-    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r.success) console.warn("[App] Inward create Supabase failed:", r.error); }); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo} />,
+    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r.success) notSaved("Manual inward", r.error); }); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo} />,
     outward:   <OutwardPage {...outwardPageProps} />,
     pending:   <PendingPage   pendingLog={pendingLog} items={items} bomDefs={bomDefs}
                               machineLog={machineLog}

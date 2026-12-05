@@ -8,7 +8,7 @@ import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemD
 import { generateItemCode } from "./itemImport.js";
 
 export function createItemMasterHandlers(shell) {
-  const { currentUser, items, logAudit, setArchivedItems, setItems } = shell;
+  const { currentUser, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
 
   // ── Item handlers ── (routed through itemsStore: Supabase when enabled, localStorage otherwise)
   const handleCreateItemRow = async (category, newItem) => {
@@ -21,7 +21,7 @@ export function createItemMasterHandlers(shell) {
       console.error("%c[App] handleCreateItemRow → itemCreate THREW:", "color:#ef4444;font-weight:bold", thrown);
       return { success: false, error: `itemCreate threw: ${thrown?.message || thrown}` };
     }
-    if (!res.success) { console.warn("[App] item create failed:", res.error); return { success: false, error: res.error }; }
+    if (!res.success) { saveFailed("Item create", res.error); return { success: false, error: res.error }; }
     setItems((prev) => ({ ...prev, [category]: [...(prev[category] || []), res.item] }));
     // Audit trail: creating a new SKU is a master-data change — operators need to be
     // able to answer "who added FUSE-10A on which date?" in History / Audit Trail.
@@ -45,7 +45,7 @@ export function createItemMasterHandlers(shell) {
     console.info("[App] handleUpdateItemRow", { origCode, origCategory, newCode: updatedItem.code, newCategory });
     const before = (items[origCategory] || []).find((i) => i.code === origCode);
     const res = await itemUpdate(origCode, origCategory, updatedItem, newCategory);
-    if (!res.success) { console.warn("[App] item update failed:", res.error); return { success: false, error: res.error }; }
+    if (!res.success) { saveFailed("Item update", res.error); return { success: false, error: res.error }; }
     const target = newCategory || origCategory;
     setItems((prev) => {
       const next = { ...prev };
@@ -78,7 +78,7 @@ export function createItemMasterHandlers(shell) {
     console.info("[App] handleDeleteItemRow (archive)", { code, category });
     const before = (items[category] || []).find((i) => i.code === code);
     const res = await itemDelete(category, code);
-    if (!res.success) { console.warn("[App] item archive failed:", res.error); return { success: false, error: res.error }; }
+    if (!res.success) { saveFailed("Item archive", res.error); return { success: false, error: res.error }; }
     setItems((prev) => ({ ...prev, [category]: (prev[category] || []).filter((i) => i.code !== code) }));
     if (before) setArchivedItems((prev) => [{ category, item: { ...before, archived: true, archivedAt: new Date().toISOString() } }, ...prev.filter((x) => x.item?.code !== code)]);
     // Audit trail: capture name, unit and stock at archive time.
@@ -95,7 +95,7 @@ export function createItemMasterHandlers(shell) {
     const code = item?.code;
     if (!code) return { success: false, error: "item not found" };
     const res = await itemRestore(category, code);
-    if (!res.success) { console.warn("[App] item restore failed:", res.error); return { success: false, error: res.error }; }
+    if (!res.success) { saveFailed("Item restore", res.error); return { success: false, error: res.error }; }
     const back = { ...(res.item || item), archived: undefined, archivedAt: undefined };
     const cat = back.category || category;
     setItems((prev) => ({ ...prev, [cat]: [...(prev[cat] || []).filter((i) => i.code !== code), { ...back, status: recomputeStatus(back.stock, back.min) }] }));
@@ -128,7 +128,7 @@ export function createItemMasterHandlers(shell) {
     if (Number(existing.defaultPurchaseRate || 0) === r) return { success: true, noop: true };
     const merged = { ...existing, defaultPurchaseRate: r };
     const res = await itemUpdate(existing.code, cat, merged, cat);
-    if (!res.success) { console.warn("[App] handleSetItemDefaultRate failed", res.error); return res; }
+    if (!res.success) { notSaved("Default rate", res.error); return res; }
     setItems((prev) => ({
       ...prev,
       [cat]: (prev[cat] || []).map((i) => i.code === code ? { ...i, defaultPurchaseRate: r } : i),
@@ -252,7 +252,7 @@ export function createItemMasterHandlers(shell) {
         failed++; failures.push({ name: row?.name, error: e?.message || String(e) });
       }
     }
-    if (failures.length) console.warn("[App] handleBulkAddItems — per-row failures:", failures);
+    if (failures.length) saveFailed("Item import (some rows)", failures);
     return { imported, updated, failed, failures };
   };
 
@@ -265,7 +265,7 @@ export function createItemMasterHandlers(shell) {
     const dateStr  = fmtDate(new Date());
     if (isSupabaseEnabled()) {
       const res = await updateStockAndHistory(category, code, delta, `Correction: ${reason || "Super Admin adjustment"}`);
-      if (!res.success) { console.warn("[App] handleInventoryCorrection: Supabase failed —", res.error); return { success: false, error: res.error }; }
+      if (!res.success) { saveFailed("Stock correction", res.error); return { success: false, error: res.error }; }
     }
     setItems((prev) => ({
       ...prev,

@@ -11,7 +11,7 @@ import { createPendingItem, resolvePendingItem, receivePendingItem, receivePendi
 import { waAlertTime } from "../whatsapp/index.js";
 
 export function createPendingJobsHandlers(shell) {
-  const { authCanDo, call, currentUser, handleUpdateStock, issuePendingRef, items, logAudit, machineLog, pendingHandoverItems, receivePartRef, reconcileItems, sendWhatsApp, setPendingHandoverItems, settings } = shell;
+  const { authCanDo, call, currentUser, handleUpdateStock, issuePendingRef, items, logAudit, saveFailed, machineLog, pendingHandoverItems, receivePartRef, reconcileItems, sendWhatsApp, setPendingHandoverItems, settings } = shell;
   const handleAddOutward = (...args) => call("inventory.addOutward", ...args);
 
   // Phase 1 — raise a fault mid-work against the department that must fix it.
@@ -175,7 +175,7 @@ export function createPendingJobsHandlers(shell) {
           });
         } else {
           completeError = done.error || "";
-          console.warn("[App] part fully received but the job could not be completed", completeError);
+          saveFailed("Pending job complete on receipt", completeError);
         }
       }
       return { ...res, stockInwarded, completed, completeError };

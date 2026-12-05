@@ -8,31 +8,32 @@ import { deleteFollowUpsByPO, createFollowUp as followupCreate, updateFollowUp a
 import { deleteInwardByPO } from "../../stores/inwardStore.js";
 import { updateStockAndHistory } from "../../stores/itemsStore.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete } from "../../stores/pendingStore.js";
-import { createPO as poCreate, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
+import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 
 export function createOrderPipelineHandlers(shell) {
-  const { currentUser, flashStockError, followUps, items, logAudit, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;
+  const { currentUser, flashStockError, followUps, items, logAudit, notSaved, saveFailed, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;
 
   // ── PO handlers ──
-  // 074 — with Supabase the number comes from the database (next_po_number,
-  // a sequence), so two buyers at the same moment never get the same PO-N.
-  // Local mode (and a database without migration 074) keeps max+1. Local
-  // mode stays synchronous: nothing is awaited before the PO is added.
-  const localNextPOId = () => {
+  // dev-audit #4 — the PO number comes from the database (migration 074:
+  // next_po_number(), a sequence), so two buyers at the same moment never get
+  // the same PO-N. Fallbacks, kept from #347: when the RPC is unavailable the
+  // browser's max+1 is used, and a number taken by another buyer (23505) is
+  // retried with the next number, up to PO_CREATE_RETRIES times; any other
+  // failure, or running out of retries, shows the red "Not saved" toast. The
+  // PO stays on screen either way — never dropped silently. Local mode awaits
+  // nothing before the PO is added.
+  const PO_CREATE_RETRIES = 3;
+  const handleCreatePO = async (data) => {
     const maxNum = pos.reduce((mx, p) => {
       const n = parseInt(p.id.replace("PO-", ""), 10);
       return isNaN(n) ? mx : Math.max(mx, n);
     }, 0);
-    return `PO-${maxNum + 1}`;
-  };
-  const handleCreatePO = (data) => {
-    if (!isSupabaseEnabled()) return createPOWithId(data, localNextPOId());
-    return nextPONumber().then((r) => {
-      if (!r.success) console.warn("[App] next_po_number failed — using max+1:", r.error);
-      return createPOWithId(data, r.success ? r.id : localNextPOId());
-    });
-  };
-  const createPOWithId = (data, newId) => {
+    let newId = `PO-${maxNum + 1}`;
+    if (isSupabaseEnabled()) {
+      const n = await nextPONumber();
+      if (n.success) newId = n.id;
+      else console.info("[App] next_po_number unavailable — using max+1 (23505 retry below):", n.error);
+    }
     const dateStr = fmtDate(new Date());
     const count   = (data.lineItems || []).length;
     const newPO   = {
@@ -44,8 +45,25 @@ export function createOrderPipelineHandlers(shell) {
       ],
     };
     setPos((prev) => [newPO, ...prev]);
-    if (isSupabaseEnabled()) poCreate(newPO).then((r) => { if (!r.success) console.warn("[App] PO create Supabase failed:", r.error); });
-    logAudit({ type: "po_created", module: "Purchase", action: `PO Created: ${newId}`, ref: newId, vendor: data.vendor, amount: data.amount || 0, details: { items: count, status: "pending" } });
+    let po = newPO;
+    if (isSupabaseEnabled()) {
+      for (let attempt = 0; ; attempt++) {
+        const r = await poCreate(po);
+        if (r.success) break;
+        if (!isUniqueViolation(r) || attempt >= PO_CREATE_RETRIES) {
+          notSaved(`PO create (${po.id})`, attempt > 0 ? `${r.error || "unknown error"} — after ${attempt} retr${attempt === 1 ? "y" : "ies"} with a new number` : r.error);
+          return { success: false, error: r.error, id: po.id };
+        }
+        const again = await nextPONumber();
+        const nextId = again.success ? again.id : `PO-${maxNum + 2 + attempt}`;
+        const fromId = po.id;
+        console.info("[App] PO number taken — retrying", { fromId, nextId });
+        po = { ...po, id: nextId };
+        setPos((prev) => prev.map((p) => (p.id === fromId ? { ...p, id: nextId } : p)));
+      }
+    }
+    logAudit({ type: "po_created", module: "Purchase", action: `PO Created: ${po.id}`, ref: po.id, vendor: data.vendor, amount: data.amount || 0, details: { items: count, status: "pending" } });
+    return { success: true, id: po.id };
   };
 
   const handleUpdatePO = (id, updates) => {
@@ -63,7 +81,7 @@ export function createOrderPipelineHandlers(shell) {
       supabaseUpdates.activityLog = newLog;
       return { ...p, ...updates, activityLog: newLog };
     }));
-    if (isSupabaseEnabled()) poUpdate(id, supabaseUpdates).then((r) => { if (!r.success) console.warn("[App] PO update Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poUpdate(id, supabaseUpdates).then((r) => { if (!r.success) notSaved("PO update", r.error); });
     if (updates.status === "approved" && po?.status !== "approved")
       logAudit({ type: "po_approved", module: "Purchase", action: `PO Approved: ${id}`, ref: id, vendor: po?.vendor, amount: po?.amount || 0 });
     else if (updates.status === "rejected" && po?.status !== "rejected")
@@ -158,7 +176,7 @@ export function createOrderPipelineHandlers(shell) {
     // Update inventory: net of received qty minus auto-fulfilled pending qty
     setItems((prev) => {
       const next = { ...prev };
-      po.lineItems.forEach((li) => {
+      (po.lineItems || []).forEach((li) => {
         if (!next[li.category]) return;
         const deduct = lineDeductions[li.code]?.deduct || 0;
         next[li.category] = next[li.category].map((item) => {
@@ -210,9 +228,9 @@ export function createOrderPipelineHandlers(shell) {
           const rem = p.pendingQty - can;
           if (rem > 0) {
             pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can })
-              .then((r) => { if (!r.success) console.warn("[App] handleReceivePO: pending update Supabase failed", r.error); });
+              .then((r) => { if (!r.success) notSaved("PO receive: pending update", r.error); });
           } else {
-            pendingDelete(p.id).then((r) => { if (!r.success) console.warn("[App] handleReceivePO: pending delete Supabase failed", r.error); });
+            pendingDelete(p.id).then((r) => { if (!r.success) notSaved("PO receive: pending delete", r.error); });
           }
         });
       }
@@ -244,7 +262,7 @@ export function createOrderPipelineHandlers(shell) {
     // (074: status, received date and activity log were saved by receive_po.)
     setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received", receivedDate: dateStr, activityLog: newLog }));
     setFollowUps((prev) => prev.filter((f) => f.poId !== id));
-    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) console.warn("[App] FollowUp delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) notSaved("FollowUp delete", r.error); });
     logAudit({ type: "po_received", module: "Purchase", action: `PO Received: ${id}`, ref: id, vendor: po.vendor, amount: po.amount || 0, details: { items: (po.lineItems || []).length } });
     // receive_po returns the inward_log ids in line order (lines with a code).
     const inwardIds = Array.isArray(rpcRes?.inward_ids) ? rpcRes.inward_ids : [];
@@ -269,11 +287,11 @@ export function createOrderPipelineHandlers(shell) {
     const isSuperAdmin = currentUser?.role === "super_admin";
     const wasReceived  = po?.status === "received";
     setPos((prev) => prev.filter((p) => p.id !== id));
-    if (isSupabaseEnabled()) poDelete(id).then((r) => { if (!r.success) console.warn("[App] PO delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poDelete(id).then((r) => { if (!r.success) notSaved("PO delete", r.error); });
     // Its follow-ups go too (same as Receive): left behind they kept showing
     // on Order Pipeline and in notifications for a PO that no longer exists.
     setFollowUps((prev) => prev.filter((f) => f.poId !== id));
-    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) console.warn("[App] FollowUp delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) notSaved("FollowUp delete", r.error); });
     logAudit({
       type: wasReceived ? "po_deleted_received" : "po_deleted",
       module: "Purchase",
@@ -321,7 +339,7 @@ export function createOrderPipelineHandlers(shell) {
       )).then((results) => {
         const failed = results.filter((r) => !r.success);
         if (failed.length) {
-          console.warn("[App] handleReverseReceive: some Supabase updates failed", failed);
+          saveFailed("PO reverse stock", failed);
           flashStockError(`Reverse ${id}: ${failed.length} line item(s) failed — ${failed[0]?.error || "movement rejected"}`);
           reconcileItems();
         }
@@ -332,11 +350,11 @@ export function createOrderPipelineHandlers(shell) {
     const revertStatus = po.orderedDate ? "ordered" : "pending";
     const newLog = [...(po.activityLog || []), { action: "Receive Reversed", date: dateStr, note: reason || "Reversed by Super Admin" }];
     setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: revertStatus, receivedDate: null, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(id, { status: revertStatus, receivedDate: null, activityLog: newLog }).then((r) => { if (!r.success) console.warn("[App] PO reverse Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poUpdate(id, { status: revertStatus, receivedDate: null, activityLog: newLog }).then((r) => { if (!r.success) notSaved("PO reverse", r.error); });
 
     // Remove inward entries linked to this PO
     setInwardLog((prev) => prev.filter((e) => e.fromPO !== id));
-    if (isSupabaseEnabled()) deleteInwardByPO(id).then((r) => { if (!r.success) console.warn("[App] Inward delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) deleteInwardByPO(id).then((r) => { if (!r.success) notSaved("Inward delete", r.error); });
 
     logAudit({
       type: "po_receive_reversed", module: "Purchase",
@@ -357,7 +375,7 @@ export function createOrderPipelineHandlers(shell) {
     const nextDate = new Date(); nextDate.setDate(nextDate.getDate() + 1);
     const newLog   = [...(po.activityLog || []), { action: "Order Placed", date: dateStr, note: `ETA: ${etaStr}` }];
     setPos((prev) => prev.map((p) => p.id !== poId ? p : { ...p, status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(poId, { status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }).then((r) => { if (!r.success) console.warn("[App] PO confirm Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poUpdate(poId, { status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }).then((r) => { if (!r.success) notSaved("PO confirm", r.error); });
     logAudit({ type: "po_ordered", module: "Purchase", action: `Order Placed: ${poId}`, ref: poId, vendor: po.vendor, amount: po.amount || 0, details: { eta: etaStr } });
     const newFU = {
       id: Date.now(),
@@ -371,7 +389,7 @@ export function createOrderPipelineHandlers(shell) {
       frequency:     1,
     };
     setFollowUps((prev) => [...prev, newFU]);
-    if (isSupabaseEnabled()) followupCreate(newFU).then((r) => { if (!r.success) console.warn("[App] FollowUp create Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) followupCreate(newFU).then((r) => { if (!r.success) notSaved("FollowUp create", r.error); });
   };
 
   const handleFollowUpDone = (id, freq, nextDateStr) => {
@@ -394,7 +412,7 @@ export function createOrderPipelineHandlers(shell) {
     setFollowUps((prev) => prev.map((f) =>
       f.id !== id ? f : { ...f, lastFollowUp: dateStr, nextFollowUp: nextDateStr, frequency: freq }
     ));
-    if (isSupabaseEnabled()) followupUpdate(id, { lastFollowUp: dateStr, nextFollowUp: nextDateStr, frequency: freq }).then((r) => { if (!r.success) console.warn("[App] FollowUp update Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) followupUpdate(id, { lastFollowUp: dateStr, nextFollowUp: nextDateStr, frequency: freq }).then((r) => { if (!r.success) notSaved("FollowUp update", r.error); });
   };
 
   return { handleCreatePO, handleUpdatePO, handleReceivePO, handleDeletePO, handleReverseReceive, handleConfirmOrder, handleFollowUpDone };

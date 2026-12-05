@@ -98,7 +98,10 @@ test("handlers: Supabase receive goes through receive_po; local path keeps its s
   assert.match(h, /already received — stock was NOT added again/);
   assert.doesNotMatch(h, /updateStockAndHistory\(li\.category, li\.code, netDelta/);
   assert.doesNotMatch(h, /bulkCreateInward\(inwardEntries\)/);
-  assert.match(h, /if \(!isSupabaseEnabled\(\)\) return createPOWithId\(data, localNextPOId\(\)\)/);
+  // PO number: database first, #347's max+1 + 23505 retry kept as the fallback.
+  assert.match(h, /const n = await nextPONumber\(\);/);
+  assert.match(h, /isUniqueViolation\(r\)/);
+  assert.match(h, /const again = await nextPONumber\(\);/);
   const i = read("src/modules/inward/handlers.js");
   assert.match(i, /await fulfilPendingOnInward\(code,/);
   assert.match(i, /handleUpdateStock\(category, code, -totalToDeduct, "Auto-fulfill pending"\)/);

@@ -12,7 +12,7 @@ import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from ".
 import { getSupabase } from "../../supabase/client.js";
 
 export function createOutwardHandlers(shell) {
-  const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog } = shell;
+  const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, notSaved, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog } = shell;
 
   const handleAddOutward = (entry, pending) => {
     setOutwardLog((prev) => [entry, ...prev]);
@@ -29,7 +29,7 @@ export function createOutwardHandlers(shell) {
     // drop that nothing in the ERP can account for.
     if (isSupabaseEnabled()) createOutward(entry).then((r) => {
       if (!r.success) {
-        console.warn("[App] Outward Supabase failed:", r.error);
+        saveFailed("Outward", r.error);
         flashSaveError("Outward record",
           `${entry.ref}${entry.serialNo ? ` · ${entry.serialNo}` : ""}: stock was issued but the outward entry was not saved — ${r.error || "unknown error"}`);
       }
@@ -43,7 +43,7 @@ export function createOutwardHandlers(shell) {
       // reason why.
       if (isSupabaseEnabled()) bulkCreatePending(rows).then((r) => {
         if (!r.success) {
-          console.warn("[App] Pending bulk-create Supabase failed:", r.error);
+          saveFailed("Pending bulk-create", r.error);
           flashSaveError("Pending Stock shortfall",
             `${entry.ref}: ${rows.length} shortfall line${rows.length === 1 ? "" : "s"} were not saved — ${r.error || "unknown error"}`);
           return;
@@ -71,7 +71,7 @@ export function createOutwardHandlers(shell) {
           });
         }
         if (saved.length !== rows.length) {
-          console.warn("[App] Pending bulk-create: saved", saved.length, "of", rows.length);
+          saveFailed("Pending bulk-create", `saved ${saved.length} of ${rows.length}`);
           flashSaveError("Pending Stock shortfall",
             `${entry.ref}: only ${saved.length} of ${rows.length} shortfall lines came back from the database. Reload before issuing against them.`);
         }
@@ -129,7 +129,7 @@ export function createOutwardHandlers(shell) {
         critical: it.critical !== false && !(it.criticalInput && it.criticalInput.unselected && !it.criticalInput.critical), source: "not_issued",
       }).then((pr) => {
         if (!pr.success) {
-          console.warn("[App] not-issued pending job save failed", pr.error);
+          saveFailed("Not-issued pending job", pr.error);
           flashSaveError("Pending job not saved", `${bomKey}${serialNo ? ` · ${serialNo}` : ""}: part not issued ${it.name || it.code}${qtyTxt} — ${pr.error || "unknown error"}. Raise it from the machine card.`);
           return;
         }
@@ -165,7 +165,7 @@ export function createOutwardHandlers(shell) {
         criticalChecks: j.criticalChecks || null,
       }).then((pr) => {
         if (!pr.success) {
-          console.warn("[App] outward pending item save failed", pr.error);
+          saveFailed("Outward pending item", pr.error);
           flashSaveError("Pending item not saved", `${bomKey}${serialNo ? ` · ${serialNo}` : ""}: ${partName}${qtyTxt} — ${pr.error || "unknown error"}. Raise it from the machine card.`);
           return;
         }
@@ -309,7 +309,7 @@ export function createOutwardHandlers(shell) {
       const r = await machineDelete(machineId);
       if (!r.success) {
         persisted = false;
-        console.warn("[App] handleAbortMachineCreate: machine delete failed", r.error);
+        saveFailed("Abort machine create: machine delete", r.error);
         flashSaveError("Issue aborted — machine not removed",
           `${machine?.bomKey || ""}${machine?.serialNo ? ` · ${machine.serialNo}` : ""}: the stock was not issued but the machine record could not be deleted — ${r.error || "unknown error"}. Use Remove From Rack.`);
       }
@@ -445,7 +445,7 @@ export function createOutwardHandlers(shell) {
         setPendingLog((prev) => prev.filter((p) => !issueIds.includes(String(p.issueId))));
         if (isSupabaseEnabled()) {
           orphans.forEach((p) => {
-            if (p.id) pendingDelete(p.id).then((r) => { if (!r.success) console.warn("[App] handleRemoveRackMachine: pending delete failed", r.error); });
+            if (p.id) pendingDelete(p.id).then((r) => { if (!r.success) notSaved("Remove from rack: pending delete", r.error); });
           });
         }
       }
@@ -455,14 +455,14 @@ export function createOutwardHandlers(shell) {
     if (issueIds.length) {
       setOutwardLog((prev) => prev.filter((e) => !issueIds.includes(String(e.id))));
       if (isSupabaseEnabled()) {
-        issueIds.forEach((iid) => deleteOutwardByIssueId(iid).then((r) => { if (!r.success) console.warn("[App] handleRemoveRackMachine: outward delete failed", r.error); }));
+        issueIds.forEach((iid) => deleteOutwardByIssueId(iid).then((r) => { if (!r.success) notSaved("Remove from rack: outward delete", r.error); }));
       }
     }
 
     // 4) Remove the machine itself
     setMachineLog((prev) => prev.filter((m) => String(m.id) !== String(machineId)));
     if (isSupabaseEnabled()) {
-      machineDelete(machineId).then((r) => { if (!r.success) console.warn("[App] handleRemoveRackMachine: machine delete failed", r.error); });
+      machineDelete(machineId).then((r) => { if (!r.success) notSaved("Remove from rack: machine delete", r.error); });
     }
 
     logAudit({

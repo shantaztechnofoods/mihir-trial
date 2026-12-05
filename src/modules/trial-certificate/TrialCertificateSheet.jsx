@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
+import { localIsoDate } from "../../stores/localDate.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
@@ -65,7 +66,7 @@ export function mkTrialCert() {
   const spd = () => ({ mainFrq:"", revFrq:"", jogFrq:"", thickness:"",
                         cutter:{onTm:"",onDly:""}, cyl2:{onTm:"",onDly:""}, cyl3:{onTm:"",onDly:""} });
   return {
-    trialDate: new Date().toISOString().slice(0, 10),
+    trialDate: localIsoDate(), // IST calendar day, not UTC (00:00-05:29 used to give yesterday)
     khakhraMode: { speed1: spd(), speed2: spd(), speed3: spd() },
     bakhriMode:  spd(),
     checkPoints: {

@@ -141,6 +141,14 @@ export async function receivePO(id, { lines, receivedDate, activityLog } = {}) {
   return { success: true, ...(data || {}) };
 }
 
+// dev-audit #4 — the PO number is made in the browser, so two buyers at once
+// can pick the same "PO-n". The insert then fails on the primary key (23505);
+// the caller retries with the next number instead of dropping the order.
+export function isUniqueViolation(r) {
+  if (!r || r.success) return false;
+  return r.code === "23505" || /duplicate key|unique constraint|already exists/i.test(String(r.error || ""));
+}
+
 export async function createPO(po) {
   console.info("[pos:create] start", { id: po.id, purchaseType: po.purchaseType });
   if (!isSupabaseEnabled()) { setLocal([po, ...getLocal()]); return { success: true, po }; }
@@ -171,7 +179,7 @@ export async function createPO(po) {
     console.warn("[pos:create] migration 015 columns missing — retrying without company_id/template");
     ({ data, error } = await c.from("purchase_orders").insert(baseRow).select().single());
   }
-  if (error) { console.error("[pos:create] failed", error); return { success: false, error: error.message }; }
+  if (error) { console.error("[pos:create] failed", error); return { success: false, error: error.message, code: error.code || null }; }
   const out = fromRow(data);
   console.info("[pos:create] ok");
   return { success: true, po: out };

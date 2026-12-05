@@ -26,7 +26,7 @@ proven by `node scripts/split-accounting.mjs`: 0 missing, 0 extra).
 The write `handleInwardComplete` lives in this folder's `handlers.js` — `createInwardHandlers(shell)`; App.jsx
 calls the factory and passes it as `<InwardPage onInwardComplete>` exactly as before. The manual-inward
 `onAddInward` arrow is still inline in App.jsx (turning it into a named handler would not be a pure move; Phase D).
-Shell keys used: `flashStockError`, `handleUpdateStock`, `items`, `logAudit`, `notifyMachineComplete`, `pendingLog`, `reconcileItems`, `setPendingLog`
+Shell keys used: `handleUpdateStock`, `items`, `logAudit`, `notSaved`, `notifyMachineComplete`, `pendingLog`, `reconcileItems`, `setPendingLog`
 (`requiresShell` 3). Lower layers: `src/stores/pendingStore.js`, `src/stores/inwardStore.js` (via App.jsx),
 `src/shared/*` (see MODULE.json).
 

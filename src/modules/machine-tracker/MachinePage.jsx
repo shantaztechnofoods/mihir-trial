@@ -1,6 +1,7 @@
 // src/modules/machine-tracker/MachinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
+import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
 import { Wrench, User, Boxes, AlertOctagon, Trash2, Bell, History } from "lucide-react";
 import { celebrate } from "../../utils/worldMotion.js";
@@ -245,7 +246,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const printReportDoc = () => {
     if (!reportDoc) return;
     const m = machineLog.find((x) => String(x.id) === String(reportDoc.machineId));
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localIsoDate();
     const title = reportDoc.kind === "customer" ? `CR-${m ? `${m.bomKey}-${m.serialNo || m.id}` : day}`
       : reportDoc.kind === "company" ? machineReportRef(m)
       : reportDoc.kind === "hold" ? `On-hold-report-${holdPeriod}-${day}` : `Pending-jobs-report-${day}`;
@@ -1662,7 +1663,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {/* 2026-11-06 (worker-ease) — Today line. When "My work today" shows,
             it sits inside that panel instead (for a non-head the panel is
             phone-only, so the top line stays on wider screens). */}
-        {(!myWorkShown || !isDeptHead) && (
+        {/* 2026-12-05 (B1) — admin view: the Today numbers sit in the one
+            "Today:" row below the search (with its chips), not on a second line.
+            As in the chip row, a count of 0 is hidden, except the first one. */}
+        {(!myWorkShown || !isDeptHead) && staffMode && (
           <TodayLine counts={todayStats} className={myWorkShown ? "mtx-today-wide" : ""} />
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
@@ -1703,6 +1707,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           return (
             <div className="mt-today flex items-center gap-2 flex-wrap" data-mt-today>
               <span className="text-[16px] font-black mr-1" style={{ color: "var(--text-strong)" }}>Today:</span>
+              {(!myWorkShown || !isDeptHead) && (
+                <TodayLine counts={todayStats} omit={["sent", "late", "held"].filter((k) => !(todayStats && todayStats[k]))} className={`mt-today-stats${myWorkShown ? " mtx-today-wide" : ""}`} />
+              )}
               {parts.length === 0 && (
                 <span className="text-[16px] font-black" style={{ color: "#15803d" }} data-mt-today-ok><LeadIcon e="✅" />All machines on time</span>
               )}
