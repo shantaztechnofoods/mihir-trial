@@ -345,13 +345,20 @@
 }
 /* B6 · Item Master on a 1024-1279 laptop: the 11-column table scrolls sideways
    and the + / − / edit buttons were off screen. The Actions column stays pinned
-   to the right edge of the card, on an opaque cell with a soft edge shadow. */
+   to the right edge of the card, on an opaque cell with a soft edge shadow.
+   perf/mt-close-sheet (2026-12-05): the table was found with two :has() tests
+   (11 header cells; a button in the last body cell). A :has() that looks for
+   "button" made the browser re-check — and restyle — the WHOLE page every time
+   any button was added or removed anywhere (a closing popup: ~1,300 elements,
+   85–160 ms at 4x on a phone). Item Master now marks the table itself
+   (data-pin-actions, set under the same two conditions); the :is(…, *) keeps
+   the old specificity exactly and always matches. */
 @media screen and (max-width: 1279.98px) {
-  html body .app-shell .overflow-x-auto > table.w-full:has(> thead > tr > th:nth-child(11):last-child):has(> tbody > tr > td:last-child button) > :is(thead, tbody) > tr > :last-child {
+  html body .app-shell .overflow-x-auto > table.w-full:where([data-pin-actions]):is(thead tr th:nth-child(11):last-child, *):is(tbody tr td:last-child button, *) > :is(thead, tbody) > tr > :last-child {
     position: sticky; right: 0; z-index: 1;
     background: rgb(250, 251, 252) !important; box-shadow: -12px 0 16px -12px rgba(40, 60, 75, .35);
   }
-  html[data-theme="dark"] body .app-shell .overflow-x-auto > table.w-full:has(> thead > tr > th:nth-child(11):last-child):has(> tbody > tr > td:last-child button) > :is(thead, tbody) > tr > :last-child {
+  html[data-theme="dark"] body .app-shell .overflow-x-auto > table.w-full:where([data-pin-actions]):is(thead tr th:nth-child(11):last-child, *):is(tbody tr td:last-child button, *) > :is(thead, tbody) > tr > :last-child {
     background: #1a2830 !important; box-shadow: -12px 0 16px -12px rgba(0, 0, 0, .6);
   }
 }
