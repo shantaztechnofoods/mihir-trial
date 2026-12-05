@@ -95,6 +95,10 @@ offline dev.
     these passed; this failed." Never claim a workflow passed if you
     only read its code. Static code audits must be labelled as such.
 
+11. **ERP screens are English only.** Every label, button, toast, report and
+    message inside the app is in English — never Hindi/Devanagari.
+    `tests/englishOnlyUi.test.mjs` fails the build if Hindi appears in `src/`.
+
 ## 3. Post-mortem: the 2b71bbc regression (why these rules exist)
 
 On 2026-07-19, commit `2b71bbc` ("Fix critical stock/pending bugs; add
