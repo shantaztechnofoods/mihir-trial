@@ -10,6 +10,8 @@ import { PURCHASE_TYPES, DEFAULT_PURCHASE_TYPE_KEY, getPurchaseType, calculateGS
 import { normalizePOSettings, PO_TEMPLATE_OPTIONS } from "../../utils/poTemplate.js";
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
+import { RateHint, RateDeltaChip, PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
+import { buildPriceHistory } from "../../utils/priceHistory.js";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
 
@@ -68,6 +70,9 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // next PO line for the same item auto-fills from it. Only meaningful when
   // the item currently has no historical rate (last & default both 0).
   const [saveAsDefault, setSaveAsDefault] = useState(false);
+  // Price history (read-only): every earlier PO line for the picked item. The
+  // hint only informs — it never blocks Add or Save; rates do go up and down.
+  const [phOpen, setPhOpen] = useState(false);
 
   const allFlatItems = Object.entries(items).flatMap(([cat, list]) =>
     list.map((it) => ({ ...it, category: cat }))
@@ -101,6 +106,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // next one they pick.
   useEffect(() => {
     setSaveAsDefault(false);
+    setPhOpen(false);
     if (!addCode) return;
     const inv = allFlatItems.find((i) => i.code === addCode);
     if (!inv) return;
@@ -541,6 +547,21 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
               </button>
             </div>
 
+            {/* Price history hint — shown once an item is picked and a rate typed. */}
+            {(() => {
+              if (!addCode || !(parseFloat(addRate) > 0)) return null;
+              const inv = allFlatItems.find((i) => i.code === addCode);
+              const hist = buildPriceHistory(pos, addCode, { excludePoId: initialPO?.id });
+              return (
+                <>
+                  <RateHint history={hist} rate={parseFloat(addRate)} unit={inv?.unit} open={phOpen} onToggle={() => setPhOpen((o) => !o)} />
+                  {phOpen && hist.length >= 2 && (
+                    <div className="ph-drawer"><PriceHistoryPanel history={hist} unit={inv?.unit} compact draftRate={parseFloat(addRate)} /></div>
+                  )}
+                </>
+              );
+            })()}
+
             {/* Save-as-Default-Rate (2026-06-02). Shown only when the picked
                 item has no historical rate (last & default both 0) AND the
                 operator has typed a non-zero rate. Ticking it makes the new
@@ -589,7 +610,8 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           <div className="text-[9px] text-slate-500 font-mono">{li.code} · {li.unit}</div>
                         </td>
                         <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.qty}</td>
-                        <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.rate.toLocaleString("en-IN")}</td>
+                        <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.rate.toLocaleString("en-IN")}
+                          <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: initialPO?.id })} rate={li.rate} /></td>
                         <td className="px-3 py-2 text-xs font-bold font-mono text-green-700 text-right">₹{li.amount.toLocaleString("en-IN")}</td>
                         {/* Phase 3 — per-line "Attach Design" checkbox. Enabled only when the
                             item has a design file; disabled+tooltip otherwise. Unchecked = no

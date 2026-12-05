@@ -33,6 +33,7 @@
     "shared/components/DebouncedSearchInput.jsx",
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
+    "shared/components/PriceHistory.jsx",
     "shared/format.js",
     "shared/motion/useRowMotion.js",
     "shared/ui/EmptyArt.jsx",
@@ -48,6 +49,7 @@
       "utils/gst.js",
       "utils/parseDate.js",
       "utils/poTemplate.js",
+      "utils/priceHistory.js",
       "utils/whatsapp.js"
     ]
   },
