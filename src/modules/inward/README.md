@@ -17,6 +17,9 @@ Inward: receive stock into the store (manual inward), with automatic fulfilment 
 
 `index.js` is the public surface — the app shell imports only from it: `InwardPage`.
 
+`inward.css` holds the Inward-only style (the green "GRN" pill, `.sp-pill-green`, light + dark), moved from
+`src/index.css` / `src/world-ui.css` (modules/inward-css) and imported by `InwardPage.jsx`.
+
 ## How it plugs into the app
 Moved here from `src/modules/inventory/` as a pure move (modules/inward, owner/handler yes 27 Nov 2026, 17:43;
 proven by `node scripts/split-accounting.mjs`: 0 missing, 0 extra).
