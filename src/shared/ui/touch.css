@@ -75,7 +75,12 @@
 /* ── Header view switch (Order Pipeline: Pipeline | Search) as a segmented control ──
    The glass capsule painted both halves the same white, so the chosen view was
    only a text colour. Apple-style segmented control on touch layouts: a sunk well,
-   the chosen segment a raised chip. Same two buttons, same words, same place. */
+   the chosen segment a raised chip. Same two buttons, same words, same place.
+   perf/mt-close-sheet (2026-12-05): the chosen-segment rule no longer uses
+   :has(> button + button) — with an attribute test on its subject it made every
+   added / removed button anywhere restyle the whole page. "A button that is not
+   the only button in that first box" picks the same chip; :is(…, *) keeps the
+   old specificity and always matches. */
 @media screen and (max-width: 767.98px), screen and (min-width: 768px) and (max-width: 1024px) and (orientation: portrait) {
   html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:has(> button + button) {
     background: rgba(20, 40, 50, .06) !important; border-color: transparent !important; border-radius: 999px !important; padding: 3px !important; gap: 2px !important;
@@ -85,7 +90,7 @@
     background: transparent !important; box-shadow: none !important; border-color: transparent !important; border-radius: 999px !important;
     color: var(--ink-2, #3d4b55) !important; font-size: 13px !important; font-weight: 600 !important;
   }
-  html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:has(> button + button) > button[class*="bg-blue-500"]:not(.x):not(.y) {
+  html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:is(button + button, *) > button[class*="bg-blue-500"]:where(:not(:only-of-type)):not(.x):not(.y) {
     background: #fff !important; color: var(--action, #2640B0) !important;
     box-shadow: 0 1px 2px rgba(20, 40, 50, .12), 0 3px 8px -2px rgba(20, 40, 50, .14) !important;
   }
@@ -93,7 +98,7 @@
     background: rgba(0, 0, 0, .28) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4) !important;
   }
   html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:has(> button + button) > button:not(.x):not(.y) { color: #a9bcc0 !important; }
-  html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:has(> button + button) > button[class*="bg-blue-500"]:not(.x):not(.y) {
+  html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:is(button + button, *) > button[class*="bg-blue-500"]:where(:not(:only-of-type)):not(.x):not(.y) {
     background: rgba(255, 255, 255, .14) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 2px 6px rgba(0, 0, 0, .35) !important;
   }
 }
