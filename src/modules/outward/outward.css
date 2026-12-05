@@ -1,0 +1,7 @@
+/* Outward (src/modules/outward/) — moved verbatim from src/index.css (modules/outward-css),
+   the touch-screen block "@media (pointer: coarse)": .bom-kebab is used only by this folder.
+   Loaded with the Outward chunk (OutwardPage.jsx; also when Machine Tracker embeds the BOM
+   section) — computed styles proven unchanged (scripts/style-snapshot.mjs). */
+@media (pointer: coarse) {
+  .bom-kebab { width: 44px !important; height: 44px !important; }
+}
