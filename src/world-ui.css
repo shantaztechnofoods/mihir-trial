@@ -250,8 +250,10 @@
     .page-header .page-header-actions button[aria-label^="Departments called"] { min-width: 44px; }
   }
   /* Three or more actions (Machine Tracker): they take their own row below the title */
-  .page-header:has(.page-header-actions > :nth-child(3)) { flex-wrap: wrap !important; }
-  .page-header:has(.page-header-actions > :nth-child(3)) .page-header-actions { flex: 1 0 100% !important; width: 100% !important; }
+  /* perf/css-has: `> .page-header-actions` (it is always a direct child, PageHeader.jsx / Topbar.jsx) keeps
+     the :has() check to the header's own children instead of its whole subtree; same elements match. */
+  .page-header:has(> .page-header-actions > :nth-child(3)) { flex-wrap: wrap !important; }
+  .page-header:has(> .page-header-actions > :nth-child(3)) .page-header-actions { flex: 1 0 100% !important; width: 100% !important; }
   /* fast tap: same buttons as `.page-header:has(.page-header-actions > :nth-child(3)) .page-header-actions > button`
      (a header has one actions row) — said with positions, because that :has() made every DOM insert restyle the page */
   .page-header .page-header-actions > button:is(:nth-child(n+3), :nth-last-child(n+3), :nth-child(2):nth-last-child(n+2)):not([aria-label^="Departments called"]) { flex: 1 1 0; justify-content: center; }

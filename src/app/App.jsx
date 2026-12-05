@@ -1339,7 +1339,7 @@ export default function App() {
 
   return (
     <MobileNavContext.Provider value={openMobileNav}>
-    <div className="app-shell flex h-screen overflow-hidden"
+    <div className={`app-shell${navItems.filter((item) => canOpenPage(item.id)).length > 1 ? "" : " app-shell-no-tabbar"} flex h-screen overflow-hidden`}
          style={{ background: "var(--surface-base)", color: "var(--text)", fontFamily: "'Inter', system-ui, -apple-system, sans-serif", fontFeatureSettings: '"cv02","cv03","cv04","cv11"' }}>
 
       {/* Sidebar in its own boundary — historically the blast site (UserProfileMenu
