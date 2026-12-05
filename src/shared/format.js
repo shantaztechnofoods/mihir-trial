@@ -30,8 +30,18 @@ export const getCurrSymbol = (currency) => {
   return m ? m[1] : "₹";
 };
 
+// perf/phone-2x (2026-12-05) — toLocaleDateString(locale, options) builds a new
+// Intl formatter on every call (the top self-time JS function when Machine
+// Tracker opens on a phone). One cached formatter with the same locale and
+// options gives the identical string. Invalid dates and non-Date values keep
+// the old path, so their output ("Invalid Date" / thrown TypeError) is unchanged.
+const DATE_FMT = (() => {
+  try { return new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" }); } catch { return null; }
+})();
 export const fmtDate = (d) =>
-  d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  DATE_FMT && d instanceof Date && !Number.isNaN(d.getTime())
+    ? DATE_FMT.format(d)
+    : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
 // User-drawn signature SVG text is rendered through an <img> data URI, never
 // injected as markup: an <img> does not run scripts or load external

@@ -24,7 +24,7 @@ export function PODetailModal({ po, pos = [], onClose, onApprove, onMarkOrdered,
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(16px)" }}
+         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-lg flex flex-col rounded-2xl overflow-hidden"
            style={{ maxHeight: "90vh", background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.32)", boxShadow: "0 40px 100px rgba(17,24,39,0.22)", animation: "slideUp 0.25s ease both" }}>
