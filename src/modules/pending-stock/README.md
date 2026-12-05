@@ -17,6 +17,10 @@ Pending Stock: the shortfalls left when a BOM was issued without enough stock �
 
 `index.js` is the public surface — the app shell imports only from it: `PendingPage`.
 
+`pending-stock.css` holds the Pending Stock-only styles (the three summary tiles `.pending-kpi` and the empty-state glyph
+`.empty-glyph`), moved from `src/shared/ui/glass.css` (modules/pending-stock-css) and imported by `PendingPage.jsx`. The
+grouped `:is(… .pending-kpi …)` tabular-numbers rule stays shared in glass.css.
+
 ## How it plugs into the app
 Moved here from `src/modules/inventory/` as a pure move (modules/pending-stock, owner/handler yes 27 Nov 2026, 17:43;
 proven by `node scripts/split-accounting.mjs`: 0 missing, 0 extra).
