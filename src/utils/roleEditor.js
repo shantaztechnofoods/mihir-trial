@@ -53,7 +53,7 @@ export function lockedPagesFor(roleKey) {
   return roleKey === "super_admin" ? SUPER_ADMIN_LOCKED_PAGES : [];
 }
 
-function clone(x) { return JSON.parse(JSON.stringify(x ?? null)); }
+function clone(x) { try { return JSON.parse(JSON.stringify(x ?? null)); } catch { return null; } }
 
 /** Fill every editor action with false when missing; keep any extra keys untouched. */
 export function normalizeRoleForm(role, roleKey) {
