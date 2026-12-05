@@ -40,7 +40,8 @@
     "012_stock_movements",
     "013_record_stock_movement",
     "026_items_critical",
-    "052_pending_item_outward"
+    "052_pending_item_outward",
+    "074_dev_audit_safety"
   ],
   "edgeFunctions": [],
   "serverless": [],

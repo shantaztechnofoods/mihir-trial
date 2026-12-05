@@ -5,22 +5,35 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fmtDate, recomputeStatus, roundQty } from "../../shared/format.js";
 import { deleteFollowUpsByPO, createFollowUp as followupCreate, updateFollowUp as followupUpdate } from "../../stores/followupsStore.js";
-import { bulkCreateInward, deleteInwardByPO } from "../../stores/inwardStore.js";
+import { deleteInwardByPO } from "../../stores/inwardStore.js";
 import { updateStockAndHistory } from "../../stores/itemsStore.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete } from "../../stores/pendingStore.js";
-import { createPO as poCreate, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete } from "../../stores/posStore.js";
+import { createPO as poCreate, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 
 export function createOrderPipelineHandlers(shell) {
   const { currentUser, flashStockError, followUps, items, logAudit, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;
 
   // ── PO handlers ──
-  const handleCreatePO = (data) => {
+  // 074 — with Supabase the number comes from the database (next_po_number,
+  // a sequence), so two buyers at the same moment never get the same PO-N.
+  // Local mode (and a database without migration 074) keeps max+1. Local
+  // mode stays synchronous: nothing is awaited before the PO is added.
+  const localNextPOId = () => {
     const maxNum = pos.reduce((mx, p) => {
       const n = parseInt(p.id.replace("PO-", ""), 10);
       return isNaN(n) ? mx : Math.max(mx, n);
     }, 0);
+    return `PO-${maxNum + 1}`;
+  };
+  const handleCreatePO = (data) => {
+    if (!isSupabaseEnabled()) return createPOWithId(data, localNextPOId());
+    return nextPONumber().then((r) => {
+      if (!r.success) console.warn("[App] next_po_number failed — using max+1:", r.error);
+      return createPOWithId(data, r.success ? r.id : localNextPOId());
+    });
+  };
+  const createPOWithId = (data, newId) => {
     const dateStr = fmtDate(new Date());
-    const newId   = `PO-${maxNum + 1}`;
     const count   = (data.lineItems || []).length;
     const newPO   = {
       ...data,
@@ -97,6 +110,7 @@ export function createOrderPipelineHandlers(shell) {
       return;
     }
     const dateStr = fmtDate(new Date());
+    const newLog = [...(po.activityLog || []), { action: "Received", date: dateStr, note: "Stock updated automatically" }];
 
     // Pre-compute how much of each received line item can fulfill pending entries
     const lineDeductions = {}; // code -> { deduct, fMap }
@@ -114,6 +128,32 @@ export function createOrderPipelineHandlers(shell) {
       }
       if (fMap.size > 0) lineDeductions[li.code] = { deduct: li.qty - rem, fMap };
     });
+
+    // 074 — with Supabase, receive in ONE database transaction BEFORE touching
+    // the screen: status → received (only if not received yet), stock in for
+    // each line, inward rows. A second receive anywhere is refused and adds
+    // nothing. The pending auto-fulfil below stays in the client as before.
+    let rpcRes = null;
+    if (isSupabaseEnabled()) {
+      const lines = (po.lineItems || []).filter((li) => li && li.code).map((li) => ({
+        code: li.code, qty: roundQty(Math.max(0, (Number(li.qty) || 0) - (lineDeductions[li.code]?.deduct || 0))),
+      }));
+      rpcRes = await poReceive(id, { lines, receivedDate: dateStr, activityLog: newLog });
+      if (!rpcRes.success) {
+        receivingRef.current.delete(id);
+        if (rpcRes.alreadyReceived) {
+          setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received" }));
+          flashStockError(`${id} was already received — stock was NOT added again. Refresh to see the current status.`);
+        } else {
+          flashStockError(`${id}: receive failed — ${rpcRes.error || "unknown error"}. No stock was added; try again.`);
+        }
+        return;
+      }
+      if ((rpcRes.skipped || []).length) {
+        flashStockError(`${id}: received, but ${rpcRes.skipped.map((x) => x.code).join(", ")} ${rpcRes.skipped.length === 1 ? "is" : "are"} not in the Item Master — no stock added for ${rpcRes.skipped.length === 1 ? "it" : "them"}.`);
+        reconcileItems();
+      }
+    }
 
     // Update inventory: net of received qty minus auto-fulfilled pending qty
     setItems((prev) => {
@@ -138,21 +178,7 @@ export function createOrderPipelineHandlers(shell) {
       return next;
     });
 
-    // Persist each line-item stock change to Supabase (net of auto-fulfilled pending)
-    if (isSupabaseEnabled()) {
-      Promise.all((po.lineItems || []).map((li) => {
-        const deduct = lineDeductions[li.code]?.deduct || 0;
-        const netDelta = li.qty - deduct;
-        return updateStockAndHistory(li.category, li.code, netDelta, `PO: ${id}`);
-      })).then((results) => {
-        const failed = results.filter((r) => !r.success);
-        if (failed.length) {
-          console.warn("[App] handleReceivePO: some Supabase updates failed", failed);
-          flashStockError(`PO ${id}: ${failed.length} line item(s) failed — ${failed[0]?.error || "movement rejected"}`);
-          reconcileItems();
-        }
-      });
-    }
+    // (074: the stock change was already saved by receive_po above.)
 
     // Batch-update pendingLog for all auto-fulfilled items
     if (Object.keys(lineDeductions).length > 0) {
@@ -215,14 +241,16 @@ export function createOrderPipelineHandlers(shell) {
       });
     }
 
-    const newLog = [...(po.activityLog || []), { action: "Received", date: dateStr, note: "Stock updated automatically" }];
+    // (074: status, received date and activity log were saved by receive_po.)
     setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received", receivedDate: dateStr, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(id, { status: "received", receivedDate: dateStr, activityLog: newLog }).then((r) => { if (!r.success) console.warn("[App] PO receive Supabase failed:", r.error); });
     setFollowUps((prev) => prev.filter((f) => f.poId !== id));
     if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) console.warn("[App] FollowUp delete Supabase failed:", r.error); });
     logAudit({ type: "po_received", module: "Purchase", action: `PO Received: ${id}`, ref: id, vendor: po.vendor, amount: po.amount || 0, details: { items: (po.lineItems || []).length } });
+    // receive_po returns the inward_log ids in line order (lines with a code).
+    const inwardIds = Array.isArray(rpcRes?.inward_ids) ? rpcRes.inward_ids : [];
+    let nextInward = 0;
     const inwardEntries = (po.lineItems || []).map((li, i) => ({
-      id:     Date.now() + i,
+      id:     (li && li.code && nextInward < inwardIds.length) ? inwardIds[nextInward++] : Date.now() + i,
       date:   dateStr,
       vendor: po.vendor,
       item:   li.name,
@@ -233,7 +261,7 @@ export function createOrderPipelineHandlers(shell) {
       fromPO: id,
     }));
     setInwardLog((prev) => [...inwardEntries, ...prev]);
-    if (isSupabaseEnabled()) bulkCreateInward(inwardEntries).then((r) => { if (!r.success) console.warn("[App] Inward bulk Supabase failed:", r.error); });
+    // (074: the inward rows were written by receive_po in the same transaction.)
   };
 
   const handleDeletePO = (id) => {

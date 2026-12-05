@@ -103,6 +103,44 @@ export async function fetchPOStatus(id) {
   }
 }
 
+// 074 — PO number from the database (sequence public.po_number_seq via the
+// next_po_number() RPC), so two buyers creating a PO at the same moment never
+// get the same number. Local mode: null → caller keeps its max+1 numbering.
+export async function nextPONumber() {
+  if (!isSupabaseEnabled()) return { success: false, localOnly: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.rpc("next_po_number");
+  if (error || typeof data !== "string" || !data) {
+    console.warn("[pos:nextNumber] RPC failed", error);
+    return { success: false, error: error?.message || "no number returned" };
+  }
+  return { success: true, id: data };
+}
+
+// 074 — receive a PO in ONE database transaction (receive_po RPC): flips the
+// status to received only if it is not received yet, adds the stock for each
+// line and writes the inward rows. A second receive (another device, a retry)
+// is refused with "already received" and adds nothing.
+//   lines: [{ code, qty }] — stock to add per line (net of auto-fulfilled pending)
+export async function receivePO(id, { lines, receivedDate, activityLog } = {}) {
+  console.info("[pos:receive] start", { id, lines: (lines || []).length });
+  if (!isSupabaseEnabled()) return { success: true, localOnly: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.rpc("receive_po", {
+    p_po_id:         id,
+    p_lines:         lines || null,
+    p_received_date: receivedDate ? toIsoDate(receivedDate) : null,
+    p_activity_log:  activityLog || null,
+  });
+  if (error) {
+    const alreadyReceived = error.hint === "already_received" || /already received/i.test(error.message || "");
+    console.error("[pos:receive] RPC failed", { code: error.code, message: error.message, alreadyReceived });
+    return { success: false, error: error.message, alreadyReceived };
+  }
+  console.info("[pos:receive] ok", data);
+  return { success: true, ...(data || {}) };
+}
+
 export async function createPO(po) {
   console.info("[pos:create] start", { id: po.id, purchaseType: po.purchaseType });
   if (!isSupabaseEnabled()) { setLocal([po, ...getLocal()]); return { success: true, po }; }
