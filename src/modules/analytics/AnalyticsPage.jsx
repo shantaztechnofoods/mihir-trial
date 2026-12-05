@@ -62,9 +62,9 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
   ];
 
   // Live PO spend metrics
-  const totalSpend = pos.reduce((s, p) => s + (p.amount || p.subtotal || 0), 0);
+  const totalSpend = pos.reduce((s, p) => s + (Number(p.amount || p.subtotal) || 0), 0);
   const avgPOValue = pos.length > 0 ? Math.round(totalSpend / pos.length) : 0;
-  const totalInvValue = allItems.reduce((s, i) => s + i.stock * (i.lastPurchaseRate || 0), 0);
+  const totalInvValue = allItems.reduce((s, i) => s + (Number(i.stock) || 0) * (Number(i.lastPurchaseRate) || 0), 0);
 
   // Monthly PO trend — group by month name
   const monthOrder = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
@@ -90,7 +90,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
   const catSpend = {};
   pos.forEach((p) => (p.lineItems || []).forEach((li) => {
     const cat = li.category || "Other";
-    catSpend[cat] = (catSpend[cat] || 0) + (li.amount || 0);
+    catSpend[cat] = (catSpend[cat] || 0) + (Number(li.amount) || 0);
   }));
   const catSpendTotal = Object.values(catSpend).reduce((s, v) => s + v, 0) || 1;
   const catColors = { Electrical: "#D97706", Mechanical: "#2E50D6", "R&D": "#a78bfa", Other: "#6b7280" };
@@ -100,9 +100,9 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
 
   // Vendor PO counts from live pos
   const vendorCounts = {};
-  pos.forEach((p) => { vendorCounts[p.vendor] = (vendorCounts[p.vendor] || 0) + 1; });
+  pos.forEach((p) => { const vk = p.vendor || "Unknown vendor"; vendorCounts[vk] = (vendorCounts[vk] || 0) + 1; });
   const vendorPOData = Object.entries(vendorCounts)
-    .map(([name, count]) => ({ name: name.split(" ")[0], count }))
+    .map(([name, count]) => ({ name: name.length > 14 ? name.slice(0, 13) + "…" : name, count })) // first word only made "Shree A" and "Shree B" both read "Shree"
     .sort((a, b) => b.count - a.count)
     .slice(0, 6);
 
@@ -111,7 +111,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
     if (v >= 10000000) return `${curr}${(v / 10000000).toFixed(1)}Cr`;
     if (v >= 100000)   return `${curr}${(v / 100000).toFixed(1)}L`;
     if (v >= 1000)     return `${curr}${(v / 1000).toFixed(0)}K`;
-    return `${curr}${v.toLocaleString("en-IN")}`;
+    return `${curr}${Math.round(Number(v) || 0).toLocaleString("en-IN")}`;
   };
 
   return (

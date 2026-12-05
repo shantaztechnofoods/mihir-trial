@@ -1553,7 +1553,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!newStage || newStage === machine.stage) return;
     const r = await onUpdateStage(machine.id, newStage);
     if (r && r.success === false) { showToast("Stage not changed", r.error || "", "urgent"); return; }
-    showToast(`${machine.bomKey} — ${machine.serialNo}`, `Stage: ${machine.stage} → ${newStage}`);
+    showToast(`${machine.bomKey || "Machine"}${machine.serialNo ? ` — ${machine.serialNo}` : ""}`, `Stage: ${machine.stage || "—"} → ${newStage}`);
     setStageMap((p) => ({ ...p, [machine.id]: "" }));
   };
 
@@ -2897,7 +2897,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             const doAssemble = () => {
               if (sl.status === "set") {
                 if (pend.length) { showToast("Waiting for material", `${pend.length} component(s) still to collect`, "urgent"); return; }
-                if (crate.state === "pending") { showToast("Fill the R crate first", `${slotLabel(pairSlotOf(sl.setId))} — ${rKey} for ${m.serialNo}`, "urgent"); return; }
+                if (crate.state === "pending") { showToast("Fill the R crate first", `${slotLabel(pairSlotOf(sl.setId))} — ${rKey} for ${m.serialNo || m.bomKey || "this machine"}`, "urgent"); return; }
                 startWithChecklist([m.id], (res) => {
                   if (res && res.success === false) { showToast("Could not start assembly", res.error || "", "urgent"); return; }
                   showToast(`${slotLabel(sl.id)} — ${m.serialNo || m.bomKey}`, "Assembly started. The machine keeps this rack until it is sent to Mechanical.");
@@ -3038,7 +3038,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {false ? (
                             crate.state === "filled"
                               ? <div className="rounded-lg px-3 py-2 font-semibold" style={{ background: "rgba(21,128,61,0.08)", color: "#15803d" }}>{rKey} crate is on this rack for {m.serialNo}.</div>
-                              : <div className="rounded-lg px-3 py-2 font-semibold" style={{ background: "rgba(185,28,28,0.07)", color: "#b91c1c" }}>{crate.state === "pending" ? `${rKey} crate not filled yet for ${m.serialNo}.` : `${rKey} BOM has no components yet — nothing to fill on this rack.`}</div>
+                              : <div className="rounded-lg px-3 py-2 font-semibold" style={{ background: "rgba(185,28,28,0.07)", color: "#b91c1c" }}>{crate.state === "pending" ? `${rKey} crate not filled yet for ${m.serialNo || m.bomKey || "this machine"}.` : `${rKey} BOM has no components yet — nothing to fill on this rack.`}</div>
                           ) : m ? (
                             pend.length ? (
                               <div className="rounded-lg px-3 py-2" style={{ background: "rgba(185,28,28,0.07)", color: "#b91c1c" }}>
@@ -3334,7 +3334,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <div className="text-sm font-bold text-slate-900">{machine.bomLabel}</div>
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="text-[11px] font-mono font-black" style={{ color: "var(--text-strong)" }}
-                                title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${machine.completedDate}` : ""}`}>S/N: {machine.serialNo}</span>
+                                title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${machine.completedDate}` : ""}`}>S/N: {machine.serialNo || "—"}</span>
                           <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
                                 style={{ background: stageColor + "18", color: stageColor, border: `1px solid ${stageColor}35` }}>
                             {dispStage}

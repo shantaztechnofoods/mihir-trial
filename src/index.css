@@ -3561,8 +3561,11 @@ button.rack-btn:disabled { background: #e5e7eb !important; color: #6b7280 !impor
 @media (max-width: 767.98px) {
   .sb-search-staff { display: none !important; }
   .sb-kbd { display: none; }
-  .app-shell:not(:has(.mobile-tabbar)) > .flex-1, .app-shell:not(:has(.mobile-tabbar)) > main > .flex-1,
-  .app-shell:not(:has(.mobile-tabbar)) > .flex-1 > .flex-1.overflow-y-auto, .app-shell:not(:has(.mobile-tabbar)) > main > .flex-1 > .flex-1.overflow-y-auto { padding-bottom: env(safe-area-inset-bottom, 0px); }
+  /* perf/css-has: was `.app-shell:not(:has(.mobile-tabbar))` — a whole-app descendant :has() that walked
+     the full page tree (the tab bar is last) on re-checks. App.jsx adds .app-shell-no-tabbar on exactly the
+     same condition that leaves the tab bar out, so the same elements get the same padding. */
+  .app-shell.app-shell-no-tabbar > .flex-1, .app-shell.app-shell-no-tabbar > main > .flex-1,
+  .app-shell.app-shell-no-tabbar > .flex-1 > .flex-1.overflow-y-auto, .app-shell.app-shell-no-tabbar > main > .flex-1 > .flex-1.overflow-y-auto { padding-bottom: env(safe-area-inset-bottom, 0px); }
   /* New PO: the item picker was squeezed to ~45px next to Qty / Rate / Add.
      Picker gets its own full row; Qty, Rate, Add share the next. */
   .po-add-row { flex-wrap: wrap; }

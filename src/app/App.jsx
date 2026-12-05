@@ -1339,7 +1339,7 @@ export default function App() {
 
   return (
     <MobileNavContext.Provider value={openMobileNav}>
-    <div className="app-shell flex h-screen overflow-hidden"
+    <div className={`app-shell${navItems.filter((item) => canOpenPage(item.id)).length > 1 ? "" : " app-shell-no-tabbar"} flex h-screen overflow-hidden`}
          style={{ background: "var(--surface-base)", color: "var(--text)", fontFamily: "'Inter', system-ui, -apple-system, sans-serif", fontFeatureSettings: '"cv02","cv03","cv04","cv11"' }}>
 
       {/* Sidebar in its own boundary — historically the blast site (UserProfileMenu
@@ -1375,7 +1375,7 @@ export default function App() {
           jump straight to it. display:contents keeps the page root a direct
           flex child of .app-shell (index.css / world-ui.css size and animate
           it as such; those selectors also accept .app-shell > main > .flex-1). */}
-      <main id="main-content" className="contents">
+      <main id="main-content" className="contents" data-page={activePage}>
       <PageErrorBoundary
         pageId={activePage}
         buildTag={APP_BUILD}
