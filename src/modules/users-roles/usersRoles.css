@@ -133,3 +133,48 @@
 @media (prefers-reduced-motion: reduce) {
   .re-switch, .re-knob, .re-pill, .re-btn, .re-bar { transition: none; }
 }
+
+/* Role editor — DARK mode: every colour from the existing petrol tokens (--p-*),
+   so text sits on --p-s1 / --p-s2 at AA (tx1/tx2/priTx >= 4.5:1). */
+:root[data-theme="dark"] .re-title h4,
+:root[data-theme="dark"] .re-row.is-on .re-page,
+:root[data-theme="dark"] .re-preview li,
+:root[data-theme="dark"] .re-search input,
+:root[data-theme="dark"] .re-copy select { color: var(--p-tx1); }
+:root[data-theme="dark"] .re-chip { color: var(--p-priTx); background: var(--p-priWash); }
+:root[data-theme="dark"] .re-search,
+:root[data-theme="dark"] .re-copy select { background: var(--p-s2); border-color: var(--p-line2); color: var(--p-tx2); }
+:root[data-theme="dark"] .re-btn { color: var(--p-tx1); background: var(--p-s2); border-color: var(--p-line2); }
+:root[data-theme="dark"] .re-btn:hover { background: var(--p-s3); }
+:root[data-theme="dark"] .re-btn[aria-pressed="true"] { color: var(--p-priTx); background: var(--p-priWash); border-color: var(--p-priLine); }
+:root[data-theme="dark"] .re-primary { background: var(--p-pri); border-color: var(--p-pri); color: var(--p-onPri); }
+:root[data-theme="dark"] .re-primary:hover { background: var(--p-priHov); }
+:root[data-theme="dark"] .re-preview { background: var(--p-s2); border-color: var(--p-line); }
+:root[data-theme="dark"] .re-preview li { background: var(--p-s1); border-color: var(--p-line2); }
+:root[data-theme="dark"] .re-preview-head,
+:root[data-theme="dark"] .re-head,
+:root[data-theme="dark"] .re-page,
+:root[data-theme="dark"] .re-muted,
+:root[data-theme="dark"] .re-empty,
+:root[data-theme="dark"] .re-lock,
+:root[data-theme="dark"] .re-bar-msg { color: var(--p-tx2); }
+:root[data-theme="dark"] .re-grid,
+:root[data-theme="dark"] .re-row,
+:root[data-theme="dark"] .re-empty,
+:root[data-theme="dark"] .re-bar { border-color: var(--p-line); }
+:root[data-theme="dark"] .re-head { background: var(--p-s2); }
+:root[data-theme="dark"] .re-row.is-on .re-page svg { color: var(--p-priTx); }
+:root[data-theme="dark"] .re-switch { background: var(--p-line2); }
+:root[data-theme="dark"] .re-switch[aria-checked="true"] { background: var(--p-pri); }
+:root[data-theme="dark"] .re-knob { background: var(--p-tx1); }
+:root[data-theme="dark"] .re-pill { color: var(--p-tx2); background: var(--p-s2); border-color: var(--p-line2); }
+:root[data-theme="dark"] .re-pill[aria-pressed="true"] { color: var(--p-priTx); background: var(--p-priWash); border-color: var(--p-priLine); }
+:root[data-theme="dark"] .re-link { color: var(--p-priTx); }
+:root[data-theme="dark"] .re-link:hover:not(:disabled) { background: var(--p-priWash); }
+:root[data-theme="dark"] .re-link:disabled { color: var(--p-tx3); }
+:root[data-theme="dark"] .re-bar.is-dirty { background: var(--p-priWash); }
+:root[data-theme="dark"] .re-bar.is-dirty .re-bar-msg { color: var(--p-priTx); }
+:root[data-theme="dark"] .re-bar.is-dirty .re-bar-msg::before { background: var(--p-priTx); }
+:root[data-theme="dark"] .re-btn:focus-visible, :root[data-theme="dark"] .re-pill:focus-visible,
+:root[data-theme="dark"] .re-switch:focus-visible, :root[data-theme="dark"] .re-link:focus-visible { outline-color: var(--p-ring); }
+:root[data-theme="dark"] .re-search:focus-within, :root[data-theme="dark"] .re-copy select:focus-visible { border-color: var(--p-ring); box-shadow: 0 0 0 3px var(--p-priWash); }
