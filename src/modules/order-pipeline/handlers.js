@@ -118,7 +118,7 @@ export function createOrderPipelineHandlers(shell) {
     // Update inventory: net of received qty minus auto-fulfilled pending qty
     setItems((prev) => {
       const next = { ...prev };
-      po.lineItems.forEach((li) => {
+      (po.lineItems || []).forEach((li) => {
         if (!next[li.category]) return;
         const deduct = lineDeductions[li.code]?.deduct || 0;
         next[li.category] = next[li.category].map((item) => {
