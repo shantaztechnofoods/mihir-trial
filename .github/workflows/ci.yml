@@ -109,11 +109,11 @@ jobs:
   # ── Browser e2e against the local-mode production build, split over parallel
   # runners (balanced by the CI-measured tests/e2e/timings.txt). Runs on every
   # push; the pull_request copy of this workflow skips it so it never runs twice.
-  #   * FULL suite (every tests/e2e/*.mjs, 8 shards, gate check "e2e") on main,
+  #   * FULL suite (every functional tests/e2e/*.mjs, 7 shards, gate check "e2e") on main,
   #     batch/**, modules/**, ci/**, any push whose head commit message holds
   #     "[full e2e]", and whenever the related suites are most of the suite time.
   #   * Other feature branches: only the suites scripts/e2e-pick.py relates to the
-  #     branch's changes since main (1-8 shards, gate check "e2e (affected)").
+  #     branch's changes since main (1-7 shards, gate check "e2e (affected)").
   #     scripts/ship.sh merge still requires the FULL "e2e" check, so a feature
   #     PR reaches main through a batch/ PR (full run) or a "[full e2e]" push.
   # e2e-build builds the bundle ONCE; every shard downloads it instead of
@@ -122,6 +122,13 @@ jobs:
   # downloading it (fails fast if the build failed). ci and health run in
   # parallel with all of this (no needs).
   # The "e2e" job below is the single check scripts/ship.sh waits for.
+  # REPORT-ONLY (2026-12-05, owner-approved): the frame-time / INP budget suites (PERF in
+  # scripts/e2e-pick.py: frame-budget, inp-guard, dashboard-3d-phone-4x) run in their own job
+  # "e2e perf (report-only)". It prints every measurement, writes a job summary and a ::warning::
+  # annotation on a miss, and always ends green; the "e2e" gate does not need it. Why: on shared
+  # 2-core runners the p95 frame time is noise-bound (frame-budget "1280 page Machine Tracker"
+  # p95 33 ms vs 25 ms failed 4 of the last 20 full runs, each a re-run-and-pass). Every
+  # functional suite still runs in the blocking shards.
   e2e-plan:
     name: e2e plan
     if: github.event_name == 'push'
@@ -132,6 +139,7 @@ jobs:
       suites: ${{ steps.plan.outputs.suites }}
       count: ${{ steps.plan.outputs.count }}
       shards: ${{ steps.plan.outputs.shards }}
+      perf: ${{ steps.plan.outputs.perf }}
     steps:
       - name: Full run? (main, batch/**, modules/**, ci/**, or "[full e2e]" in the commit message)
         id: full
@@ -154,7 +162,8 @@ jobs:
         env:
           FULL: ${{ steps.full.outputs.full }}
         run: |
-          full(){ printf 'mode=full\nsuites=\ncount=all\nshards=[1,2,3,4,5,6,7,8]\n' | tee -a "$GITHUB_OUTPUT"; exit 0; }
+          # shards = FULL_SHARDS (7) and perf = PERF in scripts/e2e-pick.py (no checkout on a full run)
+          full(){ printf 'mode=full\nsuites=\ncount=all\nshards=[1,2,3,4,5,6,7]\nperf=frame-budget inp-guard dashboard-3d-phone-4x\n' | tee -a "$GITHUB_OUTPUT"; exit 0; }
           if [ "$FULL" = 1 ]; then full; fi
           base=$(git merge-base HEAD origin/main) || { echo "::warning::no merge-base with main: full run"; full; }
           # reasons (file -> suites) go to stderr, i.e. into this log
@@ -312,6 +321,120 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-logs-shard-${{ matrix.shard }}
+          path: e2e-logs/
+          retention-days: 7
+
+  # Report-only frame-time / INP job (see the note above e2e-plan). Not in the "e2e" gate's needs;
+  # scripts/ship.sh ignores its check. continue-on-error keeps a setup hiccup from turning it red.
+  e2e-perf:
+    name: e2e perf (report-only)
+    needs: e2e-plan
+    if: github.event_name == 'push' && needs.e2e-plan.outputs.perf != ''
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read              # wait for the "e2e build" job + download its artifact
+    env:
+      TZ: Asia/Calcutta          # same zone as the dev box the suites were written on
+      E2E_PAR: "2"
+      PW_VERSION: "1.63.0"       # same Playwright as the dev box
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        id: node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+
+      - name: Cache node_modules
+        id: deps
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: nm-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install dependencies
+        if: steps.deps.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+
+      - name: Cache Playwright (package + browsers)
+        id: pw
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ${{ runner.temp }}/pw
+          key: pw2-${{ runner.os }}-${{ env.PW_VERSION }}
+
+      - name: Cache Playwright OS packages (.deb)
+        # The Ubuntu package mirror is sometimes very slow (measured 6 Nov:
+        # 14.6 MB took 12m47s on one shard, which made the whole run ~17 min
+        # instead of ~4). Keep the downloaded .deb files so the next runs
+        # install them from disk. Same packages, same install, no download.
+        id: aptpw
+        uses: actions/cache@v4
+        with:
+          path: ~/.apt-pw
+          key: aptpw-${{ runner.os }}-${{ env.PW_VERSION }}
+
+      - name: Install Playwright where the suites import it
+        # The suites import /usr/local/lib/node_modules_global/playwright/index.js
+        # (the dev box's global install); recreate that path here. One frozen
+        # suite also saves a screenshot under /home/claude/work. On a cache hit
+        # the package + browsers come from the cache; the OS libraries/fonts are
+        # always installed (--with-deps) so rendering matches every run.
+        run: |
+          if [ "${{ steps.pw.outputs.cache-hit }}" != "true" ]; then
+            npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" "playwright@$PW_VERSION" >/dev/null
+          fi
+          sudo mkdir -p /usr/local/lib/node_modules_global /home/claude/work
+          sudo ln -sfn "$RUNNER_TEMP/pw/node_modules/playwright" /usr/local/lib/node_modules_global/playwright
+          sudo chown -R "$USER" /home/claude
+          if ls "$HOME"/.apt-pw/*.deb >/dev/null 2>&1; then
+            sudo cp -n "$HOME"/.apt-pw/*.deb /var/cache/apt/archives/ || true
+          fi
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          if [ "${{ steps.aptpw.outputs.cache-hit }}" != "true" ] && ls /var/cache/apt/archives/*.deb >/dev/null 2>&1; then
+            mkdir -p "$HOME/.apt-pw" && cp /var/cache/apt/archives/*.deb "$HOME/.apt-pw/"
+            echo "kept $(ls "$HOME"/.apt-pw | wc -l) .deb files for the next runs"
+          fi
+
+      - name: Wait for the e2e build job
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 1 200); do
+            st=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=50" \
+                 --jq '.jobs[] | select(.name == "e2e build") | "\(.status) \(.conclusion)"' 2>/dev/null || true)
+            case "$st" in
+              "completed success") echo "e2e build done"; exit 0 ;;
+              completed*) echo "::error::e2e build finished as: $st"; exit 1 ;;
+            esac
+            sleep 3
+          done
+          echo "::error::timed out waiting for the e2e build job"; exit 1
+
+      - name: Download the e2e build
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-e2e
+          path: ${{ runner.temp }}/dist-e2e
+
+      - name: Run the frame-time / INP suites (report-only)
+        env:
+          E2E_SUITES: ${{ needs.e2e-plan.outputs.perf }}
+          E2E_REPORT_ONLY: "1"
+        run: bash scripts/e2e-ci.sh perf 1 "$RUNNER_TEMP/dist-e2e"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs-perf
           path: e2e-logs/
           retention-days: 7
 

@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Pick browser suites (tests/e2e/*.mjs).
 
-  e2e-pick.py --shard K N          suites for CI shard K of N (CI uses N=8; longest-first into the lightest
-                                   bin, by the CI-measured seconds in tests/e2e/timings.txt)
+  e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=7; longest-first
+                                   into the shard that finishes earliest with E2E_PAR (2) suites at a time, by the
+                                   CI-measured seconds in tests/e2e/timings.txt). The PERF suites are never in a shard.
+  e2e-pick.py --perf [--from "a b c"]   the frame-time / INP suites (PERF) for the REPORT-ONLY CI job "e2e perf"
   e2e-pick.py --changed <base>     suites related to files changed since <base> (incl. uncommitted);
                                    reasons go to stderr.
   e2e-pick.py --shard K N --from "a b c"   CI shard K of N of just these suites (same balancing)
   e2e-pick.py --plan <base>        CI plan for a feature-branch push (key=value lines for $GITHUB_OUTPUT):
-                                   mode=pick|full, suites, count, shards (JSON list). "full" when the related
+                                   mode=pick|full, suites, count, shards (JSON list), perf (related PERF suites). "full" when the related
                                    suites are most of the suite time anyway. The FULL suite always runs in CI on
                                    main, batch/**, modules/** and ci/** pushes (see .github/workflows/ci.yml).
 
@@ -27,6 +29,12 @@ SMOKE = ["go-live-workflows", "mobile-sweep", "overlap-guard", "visible-ui-guard
 # motion and folder moves have all turned buttons invisible without touching their module (2026-11-27).
 UI_FILE = re.compile(r"^(src/.*\.(jsx|css)$|src/shared/|index\.html$|tailwind\.config|postcss\.config)")
 UI_GUARD = "visible-ui-guard"
+# Frame-time / INP budget suites (p95 frame time, max frame, input-to-paint at 4x CPU throttle). On shared
+# GitHub runners they are timing-noisy (frame-budget "1280 page Machine Tracker" p95 33 ms vs 25 ms failed 4 of
+# the 20 full runs before 2026-12-05, every time on a re-run-and-pass commit), so CI runs them in their own
+# REPORT-ONLY job "e2e perf": results + a warning annotation, never a red "e2e" gate. Functional suites stay blocking.
+PERF = ["frame-budget", "inp-guard", "dashboard-3d-phone-4x"]
+FULL_SHARDS = 7            # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget"]
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -91,15 +99,34 @@ def timings():
     return t
 
 
+def functional(suites):
+    return [s for s in suites if s not in PERF]
+
+
 def shard(k, n, only=None):
+    """Longest first into the shard that would finish earliest. A shard runs E2E_PAR suites at a time
+    (scripts/e2e-ci.sh), so its time is its busiest lane, not its sum: one 215 s suite and ~200 s of
+    small ones in the other lane finish together."""
     t = timings()
-    suites = sorted(only if only is not None else all_suites(), key=lambda s: -t.get(s, 30.0))   # unknown suites count as 30 s
-    bins = [[0.0, []] for _ in range(n)]
-    for s in suites:                                                # longest first into the lightest bin
-        b = min(bins, key=lambda x: x[0])
-        b[0] += t.get(s, 30.0)
+    par = max(1, int(os.environ.get("E2E_PAR", "2")))
+    suites = sorted(functional(only if only is not None else all_suites()), key=lambda s: (-t.get(s, 30.0), s))   # unknown suites count as 30 s
+    bins = [[[0.0] * par, []] for _ in range(n)]
+
+    def after(b, secs):
+        lanes = sorted(b[0])
+        lanes[0] += secs
+        return (max(lanes), sum(lanes))
+    for s in suites:
+        secs = t.get(s, 30.0)
+        b = min(bins, key=lambda x: after(x, secs))
+        i = b[0].index(min(b[0]))
+        b[0][i] += secs
         b[1].append(s)
     return bins[k - 1][1]
+
+
+def perf(only=None):
+    return [s for s in PERF if (only is None or s in only) and os.path.exists(os.path.join(E2E, s + ".mjs"))]
 
 
 def git(*args):
@@ -197,13 +224,15 @@ def plan(base):
     for w in why:
         print("  " + w, file=sys.stderr)
     t = timings()
-    secs = sum(t.get(s, 30.0) for s in picked)
-    total = sum(t.get(s, 30.0) for s in all_suites()) or 1.0
+    fun = functional(picked)
+    secs = sum(t.get(s, 30.0) for s in fun)
+    total = sum(t.get(s, 30.0) for s in functional(all_suites())) or 1.0
     if secs >= PLAN_FULL_SHARE * total:
-        return {"mode": "full", "suites": "", "count": str(len(all_suites())), "shards": "[1,2,3,4,5,6,7,8]"}
-    n = max(1, min(8, len(picked), -(-int(secs) // PLAN_SHARD_SECS))) if picked else 0   # never an empty shard
-    return {"mode": "pick", "suites": " ".join(picked), "count": str(len(picked)),
-            "shards": "[" + ",".join(str(i) for i in range(1, n + 1)) + "]"}
+        return {"mode": "full", "suites": "", "count": str(len(all_suites())),
+                "shards": "[" + ",".join(str(i) for i in range(1, FULL_SHARDS + 1)) + "]", "perf": " ".join(perf())}
+    n = max(1, min(FULL_SHARDS, len(fun), -(-int(secs) // PLAN_SHARD_SECS))) if fun else 0   # never an empty shard
+    return {"mode": "pick", "suites": " ".join(fun), "count": str(len(fun)),
+            "shards": "[" + ",".join(str(i) for i in range(1, n + 1)) + "]", "perf": " ".join(perf(picked))}
 
 
 if __name__ == "__main__":
@@ -219,6 +248,13 @@ if __name__ == "__main__":
             if missing:
                 sys.exit(f"unknown suite(s): {' '.join(missing)}")
         print("\n".join(shard(int(sys.argv[2]), int(sys.argv[3]), only)))
+    elif len(sys.argv) in (2, 4) and sys.argv[1] == "--perf":
+        only = None
+        if len(sys.argv) == 4:
+            if sys.argv[2] != "--from":
+                sys.exit('usage: --perf [--from "suite suite ..."]')
+            only = sys.argv[3].split()
+        print("\n".join(perf(only)))
     elif len(sys.argv) == 3 and sys.argv[1] == "--plan":
         for k, v in plan(sys.argv[2]).items():
             print(f"{k}={v}")
