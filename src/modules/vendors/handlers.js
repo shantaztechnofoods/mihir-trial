@@ -5,19 +5,19 @@
 import { createVendor, updateVendor, archiveVendor, restoreVendor } from "../../stores/vendorsStore.js";
 
 export function createVendorsHandlers(shell) {
-  const { items, logAudit, pos, setVendorList, vendorList } = shell;
+  const { items, logAudit, notSaved, pos, saveFailed, setVendorList, vendorList } = shell;
 
   // ── Vendor handlers ── (routed through vendorsStore: Supabase when enabled, localStorage otherwise)
   const handleAddVendor = async (v) => {
     const res = await createVendor(v);
-    if (!res.success) { console.warn("[App] handleAddVendor failed:", res.error); return; }
+    if (!res.success) { notSaved("Vendor add", res.error); return; }
     setVendorList((prev) => [...prev, res.vendor]);
     logAudit({ type: "vendor_add", module: "Vendor", action: `Vendor Added: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
   };
 
   const handleEditVendor = async (upd) => {
     const res = await updateVendor(upd);
-    if (!res.success) { console.warn("[App] handleEditVendor failed:", res.error); return; }
+    if (!res.success) { notSaved("Vendor edit", res.error); return; }
     setVendorList((prev) => prev.map((v) => v.id === res.vendor.id ? res.vendor : v));
     logAudit({ type: "vendor_edit", module: "Vendor", action: `Vendor Updated: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
   };
@@ -34,7 +34,7 @@ export function createVendorsHandlers(shell) {
       (it.vendorLinks || []).some((l) => l.vendorId === v.id) || it.vendor === v.name
     ));
     const res = await archiveVendor(v);
-    if (!res.success) { console.warn("[App] handleDeleteVendor archive failed:", res.error); return { success: false, error: res.error }; }
+    if (!res.success) { saveFailed("Vendor archive", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((x) => x.id === id ? (res.vendor || { ...v, archived: true }) : x));
     logAudit({
       type: "vendor_archived", module: "Vendor",
@@ -47,7 +47,7 @@ export function createVendorsHandlers(shell) {
   const handleRestoreVendor = async (v) => {
     if (!v) return { success: false, error: "vendor not found" };
     const res = await restoreVendor(v);
-    if (!res.success) { console.warn("[App] handleRestoreVendor failed:", res.error); return { success: false, error: res.error }; }
+    if (!res.success) { saveFailed("Vendor restore", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((x) => x.id === v.id ? (res.vendor || { ...v, archived: false }) : x));
     logAudit({ type: "vendor_restored", module: "Vendor", action: `Vendor Restored: ${v.name}`, ref: v.name, vendor: v.name });
     return { success: true };
@@ -130,7 +130,7 @@ export function createVendorsHandlers(shell) {
         failed++; failures.push({ name: row?.name, error: e?.message || String(e) });
       }
     }
-    if (failures.length) console.warn("[App] handleBulkAddVendors — per-row failures:", failures);
+    if (failures.length) saveFailed("Vendor import (some rows)", failures);
     return { imported, updated, failed, failures };
   };
 

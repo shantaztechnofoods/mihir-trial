@@ -23,7 +23,7 @@ import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
 
 export function createMachineTrackerHandlers(shell) {
-  const { allUsers, attachments, authCanDo, bomDefs, currentUser, flashSaveError, handovers, items, logAudit, machineLog, pendingHandoverItems, rackSlotReservationRef, releaseBusyRef, rtMach, saveFailed, sendWhatsApp, setAttachments, setBomOpenRequest, setChecklistResponses, setDeptRatings, setHandovers, setMachineLog, setPendingHandoverItems, settings, stuckRepairDoneRef, transferringRef } = shell;
+  const { allUsers, attachments, authCanDo, bomDefs, currentUser, flashSaveError, handovers, items, logAudit, machineLog, notSaved, pendingHandoverItems, rackSlotReservationRef, releaseBusyRef, rtMach, saveFailed, sendWhatsApp, setAttachments, setBomOpenRequest, setChecklistResponses, setDeptRatings, setHandovers, setMachineLog, setPendingHandoverItems, settings, stuckRepairDoneRef, transferringRef } = shell;
 
   const handleUpdateMachineStage = async (machineId, newStage) => {
     const dateStr = fmtDate(new Date());
@@ -242,7 +242,7 @@ export function createMachineTrackerHandlers(shell) {
     const slotId = machine.rackSlot;
     setMachineLog((prev) => prev.map((m) => (String(m.id) === String(machine.id) ? { ...m, rackSlot: null } : m)));
     const r = await machineUpdate(machine.id, { rackSlot: null });
-    if (!r.success) console.warn("[App] rack slot clear failed", r.error);
+    if (!r.success) notSaved(`Rack slot clear (${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""})`, r.error);
     logAudit({
       type: "rack_slot_released", module: "Machine",
       action: `Rack ${slotLabel(slotId)} is empty again: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""} — ${why}`,
@@ -349,7 +349,7 @@ export function createMachineTrackerHandlers(shell) {
       try {
         const sr = await saveMySignature(currentUser.id, mainEmployeeSignatureSvg);
         if (sr && sr.success && sr.signature) mainSigId = sr.signature.id || null;
-      } catch (e) { console.warn("[App] saveMySignature (main=current) failed", e); }
+      } catch (e) { saveFailed("Signature", e); }
     }
 
     const payload = {
@@ -870,7 +870,7 @@ export function createMachineTrackerHandlers(shell) {
         details: { department: handover.fromDepartment, rating: calc.rating, deductions: calc.deductions },
       });
     } else {
-      console.warn("[App] handleAcceptHandover: rating save failed", ratingRes.error);
+      saveFailed("Department rating", ratingRes.error);
       flashSaveError("Department rating not saved", `${handover.fromDepartment} for ${handover.bomKey}${handover.serialNo ? ` · ${handover.serialNo}` : ""}: ${ratingRes.error || "unknown error"}`);
     }
 
@@ -976,8 +976,23 @@ export function createMachineTrackerHandlers(shell) {
       ? { ...m, pendingHandoverId: null, history: [...(m.history || []), { stage: m.stage, date: dateStr, note }] }
       : m));
     if (isSupabaseEnabled() && machine) {
-      machineUpdate(machine.id, { pendingHandoverId: null, history: [...(machine.history || []), { stage: machine.stage, date: dateStr, note }] })
-        .then((r) => { if (!r.success) flashSaveError("Pull back", `${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${r.error || "machine not updated"}`); });
+      // dev-audit #13 — append-only + compare-and-set (migration 063), the
+      // same path stage changes use: only the new entry is sent, under a row
+      // lock, and only while the machine is still at the stage seen here. The
+      // whole-history write from this render's copy could wipe entries another
+      // person added in the meantime.
+      const entry = { stage: machine.stage, date: dateStr, note };
+      const r = await machineAppendHistory(machine.id, {
+        entries: [entry],
+        fullHistory: [...(machine.history || []), entry],
+        expectedStage: machine.stage,
+        updates: { pendingHandoverId: null },
+      });
+      if (!r.success) {
+        saveFailed("Pull back", r.error);
+        flashSaveError("Pull back", `${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${r.stale ? STALE_MACHINE_MSG : (r.error || "machine not updated")}`);
+        rtMach();
+      }
     }
     logAudit({
       type: "handover_pulled_back", module: "Machine",
@@ -1096,7 +1111,7 @@ export function createMachineTrackerHandlers(shell) {
       //    for the rack either way (rackViewLog), so the unit reads Empty.
       const machine = machineLog.find((m) => String(m.id) === String(h?.machineId));
       const cleared = await clearRackSlot(machine, `released to ${h?.toDepartment || "next department"}`);
-      if (cleared && cleared.success === false) console.warn("[App] release: rack slot clear refused", cleared.error);
+      if (cleared && cleared.success === false) saveFailed("Release: rack slot clear", cleared.error);
     logAudit({
       type: "handover_released", module: "Machine",
       action: `Released from rack to ${h?.toDepartment || "next dept"}: ${machine?.bomKey || ""}${machine?.serialNo ? ` [${machine.serialNo}]` : ""}`,

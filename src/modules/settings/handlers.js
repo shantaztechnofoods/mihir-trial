@@ -16,7 +16,7 @@ import { saveSettings } from "../../stores/settingsStore.js";
 import { normaliseModuleSelection, MODULES, isModuleOn, effectiveEnabledModules } from "../../utils/modules.js";
 
 export function createSettingsHandlers(shell) {
-  const { allUsers, checklistTemplates, currentUser, logAudit, setAllUsers, setAttachments, setChecklistResponses, setChecklistTemplates, setDeptRatings, setHandovers, setMachineLog, setOutwardLog, setPendingHandoverItems, setSettings, settings } = shell;
+  const { allUsers, checklistTemplates, currentUser, logAudit, saveFailed, setAllUsers, setAttachments, setChecklistResponses, setChecklistTemplates, setDeptRatings, setHandovers, setMachineLog, setOutwardLog, setPendingHandoverItems, setSettings, settings } = shell;
 
   // Go-live 2026-11-04 — Settings → Modules (super admin only). Saves the ON
   // list into the org settings row (settings.enabledModules) and records a
@@ -31,7 +31,7 @@ export function createSettingsHandlers(shell) {
     setSettings(newSettings);                            // optimistic UI
     const res = await saveSettings(newSettings);
     if (!res.success) {
-      console.warn("[App] handleSaveModules: save failed —", res.error);
+      saveFailed("Modules", res.error);
       setSettings((prev) => {
         const out = { ...prev };
         if (Object.prototype.hasOwnProperty.call(before, "enabledModules")) out.enabledModules = before.enabledModules;
