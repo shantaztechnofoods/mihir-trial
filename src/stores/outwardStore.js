@@ -32,6 +32,7 @@ function fromRow(r) {
     serialNo: r.serial_no || "",
     items:    Array.isArray(r.items) ? r.items : [],
     note:     r.note || "",
+    createdAt: r.created_at || "",
   };
 }
 function toIsoDate(s) {

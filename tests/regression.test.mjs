@@ -308,6 +308,8 @@ const AUDIT_EVENT_TYPES = [
   // 2026-12-05 — partial PO receive: one event per line that came in short.
   "po_short_received",
   "inward_manual",
+  // 2026-12-05 — admin Undo of a wrong Inward or Manual Outward entry.
+  "stock_entry_undone",
   // Added by the full-system-check audit — item master-data mutations and
   // company settings changes now emit audit events too.
   // 2026-11-05 — item_deleted → item_archived (is_active=false), + item_restored.
