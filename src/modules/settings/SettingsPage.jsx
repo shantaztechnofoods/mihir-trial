@@ -212,7 +212,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
             <div className="text-[11px] text-slate-400 mt-0.5 break-words">{saveError}</div>
             <div className="text-[11px] text-slate-500 mt-1">Your local edits are still here. Fix the issue (check console for details) and click Save again.</div>
           </div>
-          <button onClick={() => setSaveError("")} className="flex-shrink-0 text-slate-500 hover:text-slate-900 text-sm">✕</button>
+          <button onClick={() => setSaveError("")} aria-label="Close error" className="flex-shrink-0 text-slate-500 hover:text-slate-900 text-sm">✕</button>
         </div>
       )}
 

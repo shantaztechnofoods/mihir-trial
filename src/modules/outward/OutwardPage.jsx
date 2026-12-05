@@ -12,6 +12,7 @@ import { Btn, SectionHeader, statusConfig } from "../../shared/ui/primitives.jsx
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
 import { archivedBomEntries } from "../../utils/archive.js";
+import { failReason } from "../../utils/failMessage.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import "./outward.css";
 
@@ -437,7 +438,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             <div className="text-xs font-bold text-slate-900">{bomActionToast.text}</div>
             {bomActionToast.sub && <div className="text-[10px] text-slate-500 mt-0.5">{bomActionToast.sub}</div>}
           </div>
-          <button onClick={() => setBomActionToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button onClick={() => setBomActionToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
       )}
 
@@ -525,7 +526,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                               setBomActionToast({ text: `BOM Archived: ${cfm.key}`, sub: parts.join(" · ") || cfm.label });
                               setTimeout(() => setBomActionToast(null), 4500);
                             } else {
-                              setBomActionToast({ text: `Failed to archive ${cfm.key}`, sub: res?.error || "unknown error" });
+                              setBomActionToast({ text: `Could not archive ${cfm.key}`, sub: failReason(res?.error) });
                               setTimeout(() => setBomActionToast(null), 4500);
                             }
                           }}
@@ -580,7 +581,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                             // Machine Tracker and threw a ReferenceError here
                             // after every successful removal.)
                           } else {
-                            showToast("Failed to remove", res?.error || "unknown error", "error");
+                            showToast("Could not remove the machine from the rack", failReason(res?.error), "error");
                           }
                         }}
                       className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-4 py-1.5 text-white border transition-all"
@@ -729,7 +730,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                               style={{ fontFamily: "'Inter',system-ui,sans-serif" }} />
                             <span className="text-[9px] text-slate-600">{inv?.unit || ""}</span>
                           </div>
-                          <button onClick={() => removeCreateItem(ci.code)}
+                          <button onClick={() => removeCreateItem(ci.code)} aria-label={`Remove ${ci.code}`}
                             className="text-red-400 hover:text-red-300 text-[10px] font-bold px-2 py-1 rounded hover:bg-red-500/10 transition-all">✕</button>
                         </div>
                       );
@@ -832,7 +833,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             <div className="text-xs font-black text-slate-900">{toast.text}</div>
             <div className="text-[10px] text-slate-500 mt-0.5">{toast.sub}</div>
           </div>
-          <button onClick={() => setToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
       )}
 

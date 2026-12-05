@@ -59,6 +59,7 @@
     ],
     "utils": [
       "utils/archive.js",
+      "utils/failMessage.js",
       "utils/rackSlots.js"
     ]
   },

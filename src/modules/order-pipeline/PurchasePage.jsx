@@ -55,7 +55,7 @@ export function PurchasePage({ pos, vendorList, items, onCreatePO, onUpdatePO, o
             <div className="text-xs font-black text-slate-900">{toast.msg}</div>
             <div className="text-[10px] text-slate-500 mt-0.5">{toast.sub}</div>
           </div>
-          <button onClick={() => setToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
       )}
 

@@ -4,6 +4,7 @@ import "./usersRoles.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { DEFAULT_ROLES } from "../../auth/authStore.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
+import { failMessage } from "../../utils/failMessage.js";
 
 const ALL_MODULES = [
   { key: "inventory", label: "Item Master",     actions: ["add", "edit", "delete", "adjust"] },
@@ -141,7 +142,7 @@ export default function RoleManagementPage({ canDo }) {
   const handleDelete = async (key) => {
     const old = roles[key];
     const res = await deleteRoleSupa(key);
-    if (!res?.success) { alert("Failed to delete role: " + (res?.error || "unknown")); return; }
+    if (!res?.success) { alert(failMessage("delete this role", res?.error)); return; }
     appendAuditWithUser({
       type: "role_delete", module: "Role Mgmt",
       action: `Role Deleted: ${old?.label || key}`,

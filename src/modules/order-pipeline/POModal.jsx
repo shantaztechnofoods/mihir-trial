@@ -646,7 +646,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          <button onClick={() => setForm((f) => ({ ...f, lineItems: f.lineItems.filter((_, i) => i !== idx) }))}
+                          <button onClick={() => setForm((f) => ({ ...f, lineItems: f.lineItems.filter((_, i) => i !== idx) }))} aria-label="Remove this item line"
                                   className="w-5 h-5 rounded text-xs text-slate-600 hover:text-red-400 hover:bg-red-500/10 transition-all flex items-center justify-center">✕</button>
                         </td>
                       </tr>
