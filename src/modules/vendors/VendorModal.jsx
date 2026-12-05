@@ -55,7 +55,7 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(14px)" }}
+         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dlgRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Edit vendor" : "Add new vendor"} className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden"
            style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.35)", boxShadow: "0 32px 80px rgba(17,24,39,0.22), 0 0 60px rgba(46, 80, 214,0.08)", animation: "slideUp 0.2s ease both" }}>

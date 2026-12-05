@@ -255,7 +255,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(16px)" }}
+         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dlgRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Edit purchase order" : "Create purchase order"} className="w-full max-w-2xl flex flex-col rounded-2xl overflow-hidden"
            style={{ maxHeight: "92vh", background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.32)", boxShadow: "0 40px 100px rgba(17,24,39,0.22),0 0 80px rgba(46, 80, 214,0.1)", animation: "slideUp 0.25s ease both" }}>
