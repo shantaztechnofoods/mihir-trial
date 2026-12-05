@@ -1,0 +1,117 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   UI CONSISTENCY v1 (2026-12-05) — one look for every module. VISUAL ONLY.
+
+   Tokens (global, :root) — the canonical set already in world-ui.css, plus the
+   control sizes it was missing. Both palettes keep working: every colour below
+   is a token that light (white / owner blue) and dark (petrol) already define.
+
+     Radius   --r-sm 10 · --r-ctl 12 · --r-card 16 · --r-sheet 24 · --r-pill
+     Space    --sp-1 4 · --sp-2 8 · --sp-3 12 · --sp-4 16 · --sp-6 24 · --sp-8 32
+     Type     --fs-12 · 13 · 14 · 15 · 16 · 18 · 22
+     Control  --ctl-h 42 (input / select / secondary button, desktop)
+              --ctl-h-touch 44 (phone + touch tablet)
+              --btn-h-primary 44 desktop toolbar · --btn-h-primary-lg 48 (dialogs, phone)
+     Focus    --focus-outline 2px brand · --focus-ring 3px brand halo
+
+   The component rules apply only inside pages that opted in on <main data-page>
+   (see UI_KIT below). Machine Tracker, Pending Jobs, Trial Certificate and
+   WhatsApp are NOT in the list and are untouched. Printed sheets (.mr-*, .rpt-*)
+   are excluded; everything sits inside @media screen.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --ctl-h: 42px;
+  --ctl-h-touch: 44px;
+  --btn-h-primary: 44px;
+  --btn-h-primary-lg: 48px;
+  --fs-chip: 12px;
+  --fs-th: 12px;
+  --focus-outline: 2px solid var(--brand, #2E50D6);
+  --focus-ring: 0 0 0 3px rgba(var(--brand-rgb, 46, 80, 214), .22);
+}
+
+/* UI_KIT pages: dashboard · inventory (Item Master) · inward · outward · pending.
+   Another page joins by adding its nav id to this :is() list. */
+@media screen {
+  /* ── Buttons: one radius; text buttons share one height outside tables ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    button:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .btn-primary-brand, .btn-secondary, .btn-danger, .btn-success, .btn-ghost):not(.mr-paper *):not(.rpt-sheet *) {
+    border-radius: var(--r-ctl) !important;
+  }
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    button:is(.btn-secondary, .btn-danger, .btn-success, .btn-ghost, [class*="py-1.5"], [class*="py-2"]):not(.rounded-full):not(td *):not(th *):not([aria-hidden="true"]) {
+    min-height: var(--ctl-h);
+  }
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    button.btn-primary-brand:not(td *):not(th *) {
+    min-height: var(--btn-h-primary);
+  }
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    .modal-backdrop button.btn-primary-brand {
+    min-height: var(--btn-h-primary-lg);
+  }
+
+  /* ── Inputs and selects: one height, one radius, one text size ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])):not(td *):not(.mr-paper *) {
+    height: var(--ctl-h) !important; min-height: var(--ctl-h) !important;
+    border-radius: var(--r-ctl) !important; font-size: var(--fs-14);
+  }
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    textarea:not(.mr-paper *) {
+    border-radius: var(--r-ctl) !important; font-size: var(--fs-14);
+  }
+
+  /* ── Chips / badges: one pill shape, one readable size ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    :is(.chip, .pill, .wu-status, .wu-attn-chip):not(.mr-paper *) {
+    border-radius: var(--r-pill) !important; font-size: var(--fs-chip) !important; font-weight: 600; line-height: 1.35;
+  }
+
+  /* ── Cards: one radius (bordered boxes and section cards) ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    :is(.section-card, .premium-card, div.border:is(.rounded-xl, .rounded-2xl, .rounded-3xl)):not(.modal-backdrop):not(.mr-paper *):not(td *) {
+    border-radius: var(--r-card) !important;
+  }
+
+  /* ── Dialog header: one title size ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    .modal-backdrop :is(h2, h3):first-of-type:not(.mr-paper *) {
+    font-size: var(--fs-18) !important; font-weight: 700; letter-spacing: -0.01em; color: var(--ink);
+  }
+
+  /* ── Table header: one size, weight, case and ink ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    table:not(.mr-table) thead th:not(.mr-paper *) {
+    font-size: var(--fs-th) !important; font-weight: 600 !important; text-transform: uppercase; letter-spacing: .04em !important; color: var(--ink-3) !important;
+  }
+
+  /* ── Empty state: one dashed card ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    .empty-state { border-radius: var(--r-card); }
+
+  /* ── Focus: one ring ── */
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    :is(button, a, [role="button"], [role="tab"]):focus-visible {
+    outline: var(--focus-outline); outline-offset: 2px;
+  }
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    :is(input, select, textarea):focus-visible {
+    outline: none; box-shadow: var(--focus-ring) !important; border-color: var(--brand) !important;
+  }
+}
+
+/* Phone and touch tablets: 44px fields, 48px primary everywhere */
+@media screen and (max-width: 767px), screen and (pointer: coarse) {
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])):not(td *) {
+    height: var(--ctl-h-touch) !important; min-height: var(--ctl-h-touch) !important; font-size: var(--fs-16);
+  }
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    button:is(.btn-secondary, .btn-danger, .btn-success, .btn-ghost, [class*="py-1.5"], [class*="py-2"]):not(.rounded-full):not(td *):not(th *):not([aria-hidden="true"]) {
+    min-height: var(--ctl-h-touch);
+  }
+  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
+    button.btn-primary-brand:not(td *):not(th *) {
+    min-height: var(--btn-h-primary-lg);
+  }
+}
