@@ -723,7 +723,6 @@ body .tag-chip {
 }
 .sp-pill::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .sp-pill-red { background: rgba(220,38,38,0.08); color: #b91c1c; }
-.sp-pill-green { background: rgba(5,150,105,0.08); color: #047857; }
 .sp-pill-amber { background: rgba(217,119,6,0.08); color: #b45309; }
 .sp-pill-blue { background: rgba(37,99,235,0.08); color: #1d4ed8; }
 .sp-pill-purple { background: rgba(124,58,237,0.08); color: #6d28d9; }
