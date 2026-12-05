@@ -29,6 +29,7 @@
     "shared/components/ArchivedSection.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/components/MoreRowsNote.jsx",
+    "shared/components/PriceHistory.jsx",
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
     "shared/loadXlsx.js",
@@ -47,10 +48,12 @@
       "utils/archive.js",
       "utils/gst.js",
       "utils/parseDate.js",
+      "utils/priceHistory.js",
       "utils/storage.js"
     ]
   },
   "npm": [
+    "lucide-react",
     "react"
   ],
   "migrations": [
