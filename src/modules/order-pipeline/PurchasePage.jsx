@@ -5,6 +5,7 @@ import { useRowMotion } from "../../shared/motion/useRowMotion.js";
 import EmptyArt from "../../shared/ui/EmptyArt.jsx";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { PODetailModal } from "./PODetailModal.jsx";
+import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
 import { POModal } from "./POModal.jsx";
 import { Btn, MetricCard, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -16,6 +17,7 @@ export function PurchasePage({ pos, vendorList, items, onCreatePO, onUpdatePO, o
   const [filter,    setFilter]    = useState("all");
   const [showModal, setShowModal] = useState(false);
   const [editingPO, setEditingPO] = useState(null);
+  const [receivePO, setReceivePO] = useState(null); // "Receive goods" sheet
   const [detailPO,  setDetailPO]  = useState(null);
   const [toast,     setToast]     = useState(null);
 
@@ -80,17 +82,18 @@ export function PurchasePage({ pos, vendorList, items, onCreatePO, onUpdatePO, o
         />
       )}
 
+      {receivePO && (
+        <ReceiveGoodsSheet po={receivePO} onClose={() => setReceivePO(null)}
+                           onConfirm={(lines) => { const id = receivePO.id; setReceivePO(null); onReceivePO(id, lines); showToast("📦 GRN Recorded", `${id} — stock updated`); }} />
+      )}
+
       {detailPO && (
         <PODetailModal
           po={detailPO}
           onClose={() => setDetailPO(null)}
           onApprove={() => { onUpdatePO(detailPO.id, { status: "approved" }); showToast("PO Approved", detailPO.id); setDetailPO(null); }}
           onMarkOrdered={() => { onUpdatePO(detailPO.id, { status: "ordered" }); showToast("Marked Ordered", detailPO.id); setDetailPO(null); }}
-          onMarkReceived={() => {
-            onReceivePO(detailPO.id);
-            showToast("📦 GRN Recorded", `${detailPO.id} — stock updated`);
-            setDetailPO(null);
-          }}
+          onMarkReceived={() => { setReceivePO(detailPO); setDetailPO(null); }}
           onEdit={() => { setEditingPO(detailPO); setDetailPO(null); setShowModal(true); }}
           onDelete={() => { onDeletePO(detailPO.id); showToast("PO Deleted", detailPO.id); setDetailPO(null); }}
         />
@@ -166,7 +169,7 @@ export function PurchasePage({ pos, vendorList, items, onCreatePO, onUpdatePO, o
                           <Btn variant="green" size="xs" onClick={() => { onUpdatePO(po.id, { status: "approved" }); showToast("PO Approved", po.id); }}>✅</Btn>
                         )}
                         {["approved","ordered"].includes(po.status) && (
-                          <Btn variant="green" size="xs" onClick={() => { onReceivePO(po.id); showToast("📦 GRN Recorded", `${po.id} — stock updated`); }}>📦</Btn>
+                          <Btn variant="green" size="xs" onClick={() => setReceivePO(po)}>📦</Btn>
                         )}
                         {po.status === "overdue" && <Btn variant="orange" size="xs">⚡</Btn>}
                       </div>

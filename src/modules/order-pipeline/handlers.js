@@ -8,6 +8,7 @@ import { deleteFollowUpsByPO, createFollowUp as followupCreate, updateFollowUp a
 import { deleteInwardByPO } from "../../stores/inwardStore.js";
 import { updateStockAndHistory } from "../../stores/itemsStore.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete } from "../../stores/pendingStore.js";
+import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty } from "../../utils/poReceive.js";
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 
 export function createOrderPipelineHandlers(shell) {
@@ -109,9 +110,14 @@ export function createOrderPipelineHandlers(shell) {
     }
   };
 
-  const handleReceivePO = async (id) => {
+  // receivedLines (optional, owner 5 Dec "Receive only what actually arrived"): one qty per PO line,
+  // same order as po.lineItems, from the Receive goods sheet. Without it every line comes in full (as before).
+  const handleReceivePO = async (id, receivedLines) => {
     const po = pos.find((p) => p.id === id);
     if (!po) return;
+    const rcvRows = Array.isArray(receivedLines) ? buildReceiveRows(po.lineItems || [], receivedLines) : null;
+    const rcvQty  = (li, i) => (rcvRows ? rcvRows[i].received : li.qty);
+    const shortRows = rcvRows ? rcvRows.filter((r) => r.short > 0) : [];
     // Duplicate-write guard: already received, or a receive for this PO is already in flight.
     if (po.status === "received") { console.warn("[App] handleReceivePO: PO already received, ignoring", id); return; }
     if (receivingRef.current.has(id)) { console.warn("[App] handleReceivePO: receive already in flight, ignoring", id); return; }
@@ -128,14 +134,21 @@ export function createOrderPipelineHandlers(shell) {
       return;
     }
     const dateStr = fmtDate(new Date());
-    const newLog = [...(po.activityLog || []), { action: "Received", date: dateStr, note: "Stock updated automatically" }];
+    const rcvTot = rcvRows ? receiveTotals(rcvRows) : null;
+    const newLog = [
+      ...(po.activityLog || []),
+      { action: "Received", date: dateStr, note: rcvTot && rcvTot.anyShort ? `Stock updated with what arrived: ${rcvTot.received} of ${rcvTot.ordered}` : "Stock updated automatically" },
+      ...shortRows.map((r) => ({ action: "Short received", date: dateStr, note: shortLineText(r) })),
+    ];
+    const receivedLineItems = rcvRows ? withReceivedQty(po.lineItems || [], rcvRows) : null;
 
     // Pre-compute how much of each received line item can fulfill pending entries
     const lineDeductions = {}; // code -> { deduct, fMap }
-    (po.lineItems || []).forEach((li) => {
+    (po.lineItems || []).forEach((li, i) => {
       const pending = pendingLog.filter((p) => p.code === li.code && p.pendingQty > 0);
       if (pending.length === 0) return;
-      let rem = li.qty;
+      const got = rcvQty(li, i);
+      let rem = got;
       const fMap = new Map();
       for (const p of pending) {
         if (rem <= 0) break;
@@ -144,7 +157,7 @@ export function createOrderPipelineHandlers(shell) {
         const key = p.issueId ? `${p.issueId}::${p.code}` : `${p.code}::${p.bomKey}::${p.date}`;
         fMap.set(key, can);
       }
-      if (fMap.size > 0) lineDeductions[li.code] = { deduct: li.qty - rem, fMap };
+      if (fMap.size > 0) lineDeductions[li.code] = { deduct: got - rem, fMap };
     });
 
     // 074 — with Supabase, receive in ONE database transaction BEFORE touching
@@ -153,8 +166,8 @@ export function createOrderPipelineHandlers(shell) {
     // nothing. The pending auto-fulfil below stays in the client as before.
     let rpcRes = null;
     if (isSupabaseEnabled()) {
-      const lines = (po.lineItems || []).filter((li) => li && li.code).map((li) => ({
-        code: li.code, qty: roundQty(Math.max(0, (Number(li.qty) || 0) - (lineDeductions[li.code]?.deduct || 0))),
+      const lines = (po.lineItems || []).map((li, i) => ({ li, i })).filter(({ li }) => li && li.code).map(({ li, i }) => ({
+        code: li.code, qty: roundQty(Math.max(0, (Number(rcvQty(li, i)) || 0) - (lineDeductions[li.code]?.deduct || 0))),
       }));
       rpcRes = await poReceive(id, { lines, receivedDate: dateStr, activityLog: newLog });
       if (!rpcRes.success) {
@@ -176,12 +189,12 @@ export function createOrderPipelineHandlers(shell) {
     // Update inventory: net of received qty minus auto-fulfilled pending qty
     setItems((prev) => {
       const next = { ...prev };
-      (po.lineItems || []).forEach((li) => {
+      (po.lineItems || []).forEach((li, i) => {
         if (!next[li.category]) return;
         const deduct = lineDeductions[li.code]?.deduct || 0;
         next[li.category] = next[li.category].map((item) => {
           if (item.code !== li.code) return item;
-          const newStock    = Math.max(0, item.stock + li.qty - deduct);
+          const newStock    = Math.max(0, item.stock + (Number(rcvQty(li, i)) || 0) - deduct);
           const actualDelta = newStock - item.stock;
           return {
             ...item,
@@ -260,10 +273,17 @@ export function createOrderPipelineHandlers(shell) {
     }
 
     // (074: status, received date and activity log were saved by receive_po.)
-    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received", receivedDate: dateStr, activityLog: newLog }));
+    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received", receivedDate: dateStr, activityLog: newLog, ...(receivedLineItems ? { lineItems: receivedLineItems } : {}) }));
+    // receive_po does not touch line_items — save what arrived per line (li.receivedQty) so View PO shows "80 / 100 received".
+    if (receivedLineItems && isSupabaseEnabled()) poUpdate(id, { lineItems: receivedLineItems }).then((r) => { if (!r.success) notSaved("PO receive: received qty", r.error); });
     setFollowUps((prev) => prev.filter((f) => f.poId !== id));
     if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) notSaved("FollowUp delete", r.error); });
-    logAudit({ type: "po_received", module: "Purchase", action: `PO Received: ${id}`, ref: id, vendor: po.vendor, amount: po.amount || 0, details: { items: (po.lineItems || []).length } });
+    logAudit({ type: "po_received", module: "Purchase", action: `PO Received: ${id}${rcvTot && rcvTot.anyShort ? ` (${rcvTot.received} of ${rcvTot.ordered})` : ""}`, ref: id, vendor: po.vendor, amount: po.amount || 0, details: { items: (po.lineItems || []).length, ...(rcvTot ? { received: rcvTot.received, ordered: rcvTot.ordered } : {}) } });
+    shortRows.forEach((r) => logAudit({
+      type: "po_short_received", module: "Purchase", action: shortLineText(r), ref: id, vendor: po.vendor,
+      itemCode: r.code, itemName: r.name, qty: r.received,
+      details: { po: id, ordered: r.ordered, received: r.received, short: r.short },
+    }));
     // receive_po returns the inward_log ids in line order (lines with a code).
     const inwardIds = Array.isArray(rpcRes?.inward_ids) ? rpcRes.inward_ids : [];
     let nextInward = 0;
@@ -274,7 +294,7 @@ export function createOrderPipelineHandlers(shell) {
       item:   li.name,
       code:   li.code,
       unit:   li.unit,
-      qty:    li.qty,
+      qty:    rcvQty(li, i),
       notes:  `Auto-received via ${id}`,
       fromPO: id,
     }));
@@ -311,6 +331,10 @@ export function createOrderPipelineHandlers(shell) {
     if (!po || po.status !== "received") return { success: false, error: "PO is not in 'received' state" };
 
     const dateStr = fmtDate(new Date());
+    // Partial receive (5 Dec): take back only what came in (li.receivedQty), not the ordered qty.
+    const gotQty = (li) => (li.receivedQty !== undefined && li.receivedQty !== null ? Number(li.receivedQty) || 0 : li.qty);
+    const clearedLines = (po.lineItems || []).map(({ receivedQty, ...li }) => li);
+    const hadReceivedQty = (po.lineItems || []).some((li) => li.receivedQty !== undefined);
 
     // Subtract back the qty added when receiving (optimistic local update)
     setItems((prev) => {
@@ -319,13 +343,13 @@ export function createOrderPipelineHandlers(shell) {
         if (!next[li.category]) return;
         next[li.category] = next[li.category].map((item) => {
           if (item.code !== li.code) return item;
-          const newStock = Math.max(0, item.stock - li.qty);
+          const newStock = Math.max(0, item.stock - gotQty(li));
           return {
             ...item,
             stock:  newStock,
             status: recomputeStatus(newStock, item.min),
             trend:  [...item.trend.slice(1), newStock],
-            history: [{ date: dateStr, event: `PO Receive Reversed: ${id}`, change: -li.qty, qty: newStock }, ...(item.history || [])],
+            history: [{ date: dateStr, event: `PO Receive Reversed: ${id}`, change: -gotQty(li), qty: newStock }, ...(item.history || [])],
           };
         });
       });
@@ -334,8 +358,8 @@ export function createOrderPipelineHandlers(shell) {
 
     // Persist each line-item reversal to Supabase (with item_history rows)
     if (isSupabaseEnabled()) {
-      Promise.all((po.lineItems || []).map((li) =>
-        updateStockAndHistory(li.category, li.code, -li.qty, `PO Receive Reversed: ${id}`)
+      Promise.all((po.lineItems || []).filter((li) => gotQty(li) !== 0).map((li) =>
+        updateStockAndHistory(li.category, li.code, -gotQty(li), `PO Receive Reversed: ${id}`)
       )).then((results) => {
         const failed = results.filter((r) => !r.success);
         if (failed.length) {
@@ -349,8 +373,8 @@ export function createOrderPipelineHandlers(shell) {
     // Revert PO status to "ordered" (or "pending" if no orderedDate)
     const revertStatus = po.orderedDate ? "ordered" : "pending";
     const newLog = [...(po.activityLog || []), { action: "Receive Reversed", date: dateStr, note: reason || "Reversed by Super Admin" }];
-    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: revertStatus, receivedDate: null, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(id, { status: revertStatus, receivedDate: null, activityLog: newLog }).then((r) => { if (!r.success) notSaved("PO reverse", r.error); });
+    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: revertStatus, receivedDate: null, activityLog: newLog, ...(hadReceivedQty ? { lineItems: clearedLines } : {}) }));
+    if (isSupabaseEnabled()) poUpdate(id, { status: revertStatus, receivedDate: null, activityLog: newLog, ...(hadReceivedQty ? { lineItems: clearedLines } : {}) }).then((r) => { if (!r.success) notSaved("PO reverse", r.error); });
 
     // Remove inward entries linked to this PO
     setInwardLog((prev) => prev.filter((e) => e.fromPO !== id));
