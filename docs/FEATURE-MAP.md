@@ -84,6 +84,16 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Actionable lists** `:302`: (1) Critical stock needing purchase, (2) PO approvals pending, (3) pending materials blocking production,
   (4) machines ready for the next stage. Each has an empty state with a link.
 * **Recent stock movements** (live ledger feed from `stock_movements`) `:527`.
+* **Data health** card (show-only, never fixes or blocks; owner approved 5 Dec 2026; **Super Admin / Admin only**, same gate as the
+  Ready popup `utils/readyPopup.js` `isReadyPopupRole`): "All good ✓" or "N things to check"; tap opens a sheet with each problem's
+  plain-English title, count, up to 5 examples and "Open <page>" (Item Master / Order Pipeline / Machine Tracker). Card
+  `shared/components/DataHealthPanel.jsx`, mounted `DashboardPage.jsx:196`; computed client-side in `app/App.jsx:755` (`useMemo`, re-runs
+  when items / POs / machines / hand-overs / pending jobs / settings change). Rules `utils/dataHealth.js` (`runHealthChecks`; tests
+  `tests/dataHealth.test.mjs`). Checks: negative or non-number stock; item codes that differ only in capitals/spaces; items with no
+  name or unit; approved/ordered/received PO lines with qty ≤ 0 or no rate; received PO with no received date; two machines with the
+  same BOM + serial; a waiting hand-over for a machine that does not exist; a Ready machine with an open pending job; a machine in one
+  department for over 3× its target (working time, `handoverLogic.computeElapsedMinutes`; skips On Hold and machines waiting on a
+  hand-over). Not checked on purpose: inward rows with unknown item codes (archived items load later, so it would false-alarm).
 * **Production line today** (`ProductionLinePanel.jsx:141`, only for logins that may open Machine Tracker): Rack → Assembly → Mechanical →
   Electrical → Trial → Ready with counts, On time / Near limit / Late / On hold in words + icons, "Ready today: N",
   "Needs attention" list (late or on hold, max 5), department head name under each stage, Hide/Show, "See all in Machine Tracker" `:202`.
@@ -408,6 +418,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 
 Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
+* **Data health** row under the header (Super Admin / Admin only, `SettingsPage.jsx:210`): same summary and sheet as the Dashboard card (§1).
 * **Company**: several companies + active one, logo (`handleLogoUpload` `:71`), Save (`handleSave` `:83`).
 * **Purchase Order**: the PO template panel (§7).
 * **Inventory**: currency only (`:395`). Minimum stock is set per item in Item Master.
@@ -497,6 +508,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 2. Minimum stock per item (Item Master form).
 3. Critical / Low Stock / Safe / Idle stock (no movement 90d+) counters in Item Master.
 4. Critical Stock tile and "critical stock needing purchase" list on the Dashboard.
+4a. Data health self-check (Dashboard card + Settings row): flags impossible data (negative stock, duplicate codes/serials, PO lines with no qty/rate, stuck machines…), show-only.
 5. Low Stock column in Order Pipeline (items below minimum without an active PO).
 6. Recommended order quantity on a low-stock item (max(2×min − stock, min)).
 7. Rejected PO puts the item back in Low Stock automatically.
@@ -626,7 +638,7 @@ From the project docs `owner-profile.md` and `project-handler.md` (owner and han
 
 **Utils (`utils/`):** `handoverLogic` departments, timers, calendar, undo · `rackSlots` rack layout · `checklistLogic` · `ratingLogic` ·
 `delayReasons` · `departmentHeads` · `bomCost` · `bomPaste` · `gst` · `poTemplate` · `priceHistory` · `vendorOnTime` · `whatsapp` ·
-`archive` · `modules` · `adminSettingsKeys` · `readyPopup` · `teamMemory` (remembers last team) · `voiceNote` / `voiceSearch` ·
+`archive` · `modules` · `adminSettingsKeys` · `readyPopup` · `dataHealth` (show-only data self-check) · `teamMemory` (remembers last team) · `voiceNote` / `voiceSearch` ·
 `imageResize` · `storage` (uploads) · `fetchAll` (paged loads + retry) · `inFlight` · `lazyImport` · `online` · `haptics` · `worldMotion` ·
 `parseDate` · `brandLogo`.
 

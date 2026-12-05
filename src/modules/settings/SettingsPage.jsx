@@ -16,6 +16,7 @@ import { DriveBackupPanel } from "./DriveBackupPanel.jsx";
 import { ReportMasterPanel } from "./ReportMasterPanel.jsx";
 import { SLabel, Section, Toggle } from "./settingsUi.jsx";
 import { APP_BUILD } from "../../shared/buildInfo.js";
+import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { OrgGroup } from "../../shared/ui/OrgLayout.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
@@ -36,7 +37,9 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // Admin Data Cleanup (migration 051) — optional
   machineLog = [], onAdminCleanup,
   // Go-live module switch — optional (absent ⇒ every tab, no Modules tab)
-  moduleOn = null, onSaveModules = null }) {
+  moduleOn = null, onSaveModules = null,
+  // 2026-12-05 — data health self-check row (Super Admin / Admin; null otherwise)
+  dataHealth = null, onNavigate = null, canView = null }) {
   // Snapshot of the last KNOWN-PERSISTED settings — used for the dirty-state pill
   // ("Unsaved changes") so operators see they need to click Save. Updated only after
   // a save round-trips successfully.
@@ -203,6 +206,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
           <SaveMorph saved={saved} hold={2500}><LeadLabel text="💾 Save Changes" /></SaveMorph>
         </button>
       </Topbar>
+
+      {dataHealth && <DataHealthPanel problems={dataHealth} onNavigate={onNavigate} canView={canView} variant="row" />}
 
       {saveError && (
         <div className="mx-6 mt-4 max-w-5xl px-4 py-3 rounded-xl flex items-start gap-3"

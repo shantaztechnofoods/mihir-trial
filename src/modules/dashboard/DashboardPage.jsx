@@ -13,6 +13,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import Count from "../../shared/ui/Count.jsx";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { ProductionLinePanel } from "./ProductionLinePanel.jsx";
+import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
 import "./dashboard.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
@@ -66,7 +67,9 @@ function TileStatus({ bad }) {
 export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLog = [], pendingLog = [], followUps = [], handovers = [], pendingHandoverItems = [], onNavigate, settings = SETTINGS_DEFAULTS, canView = null,
   // 2026-11-05 — opens Machine Tracker on one of its filters ("active",
   // "onRack", "completed", "hold"); falls back to plain navigation.
-  onOpenMachines = null, bomDefs = null }) {
+  onOpenMachines = null, bomDefs = null,
+  // 2026-12-05 — data health self-check; App passes null to non-admins.
+  dataHealth = null }) {
   // 2026-11-04 — a login that may not open a page (e.g. a Production Head and
   // Order Pipeline) used to get buttons that silently did nothing.
   const canOpen = (id) => typeof canView !== "function" || canView(id);
@@ -188,6 +191,9 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
       </Topbar>
 
       <div className="p-6 space-y-6">
+
+        {/* ── 2026-12-05 Data health (Super Admin / Admin only; show-only) ── */}
+        {dataHealth && <DataHealthPanel problems={dataHealth} onNavigate={onNavigate} canView={canView} />}
 
         {/* ── 2026-11-05 Production line today — only for logins that may open
              Machine Tracker (same gate as its nav item: canView("machines")). ── */}
