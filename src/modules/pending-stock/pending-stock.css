@@ -1,0 +1,21 @@
+/* Pending Stock (src/modules/pending-stock/) — moved verbatim from src/shared/ui/glass.css
+   ("@media screen"; modules/pending-stock-css): the summary tiles (.pending-kpi) and the empty-state
+   glyph (.empty-glyph), used only by this folder. The grouped :is(… .pending-kpi …) tabular-numbers
+   rule stays in glass.css. Loaded with the Pending Stock chunk (PendingPage.jsx) — computed styles
+   proven unchanged (scripts/style-snapshot.mjs). */
+@media screen {
+  /* I4 · Pending Stock summary: the three tiles were flat tints with a 9 px
+     upper-case label; same glass tile as the other KPI cards, tint kept as a wash */
+  html body .app-shell .pending-kpi {
+    border-color: transparent !important; border-radius: 22px !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), inset 0 0 0 1px rgba(20, 40, 50, .06), 0 1px 2px rgba(40, 60, 70, .05), 0 12px 28px -14px rgba(40, 60, 75, .18);
+  }
+  html[data-theme="dark"] body .app-shell .pending-kpi { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), inset 0 0 0 1px rgba(255, 255, 255, .06), 0 12px 28px -14px rgba(0, 0, 0, .55); }
+  html body .app-shell .pending-kpi > div:first-child { font-size: 13px !important; text-transform: none !important; letter-spacing: -0.01em !important; font-weight: 600 !important; }
+  html body .app-shell .pending-kpi > div:last-child { font-size: 12.5px !important; color: var(--ink-3) !important; }
+
+  /* I5 · empty states: the glyph sits in a soft tinted disc instead of a 48 px emoji */
+  html body .app-shell .empty-glyph { display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 999px; font-size: 0; line-height: 0; color: var(--ok);
+    background: color-mix(in srgb, currentColor 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 22%, transparent); }
+  html body .app-shell .empty-glyph[data-tone="muted"] { color: var(--ink-3); }
+}
