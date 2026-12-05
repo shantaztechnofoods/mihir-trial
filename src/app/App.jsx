@@ -1375,7 +1375,7 @@ export default function App() {
           jump straight to it. display:contents keeps the page root a direct
           flex child of .app-shell (index.css / world-ui.css size and animate
           it as such; those selectors also accept .app-shell > main > .flex-1). */}
-      <main id="main-content" className="contents">
+      <main id="main-content" className="contents" data-page={activePage}>
       <PageErrorBoundary
         pageId={activePage}
         buildTag={APP_BUILD}
