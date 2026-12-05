@@ -5,6 +5,7 @@
 //   node scripts/style-snapshot.mjs <base-url> <out.json> --page "<sidebar label>" [--tab "<text>"]...
 //        any other nav page: captures the page, then one state per --tab (first visible button
 //        inside <main> whose text matches; stays there). Used for the per-module CSS moves.
+//        Add --motion full to capture with reduced motion OFF (transition / animation values).
 //   node scripts/style-snapshot.mjs --diff <a.json> <b.json>
 //
 // Snapshot: local-mode build (VITE_USE_SUPABASE=false) served at <base-url>. Seeds a small item
@@ -40,8 +41,8 @@ if (args[0] === "--diff") {
       if (A.table[sa] === B.table[sb]) continue;   // compare the style strings: table indices are per file
       const va = A.table[sa].split("\u0001"), vb = B.table[sb].split("\u0001");
       bad++;
-      for (let k = 0; k < A.props.length; k++) {
-        if (va[k] !== vb[k] && shown < 40) { shown++; console.log(`state ${key}: ${pa}  ${A.props[k]}: ${va[k]} → ${vb[k]}`); }
+      for (let k = 0; k < va.length; k++) {
+        if (va[k] !== vb[k] && shown < 40) { shown++; console.log(`state ${key}: ${pa}  ${(A.propsByState?.[key] || A.props)[k]}: ${va[k]} → ${vb[k]}`); }
       }
     }
   }
@@ -53,6 +54,9 @@ const [BASE, OUT] = args;
 const opt = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
 const PAGE = opt("--page")[0];
 const TABS = opt("--tab");
+// --motion full: capture with prefers-reduced-motion: no-preference (default "reduce"). Run it as well when a
+// moved rule sets transition / animation: under "reduce" the global reduced-motion overrides hide those.
+const MOTION = opt("--motion")[0] === "full" ? "no-preference" : "reduce";
 if (!BASE || !OUT) { console.error("usage: node scripts/style-snapshot.mjs <base-url> <out.json> | --diff a.json b.json"); process.exit(2); }
 
 const seed = () => {
@@ -92,6 +96,7 @@ const snap = { props: null, table: [], states: {} };
 const tableIdx = new Map();
 const store = (key, r) => {
   snap.props ||= r.props;
+  (snap.propsByState ||= {})[key] = r.props;   // the property list can differ per context (labels in --diff)
   snap.states[key] = r.out.map(([pth, s]) => { if (!tableIdx.has(s)) { tableIdx.set(s, snap.table.length); snap.table.push(s); } return [pth, tableIdx.get(s)]; });
 };
 
@@ -99,7 +104,7 @@ const b = await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-u
 try {
   for (const theme of ["light", "dark"]) {
     for (const vp of [{ name: "desktop", viewport: { width: 1440, height: 900 } }, { name: "phone", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]) {
-      const ctx = await b.newContext({ viewport: vp.viewport, hasTouch: !!vp.hasTouch, isMobile: !!vp.isMobile, reducedMotion: "reduce" });
+      const ctx = await b.newContext({ viewport: vp.viewport, hasTouch: !!vp.hasTouch, isMobile: !!vp.isMobile, reducedMotion: MOTION });
       const p = await ctx.newPage();
       await p.goto(BASE, { waitUntil: "networkidle" });
       await p.evaluate(seed);
