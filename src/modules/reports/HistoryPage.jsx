@@ -11,6 +11,7 @@ import { rptCompany } from "./reportFormat.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { matchDateRange } from "./historyDate.js";
+import "./history.css";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
 

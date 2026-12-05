@@ -3559,10 +3559,6 @@ button.rack-btn:disabled { background: #e5e7eb !important; color: #6b7280 !impor
   .wa-icon-btn { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767.98px) {
-  .hr-page > .hr-body { flex: none; overflow: visible; }
-  .hr-page > .hr-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .hr-page > .hr-tabs::-webkit-scrollbar { display: none; }
-  .hr-page > .hr-tabs > button { flex-shrink: 0; white-space: nowrap; }
   .sb-search-staff { display: none !important; }
   .sb-kbd { display: none; }
   .app-shell:not(:has(.mobile-tabbar)) > .flex-1, .app-shell:not(:has(.mobile-tabbar)) > main > .flex-1,
