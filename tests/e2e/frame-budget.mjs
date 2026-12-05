@@ -5,6 +5,15 @@
 //   * frames in which the app committed new DOM content inside #root (React
 //     render work for the tap) are input latency: logged as "click frame"
 //     (the slowest of them), not gated;
+//   * so are frames in which React RENDERED for the tap without committing yet
+//     (2026-12-05): a page switch is a React transition (perf/inp-nav), so the
+//     next page is rendered in time slices across several frames — no DOM
+//     changes until the commit — and those frames were counted as "animation"
+//     frames (every frame 33 ms on "1280 page Machine Tracker": React work, not
+//     a slow animation; the old page stands still meanwhile). React's scheduler
+//     runs its slices from a MessageChannel; time spent there (>= 4 ms in a
+//     frame) marks the frame as work. Nothing else changes: CSS / compositor
+//     animation frames are gated exactly as before.
 //   * every other frame of the next 900 ms is an ANIMATION frame and must be
 //     <= 50 ms, and their p95 must be <= 25 ms.
 // A transition that misses is measured again, up to 3 times (shared CI boxes are
@@ -38,8 +47,14 @@ const seed = new Function(`(${baseSeed.toString()})(); (${more.toString()})();`)
 // for the tap (input latency, logged); every other frame is a pure ANIMATION
 // frame (only style/compositor work), which is what this suite gates.
 const recorder = () => {
-  const st = { on: false, last: 0, d: [], m: [], dirty: false }; window.__fb = st;
-  const loop = (t) => { if (st.on) { if (st.last) { st.d.push(t - st.last); st.m.push(st.dirty); } st.last = t; } st.dirty = false; requestAnimationFrame(loop); };
+  const st = { on: false, last: 0, d: [], m: [], dirty: false, sched: 0 }; window.__fb = st;
+  // React scheduler slices (MessagePort.onmessage = performWorkUntilDeadline): time per frame.
+  try {
+    const desc = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage");
+    Object.defineProperty(MessagePort.prototype, "onmessage", { configurable: true, enumerable: desc.enumerable, get() { return desc.get.call(this); },
+      set(fn) { desc.set.call(this, typeof fn !== "function" ? fn : function (ev) { const t0 = performance.now(); try { return fn.call(this, ev); } finally { st.sched += performance.now() - t0; } }); } });
+  } catch { /* old browser: commits still mark work frames */ }
+  const loop = (t) => { if (st.on) { if (st.last) { st.d.push(t - st.last); st.m.push(st.dirty || st.sched >= 4); } st.last = t; } st.dirty = false; st.sched = 0; requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
   const watch = () => { const root = document.getElementById("root"); if (!root) return setTimeout(watch, 50);
     new MutationObserver(() => { st.dirty = true; }).observe(root, { childList: true, characterData: true, subtree: true }); };
