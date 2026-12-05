@@ -10,6 +10,7 @@ import { VendorModal } from "./VendorModal.jsx";
 import { Btn, EmptyState, MetricCard, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
+import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
 
 // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
@@ -242,26 +243,32 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                     </div>
                   </div>
 
-                  {/* Rating + performance in a unified metrics row */}
-                  <div className="bg-slate-50 rounded-lg px-3 py-2.5 mb-3 space-y-2">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-0.5">
-                        {[1,2,3,4,5].map((s) => (
-                          <span key={s} className={`text-[13px] ${s <= Math.round(Number(v.rating) || 0) ? "text-amber-400" : "text-slate-300"}`}>★</span>
-                        ))}
-                        <span className="text-[11px] text-slate-600 ml-1.5 font-semibold tabular-nums">{v.rating != null && !isNaN(v.rating) ? v.rating : "—"}</span>
+                  {/* On-time delivery, computed from received POs (eta vs received date) */}
+                  {(() => {
+                    const ot = vendorOnTime(v.name, pos);
+                    if (!ot) return (
+                      <div className="bg-slate-50 rounded-lg px-3 py-2.5 mb-3 text-[11px] text-slate-400 font-semibold" data-testid="vendor-ontime-empty">
+                        No delivery data yet
                       </div>
-                      <span className="text-[11px] font-bold tabular-nums" style={{ color: perfColor(Number(v.performance) || 0) }}>
-                        {v.performance != null && !isNaN(v.performance) ? `${v.performance}%` : "—"}
-                      </span>
-                    </div>
-                    <div>
-                      <div className="h-1.5 bg-white rounded-full overflow-hidden border border-slate-200">
-                        <div className="h-full rounded-full" style={{ width: `${Math.min(100, Math.max(0, Number(v.performance) || 0))}%`, background: perfColor(Number(v.performance) || 0) }} />
+                    );
+                    return (
+                      <div className="bg-slate-50 rounded-lg px-3 py-2.5 mb-3 space-y-2" data-testid="vendor-ontime">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-0.5" aria-label={`${ot.stars} of 5 stars`}>
+                            {[1,2,3,4,5].map((s) => (
+                              <span key={s} className={`text-[13px] ${s <= ot.stars ? "text-amber-400" : "text-slate-300"}`}>★</span>
+                            ))}
+                          </div>
+                          <span className="text-[11px] font-bold tabular-nums" style={{ color: perfColor(ot.pct) }}>
+                            On-time {ot.onTime}/{ot.counted} ({ot.pct}%)
+                          </span>
+                        </div>
+                        <div className="h-1.5 bg-white rounded-full overflow-hidden border border-slate-200">
+                          <div className="h-full rounded-full" style={{ width: `${ot.pct}%`, background: perfColor(ot.pct) }} />
+                        </div>
                       </div>
-                      <div className="text-[9px] text-slate-400 mt-1">On-time delivery</div>
-                    </div>
-                  </div>
+                    );
+                  })()}
 
                   {/* Tags */}
                   <div className="flex flex-wrap gap-1 mb-3">

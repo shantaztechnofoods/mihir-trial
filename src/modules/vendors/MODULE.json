@@ -33,6 +33,7 @@
   "core": {
     "utils": [
       "utils/archive.js",
+      "utils/vendorOnTime.js",
       "utils/whatsapp.js"
     ]
   },
