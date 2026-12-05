@@ -12,7 +12,7 @@ User Management (create users incl. Department Staff, reset password, deactivate
 ## Files
 | file | lines |
 |---|---|
-| `RoleManagementPage.jsx` | 388 |
+| `RoleManagementPage.jsx` | 463 |
 | `UserManagementPage.jsx` | 711 |
 | `index.js` | 7 |
 | `usersRoles.css` | phone / touch layout (layout only) |

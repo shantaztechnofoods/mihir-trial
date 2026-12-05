@@ -26,10 +26,12 @@
       "config/env.js"
     ],
     "utils": [
-      "utils/handoverLogic.js"
+      "utils/handoverLogic.js",
+      "utils/roleEditor.js"
     ]
   },
   "npm": [
+    "lucide-react",
     "react"
   ],
   "migrations": [
