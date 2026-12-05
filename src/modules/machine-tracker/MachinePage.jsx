@@ -1662,7 +1662,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {/* 2026-11-06 (worker-ease) — Today line. When "My work today" shows,
             it sits inside that panel instead (for a non-head the panel is
             phone-only, so the top line stays on wider screens). */}
-        {(!myWorkShown || !isDeptHead) && (
+        {/* 2026-12-05 (B1) — admin view: the Today numbers sit in the one
+            "Today:" row below the search (with its chips), not on a second line.
+            As in the chip row, a count of 0 is hidden, except the first one. */}
+        {(!myWorkShown || !isDeptHead) && staffMode && (
           <TodayLine counts={todayStats} className={myWorkShown ? "mtx-today-wide" : ""} />
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
@@ -1703,6 +1706,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           return (
             <div className="mt-today flex items-center gap-2 flex-wrap" data-mt-today>
               <span className="text-[16px] font-black mr-1" style={{ color: "var(--text-strong)" }}>Today:</span>
+              {(!myWorkShown || !isDeptHead) && (
+                <TodayLine counts={todayStats} omit={["sent", "late", "held"].filter((k) => !(todayStats && todayStats[k]))} className={`mt-today-stats${myWorkShown ? " mtx-today-wide" : ""}`} />
+              )}
               {parts.length === 0 && (
                 <span className="text-[16px] font-black" style={{ color: "#15803d" }} data-mt-today-ok><LeadIcon e="✅" />All machines on time</span>
               )}
