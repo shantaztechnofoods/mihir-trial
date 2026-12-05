@@ -13,6 +13,8 @@ import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
 import { fmtDate, parseDate } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
+import { buildPriceHistory, costlierLines, costlierLabel } from "../../utils/priceHistory.js";
 
 // ─── ORDER PIPELINE PAGE ─────────────────────────────────────────────────────
 
@@ -425,6 +427,11 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   </div>
                   <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
                   <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} items · {po.date}</div>
+                  {(() => { const c = costlierLines(po, pos); return c.count > 0 && (
+                    <div className="text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mb-1 truncate"
+                         title={c.lines.map((l) => `${l.name}: ₹${l.last.toLocaleString("en-IN")} → ₹${l.rate.toLocaleString("en-IN")} (+${Math.round(l.pct)}%)`).join("\n")}>
+                      ↑ {costlierLabel(c)}
+                    </div>); })()}
                   {po.priority && <div className={`text-[9px] font-bold mb-2 ${po.priority==="urgent"?"text-red-400":po.priority==="high"?"text-amber-700":"text-slate-600"}`}><LeadIcon e="⚡" />{po.priority.toUpperCase()}</div>}
                   {po.notes && <div className="text-[9px] text-slate-500 mb-2 truncate italic">"{po.notes}"</div>}
                   {po.rejectReason && <div className="text-[9px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-2 py-1.5 mb-2"><LeadIcon e="❌" />{po.rejectReason}</div>}
@@ -776,7 +783,8 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                               {li.qty}
                               {receivedLabel(li) && <div className="text-[10px] font-bold text-amber-700 whitespace-nowrap">{receivedLabel(li)}</div>}
                             </td>
-                            <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">₹{li.rate?.toLocaleString("en-IN")}</td>
+                            <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">₹{li.rate?.toLocaleString("en-IN")}
+                              <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: viewPO.id })} rate={li.rate} upOnly /></td>
                             <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">₹{li.amount?.toLocaleString("en-IN")}</td>
                           </tr>
                         ))}

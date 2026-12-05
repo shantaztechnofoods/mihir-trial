@@ -70,9 +70,9 @@ export function RateHint({ history = [], rate, unit, open = false, onToggle }) {
   );
 }
 
-export function RateDeltaChip({ history = [], rate }) {
+export function RateDeltaChip({ history = [], rate, upOnly = false }) {
   const cmp = compareRate(rate, history);
-  if (!cmp || cmp.dir === "same") return null;
+  if (!cmp || cmp.dir === "same" || (upOnly && cmp.dir !== "up")) return null;
   return <div className="ph-chip-row" title={`Last ${inr(cmp.last.rate)} · ${cmp.last.poId} · ${shortDate(cmp.last.date)} · ${cmp.last.vendor}`}><Delta cmp={cmp} compact /></div>;
 }
 
