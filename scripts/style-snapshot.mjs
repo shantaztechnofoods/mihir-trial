@@ -5,7 +5,8 @@
 //   node scripts/style-snapshot.mjs <base-url> <out.json> --page "<sidebar label>" [--tab "<text>"]...
 //        any other nav page: captures the page, then one state per --tab (first visible button
 //        inside <main> whose text matches; stays there). Used for the per-module CSS moves.
-//        Add --motion full to capture with reduced motion OFF (transition / animation values).
+//        Add --motion full to capture with reduced motion OFF (transition / animation values),
+//        and --fixed-time to freeze the clock (pages that print the current time).
 //   node scripts/style-snapshot.mjs --diff <a.json> <b.json>
 //
 // Snapshot: local-mode build (VITE_USE_SUPABASE=false) served at <base-url>. Seeds a small item
@@ -59,6 +60,9 @@ const TABS = opt("--tab");
 // --motion full: capture with prefers-reduced-motion: no-preference (default "reduce"). Run it as well when a
 // moved rule sets transition / animation: under "reduce" the global reduced-motion overrides hide those.
 const MOTION = opt("--motion")[0] === "full" ? "no-preference" : "reduce";
+// --fixed-time: freeze Date.now() (timers keep running) so on-screen times — e.g. the sign-in entry in
+// the Activity Log, "11:23 am" — read the same in every run; a changing minute changes text width.
+const FIXED_TIME = args.includes("--fixed-time") ? new Date("2026-12-01T10:00:00+05:30") : null;
 // --expect "<css selector>": the moved rules' elements; every page state must contain at least one (coverage check).
 const EXPECT = opt("--expect")[0] || null;
 const expectCheck = async (p, key) => {
@@ -116,6 +120,7 @@ try {
   for (const theme of ["light", "dark"]) {
     for (const vp of [{ name: "desktop", viewport: { width: 1440, height: 900 } }, { name: "phone", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]) {
       const ctx = await b.newContext({ viewport: vp.viewport, hasTouch: !!vp.hasTouch, isMobile: !!vp.isMobile, reducedMotion: MOTION });
+      if (FIXED_TIME) await ctx.clock.setFixedTime(FIXED_TIME);
       const p = await ctx.newPage();
       await p.goto(BASE, { waitUntil: "networkidle" });
       await p.evaluate(seed);

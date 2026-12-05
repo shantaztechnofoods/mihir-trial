@@ -112,6 +112,20 @@ export async function updatePendingBomKey(oldKey, newKey, newLabel) {
   return { success: true };
 }
 
+// 074 — Inward auto-fulfil in ONE database transaction
+// (fulfil_pending_on_inward RPC): takes the total out of stock once and
+// updates / removes the pending rows, all or nothing.
+//   fulfilments: [{ id, qty }] — pending_log ids (rows already saved)
+export async function fulfilPendingOnInward(itemCode, fulfilments) {
+  console.info("[pending:fulfilOnInward] start", { itemCode, rows: (fulfilments || []).length });
+  if (!isSupabaseEnabled()) return { success: true, localOnly: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.rpc("fulfil_pending_on_inward", { p_item_code: itemCode, p_fulfilments: fulfilments });
+  if (error) { console.error("[pending:fulfilOnInward] RPC failed", { code: error.code, message: error.message }); return { success: false, error: error.message }; }
+  console.info("[pending:fulfilOnInward] ok", data);
+  return { success: true, ...(data || {}) };
+}
+
 export async function deletePending(id) {
   console.info("[pending:delete] start", { id });
   if (!isSupabaseEnabled()) { setLocal(getLocal().filter((p) => p.id !== id)); return { success: true }; }

@@ -15,6 +15,7 @@ Report Center (KPIs, tables, department scoreboard, exports), the four printable
 |---|---|
 | `AtoZMachineReport.jsx` | 547 |
 | `HistoryPage.jsx` | 1205 |
+| `history.css` | 10 — History & Reports phone layout (`.hr-page` tabs in one scrolling row, body scrolls with the page), moved verbatim from `src/index.css` (modules/fold-reports-css); imported by `HistoryPage.jsx`. The report-document styles (`.rpt-*`, `.report-area`, `.mr-*`, mostly `@media print`) stay in index.css for now: they interleave with shared print rules, `shared/printFormat.js` uses `.mr-doc` too, and proving them needs a print-mode snapshot with seeded machine data. |
 | `MachineReports.jsx` | 240 |
 | `ReportCenterPage.jsx` | 780 |
 | `i18n.js` | 48 |

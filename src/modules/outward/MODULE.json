@@ -78,7 +78,8 @@
     "020_items_default_purchase_rate",
     "026_items_critical",
     "052_pending_item_outward",
-    "062_harden_load_indexes"
+    "062_harden_load_indexes",
+    "074_dev_audit_safety"
   ],
   "edgeFunctions": [],
   "serverless": [],

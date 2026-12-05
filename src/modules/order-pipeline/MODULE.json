@@ -59,7 +59,8 @@
     "003_transactional",
     "015_po_template_columns",
     "018_po_gst_and_item_gst_rate",
-    "019_po_gst_type_check"
+    "019_po_gst_type_check",
+    "074_dev_audit_safety"
   ],
   "edgeFunctions": [
     "whatsapp-send"

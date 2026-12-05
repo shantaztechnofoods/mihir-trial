@@ -4,15 +4,17 @@
 // wires the returned handlers into the pages exactly as before.
 import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
-import { updatePending as pendingUpdate, deletePending as pendingDelete } from "../../stores/pendingStore.js";
+import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
 
 export function createInwardHandlers(shell) {
-  const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, setPendingLog } = shell;
+  const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog } = shell;
 
   const handleInwardComplete = async (code, category, inwardQty) => {
     // Auto-fulfill pending entries for this item with the newly received stock
     if (category && inwardQty > 0) {
-      const pendingForCode = pendingLog.filter((p) => p.code === code && p.pendingQty > 0);
+      // 074 — with Supabase only saved rows (with an id) can be fulfilled in
+      // the database transaction; a row still being saved is left for later.
+      const pendingForCode = pendingLog.filter((p) => p.code === code && p.pendingQty > 0 && (p.id || !isSupabaseEnabled()));
       if (pendingForCode.length > 0) {
         let remaining = inwardQty;
         let totalToDeduct = 0;
@@ -27,8 +29,22 @@ export function createInwardHandlers(shell) {
         if (totalToDeduct > 0) {
           // Wait for the move: if it is refused (Supabase), the stock stays in
           // the store, so the shortfalls must stay open too.
-          const mv = await handleUpdateStock(category, code, -totalToDeduct, "Auto-fulfill pending");
-          if (mv && mv.success === false) return;
+          if (isSupabaseEnabled()) {
+            // 074 — stock out + pending rows in ONE database transaction
+            // (fulfil_pending_on_inward): before, the stock left first and the
+            // pending update could then be refused, leaving the shortfall open.
+            const fr = await fulfilPendingOnInward(code, fulfillments.map(({ entry, canFulfill }) => ({ id: entry.id, qty: canFulfill })));
+            if (!fr.success) {
+              // Nothing moved (one transaction): stock stays in the store, the
+              // shortfall stays open — say so (red "Not saved" toast, #347).
+              notSaved("Inward: pending fulfil", `${fulfillments[0].entry.name || code}: ${fr.error || "refused"} — fulfil it from Pending Stock`);
+              return;
+            }
+            reconcileItems();   // pull the stock the database just moved
+          } else {
+            const mv = await handleUpdateStock(category, code, -totalToDeduct, "Auto-fulfill pending");
+            if (mv && mv.success === false) return;
+          }
           // Batch all fulfillments in one setPendingLog to avoid stale-closure overwrites
           const fulfillMap = new Map(fulfillments.map(({ entry, canFulfill }) => {
             const key = entry.issueId ? `${entry.issueId}::${entry.code}` : `${entry.code}::${entry.bomKey}::${entry.date}`;
@@ -47,19 +63,8 @@ export function createInwardHandlers(shell) {
           }, []);
           const newPendingLog = applyFulfill(pendingLog);
           setPendingLog((prev) => applyFulfill(prev));
-          // Mirror to Supabase: for each fulfilled entry, update or delete
-          if (isSupabaseEnabled()) {
-            fulfillments.forEach(({ entry, canFulfill }) => {
-              if (!entry.id) return;
-              const rem = entry.pendingQty - canFulfill;
-              if (rem > 0) {
-                pendingUpdate(entry.id, { pendingQty: rem, issueQty: (entry.issueQty || 0) + canFulfill })
-                  .then((r) => { if (!r.success) notSaved("Inward: pending update", r.error); });
-              } else {
-                pendingDelete(entry.id).then((r) => { if (!r.success) notSaved("Inward: pending delete", r.error); });
-              }
-            });
-          }
+          // (074: with Supabase the pending rows were already updated / removed
+          // by fulfil_pending_on_inward above — no separate mirror writes.)
           // notify Machine Tracker for each issueId that is now fully cleared
           const affectedIds = [...new Set(fulfillments.map((f) => f.entry.issueId).filter(Boolean))];
           affectedIds.forEach((id) => {
