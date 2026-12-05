@@ -13,6 +13,7 @@ import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import "./inward.css";
 import { localIsoDate } from "../../stores/localDate.js";
+import { preferredVendorName } from "../../utils/preferredVendor.js";
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 
@@ -67,7 +68,9 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
       if (onAddInward) onAddInward(entry);
       setToast(entry);
       setTimeout(() => setToast(null), 3500);
-      setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setErrors({});
+      // 2026-12-05 — keep the vendor for the next line (fewer repeated taps);
+      // only the item, qty and notes clear. The Clear button still clears all.
+      setSelectedCode(""); setQty(""); setNotes(""); setErrors({});
     } finally {
       setSubmitting(false);
     }
@@ -125,7 +128,15 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
               <ItemSearchSelect ariaLabel="Item"
                 items={allFlatItems}
                 value={selectedCode}
-                onChange={setSelectedCode}
+                onChange={(code) => {
+                  setSelectedCode(code);
+                  // 2026-12-05 — vendor empty → pre-fill the item's preferred vendor.
+                  if (!vendor) {
+                    const it = allFlatItems.find((i) => i.code === code);
+                    const pref = preferredVendorName(it, vendorList);
+                    if (pref) setVendor(pref);
+                  }
+                }}
                 showStock={true}
               />
               {errors.item && <div className="text-[10px] text-red-600 mt-1">{errors.item}</div>}
