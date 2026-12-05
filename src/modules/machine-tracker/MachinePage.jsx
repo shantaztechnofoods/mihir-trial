@@ -1,6 +1,7 @@
 // src/modules/machine-tracker/MachinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
+import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
 import { Wrench, User, Boxes, AlertOctagon, Trash2, Bell, History } from "lucide-react";
 import { celebrate } from "../../utils/worldMotion.js";
@@ -245,7 +246,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const printReportDoc = () => {
     if (!reportDoc) return;
     const m = machineLog.find((x) => String(x.id) === String(reportDoc.machineId));
-    const day = new Date().toISOString().slice(0, 10);
+    const day = localIsoDate();
     const title = reportDoc.kind === "customer" ? `CR-${m ? `${m.bomKey}-${m.serialNo || m.id}` : day}`
       : reportDoc.kind === "company" ? machineReportRef(m)
       : reportDoc.kind === "hold" ? `On-hold-report-${holdPeriod}-${day}` : `Pending-jobs-report-${day}`;
