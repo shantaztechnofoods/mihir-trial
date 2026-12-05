@@ -133,9 +133,9 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
         ).length;
         return (
           <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(14px)" }}
+               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && setConfirmDelete(null)}>
-            <div className="w-96 rounded-2xl p-6" style={{ background: "var(--surface-elevated)", border: `1px solid ${use.anyRefs ? "rgba(234,179,8,0.4)" : "rgba(239,68,68,0.35)"}` }}>
+            <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: "var(--surface-elevated)", border: `1px solid ${use.anyRefs ? "rgba(234,179,8,0.4)" : "rgba(239,68,68,0.35)"}` }}>
               <div className="text-sm font-black text-slate-900 mb-2">
                 {archiveConfirmTitle("vendor", confirmDelete.name)}
               </div>
