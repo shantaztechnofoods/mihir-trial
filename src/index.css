@@ -3571,7 +3571,6 @@ button.rack-btn:disabled { background: #e5e7eb !important; color: #6b7280 !impor
       a phone. No bottom bar for them (App.jsx), so no reserved gap either. */
 @media (pointer: coarse) {
   .nav-menu-btn { width: 44px !important; height: 44px !important; }
-  .bom-kebab { width: 44px !important; height: 44px !important; }
   .pager-btn { min-width: 44px; min-height: 44px; }
   .wa-icon-btn { min-width: 44px; min-height: 44px; }
 }
