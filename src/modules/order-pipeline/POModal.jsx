@@ -12,6 +12,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { RateHint, RateDeltaChip, PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
+import { vendorOnTime } from "../../utils/vendorOnTime.js";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
 
@@ -333,6 +334,9 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           {isSelected && <span className="ml-auto text-[8px] font-black text-blue-700">✓ SELECTED</span>}
                         </div>
                         <div className="text-[11px] font-bold text-slate-900 truncate max-w-[130px] mb-1" title={v.name}>{v.name}</div>
+                        {(() => { const ot = vendorOnTime(v.name, pos); return ot
+                          ? <div className="text-[9px] font-bold mb-1"><span className="text-amber-400">{"★".repeat(ot.stars)}</span><span className="text-slate-300">{"★".repeat(5 - ot.stars)}</span> <span className="text-slate-600 tabular-nums">{ot.pct}% on time</span></div>
+                          : <div className="text-[9px] text-slate-400 mb-1">No delivery data yet</div>; })()}
                         {v.contactPerson && <div className="text-[9px] text-slate-500 mb-1"><LeadIcon e="👤" />{v.contactPerson}</div>}
                         <div className="text-[9px] text-slate-400 font-mono font-bold">
                           {v.lastRate ? `₹${v.lastRate.toLocaleString("en-IN")} / unit` : <span className="text-slate-600">No rate history</span>}
