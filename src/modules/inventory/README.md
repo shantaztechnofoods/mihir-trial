@@ -1,31 +1,23 @@
-# Inventory (Item Master, Inward, Outward, Pending Stock) — `src/modules/inventory/`
+# Inventory (Outward + BOM issue) — `src/modules/inventory/`
 
-> **Partly frozen:** partly — the Outward BOM issue (rack / direct production) is part of the frozen production flow; Item Master, Inward and Pending Stock are not frozen.
+> **Partly frozen:** partly — the Outward BOM issue (rack / direct production) is part of the frozen production flow;
+> Item Master moved to `src/modules/item-master/`, Inward to `src/modules/inward/` and Pending Stock to `src/modules/pending-stock/` (pure moves).
 
 ## What it does
-Stock: Item Master (items, quick stock change, item detail with history, add/edit item, Excel import, clear demo data), Inward (receive stock), Outward (manual issue and BOM issue to a rack or straight to production) and Pending Stock (shortfalls waiting for material).
+Stock movements: Outward (manual issue and BOM issue to a rack or straight to production) and Pending Stock (shortfalls waiting for material).
 
 ## Screens
-- Item Master (nav `inventory`)
-- Inward (nav `inward`)
 - Outward (nav `outward`, also embedded at the top of Machine Tracker)
-- Pending Stock (nav `pending`)
 
 ## Files
 | file | lines |
 |---|---|
-| `AddItemModal.jsx` | 733 |
-| `InventoryPage.jsx` | 975 |
-| `InwardPage.jsx` | 277 |
-| `ItemDetailModal.jsx` | 685 |
-| `ItemImportModal.jsx` | 208 |
 | `OutwardPage.jsx` | 1135 |
-| `PendingPage.jsx` | 686 |
-| `handlers.js` | 971 |
-| `index.js` | 7 |
+| `handlers.js` | 479 |
+| `index.js` | 5 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
-`InventoryPage`, `InwardPage`, `OutwardPage`, `PendingPage`
+`OutwardPage`
 
 ## How it plugs into the app
 The screens here are presentational: state and every write (handler) still live in the app shell
@@ -33,22 +25,7 @@ The screens here are presentational: state and every write (handler) still live 
 
 | component | prop | App.jsx handler(s) |
 |---|---|---|
-| `<InventoryPage>` | `handleUpdateStock` | `handleUpdateStock` |
-| `<InventoryPage>` | `onLogAudit` | `logAudit` |
-| `<InventoryPage>` | `onCreateItem` | `handleCreateItemRow` |
-| `<InventoryPage>` | `onUpdateItem` | `handleUpdateItemRow` |
-| `<InventoryPage>` | `onDeleteItem` | `handleDeleteItemRow` |
-| `<InventoryPage>` | `onDeleteBOM` | `handleDeleteBOM` |
-| `<InventoryPage>` | `onBulkAddItems` | `handleBulkAddItems` |
-| `<InwardPage>` | `handleUpdateStock` | `handleUpdateStock` |
-| `<InwardPage>` | `onInwardComplete` | `handleInwardComplete` |
-| `<InwardPage>` | `onAddInward` | `logAudit` |
 | `<OutwardPage>` | `...spread` | `handleUpdateStock`, `handleSetItemDefaultRate`, `handleUpdateBOM`, `handleCreateBOM`, `handleRenameBOM`, `handleAddOutward`, `raiseNotIssuedJobs`, `handleClearPending`, `handleCreateMachine`, `handleAbortMachineCreate`, `handleRemoveRackMachine`, `handleDuplicateBOM`, `handleDeleteBOM`, `computeBOMDeletionInfo`, `handleCreateChecklistTemplate`, `handleUpdateChecklistTemplate`, `handleDeleteChecklistTemplate`, `handleSaveBomChecklist`, `flashSaveError` |
-| `<PendingPage>` | `onFulfillPending` | `handleFulfillPending` |
-| `<PendingPage>` | `onFulfillGroup` | `handleFulfillGroup` |
-| `<PendingPage>` | `handleUpdateStock` | `handleUpdateStock` |
-| `<PendingPage>` | `onClearPending` | `handleClearPending` |
-| `<PendingPage>` | `onNavigate` | `goToPage` |
 
 **Phase C (docs/SHELL-CONTEXT.md):** the Item Master / Inward / Pending Stock writes —
 `handleInwardComplete`, `handleCreateItemRow`, `handleUpdateItemRow`, `handleDeleteItemRow`,
@@ -63,9 +40,11 @@ incl. `guarded.fulfillPending` / `deleteItemRow` / `restoreItemRow` and the Orde
 yes for Trial, 27 Nov 2026) — still owner-locked: change them only with the owner's yes
 (skill `shantaz-erp-frozen-modules`). `handleRemoveRackMachine` is also registered as
 `shell.call("inventory.removeRackMachine")` for bom's `handleDeleteBOM`. The BOM handlers live in
-`modules/bom/handlers.js`. `handleInventoryCorrection` (Super Admin stock correction; defined but not
-wired to any page today) moved here as well (modules/c-inventory-correction) — removing it is a
-separate decision for the owner, never part of a move. `handleUpdateStock` and `saveFailed` are shell API. Needs `SHELL_API` ≥ 6
+`modules/bom/handlers.js`. The Item Master writes (`handleCreateItemRow`, `handleUpdateItemRow`,
+`handleDeleteItemRow`, `handleRestoreItemRow`, `handleSetItemDefaultRate`, `handleBulkAddItems`,
+`handleInventoryCorrection`) moved on to `modules/item-master/handlers.js` (modules/item-master); `handleInwardComplete` to
+`modules/inward/handlers.js` (modules/inward); `handleClearPending`, `handleFulfillPending`,
+`handleFulfillGroup` to `modules/pending-stock/handlers.js` (modules/pending-stock). `handleUpdateStock` and `saveFailed` are shell API. Needs `SHELL_API` ≥ 6
 (`requiresShell` in MODULE.json).
 
 Depends on other modules (imported through their `index.js`): `modules/bom`

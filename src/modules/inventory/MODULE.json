@@ -1,15 +1,12 @@
 {
   "name": "inventory",
-  "version": "1.3.0",
+  "version": "2.0.0",
   "frozen": false,
   "liveLock": false,
   "requiresCore": 1,
   "requiresShell": 6,
   "exports": [
-    "InventoryPage",
-    "InwardPage",
-    "OutwardPage",
-    "PendingPage"
+    "OutwardPage"
   ],
   "dependsOn": {
     "bom": [
@@ -27,30 +24,16 @@
   },
   "handlers": [
     "flashSaveError",
-    "goToPage",
-    "handleUpdateStock",
-    "logAudit"
+    "handleUpdateStock"
   ],
   "ownHandlers": [
     "handleAbortMachineCreate",
     "handleAddOutward",
-    "handleBulkAddItems",
-    "handleClearPending",
-    "handleCreateItemRow",
     "handleCreateMachine",
-    "handleDeleteItemRow",
-    "handleFulfillGroup",
-    "handleFulfillPending",
-    "handleInventoryCorrection",
-    "handleInwardComplete",
     "handleRemoveRackMachine",
-    "handleRestoreItemRow",
-    "handleSetItemDefaultRate",
-    "handleUpdateItemRow",
     "raiseNotIssuedJobs"
   ],
   "stores": [
-    "stores/itemsStore.js",
     "stores/machinesStore.js",
     "stores/outwardStore.js",
     "stores/pendingItemsStore.js",
@@ -61,11 +44,9 @@
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/components/MoreRowsNote.jsx",
-    "shared/components/VendorSearchSelect.jsx",
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
-    "shared/loadXlsx.js",
-    "shared/machineStages.js",
+    "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx"
   ],
@@ -78,11 +59,7 @@
     ],
     "utils": [
       "utils/archive.js",
-      "utils/gst.js",
-      "utils/itemImport.js",
-      "utils/parseDate.js",
-      "utils/rackSlots.js",
-      "utils/storage.js"
+      "utils/rackSlots.js"
     ]
   },
   "npm": [

@@ -1,7 +1,7 @@
 // src/modules/inventory/ItemImportModal.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect, useRef } from "react";
-import { parseRows as itemParseRows, buildRowsFromSheet as itemBuildRowsFromSheet } from "../../utils/itemImport.js";
+import { parseRows as itemParseRows, buildRowsFromSheet as itemBuildRowsFromSheet } from "./itemImport.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { Btn } from "../../shared/ui/primitives.jsx";
 
@@ -83,7 +83,7 @@ export function ItemImportModal({ items, onImport, onClose }) {
             <div className="text-sm font-black text-slate-900">Import Items</div>
             <div className="text-[11px] text-slate-500 mt-0.5">Upload a CSV or Excel file exported from Google Sheets</div>
           </div>
-          <button onClick={onClose} className="text-slate-500 hover:text-slate-900 text-lg leading-none">✕</button>
+          <button onClick={onClose} aria-label="Close" className="text-slate-500 hover:text-slate-900 text-lg leading-none">✕</button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
