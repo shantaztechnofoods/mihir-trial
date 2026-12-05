@@ -90,6 +90,7 @@ export function PurchasePage({ pos, vendorList, items, onCreatePO, onUpdatePO, o
       {detailPO && (
         <PODetailModal
           po={detailPO}
+          pos={pos}
           onClose={() => setDetailPO(null)}
           onApprove={() => { onUpdatePO(detailPO.id, { status: "approved" }); showToast("PO Approved", detailPO.id); setDetailPO(null); }}
           onMarkOrdered={() => { onUpdatePO(detailPO.id, { status: "ordered" }); showToast("Marked Ordered", detailPO.id); setDetailPO(null); }}
