@@ -185,3 +185,4 @@ const slowClicks = rows.slice().sort((a, b2) => b2.click - a.click).slice(0, 5);
 console.log("slowest click frames (input latency, not gated):\n" + slowClicks.map((r) => `  ${String(r.click).padStart(6)} ms  ${r.label}`).join("\n"));
 if (process.env.FRAME_JSON) fs.writeFileSync(process.env.FRAME_JSON, JSON.stringify(rows, null, 1));
 await done(b);
+// ci-probe main 1 (frame-budget forced into the e2e plan; not for merge)
