@@ -2,6 +2,10 @@
 // SHANTAZ ERP — computed-style snapshot of one module's screens, to prove a CSS move is pure.
 //
 //   node scripts/style-snapshot.mjs <base-url> <out.json> [--module item-master]
+//   node scripts/style-snapshot.mjs <base-url> <out.json> --page "<sidebar label>" [--tab "<text>"]...
+//        any other nav page: captures the page, then one state per --tab (first visible button
+//        inside <main> whose text matches; stays there). Used for the per-module CSS moves.
+//        Add --motion full to capture with reduced motion OFF (transition / animation values).
 //   node scripts/style-snapshot.mjs --diff <a.json> <b.json>
 //
 // Snapshot: local-mode build (VITE_USE_SUPABASE=false) served at <base-url>. Seeds a small item
@@ -39,8 +43,8 @@ if (args[0] === "--diff") {
       if (ta === tb) continue;
       const va = ta.split("\u0001"), vb = tb.split("\u0001");
       bad++;
-      for (let k = 0; k < A.props.length; k++) {
-        if (va[k] !== vb[k] && shown < 40) { shown++; console.log(`state ${key}: ${pa}  ${A.props[k]}: ${va[k]} → ${vb[k]}`); }
+      for (let k = 0; k < va.length; k++) {
+        if (va[k] !== vb[k] && shown < 40) { shown++; console.log(`state ${key}: ${pa}  ${(A.propsByState?.[key] || A.props)[k]}: ${va[k]} → ${vb[k]}`); }
       }
     }
   }
@@ -48,15 +52,22 @@ if (args[0] === "--diff") {
   process.exit(bad ? 1 : 0);
 }
 
-// --page "<sidebar label>" picks the screen (default Item Master, which also records row hover,
-// add dialog and detail dialog; other pages record the page itself).
-const pi = args.indexOf("--page");
-const PAGE = pi >= 0 ? args[pi + 1] : "Item Master";
-// --expect "<css selector>": the moved rules' elements; each page state must contain at least one (coverage check).
-const ei = args.indexOf("--expect");
-const EXPECT = ei >= 0 ? args[ei + 1] : null;
-const [BASE, OUT] = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--page" && args[i - 1] !== "--expect");
-if (!BASE || !OUT) { console.error('usage: node scripts/style-snapshot.mjs <base-url> <out.json> [--page "Item Master"] | --diff a.json b.json'); process.exit(2); }
+const [BASE, OUT] = args;
+const opt = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
+const PAGE = opt("--page")[0];
+const TABS = opt("--tab");
+// --motion full: capture with prefers-reduced-motion: no-preference (default "reduce"). Run it as well when a
+// moved rule sets transition / animation: under "reduce" the global reduced-motion overrides hide those.
+const MOTION = opt("--motion")[0] === "full" ? "no-preference" : "reduce";
+// --expect "<css selector>": the moved rules' elements; every page state must contain at least one (coverage check).
+const EXPECT = opt("--expect")[0] || null;
+const expectCheck = async (p, key) => {
+  if (!EXPECT) return;
+  const n = await p.locator(EXPECT).count();
+  (snap.expect ||= {})[key] = n;
+  if (!n) { console.error(`${key}: no element matches ${EXPECT} — the snapshot would not cover the moved rules`); process.exitCode = 3; }
+};
+if (!BASE || !OUT) { console.error("usage: node scripts/style-snapshot.mjs <base-url> <out.json> | --diff a.json b.json"); process.exit(2); }
 
 const seed = () => {
   const pwd = (s) => btoa(unescape(encodeURIComponent(s)));
@@ -96,6 +107,7 @@ const snap = { props: null, table: [], states: {} };
 const tableIdx = new Map();
 const store = (key, r) => {
   snap.props ||= r.props;
+  (snap.propsByState ||= {})[key] = r.props;   // the property list can differ per context (labels in --diff)
   snap.states[key] = r.out.map(([pth, s]) => { if (!tableIdx.has(s)) { tableIdx.set(s, snap.table.length); snap.table.push(s); } return [pth, tableIdx.get(s)]; });
 };
 
@@ -103,7 +115,7 @@ const b = await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-u
 try {
   for (const theme of ["light", "dark"]) {
     for (const vp of [{ name: "desktop", viewport: { width: 1440, height: 900 } }, { name: "phone", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]) {
-      const ctx = await b.newContext({ viewport: vp.viewport, hasTouch: !!vp.hasTouch, isMobile: !!vp.isMobile, reducedMotion: "reduce" });
+      const ctx = await b.newContext({ viewport: vp.viewport, hasTouch: !!vp.hasTouch, isMobile: !!vp.isMobile, reducedMotion: MOTION });
       const p = await ctx.newPage();
       await p.goto(BASE, { waitUntil: "networkidle" });
       await p.evaluate(seed);
@@ -115,15 +127,29 @@ try {
       await p.getByRole("button", { name: "Sign In" }).click();
       await p.locator("#login-username").waitFor({ state: "detached", timeout: 20000 });
       await settle(p);
-      // open the page: sidebar on desktop; on phone the "All pages" button opens the same sidebar (as tests/e2e/mobile-sweep.mjs)
+      if (PAGE) {
+        if (vp.name === "phone") { await p.locator('[aria-label="All pages"]').click(); await settle(p); }
+        await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${PAGE}`) }).first().click();
+        await settle(p);
+        const k = `${theme}/${vp.name}`;
+        store(`${k}/page`, await capture(p));
+        await expectCheck(p, `${k}/page`);
+        for (const t of TABS) {
+          const btn = p.locator("main button:visible").filter({ hasText: t }).first();
+          if (await btn.count()) { await btn.click(); await settle(p); store(`${k}/tab:${t}`, await capture(p)); }
+          else console.log(`${k}: no visible button "${t}" inside <main>`);
+        }
+        await ctx.close();
+        continue;
+      }
+      // open Item Master: sidebar on desktop; on phone the "All pages" button opens the same sidebar (as tests/e2e/mobile-sweep.mjs)
       if (vp.name === "phone") { await p.locator('[aria-label="All pages"]').click(); await settle(p); }
-      await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${PAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first().click();
+      await p.locator("aside button.sb-item").filter({ hasText: /^\s*Item Master/ }).first().click();
       await p.locator(".wu-imrow, [data-item-row], table").first().waitFor({ timeout: 15000 }).catch(() => {});
       await settle(p);
       const k = `${theme}/${vp.name}`;
       store(`${k}/page`, await capture(p));
-      if (EXPECT) { const n = await p.locator(EXPECT).count(); (snap.expect ||= {})[`${k}/page`] = n; if (!n) { console.error(`${k}/page: no element matches ${EXPECT} — the snapshot would not cover the moved rules`); process.exitCode = 3; } }
-      if (PAGE !== "Item Master") { await ctx.close(); continue; }
+      await expectCheck(p, `${k}/page`);
       if (vp.name === "desktop") {
         const btn = p.locator(".wu-rowbtn").first();
         if (await btn.count()) { await btn.hover(); await settle(p); store(`${k}/row-hover`, await capture(p)); await p.mouse.move(1, 1); await settle(p); }
@@ -145,4 +171,4 @@ try {
   }
 } finally { await b.close(); }
 fs.writeFileSync(OUT, JSON.stringify(snap));
-console.log(`${OUT} [${PAGE}]: ${Object.keys(snap.states).length} states (${Object.keys(snap.states).join(", ")}), ${snap.table.length} distinct styles${snap.expect ? `; ${EXPECT}: ${JSON.stringify(snap.expect)}` : ""}`);
+console.log(`${OUT}: ${Object.keys(snap.states).length} states (${Object.keys(snap.states).join(", ")}), ${snap.table.length} distinct styles${snap.expect ? `; ${EXPECT}: ${JSON.stringify(snap.expect)}` : ""}`);
