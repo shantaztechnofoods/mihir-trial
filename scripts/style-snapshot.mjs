@@ -2,6 +2,10 @@
 // SHANTAZ ERP — computed-style snapshot of one module's screens, to prove a CSS move is pure.
 //
 //   node scripts/style-snapshot.mjs <base-url> <out.json> [--module item-master]
+//   node scripts/style-snapshot.mjs <base-url> <out.json> --page "<sidebar label>" [--tab "<text>"]...
+//        any other nav page: captures the page, then one state per --tab (first visible button
+//        inside <main> whose text matches; stays there). Used for the per-module CSS moves.
+//        Add --motion full to capture with reduced motion OFF (transition / animation values).
 //   node scripts/style-snapshot.mjs --diff <a.json> <b.json>
 //
 // Snapshot: local-mode build (VITE_USE_SUPABASE=false) served at <base-url>. Seeds a small item
@@ -39,8 +43,8 @@ if (args[0] === "--diff") {
       if (ta === tb) continue;
       const va = ta.split("\u0001"), vb = tb.split("\u0001");
       bad++;
-      for (let k = 0; k < A.props.length; k++) {
-        if (va[k] !== vb[k] && shown < 40) { shown++; console.log(`state ${key}: ${pa}  ${A.props[k]}: ${va[k]} → ${vb[k]}`); }
+      for (let k = 0; k < va.length; k++) {
+        if (va[k] !== vb[k] && shown < 40) { shown++; console.log(`state ${key}: ${pa}  ${(A.propsByState?.[key] || A.props)[k]}: ${va[k]} → ${vb[k]}`); }
       }
     }
   }
@@ -49,6 +53,12 @@ if (args[0] === "--diff") {
 }
 
 const [BASE, OUT] = args;
+const opt = (name) => args.flatMap((a, i) => (a === name ? [args[i + 1]] : []));
+const PAGE = opt("--page")[0];
+const TABS = opt("--tab");
+// --motion full: capture with prefers-reduced-motion: no-preference (default "reduce"). Run it as well when a
+// moved rule sets transition / animation: under "reduce" the global reduced-motion overrides hide those.
+const MOTION = opt("--motion")[0] === "full" ? "no-preference" : "reduce";
 if (!BASE || !OUT) { console.error("usage: node scripts/style-snapshot.mjs <base-url> <out.json> | --diff a.json b.json"); process.exit(2); }
 
 const seed = () => {
@@ -88,6 +98,7 @@ const snap = { props: null, table: [], states: {} };
 const tableIdx = new Map();
 const store = (key, r) => {
   snap.props ||= r.props;
+  (snap.propsByState ||= {})[key] = r.props;   // the property list can differ per context (labels in --diff)
   snap.states[key] = r.out.map(([pth, s]) => { if (!tableIdx.has(s)) { tableIdx.set(s, snap.table.length); snap.table.push(s); } return [pth, tableIdx.get(s)]; });
 };
 
@@ -95,7 +106,7 @@ const b = await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-u
 try {
   for (const theme of ["light", "dark"]) {
     for (const vp of [{ name: "desktop", viewport: { width: 1440, height: 900 } }, { name: "phone", viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]) {
-      const ctx = await b.newContext({ viewport: vp.viewport, hasTouch: !!vp.hasTouch, isMobile: !!vp.isMobile, reducedMotion: "reduce" });
+      const ctx = await b.newContext({ viewport: vp.viewport, hasTouch: !!vp.hasTouch, isMobile: !!vp.isMobile, reducedMotion: MOTION });
       const p = await ctx.newPage();
       await p.goto(BASE, { waitUntil: "networkidle" });
       await p.evaluate(seed);
@@ -107,6 +118,20 @@ try {
       await p.getByRole("button", { name: "Sign In" }).click();
       await p.locator("#login-username").waitFor({ state: "detached", timeout: 20000 });
       await settle(p);
+      if (PAGE) {
+        if (vp.name === "phone") { await p.locator('[aria-label="All pages"]').click(); await settle(p); }
+        await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${PAGE}`) }).first().click();
+        await settle(p);
+        const k = `${theme}/${vp.name}`;
+        store(`${k}/page`, await capture(p));
+        for (const t of TABS) {
+          const btn = p.locator("main button:visible").filter({ hasText: t }).first();
+          if (await btn.count()) { await btn.click(); await settle(p); store(`${k}/tab:${t}`, await capture(p)); }
+          else console.log(`${k}: no visible button "${t}" inside <main>`);
+        }
+        await ctx.close();
+        continue;
+      }
       // open Item Master: sidebar on desktop; on phone the "All pages" button opens the same sidebar (as tests/e2e/mobile-sweep.mjs)
       if (vp.name === "phone") { await p.locator('[aria-label="All pages"]').click(); await settle(p); }
       await p.locator("aside button.sb-item").filter({ hasText: /^\s*Item Master/ }).first().click();

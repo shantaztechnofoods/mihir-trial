@@ -10,6 +10,7 @@ import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { rptCompany } from "./reportFormat.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import "./history.css";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
 

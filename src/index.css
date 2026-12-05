@@ -2623,8 +2623,6 @@ body :where(:not(.sidebar-slate):not(.sidebar-slate *):not(.tc-form):not(.tc-for
      would float over the summary bar. */
   .bom-drawer .sticky { position: static; }
 }
-.grid-table { overflow-x: auto; overscroll-behavior-x: contain; }
-.grid-table > * { min-width: var(--gt-min, 100%); }
 @media (max-width: 767.98px) {
   :root { --bom-edit-cols: minmax(0,1fr) 64px 96px 36px; --bom-create-cols: minmax(0,1fr) 84px 78px 32px; }
 }
@@ -3891,10 +3889,6 @@ button.rack-btn:disabled { background: #e5e7eb !important; color: #6b7280 !impor
   .wa-icon-btn { min-width: 44px; min-height: 44px; }
 }
 @media (max-width: 767.98px) {
-  .hr-page > .hr-body { flex: none; overflow: visible; }
-  .hr-page > .hr-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-  .hr-page > .hr-tabs::-webkit-scrollbar { display: none; }
-  .hr-page > .hr-tabs > button { flex-shrink: 0; white-space: nowrap; }
   .sb-search-staff { display: none !important; }
   .sb-kbd { display: none; }
   .app-shell:not(:has(.mobile-tabbar)) > .flex-1, .app-shell:not(:has(.mobile-tabbar)) > main > .flex-1,
