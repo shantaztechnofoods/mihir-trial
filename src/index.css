@@ -2623,6 +2623,8 @@ body :where(:not(.sidebar-slate):not(.sidebar-slate *):not(.tc-form):not(.tc-for
      would float over the summary bar. */
   .bom-drawer .sticky { position: static; }
 }
+.grid-table { overflow-x: auto; overscroll-behavior-x: contain; }
+.grid-table > * { min-width: var(--gt-min, 100%); }
 @media (max-width: 767.98px) {
   :root { --bom-edit-cols: minmax(0,1fr) 64px 96px 36px; --bom-create-cols: minmax(0,1fr) 84px 78px 32px; }
 }

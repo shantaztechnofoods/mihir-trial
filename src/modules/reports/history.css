@@ -1,9 +1,7 @@
 /* src/modules/reports/history.css — moved verbatim from src/index.css (modules/fold-reports-css).
-   History & Reports only: the wide-table scroller (.grid-table) and the phone layout of the page
-   (.hr-page tabs / body). Imported by HistoryPage.jsx. Order kept: grid-table came first in index.css. */
+   History & Reports only: the phone layout of the page (.hr-page tabs scroll in one row, body scrolls
+   with the page). Imported by HistoryPage.jsx. Its 767.98px media query is re-opened here. */
 
-.grid-table { overflow-x: auto; overscroll-behavior-x: contain; }
-.grid-table > * { min-width: var(--gt-min, 100%); }
 @media (max-width: 767.98px) {
   .hr-page > .hr-body { flex: none; overflow: visible; }
   .hr-page > .hr-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
