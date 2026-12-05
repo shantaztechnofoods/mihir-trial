@@ -14,10 +14,12 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import "./inward.css";
 import { localIsoDate } from "../../stores/localDate.js";
 import { preferredVendorName } from "../../utils/preferredVendor.js";
+import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
+import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 
-export function InwardPage({ items, handleUpdateStock, vendorList, onInwardComplete, onAddInward, appInwardLog = [], canDo = () => true }) {
+export function InwardPage({ items, handleUpdateStock, vendorList, onInwardComplete, onAddInward, appInwardLog = [], canDo = () => true, onUndoEntry = null, undoneEntryMap = null }) {
   const [vendor,       setVendor]       = useState("");
   const [selectedCode, setSelectedCode] = useState("");
   const [qty,          setQty]          = useState("");
@@ -261,8 +263,9 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                     </tr>
                   </thead>
                   <tbody>
-                    {combined.slice(0, inwardLogRows.shown).map((entry) => (
-                      <tr key={entry.id} className={`border-b border-slate-200 hover:bg-transparent transition-colors ${entry.fromPO ? "bg-green-500/[0.02]" : ""}`}>
+                    {combined.slice(0, inwardLogRows.shown).map((entry) => { const undone = isEntryUndone("inward", entry, undoneEntryMap); return (
+                      <tr key={entry.id} data-undone={undone ? "1" : undefined} style={undone ? { textDecoration: "line-through", opacity: 0.6 } : undefined}
+                          className={`border-b border-slate-200 hover:bg-transparent transition-colors ${entry.fromPO ? "bg-green-500/[0.02]" : ""}`}>
                         <td className="px-4 py-2 text-[10px] text-slate-500 font-mono">{entry.date}</td>
                         <td className="px-4 py-2 text-[10px] text-slate-400">
                           {entry.vendor}
@@ -271,9 +274,13 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                         <td className="px-4 py-2 text-[10px] font-mono font-bold text-blue-400">{entry.code}</td>
                         <td className="px-4 py-2 text-[10px] text-slate-900">{entry.item}</td>
                         <td className="px-4 py-2 text-[10px] font-bold font-mono text-green-400">+{entry.qty} {entry.unit}</td>
-                        <td className="px-4 py-2 text-[10px] text-slate-500">{entry.notes}</td>
+                        <td className="px-4 py-2 text-[10px] text-slate-500">
+                          {entry.notes}
+                          <UndoEntryControl kind="inward" entry={entry} onUndo={onUndoEntry} undoneMap={undoneEntryMap} />
+                          <div style={{ textDecoration: "none", display: "inline-block" }}><UndoneNote kind="inward" entry={entry} undoneMap={undoneEntryMap} /></div>
+                        </td>
                       </tr>
-                    ))}
+                    ); })}
                     {inwardLogRows.more > 0 && (
                       <tr ref={inwardLogRows.sentinelRef} data-more-rows={inwardLogRows.more}>
                         <td colSpan={6} className="px-4 py-3 text-center text-[11px] text-slate-500"><MoreRowsNote rows={inwardLogRows} /></td>
