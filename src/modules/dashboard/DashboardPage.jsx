@@ -103,7 +103,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     v >= 10000000 ? `${curr}${(v / 10000000).toFixed(1)}Cr`
     : v >= 100000  ? `${curr}${(v / 100000).toFixed(1)}L`
     : v >= 1000    ? `${curr}${(v / 1000).toFixed(1)}K`
-    : `${curr}${v}`;
+    : `${curr}${Math.round(Number(v) || 0)}`; // 999.4999… from float sums showed every decimal
 
   // Pending items where no stock is available (blocking production)
   const blockingMaterials = (() => {
