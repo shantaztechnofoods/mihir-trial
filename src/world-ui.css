@@ -878,7 +878,6 @@
   :root[data-theme="dark"] :is(.wu-ok, .wu-seal, .wu-progress-track i), :root[data-theme="dark"] .modal-backdrop button[data-finish-confirm]:not(:disabled) { background: #187A47 !important; }
   html:where([data-theme="dark"]) body .sidebar-slate .text-\[9px\].truncate[style] { color: var(--p-sideTx) !important; }
   html[data-theme="dark"] body .sp-pill-red { background: var(--p-badBg); color: var(--p-badTx); }
-  html[data-theme="dark"] body .sp-pill-green { background: var(--p-okBg); color: var(--p-okTx); }
   html[data-theme="dark"] body .sp-pill-amber { background: var(--p-warnBg); color: var(--p-warnTx); }
   html[data-theme="dark"] body .sp-pill-purple { background: var(--p-infoBg); color: var(--p-infoTx); }
   html:where([data-theme="dark"]) body .sp-pill-blue { background: var(--p-priWash); color: var(--p-priTx); }

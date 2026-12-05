@@ -1,0 +1,8 @@
+/* Inward (src/modules/inward/) — moved verbatim (modules/inward-css): the GRN pill colour
+   .sp-pill-green from src/index.css and its dark-theme rule from src/world-ui.css ("@media screen");
+   used only by this folder. Loaded with the Inward chunk (InwardPage.jsx) — computed styles proven
+   unchanged (scripts/style-snapshot.mjs). */
+.sp-pill-green { background: rgba(5,150,105,0.08); color: #047857; }
+@media screen {
+  html[data-theme="dark"] body .sp-pill-green { background: var(--p-okBg); color: var(--p-okTx); }
+}
