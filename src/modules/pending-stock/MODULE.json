@@ -30,6 +30,9 @@
   "core": {
     "config": [
       "config/env.js"
+    ],
+    "utils": [
+      "utils/pendingOrderStatus.js"
     ]
   },
   "npm": [

@@ -5,11 +5,29 @@ import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { roundQty } from "../../shared/format.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { pendingOrderStatus, pendingOrderLabel } from "../../utils/pendingOrderStatus.js";
 import "./pending-stock.css";
+
+// Read-only "when will it come" chip on a short line (owner, 5 Dec 2026:
+// show only, never block). Colours: ok = green, warn = amber, bad = red.
+const ORDER_TONE = { ok: "#15803d", warn: "#b45309", bad: "#b91c1c" };
+function OrderChip({ st }) {
+  const { tone, text } = pendingOrderLabel(st);
+  const c = ORDER_TONE[tone];
+  return (
+    <div className="mt-1">
+      <span className="text-[9px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
+            data-order-state={st.state}
+            style={{ background: c + "14", color: c, border: `1px solid ${c}35` }}>
+        {text}
+      </span>
+    </div>
+  );
+}
 
 // ─── PENDING PAGE ────────────────────────────────────────────────────────────
 
-export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFulfillGroup, items, bomDefs, machineLog = [], handleUpdateStock, onNavigate = () => {}, canDo = () => true, outwardLog = [] }) {
+export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFulfillGroup, items, bomDefs, machineLog = [], handleUpdateStock, onNavigate = () => {}, canDo = () => true, outwardLog = [], pos = [] }) {
   const [viewBOM,  setViewBOM]  = useState(null);
   const [toast,    setToast]    = useState(null);
   // Pending-fulfill confirmation modal (2026-10-20). All three issue actions
@@ -645,6 +663,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                                       style={{ background: AC[entry.avail] + "18", color: AC[entry.avail], border: `1px solid ${AC[entry.avail]}35` }}>
                                   {AL[entry.avail]}
                                 </span>
+                                {entry.avail !== "full" && <OrderChip st={pendingOrderStatus(entry.code, pos)} />}
                               </td>
                               <td className="px-4 py-3">
                                 {entry.avail !== "none" && canDo("pending","fulfill") ? (

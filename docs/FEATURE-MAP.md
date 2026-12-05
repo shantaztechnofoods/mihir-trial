@@ -188,6 +188,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Critical item confirmation** (tick or serials) before giving a critical item `:651`.
 * View BOM `:606`; **Clear All** `:540` → `handleClearPending` `handlers.js:12` (`pending.clear`).
 * Automatic fill on Inward and on PO receive (see §3, §7). When the last shortfall is filled the machine gets "All materials issued".
+* **Order status chip** on every short line (read-only, never blocks; owner 5 Dec 2026): "On PO-123 · due 12 Dec",
+  "PO-123 · 2 days late" (red), "In draft PO-123" (amber), "Not ordered yet" (red), or "On PO-123 · no date".
+  Logic in `utils/pendingOrderStatus.js` (newest open PO with that item code; received/rejected/cancelled ignored; late by local IST date),
+  `pos` passed in read-only from `app/App.jsx` (`OrderChip` in `PendingPage.jsx`). Tests: `tests/pendingOrderStatus.test.mjs`.
+  Not shown in Machine Tracker yet.
 * Permissions `pending.fulfill`, `pending.clear`.
 
 ---
