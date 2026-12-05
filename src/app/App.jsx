@@ -42,6 +42,7 @@ import { useRealtimeTables } from "../realtime/useRealtimeTables.js";
 import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
 import { isReadyPopupRole, newReadySince, readyAtOf, trialSignedBy, readLastSeenReady } from "../utils/readyPopup.js";
+import { runHealthChecks } from "../utils/dataHealth.js";
 import { firstFreeSlot, rackViewLog, freeSlotsFor } from "../utils/rackSlots.js";
 // 2026-11-04 (fix/perf-1) — recharts loads on demand (Analytics / History & Reports only).
 import { loadCharts } from "../shared/components/LazyCharts.jsx";
@@ -749,6 +750,11 @@ export default function App() {
     readyAdmin && readySeen.uid === readyUid ? newReadySince(machineLog, readySeen.at) : []
   ), [readyAdmin, readyUid, readySeen, machineLog]);
   const readyPopupItems = readyNew.filter((r) => r.readyAt < readySeen.since);
+  // Data health self-check (5 Dec 2026): show-only, client-side, Super Admin /
+  // Admin only (same gate as the Ready popup). Re-runs when the data changes.
+  const dataHealth = useMemo(() => (
+    readyAdmin ? runHealthChecks({ items, pos, machineLog, handovers, pendingHandoverItems, settings }) : null
+  ), [readyAdmin, items, pos, machineLog, handovers, pendingHandoverItems, settings]);
   const { markReadySeen } = useMachineTrackerHooks({ readyUid, setReadySeen });
   const [mtFilterReq, setMtFilterReq] = useState(null);
   const readyToasted = useRef(new Set());
@@ -1202,7 +1208,7 @@ export default function App() {
   };
 
   const pages = {
-    dashboard: <DashboardPage items={items} pos={pos} vendorList={vendorList} machineLog={machineLog} pendingLog={pendingLog} followUps={followUps} handovers={handovers} pendingHandoverItems={pendingHandoverItems} onNavigate={goToPage} settings={settings} canView={canOpenPage} bomDefs={bomDefs}
+    dashboard: <DashboardPage items={items} pos={pos} vendorList={vendorList} machineLog={machineLog} pendingLog={pendingLog} followUps={followUps} handovers={handovers} pendingHandoverItems={pendingHandoverItems} onNavigate={goToPage} settings={settings} canView={canOpenPage} bomDefs={bomDefs} dataHealth={dataHealth}
                  onOpenMachines={(filter) => { goToPage("machines"); setMtFilterReq({ filter, n: Date.now() }); }} />,
     inventory: <InventoryPage items={items} setItems={setItems} handleUpdateStock={handleUpdateStock}
                               pos={pos} inwardLog={inwardLog} outwardLog={outwardLog}
@@ -1290,6 +1296,7 @@ export default function App() {
                               auditLog={auditLog}
                               canDo={canDo} currentUser={currentUser} />,
     settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
+                              dataHealth={dataHealth} onNavigate={goToPage} canView={canOpenPage}
                               moduleOn={moduleOn} onSaveModules={handleSaveModules}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
                               checklistTemplates={checklistTemplates}
