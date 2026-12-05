@@ -837,7 +837,9 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         {/* Master table */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
-            <table className="w-full">
+            {/* data-pin-actions: same test the B6 pinned-Actions CSS used to make with :has()
+                (a button in the last body cell), now said by the page — see glass.css B6. */}
+            <table className="w-full" data-pin-actions={((sorted.length > 0 && masterRows.shown > 0 && (canAdjust || canEdit)) || masterRows.more > 0 || (sorted.length === 0 && filtersActive)) ? "" : undefined}>
               <thead>
                 <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
                   {cols.map(({ col, label }) => (
