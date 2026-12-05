@@ -24,6 +24,7 @@ import { ThemeSwitch } from "../../shared/ui/ThemeSwitch.jsx";
 import SaveMorph from "./SaveMorph.jsx";
 import { readHapticPref, writeHapticPref, tapHaptic } from "../../utils/haptics.js";
 import "./settings.css";
+import { localIsoDate } from "../../stores/localDate.js";
 
 export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, onSave, isSuperAdmin = false, canDo = () => true, onRegisterSignature, currentUser = null,
   // Phase B — checklist admin props (optional)
@@ -129,7 +130,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement("a");
     a.href = url;
-    a.download = `ERP_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `ERP_Backup_${localIsoDate()}.json`;
     document.body.appendChild(a); a.click();
     document.body.removeChild(a); URL.revokeObjectURL(url);
     setBackupOk(true); setTimeout(() => setBackupOk(false), 2500);
@@ -147,7 +148,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       const url  = URL.createObjectURL(blob);
       const a    = document.createElement("a");
       a.href = url;
-      a.download = `Inventory_Export_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.download = `Inventory_Export_${localIsoDate()}.csv`;
       document.body.appendChild(a); a.click();
       document.body.removeChild(a); URL.revokeObjectURL(url);
     } catch {}

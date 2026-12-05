@@ -20,6 +20,7 @@ import EmptyArt from "../../shared/ui/EmptyArt.jsx";
 import "./item-master.css";
 import { PriceChangesSheet } from "./PriceChangesSheet.jsx";
 import { LineChart } from "lucide-react";
+import { localIsoDate } from "../../stores/localDate.js";
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -713,7 +714,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           const XLSX = await loadXLSX();
           const ws = XLSX.utils.json_to_sheet(sorted.map((i) => ({ Code: i.code, Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })));
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Items");
-          XLSX.writeFile(wb, `item-master-${new Date().toISOString().slice(0, 10)}.xlsx`);
+          XLSX.writeFile(wb, `item-master-${localIsoDate()}.xlsx`);
         }}><LeadIcon e="⬇️" />Export</Btn>
         {canDo("inventory","add") && (
           <button onClick={() => setShowImport(true)}

@@ -86,7 +86,9 @@ function fmtDate(d) {
 export function getAuditLog() {
   try {
     const s = localStorage.getItem(KEY);
-    if (s) return JSON.parse(s);
+    // A corrupted/hand-edited value (e.g. "{}") used to reach `.filter` in
+    // the Audit Trail and white-screen it. Only an array is a log.
+    if (s) { const v = JSON.parse(s); if (Array.isArray(v)) return v; }
   } catch {}
   return [];
 }
