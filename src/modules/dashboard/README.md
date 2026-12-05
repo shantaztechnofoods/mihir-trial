@@ -27,6 +27,7 @@ Settings → Department Workflow → Department heads (`settings.departmentHeads
 | `ProductionLinePanel.jsx` | 117 |
 | `productionLine.js` | 213 |
 | `index.js` | 4 |
+| `dashboard.css` | 223 — Admin Dashboard tiles (`.dash-tile*`, `.dash-stage*`) and the Production line (`.dash-line*`, `.f3-poster*`, `.f3-ring`), moved verbatim from `src/world-ui.css` (modules/fold-dashboard-css), plus the later dashboard-only motion lines of world-ui's MOTION v2 blocks, kept after them in the same order. Imported by `DashboardPage.jsx`. Still global: `glass.css` overrides (`html body .app-shell .dash-*`, higher specificity), the `.slide-pill, .dash-line-arrow, …` reduced-motion line (shared selector), `.dash-line-views[data-line-views]` 44px touch rule in index.css. |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `DashboardPage`
