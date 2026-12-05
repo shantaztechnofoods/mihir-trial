@@ -115,3 +115,22 @@ export function topPriceMoves(pos = [], { from, to = new Date(), days = 90, now 
   }
   return out.sort((a, b) => b.pct - a.pct);
 }
+
+// PO approval: which lines of `po` cost more than the last price paid for
+// that item (the PO itself left out). Display only — approval never waits on it.
+// Returns { count, maxPct, lines: [{ code, name, rate, last, diff, pct }] }.
+export function costlierLines(po, pos = []) {
+  const lines = [];
+  for (const li of po?.lineItems || []) {
+    if (!li?.code) continue;
+    const cmp = compareRate(li.rate, buildPriceHistory(pos, li.code, { excludePoId: po?.id }));
+    if (cmp?.dir === "up") lines.push({ code: li.code, name: li.name || li.code, rate: Number(li.rate), last: cmp.last.rate, diff: cmp.diff, pct: cmp.pct });
+  }
+  return { count: lines.length, maxPct: lines.reduce((m, l) => Math.max(m, l.pct), 0), lines };
+}
+
+// "2 items costlier than last time · up to +32%", or "" when none.
+export function costlierLabel({ count = 0, maxPct = 0 } = {}) {
+  if (!count) return "";
+  return `${count} item${count === 1 ? "" : "s"} costlier than last time · up to +${Math.round(maxPct)}%`;
+}

@@ -205,7 +205,12 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **PO wizard** (`POModal.jsx`, `handleSave` `:228`): vendor, lines with item search, GST purchase type (`utils/gst.js`), rate auto-fill
   from default/last rate, price history beside each line, vendor's low-stock items "add all" `:499`, attachments `:625`,
   Save Draft `:708`, Submit for Approval `:712` → `handleCreatePO` `handlers.js:26` / `handleUpdatePO` `:69` (PO number from the DB, migration 074).
-* **Approval column**: Approve `:420` / Reject with a reason (`handleReject` `:126`, Confirm Reject `:953`).
+* **Approval column**: Approve `:441` / Reject with a reason (`handleReject` `:126`, Confirm Reject `:953`).
+  **Costlier-than-last-time flag** `:430`: one amber line on the approval card when any line's rate is above the last price paid
+  ("2 items costlier than last time · up to +32%", hover lists each item) — `costlierLines` / `costlierLabel` in `utils/priceHistory.js`.
+  Display only: no confirm, approve stays one tap, no permission change.
+* **View PO / PO detail rate column** (`OrderPipelinePage.jsx:787`, `PODetailModal.jsx:109`): `RateDeltaChip upOnly` beside each rate
+  ("↑ ₹3 (+23%)"); nothing shown when same, cheaper or first purchase.
 * **Order column**: Confirm Order + ETA (`handleConfirm` `:131`, Confirm & Start Follow-Up `:986`, custom date `:977`) → `handleConfirmOrder` `handlers.js:371`.
 * **Follow-ups**: due / overdue list, Follow-Up Done (`handleFuDone` `:137`) → `handleFollowUpDone` `handlers.js:395`.
 * **Mark Received** (`handleReceive` `:142`) → `handleReceivePO` `handlers.js:112`: stock in, inward rows, **open Pending Stock for those
