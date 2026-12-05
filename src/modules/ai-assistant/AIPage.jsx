@@ -195,7 +195,8 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
           <div className="section-card p-5">
             <SectionHeader><LeadIcon e="⚡" />Quick Actions</SectionHeader>
             <div className="space-y-2">
-              <Btn variant="primary" size="sm" className="w-full justify-center"><LeadIcon e="📦" />Auto-create all POs</Btn>
+              {/* 2026-12-05 — "Auto-create all POs" is hidden: it had no click action and
+                  there is no confirm-backed bulk PO handler to wire it to. */}
               <Btn variant="wa" size="sm" className="w-full justify-center"><LeadIcon e="📱" />WA alert to vendors</Btn>
               <Btn variant="mail" size="sm" className="w-full justify-center"><LeadIcon e="✉️" />Email daily report</Btn>
               <Btn variant="ghost" size="sm" className="w-full justify-center"><LeadIcon e="📊" />Generate analytics PDF</Btn>
