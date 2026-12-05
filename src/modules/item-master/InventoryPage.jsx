@@ -22,6 +22,7 @@ import "./item-master.css";
 import { PriceChangesSheet } from "./PriceChangesSheet.jsx";
 import { LineChart } from "lucide-react";
 import { localIsoDate } from "../../stores/localDate.js";
+import { IDLE_DAYS, idleStatus, idleSummary, lastMovementByCode } from "../../utils/idleStock.js";
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -339,7 +340,7 @@ const IM_CHIP = {
   critical: <>{imIcon("M8 2.5L14 13H2L8 2.5zM8 6.5v3M8 11.4v.2")}Critical</>,
 };
 const catColors = { Electrical: "#D97706", Mechanical: "#2E50D6", "R&D": "#a78bfa", Other: "#6b7280" };
-const ItemMasterRow = React.memo(function ItemMasterRow({ item, isNew, canAdjust, canEdit, setSelectedItem, setQuickAdjust, setEditingItem }) {
+const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null, isNew, canAdjust, canEdit, setSelectedItem, setQuickAdjust, setEditingItem }) {
   const cfg      = statusConfig[item.status];
   const stockPct = item.min > 0 ? Math.min((item.stock / item.min) * 100, 100) : 0;
   const barColor = item.status === "critical" ? "#ef4444" : item.status === "warning" ? "#D97706" : "#22c55e";
@@ -351,6 +352,12 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, isNew, canAdjust
       <td className="im-c-code px-4 py-4 text-xs font-mono font-bold text-blue-600 whitespace-nowrap">{item.code}</td>
       <td className="im-c-name px-4 py-4 text-xs font-semibold max-w-[160px]" style={{ color: "var(--text-strong)" }}>
         <div className="truncate">{item.name}</div>
+        {/* Idle stock (show-only): stock on hand, nothing in or out for 90+ days. */}
+        {idleDays != null && (
+          <span className="im-idle" data-im-idle="" title={`No stock movement for ${idleDays} days`}>
+            No movement {IDLE_DAYS}d+
+          </span>
+        )}
       </td>
       <td className="im-c-cat px-4 py-4">
         <span className="wu-cat text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap"
@@ -505,6 +512,23 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
     return { criticalCount: critical, warningCount: warning, safeCount: safe, totalSKUs: allItems.length };
   }, [allItems]);
 
+  // Idle stock (show-only, owner 5 Dec 2026): stock > 0 and no inward/outward
+  // movement for 90+ days. key → days idle, for idle items only.
+  const idleByKey = useMemo(() => {
+    const last = lastMovementByCode(inwardLog, outwardLog);
+    const today = localIsoDate();
+    const out = new Map();
+    for (const i of allItems) {
+      const r = idleStatus(i, last.get(i.code), today);
+      if (r.idle) out.set(`${i.category}-${i.code}`, r.days);
+    }
+    return out;
+  }, [allItems, inwardLog, outwardLog]);
+  const idle = useMemo(
+    () => idleSummary(allItems.filter((i) => idleByKey.has(`${i.category}-${i.code}`))),
+    [allItems, idleByKey]
+  );
+
   // Compute all blocking reasons that prevent permanent deletion
   const computeBlocks = (item) => {
     const code   = item.code;
@@ -553,14 +577,15 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const filtered = useMemo(() => {
     const q = deferredSearch.trim().toLowerCase();
     return allItems.filter((i) => {
-      if (listStatus !== "all" && i.status !== listStatus) return false;
+      if (listStatus === "idle") { if (!idleByKey.has(`${i.category}-${i.code}`)) return false; }
+      else if (listStatus !== "all" && i.status !== listStatus) return false;
       if (listCat !== "all" && i.category !== listCat)    return false;
       if (q && !i.name.toLowerCase().includes(q) && !i.code.toLowerCase().includes(q) &&
                !(i.vendor   || "").toLowerCase().includes(q) &&
                !(i.location || "").toLowerCase().includes(q)) return false;
       return true;
     });
-  }, [allItems, deferredSearch, listStatus, listCat]);
+  }, [allItems, deferredSearch, listStatus, listCat, idleByKey]);
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
@@ -737,7 +762,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
 
       <div className="p-6 space-y-4">
         {/* Metric cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           <MetricCard label="Total SKUs"    value={totalSKUs.toLocaleString("en-IN")} barPct={totalSKUs ? Math.round((safeCount / totalSKUs) * 100) : 0} barColor="#2E50D6" icon="📦" />
           <MetricCard label="Critical"      value={String(criticalCount)} valueColor="#dc2626" icon="🚨"
                       barPct={totalSKUs ? Math.round((criticalCount / totalSKUs) * 100) : 0} barColor="#ef4444" />
@@ -745,6 +770,15 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                       barPct={totalSKUs ? Math.round((warningCount / totalSKUs) * 100) : 0} barColor="#D97706" />
           <MetricCard label="Safe"          value={String(safeCount)} valueColor="#15803d" icon="✅"
                       barPct={totalSKUs ? Math.round((safeCount / totalSKUs) * 100) : 0} barColor="#22c55e" />
+          {/* Idle stock — tap to show only idle items (tap again for all). Show-only. */}
+          <button type="button" data-im-idle-card="" aria-pressed={statusFilter === "idle"}
+                  title={`Items with stock and no movement for ${IDLE_DAYS}+ days`}
+                  onClick={() => setStatusFilter((f) => (f === "idle" ? "all" : "idle"))}
+                  className="text-left rounded-2xl">
+            <MetricCard label="Idle stock" value={String(idle.count)} valueColor="#475569" icon="⏸" highlight={statusFilter === "idle"}
+                        delta={idle.value == null ? "Value —" : `Value ₹${idle.value.toLocaleString("en-IN")}`}
+                        barPct={totalSKUs ? Math.round((idle.count / totalSKUs) * 100) : 0} barColor="#64748b" />
+          </button>
         </div>
 
         {/* ATTENTION panel — collapsible. Default collapsed so the inventory
@@ -827,6 +861,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
               { key: "critical", label: `Critical (${criticalCount})`,     active: "bg-red-50 text-red-700 border border-red-200"             },
               { key: "warning",  label: `Low (${warningCount})`,           active: "bg-amber-50 text-amber-700 border border-amber-200"   },
               { key: "safe",     label: `Safe (${safeCount})`,             active: "bg-green-50 text-green-700 border border-green-200"      },
+              { key: "idle",     label: `Idle (${idle.count})`,            active: "bg-slate-100 text-slate-700 border border-slate-300"     },
             ].map(({ key, label, active }) => (
               <button key={key} onClick={() => setStatusFilter(key)}
                       className={`px-3 py-1.5 rounded-md text-[11px] font-bold transition-all ${statusFilter === key ? active : "text-slate-600 hover:text-slate-900"}`}>
@@ -885,7 +920,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                     </td>
                   </tr>
                 ) : sorted.slice(0, masterRows.shown).map((item) => (
-                  <ItemMasterRow key={`${item.category}-${item.code}`} item={item}
+                  <ItemMasterRow key={`${item.category}-${item.code}`} item={item} idleDays={idleByKey.get(`${item.category}-${item.code}`) ?? null}
                     isNew={lastAddedCode === item.code} canAdjust={canAdjust} canEdit={canEdit}
                     setSelectedItem={setSelectedItem} setQuickAdjust={setQuickAdjust} setEditingItem={setEditingItem} />
                 ))}

@@ -101,7 +101,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 * **Item table/cards** (`InventoryPage`, `InventoryPage.jsx`) with search by code, name, vendor and **location** `:846`, category filter `:836`,
   sortable columns incl. Location `:698`, Clear filters `:882`.
-* **Metric cards** `:739-744`: Total SKUs, **Critical**, **Low Stock**, Safe.
+* **Metric cards** `:764-781`: Total SKUs, **Critical**, **Low Stock**, Safe, **Idle stock**.
+* **Idle stock** (show-only, never blocks anything; owner approved 5 Dec 2026): an item with stock > 0 and **no inward or outward
+  movement for 90+ days** (never moved → counted from its created date, `items.created_at`). Rule in `utils/idleStock.js`
+  (`idleStatus`, `lastMovementByCode`, `idleSummary`; tests `tests/idleStock.test.mjs`); movement = App's `inwardLog` + `outwardLog`
+  (no extra query). Grey chip **"No movement 90d+"** on the row and phone card (`InventoryPage.jsx:357`); **Idle stock** card shows
+  the count and value (stock × last purchase rate, else default rate; "—" when no rate) and taps to filter (`:774`); **Idle** filter chip too (`:864`).
 * **Quick Add Stock / Remove Stock** per row `:386`, `:392` (needs `inventory.adjust`); Edit `:398`; More (opens detail) `:404`.
 * **Add Item** (`AddItemModal.jsx`, `handleSave` `:186`; page `handleAddItem` `InventoryPage.jsx:609`): code, name, category, unit,
   opening stock, **minimum stock**, **Storage Location** (e.g. "Rack M-2, Bin 4") `AddItemModal.jsx:335`, purchase rate, GST rate,
@@ -490,7 +495,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 
 1. Low stock / critical stock status per item from stock vs minimum (`shared/format.js:21`).
 2. Minimum stock per item (Item Master form).
-3. Critical / Low Stock / Safe counters in Item Master.
+3. Critical / Low Stock / Safe / Idle stock (no movement 90d+) counters in Item Master.
 4. Critical Stock tile and "critical stock needing purchase" list on the Dashboard.
 5. Low Stock column in Order Pipeline (items below minimum without an active PO).
 6. Recommended order quantity on a low-stock item (max(2×min − stock, min)).

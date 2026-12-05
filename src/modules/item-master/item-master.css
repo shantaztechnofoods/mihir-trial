@@ -24,6 +24,9 @@
    filters, sort, draw-30-then-more, Show all and Print are untouched. Desktop and
    tablet (≥768px) keep the table exactly as before. Visual only. */
 .im-chip, .im-more { display: none; }
+/* Idle stock chip (desktop row + phone card): neutral, show-only. */
+.im-idle { display: inline-block; margin-top: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 600; line-height: 16px; white-space: nowrap; background: rgba(100, 116, 139, .10); color: #475569; border: 1px solid rgba(100, 116, 139, .22); }
+html[data-theme="dark"] .im-idle { background: rgba(148, 163, 184, .12); color: #cbd5e1; border-color: rgba(148, 163, 184, .25); }
 @media screen and (max-width: 767.98px) {
   /* the table becomes a plain list of cards on the page background */
   .wu-imtable-box { background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
