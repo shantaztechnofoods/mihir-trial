@@ -151,3 +151,18 @@ export function appendAuditWithUser(entry, opts) {
     ...entry,
   }, opts);
 }
+
+// 2026-12-05 — recent audit rows of one type from public.audit_log, so a marker
+// written on another device (e.g. stock_entry_undone) is seen here too.
+// Local mode: the local audit list. Never throws; [] on any failure.
+export async function fetchRecentAuditByType(type, sinceIso) {
+  if (!isSupabaseEnabled()) return getAuditLog().filter((a) => a && a.type === type && (!sinceIso || String(a.ts || "") >= sinceIso));
+  const c = getSupabase(); if (!c) return [];
+  try {
+    let q = c.from("audit_log").select("type, ref, user_name, created_at, details").eq("type", type);
+    if (sinceIso) q = q.gte("created_at", sinceIso);
+    const { data, error } = await q.order("created_at", { ascending: false }).limit(500);
+    if (error) { console.warn("[audit:fetchByType] failed", error.message); return []; }
+    return Array.isArray(data) ? data : [];
+  } catch (e) { console.warn("[audit:fetchByType] threw", e); return []; }
+}

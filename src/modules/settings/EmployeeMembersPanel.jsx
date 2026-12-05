@@ -63,7 +63,7 @@ export function DeptEmployeesRow({ dept, assigned, notAssigned, canConfig, onSav
       {canConfig && (
         <div className="flex items-center gap-2 flex-wrap">
           <select value={pickValue} onChange={(e) => setPickValue(e.target.value)} disabled={busy || notAssigned.length === 0}
-                  className="flex-1 min-w-[180px] bg-slate-50 border border-slate-200 rounded-md px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-blue-500/40 disabled:opacity-50"
+                  className="flex-1 min-w-[180px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-blue-500/40 disabled:opacity-50"
                   style={{ background: "var(--surface-input)", color: "var(--text)" }}>
             <option value="">
               {notAssigned.length === 0 ? "— All active users already assigned —" : "+ Add worker from existing users…"}
@@ -73,7 +73,7 @@ export function DeptEmployeesRow({ dept, assigned, notAssigned, canConfig, onSav
             ))}
           </select>
           <button onClick={addWorker} disabled={!pickValue || busy}
-                  className="text-[11px] font-black text-slate-900 px-3 py-1.5 rounded-md transition-all disabled:opacity-40"
+                  className="text-[11px] font-black text-slate-900 px-3 py-1.5 rounded-lg transition-all disabled:opacity-40"
                   style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
             Add
           </button>
@@ -254,17 +254,17 @@ export function EmployeeMembersPanel({ members = [], canConfig = false, onSave }
               {canConfig && (
                 <div className="flex items-center gap-1.5 flex-shrink-0">
                   <button onClick={() => toggleActive(m.id)}
-                          className="text-[10px] font-semibold px-2 py-1 rounded-md transition-colors"
+                          className="text-[10px] font-semibold px-2 py-1 rounded-lg transition-colors"
                           style={{ color: m.active ? "#6b7280" : "#15803d", border: "1px solid rgba(17,24,39,0.12)", background: "rgba(17,24,39,0.03)" }}>
                     {m.active ? "Deactivate" : "Activate"}
                   </button>
                   <button onClick={() => start(m)}
-                          className="text-[10px] font-semibold px-2 py-1 rounded-md text-blue-300"
+                          className="text-[10px] font-semibold px-2 py-1 rounded-lg text-blue-300"
                           style={{ border: "1px solid rgba(17,24,39,0.12)", background: "rgba(17,24,39,0.03)" }}>
                     Edit
                   </button>
                   <button onClick={() => remove(m.id)}
-                          className="text-[10px] font-semibold px-2 py-1 rounded-md text-red-400"
+                          className="text-[10px] font-semibold px-2 py-1 rounded-lg text-red-400"
                           style={{ border: "1px solid rgba(239,68,68,0.2)", background: "rgba(239,68,68,0.04)" }}>
                     ✕
                   </button>

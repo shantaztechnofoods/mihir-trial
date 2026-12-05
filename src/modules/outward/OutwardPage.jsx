@@ -15,6 +15,8 @@ import { archivedBomEntries } from "../../utils/archive.js";
 import { failReason } from "../../utils/failMessage.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import "./outward.css";
+import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
+import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
@@ -34,7 +36,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // 2026-10-31 — BOM cost & rates (brief §12).
   pos = [], canSetRate = false, onSetItemRate,
   // 2026-10-31 fixed racks: free slot on a BOM's own rack, and Fill requests.
-  rackFreeSlotFor = null, rackFreeSlotsFor = null, bomOpenRequest = null }) {
+  rackFreeSlotFor = null, rackFreeSlotsFor = null, bomOpenRequest = null,
+  // 2026-12-05 — admin Undo of a Manual Outward entry (null = not allowed).
+  onUndoEntry = null, undoneEntryMap = null }) {
   // Feature 3: confirm + remove rack machine. The button only appears when a
   // remover prop is provided AND the operator has the permission. Stays in
   // local state so the confirmation persists across re-renders of the modal.
@@ -1154,8 +1158,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                   ))}
                 </tr></thead>
                 <tbody>
-                  {outwardLog.slice(0, outwardLogRows.shown).map((entry) => (
-                    <tr key={entry.id} className="border-b border-slate-200 hover:bg-transparent transition-colors">
+                  {outwardLog.slice(0, outwardLogRows.shown).map((entry) => { const undone = isEntryUndone("outward", entry, undoneEntryMap); return (
+                    <tr key={entry.id} data-undone={undone ? "1" : undefined} style={undone ? { textDecoration: "line-through", opacity: 0.6 } : undefined}
+                        className="border-b border-slate-200 hover:bg-transparent transition-colors">
                       <td className="px-4 py-2 text-[10px] text-slate-500 font-mono">{entry.date}</td>
                       <td className="px-4 py-2">
                         <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
@@ -1186,9 +1191,13 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                       <td className="px-4 py-2 text-[10px] font-bold font-mono text-amber-700">
                         {entry.items ? `${entry.items.reduce((s, i) => s + (i.issueQty || 0), 0)} units` : "—"}
                       </td>
-                      <td className="px-4 py-2 text-[10px] text-slate-500">{entry.note}</td>
+                      <td className="px-4 py-2 text-[10px] text-slate-500">
+                        {entry.note}
+                        <UndoEntryControl kind="outward" entry={entry} onUndo={onUndoEntry} undoneMap={undoneEntryMap} />
+                        <div style={{ textDecoration: "none", display: "inline-block" }}><UndoneNote kind="outward" entry={entry} undoneMap={undoneEntryMap} /></div>
+                      </td>
                     </tr>
-                  ))}
+                  ); })}
                   {outwardLogRows.more > 0 && (
                     <tr ref={outwardLogRows.sentinelRef} data-more-rows={outwardLogRows.more}>
                       <td colSpan={6} className="px-4 py-3 text-center text-[11px] text-slate-500"><MoreRowsNote rows={outwardLogRows} /></td>

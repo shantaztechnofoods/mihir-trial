@@ -17,6 +17,7 @@
     "stores/stockMovementsStore.js"
   ],
   "shared": [
+    "shared/components/DataHealthPanel.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/format.js",
     "shared/motion/firstShow.js",

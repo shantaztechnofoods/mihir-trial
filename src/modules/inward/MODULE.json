@@ -15,7 +15,8 @@
     "notSaved"
   ],
   "ownHandlers": [
-    "handleInwardComplete"
+    "handleInwardComplete",
+    "handleUndoStockEntry"
   ],
   "stores": [
     "stores/localDate.js",
@@ -25,6 +26,7 @@
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/components/MoreRowsNote.jsx",
+    "shared/components/UndoEntryControl.jsx",
     "shared/components/VendorSearchSelect.jsx",
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
@@ -38,7 +40,8 @@
       "config/env.js"
     ],
     "utils": [
-      "utils/preferredVendor.js"
+      "utils/preferredVendor.js",
+      "utils/stockEntryUndo.js"
     ]
   },
   "npm": [

@@ -330,9 +330,9 @@ export default function AuditHistoryPage() {
               <Th col="user"   w={140}>User</Th>
               <Th col="module" w={120}>Module</Th>
               <Th col="type"   w={140}>Action Type</Th>
-              <th className="px-3 py-2.5 text-left text-[10px] font-bold text-slate-600 uppercase tracking-wide">Description</th>
+              <th className="px-3 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">Description</th>
               <Th col="ref"    w={110}>Reference</Th>
-              <th className="px-3 py-2.5 text-center text-[10px] font-bold text-slate-600 uppercase tracking-wide" style={{ width: 60 }}></th>
+              <th className="px-3 py-2.5 text-center text-[10px] font-bold text-slate-500 uppercase tracking-wide" style={{ width: 60 }}></th>
             </tr>
           </thead>
           <tbody>

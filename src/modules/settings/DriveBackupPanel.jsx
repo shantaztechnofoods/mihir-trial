@@ -24,7 +24,7 @@ const Pill = ({ status }) => {
   const r = RESULT[status] || { label: status, color: "#475569", bg: "rgba(17,24,39,0.06)" };
   return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ color: r.color, background: r.bg }}>{r.label}</span>;
 };
-const btn = "inline-flex items-center justify-center text-[12px] font-semibold h-9 px-3.5 rounded-xl border transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+const btn = "inline-flex items-center justify-center text-[12px] font-semibold h-9 px-3.5 rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 const btnGhost = `${btn} border-slate-200 text-slate-700 bg-white hover:bg-slate-50`;
 const btnPrimary = `${btn} text-white`;
 

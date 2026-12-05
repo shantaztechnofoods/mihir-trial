@@ -5,9 +5,11 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
 import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
+import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor } from "../../utils/stockEntryUndo.js";
 
 export function createInwardHandlers(shell) {
-  const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog } = shell;
+  const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog,
+    canDo, currentUser, setInwardLog, setOutwardLog, undoneEntryMap } = shell;
 
   const handleInwardComplete = async (code, category, inwardQty) => {
     // Auto-fulfill pending entries for this item with the newly received stock
@@ -84,5 +86,41 @@ export function createInwardHandlers(shell) {
     }
   };
 
-  return { handleInwardComplete };
+  // 2026-12-05 — admin Undo of a wrong Inward or Manual Outward entry (owner approved).
+  // Stock goes back through handleUpdateStock (record_stock_movement); the event text
+  // contains "adjust" so it is a manual_adjustment (inventory.adjust, migration 074).
+  // The undone marker is the append-only audit event (inward_log / outward_log have
+  // no UPDATE policy), plus undoneAt / undoneBy / undoReason on the local entry.
+  const handleUndoStockEntry = async (kind, entry, reason) => {
+    const why = String(reason || "").trim();
+    if (!why) return { success: false, error: "Enter a reason for the undo." };
+    const check = canUndoEntry(kind, entry, {
+      isAdmin: isAdminUser(currentUser), canAdjust: !!(canDo && canDo("inventory", "adjust")), undoneMap: undoneEntryMap,
+    });
+    if (!check.ok) return { success: false, error: check.reason };
+    const mv = undoMovementFor(kind, entry);
+    const cat = Object.keys(items || {}).find((c) => Array.isArray(items[c]) && items[c].some((i) => i.code === mv.code));
+    const item = cat ? items[cat].find((i) => i.code === mv.code) : null;
+    if (!item) return { success: false, error: `Item ${mv.code || ""} is not in the item list — nothing was changed.` };
+    if (kind === "inward") {
+      const guard = checkInwardUndoStock(item.stock, -mv.delta);
+      if (!guard.ok) return { success: false, error: guard.error };
+    }
+    const label = kind === "inward" ? "Inward" : "Manual Outward";
+    const res = await handleUpdateStock(cat, mv.code, mv.delta, `Undo ${label} entry (stock adjust)`);
+    if (res && res.success === false) return { success: false, error: res.error || "The stock movement was refused — nothing was changed." };
+    const undoneAt = new Date().toISOString();
+    const undoneBy = currentUser?.fullName || currentUser?.username || "Admin";
+    const mark = (list) => list.map((e) => (String(e.id) === String(entry.id) ? { ...e, undoneAt, undoneBy, undoReason: why } : e));
+    if (kind === "inward") setInwardLog((prev) => mark(prev)); else setOutwardLog((prev) => mark(prev));
+    logAudit({
+      type: "stock_entry_undone", module: kind === "inward" ? "Inward" : "Outward",
+      action: `Undo ${label}: ${mv.name} × ${Math.abs(mv.delta)} — ${why}`,
+      ref: undoKey(kind, entry), itemCode: mv.code, itemName: mv.name, qty: Math.abs(mv.delta),
+      details: { kind, entryId: entry.id, delta: mv.delta, unit: mv.unit, undoneAt, undoneBy, reason: why },
+    });
+    return { success: true };
+  };
+
+  return { handleInwardComplete, handleUndoStockEntry };
 }

@@ -84,6 +84,16 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Actionable lists** `:302`: (1) Critical stock needing purchase, (2) PO approvals pending, (3) pending materials blocking production,
   (4) machines ready for the next stage. Each has an empty state with a link.
 * **Recent stock movements** (live ledger feed from `stock_movements`) `:527`.
+* **Data health** card (show-only, never fixes or blocks; owner approved 5 Dec 2026; **Super Admin / Admin only**, same gate as the
+  Ready popup `utils/readyPopup.js` `isReadyPopupRole`): "All good ✓" or "N things to check"; tap opens a sheet with each problem's
+  plain-English title, count, up to 5 examples and "Open <page>" (Item Master / Order Pipeline / Machine Tracker). Card
+  `shared/components/DataHealthPanel.jsx`, mounted right after the Production line panel `DashboardPage.jsx:204`; computed client-side in `app/App.jsx:755` (`useMemo`, re-runs
+  when items / POs / machines / hand-overs / pending jobs / settings change). Rules `utils/dataHealth.js` (`runHealthChecks`; tests
+  `tests/dataHealth.test.mjs`). Checks: negative or non-number stock; item codes that differ only in capitals/spaces; items with no
+  name or unit; approved/ordered/received PO lines with qty ≤ 0 or no rate; received PO with no received date; two machines with the
+  same BOM + serial; a waiting hand-over for a machine that does not exist; a Ready machine with an open pending job; a machine in one
+  department for over 3× its target (working time, `handoverLogic.computeElapsedMinutes`; skips On Hold and machines waiting on a
+  hand-over). Not checked on purpose: inward rows with unknown item codes (archived items load later, so it would false-alarm).
 * **Production line today** (`ProductionLinePanel.jsx:141`, only for logins that may open Machine Tracker): Rack → Assembly → Mechanical →
   Electrical → Trial → Ready with counts, On time / Near limit / Late / On hold in words + icons, "Ready today: N",
   "Needs attention" list (late or on hold, max 5), department head name under each stage, Hide/Show, "See all in Machine Tracker" `:202`.
@@ -143,6 +153,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:12`: open shortfalls for that item are
   filled from the new stock, oldest first; with Supabase this is one transaction (RPC `fulfil_pending_on_inward`, migration 074).
   When an issue's last shortfall is filled the machine gets "All materials issued".
+* **Admin Undo of a wrong entry** (2026-12-05, owner approved): see §21 row "Undo entry". Inward log rows show "Undo" for
+  super_admin / Admin (with `inventory.adjust`) → `handleUndoStockEntry` `inward/handlers.js:94`.
 * Permission `inward.submit`.
 
 ---
@@ -164,7 +176,7 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Pending Stock banner** linking to Pending Stock `:1037`.
 * **Manual Outward** `:1055` (`handleManualSubmit` `:198`): item, qty, department/machine, notes, Issue Stock `:1130`.
   The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
-* **Outward history** list `:1143`.
+* **Outward history** list `:1143`. Manual rows have an admin **Undo** (same handler as Inward, `handleUndoStockEntry`).
 * `handleRemoveRackMachine` `handlers.js:333`: Remove from rack returns that machine's issued materials to stock (only while still on the rack).
 * Permissions: `outward.bom`, `outward.manual`, `outward.editBOM`, `outward.delete`.
 
@@ -412,6 +424,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 
 Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
+* **Data health** row under the header (Super Admin / Admin only, `SettingsPage.jsx:210`): same summary and sheet as the Dashboard card (§1).
 * **Company**: several companies + active one, logo (`handleLogoUpload` `:71`), Save (`handleSave` `:83`).
 * **Purchase Order**: the PO template panel (§7).
 * **Inventory**: currency only (`:395`). Minimum stock is set per item in Item Master.
@@ -484,6 +497,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:198` |
 | **Reverse Receive** of a PO | takes received stock back out, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:308` |
 | **Delete PO record** | removes a test/wrong PO and its inward rows | Super Admin only | `OrderPipelinePage.jsx:883`, `handlers.js:285` |
+| **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:94`; test `tests/stockEntryUndo.test.mjs` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |
 | Abort machine create | if a BOM issue fails half way, nothing stays issued | automatic | `outward/handlers.js:303` |
 | `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:259` — called by **Correct stock** (`ItemDetailModal.jsx:759`, `handleCorrect` `:58`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1206`) |
@@ -501,6 +515,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 2. Minimum stock per item (Item Master form).
 3. Critical / Low Stock / Safe / Idle stock (no movement 90d+) counters in Item Master.
 4. Critical Stock tile and "critical stock needing purchase" list on the Dashboard.
+4a. Data health self-check (Dashboard card + Settings row): flags impossible data (negative stock, duplicate codes/serials, PO lines with no qty/rate, stuck machines…), show-only.
 5. Low Stock column in Order Pipeline (items below minimum without an active PO).
 6. Recommended order quantity on a low-stock item (max(2×min − stock, min)).
 7. Rejected PO puts the item back in Low Stock automatically.
@@ -630,7 +645,7 @@ From the project docs `owner-profile.md` and `project-handler.md` (owner and han
 
 **Utils (`utils/`):** `handoverLogic` departments, timers, calendar, undo · `rackSlots` rack layout · `checklistLogic` · `ratingLogic` ·
 `delayReasons` · `departmentHeads` · `bomCost` · `bomPaste` · `gst` · `poTemplate` · `priceHistory` · `vendorOnTime` · `whatsapp` ·
-`archive` · `modules` · `adminSettingsKeys` · `readyPopup` · `teamMemory` (remembers last team) · `voiceNote` / `voiceSearch` ·
+`archive` · `modules` · `adminSettingsKeys` · `readyPopup` · `dataHealth` (show-only data self-check) · `teamMemory` (remembers last team) · `voiceNote` / `voiceSearch` ·
 `imageResize` · `storage` (uploads) · `fetchAll` (paged loads + retry) · `inFlight` · `lazyImport` · `online` · `haptics` · `worldMotion` ·
 `parseDate` · `brandLogo`.
 
@@ -709,6 +724,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleInventoryCorrection` | `src/modules/item-master/handlers.js:259` |
 | `handleCorrect` | `src/modules/item-master/ItemDetailModal.jsx:58` (Correct stock → `handleInventoryCorrection`) |
 | `handleInwardComplete` | `src/modules/inward/handlers.js:12` |
+| `handleUndoStockEntry` | `src/modules/inward/handlers.js:94` |
 | `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:196` |
 | `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:152` |
 | `handleLogoUpload` | `src/modules/settings/SettingsPage.jsx:71` |
