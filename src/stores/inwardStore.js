@@ -29,6 +29,7 @@ function fromRow(r) {
     qty:    Number(r.qty) || 0,
     fromPO: r.from_po || "",
     notes:  r.notes || "",
+    createdAt: r.created_at || "",
   };
 }
 function toIsoDate(s) {

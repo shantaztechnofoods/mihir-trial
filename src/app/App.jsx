@@ -16,7 +16,8 @@ import SafeBoundary from "../shared/components/SafeBoundary.jsx";
 import { makeInFlight, makeLatest } from "../utils/inFlight.js";
 import { readLocalJson } from "../utils/fetchAll.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
-import { appendAuditWithUser, getAuditLog, subscribeAudit } from "../auth/auditStore.js";
+import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType } from "../auth/auditStore.js";
+import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE } from "../utils/stockEntryUndo.js";
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
 import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
@@ -660,6 +661,17 @@ export default function App() {
   useEffect(() => { if (isSupabaseEnabled()) return; try { localStorage.setItem("erp_dept_ratings",          JSON.stringify(deptRatings));          } catch {} }, [deptRatings]);
   // auditLog is persisted by auditStore; just subscribe to keep state in sync
   useEffect(() => subscribeAudit((next) => setAuditLog(next)), []);
+  // 2026-12-05 — admin Undo of Inward / Manual Outward: the undone markers are
+  // stock_entry_undone audit events (local list + the last 2 days from Supabase).
+  const [remoteUndoAudit, setRemoteUndoAudit] = useState([]);
+  useEffect(() => {
+    if (!isSupabaseEnabled() || !isAdminUser(currentUser)) return;
+    let live = true;
+    fetchRecentAuditByType(UNDO_AUDIT_TYPE, new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString())
+      .then((rows) => { if (live) setRemoteUndoAudit(rows); });
+    return () => { live = false; };
+  }, [currentUser?.id, currentUser?.role]);
+  const undoneEntryMap = useMemo(() => undoneMapFromAudit([...(auditLog || []), ...remoteUndoAudit]), [auditLog, remoteUndoAudit]);
 
   // ── Global keyboard layer (2026-06-05i) ──
   // Tally-style operator workflow: keyboard-first navigation across the app.
@@ -1123,13 +1135,15 @@ export default function App() {
     authCanDo, handovers, outwardLog, saveFailed,
     issuePendingRef, pendingHandoverItems, receivePartRef, sendWhatsApp,
     attachments, releaseBusyRef, rtMach, setBomOpenRequest, stuckRepairDoneRef, transferringRef,
+    undoneEntryMap,
   };
   const { handleSaveModules, handleAdminCleanupDone, handleCreateChecklistTemplate, handleUpdateChecklistTemplate, handleDeleteChecklistTemplate, handleSaveUserDepartments } = createSettingsHandlers(shell);
   const { handleCreatePO, handleUpdatePO, handleReceivePO, handleDeletePO, handleReverseReceive, handleConfirmOrder, handleFollowUpDone } = createOrderPipelineHandlers(shell);
   const { handleAddVendor, handleEditVendor, handleDeleteVendor, handleRestoreVendor, handleBulkAddVendors } = createVendorsHandlers(shell);
   const { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine } = createOutwardHandlers(shell);
   const { handleClearPending, handleFulfillPending, handleFulfillGroup } = createPendingStockHandlers(shell);
-  const { handleInwardComplete } = createInwardHandlers(shell);
+  const { handleInwardComplete, handleUndoStockEntry } = createInwardHandlers(shell);
+  const canUndoStockEntries = isAdminUser(currentUser) && canDo("inventory", "adjust");
   const { handleCreateItemRow, handleUpdateItemRow, handleDeleteItemRow, handleRestoreItemRow, handleSetItemDefaultRate, handleBulkAddItems, handleInventoryCorrection } = createItemMasterHandlers(shell);
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
@@ -1182,6 +1196,7 @@ export default function App() {
     bomDefs, onUpdateBOM: handleUpdateBOM,
     onCreateBOM: handleCreateBOM, onRenameBOM: handleRenameBOM,
     outwardLog, onAddOutward: handleAddOutward, onRaiseNotIssued: raiseNotIssuedJobs,
+    onUndoEntry: canUndoStockEntries ? handleUndoStockEntry : null, undoneEntryMap,
     pendingLog, onClearPending: handleClearPending,
     onCreateMachine: handleCreateMachine, onAbortMachine: handleAbortMachineCreate, machineLog, canDo,
     onRemoveRackMachine: guarded.removeRackMachine,
@@ -1213,7 +1228,8 @@ export default function App() {
                               archivedItems={archivedItems} onRestoreItem={guarded.restoreItemRow}
                               onBulkAddItems={handleBulkAddItems}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
-    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r?.success) notSaved("Manual inward", r?.error); }, (e) => notSaved("Manual inward", e)); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo} />,
+    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r?.success) notSaved("Manual inward", r?.error); }, (e) => notSaved("Manual inward", e)); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo}
+                              onUndoEntry={canUndoStockEntries ? handleUndoStockEntry : null} undoneEntryMap={undoneEntryMap} />,
     outward:   <OutwardPage {...outwardPageProps} />,
     pending:   <PendingPage   pendingLog={pendingLog} items={items} bomDefs={bomDefs} pos={pos}
                               machineLog={machineLog}

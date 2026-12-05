@@ -143,6 +143,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:12`: open shortfalls for that item are
   filled from the new stock, oldest first; with Supabase this is one transaction (RPC `fulfil_pending_on_inward`, migration 074).
   When an issue's last shortfall is filled the machine gets "All materials issued".
+* **Admin Undo of a wrong entry** (2026-12-05, owner approved): see §21 row "Undo entry". Inward log rows show "Undo" for
+  super_admin / Admin (with `inventory.adjust`) → `handleUndoStockEntry` `inward/handlers.js:94`.
 * Permission `inward.submit`.
 
 ---
@@ -164,7 +166,7 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Pending Stock banner** linking to Pending Stock `:1037`.
 * **Manual Outward** `:1055` (`handleManualSubmit` `:198`): item, qty, department/machine, notes, Issue Stock `:1130`.
   The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
-* **Outward history** list `:1143`.
+* **Outward history** list `:1143`. Manual rows have an admin **Undo** (same handler as Inward, `handleUndoStockEntry`).
 * `handleRemoveRackMachine` `handlers.js:333`: Remove from rack returns that machine's issued materials to stock (only while still on the rack).
 * Permissions: `outward.bom`, `outward.manual`, `outward.editBOM`, `outward.delete`.
 
@@ -484,6 +486,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:198` |
 | **Reverse Receive** of a PO | takes received stock back out, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:308` |
 | **Delete PO record** | removes a test/wrong PO and its inward rows | Super Admin only | `OrderPipelinePage.jsx:883`, `handlers.js:285` |
+| **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:94`; test `tests/stockEntryUndo.test.mjs` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |
 | Abort machine create | if a BOM issue fails half way, nothing stays issued | automatic | `outward/handlers.js:303` |
 | `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:259` — called by **Correct stock** (`ItemDetailModal.jsx:759`, `handleCorrect` `:58`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1206`) |
@@ -709,6 +712,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleInventoryCorrection` | `src/modules/item-master/handlers.js:259` |
 | `handleCorrect` | `src/modules/item-master/ItemDetailModal.jsx:58` (Correct stock → `handleInventoryCorrection`) |
 | `handleInwardComplete` | `src/modules/inward/handlers.js:12` |
+| `handleUndoStockEntry` | `src/modules/inward/handlers.js:94` |
 | `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:196` |
 | `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:152` |
 | `handleLogoUpload` | `src/modules/settings/SettingsPage.jsx:71` |
