@@ -192,15 +192,16 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
 
       <div className="p-6 space-y-6">
 
-        {/* ── 2026-12-05 Data health (Super Admin / Admin only; show-only) ── */}
-        {dataHealth && <DataHealthPanel problems={dataHealth} onNavigate={onNavigate} canView={canView} />}
-
         {/* ── 2026-11-05 Production line today — only for logins that may open
              Machine Tracker (same gate as its nav item: canView("machines")). ── */}
         {typeof canView === "function" && canView("machines") && (
           <ProductionLinePanel machines={machineLog} handovers={handovers} settings={settings} bomDefs={bomDefs}
             onOpenMachines={(filter) => (onOpenMachines ? onOpenMachines(filter) : onNavigate?.("machines"))} />
         )}
+
+        {/* ── 2026-12-05 Data health (Super Admin / Admin only; show-only). Kept AFTER
+             the Production line panel, which must stay first (e2e dashboard-line). ── */}
+        {dataHealth && <DataHealthPanel problems={dataHealth} onNavigate={onNavigate} canView={canView} />}
 
         {/* ── KPI tiles: ONE anatomy for all nine (icon · status, number, label, sub).
              The number is always ink; meaning is a dot + one word, never a coloured number. ── */}

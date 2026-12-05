@@ -87,7 +87,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Data health** card (show-only, never fixes or blocks; owner approved 5 Dec 2026; **Super Admin / Admin only**, same gate as the
   Ready popup `utils/readyPopup.js` `isReadyPopupRole`): "All good ✓" or "N things to check"; tap opens a sheet with each problem's
   plain-English title, count, up to 5 examples and "Open <page>" (Item Master / Order Pipeline / Machine Tracker). Card
-  `shared/components/DataHealthPanel.jsx`, mounted `DashboardPage.jsx:196`; computed client-side in `app/App.jsx:755` (`useMemo`, re-runs
+  `shared/components/DataHealthPanel.jsx`, mounted right after the Production line panel `DashboardPage.jsx:204`; computed client-side in `app/App.jsx:755` (`useMemo`, re-runs
   when items / POs / machines / hand-overs / pending jobs / settings change). Rules `utils/dataHealth.js` (`runHealthChecks`; tests
   `tests/dataHealth.test.mjs`). Checks: negative or non-number stock; item codes that differ only in capitals/spaces; items with no
   name or unit; approved/ordered/received PO lines with qty ≤ 0 or no rate; received PO with no received date; two machines with the
