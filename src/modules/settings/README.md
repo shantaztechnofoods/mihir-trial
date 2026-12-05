@@ -3,7 +3,7 @@
 > Not frozen. Changes must still not alter the frozen production flow.
 
 ## What it does
-Company and app settings, report language, PO template (from modules/purchase), the Modules on/off switch (Settings → Modules; ceiling set per deployment by VITE_ENABLED_MODULES, see src/utils/modules.js), checklist templates admin, department employees, department heads (display label on the Dashboard production line — stored in `settings.departmentHeads`, grants no rights), the (disabled) admin cleanup panel, signature registration and the build badge.
+Company and app settings, report language, PO template (from modules/order-pipeline), the Modules on/off switch (Settings → Modules; ceiling set per deployment by VITE_ENABLED_MODULES, see src/utils/modules.js), checklist templates admin, department employees, department heads (display label on the Dashboard production line — stored in `settings.departmentHeads`, grants no rights), the (disabled) admin cleanup panel, signature registration and the build badge.
 
 ## Screens
 - Settings (nav `settings`)
@@ -23,6 +23,7 @@ Company and app settings, report language, PO template (from modules/purchase), 
 | `handlers.js` | 140 |
 | `index.js` | 4 |
 | `settingsUi.jsx` | 42 |
+| `settings.css` | 44 — Settings-only styles (`.settings-tabs`, `.st-save` / `.st-x` / `[data-save-modules]` touch sizes, `.dept-head-*`, `[data-report-master] .rm-tick`), moved verbatim from `src/index.css` (modules/fold-settings-css, 2026-11-27); imported by `SettingsPage.jsx`. The `.org-group*` rules stay in index.css (BOM Edit uses them too), and so does world-ui.css's Petrol `--st-save*` theme tokens. |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `SettingsPage`
@@ -50,7 +51,7 @@ the results as before — the checklist-template handlers also still reach Inven
 through `outwardPageProps`). `handleSaveSettings`, `handleRegisterSignature` and `moduleOn` are
 shell API and stay in App.jsx. Needs `SHELL_API` ≥ 2 (`requiresShell` in MODULE.json).
 
-Depends on other modules (imported through their `index.js`): `modules/purchase`, `modules/reports`
+Depends on other modules (imported through their `index.js`): `modules/order-pipeline`, `modules/reports`
 Module-only code kept in this folder: `SaveMorph.jsx` (was `src/shared/ui/SaveMorph.jsx`).
 Shared code used (stays shared — also used by other modules or the shell): `src/utils/modules.js` (App.jsx), `src/utils/departmentHeads.js` (dashboard, machine-tracker), `src/utils/haptics.js`, `src/utils/handoverLogic.js`, `src/stores/adminApi.js` (users-roles, whatsapp), `src/shared/ui/ThemeSwitch.jsx`, `src/shared/buildInfo.js`, `src/shared/components/LeadIcon.jsx`, `src/shared/settingsDefaults.js`, `src/shared/ui/OrgLayout.jsx`, `src/shared/ui/SignaturePad.jsx`, `src/shared/ui/Topbar.jsx`
 Lower layers used: `src/config/`, `src/utils/`

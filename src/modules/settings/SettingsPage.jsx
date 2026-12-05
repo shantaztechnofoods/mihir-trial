@@ -5,7 +5,7 @@ import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { LeadIcon, LeadLabel } from "../../shared/components/LeadIcon.jsx";
 import { SETTINGS_TAB_MODULE } from "../../utils/modules.js";
 import { readDeptWorkflowSettings, writeDeptWorkflowSettings, formatDuration, canConfigureDept } from "../../utils/handoverLogic.js";
-import { POSettings } from "../purchase/index.js";
+import { POSettings } from "../order-pipeline/index.js";
 import { REPORT_LANGS, canEditReportMaster } from "../reports/index.js";
 import { AdminCleanupPanel } from "./AdminCleanupPanel.jsx";
 import { ChecklistAdminPanel } from "./ChecklistAdminPanel.jsx";
@@ -23,6 +23,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { ThemeSwitch } from "../../shared/ui/ThemeSwitch.jsx";
 import SaveMorph from "./SaveMorph.jsx";
 import { readHapticPref, writeHapticPref, tapHaptic } from "../../utils/haptics.js";
+import "./settings.css";
 
 export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, onSave, isSuperAdmin = false, canDo = () => true, onRegisterSignature, currentUser = null,
   // Phase B — checklist admin props (optional)

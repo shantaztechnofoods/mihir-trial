@@ -63,6 +63,14 @@ const MOTION = opt("--motion")[0] === "full" ? "no-preference" : "reduce";
 // --fixed-time: freeze Date.now() (timers keep running) so on-screen times — e.g. the sign-in entry in
 // the Activity Log, "11:23 am" — read the same in every run; a changing minute changes text width.
 const FIXED_TIME = args.includes("--fixed-time") ? new Date("2026-12-01T10:00:00+05:30") : null;
+// --expect "<css selector>": the moved rules' elements; every page state must contain at least one (coverage check).
+const EXPECT = opt("--expect")[0] || null;
+const expectCheck = async (p, key) => {
+  if (!EXPECT) return;
+  const n = await p.locator(EXPECT).count();
+  (snap.expect ||= {})[key] = n;
+  if (!n) { console.error(`${key}: no element matches ${EXPECT} — the snapshot would not cover the moved rules`); process.exitCode = 3; }
+};
 if (!BASE || !OUT) { console.error("usage: node scripts/style-snapshot.mjs <base-url> <out.json> | --diff a.json b.json"); process.exit(2); }
 
 const seed = () => {
@@ -76,7 +84,8 @@ const seed = () => {
     Hardware: [it("GREASE", "Grease", "Kg", 0, 1, "critical")],
   }));
   for (const k of ["erp_pos", "erp_vendors", "erp_pending", "erp_followups", "erp_handovers", "erp_pending_handover_items", "erp_checklist_responses", "erp_dept_ratings", "erp_attachments", "erp_machines", "erp_inward", "erp_outward", "erp_audit"]) localStorage.setItem(k, "[]");
-  localStorage.setItem("erp_bomdefs", "{}");
+  // one BOM, so Outward shows a BOM card (its ⋮ actions button) — same seed on both sides of a diff
+  localStorage.setItem("erp_bomdefs", JSON.stringify({ "M-10": { label: "Kneading Machine 10kg", rackCapacity: 2, items: [{ code: "BOLT-M8", qty: 8 }] } }));
 };
 
 const capture = (p) => p.evaluate(() => {
@@ -129,6 +138,7 @@ try {
         await settle(p);
         const k = `${theme}/${vp.name}`;
         store(`${k}/page`, await capture(p));
+        await expectCheck(p, `${k}/page`);
         for (const t of TABS) {
           const btn = p.locator("main button:visible").filter({ hasText: t }).first();
           if (await btn.count()) { await btn.click(); await settle(p); store(`${k}/tab:${t}`, await capture(p)); }
@@ -144,6 +154,7 @@ try {
       await settle(p);
       const k = `${theme}/${vp.name}`;
       store(`${k}/page`, await capture(p));
+      await expectCheck(p, `${k}/page`);
       if (vp.name === "desktop") {
         const btn = p.locator(".wu-rowbtn").first();
         if (await btn.count()) { await btn.hover(); await settle(p); store(`${k}/row-hover`, await capture(p)); await p.mouse.move(1, 1); await settle(p); }
@@ -165,4 +176,4 @@ try {
   }
 } finally { await b.close(); }
 fs.writeFileSync(OUT, JSON.stringify(snap));
-console.log(`${OUT}: ${Object.keys(snap.states).length} states (${Object.keys(snap.states).join(", ")}), ${snap.table.length} distinct styles`);
+console.log(`${OUT}: ${Object.keys(snap.states).length} states (${Object.keys(snap.states).join(", ")}), ${snap.table.length} distinct styles${snap.expect ? `; ${EXPECT}: ${JSON.stringify(snap.expect)}` : ""}`);

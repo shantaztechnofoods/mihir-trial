@@ -11,6 +11,7 @@ import { loadXLSX } from "../../shared/loadXlsx.js";
 import { Btn, SectionHeader, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import "./inward.css";
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 

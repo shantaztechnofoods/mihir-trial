@@ -1,21 +1,25 @@
-// SHANTAZ ERP — purchase module writes (folder-replace Phase C, docs/SHELL-CONTEXT.md).
-// Moved verbatim from src/app/App.jsx; App.jsx calls createPurchaseHandlers(shell) every
-// render, right after it builds the shell object, and wires the returned
-// handlers into the pages exactly as before.
+// SHANTAZ ERP — order-pipeline module writes (POs, receive, follow-ups) (folder-replace Phase C, docs/SHELL-CONTEXT.md).
+// Moved verbatim from src/app/App.jsx (via the former modules/purchase/handlers.js); App.jsx calls
+// createOrderPipelineHandlers(shell) every render, right after it builds the shell object, and wires the
+// returned handlers into the pages exactly as before.
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fmtDate, recomputeStatus, roundQty } from "../../shared/format.js";
 import { deleteFollowUpsByPO, createFollowUp as followupCreate, updateFollowUp as followupUpdate } from "../../stores/followupsStore.js";
 import { bulkCreateInward, deleteInwardByPO } from "../../stores/inwardStore.js";
 import { updateStockAndHistory } from "../../stores/itemsStore.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete } from "../../stores/pendingStore.js";
-import { createPO as poCreate, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete } from "../../stores/posStore.js";
-import { createVendor, updateVendor, archiveVendor, restoreVendor } from "../../stores/vendorsStore.js";
+import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete } from "../../stores/posStore.js";
 
-export function createPurchaseHandlers(shell) {
-  const { currentUser, flashStockError, followUps, items, logAudit, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos, setVendorList, vendorList } = shell;
+export function createOrderPipelineHandlers(shell) {
+  const { currentUser, flashStockError, followUps, items, logAudit, notSaved, saveFailed, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;
 
   // ── PO handlers ──
-  const handleCreatePO = (data) => {
+  // dev-audit #4 — awaited: a PO number taken by another buyer at the same
+  // moment (23505) is retried with the next number, up to PO_CREATE_RETRIES
+  // times; any other failure, or running out of retries, shows the red
+  // "Not saved" toast. The PO stays on screen either way — never dropped silently.
+  const PO_CREATE_RETRIES = 3;
+  const handleCreatePO = async (data) => {
     const maxNum = pos.reduce((mx, p) => {
       const n = parseInt(p.id.replace("PO-", ""), 10);
       return isNaN(n) ? mx : Math.max(mx, n);
@@ -32,8 +36,24 @@ export function createPurchaseHandlers(shell) {
       ],
     };
     setPos((prev) => [newPO, ...prev]);
-    if (isSupabaseEnabled()) poCreate(newPO).then((r) => { if (!r.success) console.warn("[App] PO create Supabase failed:", r.error); });
-    logAudit({ type: "po_created", module: "Purchase", action: `PO Created: ${newId}`, ref: newId, vendor: data.vendor, amount: data.amount || 0, details: { items: count, status: "pending" } });
+    let po = newPO;
+    if (isSupabaseEnabled()) {
+      for (let attempt = 0; ; attempt++) {
+        const r = await poCreate(po);
+        if (r.success) break;
+        if (!isUniqueViolation(r) || attempt >= PO_CREATE_RETRIES) {
+          notSaved(`PO create (${po.id})`, attempt > 0 ? `${r.error || "unknown error"} — after ${attempt} retr${attempt === 1 ? "y" : "ies"} with a new number` : r.error);
+          return { success: false, error: r.error, id: po.id };
+        }
+        const nextId = `PO-${maxNum + 2 + attempt}`;
+        const fromId = po.id;
+        console.info("[App] PO number taken — retrying", { fromId, nextId });
+        po = { ...po, id: nextId };
+        setPos((prev) => prev.map((p) => (p.id === fromId ? { ...p, id: nextId } : p)));
+      }
+    }
+    logAudit({ type: "po_created", module: "Purchase", action: `PO Created: ${po.id}`, ref: po.id, vendor: data.vendor, amount: data.amount || 0, details: { items: count, status: "pending" } });
+    return { success: true, id: po.id };
   };
 
   const handleUpdatePO = (id, updates) => {
@@ -51,7 +71,7 @@ export function createPurchaseHandlers(shell) {
       supabaseUpdates.activityLog = newLog;
       return { ...p, ...updates, activityLog: newLog };
     }));
-    if (isSupabaseEnabled()) poUpdate(id, supabaseUpdates).then((r) => { if (!r.success) console.warn("[App] PO update Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poUpdate(id, supabaseUpdates).then((r) => { if (!r.success) notSaved("PO update", r.error); });
     if (updates.status === "approved" && po?.status !== "approved")
       logAudit({ type: "po_approved", module: "Purchase", action: `PO Approved: ${id}`, ref: id, vendor: po?.vendor, amount: po?.amount || 0 });
     else if (updates.status === "rejected" && po?.status !== "rejected")
@@ -119,7 +139,7 @@ export function createPurchaseHandlers(shell) {
     // Update inventory: net of received qty minus auto-fulfilled pending qty
     setItems((prev) => {
       const next = { ...prev };
-      po.lineItems.forEach((li) => {
+      (po.lineItems || []).forEach((li) => {
         if (!next[li.category]) return;
         const deduct = lineDeductions[li.code]?.deduct || 0;
         next[li.category] = next[li.category].map((item) => {
@@ -148,7 +168,7 @@ export function createPurchaseHandlers(shell) {
       })).then((results) => {
         const failed = results.filter((r) => !r.success);
         if (failed.length) {
-          console.warn("[App] handleReceivePO: some Supabase updates failed", failed);
+          saveFailed("PO receive stock", failed);
           flashStockError(`PO ${id}: ${failed.length} line item(s) failed — ${failed[0]?.error || "movement rejected"}`);
           reconcileItems();
         }
@@ -185,9 +205,9 @@ export function createPurchaseHandlers(shell) {
           const rem = p.pendingQty - can;
           if (rem > 0) {
             pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can })
-              .then((r) => { if (!r.success) console.warn("[App] handleReceivePO: pending update Supabase failed", r.error); });
+              .then((r) => { if (!r.success) notSaved("PO receive: pending update", r.error); });
           } else {
-            pendingDelete(p.id).then((r) => { if (!r.success) console.warn("[App] handleReceivePO: pending delete Supabase failed", r.error); });
+            pendingDelete(p.id).then((r) => { if (!r.success) notSaved("PO receive: pending delete", r.error); });
           }
         });
       }
@@ -218,9 +238,9 @@ export function createPurchaseHandlers(shell) {
 
     const newLog = [...(po.activityLog || []), { action: "Received", date: dateStr, note: "Stock updated automatically" }];
     setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received", receivedDate: dateStr, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(id, { status: "received", receivedDate: dateStr, activityLog: newLog }).then((r) => { if (!r.success) console.warn("[App] PO receive Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poUpdate(id, { status: "received", receivedDate: dateStr, activityLog: newLog }).then((r) => { if (!r.success) notSaved("PO receive", r.error); });
     setFollowUps((prev) => prev.filter((f) => f.poId !== id));
-    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) console.warn("[App] FollowUp delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) notSaved("FollowUp delete", r.error); });
     logAudit({ type: "po_received", module: "Purchase", action: `PO Received: ${id}`, ref: id, vendor: po.vendor, amount: po.amount || 0, details: { items: (po.lineItems || []).length } });
     const inwardEntries = (po.lineItems || []).map((li, i) => ({
       id:     Date.now() + i,
@@ -234,7 +254,7 @@ export function createPurchaseHandlers(shell) {
       fromPO: id,
     }));
     setInwardLog((prev) => [...inwardEntries, ...prev]);
-    if (isSupabaseEnabled()) bulkCreateInward(inwardEntries).then((r) => { if (!r.success) console.warn("[App] Inward bulk Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) bulkCreateInward(inwardEntries).then((r) => { if (!r.success) notSaved("Inward bulk", r.error); });
   };
 
   const handleDeletePO = (id) => {
@@ -242,11 +262,11 @@ export function createPurchaseHandlers(shell) {
     const isSuperAdmin = currentUser?.role === "super_admin";
     const wasReceived  = po?.status === "received";
     setPos((prev) => prev.filter((p) => p.id !== id));
-    if (isSupabaseEnabled()) poDelete(id).then((r) => { if (!r.success) console.warn("[App] PO delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poDelete(id).then((r) => { if (!r.success) notSaved("PO delete", r.error); });
     // Its follow-ups go too (same as Receive): left behind they kept showing
     // on Order Pipeline and in notifications for a PO that no longer exists.
     setFollowUps((prev) => prev.filter((f) => f.poId !== id));
-    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) console.warn("[App] FollowUp delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r.success) notSaved("FollowUp delete", r.error); });
     logAudit({
       type: wasReceived ? "po_deleted_received" : "po_deleted",
       module: "Purchase",
@@ -294,7 +314,7 @@ export function createPurchaseHandlers(shell) {
       )).then((results) => {
         const failed = results.filter((r) => !r.success);
         if (failed.length) {
-          console.warn("[App] handleReverseReceive: some Supabase updates failed", failed);
+          saveFailed("PO reverse stock", failed);
           flashStockError(`Reverse ${id}: ${failed.length} line item(s) failed — ${failed[0]?.error || "movement rejected"}`);
           reconcileItems();
         }
@@ -305,11 +325,11 @@ export function createPurchaseHandlers(shell) {
     const revertStatus = po.orderedDate ? "ordered" : "pending";
     const newLog = [...(po.activityLog || []), { action: "Receive Reversed", date: dateStr, note: reason || "Reversed by Super Admin" }];
     setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: revertStatus, receivedDate: null, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(id, { status: revertStatus, receivedDate: null, activityLog: newLog }).then((r) => { if (!r.success) console.warn("[App] PO reverse Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poUpdate(id, { status: revertStatus, receivedDate: null, activityLog: newLog }).then((r) => { if (!r.success) notSaved("PO reverse", r.error); });
 
     // Remove inward entries linked to this PO
     setInwardLog((prev) => prev.filter((e) => e.fromPO !== id));
-    if (isSupabaseEnabled()) deleteInwardByPO(id).then((r) => { if (!r.success) console.warn("[App] Inward delete Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) deleteInwardByPO(id).then((r) => { if (!r.success) notSaved("Inward delete", r.error); });
 
     logAudit({
       type: "po_receive_reversed", module: "Purchase",
@@ -330,7 +350,7 @@ export function createPurchaseHandlers(shell) {
     const nextDate = new Date(); nextDate.setDate(nextDate.getDate() + 1);
     const newLog   = [...(po.activityLog || []), { action: "Order Placed", date: dateStr, note: `ETA: ${etaStr}` }];
     setPos((prev) => prev.map((p) => p.id !== poId ? p : { ...p, status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(poId, { status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }).then((r) => { if (!r.success) console.warn("[App] PO confirm Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) poUpdate(poId, { status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }).then((r) => { if (!r.success) notSaved("PO confirm", r.error); });
     logAudit({ type: "po_ordered", module: "Purchase", action: `Order Placed: ${poId}`, ref: poId, vendor: po.vendor, amount: po.amount || 0, details: { eta: etaStr } });
     const newFU = {
       id: Date.now(),
@@ -344,7 +364,7 @@ export function createPurchaseHandlers(shell) {
       frequency:     1,
     };
     setFollowUps((prev) => [...prev, newFU]);
-    if (isSupabaseEnabled()) followupCreate(newFU).then((r) => { if (!r.success) console.warn("[App] FollowUp create Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) followupCreate(newFU).then((r) => { if (!r.success) notSaved("FollowUp create", r.error); });
   };
 
   const handleFollowUpDone = (id, freq, nextDateStr) => {
@@ -367,135 +387,8 @@ export function createPurchaseHandlers(shell) {
     setFollowUps((prev) => prev.map((f) =>
       f.id !== id ? f : { ...f, lastFollowUp: dateStr, nextFollowUp: nextDateStr, frequency: freq }
     ));
-    if (isSupabaseEnabled()) followupUpdate(id, { lastFollowUp: dateStr, nextFollowUp: nextDateStr, frequency: freq }).then((r) => { if (!r.success) console.warn("[App] FollowUp update Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) followupUpdate(id, { lastFollowUp: dateStr, nextFollowUp: nextDateStr, frequency: freq }).then((r) => { if (!r.success) notSaved("FollowUp update", r.error); });
   };
 
-  // ── Vendor handlers ── (routed through vendorsStore: Supabase when enabled, localStorage otherwise)
-  const handleAddVendor = async (v) => {
-    const res = await createVendor(v);
-    if (!res.success) { console.warn("[App] handleAddVendor failed:", res.error); return; }
-    setVendorList((prev) => [...prev, res.vendor]);
-    logAudit({ type: "vendor_add", module: "Vendor", action: `Vendor Added: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
-  };
-
-  const handleEditVendor = async (upd) => {
-    const res = await updateVendor(upd);
-    if (!res.success) { console.warn("[App] handleEditVendor failed:", res.error); return; }
-    setVendorList((prev) => prev.map((v) => v.id === res.vendor.id ? res.vendor : v));
-    logAudit({ type: "vendor_edit", module: "Vendor", action: `Vendor Updated: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
-  };
-
-  // Phase 4: vendor delete = hard delete when unused, archive when referenced.
-  // Owner rule (2026-11-05): a vendor is never deleted — it is always
-  // ARCHIVED (hidden from lists and selectors, kept for PO / item history)
-  // and comes back from Vendors → Archived (N).
-  const handleDeleteVendor = async (id) => {
-    const v = vendorList.find((x) => x.id === id);
-    if (!v) return { success: false, error: "vendor not found" };
-    const hasPOs           = pos.some((p) => p.vendor === v.name);
-    const hasLinkedItems   = Object.values(items).some((arr) => (arr || []).some((it) =>
-      (it.vendorLinks || []).some((l) => l.vendorId === v.id) || it.vendor === v.name
-    ));
-    const res = await archiveVendor(v);
-    if (!res.success) { console.warn("[App] handleDeleteVendor archive failed:", res.error); return { success: false, error: res.error }; }
-    setVendorList((prev) => prev.map((x) => x.id === id ? (res.vendor || { ...v, archived: true }) : x));
-    logAudit({
-      type: "vendor_archived", module: "Vendor",
-      action: `Vendor Archived: ${v.name}${hasPOs || hasLinkedItems ? ` (referenced by ${hasPOs ? "POs" : ""}${hasPOs && hasLinkedItems ? " + " : ""}${hasLinkedItems ? "items" : ""})` : ""}`,
-      ref: v.name, vendor: v.name,
-    });
-    return { success: true, mode: "archived" };
-  };
-
-  const handleRestoreVendor = async (v) => {
-    if (!v) return { success: false, error: "vendor not found" };
-    const res = await restoreVendor(v);
-    if (!res.success) { console.warn("[App] handleRestoreVendor failed:", res.error); return { success: false, error: res.error }; }
-    setVendorList((prev) => prev.map((x) => x.id === v.id ? (res.vendor || { ...v, archived: false }) : x));
-    logAudit({ type: "vendor_restored", module: "Vendor", action: `Vendor Restored: ${v.name}`, ref: v.name, vendor: v.name });
-    return { success: true };
-  };
-
-  // Per-row vendor import. Replaces the previous all-or-nothing bulk insert so a single
-  // failing row no longer kills the whole batch. Rows tagged _status:"update" merge
-  // missing fields into the existing vendor (operator requirement #5); rows tagged
-  // _status:"ready" become new vendors. Returns { imported, updated, failed, failures }
-  // so the toast can show "Imported X · Updated Y · Failed Z".
-  const handleBulkAddVendors = async (importRows) => {
-    let imported = 0, updated = 0, failed = 0;
-    const failures = [];
-    if (!Array.isArray(importRows) || importRows.length === 0) {
-      return { imported, updated, failed, failures };
-    }
-    const buildNewVendor = (r) => ({
-      id:            r._localId || `V${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`,
-      name:          r.name,
-      contactPerson: r.contactPerson || "",
-      phone:         r.phone         || "",
-      email:         r.email         || "",
-      gst:           r.gst           || "",
-      address:       r.address       || "",
-      location:      r.location      || "",
-      category:      r.category      || "",
-      paymentTerms:  r.paymentTerms  || "30 days",
-      status:        "active",
-      priority:      "Approved",
-      leadDays:      0,
-      performance:   0,
-      notes:         "",
-      rating:        4.0,
-      years:         1,
-      annualValue:   "₹0",
-      poCount:       0,
-    });
-    for (const row of importRows) {
-      try {
-        if (row._status === "update" && row._existingId) {
-          // Merge "missing fields only" — never overwrite a field that already has data.
-          const existing = vendorList.find((v) => v.id === row._existingId);
-          if (!existing) { failed++; failures.push({ name: row.name, error: "existing vendor not found" }); continue; }
-          const fillIfBlank = (key) => existing[key] && String(existing[key]).trim() ? existing[key] : (row[key] || existing[key] || "");
-          const merged = {
-            ...existing,
-            contactPerson: fillIfBlank("contactPerson"),
-            phone:         fillIfBlank("phone"),
-            email:         fillIfBlank("email"),
-            gst:           fillIfBlank("gst"),
-            address:       fillIfBlank("address"),
-            location:      fillIfBlank("location"),
-            category:      fillIfBlank("category"),
-            paymentTerms:  fillIfBlank("paymentTerms"),
-          };
-          // Skip the network call if nothing actually changed
-          const dirty = ["contactPerson","phone","email","gst","address","location","category","paymentTerms"]
-            .some((k) => (existing[k] || "") !== (merged[k] || ""));
-          if (!dirty) { continue; }
-          const ures = await updateVendor(merged);
-          if (ures?.success) {
-            updated++;
-            setVendorList((prev) => prev.map((v) => v.id === merged.id ? (ures.vendor || merged) : v));
-            logAudit({ type: "vendor_edit", module: "Vendor", action: `Vendor Updated via Import: ${merged.name}`, ref: merged.name, vendor: merged.name });
-          } else {
-            failed++; failures.push({ name: row.name, error: ures?.error || "update failed" });
-          }
-        } else {
-          const newVendor = buildNewVendor(row);
-          const cres = await createVendor(newVendor);
-          if (cres?.success) {
-            imported++;
-            setVendorList((prev) => [...prev, cres.vendor || newVendor]);
-            logAudit({ type: "vendor_add", module: "Vendor", action: `Vendor Imported: ${newVendor.name}`, ref: newVendor.name, vendor: newVendor.name });
-          } else {
-            failed++; failures.push({ name: row.name, error: cres?.error || "create failed" });
-          }
-        }
-      } catch (e) {
-        failed++; failures.push({ name: row?.name, error: e?.message || String(e) });
-      }
-    }
-    if (failures.length) console.warn("[App] handleBulkAddVendors — per-row failures:", failures);
-    return { imported, updated, failed, failures };
-  };
-
-  return { handleCreatePO, handleUpdatePO, handleReceivePO, handleDeletePO, handleReverseReceive, handleConfirmOrder, handleFollowUpDone, handleAddVendor, handleEditVendor, handleDeleteVendor, handleRestoreVendor, handleBulkAddVendors };
+  return { handleCreatePO, handleUpdatePO, handleReceivePO, handleDeletePO, handleReverseReceive, handleConfirmOrder, handleFollowUpDone };
 }

@@ -19,6 +19,9 @@ Stock movements: Outward (manual issue and BOM issue to a rack or straight to pr
 `index.js` is the public surface — the app shell and other modules import only from it:
 `OutwardPage`
 
+`outward.css` holds the Outward-only styles (the touch-screen size of the BOM card ⋮ button, `.bom-kebab`), moved from
+`src/index.css` (modules/outward-css) and imported by `OutwardPage.jsx`.
+
 ## How it plugs into the app
 The screens here are presentational: state and every write (handler) still live in the app shell
 `src/app/App.jsx` and come in as props. Handlers wired into this module's components:

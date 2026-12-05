@@ -1,4 +1,4 @@
-// src/modules/purchase/OrderPipelinePage.jsx — moved verbatim from the former single-file src/App.jsx
+// src/modules/order-pipeline/OrderPipelinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect } from "react";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
@@ -253,7 +253,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
         </div>
       )}
 
-      <Topbar title="Order Pipeline" subtitle={`${lowStock.length} low stock · ${approvalPOs.length} pending approval · ${makeOrderPOs.length} ready to order · ${enrichedFU.length} follow-ups · ${receivedPOs.length} received`}>
+      <Topbar title="Order Pipeline" subtitle="From low stock to received, one board">
         {/* View-mode toggle — Pipeline (cards) vs Search (table). Card view stays
             the default; Search is the new ERP table that scales to 100k+ POs. */}
         <div className="flex gap-0.5 bg-slate-50 rounded-lg p-0.5 border border-slate-200">

@@ -94,7 +94,7 @@ test("missing-function detection", () => {
   assert.ok(!ms.isMissingFunctionError(null));
 });
 
-test("App wiring: hold, stage, start, materials, transfer, accept use the append path; pull-back keeps its path", () => {
+test("App wiring: hold, stage, start, materials, transfer, accept use the append path; pull-back too (dev-audit #13)", () => {
   const app = appSource();
   const between = (a, b) => { const i = app.indexOf(a); const j = app.indexOf(b, i + 1); assert.ok(i > 0 && j > i, a); return app.slice(i, j); };
   const hold = between("const handleSetMachineHold = async", "const handleDeleteMachine = async");
@@ -109,7 +109,14 @@ test("App wiring: hold, stage, start, materials, transfer, accept use the append
   assert.match(between("const notifyMachineComplete = ", "// ── Phase A"), /machineAppendHistory\(m\.id/);
   assert.match(app, /machineAppendHistory\(machineId, \{ entries: \[sentEntry\]/);
   assert.match(app, /machineAppendHistory\(handover\.machineId, \{\s*entries: \[historyEntry\]/);
-  assert.match(app, /machineUpdate\(machine\.id, \{ pendingHandoverId: null, history: \[\.\.\.\(machine\.history \|\| \[\]\), \{ stage: machine\.stage, date: dateStr, note \}\] \}\)/, "pull-back / sender-undo unchanged");
+  // dev-audit #13 — pull-back / sender-undo now use the same append + compare-and-set path.
+  const pull = between("const handlePullBackHandover = async", "const handleSetMachineHold = async");
+  assert.ok(!/machineUpdate\(/.test(pull), "pull-back no longer sends the whole history");
+  assert.match(pull, /await machineAppendHistory\(machine\.id, \{\s*entries: \[entry\],/);
+  assert.match(pull, /expectedStage: machine\.stage,/);
+  assert.match(pull, /updates: \{ pendingHandoverId: null \}/);
+  assert.match(pull, /r\.stale \? STALE_MACHINE_MSG/);
+  assert.match(pull, /rtMach\(\);/);
 });
 
 test("migration 063 is additive and locked down", () => {

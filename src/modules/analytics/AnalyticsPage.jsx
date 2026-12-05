@@ -34,6 +34,16 @@ function ChartEmptyNote({ width, height }) {
     </g>
   );
 }
+// Inventory turnover has no data source yet: it never plots sample figures.
+function TurnoverEmptyNote({ width, height }) {
+  const cx = (width || 0) / 2, cy = (height || 0) / 2;
+  return (
+    <g data-chart-empty="turnover">
+      <text x={cx} y={cy - 4} textAnchor="middle" style={{ fill: "var(--text-strong)", fontSize: 12.5, fontWeight: 600 }}>Not enough data yet</text>
+      <text x={cx} y={cy + 16} textAnchor="middle" style={{ fill: "var(--text-muted)", fontSize: 12 }}>Turnover shows once stock movement is tracked over time</text>
+    </g>
+  );
+}
 
 // ─── ANALYTICS PAGE ───────────────────────────────────────────────────────────
 
@@ -141,7 +151,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
             <SectionHeader><LeadIcon e="📈" />Inventory Turnover Rate</SectionHeader>
             <ChartSlot height={220} drawIn="analytics">{({ ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Customized }) => (
             <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={pos.length === 0 ? [] : turnoverData}>
+              <AreaChart data={[]}>
                 <defs>
                   <linearGradient id="tGrad" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.2} />
@@ -150,10 +160,10 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.08)" />
                 <XAxis dataKey="month" tick={{ fill: "#475569", fontSize: 11 }} />
-                <YAxis hide={pos.length === 0} tick={{ fill: "#475569", fontSize: 11 }} domain={[3.5, 7]} />
+                <YAxis hide tick={{ fill: "#475569", fontSize: 11 }} domain={[3.5, 7]} />
                 <Tooltip content={<CustomTooltip />} />
                 <Area isAnimationActive={false} type="monotone" dataKey="rate" name="Turnover" stroke="#a78bfa" fill="url(#tGrad)" strokeWidth={2} dot={{ fill: "#a78bfa", r: 4 }} />
-                {pos.length === 0 && <Customized component={ChartEmptyNote} />}
+                <Customized component={TurnoverEmptyNote} />
               </AreaChart>
             </ResponsiveContainer>
             )}</ChartSlot>

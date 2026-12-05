@@ -12,12 +12,12 @@ import { updateMachineBomKey } from "../../stores/machinesStore.js";
 import { createTemplate, updateTemplate } from "../../stores/checklistsStore.js";
 
 export function createBomHandlers(shell) {
-  const { bomDefs, call, logAudit, machineLog, setBomDefs, setChecklistTemplates, setMachineLog, setOutwardLog, setPendingLog } = shell;
+  const { bomDefs, call, logAudit, machineLog, notSaved, saveFailed, setBomDefs, setChecklistTemplates, setMachineLog, setOutwardLog, setPendingLog } = shell;
   const handleRemoveRackMachine = (...args) => call("inventory.removeRackMachine", ...args);
 
   const handleUpdateBOM  = (key, newBom) => {
     setBomDefs((prev) => ({ ...prev, [key]: newBom }));
-    if (isSupabaseEnabled()) bomUpdate(key, newBom).then((r) => { if (!r.success) console.warn("[App] BOM update Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) bomUpdate(key, newBom).then((r) => { if (!r.success) notSaved("BOM update", r.error); });
     logAudit({ type: "bom_updated", module: "BOM", action: `BOM Updated: ${key}`, ref: key, details: { items: (newBom.items || []).length } });
   };
 
@@ -47,7 +47,7 @@ export function createBomHandlers(shell) {
       photoUrl: typeof def.photoUrl === "string" && def.photoUrl ? def.photoUrl : null,
     };
     setBomDefs((prev) => ({ ...prev, [k]: newBom }));
-    if (isSupabaseEnabled()) bomCreate(k, newBom).then((r) => { if (!r.success) console.warn("[App] BOM create Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) bomCreate(k, newBom).then((r) => { if (!r.success) notSaved("BOM create", r.error); });
     logAudit({
       type: "bom_created", module: "BOM",
       action: `BOM Created: ${k} — ${newBom.label}`,
@@ -77,7 +77,7 @@ export function createBomHandlers(shell) {
       photoUrl: src.photoUrl || null,
     };
     setBomDefs((prev) => ({ ...prev, [newKey]: newBom }));
-    if (isSupabaseEnabled()) bomCreate(newKey, newBom).then((r) => { if (!r.success) console.warn("[App] BOM duplicate Supabase failed:", r.error); });
+    if (isSupabaseEnabled()) bomCreate(newKey, newBom).then((r) => { if (!r.success) notSaved("BOM duplicate", r.error); });
     logAudit({
       type: "bom_duplicated", module: "BOM",
       action: `BOM Duplicated: ${srcKey} → ${newKey}`,
@@ -130,7 +130,7 @@ export function createBomHandlers(shell) {
       try {
         const res = await handleRemoveRackMachine(m.id);
         if (res?.success) restored += (res.restored || 0);
-        else console.warn("[App] handleDeleteBOM: rack remove failed for machine", m.id, res?.error);
+        else notSaved(`BOM archive: rack machine ${m.serialNo || m.id} not removed`, res?.error);
       } catch (e) {
         console.error("[App] handleDeleteBOM: rack remove threw for machine", m.id, e);
       }
@@ -144,7 +144,7 @@ export function createBomHandlers(shell) {
     setBomDefs((prev) => (prev[key] ? { ...prev, [key]: archiveBomDef(prev[key], at) } : prev));
     const r = await bomDelete(key);   // bomsStore.deleteBOM archives (retired_at)
     if (!r.success) {
-      console.warn("[App] handleDeleteBOM: archive failed", r.error);
+      saveFailed("BOM archive", r.error);
       // Roll back local state so the operator can retry without ghost
       setBomDefs((prev) => ({ ...prev, [key]: oldDef }));
       return { success: false, error: r.error };
@@ -164,7 +164,7 @@ export function createBomHandlers(shell) {
     setBomDefs((prev) => (prev[key] ? { ...prev, [key]: restoreBomDef(prev[key]) } : prev));
     const r = await bomRestore(key);
     if (!r.success) {
-      console.warn("[App] handleRestoreBOM: restore failed", r.error);
+      saveFailed("BOM restore", r.error);
       setBomDefs((prev) => ({ ...prev, [key]: def }));
       return { success: false, error: r.error };
     }
@@ -192,17 +192,17 @@ export function createBomHandlers(shell) {
       return next;
     });
     if (isSupabaseEnabled()) {
-      if (keyChanged) bomRename(oldKey, nk, nl).then((r) => { if (!r.success) console.warn("[App] BOM rename Supabase failed:", r.error); });
-      else bomUpdate(oldKey, { ...old, label: nl }).then((r) => { if (!r.success) console.warn("[App] BOM label update Supabase failed:", r.error); });
+      if (keyChanged) bomRename(oldKey, nk, nl).then((r) => { if (!r.success) notSaved("BOM rename", r.error); });
+      else bomUpdate(oldKey, { ...old, label: nl }).then((r) => { if (!r.success) notSaved("BOM label update", r.error); });
     }
     if (keyChanged || labelChanged) {
       setMachineLog((prev) => prev.map((m) => m.bomKey !== oldKey ? m : { ...m, bomKey: nk, bomLabel: nl }));
       setOutwardLog((prev) => prev.map((e) => e.ref !== oldKey ? e : { ...e, ref: nk, label: nl }));
       setPendingLog((prev) => prev.map((p) => p.bomKey !== oldKey ? p : { ...p, bomKey: nk, bomLabel: nl }));
       if (isSupabaseEnabled()) {
-        updateMachineBomKey(oldKey, nk, nl).then((r) => { if (!r.success) console.warn("[App] BOM rename: machine cascade failed", r.error); });
-        updateOutwardRef(oldKey, nk, nl).then((r) => { if (!r.success) console.warn("[App] BOM rename: outward cascade failed", r.error); });
-        updatePendingBomKey(oldKey, nk, nl).then((r) => { if (!r.success) console.warn("[App] BOM rename: pending cascade failed", r.error); });
+        updateMachineBomKey(oldKey, nk, nl).then((r) => { if (!r.success) notSaved("BOM rename: machine cascade", r.error); });
+        updateOutwardRef(oldKey, nk, nl).then((r) => { if (!r.success) notSaved("BOM rename: outward cascade", r.error); });
+        updatePendingBomKey(oldKey, nk, nl).then((r) => { if (!r.success) notSaved("BOM rename: pending cascade", r.error); });
       }
     }
     logAudit({

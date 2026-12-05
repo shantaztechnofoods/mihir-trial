@@ -10,6 +10,7 @@ import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { rptCompany } from "./reportFormat.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { matchDateRange } from "./historyDate.js";
 import "./history.css";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
@@ -193,17 +194,6 @@ export function parseHRDate(str) {
   return isNaN(d) ? null : d;
 }
 
-export function inDateRange(dateStr, from, to) {
-  if (!from && !to) return true;
-  const d = parseHRDate(dateStr);
-  if (!d) return true;
-  const [y,mo,da] = dateStr.split("T")[0] ? dateStr.split("T")[0].split("-") : [null,null,null];
-  const iso = d.toISOString().slice(0,10);
-  if (from && iso < from) return false;
-  if (to   && iso > to)   return false;
-  return true;
-}
-
 export function fmtTs(iso) {
   if (!iso) return "—";
   const d = new Date(iso);
@@ -229,18 +219,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
 
   const resetFilters = useCallback(() => { setSearch(""); setDateFrom(""); setDateTo(""); setVendorFilter(""); setItemFilter(""); setMachineFilter(""); setSerialFilter(""); }, []);
 
-  const matchDate = (dateStr) => {
-    if (!dateFrom && !dateTo) return true;
-    if (!dateStr) return false;
-    // dateStr is like "5 May 2025" (en-IN locale) or ISO
-    // Try to parse it
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return false;
-    const iso = d.toISOString().slice(0, 10);
-    if (dateFrom && iso < dateFrom) return false;
-    if (dateTo   && iso > dateTo)   return false;
-    return true;
-  };
+  // Local (IST) calendar day, not UTC — see historyDate.js (audit #3).
+  const matchDate = (dateStr) => matchDateRange(dateStr, dateFrom, dateTo);
 
   // ── ACTIVITY LOG ──
   const activityRows = auditLog.filter((a) => {
