@@ -129,7 +129,10 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 **Purpose:** receive goods into the store by hand (goods receipt), outside a PO.
 
-* Entry form: item, quantity, vendor, notes / invoice number (`InwardPage`, `InwardPage.jsx:101`, `handleSubmit` `:47`), Clear `:217`.
+* Entry form: item, quantity, vendor, notes / invoice number (`InwardPage`, `InwardPage.jsx:101`, `handleSubmit` `:49`), Clear `:229`.
+* **Remembers the vendor** (2026-12-05): after a save only item, qty and notes clear; the vendor stays for the next line until changed
+  (Clear still clears all). Choosing an item while the vendor is empty pre-fills its preferred vendor (`utils/preferredVendor.js`:
+  `vendorLinks` Preferred → `vendorId` → `item.vendor`). Test `tests/rememberLastChoice.test.mjs`.
 * Inward log list `:229` and **Export Log** `:90`.
 * Saves the stock (`handleUpdateStock`) and the log row (inline `onAddInward`, `app/App.jsx:1206`).
 * **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:12`: open shortfalls for that item are
@@ -154,7 +157,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   (with a reason) becomes a pending job of kind *owed* on the machine. The machine can move through departments but **cannot become Ready** until it is received.
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
 * **Pending Stock banner** linking to Pending Stock `:1037`.
-* **Manual Outward** `:1055` (`handleManualSubmit` `:197`): item, qty, department/machine, notes, Issue Stock `:1130`.
+* **Manual Outward** `:1055` (`handleManualSubmit` `:198`): item, qty, department/machine, notes, Issue Stock `:1130`.
+  The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
 * **Outward history** list `:1143`.
 * `handleRemoveRackMachine` `handlers.js:333`: Remove from rack returns that machine's issued materials to stock (only while still on the rack).
 * Permissions: `outward.bom`, `outward.manual`, `outward.editBOM`, `outward.delete`.
@@ -466,8 +470,8 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | path | what it does | who (default) | where |
 |---|---|---|---|
 | Quick **Add Stock / Remove Stock** | +/− any qty, logged as Restock / Usage | `inventory.adjust` (Admin, Store Manager) | `InventoryPage.jsx:386`, `ItemDetailModal.jsx:42` |
-| **Inward** (manual receipt) | + qty with vendor/invoice note | `inward.submit` | `InwardPage.jsx:47` |
-| **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:197` |
+| **Inward** (manual receipt) | + qty with vendor/invoice note | `inward.submit` | `InwardPage.jsx:49` |
+| **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:198` |
 | **Reverse Receive** of a PO | takes received stock back out, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:308` |
 | **Delete PO record** | removes a test/wrong PO and its inward rows | Super Admin only | `OrderPipelinePage.jsx:883`, `handlers.js:285` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |

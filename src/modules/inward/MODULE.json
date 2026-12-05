@@ -36,6 +36,9 @@
   "core": {
     "config": [
       "config/env.js"
+    ],
+    "utils": [
+      "utils/preferredVendor.js"
     ]
   },
   "npm": [

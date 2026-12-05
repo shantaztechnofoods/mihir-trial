@@ -214,7 +214,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       };
       onAddOutward(entry, []);
       showToast(`Issued: ${n} ${inv.unit} of ${inv.name}`, manualDept || "Manual");
-      setManualCode(""); setManualQty(""); setManualDept(""); setManualNotes("");
+      // 2026-12-05 — keep the department for the next issue (fewer repeated taps).
+      setManualCode(""); setManualQty(""); setManualNotes("");
     } finally {
       setManualBusy(false);
     }
