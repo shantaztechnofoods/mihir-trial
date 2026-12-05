@@ -49,6 +49,7 @@
       "utils/archive.js",
       "utils/failMessage.js",
       "utils/gst.js",
+      "utils/idleStock.js",
       "utils/parseDate.js",
       "utils/priceHistory.js",
       "utils/storage.js"
