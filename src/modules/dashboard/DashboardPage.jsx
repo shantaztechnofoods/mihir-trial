@@ -13,6 +13,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import Count from "../../shared/ui/Count.jsx";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { ProductionLinePanel } from "./ProductionLinePanel.jsx";
+import "./dashboard.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
 // Animate an integer from 0 → target with an ease-out curve. Non-numeric values
