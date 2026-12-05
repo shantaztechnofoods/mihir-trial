@@ -5,6 +5,7 @@ import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { roundQty } from "../../shared/format.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import "./pending-stock.css";
 
 // ─── PENDING PAGE ────────────────────────────────────────────────────────────
 
