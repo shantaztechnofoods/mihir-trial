@@ -415,7 +415,7 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, isNew, canAdjust
   );
 });
 
-export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, archivedItems = [], onRestoreItem = null }) {
+export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null }) {
   const [search,        setSearch]        = useState("");
   // Search input ref so we can auto-focus on page mount (Tally-style: land
   // the cursor in search so the operator types straight away). Same pattern
@@ -976,6 +976,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           onDelete={canDo("inventory","delete") ? () => handleDeleteRequest(selectedItem.category, selectedItem.item.code) : undefined}
           onUpdateStock={canDo("inventory","adjust") ? (delta) => handleUpdateStock(selectedItem.category, selectedItem.item.code, delta) : undefined}
           onEdit={canDo("inventory","edit") ? () => { setEditingItem(selectedItem); setSelectedItem(null); } : undefined}
+          onCorrectStock={onCorrectStock && canDo("inventory","adjust") ? onCorrectStock : undefined}
           vendorList={vendorList}
           outwardLog={outwardLog}
           bomDefs={bomDefs}
