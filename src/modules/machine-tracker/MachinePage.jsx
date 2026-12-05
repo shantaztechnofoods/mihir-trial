@@ -1561,7 +1561,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // drawn in slices (first 24 at once, more as the user scrolls; Print and
   // "Show all" draw every card). Search/filters/counts still use the full list.
   const tabList = staffMode ? [] : listForTab();
-  const cardRows = useProgressiveCount(tabList.length, `${mtTab}|${filter}|${searchText}`, { initial: 24, step: 48 });
+  // perf/mt-render-slim (2026-12-05): first slice 8 cards (+16 per step, next
+  // slice drawn 600 px before it scrolls in) — about two screens on a laptop.
+  // Opening the page rendered, laid out and painted 24 full cards (~2,000
+  // elements) in one commit; the cards below the fold now follow on scroll.
+  // Same cards, same order; Show all, Print and "jump to a machine" still draw
+  // every card (flushSync showAll, unchanged).
+  const cardRows = useProgressiveCount(tabList.length, `${mtTab}|${filter}|${searchText}`, { initial: 8, step: 16, margin: "600px 0px" });
   const idleReady = useIdleReady();
 
   return (
