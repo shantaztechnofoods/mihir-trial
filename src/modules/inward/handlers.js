@@ -7,7 +7,7 @@ import { roundQty } from "../../shared/format.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete } from "../../stores/pendingStore.js";
 
 export function createInwardHandlers(shell) {
-  const { handleUpdateStock, items, logAudit, notifyMachineComplete, pendingLog, setPendingLog } = shell;
+  const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, setPendingLog } = shell;
 
   const handleInwardComplete = async (code, category, inwardQty) => {
     // Auto-fulfill pending entries for this item with the newly received stock
@@ -54,9 +54,9 @@ export function createInwardHandlers(shell) {
               const rem = entry.pendingQty - canFulfill;
               if (rem > 0) {
                 pendingUpdate(entry.id, { pendingQty: rem, issueQty: (entry.issueQty || 0) + canFulfill })
-                  .then((r) => { if (!r.success) console.warn("[App] handleInwardComplete: pending update Supabase failed", r.error); });
+                  .then((r) => { if (!r.success) notSaved("Inward: pending update", r.error); });
               } else {
-                pendingDelete(entry.id).then((r) => { if (!r.success) console.warn("[App] handleInwardComplete: pending delete Supabase failed", r.error); });
+                pendingDelete(entry.id).then((r) => { if (!r.success) notSaved("Inward: pending delete", r.error); });
               }
             });
           }

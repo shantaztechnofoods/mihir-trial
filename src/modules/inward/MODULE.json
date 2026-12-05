@@ -11,7 +11,8 @@
   "dependsOn": {},
   "handlers": [
     "handleUpdateStock",
-    "logAudit"
+    "logAudit",
+    "notSaved"
   ],
   "ownHandlers": [
     "handleInwardComplete"
