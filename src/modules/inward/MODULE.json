@@ -18,6 +18,7 @@
     "handleInwardComplete"
   ],
   "stores": [
+    "stores/localDate.js",
     "stores/pendingStore.js"
   ],
   "shared": [

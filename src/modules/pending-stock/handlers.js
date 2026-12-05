@@ -17,7 +17,7 @@ export function createPendingStockHandlers(shell) {
     if (n === 0) return;
     if (!window.confirm(`Delete ALL ${n} pending stock line${n === 1 ? "" : "s"} for every machine?\n\nThis cannot be undone. The shortfalls will no longer be tracked.`)) return;
     setPendingLog([]);
-    if (isSupabaseEnabled()) clearAllPending().then((r) => { if (!r.success) notSaved("Pending clear", r.error); });
+    if (isSupabaseEnabled()) clearAllPending().then((r) => { if (!r?.success) notSaved("Pending clear", r?.error); }, (e) => notSaved("Pending clear", e));
     logAudit({ type: "pending_cleared", module: "Pending", action: `All pending stock cleared (${n} line${n === 1 ? "" : "s"})`, ref: "",
                details: { lines: pendingLog.map((p) => `${p.bomKey || ""}${p.serialNo ? ` [${p.serialNo}]` : ""} ${p.code}×${p.pendingQty}`) } });
   };
@@ -69,8 +69,8 @@ export function createPendingStockHandlers(shell) {
       const matchedRow = pendingLog.find(matched);
       if (matchedRow && matchedRow.id) {
         const rem = matchedRow.pendingQty - issuedQtyApplied;
-        if (rem > 0) pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: (matchedRow.issueQty || 0) + issuedQtyApplied }).then((r) => { if (!r.success) notSaved("Pending update", r.error); });
-        else pendingDelete(matchedRow.id).then((r) => { if (!r.success) notSaved("Pending delete", r.error); });
+        if (rem > 0) pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: (matchedRow.issueQty || 0) + issuedQtyApplied }).then((r) => { if (!r?.success) notSaved("Pending update", r?.error); }, (e) => notSaved("Pending update", e));
+        else pendingDelete(matchedRow.id).then((r) => { if (!r?.success) notSaved("Pending delete", r?.error); }, (e) => notSaved("Pending delete", e));
       }
     }
     notifyMachineComplete(entry.issueId, newLog);
@@ -129,8 +129,8 @@ export function createPendingStockHandlers(shell) {
         const can = canMap[p.code];
         const rem = p.pendingQty - can;
         if (p.id) {
-          if (rem > 0) pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can }).then((r) => { if (!r.success) notSaved("Pending group-update", r.error); });
-          else pendingDelete(p.id).then((r) => { if (!r.success) notSaved("Pending group-delete", r.error); });
+          if (rem > 0) pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can }).then((r) => { if (!r?.success) notSaved("Pending group-update", r?.error); }, (e) => notSaved("Pending group-update", e));
+          else pendingDelete(p.id).then((r) => { if (!r?.success) notSaved("Pending group-delete", r?.error); }, (e) => notSaved("Pending group-delete", e));
         }
       });
     }

@@ -12,6 +12,7 @@ import { Btn, SectionHeader, StatusBadge, statusConfig } from "../../shared/ui/p
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import "./inward.css";
+import { localIsoDate } from "../../stores/localDate.js";
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 
@@ -93,7 +94,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
           const XLSX = await loadXLSX();
           const ws = XLSX.utils.json_to_sheet(appInwardLog.map((e) => ({ Date: e.date, Code: e.code, Item: e.item, Qty: e.qty, Unit: e.unit, Vendor: e.vendor, Notes: e.notes, PO: e.fromPO || "" })));
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Inward");
-          XLSX.writeFile(wb, `inward-log-${new Date().toISOString().slice(0, 10)}.xlsx`);
+          XLSX.writeFile(wb, `inward-log-${localIsoDate()}.xlsx`);
         }}><LeadIcon e="⬇️" />Export Log</Btn>
       </Topbar>
 
