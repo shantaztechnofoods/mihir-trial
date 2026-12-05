@@ -48,8 +48,15 @@ if (args[0] === "--diff") {
   process.exit(bad ? 1 : 0);
 }
 
-const [BASE, OUT] = args;
-if (!BASE || !OUT) { console.error("usage: node scripts/style-snapshot.mjs <base-url> <out.json> | --diff a.json b.json"); process.exit(2); }
+// --page "<sidebar label>" picks the screen (default Item Master, which also records row hover,
+// add dialog and detail dialog; other pages record the page itself).
+const pi = args.indexOf("--page");
+const PAGE = pi >= 0 ? args[pi + 1] : "Item Master";
+// --expect "<css selector>": the moved rules' elements; each page state must contain at least one (coverage check).
+const ei = args.indexOf("--expect");
+const EXPECT = ei >= 0 ? args[ei + 1] : null;
+const [BASE, OUT] = args.filter((a, i) => !a.startsWith("--") && args[i - 1] !== "--page" && args[i - 1] !== "--expect");
+if (!BASE || !OUT) { console.error('usage: node scripts/style-snapshot.mjs <base-url> <out.json> [--page "Item Master"] | --diff a.json b.json'); process.exit(2); }
 
 const seed = () => {
   const pwd = (s) => btoa(unescape(encodeURIComponent(s)));
@@ -62,7 +69,8 @@ const seed = () => {
     Hardware: [it("GREASE", "Grease", "Kg", 0, 1, "critical")],
   }));
   for (const k of ["erp_pos", "erp_vendors", "erp_pending", "erp_followups", "erp_handovers", "erp_pending_handover_items", "erp_checklist_responses", "erp_dept_ratings", "erp_attachments", "erp_machines", "erp_inward", "erp_outward", "erp_audit"]) localStorage.setItem(k, "[]");
-  localStorage.setItem("erp_bomdefs", "{}");
+  // one BOM, so Outward shows a BOM card (its ⋮ actions button) — same seed on both sides of a diff
+  localStorage.setItem("erp_bomdefs", JSON.stringify({ "M-10": { label: "Kneading Machine 10kg", rackCapacity: 2, items: [{ code: "BOLT-M8", qty: 8 }] } }));
 };
 
 const capture = (p) => p.evaluate(() => {
@@ -107,13 +115,15 @@ try {
       await p.getByRole("button", { name: "Sign In" }).click();
       await p.locator("#login-username").waitFor({ state: "detached", timeout: 20000 });
       await settle(p);
-      // open Item Master: sidebar on desktop; on phone the "All pages" button opens the same sidebar (as tests/e2e/mobile-sweep.mjs)
+      // open the page: sidebar on desktop; on phone the "All pages" button opens the same sidebar (as tests/e2e/mobile-sweep.mjs)
       if (vp.name === "phone") { await p.locator('[aria-label="All pages"]').click(); await settle(p); }
-      await p.locator("aside button.sb-item").filter({ hasText: /^\s*Item Master/ }).first().click();
+      await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${PAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`) }).first().click();
       await p.locator(".wu-imrow, [data-item-row], table").first().waitFor({ timeout: 15000 }).catch(() => {});
       await settle(p);
       const k = `${theme}/${vp.name}`;
       store(`${k}/page`, await capture(p));
+      if (EXPECT) { const n = await p.locator(EXPECT).count(); (snap.expect ||= {})[`${k}/page`] = n; if (!n) { console.error(`${k}/page: no element matches ${EXPECT} — the snapshot would not cover the moved rules`); process.exitCode = 3; } }
+      if (PAGE !== "Item Master") { await ctx.close(); continue; }
       if (vp.name === "desktop") {
         const btn = p.locator(".wu-rowbtn").first();
         if (await btn.count()) { await btn.hover(); await settle(p); store(`${k}/row-hover`, await capture(p)); await p.mouse.move(1, 1); await settle(p); }
@@ -135,4 +145,4 @@ try {
   }
 } finally { await b.close(); }
 fs.writeFileSync(OUT, JSON.stringify(snap));
-console.log(`${OUT}: ${Object.keys(snap.states).length} states (${Object.keys(snap.states).join(", ")}), ${snap.table.length} distinct styles`);
+console.log(`${OUT} [${PAGE}]: ${Object.keys(snap.states).length} states (${Object.keys(snap.states).join(", ")}), ${snap.table.length} distinct styles${snap.expect ? `; ${EXPECT}: ${JSON.stringify(snap.expect)}` : ""}`);

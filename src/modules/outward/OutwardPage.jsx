@@ -13,6 +13,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
 import { archivedBomEntries } from "../../utils/archive.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
+import "./outward.css";
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
