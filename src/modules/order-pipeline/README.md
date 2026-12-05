@@ -61,8 +61,8 @@ Store functions called (by this module directly, or by the handlers above):
 - `src/stores/posStore.js` → `poUpdate`
 
 Database tables touched through those stores: `audit_log`, `follow_ups`, `inward_log`, `item_history`, `items`, `machine_log`, `pending_log`, `purchase_orders`, `users`
-Database functions (RPC): `machine_append_history`
-Migrations this module relies on (by file name in `supabase/migrations/`): `002_master`, `003_transactional`, `015_po_template_columns`, `018_po_gst_and_item_gst_rate`, `019_po_gst_type_check`
+Database functions (RPC): `machine_append_history`, `receive_po`, `next_po_number` (074)
+Migrations this module relies on (by file name in `supabase/migrations/`): `002_master`, `003_transactional`, `015_po_template_columns`, `018_po_gst_and_item_gst_rate`, `019_po_gst_type_check`, `074_dev_audit_safety`
 Edge Functions / serverless: 
 - `whatsapp-send` (optional: send a PO to the vendor on WhatsApp)
 

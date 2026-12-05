@@ -69,3 +69,18 @@ delete and Remove From Rack still work and leave a full row snapshot in audit_lo
 lets an active Super Admin / Admin write only `report.master` and `departmentHeads`; the settings
 table policies stay Super Admin only; Production, disabled Admin, anon and service role are refused;
 the rest of the row (secret keys, company name) is never touched. Against a 071 build the save checks FAIL (the bug).
+
+## 074 — dev-audit safety (stock permissions, receive once, PO numbers, audit author)
+
+`bash tests/db/build_local_db.sh 074` then
+`su postgres -c "psql -q -d erp_test -f tests/db/074_dev_audit_safety_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'`
+(65 checks): `record_stock_movement` refuses a movement type the caller has no permission for (department user
+`manual_adjustment` / `purchase_in` → 42501; Production BOM issue, Store Manager adjust, Inward, Super Admin
+correction, service role still work; `receive_pending_part` by a department receiver still inwards);
+`items` stock / status / trend only change through the engine; `receive_po` twice adds stock once
+("already received"); `next_po_number` continues after the highest PO-n and skips numbers an old tab used;
+`fulfil_pending_on_inward` is all-or-nothing; audit / item_history rows always carry the real caller;
+`stock_movements` has no direct writes; `v_dept_roster` (security_invoker) still lists colleagues for workers;
+the 16 rewritten policies give the same answers. The file re-runs the migration once (idempotency).
+`build_local_db.sh` now finds the migrations and `supabase_stubs.sql` relative to the repo (override with `MIG=`),
+and the stubs add the hosted `rls_auto_enable()` function that 073 refers to.
