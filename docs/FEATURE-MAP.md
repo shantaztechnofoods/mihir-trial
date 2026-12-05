@@ -117,7 +117,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:708`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
 * **Clear Demo Data** (Trial only, `inventory.delete`) `InventoryPage.jsx:726`: archives demo items and BOMs together.
-* `handleCreateItemRow` `handlers.js:14` (create), `handleInventoryCorrection` `handlers.js:259` (Super Admin correction, see §21; **defined but not wired to any button**).
+* `handleCreateItemRow` `handlers.js:14` (create), `handleInventoryCorrection` `handlers.js:259` (Super Admin correction, see §21; wired to the **Correct stock** button in the item detail, `ItemDetailModal.jsx:759` → `handleCorrect` `ItemDetailModal.jsx:58`).
 
 **Business rules:** status is computed from stock and minimum (`shared/format.js:21` `recomputeStatus`):
 stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical**; stock ≤ min → **warning ("Low")**; otherwise **safe**.
@@ -349,7 +349,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 
 * Cards: Total PO Spend, Avg PO Value, Inventory Value, Active SKUs (`AnalyticsPage`, `AnalyticsPage.jsx:127-130`) and recharts charts
   (only real data; "Inventory Turnover" is shown honestly).
-* Header buttons "All time", "Email Report", "Download PDF" `:120-122` have **no click action** (placeholders).
+* Header buttons "All time", "Email Report", "Download PDF" had no click action and are now **hidden** (`tests/deadButtons.test.mjs` keeps them out until a handler exists).
 
 ---
 
@@ -359,8 +359,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 
 * Chat (`AIPage`, `AIPage.jsx`) sends a snapshot of items/POs/vendors/BOMs/machines/pending + the question to the Edge Function
   `supabase/functions/ai-assistant` (Gemini). Opening message lists critical items, warning items and POs awaiting approval `:18-25`.
-* Quick prompts and side cards. Buttons "Reset", "Generate Report" `:101-102` and Quick Actions "Auto-create all POs", "WA alert to vendors",
-  "Email daily report", "Generate analytics PDF" `:198-201` have **no click action** (placeholders; nothing is created).
+* Quick prompts and side cards. Buttons "Reset", "Generate Report" `:101-102` and Quick Actions "WA alert to vendors",
+  "Email daily report", "Generate analytics PDF" `:198-201` have **no click action** (placeholders; nothing is created). "Auto-create all POs" is now hidden (no handler).
 
 ---
 
@@ -465,7 +465,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | **Delete PO record** | removes a test/wrong PO and its inward rows | Super Admin only | `OrderPipelinePage.jsx:883`, `handlers.js:285` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |
 | Abort machine create | if a BOM issue fails half way, nothing stays issued | automatic | `outward/handlers.js:303` |
-| `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:259` — **no button calls it today** |
+| `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:259` — called by **Correct stock** (`ItemDetailModal.jsx:759`, `handleCorrect` `:58`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1206`) |
 | Edit item | **cannot** change stock (metadata only) | — | `stores/itemsStore.js:341` |
 
 Database rules (migration 074): stock changes only through `record_stock_movement` (trigger `items_stock_guard`), and each movement type is
@@ -559,9 +559,9 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 81. Sentry error reporting.
 82. Clear Demo Data (Trial only).
 
-**Placeholders that look like features but do nothing yet:** AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
-"Generate analytics PDF", "Reset", "Generate Report"; Dashboard "WhatsApp Alert", "Send Report"; Analytics "Email Report", "Download PDF", "All time".
-There is **no automatic PO creation**, no physical stock-count screen, and `handleInventoryCorrection` / `handleOverrideRating` have no button.
+**Placeholders that look like features but do nothing yet** (AI "Auto-create all POs" and Analytics "All time" / "Email Report" / "Download PDF" are now hidden): "WA alert to vendors", "Email daily report",
+"Generate analytics PDF", "Reset", "Generate Report"; Dashboard "WhatsApp Alert", "Send Report".
+There is **no automatic PO creation**, no physical stock-count screen, and `handleOverrideRating` has no button (`handleInventoryCorrection` now has **Correct stock**, §21).
 
 ---
 
@@ -592,7 +592,7 @@ From the project docs `owner-profile.md` and `project-handler.md` (owner and han
 * One-tap machine history (the machine report covers it).
 * Factory TV mode.
 * Hindi/Devanagari text on ERP screens (English only).
-* Store keeper seeing Machine Tracker (note: the built-in default `Store Manager` role in `auth/authStore.js:41` still lists `machines`; the roles saved in the database decide).
+* Store keeper seeing Machine Tracker (the built-in default `Store Manager` role in `auth/authStore.js:41` no longer lists `machines`; roles already saved in the database still decide, so an admin unticks Machine Tracker there if a saved Store Manager role still has it).
 
 **Standing rules for ideas:** read this map and the code first; bring only ideas verified as missing; one idea at a time, short, wait for the answer.
 
@@ -686,6 +686,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleFulfillPending` | `src/modules/pending-stock/handlers.js:33` |
 | `handleImport` | `src/modules/item-master/ItemImportModal.jsx:68` |
 | `handleInventoryCorrection` | `src/modules/item-master/handlers.js:259` |
+| `handleCorrect` | `src/modules/item-master/ItemDetailModal.jsx:58` (Correct stock → `handleInventoryCorrection`) |
 | `handleInwardComplete` | `src/modules/inward/handlers.js:12` |
 | `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:196` |
 | `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:152` |
