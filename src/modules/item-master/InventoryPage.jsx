@@ -18,6 +18,8 @@ import { archiveConfirmTitle } from "../../utils/archive.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import EmptyArt from "../../shared/ui/EmptyArt.jsx";
 import "./item-master.css";
+import { PriceChangesSheet } from "./PriceChangesSheet.jsx";
+import { LineChart } from "lucide-react";
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -415,6 +417,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const [toast,         setToast]         = useState(null);
   const [lastAddedCode, setLastAddedCode] = useState(null);
   const [selectedItem,  setSelectedItem]  = useState(null);
+  const [showPriceChanges, setShowPriceChanges] = useState(false);
   const [editingItem,   setEditingItem]   = useState(null);
   const [quickAdjust,   setQuickAdjust]   = useState(null);
   const [deleteModal,   setDeleteModal]   = useState(null); // { item, category, blocks }
@@ -686,6 +689,10 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
     <div className="flex-1 overflow-y-auto" data-page="item-master">
 
       <Topbar title="Item Master" subtitle="Unified inventory across all categories">
+        {/* Price changes report (owner 2026-12-05) — purchase/admin roles only. Read-only. */}
+        {canDo("pipeline","approve") && (
+          <Btn variant="ghost" size="sm" onClick={() => setShowPriceChanges(true)}><LineChart size={14} aria-hidden style={{ marginRight: 4 }} />Price changes</Btn>
+        )}
         <Btn variant="ghost" size="sm" onClick={async () => {
           // Was a dead button. Exports what the table shows (filters + sort applied).
           if (!sorted.length) { alert("Nothing to export for current filters."); return; }
@@ -938,9 +945,19 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           onClose={() => setShowImport(false)}
         />
       )}
+      {showPriceChanges && canDo("pipeline","approve") && (
+        <PriceChangesSheet pos={pos} onClose={() => setShowPriceChanges(false)}
+          onOpenItem={(code) => {
+            for (const [category, arr] of Object.entries(items || {})) {
+              const it = (arr || []).find((x) => x.code === code);
+              if (it) { setShowPriceChanges(false); setSelectedItem({ item: { ...it }, category, focus: "price" }); return; }
+            }
+          }} />
+      )}
+
       {selectedItem && (
         <ItemDetailModal
-          item={selectedItem.item} category={selectedItem.category}
+          item={selectedItem.item} category={selectedItem.category} focusSection={selectedItem.focus}
           onClose={() => setSelectedItem(null)}
           onDelete={canDo("inventory","delete") ? () => handleDeleteRequest(selectedItem.category, selectedItem.item.code) : undefined}
           onUpdateStock={canDo("inventory","adjust") ? (delta) => handleUpdateStock(selectedItem.category, selectedItem.item.code, delta) : undefined}

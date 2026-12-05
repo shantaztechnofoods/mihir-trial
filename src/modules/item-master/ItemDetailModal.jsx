@@ -1,6 +1,8 @@
 // src/modules/inventory/ItemDetailModal.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
+import { PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
+import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { monthIndex } from "../../utils/parseDate.js";
 import { fmtDate, parseStoreQty } from "../../shared/format.js";
@@ -8,7 +10,7 @@ import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 
 // ─── ITEM DETAIL MODAL ───────────────────────────────────────────────────────
 
-export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateStock, onEdit, vendorList = [], outwardLog = [], bomDefs = {}, machineLog = [], inwardLog = [], pos = [] }) {
+export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateStock, onEdit, vendorList = [], outwardLog = [], bomDefs = {}, machineLog = [], inwardLog = [], pos = [], focusSection = null }) {
   useEffect(() => {
     const h = (e) => { if (e.key === "Escape") onClose(); };
     window.addEventListener("keydown", h);
@@ -20,6 +22,14 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
   const [mvDateFrom, setMvDateFrom] = useState("");
   const [mvDateTo,   setMvDateTo]   = useState("");
 
+  // Purchase price history — read-only, from the PO lines for this item code.
+  const priceHist = useMemo(() => buildPriceHistory(pos, item.code), [pos, item.code]);
+  // Opened from Item Master → Price changes: land on the Price history section.
+  useEffect(() => {
+    if (focusSection !== "price") return;
+    const t = setTimeout(() => document.querySelector("[data-price-history]")?.scrollIntoView({ block: "start", behavior: "smooth" }), 120);
+    return () => clearTimeout(t);
+  }, [focusSection]);
   const cfg      = statusConfig[item.status];
   const stockPct = item.min > 0 ? Math.min(Math.round((item.stock / item.min) * 100), 150) : 0;
 
@@ -216,6 +226,15 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               </div>
             );
           })()}
+
+          {/* Price history (read-only) */}
+          <div data-price-history>
+            <div className="flex items-baseline justify-between mb-2.5">
+              <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em]">Price history</div>
+              <div className="text-[10px] text-slate-500">{priceHist.length ? `${priceHist.length} purchase${priceHist.length !== 1 ? "s" : ""} · rate per ${item.unit}` : ""}</div>
+            </div>
+            <PriceHistoryPanel history={priceHist} unit={item.unit} />
+          </div>
 
           {/* Stock adjustment panel */}
           {adjustMode && (
