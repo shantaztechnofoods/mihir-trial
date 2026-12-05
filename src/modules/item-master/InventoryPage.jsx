@@ -327,6 +327,13 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
 // perf (2026-11-27): one Item Master row, memoised. A row re-renders only when its own
 // item / flags change, so adding the next slice of rows, typing in the search box or any
 // other page state change no longer re-renders every row already on screen.
+// Phone card status chip: an icon and a plain word (warning = "Low").
+const imIcon = (d) => <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d={d} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+const IM_CHIP = {
+  safe:     <>{imIcon("M3.5 8.5l3 3 6-7")}Safe</>,
+  warning:  <>{imIcon("M8 3.5v5.5M8 12.2v.3")}Low</>,
+  critical: <>{imIcon("M8 2.5L14 13H2L8 2.5zM8 6.5v3M8 11.4v.2")}Critical</>,
+};
 const catColors = { Electrical: "#D97706", Mechanical: "#2E50D6", "R&D": "#a78bfa", Other: "#6b7280" };
 const ItemMasterRow = React.memo(function ItemMasterRow({ item, isNew, canAdjust, canEdit, setSelectedItem, setQuickAdjust, setEditingItem }) {
   const cfg      = statusConfig[item.status];
@@ -335,20 +342,20 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, isNew, canAdjust
   const catColor = catColors[item.category] || "#6b7280";
   const isCrit   = item.status === "critical";
   return (
-    <tr onClick={() => setSelectedItem({ item: { ...item }, category: item.category })}
+    <tr onClick={() => setSelectedItem({ item: { ...item }, category: item.category })} data-im-status={item.status}
         className={`wu-imrow border-b border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors ${isCrit ? "bg-red-500/[0.025]" : ""} ${isNew ? "bg-blue-500/[0.08]" : ""}`}>
-      <td className="px-4 py-4 text-xs font-mono font-bold text-blue-600 whitespace-nowrap">{item.code}</td>
-      <td className="px-4 py-4 text-xs font-semibold max-w-[160px]" style={{ color: "var(--text-strong)" }}>
+      <td className="im-c-code px-4 py-4 text-xs font-mono font-bold text-blue-600 whitespace-nowrap">{item.code}</td>
+      <td className="im-c-name px-4 py-4 text-xs font-semibold max-w-[160px]" style={{ color: "var(--text-strong)" }}>
         <div className="truncate">{item.name}</div>
       </td>
-      <td className="px-4 py-4">
+      <td className="im-c-cat px-4 py-4">
         <span className="wu-cat text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap"
               style={{ background: `${catColor}14`, color: catColor, border: `1px solid ${catColor}28` }}>
           {item.category}
         </span>
       </td>
-      <td className="px-4 py-4 text-xs" style={{ color: "var(--text-dim)" }}>{item.unit}</td>
-      <td className="px-4 py-4">
+      <td className="im-c-unit px-4 py-4 text-xs" style={{ color: "var(--text-dim)" }}>{item.unit}</td>
+      <td className="im-c-stock px-4 py-4">
         <div className="flex items-center gap-2">
           <span className="text-xs font-bold font-mono tabular-nums" style={{ color: cfg.dot || cfg.style?.color || "var(--text)" }}>{item.stock}</span>
           <div className="w-14 h-1 bg-slate-50 rounded-full overflow-hidden flex-shrink-0">
@@ -356,20 +363,22 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, isNew, canAdjust
           </div>
         </div>
       </td>
-      <td className="px-4 py-4 text-xs font-mono tabular-nums" style={{ color: "var(--text-muted)" }}>{item.min}</td>
-      <td className="px-4 py-4 text-xs font-mono tabular-nums" style={{ color: "var(--text-muted)" }}>
+      <td className="im-c-min px-4 py-4 text-xs font-mono tabular-nums" style={{ color: "var(--text-muted)" }}>{item.min}</td>
+      <td className="im-c-rate px-4 py-4 text-xs font-mono tabular-nums" style={{ color: "var(--text-muted)" }}>
         {item.lastPurchaseRate ? `₹${Number(item.lastPurchaseRate).toLocaleString("en-IN")}` : <span style={{ color: "var(--text-faint)" }}>—</span>}
       </td>
-      <td className="px-4 py-4">
+      <td className="im-c-status px-4 py-4">
         <StatusBadge status={item.status} />
+        {/* Phone card (<768): the status as a chip with an icon and a plain word. */}
+        <span className="im-chip" data-im-chip={item.status} aria-hidden="true">{IM_CHIP[item.status] || IM_CHIP.safe}</span>
       </td>
-      <td className="px-4 py-4 text-[10px] max-w-[120px]" style={{ color: "var(--text-muted)" }}>
+      <td className="im-c-vendor px-4 py-4 text-[10px] max-w-[120px]" style={{ color: "var(--text-muted)" }}>
         <div className="truncate">{item.vendor || <span style={{ color: "var(--text-faint)" }}>—</span>}</div>
       </td>
-      <td className="px-4 py-4 text-[10px] max-w-[100px]" style={{ color: "var(--text-muted)" }}>
+      <td className="im-c-loc px-4 py-4 text-[10px] max-w-[100px]" style={{ color: "var(--text-muted)" }}>
         <div className="truncate">{item.location || <span style={{ color: "var(--text-faint)" }}>—</span>}</div>
       </td>
-      <td className="px-4 py-4" onClick={(e) => e.stopPropagation()}>
+      <td className="im-c-act px-4 py-4" onClick={(e) => e.stopPropagation()}>
         <div className="flex gap-1 items-center">
           {canAdjust && (
             <button onClick={() => setQuickAdjust({ item: { ...item }, category: item.category, mode: "add" })}
@@ -389,6 +398,11 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, isNew, canAdjust
                     className="wu-rowbtn w-6 h-6 rounded flex items-center justify-center text-[11px] text-slate-500 hover:text-slate-900 transition-colors"
                     style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.10)" }}><Glyph e="✏" size={13} /></button>
           )}
+          {/* Phone card only: ⋯ opens the item (details, Edit, Archive) — the same handler as tapping the row. */}
+          <button type="button" onClick={() => setSelectedItem({ item: { ...item }, category: item.category })}
+                  title="More" aria-label={`More: ${item.name}`} className="im-more">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor" /><circle cx="12" cy="12" r="2" fill="currentColor" /><circle cx="19" cy="12" r="2" fill="currentColor" /></svg>
+          </button>
           {item.status !== "safe" && (
             <span className="wu-rowflag text-[9px] font-black text-red-700 px-1.5 py-0.5 rounded whitespace-nowrap"
                   style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)" }}><Glyph e="🚨" size={13} /></span>
@@ -835,8 +849,8 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           )}
         </div>
 
-        {/* Master table */}
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+        {/* Master table (phones: drawn as cards — item-master.css) */}
+        <div className="wu-imtable-box bg-white border border-slate-200 rounded-xl overflow-hidden">
           <div className="overflow-x-auto">
             {/* data-pin-actions: same test the B6 pinned-Actions CSS used to make with :has()
                 (a button in the last body cell), now said by the page — see glass.css B6. */}
