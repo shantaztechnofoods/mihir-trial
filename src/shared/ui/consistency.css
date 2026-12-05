@@ -13,6 +13,8 @@
               --btn-h-primary 44 desktop toolbar · --btn-h-primary-lg 48 (dialogs, phone)
      Focus    --focus-outline 2px brand · --focus-ring 3px brand halo
 
+   Height rules sit in :where() (specificity 0) so any existing, more specific
+   size rule (e.g. .org-edit-footer > button 48px) still wins.
    The component rules apply only inside pages that opted in on <main data-page>
    (see UI_KIT below). Machine Tracker, Pending Jobs, Trial Certificate and
    WhatsApp are NOT in the list and are untouched. Printed sheets (.mr-*, .rpt-*)
@@ -37,16 +39,13 @@
     button:is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .btn-primary-brand, .btn-secondary, .btn-danger, .btn-success, .btn-ghost):not(.mr-paper *):not(.rpt-sheet *) {
     border-radius: var(--r-ctl) !important;
   }
-  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
-    button:is(.btn-secondary, .btn-danger, .btn-success, .btn-ghost, [class*="py-1.5"], [class*="py-2"]):not(.rounded-full):not(td *):not(th *):not([aria-hidden="true"]) {
+  :where(main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"]) button:is(.btn-secondary, .btn-danger, .btn-success, .btn-ghost, [class*="py-1.5"], [class*="py-2"]):not(.rounded-full):not(td *):not(th *):not([aria-hidden="true"])) {
     min-height: var(--ctl-h);
   }
-  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
-    button.btn-primary-brand:not(td *):not(th *) {
+  :where(main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"]) button.btn-primary-brand:not(td *):not(th *)) {
     min-height: var(--btn-h-primary);
   }
-  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
-    .modal-backdrop button.btn-primary-brand {
+  :where(main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"]) .modal-backdrop button.btn-primary-brand) {
     min-height: var(--btn-h-primary-lg);
   }
 
@@ -106,12 +105,10 @@
     :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])):not(td *) {
     height: var(--ctl-h-touch) !important; min-height: var(--ctl-h-touch) !important; font-size: var(--fs-16);
   }
-  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
-    button:is(.btn-secondary, .btn-danger, .btn-success, .btn-ghost, [class*="py-1.5"], [class*="py-2"]):not(.rounded-full):not(td *):not(th *):not([aria-hidden="true"]) {
+  :where(main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"]) button:is(.btn-secondary, .btn-danger, .btn-success, .btn-ghost, [class*="py-1.5"], [class*="py-2"]):not(.rounded-full):not(td *):not(th *):not([aria-hidden="true"])) {
     min-height: var(--ctl-h-touch);
   }
-  main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"])
-    button.btn-primary-brand:not(td *):not(th *) {
+  :where(main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"]) button.btn-primary-brand:not(td *):not(th *)) {
     min-height: var(--btn-h-primary-lg);
   }
 }
