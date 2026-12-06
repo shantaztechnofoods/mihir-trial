@@ -9,11 +9,17 @@
     "CRITICAL_MODES",
     "JobHistory",
     "PendingJobRows",
+    "canActOnPendingJob",
     "cleanPendingJobs",
     "emptyPendingJob",
+    "fitToastTitle",
     "flagField",
     "normalizePendingJob",
-    "pendingItemsProblem"
+    "pendingItemsProblem",
+    "pendingJobActorDepartment",
+    "pendingJobNeedsClose",
+    "pendingJobOwnedBy",
+    "planFitOnReceipt"
   ],
   "dependsOn": {
     "whatsapp": [
@@ -31,6 +37,7 @@
     "inventory.addOutward"
   ],
   "stores": [
+    "stores/itemsStore.js",
     "stores/pendingItemsStore.js"
   ],
   "shared": [

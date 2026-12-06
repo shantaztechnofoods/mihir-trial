@@ -173,6 +173,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   then moves stock (`handleAddOutward` `handlers.js:17`). If a later stock move fails the machine is removed again
   (`handleAbortMachineCreate` `handlers.js:303`).
 * **Shortfall → Pending Stock**: lines without enough stock become Pending Stock rows (no stock moves for them).
+* **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
+  on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
+  BOM rollback names any part that was NOT returned to stock.
 * **"Not issued" parts → pending jobs owed by Stores** (`raiseNotIssuedJobs` `handlers.js:113`): a part the operator did not issue
   (with a reason) becomes a pending job of kind *owed* on the machine. The machine can move through departments but **cannot become Ready** until it is received.
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
@@ -313,6 +316,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Certificate** buttons on Trial machines `:2094`, `:3644`, `:3652` (§11).
 * **Reports** chooser `:1617`, `:4149`: Company report `:3660`, Customer report `:3668`, On hold, Pending jobs; viewer with Print / PDF `:4130`.
 * **Rating override** (admin) → `handleOverrideRating` `handlers.js:1162` (**defined but no button passes it on**).
+* **Appreciation moment** (owner approved 2026-12-06): after a **successful** Finish & Transfer, Trial → Ready send or Accept, a non-modal
+  card for < 1.2 s — check badge (gold medal for Ready) turns and settles, light confetti, "Great work, <first name>!" + "Sent to Electrical ✓"
+  / "Accepted into Trial ✓" / "Machine is Ready ✓", and "On time" when the department / acceptance timer was met. Never on a failed save,
+  taps pass through, reduced motion = static badge (`shared/motion/appreciation.js` `appreciate`, `appreciation.css`; confetti shared with
+  `utils/worldMotion.js` `addConfetti`; test `tests/appreciation.test.mjs`).
 * **Offline draft** of an open Accept / Finish popup is kept on the device so a reload loses nothing (`mtDraft.js`, `MachinePage.jsx:332`).
 
 **Business rules:**
@@ -321,6 +329,17 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   (`utils/handoverLogic.js:43-48`, `workingMinutesBetween` `:75`; set in Settings → Department Workflow).
 * **Department target time** per department (default and per BOM, `DEFAULT_DEPT_DURATIONS` `handoverLogic.js:18`; owner's target 1 day each).
 * **Acceptance timeout** (default 120 min, `handoverLogic.js:40`): a machine not accepted in time is shown **ON HOLD (overdue)** (`isHoldOverdue` `:200`).
+  The acceptance clock starts at `handoverClockStart(h)` = `releasedAt || sentAt`; on a rack hop it does not run while the machine
+  waits on the rack (migration 036), so a released rack machine is not "Late" at once (2026-12-06).
+* **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
+  which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
+  `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
+  the machine card, Finish & Transfer, the Trial certificate, the Dashboard delayed list and the Production line.
+* **Near-deadline voice popup** skips machines on hold, alerts every machine that crosses the line (one combined
+  "N machines need attention" alert), and stays quiet for machines the near-limit strip already shows while they are only near the limit (the step to late always alarms) (`deadlineAlertPlan`, `mtUx.js`).
+  "My work today" does not count a machine on hold as late (`myWorkSummary`).
+* **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
+  (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list
   wherever the machine is (`handlers.js:531-557`, "Still owed" bucket).
 * **Pending jobs are tracking, not gates**, except: **a machine cannot be marked Ready while it has open pending jobs**
@@ -346,6 +365,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * `handleIssuePendingPart` `:196`: issue the missing part from stock to that machine (outward under the same serial), then close the job.
 * `handleResolvePendingItem` `:69`: mark work completed.
 * Job history line inside the machine report.
+* **Part received = fitted** (2026-12-06): a receipt the database added to stock is issued straight out to the machine
+  (stock movement + BOM outward under the machine serial, audit `pending_item_fitted`; refused → `pending_item_fit_failed`
+  + red toast). Toast "Part received · fitted to <machine>". Logic `planFitOnReceipt` in `pendingJobs.js`.
+* **Only the assigned department (or an admin)** sees Part received / Work completed / Close job (`canActOnPendingJob`);
+  the actor's own department is recorded (`pendingJobActorDepartment`). **Close job** for a fully received part job still
+  open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
 
 ---
 

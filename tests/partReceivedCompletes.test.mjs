@@ -23,13 +23,17 @@ test("full receipt of a part job also completes it (resolve after the receive RP
   // completion happens only AFTER a successful receipt
   assert.ok(handler.indexOf("receivePendingPart(") < handler.indexOf("resolvePendingItem("), "receive first, then complete");
   // the same roles the resolve RLS policy allows (Finish & Transfer, or admin)
-  assert.match(handler, /const mayComplete = currentUser\?\.role === "super_admin" \|\| currentUser\?\.role === "Admin" \|\| canFinishTransfer\(authCanDo\);/);
+  // 2026-12-06 — and only the department the job is assigned to (or admin).
+  assert.match(handler, /const mayComplete = isAdminUser\(\) \|\| canActOnPendingJob\(\{ job: p, machine, myDepartments: myDepts\(\), canFinish: canFinishTransfer\(authCanDo\), action: "complete" \}\);/);
 });
 
 test("part jobs have no Work completed button anywhere; work jobs keep it", () => {
   const gates = app.match(/onResolvePendingItem && (?:p\.status === "open" && )?!pendingItemIsPart\(p\) && \(/g) || [];
   assert.equal(gates.length, 3, "Pending Jobs tab/drawer, staff dashboard, machine panel");
-  assert.equal((app.match(/action: "complete"/g) || []).length, 3, "three Work completed buttons remain for work jobs");
+  // 2026-12-06 — three Work completed buttons for work jobs + three Close job
+  // buttons for fully received part jobs that are still open.
+  assert.equal((app.match(/action: "complete", notes:/g) || []).length, 6, "three Work completed + three Close job buttons");
+  assert.equal((app.match(/pendingJobNeedsClose\(p\)/g) || []).length, 3, "Close job only on fully received open part jobs");
   assert.equal((app.match(/📦 Part received/g) || []).length, 3);
   // audit fix (c): Part received only on part jobs, never on fault / work / comment jobs
   assert.equal((app.match(/onReceivePendingItem && pendingItemIsPart\(p\) && canReceiveJob\(p\)/g) || []).length, 3);

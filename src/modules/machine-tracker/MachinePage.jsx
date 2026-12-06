@@ -4,15 +4,15 @@ import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "r
 import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
 import { Wrench, User, Boxes, AlertOctagon, Trash2, Bell, History } from "lucide-react";
-import { celebrate } from "../../utils/worldMotion.js";
+import { appreciate } from "../../shared/motion/appreciation.js";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
-import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers } from "../../utils/checklistLogic.js";
+import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, incompleteChecklistJobs, hasChecklistResponse } from "../../utils/checklistLogic.js";
 import { reconcileTeam, readTeamMemory, writeTeamMemory } from "../../utils/teamMemory.js";
 import { reconcileOpenRecord } from "../../realtime/liveRecord.js";
 import { useOnline } from "../../shared/components/OfflineBanner.jsx";
@@ -25,7 +25,7 @@ import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
-import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem } from "../pending-jobs/index.js";
+import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -38,10 +38,10 @@ import Count from "../../shared/ui/Count.jsx";
 import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
-import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
+import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { tapHaptic } from "../../utils/haptics.js";
-import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT } from "./mtDraft.js";
+import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js";
 
@@ -340,20 +340,40 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   useEffect(() => { draftUnmountRef.current = false; return () => { draftUnmountRef.current = true; }; }, []);
   const acceptDraftId = acceptModal ? acceptModal.handover?.machineId : null;
   const finishDraftId = finishModal ? finishModal.machine?.id : null;
+  // 2026-12-06 (weak-wifi safety) — the draft is now kept while the popup is
+  // open whether or not the device reports online (weak wifi still reads as
+  // online), and cleared only after a fully successful save: a close after a
+  // failed save keeps it (draftOutcomeRef).
+  const draftOutcomeRef = useRef({ accept: { saved: false, failed: false }, finish: { saved: false, failed: false } });
   useEffect(() => {
-    if (online || !acceptModal || !acceptModal.handover) return;
+    if (!acceptModal || !acceptModal.handover) return;
     const d = pickDraft("accept", acceptModal, acceptModal.handover.id);
     if (draftHasInput(d, draftFreshRef.current.accept)) writeDraft(draftStorage(), "accept", acceptModal.handover.machineId, d);
-  }, [online, acceptModal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [acceptModal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (online || !finishModal || !finishModal.machine) return;
+    if (!finishModal || !finishModal.machine) return;
     const m = finishModal.machine;
     const d = pickDraft("finish", finishModal, `${m.currentDepartment || m.stage}|${m.departmentEnteredAt || ""}`);
     if (draftHasInput(d, draftFreshRef.current.finish)) writeDraft(draftStorage(), "finish", m.id, d);
-  }, [online, finishModal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [finishModal]); // eslint-disable-line react-hooks/exhaustive-deps
   // Popup closed in this session (saved or cancelled) → its draft goes.
-  useEffect(() => { if (acceptDraftId == null) return undefined; const id = acceptDraftId; return () => { if (!draftUnmountRef.current) clearDraft(draftStorage(), "accept", id); }; }, [acceptDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (finishDraftId == null) return undefined; const id = finishDraftId; return () => { if (!draftUnmountRef.current) clearDraft(draftStorage(), "finish", id); }; }, [finishDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (acceptDraftId == null) return undefined; const id = acceptDraftId; draftOutcomeRef.current.accept = { saved: false, failed: false }; return () => { if (!draftUnmountRef.current && shouldClearDraftOnClose(draftOutcomeRef.current.accept)) clearDraft(draftStorage(), "accept", id); }; }, [acceptDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (finishDraftId == null) return undefined; const id = finishDraftId; draftOutcomeRef.current.finish = { saved: false, failed: false }; return () => { if (!draftUnmountRef.current && shouldClearDraftOnClose(draftOutcomeRef.current.finish)) clearDraft(draftStorage(), "finish", id); }; }, [finishDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Sent, but 2 jobs not saved — tap to retry": the failed follow-up saves
+  // (with their data) stay in the toast until retried successfully.
+  const offerFollowUpRetry = (res, verb) => {
+    if (!res || !Array.isArray(res.failedSaves) || !res.failedSaves.length || typeof res.retryFailedSaves !== "function") return false;
+    sonnerToast.warning(partialSaveText(res.failedSaves, verb), {
+      duration: Infinity,
+      description: res.failedSaves.map((t) => t.label).filter(Boolean).slice(0, 3).join(" · "),
+      action: { label: "Retry", onClick: async () => {
+        let again;
+        try { again = await res.retryFailedSaves(); } catch (e) { again = { success: true, failedSaves: res.failedSaves, retryFailedSaves: res.retryFailedSaves }; }
+        if (!offerFollowUpRetry(again, verb)) sonnerToast.success("All saved");
+      } },
+    });
+    return true;
+  };
   const [transferBusy, setTransferBusy] = useState(false);
 
   // Pending handovers filtered to those awaiting acceptance.
@@ -366,7 +386,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const isAwaitingRelease = (h) => !!(h && h.status === "pending" && h.releaseRequired && !h.releasedAt);
   const askableHandovers  = pendingHandovers.filter((h) => !isAwaitingRelease(h));
   const overdueHandovers = pendingHandovers.filter((h) =>
-    !isAwaitingRelease(h) && isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick));
+    !isAwaitingRelease(h) && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick));
 
   // ── WhatsApp trigger: deadline exceeded (once per handover) ──
   const waDeadlineAlertedRef = React.useRef(new Set());
@@ -469,24 +489,55 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!template) return;
     setDuringWorkModal({ machine, template, answers: startChecklistResponse(template), busy: false, error: "" });
   };
+  // 2026-12-06 — a ✗ During-Work point (with its reason) is raised as a
+  // pending job on this machine for this department, through the same
+  // Pending Jobs path as "Report an issue" (onRaisePendingItem, audited). A
+  // worker who cannot raise jobs is told the reason stays with the checklist.
+  const duringRaisesJobs = !!onRaisePendingItem && canDo("machines", "accept");
   const submitDuringWork = async () => {
     if (!duringWorkModal || duringWorkModal.busy) return;
     const { machine, template, answers } = duringWorkModal;
     const chk = validateChecklistAnswers(answers);
     if (!chk.ok) {
-      setDuringWorkModal((prev) => prev ? { ...prev, error: checklistProblemText(chk) } : prev);
+      setDuringWorkModal((prev) => prev ? { ...prev, error: checklistProblemText(chk, { raisesJob: duringRaisesJobs }) } : prev);
       flagChecklist("[data-during-checklist]");
       return;
     }
     tapHaptic();   // worker-ease: Save tap registered
     setDuringWorkModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-    const r = await onSubmitDuringWorkChecklist?.({ machine, template, answers });
-    if (r && r.success === false) {
-      setDuringWorkModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Save failed" } : prev);
-      return;
+    // Review of #407: nothing below may leave the popup stuck on "busy". A
+    // throw from the save or from any job raise is caught; busy is always
+    // cleared, and the points whose job did not save are named.
+    try {
+      let r;
+      try { r = await onSubmitDuringWorkChecklist?.({ machine, template, answers }); }
+      catch (e) { r = { success: false, error: (e && e.message) || "Save failed" }; }
+      if (r && r.success === false) {
+        setDuringWorkModal((prev) => prev ? { ...prev, error: r.error || "Save failed" } : prev);
+        return;
+      }
+      const dwDept = machine.currentDepartment || machine.stage;
+      let jobsRaised = 0;
+      const failedPoints = [];
+      if (duringRaisesJobs) {
+        for (const job of incompleteChecklistJobs(answers, "During Work")) {
+          let pr;
+          try {
+            pr = await onRaisePendingItem({
+              machineId: machine.id, description: job.description,
+              assignedDepartment: dwDept, raisedInDepartment: dwDept, reason: job.reason,
+            });
+          } catch (e) { pr = { success: false, error: (e && e.message) || "error" }; }
+          if (pr && pr.success === false) failedPoints.push(job.description.replace(/^Checklist not completed \(During Work\): /, ""));
+          else jobsRaised += 1;
+        }
+      }
+      setDuringWorkModal(null);
+      showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${dwDept}${jobsRaised ? ` · ${jobsRaised} pending job${jobsRaised === 1 ? "" : "s"} raised` : ""}`);
+      if (failedPoints.length) showToast("Pending job not saved", `Not raised: ${failedPoints.join("; ")}. Raise ${failedPoints.length === 1 ? "it" : "them"} again with Report an issue.`, "urgent");
+    } finally {
+      setDuringWorkModal((prev) => prev ? { ...prev, busy: false } : prev);
     }
-    setDuringWorkModal(null);
-    showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${machine.currentDepartment || machine.stage}`);
   };
 
   // 2026-11-03 — Assemble on a rack machine first asks the Assembly
@@ -494,8 +545,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // selected machine whose BOM has one; only then is onStartProduction called,
   // unchanged. No template → starts exactly as before.
   const startChkTemplate = (m) => pickTemplate(checklistTemplates, m.bomKey, "Assembly", "before_receive");
+  // 2026-12-06 — a machine that already has this template's Before Starting
+  // Work answer (saved before a cancel / failed retry) is not asked again, so
+  // the answer is never saved twice and its pending jobs are never doubled.
+  const startChkDone = (m) => { const t = startChkTemplate(m); return !!t && hasChecklistResponse(checklistResponses, m.id, t.id, "before_receive"); };
   const startWithChecklist = (ids, after) => {
-    const queue = machineLog.filter((m) => ids.includes(m.id) && m.stage === "BOM Issued" && startChkTemplate(m));
+    const queue = machineLog.filter((m) => ids.includes(m.id) && m.stage === "BOM Issued" && startChkTemplate(m) && !startChkDone(m));
     if (!queue.length || !onSubmitDuringWorkChecklist) { after(onStartProduction ? onStartProduction(ids) : { success: false }); return; }
     const t = startChkTemplate(queue[0]);
     setStartChk({ queue, idx: 0, ids, template: t, answers: startChecklistResponse(t), busy: false, error: "", after });
@@ -512,7 +567,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     tapHaptic();   // worker-ease: Save tap registered
     setStartChk((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
     const machine = queue[idx];
-    const r = await onSubmitDuringWorkChecklist({ machine, template, answers, stage: "before_receive", department: "Assembly" });
+    const already = hasChecklistResponse(checklistResponses, machine.id, template?.id, "before_receive");
+    const r = already ? { success: true } : await onSubmitDuringWorkChecklist({ machine, template, answers, stage: "before_receive", department: "Assembly" });
     if (r && r.success === false) { setStartChk((prev) => prev ? { ...prev, busy: false, error: r.error || "NOT SAVED" } : prev); return; }
     if (idx + 1 < queue.length) {
       const t = startChkTemplate(queue[idx + 1]);
@@ -564,7 +620,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       }
       setTrialCertModal(null);
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
-        celebrate("Sent");   // world UI: success moment (visual only)
+        appreciate(res, { kind: "transfer", user: currentUser, toDepartment: "Ready", onTime: expectedDurationMinutes > 0 && actualDurationMinutes <= expectedDurationMinutes });   // appreciation moment: only after a successful save (visual only)
         sonnerToast.success(`${machine.bomKey} sent to Ready`, { description: `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}Trial Certificate saved. Awaiting Ready acceptance.` });
       });
     } finally {
@@ -583,8 +639,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const expectedCfg = (machine.deptDurations && machine.deptDurations[fromDepartment])
       || workflow.dept_durations[fromDepartment];
     const expectedDurationMinutes = (expectedCfg && expectedCfg.minutes) || 0;
-    const { actualMinutes, overrunMinutes, isOverrun } = computeOverrun(
-      machine.departmentEnteredAt, expectedDurationMinutes, nowTick
+    const { actualMinutes, overrunMinutes, isOverrun } = machineDeptTimer(
+      machine, expectedDurationMinutes, nowTick
     );
     if (isOverrun && !narration.trim()) {
       flagField("[data-transfer-delay]");
@@ -603,6 +659,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // collected at Transfer; the signed-in user is recorded as the transferer.
     if (!currentUser?.id) { showToast("Not signed in", "Sign in again to transfer.", "warning"); return; }
     const transferrerName = currentUser.fullName || currentUser.username || null;
+    // 2026-12-06 (weak-wifi safety) — one key per send, kept on the open popup
+    // and reused by every retry, so a retry never creates a second hand-over.
+    const sendKey = finishModal.sendKey || newSendKey();
+    if (!finishModal.sendKey) setFinishModal((prev) => prev ? { ...prev, sendKey } : prev);
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setTransferBusy(true);
@@ -627,19 +687,31 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeName: transferrerName,
         mainEmployeeSignatureSvg: null,   // Transfer needs no signature (Accept still does)
         actingMainEmployeeId: null,
+        sendKey,
       });
-      if (res && res.success === false) {
-        showToast("Transfer failed", res.error || "Unknown error", "urgent");
+      if (!res || res.success === false) {
+        draftOutcomeRef.current.finish.failed = true;
+        showToast("Transfer failed", (res && res.error) || "Unknown error", "urgent");
         return;
       }
+      // 2026-12-06 (weak-wifi safety) — sent, but some owed jobs / the
+      // checklist did not save: no plain success; offer a retry instead and
+      // keep the draft (it is cleared only after a fully successful save).
+      const partial = Array.isArray(res.failedSaves) && res.failedSaves.length > 0;
+      if (partial) draftOutcomeRef.current.finish.failed = true;
+      else { draftOutcomeRef.current.finish.saved = true; clearDraft(draftStorage(), "finish", machine.id); }
       setFinishModal(null);
+      if (partial) { offerFollowUpRetry(res, `${machine.bomKey} sent to ${toDepartment}`); return; }
       const backToRack = !!machine.rackSlot && fromDepartment === "Assembly" && isRackReleaseHop(fromDepartment, toDepartment);
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
-        celebrate("Sent");   // world UI: success moment (visual only)
+        appreciate(res, { kind: backToRack ? "rack" : "transfer", user: currentUser, toDepartment, onTime: expectedDurationMinutes > 0 && !isOverrun });   // appreciation moment: only after a successful save (visual only)
         sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · Ready` : `${machine.bomKey} sent to ${toDepartment}`,
           { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — an admin sends it to ${toDepartment} from the Rack View`
             : `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}${overrunMinutes > 0 ? `Awaiting accept · Overrun ${formatDuration(overrunMinutes)}` : "Awaiting accept"}` });
       });
+    } catch (e) {
+      draftOutcomeRef.current.finish.failed = true;
+      showToast("Transfer failed", (e && e.message) || "Unknown error", "urgent");
     } finally {
       setTransferBusy(false);
     }
@@ -686,13 +758,16 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // A hand-over accepted meanwhile (other device, double click) is refused
     // before any write.
     const live = (handovers || []).find((x) => x.id === acceptModal.handover.id);
-    if (!live || live.status !== "pending") { setAcceptModal(null); showToast("Already accepted", "This machine was accepted already — the list has been refreshed.", "warning"); return; }
+    // 2026-12-06 — except a half-saved accept by this user (accepted, machine
+    // not moved yet): pressing Accept again finishes it.
+    const liveMachine = live ? (machineLog || []).find((m) => String(m.id) === String(live.machineId)) : null;
+    if (!live || (live.status !== "pending" && !canResumeAccept(live, liveMachine, currentUser?.id))) { setAcceptModal(null); showToast("Already accepted", "This machine was accepted already — the list has been refreshed.", "warning"); return; }
     const { handover, password, sigSvg, checklistTemplate, checklistAnswers,
             acceptTeamMembers = [], holdReason = "" } = acceptModal;
     // 2026-10-30 — a machine accepted after its acceptance window (ON HOLD)
     // needs the reason for the late acceptance; it goes into the machine's
     // permanent history and the audit trail.
-    const acceptingLate = isHoldOverdue(handover.sentAt, handover.acceptTimeoutMinutes, nowTick);
+    const acceptingLate = isHoldOverdue(handoverClockStart(handover), handover.acceptTimeoutMinutes, nowTick);
     if (acceptingLate && !holdReason.trim()) {
       setAcceptModal((prev) => prev ? { ...prev, error: "This machine is ON HOLD — write why it is being accepted late.", errorField: "This machine is ON HOLD — write why it is being accepted late." } : prev); flagField("[data-late-reasons]");
       return;
@@ -730,7 +805,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setAcceptModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
     const pendingItemsToRaise = cleanPendingJobs(acceptModal.pendingItemsToRaise);
-    const res = await onAcceptHandover({ handoverId: handover.id, password, pendingItemsToRaise, holdReason: holdReason.trim(),
+    // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
+    let res;
+    try {
+    res = await onAcceptHandover({ handoverId: handover.id, password, pendingItemsToRaise, holdReason: holdReason.trim(),
                                          // Pass through so the handler can snapshot the Before-Receive response.
                                          checklistTemplate, checklistAnswers,
                                          stage: "before_receive", department: handover.toDepartment,
@@ -738,18 +816,28 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                          acceptTeamMembers: acceptTeamMembers.filter(Boolean),
                                          // This acceptance's own signature (snapshotted on the hand-over row).
                                          signatureSvg: sigSvg });
+    } catch (e) {
+      res = { success: false, error: (e && e.message) || "Accept failed." };
+    } finally {
+      if (!res || res.success === false) draftOutcomeRef.current.accept.failed = true;
+    }
     // Remember the receiving crew for the next machine into this department.
     // Only on a confirmed accept.
     if (res && res.success !== false) {
       writeTeamMemory("accept", handover.toDepartment, acceptTeamMembers.filter(Boolean));
     }
     if (!res || res.success === false) {
-      setAcceptModal((prev) => prev ? { ...prev, busy: false, error: res?.error || "Accept failed." } : prev);
+      // A half-saved accept keeps the sheet open on the accepted hand-over
+      // (the live-update sync would otherwise close it as "changed").
+      setAcceptModal((prev) => prev ? { ...prev, busy: false, error: res?.error || "Accept failed.",
+        ...(res && res.halfAccepted && res.handover ? { handover: res.handover } : {}) } : prev);
       return;
     }
+    draftOutcomeRef.current.accept.saved = true;
+    clearDraft(draftStorage(), "accept", handover.machineId);
     setAcceptModal(null);
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
-      celebrate(handover.toDepartment === "Ready" ? "Ready" : "Accepted", { big: handover.toDepartment === "Ready" });   // world UI: success moment (visual only; confetti only for Ready)
+      appreciate(res, { kind: handover.toDepartment === "Ready" ? "ready" : "accept", user: currentUser, toDepartment: handover.toDepartment, onTime: !acceptingLate });   // appreciation moment: only after a successful save (visual only)
       sonnerToast.success(`${handover.bomKey} accepted`,
         { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${pendingItemsToRaise.length ? ` · ${pendingItemsToRaise.length} pending item${pendingItemsToRaise.length === 1 ? "" : "s"} raised` : ""}` });
     });
@@ -778,12 +866,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // Finish & Transfer AND the job assigned to one of their departments (or on
   // a machine now in one; a user with no department assignment is unscoped, as
   // everywhere else here); a Stores job also goes to the inward permission.
-  const canReceiveJob = (p) => {
-    if (isAdminUser) return true;
-    const mach = (machineLog || []).find((x) => String(x.id) === String(p?.machineId));
-    const inDept = !hasDepartments || myDepartments.includes(p?.assignedDepartment) || (mach && myDepartments.includes(mach.currentDepartment || mach.stage));
-    return (canFinishTransfer(canDo) && !!inDept) || (p?.assignedDepartment === "Stores" && !!canDo("inward", "submit"));
-  };
+  // 2026-12-06 — only the department the job is ASSIGNED to (or an admin)
+  // sees Part received / Work completed / Close job; the machine's current
+  // department alone no longer qualifies (it let one department close work
+  // another department owed).
+  const jobMachineOf = (p) => (machineLog || []).find((x) => String(x.id) === String(p?.machineId)) || null;
+  const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), action: "receive" });
+  const canCompleteJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), action: "complete" });
   // A floor login is one that works machines through the handover chain and is
   // not an admin. It is LOCKED to its own departments: no "All machines"
   // switch, and no machines at all when no department has been assigned.
@@ -983,7 +1072,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // for days and that is normal, not late.
   const pendingAccept   = started.filter((m) => {
     const h = machineHandover(m);
-    return !m.holdActive && h && !isAwaitingRelease(h) && !isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick);
+    return !m.holdActive && h && !isAwaitingRelease(h) && !isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
   });
   // ON HOLD = a hand-over nobody accepted in time (automatic) OR a machine
   // somebody put on hold by hand from its card (2026-11-02, migration 055).
@@ -991,7 +1080,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (m.status === "completed") return false;
     if (m.holdActive) return true;
     const h = machineHandover(m);
-    return h && !isAwaitingRelease(h) && isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick);
+    return h && !isAwaitingRelease(h) && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
   });
   const onRackMachines  = started.filter((m) => {
     const h = machineHandover(m);
@@ -1006,24 +1095,33 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const dept   = m.currentDepartment || m.stage;
     const cfg    = (m.deptDurations && m.deptDurations[dept]) || workflow.dept_durations[dept];
     const target = (cfg && cfg.minutes) || 0;
-    const t      = m.departmentEnteredAt ? computeOverrun(m.departmentEnteredAt, target, nowTick) : null;
+    const t      = m.departmentEnteredAt ? machineDeptTimer(m, target, nowTick) : null;
     const level  = !t || !target ? 0 : t.isOverrun ? 100 : t.actualMinutes >= target * 0.8 ? 80 : 0;
     return { dept, target, t, level, leftMinutes: t ? Math.max(0, target - t.actualMinutes) : 0 };
   };
   const deadlineWatch = (staffMode && !isProdHead && hasDepartments)
-    ? myWorking.map((m) => ({ m, ...deptTimerOf(m) })).filter((x) => x.level > 0)
+    ? myWorking.map((m) => ({ m, ...deptTimerOf(m) })).filter((x) => x.level > 0 && !x.m.holdActive)
     : [];
-  const deadlineKey = deadlineWatch.map((x) => `${x.m.id}|${x.dept}|${x.m.departmentEnteredAt}|${x.level}`).sort().join("~");
+  const deadlineKey = deadlineWatch.map(deadlineAlertKey).sort().join("~");
   useEffect(() => {
     if (!deadlineKey) return;
     let fired = [];
     try { fired = JSON.parse(localStorage.getItem("erp_deadline_alerts") || "[]"); if (!Array.isArray(fired)) fired = []; } catch { fired = []; }
-    const seen = new Set(fired);
-    const fresh = deadlineWatch.filter((x) => !seen.has(`${x.m.id}|${x.dept}|${x.m.departmentEnteredAt}|${x.level}`));
-    if (!fresh.length) return;
-    fresh.forEach((x) => fired.push(`${x.m.id}|${x.dept}|${x.m.departmentEnteredAt}|${x.level}`));
+    // 2026-12-06 — every machine over the line (not only the first), on-hold
+    // machines skipped, and none the near-limit strip is already showing.
+    const plan = deadlineAlertPlan(deadlineWatch, fired, (nearRows || []).map((r) => r.key));
+    if (!plan.markFired.length) return;
+    fired.push(...plan.markFired);
     try { localStorage.setItem("erp_deadline_alerts", JSON.stringify(fired.slice(-300))); } catch { /* ignore */ }
-    const x = fresh.find((y) => y.level === 100) || fresh[0];
+    if (!plan.alert) return;
+    if (plan.alert.count > 1) {
+      const n = plan.alert.count;
+      setArrival({ machineId: plan.alert.first.m.id, deadline: true, text: deadlineAlertText(plan.alert) });
+      if (!arrivalOn) return;
+      ringAlert(`${n} मशीनों का समय खत्म हो गया है या होने वाला है`, `${n} machines are late or near their time limit`);
+      return;
+    }
+    const x = plan.alert.first;
     const name = x.m.bomKey || "Machine"; const serial = x.m.serialNo || "";
     const late = x.level === 100;
     setArrival({ machineId: x.m.id, deadline: true, text: late
@@ -1042,15 +1140,23 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // existing button opens (Accept / During-Work / Finish & Transfer / Release
   // hold), behind the same permission checks as those buttons.
   const canHoldAny = !!onSetMachineHold && (isAdminUser || canFinishTransfer(canDo) || canDo("machines", "updateStage"));
+  // 2026-12-06 — Hold / Release only for a machine in one of the user's own
+  // departments (admins, and users with no department assignment, as before),
+  // so nobody gets a database refusal after typing the reason.
+  // Also the RECEIVING department while a hand-over (Accept, or Take from
+  // Rack) addressed to it is waiting, so it can Resume a held machine.
+  const holdDeptOk = (m) => assignedDepartments.includes(m.currentDepartment || m.stage)
+    || (handovers || []).some((h) => h && h.status === "pending" && String(h.machineId) === String(m.id) && assignedDepartments.includes(h.toDepartment));
+  const canHoldMachine = (m) => canHoldAny && !!m && (isAdminUser || !assignedDepartments.length || holdDeptOk(m));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
   const stepForWorking = (m) => nextStepFor({
-    held: !!m.holdActive, canResume: canHoldAny,
+    held: !!m.holdActive, canResume: canHoldMachine(m),
     checklistLeft: checklistLeftOf(m),
     nextDept: nextDepartment(m.currentDepartment || m.stage), canFinish: canFinishTransfer(canDo) && !!onFinishTransfer,
   });
   const stepForAccept = (m, h) => nextStepFor({
-    held: !!(m && m.holdActive), canResume: canHoldAny,
+    held: !!(m && m.holdActive), canResume: canHoldMachine(m),
     toAccept: true, canAccept: canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover, acceptDept: h.toDepartment,
   });
   const runStep = (step, m, h) => {
@@ -1070,7 +1176,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       const m = (machineLog || []).find((x) => String(x.id) === String(h.machineId));
       if (!m || m.status === "completed" || seen.has(String(m.id))) continue;
       seen.add(String(m.id));
-      const late = isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick);
+      const late = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
       rows.push({ key: `a${h.id}`, m, h, dept: h.toDepartment, toAccept: true, late, held: !!m.holdActive,
         status: m.holdActive ? "On hold" : late ? `Accept overdue · from ${h.fromDepartment}` : `To accept · from ${h.fromDepartment}`,
         tone: m.holdActive || late ? "bad" : "wait", step: stepForAccept(m, h) });
@@ -1098,7 +1204,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const todayScope = isAdminUser ? null : hasDepartments ? myDepartments : isFloorLogin ? [] : null;
   const todayLate = (m) => {
     const h = machineHandover(m);
-    if (h) return !isAwaitingRelease(h) && isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick);
+    if (h) return !isAwaitingRelease(h) && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
     const t = deptTimerOf(m).t;
     return !!(t && t.isOverrun);
   };
@@ -1128,7 +1234,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // the Pending Jobs tab and by the "Pending Jobs" drawer opened from a
   // machine card (same rows, same Part received / Work completed actions).
   const renderJobGroup = (m, list, key) => {
-    const canAct = canFinishTransfer(canDo);
     return (
                   <div key={key} className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
                     <div className="px-3 py-2 flex items-center gap-2 flex-wrap" style={{ background: "rgba(17,24,39,0.03)" }}>
@@ -1208,11 +1313,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   <LeadLabel text="📦 Part received" />
                                 </button>
                               )}
-                              {canAct && onResolvePendingItem && p.status === "open" && !pendingItemIsPart(p) && (
+                              {canCompleteJob(p) && onResolvePendingItem && p.status === "open" && !pendingItemIsPart(p) && (
                                 <button data-needs-net type="button" onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}
                                         className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
                                         style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
                                   Work completed
+                                </button>
+                              )}
+                              {canCompleteJob(p) && onResolvePendingItem && pendingJobNeedsClose(p) && (
+                                <button data-needs-net data-job-close type="button" onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}
+                                        className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
+                                        style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
+                                  Close job
                                 </button>
                               )}
                             </div>
@@ -1813,7 +1925,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // the admin card: red badge with the reason, no Finish / Accept /
           // Take (the handlers refuse them anyway), and the same Hold /
           // Release button for the same permission.
-          const canHoldM = !!onSetMachineHold && (isAdminUser || canFinishTransfer(canDo) || canDo("machines", "updateStage"));
+          const canHoldM = canHoldAny;
           const holdBadge = (m) => (m && m.holdActive) ? (
             <div data-staff-hold-badge={m.id} className="wu-hold-badge">
               <LeadIcon e="⏸" />ON HOLD{m.holdReason ? ` · ${m.holdReason}` : ""}
@@ -1821,7 +1933,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ) : null;
           // 2026-11-06 MT UX pack — a held machine's ONE next step is Resume
           // (same Release ON HOLD modal); putting on hold is a quiet secondary.
-          const holdBtn = (m) => (canHoldM && m) ? (m.holdActive ? (
+          const holdBtn = (m) => (canHoldM && canHoldMachine(m)) ? (m.holdActive ? (
             <NextStepButton step={{ kind: "resume", label: "Resume" }} data-staff-release-hold={m.id} title="Release ON HOLD"
                             onClick={() => setHoldModal({ machine: m, release: true, reason: "", chip: "", busy: false, error: "" })} />
           ) : (
@@ -1998,8 +2110,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {toAccept.map((h) => {
                       const m = machineOf(h);
-                      const late = isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick);
-                      const waited = h.sentAt ? formatDuration(Math.max(0, Math.floor((nowTick - Date.parse(h.sentAt)) / 60000))) : "";
+                      const late = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+                      const waited = handoverClockStart(h) ? formatDuration(Math.max(0, Math.floor((nowTick - Date.parse(handoverClockStart(h))) / 60000))) : "";
                       return (
                         <Card key={h.id} tone={late ? "bad" : "wait"} mid={(m && m.id) || h.machineId}>
                           {withPhoto(m, h, <div>
@@ -2155,10 +2267,16 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   <LeadLabel text="📦 Part received" />
                                 </button>
                               )}
-                              {onResolvePendingItem && !pendingItemIsPart(p) && (
+                              {canCompleteJob(p) && onResolvePendingItem && !pendingItemIsPart(p) && (
                                 <button data-needs-net type="button" className={`${btn} wu-ok`}
                                         onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}>
                                   ✓ Work completed
+                                </button>
+                              )}
+                              {onResolvePendingItem && pendingJobNeedsClose(p) && canCompleteJob(p) && (
+                                <button data-needs-net data-job-close type="button" className={`${btn} wu-ok`}
+                                        onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}>
+                                  ✓ Close job
                                 </button>
                               )}
                             </div>
@@ -2237,9 +2355,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             <div className="space-y-2.5">
               {askableHandovers.map((h) => {
                 // Working minutes only (Tuesdays / holidays pause the clock).
-                const sentMin   = computeElapsedMinutes(h.sentAt, nowTick);
-                const overdue   = isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick);
-                const heldMin   = heldMinutes(h.sentAt, h.acceptTimeoutMinutes, nowTick);
+                const sentMin   = computeElapsedMinutes(handoverClockStart(h), nowTick);
+                const overdue   = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+                const heldMin   = heldMinutes(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
                 const minsLeft  = (h.acceptTimeoutMinutes || 0) - sentMin;
                 const approaching = !overdue && minsLeft >= 0 && minsLeft <= 15;   // within 15 min of deadline
                 const canAccept = canAcceptHandover(canDo, h.toDepartment);
@@ -2968,7 +3086,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               {(() => {
                                 const busy = pendIssueBusy === p2.id;
                                 if (p2.receivedAt) {
-                                  return canFinishTransfer(canDo) && onResolvePendingItem ? (
+                                  return canCompleteJob(p2) && onResolvePendingItem ? (
                                     <button data-needs-net type="button" data-pending-action="complete" disabled={busy}
                                             onClick={async () => { setPendIssueBusy(p2.id); const r = await onResolvePendingItem(p2.id, { notes: "Part fitted — completed from Rack View" }); setPendIssueBusy(null); if (!r || r.success === false) showToast("Could not complete", (r && r.error) || "", "urgent"); else showToast("Pending part completed", p2.itemName || p2.itemCode || ""); }}
                                             className="text-[10.5px] font-bold px-2 py-1 rounded-md text-white disabled:opacity-50" style={{ background: "#15803d" }}>✓ Mark completed</button>
@@ -3360,7 +3478,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           const dept = machine.currentDepartment || machine.stage;
                           const cfg = (machine.deptDurations && machine.deptDurations[dept]) || workflow.dept_durations[dept];
                           const target = (cfg && cfg.minutes) || 0;
-                          const t = computeOverrun(machine.departmentEnteredAt, target, nowTick);
+                          const t = machineDeptTimer(machine, target, nowTick);
                           const closedToday = isClosedDay(nowTick);
                           const due = t.deadlineMs ? new Date(t.deadlineMs) : null;
                           const dueTxt = due ? `${fmtDate(due)} ${due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
@@ -3515,7 +3633,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           🛑 ON HOLD{machine.holdReason ? ` · ${machine.holdReason.length > 40 ? `${machine.holdReason.slice(0, 40)}…` : machine.holdReason}` : ""}
                         </span>
                       )}
-                      {!isComplete && onSetMachineHold && (isAdminUser || canFinishTransfer(canDo) || canDo("machines", "updateStage")) && (
+                      {!isComplete && canHoldMachine(machine) && (
                         machine.holdActive ? (
                           <button data-needs-net type="button" data-card-release-hold={machine.id}
                                   onClick={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })}
@@ -3574,7 +3692,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             </div>
                           );
                         }
-                        const machineOverdue = h && isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, nowTick);
+                        const machineOverdue = h && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
                         // 2026-10-31 — direct acceptance: the receiving
                         // department accepts from the machine card itself.
                         // Same modal, same checks (checklist, team, password,
@@ -3953,6 +4071,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                         <span className="text-[9px] font-bold" style={{ color: p.receivedAt ? "#1d4ed8" : "#b45309" }}>
                                           {p.receivedAt ? "Part received · finish work" : (Number(p.receivedQty) || 0) > 0 ? `Partly received · ${pendingItemRemaining(p)} left` : p.itemCode ? "Awaiting part" : "Awaiting work"}
                                         </span>
+                                        {canCompleteJob(p) && onResolvePendingItem && pendingJobNeedsClose(p) && (
+                                          <button data-needs-net data-job-close onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}
+                                                  className="text-[10px] font-bold px-2 py-0.5 rounded border"
+                                                  style={{ color: "#15803d", borderColor: "rgba(22,163,74,0.4)", background: "rgba(22,163,74,0.08)" }}>
+                                            Close job
+                                          </button>
+                                        )}
                                         {onReceivePendingItem && pendingItemIsPart(p) && canReceiveJob(p) && !p.receivedAt && (
                                           <button data-needs-net onClick={() => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" })}
                                                   className="text-[10px] font-bold px-2 py-0.5 rounded border"
@@ -3960,7 +4085,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                             <LeadLabel text="📦 Part received" />
                                           </button>
                                         )}
-                                        {canFinishTransfer(canDo) && onResolvePendingItem && !pendingItemIsPart(p) && (
+                                        {canCompleteJob(p) && onResolvePendingItem && !pendingItemIsPart(p) && (
                                           <button data-needs-net onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}
                                                   className="text-[10px] font-bold px-2 py-0.5 rounded border"
                                                   style={{ color: "#15803d", borderColor: "rgba(22,163,74,0.4)", background: "rgba(22,163,74,0.08)" }}>
@@ -4564,8 +4689,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             : await onResolvePendingItem(p.id, { notes: jobAction.notes.trim() });
           if (r && r.success === false) { setJobAction((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setJobAction(null);
-          showToast(isReceive ? (r && r.fullyReceived === false ? `Received ${recvQty} · ${r.remainingQty} still pending` : r && r.completed ? "Part received · job completed" : "Part received") : "Work completed",
-                    `${m?.bomKey || ""}${m?.serialNo ? ` · S/N ${m.serialNo}` : ""}${p.itemCode ? ` · ${p.itemCode}` : p.itemName ? ` · ${p.itemName}` : ""}${isReceive && r && r.stockInwarded ? ` · ${recvQty} added to stock` : ""}`);
+          // 2026-12-06 — a received part is fitted to the machine: the receipt
+          // is issued straight out to it (stock is not left inflated).
+          showToast(isReceive ? (r && r.fitted ? `${fitToastTitle(m)}${r.fullyReceived === false ? ` · ${r.remainingQty} still pending` : ""}` : r && r.fullyReceived === false ? `Received ${recvQty} · ${r.remainingQty} still pending` : r && r.completed ? "Part received · job completed" : "Part received") : "Work completed",
+                    `${m?.bomKey || ""}${m?.serialNo ? ` · S/N ${m.serialNo}` : ""}${p.itemCode ? ` · ${p.itemCode}` : p.itemName ? ` · ${p.itemName}` : ""}${isReceive && r && r.fitted ? ` · ${recvQty} issued to the machine` : isReceive && r && r.stockInwarded ? ` · ${recvQty} added to stock` : ""}`);
+          if (isReceive && r && r.fitError) showToast("Part not issued to the machine", r.fitError, "urgent");
         };
         return (
           <div className="modal-backdrop fixed inset-0 z-[96] flex items-center justify-center p-4"
@@ -5093,7 +5221,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         const expectedCfg = (machine.deptDurations && machine.deptDurations[fromDepartment])
           || workflow.dept_durations[fromDepartment];
         const expectedMin = (expectedCfg && expectedCfg.minutes) || 0;
-        const { actualMinutes, overrunMinutes, isOverrun } = computeOverrun(machine.departmentEnteredAt, expectedMin, nowTick);
+        const { actualMinutes, overrunMinutes, isOverrun } = machineDeptTimer(machine, expectedMin, nowTick);
         return (
           <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
@@ -5329,10 +5457,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     <div className="text-[12px] text-amber-900 italic">"{handover.overrunNarration}"</div>
                   </div>
                 )}
-                {isHoldOverdue(handover.sentAt, handover.acceptTimeoutMinutes, nowTick) && (
+                {isHoldOverdue(handoverClockStart(handover), handover.acceptTimeoutMinutes, nowTick) && (
                   <div className="rounded-lg px-3 py-2.5" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)" }}>
                     <div className="text-[10px] font-bold uppercase tracking-wide mb-1" style={{ color: "#b91c1c" }}>
-                      <LeadIcon e="🚦" />On hold · {formatDuration(heldMinutes(handover.sentAt, handover.acceptTimeoutMinutes, nowTick))} past the acceptance window
+                      <LeadIcon e="🚦" />On hold · {formatDuration(heldMinutes(handoverClockStart(handover), handover.acceptTimeoutMinutes, nowTick))} past the acceptance window
                     </div>
                     <label className="text-[11px] font-bold text-slate-700 block mb-1">Reason for late acceptance <span className="text-red-500">*</span></label>
                     <div className="grid grid-cols-2 gap-2 mb-2" data-late-reasons>
@@ -5541,7 +5669,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 <div data-during-checklist>
                 <ChecklistRows answers={answers}
                   onToggle={(i, v) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: toggleAnswer(prev.answers, i, v) } : prev)}
-                  onRemark={(i, t) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: setAnswerRemark(prev.answers, i, t) } : prev)} />
+                  onRemark={(i, t) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: setAnswerRemark(prev.answers, i, t) } : prev)}
+                  voice={canVoice ? (i, a, field) => (
+                    <VoiceNoteRecorder place="During-Work checklist" item={a.label} disabled={!!busy}
+                                       setText={(fn) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: setAnswerRemark(prev.answers, i, fn(((prev.answers || [])[i] || {}).remark || "")) } : prev)}>{field}</VoiceNoteRecorder>
+                  ) : null} />
                 </div>
                 {error && (
                   <div className="rounded-lg px-3 py-2 text-[11px] font-semibold"

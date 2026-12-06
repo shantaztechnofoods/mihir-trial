@@ -2,4 +2,4 @@
 // Import from this file (not from the module's inner files) when you are outside modules/pending-jobs/.
 export { JobHistory } from "./JobHistory.jsx";
 export { PendingJobRows } from "./PendingJobRows.jsx";
-export { cleanPendingJobs, CRITICAL_MODES, emptyPendingJob, flagField, normalizePendingJob, pendingItemsProblem } from "./pendingJobs.js";
+export { cleanPendingJobs, CRITICAL_MODES, emptyPendingJob, flagField, normalizePendingJob, pendingItemsProblem, pendingJobOwnedBy, canActOnPendingJob, pendingJobActorDepartment, pendingJobNeedsClose, planFitOnReceipt, fitToastTitle } from "./pendingJobs.js";

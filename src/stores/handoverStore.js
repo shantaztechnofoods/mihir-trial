@@ -9,7 +9,7 @@
 
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 
 const LOCAL_KEY = "erp_handovers";
 
@@ -145,7 +145,8 @@ export async function fetchHandovers() {
     .select("*")
     .order("created_at", { ascending: false })
     .order("id", { ascending: false }), { tag: "handovers:load" });
-  if (error) { console.error("[handovers:load] failed", error); return getLocal(); }
+  // 2026-12-06 (weak-wifi) — flagged `stale` (see machinesStore.markStaleList).
+  if (error) { console.error("[handovers:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   setLocal(out);
   console.info("[handovers:load] supabase ok", { count: out.length });
@@ -169,6 +170,18 @@ export async function fetchHandoverById(id) {
   const { data, error } = await c.from("handover_events").select("*").eq("id", id).maybeSingle();
   if (error || !data) { if (error) console.warn("[handover:fetchOne] failed", error); return null; }
   return fromRow(data);
+}
+
+// 2026-12-06 (weak-wifi safety) — the pending hand-over of one machine,
+// fresh from the DB. Used to make Finish & Transfer idempotent: a create whose
+// answer was lost (timeout) but which did commit is found and adopted instead
+// of inserted twice. { success, handover|null } — success:false on a read error.
+export async function fetchPendingHandoverForMachine(machineId) {
+  if (!isSupabaseEnabled()) return { success: true, handover: getLocal().find((h) => h.status === "pending" && String(h.machineId) === String(machineId)) || null };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.from("handover_events").select("*").eq("machine_id", machineId).eq("status", "pending").order("id", { ascending: false }).limit(1);
+  if (error) { console.warn("[handover:fetchPendingForMachine] failed", error); return { success: false, error: error.message }; }
+  return { success: true, handover: data && data[0] ? fromRow(data[0]) : null };
 }
 
 export async function createHandover(h) {

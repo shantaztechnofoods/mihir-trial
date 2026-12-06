@@ -630,17 +630,24 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       // Roll back the components that DID move, so we never leave the store
       // short without a machine to account for it. Best-effort — these reversals
       // succeed in local mode and almost always in Supabase mode too.
-      await Promise.all(results.filter((r) => r.ok).map((r) =>
-        Promise.resolve(handleUpdateStock(r.m.category, r.m.code, +r.m.qty, `BOM rollback: ${bomKey}`)).catch(() => {})
+      // 2026-12-06 — a reversal can also be refused with { success: false }
+      // (not only throw): collect those so the operator knows which parts
+      // were NOT returned to stock.
+      const rollbacks = await Promise.all(results.filter((r) => r.ok).map((r) =>
+        Promise.resolve(handleUpdateStock(r.m.category, r.m.code, +r.m.qty, `BOM rollback: ${bomKey}`))
+          .then((res) => ({ m: r.m, ok: !(res && res.success === false), err: res?.error }))
+          .catch((err) => ({ m: r.m, ok: false, err: err?.message || String(err) }))
       ));
+      const notReturned = rollbacks.filter((r) => !r.ok);
       // The machine row already exists (created above, before the moves). It
       // is taken back out so the rack never shows a set with no materials
       // behind it; a failed delete is reported by the handler itself.
       if (createdMachine && onAbortMachine) {
-        try { await onAbortMachine(createdMachine.id, `stock movement refused: ${failures.map((f) => f.m.name).join(", ")}`); } catch (err) { console.error("[BOMDrawer] abort machine failed", err); }
+        try { await onAbortMachine(createdMachine.id, `stock movement refused: ${failures.map((f) => f.m.name).join(", ")}`, createdMachine); } catch (err) { console.error("[BOMDrawer] abort machine failed", err); }
       }
       setIssuing(false);
-      const msg = `Issue aborted — stock movement failed:\n${failures.map((f) => `${f.m.name}: ${f.err || "rejected"}`).join("\n")}`;
+      const msg = `Issue aborted — stock movement failed:\n${failures.map((f) => `${f.m.name}: ${f.err || "rejected"}`).join("\n")}`
+        + (notReturned.length ? `\n\nNOT returned to stock (correct these by hand):\n${notReturned.map((r) => `${r.m.name} × ${r.m.qty}: ${r.err || "rejected"}`).join("\n")}` : "");
       onStockIssueFailed?.(bomKey, failures.map((f) => `${f.m.name}: ${f.err || "rejected"}`));
       setCriticalErr(msg);
       setShowCPBrief(true);
