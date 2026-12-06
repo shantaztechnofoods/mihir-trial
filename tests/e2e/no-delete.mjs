@@ -2,7 +2,7 @@
 // BOM: Archive BOM → leaves the BOM cards, shows under "Archived (N)", keeps its
 // checklist link → Restore (named confirm) → back in the list; audit has
 // bom_archived + bom_restored. Item: Archive → Archived (N) → Restore. Vendor:
-// Archive → Archived (N) → Restore. "Clear Demo Data" is gone from Item Master.
+// Archive → Archived (N) → Restore. "Clear Demo Data" shows only for Super Admin / Admin.
 import { launch, loginAdmin, makeOk, ls, settle } from "./lib/helpers.mjs";
 
 const seed = () => {
@@ -31,9 +31,9 @@ const { ok, done } = makeOk();
 const { b, p, errs } = await launch(`(${seed})();`);
 await loginAdmin(p);
 
-// ── Item Master: the bulk wipe button is gone ───────────────────────────────
+// ── Item Master: the archive-only cleanup button is visible to Super Admin ──
 await nav(p, "Item Master");
-ok("Item Master has no 'Clear Demo Data' button", await p.getByText("Clear Demo Data").count() === 0);
+ok("Item Master shows 'Clear Demo Data' to Super Admin", await p.getByText("Clear Demo Data").count() === 1);
 
 // ── BOM: archive → Archived (N) → restore ──────────────────────────────────
 await nav(p, "Outward");
