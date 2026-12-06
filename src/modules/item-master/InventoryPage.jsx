@@ -749,11 +749,12 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           </button>
         )}
         {/* Trial AND Live, Super Admin / Admin only. Archives (restorable), never deletes;
-            BOMs box starts unticked; already-archived rows are skipped. */}
+            BOMs box starts unticked; already-archived rows are skipped.
+            Desktop/tablet only (hidden < 640px) so "+ Add Item" keeps its room on phones. */}
         {canClearDemoData && canDo("inventory","delete") && (
           <button onClick={() => setShowClearDemo(true)}
                   title="Archive demo items and BOMs together (Super Admin / Admin only)"
-                  className="text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5"
+                  className="text-xs font-bold px-3 py-1.5 rounded-lg border transition-all hidden sm:flex items-center gap-1.5"
                   style={{ borderColor: "rgba(217,119,6,0.35)", color: "#b45309" }}>
             <LeadIcon e="🧹" />Clear Demo Data
           </button>
