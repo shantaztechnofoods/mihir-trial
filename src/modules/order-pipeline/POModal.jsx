@@ -538,10 +538,10 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                 />
               </div>
               <input type="number" min="1" aria-label="Quantity" value={addQty} onChange={(e) => setAddQty(e.target.value)}
-                     placeholder="Qty" className={`w-20 text-right ${inpCls}`}
+                     placeholder="Qty" className={`w-20 text-right no-spin ${inpCls}`}
                      style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif" }} />
               <input type="number" min="0" aria-label="Rate (₹)" value={addRate} onChange={(e) => setAddRate(e.target.value)}
-                     placeholder="Rate ₹" className={`w-24 text-right ${inpCls}`}
+                     placeholder="Rate ₹" className={`w-24 text-right no-spin ${inpCls}`}
                      style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif" }}
                      onKeyDown={(e) => e.key === "Enter" && addLine()} />
               <button onClick={addLine}
