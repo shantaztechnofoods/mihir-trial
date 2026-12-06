@@ -18,6 +18,8 @@ export function NotificationPanel({ notifications, dismissed, onClose, onNavigat
     followup:      { label: "Follow-Up Due",      icon: "📞", color: "#6d28d9", nav: "pipeline" },
     pending_alert: { label: "Pending Materials",  icon: "⏳", color: "#b45309", nav: "pending" },
     machine_ready: { label: "Machine Ready",      icon: "🏆", color: "#15803d", nav: "machines" },
+    workday:       { label: "Off day coming",     icon: "📅", color: "#4338ca", nav: "machines" },
+    workday_past:  { label: "Working day?",       icon: "📅", color: "#4338ca", nav: "machines" },
   };
   const active = notifications.filter((n) => !dismissed.has(n.id));
   const byType = {};
@@ -60,7 +62,7 @@ export function NotificationPanel({ notifications, dismissed, onClose, onNavigat
                       <div key={n.id} className="flex items-start gap-2 px-3 py-2.5 rounded-lg group transition-all"
                            onMouseEnter={(e) => e.currentTarget.style.background = "rgba(17,24,39,0.04)"}
                            onMouseLeave={(e) => e.currentTarget.style.background = ""}>
-                        <button className="flex-1 text-left" onClick={() => { onNavigate(cfg.nav); onClose(); }}>
+                        <button className="flex-1 text-left" onClick={() => { if (typeof n.onOpen === "function") { onClose(); n.onOpen(); return; } onNavigate(cfg.nav); onClose(); }}>
                           <div className="text-[11px] font-semibold leading-snug" style={{ color: "#111827" }}>{n.title}</div>
                           <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{n.desc}</div>
                         </button>

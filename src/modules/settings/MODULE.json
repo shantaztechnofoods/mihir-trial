@@ -27,6 +27,7 @@
     "goToPage",
     "handleRegisterSignature",
     "handleSaveSettings",
+    "handleSetWorkingDay",
     "moduleOn"
   ],
   "ownHandlers": [
@@ -79,7 +80,8 @@
       "utils/fetchAll.js",
       "utils/handoverLogic.js",
       "utils/haptics.js",
-      "utils/modules.js"
+      "utils/modules.js",
+      "utils/workDays.js"
     ]
   },
   "npm": [
