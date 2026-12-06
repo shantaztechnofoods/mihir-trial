@@ -15,6 +15,7 @@ import PageErrorBoundary from "../shared/components/PageErrorBoundary.jsx";
 import SafeBoundary from "../shared/components/SafeBoundary.jsx";
 import { makeInFlight, makeLatest } from "../utils/inFlight.js";
 import { readLocalJson } from "../utils/fetchAll.js";
+import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
 import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType } from "../auth/auditStore.js";
 import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE } from "../utils/stockEntryUndo.js";
@@ -99,7 +100,7 @@ export const saveFailed = (where, err) => {
 // ─── ROOT APP ─────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, supabaseMode } = useAuth();
+  const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode } = useAuth();
 
   // Boot mode. In Supabase mode the DB is the single source of truth — state starts EMPTY
   // and is filled by the on-mount hydration, so no demo/stale data is ever shown.
@@ -445,13 +446,20 @@ export default function App() {
   // failure. Entries stay until dismissed by hand.
   const [saveErrors, setSaveErrors] = useState([]);
   const flashSaveError = useCallback((what, detail) => {
+    // fix/deactivated-session: a write refused by RLS / a missing permission is
+    // not a network problem — say so plainly, and re-check the account at once
+    // (a deactivated user is then signed out; any other answer keeps them in).
+    if (isPermissionDenied(detail)) {
+      detail = PERMISSION_DENIED_SAVE_MSG;
+      recheckAccount?.();
+    }
     setSaveErrors((prev) => {
       // Collapse an identical repeat rather than stacking it — a retry loop
       // should not bury the screen.
       if (prev.some((e) => e.what === what && e.detail === detail)) return prev;
       return [...prev, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, what, detail, at: new Date() }];
     });
-  }, []);
+  }, [recheckAccount]);
   // dev-audit #5 — the ONE call for a fire-and-forget mirror that failed:
   // logs it (saveFailed → OfflineBanner) AND shows the persistent red toast.
   // Local state is kept as-is (the toast tells the operator the screen is not
