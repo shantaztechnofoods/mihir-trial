@@ -190,6 +190,17 @@ export async function fetchResponses() {
   return out;
 }
 
+// 2026-12-06 — the responses already saved for one hand-over, read fresh, so a
+// retried checklist save can adopt a row whose answer was lost (no duplicate).
+export async function fetchResponsesForHandover(handoverId) {
+  if (handoverId == null) return { success: true, responses: [] };
+  if (!isSupabaseEnabled()) return { success: true, responses: getLocalR().filter((x) => String(x.handoverId) === String(handoverId)) };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.from("checklist_responses").select("*").eq("handover_id", handoverId);
+  if (error) { console.warn("[checklists:responsesForHandover] failed", error); return { success: false, error: error.message }; }
+  return { success: true, responses: (data || []).map(rFrom) };
+}
+
 export async function createResponse(r) {
   if (!isSupabaseEnabled()) {
     const row = { id: Date.now(), submittedAt: new Date().toISOString(), ...r };

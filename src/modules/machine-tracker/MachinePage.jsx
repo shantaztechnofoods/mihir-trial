@@ -9,7 +9,7 @@ import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, incompleteChecklistJobs, hasChecklistResponse } from "../../utils/checklistLogic.js";
@@ -838,10 +838,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     draftOutcomeRef.current.accept.saved = true;
     clearDraft(draftStorage(), "accept", handover.machineId);
     setAcceptModal(null);
+    // 2026-12-06 (review #5) — the count of pending items actually saved.
+    const raisedCount = Number.isFinite(res.raisedJobs) ? res.raisedJobs : pendingItemsToRaise.length;
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
       appreciate(res, { kind: handover.toDepartment === "Ready" ? "ready" : "accept", user: currentUser, toDepartment: handover.toDepartment, onTime: !acceptingLate });   // appreciation moment: only after a successful save (visual only)
       sonnerToast.success(`${handover.bomKey} accepted`,
-        { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${pendingItemsToRaise.length ? ` · ${pendingItemsToRaise.length} pending item${pendingItemsToRaise.length === 1 ? "" : "s"} raised` : ""}` });
+        { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${raisedCount ? ` · ${raisedCount} pending item${raisedCount === 1 ? "" : "s"} raised` : ""}` });
     });
   };
 
@@ -2115,7 +2117,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {toAccept.map((h) => {
                       const m = machineOf(h);
                       const late = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
-                      const waited = handoverClockStart(h) ? formatDuration(Math.max(0, Math.floor((nowTick - Date.parse(handoverClockStart(h))) / 60000))) : "";
+                      const waited = handoverClockStart(h) ? formatDuration(acceptTiming(h, nowTick).minutes) : "";   // working minutes (review #4)
                       return (
                         <Card key={h.id} tone={late ? "bad" : "wait"} mid={(m && m.id) || h.machineId}>
                           {withPhoto(m, h, <div>
