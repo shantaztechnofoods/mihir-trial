@@ -104,3 +104,11 @@ test("guard: getAuditLog only returns an array", () => {
   const fn = src.slice(src.indexOf("export function getAuditLog"), src.indexOf("export function getAuditLog") + 400);
   assert.match(fn, /Array\.isArray\(/, "getAuditLog must reject non-array stored values");
 });
+
+// 2026-12-06: public.audit_log has no created_at (its timestamp is ts) — the undo-marker
+// reload asked for created_at and failed on both Trial and Live.
+test("audit store never queries audit_log.created_at (column is ts)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/auth/auditStore.js", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /from\("audit_log"\)[\s\S]{0,200}created_at/);
+});

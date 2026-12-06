@@ -159,9 +159,10 @@ export async function fetchRecentAuditByType(type, sinceIso) {
   if (!isSupabaseEnabled()) return getAuditLog().filter((a) => a && a.type === type && (!sinceIso || String(a.ts || "") >= sinceIso));
   const c = getSupabase(); if (!c) return [];
   try {
-    let q = c.from("audit_log").select("type, ref, user_name, created_at, details").eq("type", type);
-    if (sinceIso) q = q.gte("created_at", sinceIso);
-    const { data, error } = await q.order("created_at", { ascending: false }).limit(500);
+    // public.audit_log has no created_at column — its timestamp column is ts.
+    let q = c.from("audit_log").select("type, ref, user_name, ts, details").eq("type", type);
+    if (sinceIso) q = q.gte("ts", sinceIso);
+    const { data, error } = await q.order("ts", { ascending: false }).limit(500);
     if (error) { console.warn("[audit:fetchByType] failed", error.message); return []; }
     return Array.isArray(data) ? data : [];
   } catch (e) { console.warn("[audit:fetchByType] threw", e); return []; }
