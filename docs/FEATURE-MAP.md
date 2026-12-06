@@ -285,6 +285,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **"Today" line and near-limit strip** (MT UX pack): what was sent/accepted/late today (`mtUx.js:165`), a small dismissible
   warning when a machine has used 80 % of its department time (`NEAR_LIMIT_SHARE`, `mtUx.js:66`; `MachinePage.jsx:1114`),
   and a "next step" button per card (`nextStepFor`, `:1047`).
+* **Time ring around the machine photo** (staff "In your department" cards, owner option A, 2026-12-06): `TimeRing.jsx`
+  draws an SVG ring showing how much of the department target time is used, from the same `deptTimerOf` timer the chip uses
+  (`timeRing.js`: `ringTimerInput` is the one place that reads the timer; `ringTone` uses the chip's own `deptTimerOf` level, so ring and chip
+  always agree: green normally, amber from 80 %, red + gentle pulse when late, grey on hold; `timeRing.css`, reduced-motion safe). UI only; the "left / late" chip stays the text.
 * **My work / All machines** switch `:2346`, `:2354`; My Work buckets "Go and fix / Take in / Working on / **Still owed**" `:2410`;
   **My department / All departments** (`MyWork.jsx:85`). Staff **My Dashboard** (own departments only) `:1915`, `:4107`, `StaffMyDashboard.jsx`.
 * **Pending acceptance** section at the top `:2211`; **Departments that have been called** `:2470`; **released off the rack, waiting to be picked up** `:2376`.
@@ -589,7 +593,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 37. ON HOLD with reason chips + Other; Release.
 38. Acceptance timeout shows a machine as ON HOLD (overdue).
 39. Department target times (default and per BOM).
-40. Near-limit warning at 80 % of department time (once, dismissible).
+40. Near-limit warning at 80 % of department time (once, dismissible). Time ring around the machine photo shows the share of target time used.
 41. Weekly off Tuesday + holidays pause all timers.
 42. Sender undo / Pull back within 5 minutes; admin pull back.
 43. Admin "Change stage" correction.
