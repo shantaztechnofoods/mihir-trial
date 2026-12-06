@@ -14,7 +14,7 @@ import AccessDeniedPage from "../shared/components/AccessDeniedPage.jsx";
 import PageErrorBoundary from "../shared/components/PageErrorBoundary.jsx";
 import SafeBoundary from "../shared/components/SafeBoundary.jsx";
 import { makeInFlight, makeLatest } from "../utils/inFlight.js";
-import { readLocalJson } from "../utils/fetchAll.js";
+import { readLocalJson, isStaleList } from "../utils/fetchAll.js";
 import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
 import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType } from "../auth/auditStore.js";
@@ -34,7 +34,7 @@ import { fetchFollowUps } from "../stores/followupsStore.js";
 import { fetchMachines, fetchMachineLockState, appendMachineHistory as machineAppendHistory } from "../stores/machinesStore.js";
 import { fetchHandovers, fetchHandoverById } from "../stores/handoverStore.js";
 import { saveMySignature } from "../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, handoverClockStart, canAcceptHandover, findStuckAccepts } from "../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, handoverClockStart, canAcceptHandover, findStuckAccepts, shouldAutoRepairStuckAccept } from "../utils/handoverLogic.js";
 // Phase B
 import { fetchTemplates, fetchResponses } from "../stores/checklistsStore.js";
 import { fetchPendingItems } from "../stores/pendingItemsStore.js";
@@ -508,11 +508,11 @@ export default function App() {
   const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && setPos(p)); }, []);
   const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && setInwardLog(x)); }, []);
   const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && setOutwardLog(x)); }, []);
-  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && setMachineLog(m)); }, []);
+  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(m)); }, []);   // weak wifi: a failed refetch keeps the live list
   const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && setPendingLog(p)); }, []);
   // Phase A — handovers refresh. Falls back silently if table doesn't exist
   // (store handles the error).
-  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h) setHandovers(h); }); }, []);
+  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(h); }); }, []);
   // 2026-11-04 (fix/live-sync) — the five tables added to the realtime
   // publication: BOM definitions (incl. photos), checklist templates, the org
   // settings row (company name / logo / employees), vendors and follow-ups.
@@ -1067,6 +1067,10 @@ export default function App() {
   // that state, and at most once per hand-over until a failure re-arms it.
   repairStuckAcceptRef.current = ({ machine, handover }) => {
     if (!currentUser?.id || !canAcceptHandover(authCanDo, handover.toDepartment)) return;
+    // 2026-12-06 (weak-wifi safety) — only the receiving department's devices
+    // (or the user who accepted it) repair it; every other screen racing to do
+    // the same caused the flicker.
+    if (!shouldAutoRepairStuckAccept(currentUser, handover)) return;
     const done = stuckRepairDoneRef.current;
     if (done.has(handover.id)) return;
     done.add(handover.id);

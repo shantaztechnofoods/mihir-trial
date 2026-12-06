@@ -460,3 +460,97 @@ export function findStuckAccepts(machines, handovers, nowMs = Date.now(), minAge
   }
   return out;
 }
+
+// ── 2026-12-06 (weak-wifi safety) ─────────────────────────────────────────
+// A half-saved Accept: the hand-over row is accepted (final) by THIS user but
+// the machine still points at it (the move failed). Accept may be pressed
+// again to finish it — the sheet must not close as "Already accepted".
+export function canResumeAccept(handover, machine, userId) {
+  if (!handover || !machine || !userId) return false;
+  return handover.status === "accepted"
+    && String(handover.acceptedBy || "") === String(userId)
+    && String(machine.pendingHandoverId || "") === String(handover.id);
+}
+
+// The automatic repair of a half-saved Accept (App.jsx) runs only on the
+// receiving department's devices — or on the device of the user who accepted
+// it — so other departments' screens do not all race to fix (and flicker) it.
+export function shouldAutoRepairStuckAccept(user, handover) {
+  if (!user || !user.id || !handover) return false;
+  if (handover.acceptedBy && String(handover.acceptedBy) === String(user.id)) return true;
+  const depts = Array.isArray(user.departments) ? user.departments.filter(Boolean) : [];
+  return !!handover.toDepartment && depts.includes(handover.toDepartment);
+}
+
+// Runs follow-up saves (pending jobs, checklist) one by one and returns the
+// ones that failed, each still holding its `run` so the same task can be
+// retried later. Never throws.
+export async function runPendingSaves(tasks) {
+  const failed = [];
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || typeof t.run !== "function") continue;
+    let r;
+    try { r = await t.run(); } catch (e) { r = { success: false, error: (e && e.message) || String(e) }; }
+    if (!r || !r.success) failed.push({ ...t, error: (r && r.error) || "unknown error" });
+  }
+  return { ok: failed.length === 0, failed };
+}
+
+// "Sent, but 2 jobs not saved — tap to retry" (kind "checklist" or "job").
+export function partialSaveText(failed, verb = "Sent") {
+  const list = Array.isArray(failed) ? failed : [];
+  const jobs = list.filter((t) => t && t.kind !== "checklist").length;
+  const chk = list.some((t) => t && t.kind === "checklist");
+  const parts = [];
+  if (chk) parts.push("the checklist");
+  if (jobs) parts.push(`${jobs} job${jobs === 1 ? "" : "s"}`);
+  if (!parts.length) return "";
+  return `${verb}, but ${parts.join(" and ")} not saved — tap to retry`;
+}
+
+// ── 2026-12-06 (weak-wifi safety, idempotent writes) ──────────────────────
+// A pending hand-over that is the same send as the one being retried: same
+// machine and hop, sent by this user. On weak wifi a create can commit on the
+// server after the client gave up (timeout); the retry adopts that row and
+// links it instead of inserting a second hand-over.
+export function isAdoptableHandover(h, { machineId, fromDepartment, toDepartment, userId } = {}) {
+  return !!(h && userId && h.status === "pending"
+    && String(h.machineId) === String(machineId)
+    && h.fromDepartment === fromDepartment && h.toDepartment === toDepartment
+    && String(h.sentBy || "") === String(userId));
+}
+
+// One stable key per Finish & Transfer send (kept on the open popup, reused
+// by every retry of that send).
+export function newSendKey(now = Date.now(), rnd = Math.random) {
+  return `send-${now.toString(36)}-${Math.floor(rnd() * 1e9).toString(36)}`;
+}
+
+// A job already saved for this hand-over (same text, kind and owner) — so a
+// retried save adopts it instead of inserting it twice.
+const normText = (t) => String(t || "").trim().replace(/\s+/g, " ").toLowerCase();
+export function findSameJob(items, { machineId, raisedInHandoverId, description, kind, assignedDepartment } = {}) {
+  return (Array.isArray(items) ? items : []).find((x) => x
+    && String(x.machineId) === String(machineId)
+    && String(x.raisedInHandoverId) === String(raisedInHandoverId)
+    && normText(x.description) === normText(description)
+    && (!kind || !x.kind || x.kind === kind)
+    && (!assignedDepartment || !x.assignedDepartment || x.assignedDepartment === assignedDepartment)) || null;
+}
+
+// A save that is safe to retry: the first call inserts; every later call
+// first looks for the row the earlier call may have committed (answer lost)
+// and adopts it. If that look-up itself fails it refuses (never inserts
+// blindly). `find` → { success, found }, `create` → { success, ... }.
+export function idempotentSave({ find, create, checkFirst = false }) {
+  let tries = 0;
+  return async () => {
+    if (tries++ > 0 || checkFirst) {
+      let f;
+      try { f = await find(); } catch (e) { f = { success: false, error: (e && e.message) || String(e) }; }
+      if (!f || !f.success) return { success: false, error: (f && f.error) || "could not check what was already saved" };
+      if (f.found) return { success: true, adopted: true, found: f.found };
+    }
+    return create();
+  };
+}

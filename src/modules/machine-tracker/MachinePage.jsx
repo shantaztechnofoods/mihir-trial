@@ -9,7 +9,7 @@ import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers } from "../../utils/checklistLogic.js";
@@ -41,7 +41,7 @@ import "./mtMotion.css";
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { tapHaptic } from "../../utils/haptics.js";
-import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT } from "./mtDraft.js";
+import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js";
 
@@ -340,20 +340,40 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   useEffect(() => { draftUnmountRef.current = false; return () => { draftUnmountRef.current = true; }; }, []);
   const acceptDraftId = acceptModal ? acceptModal.handover?.machineId : null;
   const finishDraftId = finishModal ? finishModal.machine?.id : null;
+  // 2026-12-06 (weak-wifi safety) — the draft is now kept while the popup is
+  // open whether or not the device reports online (weak wifi still reads as
+  // online), and cleared only after a fully successful save: a close after a
+  // failed save keeps it (draftOutcomeRef).
+  const draftOutcomeRef = useRef({ accept: { saved: false, failed: false }, finish: { saved: false, failed: false } });
   useEffect(() => {
-    if (online || !acceptModal || !acceptModal.handover) return;
+    if (!acceptModal || !acceptModal.handover) return;
     const d = pickDraft("accept", acceptModal, acceptModal.handover.id);
     if (draftHasInput(d, draftFreshRef.current.accept)) writeDraft(draftStorage(), "accept", acceptModal.handover.machineId, d);
-  }, [online, acceptModal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [acceptModal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (online || !finishModal || !finishModal.machine) return;
+    if (!finishModal || !finishModal.machine) return;
     const m = finishModal.machine;
     const d = pickDraft("finish", finishModal, `${m.currentDepartment || m.stage}|${m.departmentEnteredAt || ""}`);
     if (draftHasInput(d, draftFreshRef.current.finish)) writeDraft(draftStorage(), "finish", m.id, d);
-  }, [online, finishModal]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [finishModal]); // eslint-disable-line react-hooks/exhaustive-deps
   // Popup closed in this session (saved or cancelled) → its draft goes.
-  useEffect(() => { if (acceptDraftId == null) return undefined; const id = acceptDraftId; return () => { if (!draftUnmountRef.current) clearDraft(draftStorage(), "accept", id); }; }, [acceptDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (finishDraftId == null) return undefined; const id = finishDraftId; return () => { if (!draftUnmountRef.current) clearDraft(draftStorage(), "finish", id); }; }, [finishDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (acceptDraftId == null) return undefined; const id = acceptDraftId; draftOutcomeRef.current.accept = { saved: false, failed: false }; return () => { if (!draftUnmountRef.current && shouldClearDraftOnClose(draftOutcomeRef.current.accept)) clearDraft(draftStorage(), "accept", id); }; }, [acceptDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (finishDraftId == null) return undefined; const id = finishDraftId; draftOutcomeRef.current.finish = { saved: false, failed: false }; return () => { if (!draftUnmountRef.current && shouldClearDraftOnClose(draftOutcomeRef.current.finish)) clearDraft(draftStorage(), "finish", id); }; }, [finishDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // "Sent, but 2 jobs not saved — tap to retry": the failed follow-up saves
+  // (with their data) stay in the toast until retried successfully.
+  const offerFollowUpRetry = (res, verb) => {
+    if (!res || !Array.isArray(res.failedSaves) || !res.failedSaves.length || typeof res.retryFailedSaves !== "function") return false;
+    sonnerToast.warning(partialSaveText(res.failedSaves, verb), {
+      duration: Infinity,
+      description: res.failedSaves.map((t) => t.label).filter(Boolean).slice(0, 3).join(" · "),
+      action: { label: "Retry", onClick: async () => {
+        let again;
+        try { again = await res.retryFailedSaves(); } catch (e) { again = { success: true, failedSaves: res.failedSaves, retryFailedSaves: res.retryFailedSaves }; }
+        if (!offerFollowUpRetry(again, verb)) sonnerToast.success("All saved");
+      } },
+    });
+    return true;
+  };
   const [transferBusy, setTransferBusy] = useState(false);
 
   // Pending handovers filtered to those awaiting acceptance.
@@ -603,6 +623,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // collected at Transfer; the signed-in user is recorded as the transferer.
     if (!currentUser?.id) { showToast("Not signed in", "Sign in again to transfer.", "warning"); return; }
     const transferrerName = currentUser.fullName || currentUser.username || null;
+    // 2026-12-06 (weak-wifi safety) — one key per send, kept on the open popup
+    // and reused by every retry, so a retry never creates a second hand-over.
+    const sendKey = finishModal.sendKey || newSendKey();
+    if (!finishModal.sendKey) setFinishModal((prev) => prev ? { ...prev, sendKey } : prev);
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setTransferBusy(true);
@@ -627,12 +651,21 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeName: transferrerName,
         mainEmployeeSignatureSvg: null,   // Transfer needs no signature (Accept still does)
         actingMainEmployeeId: null,
+        sendKey,
       });
-      if (res && res.success === false) {
-        showToast("Transfer failed", res.error || "Unknown error", "urgent");
+      if (!res || res.success === false) {
+        draftOutcomeRef.current.finish.failed = true;
+        showToast("Transfer failed", (res && res.error) || "Unknown error", "urgent");
         return;
       }
+      // 2026-12-06 (weak-wifi safety) — sent, but some owed jobs / the
+      // checklist did not save: no plain success; offer a retry instead and
+      // keep the draft (it is cleared only after a fully successful save).
+      const partial = Array.isArray(res.failedSaves) && res.failedSaves.length > 0;
+      if (partial) draftOutcomeRef.current.finish.failed = true;
+      else { draftOutcomeRef.current.finish.saved = true; clearDraft(draftStorage(), "finish", machine.id); }
       setFinishModal(null);
+      if (partial) { offerFollowUpRetry(res, `${machine.bomKey} sent to ${toDepartment}`); return; }
       const backToRack = !!machine.rackSlot && fromDepartment === "Assembly" && isRackReleaseHop(fromDepartment, toDepartment);
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
         celebrate("Sent");   // world UI: success moment (visual only)
@@ -640,6 +673,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — an admin sends it to ${toDepartment} from the Rack View`
             : `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}${overrunMinutes > 0 ? `Awaiting accept · Overrun ${formatDuration(overrunMinutes)}` : "Awaiting accept"}` });
       });
+    } catch (e) {
+      draftOutcomeRef.current.finish.failed = true;
+      showToast("Transfer failed", (e && e.message) || "Unknown error", "urgent");
     } finally {
       setTransferBusy(false);
     }
@@ -686,7 +722,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // A hand-over accepted meanwhile (other device, double click) is refused
     // before any write.
     const live = (handovers || []).find((x) => x.id === acceptModal.handover.id);
-    if (!live || live.status !== "pending") { setAcceptModal(null); showToast("Already accepted", "This machine was accepted already — the list has been refreshed.", "warning"); return; }
+    // 2026-12-06 — except a half-saved accept by this user (accepted, machine
+    // not moved yet): pressing Accept again finishes it.
+    const liveMachine = live ? (machineLog || []).find((m) => String(m.id) === String(live.machineId)) : null;
+    if (!live || (live.status !== "pending" && !canResumeAccept(live, liveMachine, currentUser?.id))) { setAcceptModal(null); showToast("Already accepted", "This machine was accepted already — the list has been refreshed.", "warning"); return; }
     const { handover, password, sigSvg, checklistTemplate, checklistAnswers,
             acceptTeamMembers = [], holdReason = "" } = acceptModal;
     // 2026-10-30 — a machine accepted after its acceptance window (ON HOLD)
@@ -730,7 +769,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setAcceptModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
     const pendingItemsToRaise = cleanPendingJobs(acceptModal.pendingItemsToRaise);
-    const res = await onAcceptHandover({ handoverId: handover.id, password, pendingItemsToRaise, holdReason: holdReason.trim(),
+    // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
+    let res;
+    try {
+    res = await onAcceptHandover({ handoverId: handover.id, password, pendingItemsToRaise, holdReason: holdReason.trim(),
                                          // Pass through so the handler can snapshot the Before-Receive response.
                                          checklistTemplate, checklistAnswers,
                                          stage: "before_receive", department: handover.toDepartment,
@@ -738,15 +780,25 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                          acceptTeamMembers: acceptTeamMembers.filter(Boolean),
                                          // This acceptance's own signature (snapshotted on the hand-over row).
                                          signatureSvg: sigSvg });
+    } catch (e) {
+      res = { success: false, error: (e && e.message) || "Accept failed." };
+    } finally {
+      if (!res || res.success === false) draftOutcomeRef.current.accept.failed = true;
+    }
     // Remember the receiving crew for the next machine into this department.
     // Only on a confirmed accept.
     if (res && res.success !== false) {
       writeTeamMemory("accept", handover.toDepartment, acceptTeamMembers.filter(Boolean));
     }
     if (!res || res.success === false) {
-      setAcceptModal((prev) => prev ? { ...prev, busy: false, error: res?.error || "Accept failed." } : prev);
+      // A half-saved accept keeps the sheet open on the accepted hand-over
+      // (the live-update sync would otherwise close it as "changed").
+      setAcceptModal((prev) => prev ? { ...prev, busy: false, error: res?.error || "Accept failed.",
+        ...(res && res.halfAccepted && res.handover ? { handover: res.handover } : {}) } : prev);
       return;
     }
+    draftOutcomeRef.current.accept.saved = true;
+    clearDraft(draftStorage(), "accept", handover.machineId);
     setAcceptModal(null);
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
       celebrate(handover.toDepartment === "Ready" ? "Ready" : "Accepted", { big: handover.toDepartment === "Ready" });   // world UI: success moment (visual only; confetti only for Ready)
