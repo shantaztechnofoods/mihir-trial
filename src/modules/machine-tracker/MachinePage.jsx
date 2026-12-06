@@ -12,7 +12,7 @@ import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
-import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers } from "../../utils/checklistLogic.js";
+import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, incompleteChecklistJobs, hasChecklistResponse } from "../../utils/checklistLogic.js";
 import { reconcileTeam, readTeamMemory, writeTeamMemory } from "../../utils/teamMemory.js";
 import { reconcileOpenRecord } from "../../realtime/liveRecord.js";
 import { useOnline } from "../../shared/components/OfflineBanner.jsx";
@@ -489,24 +489,55 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!template) return;
     setDuringWorkModal({ machine, template, answers: startChecklistResponse(template), busy: false, error: "" });
   };
+  // 2026-12-06 — a ✗ During-Work point (with its reason) is raised as a
+  // pending job on this machine for this department, through the same
+  // Pending Jobs path as "Report an issue" (onRaisePendingItem, audited). A
+  // worker who cannot raise jobs is told the reason stays with the checklist.
+  const duringRaisesJobs = !!onRaisePendingItem && canDo("machines", "accept");
   const submitDuringWork = async () => {
     if (!duringWorkModal || duringWorkModal.busy) return;
     const { machine, template, answers } = duringWorkModal;
     const chk = validateChecklistAnswers(answers);
     if (!chk.ok) {
-      setDuringWorkModal((prev) => prev ? { ...prev, error: checklistProblemText(chk) } : prev);
+      setDuringWorkModal((prev) => prev ? { ...prev, error: checklistProblemText(chk, { raisesJob: duringRaisesJobs }) } : prev);
       flagChecklist("[data-during-checklist]");
       return;
     }
     tapHaptic();   // worker-ease: Save tap registered
     setDuringWorkModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-    const r = await onSubmitDuringWorkChecklist?.({ machine, template, answers });
-    if (r && r.success === false) {
-      setDuringWorkModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Save failed" } : prev);
-      return;
+    // Review of #407: nothing below may leave the popup stuck on "busy". A
+    // throw from the save or from any job raise is caught; busy is always
+    // cleared, and the points whose job did not save are named.
+    try {
+      let r;
+      try { r = await onSubmitDuringWorkChecklist?.({ machine, template, answers }); }
+      catch (e) { r = { success: false, error: (e && e.message) || "Save failed" }; }
+      if (r && r.success === false) {
+        setDuringWorkModal((prev) => prev ? { ...prev, error: r.error || "Save failed" } : prev);
+        return;
+      }
+      const dwDept = machine.currentDepartment || machine.stage;
+      let jobsRaised = 0;
+      const failedPoints = [];
+      if (duringRaisesJobs) {
+        for (const job of incompleteChecklistJobs(answers, "During Work")) {
+          let pr;
+          try {
+            pr = await onRaisePendingItem({
+              machineId: machine.id, description: job.description,
+              assignedDepartment: dwDept, raisedInDepartment: dwDept, reason: job.reason,
+            });
+          } catch (e) { pr = { success: false, error: (e && e.message) || "error" }; }
+          if (pr && pr.success === false) failedPoints.push(job.description.replace(/^Checklist not completed \(During Work\): /, ""));
+          else jobsRaised += 1;
+        }
+      }
+      setDuringWorkModal(null);
+      showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${dwDept}${jobsRaised ? ` · ${jobsRaised} pending job${jobsRaised === 1 ? "" : "s"} raised` : ""}`);
+      if (failedPoints.length) showToast("Pending job not saved", `Not raised: ${failedPoints.join("; ")}. Raise ${failedPoints.length === 1 ? "it" : "them"} again with Report an issue.`, "urgent");
+    } finally {
+      setDuringWorkModal((prev) => prev ? { ...prev, busy: false } : prev);
     }
-    setDuringWorkModal(null);
-    showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${machine.currentDepartment || machine.stage}`);
   };
 
   // 2026-11-03 — Assemble on a rack machine first asks the Assembly
@@ -514,8 +545,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // selected machine whose BOM has one; only then is onStartProduction called,
   // unchanged. No template → starts exactly as before.
   const startChkTemplate = (m) => pickTemplate(checklistTemplates, m.bomKey, "Assembly", "before_receive");
+  // 2026-12-06 — a machine that already has this template's Before Starting
+  // Work answer (saved before a cancel / failed retry) is not asked again, so
+  // the answer is never saved twice and its pending jobs are never doubled.
+  const startChkDone = (m) => { const t = startChkTemplate(m); return !!t && hasChecklistResponse(checklistResponses, m.id, t.id, "before_receive"); };
   const startWithChecklist = (ids, after) => {
-    const queue = machineLog.filter((m) => ids.includes(m.id) && m.stage === "BOM Issued" && startChkTemplate(m));
+    const queue = machineLog.filter((m) => ids.includes(m.id) && m.stage === "BOM Issued" && startChkTemplate(m) && !startChkDone(m));
     if (!queue.length || !onSubmitDuringWorkChecklist) { after(onStartProduction ? onStartProduction(ids) : { success: false }); return; }
     const t = startChkTemplate(queue[0]);
     setStartChk({ queue, idx: 0, ids, template: t, answers: startChecklistResponse(t), busy: false, error: "", after });
@@ -532,7 +567,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     tapHaptic();   // worker-ease: Save tap registered
     setStartChk((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
     const machine = queue[idx];
-    const r = await onSubmitDuringWorkChecklist({ machine, template, answers, stage: "before_receive", department: "Assembly" });
+    const already = hasChecklistResponse(checklistResponses, machine.id, template?.id, "before_receive");
+    const r = already ? { success: true } : await onSubmitDuringWorkChecklist({ machine, template, answers, stage: "before_receive", department: "Assembly" });
     if (r && r.success === false) { setStartChk((prev) => prev ? { ...prev, busy: false, error: r.error || "NOT SAVED" } : prev); return; }
     if (idx + 1 < queue.length) {
       const t = startChkTemplate(queue[idx + 1]);
@@ -5625,7 +5661,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 <div data-during-checklist>
                 <ChecklistRows answers={answers}
                   onToggle={(i, v) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: toggleAnswer(prev.answers, i, v) } : prev)}
-                  onRemark={(i, t) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: setAnswerRemark(prev.answers, i, t) } : prev)} />
+                  onRemark={(i, t) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: setAnswerRemark(prev.answers, i, t) } : prev)}
+                  voice={canVoice ? (i, a, field) => (
+                    <VoiceNoteRecorder place="During-Work checklist" item={a.label} disabled={!!busy}
+                                       setText={(fn) => setDuringWorkModal((prev) => prev ? { ...prev, error: "", answers: setAnswerRemark(prev.answers, i, fn(((prev.answers || [])[i] || {}).remark || "")) } : prev)}>{field}</VoiceNoteRecorder>
+                  ) : null} />
                 </div>
                 {error && (
                   <div className="rounded-lg px-3 py-2 text-[11px] font-semibold"
