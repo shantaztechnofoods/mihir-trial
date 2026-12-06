@@ -198,6 +198,19 @@ export async function fetchPendingItems() {
   return out;
 }
 
+// 2026-12-06 (weak-wifi safety) — the jobs raised in one hand-over, fresh
+// from the DB, so a retried save can find a job that did commit (its answer
+// was lost) instead of inserting it twice. { success, items } — success:false
+// on a read error (the caller then must not insert blindly).
+export async function fetchPendingItemsForHandover(handoverId) {
+  if (handoverId == null) return { success: true, items: [] };
+  if (!isSupabaseEnabled()) return { success: true, items: getLocal().filter((x) => String(x.raisedInHandoverId) === String(handoverId)) };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.from("pending_handover_items").select("*").eq("raised_in_handover_id", handoverId);
+  if (error) { console.warn("[pending_items:fetchForHandover] failed", error); return { success: false, error: error.message }; }
+  return { success: true, items: (data || []).map(fromRow) };
+}
+
 export async function createPendingItem(p) {
   if (!isSupabaseEnabled()) {
     const row = fromRow({ id: Date.now(), raised_at: new Date().toISOString(), ...toRow(p) });
