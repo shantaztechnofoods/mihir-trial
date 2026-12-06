@@ -5,17 +5,24 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 
-// Fetch audit history from Supabase (when enabled). Returns [] on failure.
-// Caller can fall back to getAuditLog() if Supabase is unavailable.
-export async function fetchAuditFromSupabase({ limit = 1000 } = {}) {
+export const AUDIT_PAGE_SIZE = 1000;
+
+// Fetch ONE page of audit history from Supabase (when enabled), newest first.
+// Returns null on failure / local mode; the caller then keeps the local log.
+// 2026-12-06 — server-side paging: `offset` + `limit` map to .range(), so the
+// page's "Load older" button reads the next 1000 rows instead of the list being
+// silently cut at 1000. Ordered by ts then id so pages never overlap or skip.
+export async function fetchAuditFromSupabase({ limit = AUDIT_PAGE_SIZE, offset = 0 } = {}) {
   if (!isSupabaseEnabled()) return null;
   const c = getSupabase();
   if (!c) return null;
+  const from = Math.max(0, Number(offset) || 0);
   const { data, error } = await c
     .from("audit_log")
     .select("*")
     .order("ts", { ascending: false })
-    .limit(limit);
+    .order("id", { ascending: false })
+    .range(from, from + limit - 1);
   if (error) {
     if (typeof console !== "undefined") {
       // eslint-disable-next-line no-console
