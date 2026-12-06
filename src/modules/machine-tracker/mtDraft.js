@@ -91,11 +91,12 @@ export function shouldClearDraftOnClose({ saved = false, failed = false } = {}) 
 }
 
 // The receiver's follow-up writes of an Accept (pending jobs, checklist,
-// rating) are made once per hand-over. Remembered on the device so pressing
+// rating) are made once per hand-over, each part ("<handoverId>:rating", …)
+// marked only after it saved. Remembered on the device so pressing
 // Accept again to finish a half-saved accept (even after a reload) does not
 // write them twice.
 export const ACCEPT_EXTRAS_KEY = "erp_mt_accept_extras_done";
-const EXTRAS_KEEP = 50;
+const EXTRAS_KEEP = 200;
 const readExtras = (storage) => {
   try { const a = JSON.parse((storage && storage.getItem(ACCEPT_EXTRAS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
 };

@@ -131,3 +131,95 @@ test("draft: kept while open (not only offline), cleared only after a full save"
   assert.doesNotMatch(page, /if \(online \|\| !acceptModal/);
   assert.doesNotMatch(page, /if \(online \|\| !finishModal/);
 });
+
+// ── PR #403 review: idempotent writes (no duplicate hand-over / jobs) ──────
+import { isAdoptableHandover, newSendKey, findSameJob, idempotentSave } from "../src/utils/handoverLogic.js";
+
+test("isAdoptableHandover: only this user's pending hand-over of the same machine and hop", () => {
+  const m = { machineId: 7, fromDepartment: "Mechanical", toDepartment: "Electrical", userId: "u1" };
+  const h = { id: 99, status: "pending", machineId: 7, fromDepartment: "Mechanical", toDepartment: "Electrical", sentBy: "u1" };
+  assert.equal(isAdoptableHandover(h, m), true);
+  assert.equal(isAdoptableHandover({ ...h, sentBy: "u2" }, m), false);
+  assert.equal(isAdoptableHandover({ ...h, status: "accepted" }, m), false);
+  assert.equal(isAdoptableHandover({ ...h, toDepartment: "Trial" }, m), false);
+  assert.equal(isAdoptableHandover({ ...h, machineId: 8 }, m), false);
+  assert.equal(isAdoptableHandover(null, m), false);
+});
+
+test("newSendKey: unique per send", () => {
+  const a = newSendKey(1000, () => 0.1), b = newSendKey(1000, () => 0.2);
+  assert.match(a, /^send-/);
+  assert.notEqual(a, b);
+});
+
+// A fake DB + a create that commits on the server but whose answer is lost
+// (the 20 s timeout) — the weak-wifi case the review flagged.
+function fakeDb() {
+  const rows = [];
+  let lose = 1;   // the first insert commits, but the client sees a timeout
+  return {
+    rows,
+    create: async (row) => {
+      if (row.unique && rows.some((r) => r.status === "pending" && r.machineId === row.machineId)) return { success: false, error: "duplicate key value (one pending per machine)" };
+      const saved = { id: rows.length + 1, status: "pending", ...row };
+      rows.push(saved);
+      if (lose-- > 0) throw new Error("The server did not answer in time");
+      return { success: true, item: saved };
+    },
+  };
+}
+
+test("duplicate transfer: a retried owed-job save after a lost answer adopts the committed row (1 row, not 2)", async () => {
+  const db = fakeDb();
+  const spec = { machineId: 7, raisedInHandoverId: 99, description: "Motor  bracket", kind: "owed", assignedDepartment: "Mechanical" };
+  const save = idempotentSave({
+    find: async () => ({ success: true, found: findSameJob(db.rows, { ...spec, description: "motor bracket" }) }),
+    create: () => db.create(spec),
+  });
+  const r = await runPendingSaves([{ kind: "job", label: "Motor bracket", run: save }]);
+  assert.equal(r.ok, false, "first try reports the timeout");
+  const again = await runPendingSaves(r.failed);       // the worker taps Retry
+  assert.equal(again.ok, true);
+  assert.equal(db.rows.length, 1, "no duplicate pending job");
+});
+
+test("duplicate transfer: a retry whose look-up fails refuses instead of inserting blindly", async () => {
+  let inserts = 0;
+  const save = idempotentSave({ find: async () => ({ success: false, error: "offline" }), create: async () => { inserts++; return { success: inserts > 1 }; } });
+  assert.equal((await save()).success, false);
+  const second = await save();
+  assert.equal(second.success, false);
+  assert.match(second.error, /offline/);
+  assert.equal(inserts, 1);
+});
+
+test("duplicate transfer: checkFirst adopts on the very first call (adopted hand-over)", async () => {
+  let inserts = 0;
+  const save = idempotentSave({ checkFirst: true, find: async () => ({ success: true, found: { id: 5 } }), create: async () => { inserts++; return { success: true }; } });
+  const r = await save();
+  assert.equal(r.adopted, true);
+  assert.equal(inserts, 0);
+});
+
+test("duplicate transfer: Finish & Transfer reuses one send key and adopts its own committed hand-over", () => {
+  const src = read("src/modules/machine-tracker/handlers.js");
+  // retry of an attempted send: fresh DB look-up first; read error refuses
+  assert.match(src, /if \(retryOfSend && !adopt\) \{\n\s*const found = await fetchPendingHandoverForMachine\(machineId\);\n\s*if \(!found\.success\) return \{ success: false/);
+  // a failed create (timeout after commit / one-pending index) adopts its own row
+  assert.match(src, /let res = adopt \? \{ success: true, handover: adopt, adopted: true \} : await handoverCreate\(payload\);\n\s*if \(!res\.success\) \{\n\s*const found = await fetchPendingHandoverForMachine\(machineId\);\n\s*if \(found\.success && isAdoptableHandover\(found\.handover, adoptMatch\)\)/);
+  // the job saves are idempotent (Retry never inserts a second job)
+  assert.match(src, /const saveJob = idempotentSave\(\{\n\s*checkFirst: !!res\.adopted,/);
+  assert.match(src, /setHandovers\(\(prev\) => \[res\.handover, \.\.\.prev\.filter\(\(h\) => h\.id !== res\.handover\.id\)\]\)/);
+  const page = read("src/modules/machine-tracker/MachinePage.jsx");
+  assert.match(page, /const sendKey = finishModal\.sendKey \|\| newSendKey\(\);/);
+  assert.match(page, /actingMainEmployeeId: null,\n\s*sendKey,/);
+});
+
+test("half-saved accept: each follow-up part is marked done only after it saved", () => {
+  const src = read("src/modules/machine-tracker/handlers.js");
+  assert.doesNotMatch(src, /await saveAcceptExtras\(\);\n\s*markAcceptExtrasDone/);
+  assert.match(src, /if \(r\.success\) markPart\(key\);/);
+  assert.match(src, /if \(cr\.success\) \{\n\s*markPart\("checklist"\);/);
+  assert.match(src, /if \(ratingRes\.success\) \{\n\s*markPart\("rating"\);/);
+  assert.match(src, /checkFirst: resumeAccept,/);
+});

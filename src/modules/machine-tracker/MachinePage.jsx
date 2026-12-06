@@ -9,7 +9,7 @@ import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers } from "../../utils/checklistLogic.js";
@@ -623,6 +623,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // collected at Transfer; the signed-in user is recorded as the transferer.
     if (!currentUser?.id) { showToast("Not signed in", "Sign in again to transfer.", "warning"); return; }
     const transferrerName = currentUser.fullName || currentUser.username || null;
+    // 2026-12-06 (weak-wifi safety) — one key per send, kept on the open popup
+    // and reused by every retry, so a retry never creates a second hand-over.
+    const sendKey = finishModal.sendKey || newSendKey();
+    if (!finishModal.sendKey) setFinishModal((prev) => prev ? { ...prev, sendKey } : prev);
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setTransferBusy(true);
@@ -647,6 +651,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeName: transferrerName,
         mainEmployeeSignatureSvg: null,   // Transfer needs no signature (Accept still does)
         actingMainEmployeeId: null,
+        sendKey,
       });
       if (!res || res.success === false) {
         draftOutcomeRef.current.finish.failed = true;
