@@ -416,3 +416,36 @@ test("console capture helper restores the real console", () => {
   withCapturedConsole(() => { console.error("swallowed"); });
   assert.equal(console.error, before);
 });
+
+test("checklistsStore.updateTemplate: version is guarded at write time and a conflict retries once", async () => {
+  const real = { info: console.info, warn: console.warn, error: console.error };
+  console.info = () => {}; console.warn = () => {}; console.error = () => {};
+  let reads = 0; const writes = [];
+  try {
+    CLIENT = {
+      from: () => {
+        const ops = []; let isWrite = false; let payload = null; const b = {};
+        for (const m of ["select", "eq", "update"]) {
+          b[m] = (...a) => { if (m === "update") { isWrite = true; payload = a[0]; } ops.push([m, ...a]); return b; };
+        }
+        const settle = () => {
+          if (!isWrite) { reads += 1; return Promise.resolve({ data: { version: reads === 1 ? 4 : 5 }, error: null }); }
+          writes.push({ ops: [...ops], payload });
+          return Promise.resolve(writes.length === 1 ? { data: [], error: null } : { data: [{ id: "t-1" }], error: null });
+        };
+        b.maybeSingle = settle; b.single = settle; b.then = (ok, err) => settle().then(ok, err);
+        return b;
+      },
+    };
+    const res = await checklistsStore.updateTemplate("t-1", { name: "Renamed" });
+    assert.equal(res.success, true);
+    assert.equal(writes.length, 2, "one conflict → exactly one retry");
+    assert.equal(writes[0].payload.version, 5);
+    assert.ok(writes[0].ops.some((o) => o[0] === "eq" && o[1] === "version" && o[2] === 4));
+    assert.equal(writes[1].payload.version, 6);
+    assert.ok(writes[1].ops.some((o) => o[0] === "eq" && o[1] === "version" && o[2] === 5));
+  } finally {
+    Object.assign(console, real);
+    CLIENT = null;
+  }
+});

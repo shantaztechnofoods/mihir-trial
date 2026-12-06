@@ -7,6 +7,7 @@ import { getCurrSymbol } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { CustomTooltip, MetricCard, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { countedPOs, monthlyPOValue } from "./poAnalytics.js";
 
 export const monthlyPOData = [
   { month: "Nov", value: 280, orders: 12 },
@@ -61,34 +62,18 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
     { name: "Critical", value: critCount, color: "#b91c1c" },
   ];
 
-  // Live PO spend metrics
-  const totalSpend = pos.reduce((s, p) => s + (Number(p.amount || p.subtotal) || 0), 0);
-  const avgPOValue = pos.length > 0 ? Math.round(totalSpend / pos.length) : 0;
+  // Live PO spend metrics — rejected / cancelled POs are not spend (poAnalytics.js).
+  const activePOs = countedPOs(pos);
+  const totalSpend = activePOs.reduce((s, p) => s + (Number(p.amount || p.subtotal) || 0), 0);
+  const avgPOValue = activePOs.length > 0 ? Math.round(totalSpend / activePOs.length) : 0;
   const totalInvValue = allItems.reduce((s, i) => s + (Number(i.stock) || 0) * (Number(i.lastPurchaseRate) || 0), 0);
 
-  // Monthly PO trend — group by month name
-  const monthOrder = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
-  const monthlyMap = {};
-  pos.forEach((p) => {
-    const dateStr = p.date || "";
-    const parts   = dateStr.split(" ");
-    // "5 May 2025" → parts[1] = "May"; ISO "2025-05-15" → fall through to Date parse
-    let month = (parts.length >= 3 && monthOrder.includes(parts[1])) ? parts[1] : null;
-    if (!month) {
-      const d = new Date(dateStr);
-      if (!isNaN(d.getTime())) month = monthOrder[d.getMonth()];
-    }
-    if (!month) return; // skip unparseable dates — do not add a "?" bucket
-    if (!monthlyMap[month]) monthlyMap[month] = { month, value: 0, orders: 0 };
-    monthlyMap[month].value  += Math.round((p.amount || p.subtotal || 0) / 1000);
-    monthlyMap[month].orders += 1;
-  });
-  const monthlyPOTrend = Object.values(monthlyMap)
-    .sort((a, b) => monthOrder.indexOf(a.month) - monthOrder.indexOf(b.month));
+  // Monthly PO trend — grouped by year-month, oldest first, exact sums rounded once.
+  const monthlyPOTrend = monthlyPOValue(pos);
 
   // Spend by category from PO line items
   const catSpend = {};
-  pos.forEach((p) => (p.lineItems || []).forEach((li) => {
+  activePOs.forEach((p) => (p.lineItems || []).forEach((li) => {
     const cat = li.category || "Other";
     catSpend[cat] = (catSpend[cat] || 0) + (Number(li.amount) || 0);
   }));
@@ -100,7 +85,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
 
   // Vendor PO counts from live pos
   const vendorCounts = {};
-  pos.forEach((p) => { const vk = p.vendor || "Unknown vendor"; vendorCounts[vk] = (vendorCounts[vk] || 0) + 1; });
+  activePOs.forEach((p) => { const vk = p.vendor || "Unknown vendor"; vendorCounts[vk] = (vendorCounts[vk] || 0) + 1; });
   const vendorPOData = Object.entries(vendorCounts)
     .map(([name, count]) => ({ name: name.length > 14 ? name.slice(0, 13) + "…" : name, count })) // first word only made "Shree A" and "Shree B" both read "Shree"
     .sort((a, b) => b.count - a.count)
@@ -119,12 +104,12 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
       {/* 2026-12-05 — the "All time", "Email Report" and "Download PDF" header
           buttons had no click action (no handler exists), so they are hidden
           until a real feature backs them. A dead button confuses workers. */}
-      <Topbar title="Analytics & Reports" subtitle={`${pos.length} POs · ${totalItems} SKUs tracked`} />
+      <Topbar title="Analytics & Reports" subtitle={`${activePOs.length} POs · ${totalItems} SKUs tracked`} />
 
       <div className="p-6 space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <MetricCard label="Total PO Spend"  value={fmtVal(totalSpend)}   delta="Live from POs" />
-          <MetricCard label="Avg PO Value"    value={fmtVal(avgPOValue)}   delta={`${pos.length} POs`} />
+          <MetricCard label="Avg PO Value"    value={fmtVal(avgPOValue)}   delta={`${activePOs.length} POs`} />
           <MetricCard label="Inventory Value" value={fmtVal(totalInvValue)} delta="Live stock × rate" />
           <MetricCard label="Active SKUs"     value={totalItems.toString()} delta={critCount > 0 ? `${critCount} critical` : "All healthy"} />
         </div>
@@ -140,7 +125,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
                 <YAxis tick={{ fill: "#475569", fontSize: 11 }} />
                 <Tooltip content={<CustomTooltip />} />
                 <Bar isAnimationActive={false} dataKey="value" name="PO Value (₹K)" fill="#2E50D620" stroke="#2E50D6" strokeWidth={1.5} radius={[3, 3, 0, 0]} />
-                {pos.length === 0 && <Customized component={ChartEmptyNote} />}
+                {activePOs.length === 0 && <Customized component={ChartEmptyNote} />}
               </BarChart>
             </ResponsiveContainer>
             )}</ChartSlot>

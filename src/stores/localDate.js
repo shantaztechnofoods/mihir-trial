@@ -10,3 +10,25 @@ export function localIsoDate(d = new Date()) {
   const pad = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+// ── India Standard Time, fixed (2026-12-06) ──────────────────────────────
+// The factory works in IST (UTC+5:30, no daylight saving). The working
+// calendar (Tuesday off, holidays, day boundaries) must give the same answer
+// on a phone whose clock is set to another time zone, so these helpers never
+// read the browser's zone.
+export const IST_OFFSET_MS = 330 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const istShift = (ms) => new Date(Number(ms) + IST_OFFSET_MS);
+// "YYYY-MM-DD" of the IST calendar day that contains the instant ms.
+export function istIsoDate(ms) {
+  const d = istShift(ms);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
+}
+// Day of week in IST, JS numbering: 0 = Sunday … 2 = Tuesday … 6 = Saturday.
+export function istWeekday(ms) { return istShift(ms).getUTCDay(); }
+// The instant of the next IST midnight strictly after ms.
+export function istNextMidnight(ms) {
+  const shifted = Number(ms) + IST_OFFSET_MS;
+  return (Math.floor(shifted / DAY_MS) + 1) * DAY_MS - IST_OFFSET_MS;
+}

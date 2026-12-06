@@ -12,6 +12,7 @@ import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { matchDateRange } from "./historyDate.js";
 import "./history.css";
+import { parseReportDate } from "./reportCenterLogic.js";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
 
@@ -931,7 +932,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                 const monthName = now.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
                 const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
                 const monthPOs = pos.filter(p => new Date(p.date || p.createdAt) >= monthStart);
-                const monthMachines = machineLog.filter(m => new Date(m.createdAt || m.issuedAt) >= monthStart);
+                // machine_log has createdDate ("5 Dec 2026" display text, or ISO) — not createdAt / issuedAt.
+                const monthMachines = machineLog.filter(m => { const t = parseReportDate(m.createdDate); return t != null && t >= monthStart.getTime(); });
                 const monthInward = inwardLog.filter(r => new Date(r.date || r.receivedAt) >= monthStart);
                 const monthOutward = outwardLog.filter(r => new Date(r.date || r.issuedAt) >= monthStart);
                 const monthAudit = auditLog.filter(a => new Date(a.ts) >= monthStart);

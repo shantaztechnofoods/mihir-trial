@@ -51,10 +51,56 @@ export function isWithinUndoWindow(entry, now = Date.now()) {
   return day >= localIsoDate(new Date(now - UNDO_WINDOW_MS)) && day <= localIsoDate(new Date(now));
 }
 
+// 2026-12-06 — the undo marker must survive a reload. The exact id key is the
+// rule: a new entry is undoable only after its temp id (Date.now()) has been
+// swapped for the DB id, and the undo event records that stored id with
+// details.idFinal = true. Such events match ONLY by id, so two identical
+// inwards made close together stay apart (one undone, one not).
+// Fallback for OLDER undo events (no idFinal — they may carry a temp id the
+// reloaded row no longer has): natural key kind + item code + qty + creation
+// time, within NATURAL_MATCH_MS.
+export const NATURAL_MATCH_MS = 2 * 60 * 1000;
+
+function timeLikeMs(v) {
+  if (v == null || v === "") return null;
+  const n = Number(v);
+  if (Number.isFinite(n)) return n > 1e12 && n < 1e14 ? n : null;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? t : null;
+}
+
+// The natural key of one undo audit event, or null when it has no usable time.
+export function naturalKeyFromAudit(a) {
+  if (!a || a.type !== UNDO_AUDIT_TYPE) return null;
+  const d = a.details || {};
+  if (d.idFinal) return null;                 // recorded the stored id — exact match only
+  const kind = d.kind || String(a.ref || "").split(":")[0];
+  const timeMs = timeLikeMs(d.entryCreatedAt) ?? timeLikeMs(d.entryId) ?? timeLikeMs(String(a.ref || "").split(":")[1]);
+  const qty = Math.abs(Number(d.qty ?? d.delta ?? a.qty) || 0);
+  if (!kind || timeMs == null || !(qty > 0)) return null;
+  return { kind, code: d.code || a.itemCode || a.item_code || "", qty, timeMs };
+}
+
+function naturalMatch(kind, entry, undoneMap) {
+  const list = undoneMap && undoneMap.naturals;
+  if (!Array.isArray(list) || !list.length || !entry) return null;
+  const t = entryTimeMs(entry);
+  if (t == null) return null;
+  let mv; try { mv = undoMovementFor(kind, entry); } catch { return null; }
+  const qty = Math.abs(Number(mv.delta) || 0);
+  for (const n of list) {
+    if (n.kind !== kind || n.qty !== qty) continue;
+    if (n.code && mv.code && n.code !== mv.code) continue;
+    if (Math.abs(n.timeMs - t) <= NATURAL_MATCH_MS) return n;
+  }
+  return null;
+}
+
 export function isEntryUndone(kind, entry, undoneMap) {
   if (!entry) return false;
   if (entry.undoneAt) return true;
-  return !!(undoneMap && undoneMap.has && undoneMap.has(undoKey(kind, entry)));
+  if (undoneMap && undoneMap.has && undoneMap.has(undoKey(kind, entry))) return true;
+  return !!naturalMatch(kind, entry, undoneMap);
 }
 
 // Manual Outward only: not a BOM issue and not tied to a machine (serial / issue / rack).
@@ -71,6 +117,7 @@ export function canUndoEntry(kind, entry, { isAdmin = false, canAdjust = false, 
   if (!isAdmin || !canAdjust) return { ok: false, reason: "Only an admin can undo an entry." };
   if (!entry) return { ok: false, reason: "Entry not found." };
   if (isEntryUndone(kind, entry, undoneMap)) return { ok: false, reason: "This entry is already undone." };
+  if (entry.savePending) return { ok: false, reason: "This entry is still saving — try again in a moment." };
   if (kind === "inward") {
     if (entry.fromPO) return { ok: false, reason: "This entry came from a PO receive — use Reverse Receive in Order Pipeline." };
     if (!(Number(entry.qty) > 0)) return { ok: false, reason: "This entry has no quantity to undo." };
@@ -101,18 +148,41 @@ export function undoMovementFor(kind, entry) {
 }
 
 // Rebuild the undone markers from audit entries (local list or Supabase rows).
+// The map also carries `naturals` (see naturalKeyFromAudit) for reload-safe matching.
 export function undoneMapFromAudit(list) {
   const map = new Map();
+  map.naturals = [];
   for (const a of Array.isArray(list) ? list : []) {
     if (!a || a.type !== UNDO_AUDIT_TYPE || !a.ref) continue;
     if (map.has(a.ref)) continue;
     const d = a.details || {};
-    map.set(a.ref, { undoneAt: d.undoneAt || a.ts || a.created_at || "", undoneBy: d.undoneBy || a.user || a.user_name || "", reason: d.reason || "" });
+    const info = { undoneAt: d.undoneAt || a.ts || a.created_at || "", undoneBy: d.undoneBy || a.user || a.user_name || "", reason: d.reason || "" };
+    map.set(a.ref, info);
+    const nk = naturalKeyFromAudit(a);
+    if (nk) map.naturals.push({ ...nk, info });
   }
   return map;
 }
 
+// After createInward returns, swap the temporary id for the DB row's id and
+// created_at (keeps any local undo marker). saved = null just clears savePending.
+export function applySavedInwardRow(list, tempId, saved) {
+  if (!Array.isArray(list)) return list;
+  let hit = false;
+  const out = list.map((e) => {
+    if (!e || String(e.id) !== String(tempId)) return e;
+    hit = true;
+    const { savePending, ...rest } = e;
+    if (!saved || saved.id == null) return rest;
+    return { ...rest, id: saved.id, createdAt: saved.createdAt || rest.createdAt || "" };
+  });
+  return hit ? out : list;
+}
+
 export function undoneInfo(kind, entry, undoneMap) {
   if (entry && entry.undoneAt) return { undoneAt: entry.undoneAt, undoneBy: entry.undoneBy || "", reason: entry.undoReason || "" };
-  return (undoneMap && undoneMap.get && undoneMap.get(undoKey(kind, entry))) || null;
+  const exact = undoneMap && undoneMap.get && undoneMap.get(undoKey(kind, entry));
+  if (exact) return exact;
+  const n = naturalMatch(kind, entry, undoneMap);
+  return n ? n.info : null;
 }

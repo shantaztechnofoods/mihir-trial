@@ -8,11 +8,15 @@ import { fmtDate } from "../../shared/format.js";
 import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { slotLabel } from "../../utils/rackSlots.js";
 import { createPendingItem, resolvePendingItem, receivePendingItem, receivePendingPart, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
+import { updateStockAndHistory } from "../../stores/itemsStore.js";
+import { canActOnPendingJob, pendingJobActorDepartment, planFitOnReceipt } from "./pendingJobs.js";
 import { waAlertTime } from "../whatsapp/index.js";
 
 export function createPendingJobsHandlers(shell) {
   const { authCanDo, call, currentUser, handleUpdateStock, issuePendingRef, items, logAudit, saveFailed, machineLog, pendingHandoverItems, receivePartRef, reconcileItems, sendWhatsApp, setPendingHandoverItems, settings } = shell;
   const handleAddOutward = (...args) => call("inventory.addOutward", ...args);
+  const isAdminUser = () => currentUser?.role === "super_admin" || currentUser?.role === "Admin";
+  const myDepts = () => (Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : []);
 
   // Phase 1 — raise a fault mid-work against the department that must fix it.
   // Distinct from the Accept-time pending items: those blame the previous
@@ -67,19 +71,23 @@ export function createPendingJobsHandlers(shell) {
   };
 
   const handleResolvePendingItem = async (id, { notes }) => {
-    const machine = (() => {
-      const p = pendingHandoverItems.find((x) => x.id === id);
-      if (!p) return null;
-      return machineLog.find((m) => m.id === p.machineId) || null;
-    })();
+    const job = pendingHandoverItems.find((x) => x.id === id) || null;
+    const machine = job ? (machineLog.find((m) => String(m.id) === String(job.machineId)) || null) : null;
+    // 2026-12-06 — only the department that owes the work (or an admin) may
+    // close it; the machine's current department alone is not enough.
+    if (job && !canActOnPendingJob({ job, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete" })) {
+      return { success: false, error: `Only ${job.assignedDepartment || "the assigned department"} or an admin can complete this job.` };
+    }
+    // Record the actor's real department, not the machine's.
+    const resolvedInDepartment = pendingJobActorDepartment({ currentUser, job, machine }) || machine?.currentDepartment || machine?.stage || "";
     const res = await resolvePendingItem(id, {
       resolvedBy: currentUser?.id,
-      resolvedInDepartment: machine?.currentDepartment || machine?.stage || "",
+      resolvedInDepartment,
       notes,
     });
     if (!res.success) return res;
     setPendingHandoverItems((prev) => prev.map((p) => p.id === id
-      ? { ...p, status: "resolved", resolvedBy: currentUser?.id, resolvedAt: new Date().toISOString(), resolvedInDepartment: machine?.currentDepartment || machine?.stage || "", resolutionNotes: notes || "" }
+      ? { ...p, status: "resolved", resolvedBy: currentUser?.id, resolvedAt: new Date().toISOString(), resolvedInDepartment, resolutionNotes: notes || "" }
       : p));
     logAudit({
       type: "pending_item_resolved", module: "Machine",
@@ -98,13 +106,11 @@ export function createPendingJobsHandlers(shell) {
     const p = pendingHandoverItems.find((x) => x.id === id);
     if (!p) return { success: false, error: "Pending job not found." };
     {
-      // Admin: any job. Others: their own department's jobs (the database
-      // function enforces the same rule — migration 055).
-      const isAdminR = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
-      const depts = Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : [];
+      // Admin: any job. Others: only the department the job is assigned to
+      // (2026-12-06 — the machine's current department alone no longer
+      // qualifies). The database function stays the real enforcer (055/058).
       const mach = machineLog.find((x) => String(x.id) === String(p.machineId));
-      const inDept = depts.length === 0 || depts.includes(p.assignedDepartment) || (mach && depts.includes(mach.currentDepartment || mach.stage));
-      const okR = isAdminR || (canFinishTransfer(authCanDo) && inDept) || (p.assignedDepartment === "Stores" && authCanDo("inward", "submit"));
+      const okR = canActOnPendingJob({ job: p, machine: mach, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), canInward: !!authCanDo("inward", "submit"), action: "receive" });
       if (!okR) return { success: false, error: "You can only record received parts for your own department's jobs." };
     }
     // 2026-11-02 — receive the quantity that actually arrived. One receipt per
@@ -119,9 +125,9 @@ export function createPendingJobsHandlers(shell) {
     receivePartRef.current.add(id);
     try {
       const machine = machineLog.find((m) => String(m.id) === String(p.machineId)) || null;
-      // The receipt is recorded by the department responsible for the job;
-      // falls back to where the machine is now.
-      const receivedInDepartment = p.assignedDepartment || machine?.currentDepartment || machine?.stage || "";
+      // 2026-12-06 — the receipt records the ACTOR's real department; falls
+      // back to the job's department, then where the machine is now.
+      const receivedInDepartment = pendingJobActorDepartment({ currentUser, job: p, machine }) || p.assignedDepartment || machine?.currentDepartment || machine?.stage || "";
       const byName = currentUser.fullName || currentUser.username || "";
       const res = await receivePendingPart(id, { qty: recvQty, notes: String(notes || "").trim(), verification, department: receivedInDepartment, receivedBy: currentUser.id, receivedByName: byName });
       if (!res.success) return res;
@@ -148,6 +154,61 @@ export function createPendingJobsHandlers(shell) {
         ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
         details: { itemId: id, receiptId: receipt.id, itemCode: p.itemCode || undefined, itemName: p.itemName || undefined, qtyReceived: recvQty, qtyPendingBefore: p.qty ?? undefined, remainingQty: res.remainingQty ?? undefined, fullyReceived: !!res.fullyReceived, stockInwarded, assignedDepartment: p.assignedDepartment || undefined, receivedInDepartment, notes: String(notes || "").trim(), originalReason: p.reason || undefined, verification: verification || undefined },
       });
+      // 2026-12-06 — "Part received" means the part arrived AND was fitted to
+      // this machine. receive_pending_part books it INTO stock (purchase_in,
+      // migration 058); issue the same quantity straight back OUT to the
+      // machine through the outward path "Issue now" uses (stock movement +
+      // BOM outward row under the machine's serial, so Remove From Rack still
+      // returns it). Without this the store showed stock that was already
+      // inside a machine.
+      const canIssueOut = isAdminUser() || !!authCanDo("outward", "bom") || !!authCanDo("outward", "manual") || !!authCanDo("pending", "fulfill");
+      const fitPlan = planFitOnReceipt({ stockInwarded, itemCode: p.itemCode, category: cat, qty: recvQty, canIssue: canIssueOut && !!machine });
+      let fitted = false, fitError = "";
+      if (fitPlan.fit) {
+        const inv = (items[cat] || []).find((i) => i && i.code === p.itemCode) || {};
+        const fitRef = `Pending part issued (received): ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`;
+        let mv;
+        try {
+          // Supabase: book the issue directly in the database (the local stock
+          // has not caught up with the receipt yet, so the local clamp in
+          // handleUpdateStock could issue less than was received).
+          mv = isSupabaseEnabled()
+            ? await updateStockAndHistory(cat, p.itemCode, -recvQty, fitRef, { movementType: "production_issue", referenceType: "pending_fit", referenceId: String(receipt.id ?? id) })
+            : await handleUpdateStock(cat, p.itemCode, -recvQty, fitRef);
+        } catch (e) { mv = { success: false, error: e?.message || String(e) }; }
+        if (mv && mv.success === false) {
+          fitError = mv.error || "stock movement rejected";
+          saveFailed("Pending part fit on receipt", fitError);
+        } else {
+          fitted = true;
+          if (isSupabaseEnabled()) reconcileItems();
+          const issueId = Date.now();
+          handleAddOutward({
+            id: issueId, type: "bom", date: fmtDate(new Date()), ref: machine.bomKey, label: "Pending part fitted", units: 1,
+            note: `Pending part received and fitted to ${machine.serialNo || machine.bomKey}${machine.rackSlot ? ` (rack ${slotLabel(machine.rackSlot)})` : ""}`,
+            items: [{ code: p.itemCode, name: inv.name || p.itemName || p.itemCode, unit: inv.unit, category: cat, required: recvQty, issueQty: recvQty, pendingQty: 0 }],
+            serialNo: machine.serialNo || "",
+          }, []);
+          logAudit({
+            type: "pending_item_fitted", module: "Machine",
+            action: `Pending part fitted on receipt: ${inv.name || p.itemName || p.itemCode} × ${recvQty} → ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`,
+            ref: machine.bomKey, serialNo: machine.serialNo || "",
+            details: { itemId: id, receiptId: receipt.id, machineId: machine.id, itemCode: p.itemCode, qty: recvQty, issueId, slotId: machine.rackSlot || null },
+          });
+        }
+      } else if (stockInwarded) {
+        fitError = fitPlan.why === "no-permission"
+          ? "the part was added to stock but you cannot issue stock out — ask Stores to issue it to the machine"
+          : `the part was added to stock but could not be issued to the machine (${fitPlan.why})`;
+      }
+      if (fitError) {
+        logAudit({
+          type: "pending_item_fit_failed", module: "Machine",
+          action: `Pending part received but NOT issued to the machine${p.itemCode ? ` (${p.itemCode})` : ""} × ${recvQty}${machine ? ` — ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}` : ""}`,
+          ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
+          details: { itemId: id, receiptId: receipt.id, itemCode: p.itemCode || undefined, qty: recvQty, why: fitPlan.why || undefined, error: fitError },
+        });
+      }
       // 2026-11-03 — for a PART job, receiving the part IS the completion: the
       // receipt that brings the total up to the required quantity also closes
       // the job. Two existing, separately-allowed writes in sequence (the
@@ -156,10 +217,10 @@ export function createPendingJobsHandlers(shell) {
       // The database resolve policy needs Finish & Transfer, so a Stores-only
       // receiver leaves the job received and a department user closes it.
       let completed = false, completeError = "";
-      const mayComplete = currentUser?.role === "super_admin" || currentUser?.role === "Admin" || canFinishTransfer(authCanDo);
+      const mayComplete = isAdminUser() || canActOnPendingJob({ job: p, machine, myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete" });
       if (res.fullyReceived && pendingItemIsPart(p) && mayComplete) {
         const completionNote = String(notes || "").trim() || "Part received";
-        const resolvedInDepartment = machine?.currentDepartment || machine?.stage || "";
+        const resolvedInDepartment = receivedInDepartment;
         const done = await resolvePendingItem(id, { resolvedBy: currentUser.id, resolvedInDepartment, notes: completionNote });
         if (done.success) {
           completed = true;
@@ -178,7 +239,7 @@ export function createPendingJobsHandlers(shell) {
           saveFailed("Pending job complete on receipt", completeError);
         }
       }
-      return { ...res, stockInwarded, completed, completeError };
+      return { ...res, stockInwarded, completed, completeError, fitted, fitError, machineLabel: machine ? (machine.serialNo || machine.bomKey) : "" };
     } finally {
       receivePartRef.current.delete(id);
     }

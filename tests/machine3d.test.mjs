@@ -78,3 +78,18 @@ test("three.js loads only from the lazy sheet, never from MachinePage itself", (
   assert.match(scene, /webglcontextlost/, "context loss falls back to 2D");
   assert.ok(!/addEventListener\(\s*["']wheel/.test(scene), "no zoom");
 });
+
+test("3D badge sits inside the 64px photo and never styles the time ring", () => {
+  const css = readFileSync(new URL("../src/modules/machine-tracker/machine3d.css", import.meta.url), "utf8");
+  const badge = css.match(/\.m3d-badge\s*\{([^}]*)\}/)[1];
+  assert.match(badge, /position:\s*absolute/);
+  assert.match(badge, /left:\s*50%/);
+  assert.match(badge, /bottom:\s*4px/);
+  const w = +badge.match(/width:\s*(\d+)px/)[1], h = +badge.match(/height:\s*(\d+)px/)[1];
+  // Fits inside a 64px circle at the bottom centre (works for a round photo mask too).
+  const halfChord = Math.sqrt(32 ** 2 - (32 - 4 - h) ** 2);
+  assert.ok(w / 2 <= halfChord, `badge ${w}x${h} fits the round mask (${halfChord.toFixed(1)})`);
+  const btn = css.match(/\.m3d-photo-btn\s*\{([^}]*)\}/)[1];
+  assert.ok(!/(^|[^-])(width|height)\s*:/.test(btn), "the photo button never sets a size: the photo stays 64px");
+  assert.ok(!/mt-tring/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "no rule touches .mt-tring* classes");
+});

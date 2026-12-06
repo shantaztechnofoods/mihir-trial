@@ -1,10 +1,13 @@
 /* Machine "3D view" (2026-12-06) — button, sheet, stage, part labels. */
 
-/* Photo as the button: same 64px picture, a small "3D" badge in the corner. */
-.m3d-photo-btn { position: relative; display: inline-flex; flex-shrink: 0; padding: 0; border: 0; background: none; border-radius: 12px; cursor: pointer; transition: transform 120ms cubic-bezier(.2,.8,.2,1); }
+/* Photo as the button: the same 64px picture, unchanged in size. The "3D" badge
+   sits INSIDE the photo, bottom-centre, so it stays inside a round mask too and
+   never touches a time ring drawn outside the photo (PR #431 `.mt-tring*`; this
+   file never styles those classes). */
+.m3d-photo-btn { position: relative; display: inline-grid; place-items: center; flex-shrink: 0; padding: 0; border: 0; background: none; border-radius: 12px; line-height: 0; cursor: pointer; transition: transform 120ms cubic-bezier(.2,.8,.2,1); }
 .m3d-photo-btn:active { transform: scale(.97); }
 .m3d-photo-btn:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
-.m3d-badge { position: absolute; right: 3px; bottom: 3px; width: 22px; height: 16px; display: grid; place-items: center; border-radius: 5px; background: #0f2a5c; color: #fff; font: 800 9.5px/1 Inter, system-ui, sans-serif; letter-spacing: .02em; box-shadow: 0 1px 3px rgba(15,23,42,.35); pointer-events: none; }
+.m3d-badge { position: absolute; left: 50%; bottom: 4px; transform: translateX(-50%); width: 22px; height: 14px; display: grid; place-items: center; border-radius: 5px; background: #0f2a5c; color: #fff; font: 800 9px/1 Inter, system-ui, sans-serif; letter-spacing: .02em; box-shadow: 0 0 0 1.5px rgba(255,255,255,.85), 0 1px 3px rgba(15,23,42,.35); pointer-events: none; z-index: 1; }
 .m3d-text-btn { font-size: 11px; font-weight: 900; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--border-rim, rgba(17,24,39,.17)); background: var(--surface-card, #fff); color: var(--text-strong, #111827); transition: transform 120ms cubic-bezier(.2,.8,.2,1); }
 .m3d-text-btn:active { transform: scale(.97); }
 
