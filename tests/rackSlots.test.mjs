@@ -760,7 +760,7 @@ test("App: machine card carries no duplicate progress indicators", async () => {
   assert.match(app, /title=\{`Started \$\{machine\.createdDate\}/);
   assert.match(app, /· due \$\{dueTxt\}/, "due time kept in the timer tooltip");
   // the stepper, timer, delay and every action are still there
-  for (const keep of ["DISPLAY_STAGES.map((stage, idx)", "DELAYED ${formatDuration(t.overrunMinutes)}", "paused — closed day",
+  for (const keep of ["DISPLAY_STAGES.map((stage, idx)", "Late by ${formatDuration(t.overrunMinutes)}", "paused — closed day",
                       "Report Issue", "Finish & Transfer →", "data-card-jobs", "data-cert-edit", '{isExpanded ? "Hide" : "History"}'])
     assert.ok(app.includes(keep), `${keep} still present`);
 });
