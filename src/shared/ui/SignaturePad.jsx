@@ -127,7 +127,7 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
 
   return (
     <div className="w-full">
-      <div className={"text-[11px] mb-2 " + (light ? "text-slate-500" : "text-slate-400")}>{hint}</div>
+      <div className={"sig-pad-hint text-[11px] mb-2 " + (light ? "text-slate-500" : "text-slate-400")}>{hint}</div>
       <canvas
         ref={canvasRef}
         width={WIDTH} height={HEIGHT}
