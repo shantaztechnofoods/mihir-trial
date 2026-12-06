@@ -2,7 +2,7 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useRef, useState } from "react";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, formatDuration } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, formatDuration } from "../../utils/handoverLogic.js";
 import { summarizeMachineRatings, buildDepartmentScoreboard } from "../../utils/ratingLogic.js";
 import { rackKeyNorm } from "../../utils/rackSlots.js";
 import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
@@ -134,7 +134,7 @@ export function ReportCenterPage({
     const delayedHandovers = filteredHandovers.filter((h) => (h.overrunMinutes || 0) > 0).length;
     const heldHandovers = filteredHandovers.filter((h) =>
       h.status === "pending"
-        ? isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, Date.now())
+        ? isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now())
         : (h.acceptedAt && (Date.parse(h.acceptedAt) - Date.parse(h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0))
     ).length;
     const openPending = filteredPending.filter((p) => p.status === "open").length;
@@ -155,7 +155,7 @@ export function ReportCenterPage({
 
   const holdRows = filteredHandovers
     .filter((h) => {
-      if (h.status === "pending") return isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, Date.now());
+      if (h.status === "pending") return isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now());
       if (h.acceptedAt) return (Date.parse(h.acceptedAt) - Date.parse(h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0);
       return false;
     })

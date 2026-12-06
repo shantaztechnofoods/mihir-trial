@@ -1,6 +1,6 @@
 // src/modules/reports/reportFormat.js — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import { heldMinutes, workerIdsOf } from "../../utils/handoverLogic.js";
+import { heldMinutes, handoverClockStart, workerIdsOf } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { getActiveCompany } from "../../utils/poTemplate.js";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
@@ -145,14 +145,14 @@ export function collectHoldEvents({ machineLog = [], handovers = [], auditLog = 
     if (sent == null || !timeout) return;
     const m = byId.get(String(h.machineId)) || {};
     if (h.status === "accepted" && h.acceptedAt) {
-      const late = heldMinutes(h.sentAt, timeout, rptMs(h.acceptedAt));
+      const late = heldMinutes(handoverClockStart(h), timeout, rptMs(h.acceptedAt));
       if (late <= 0) return;
       const a = audit.find((x) => (x.type === "handover_accepted" || x.type === "machine_completed") && x.details && String(x.details.handoverId) === String(h.id));
       rows.push({ key: `late-${h.id}`, kind: "late", label: "Accepted late", machineId: String(h.machineId), bomKey: h.bomKey || m.bomKey, serialNo: h.serialNo || m.serialNo,
         from: h.fromDepartment, to: h.toDepartment, startAt: sent + timeout * 60000, endAt: rptMs(h.acceptedAt), open: false, minutes: late,
         reason: (a && a.details && a.details.holdReason) || "", by: h.acceptedByName || rptUserName(allUsers, h.acceptedBy) || (a && a.user) || "", releasedBy: "" });
     } else if (h.status === "pending" && !(h.releaseRequired && !h.releasedAt)) {
-      const late = heldMinutes(h.sentAt, timeout, nowMs);
+      const late = heldMinutes(handoverClockStart(h), timeout, nowMs);
       if (late <= 0) return;
       rows.push({ key: `wait-${h.id}`, kind: "overdue", label: "Waiting to be accepted", machineId: String(h.machineId), bomKey: h.bomKey || m.bomKey, serialNo: h.serialNo || m.serialNo,
         from: h.fromDepartment, to: h.toDepartment, startAt: sent + timeout * 60000, endAt: null, open: true, minutes: late,
