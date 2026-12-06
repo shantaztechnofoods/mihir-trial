@@ -148,7 +148,7 @@ export function ItemImportModal({ items, onImport, onClose }) {
                 <div className="text-[11px] font-semibold text-slate-500">{rows.length} row{rows.length !== 1 ? "s" : ""} detected</div>
                 <div className="flex items-center gap-3 text-[10px]">
                   {readyCount  > 0 && <span className="font-bold text-green-700">{readyCount} new</span>}
-                  {updateCount > 0 && <span className="font-bold text-yellow-300">{updateCount} existing — missing fields will be filled in</span>}
+                  {updateCount > 0 && <span className="font-bold text-yellow-300">{updateCount} existing — only blank fields are filled (never stock); the rest are skipped</span>}
                 </div>
               </div>
               <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.08)" }}>
