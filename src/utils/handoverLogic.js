@@ -1,5 +1,6 @@
 // Pure helpers for the Department Workflow Phase A handover model.
 // Zero React / zero DOM — everything here is testable in Node via node:test.
+import { istIsoDate, istWeekday, istNextMidnight } from "../stores/localDate.js";
 
 // Ordered stage sequence. Mirrors src/App.jsx MACHINE_STAGES exactly; kept
 // here so unit tests don't need to import App.jsx (which pulls React).
@@ -42,14 +43,13 @@ export const DEFAULT_ACCEPT_TIMEOUT_MINUTES = 120; // 2 hours
 // ── Working calendar (2026-10-30) ──────────────────────────────────────────
 // The factory is closed every Tuesday and on admin-configured holidays. Time
 // on a closed day does not count: department work timers and the acceptance
-// timer pause, so every deadline moves out by the closed time. Days are local
-// calendar days (the ERP runs in IST). weekly_off_days uses JS getDay()
+// timer pause, so every deadline moves out by the closed time. Days are IST
+// calendar days (2026-12-06: fixed to Asia/Kolkata, so a phone set to another
+// time zone gives the same answer). weekly_off_days uses JS getDay()
 // numbering: 0 = Sunday … 2 = Tuesday … 6 = Saturday.
 export const DEFAULT_WEEKLY_OFF_DAYS = Object.freeze([2]); // Tuesday
-const pad2 = (n) => String(n).padStart(2, "0");
 export function localDateKey(ms) {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+  return istIsoDate(ms);
 }
 export function normalizeCalendar(raw) {
   const off = Array.isArray(raw?.weekly_off_days) ? raw.weekly_off_days : DEFAULT_WEEKLY_OFF_DAYS;
@@ -66,8 +66,7 @@ let ACTIVE_CALENDAR = normalizeCalendar(null);
 export function setWorkCalendar(raw) { ACTIVE_CALENDAR = normalizeCalendar(raw); return ACTIVE_CALENDAR; }
 export function getWorkCalendar() { return ACTIVE_CALENDAR; }
 export function isClosedDay(ms, calendar = ACTIVE_CALENDAR) {
-  const d = new Date(ms);
-  if (calendar.weekly_off_days.includes(d.getDay())) return true;
+  if (calendar.weekly_off_days.includes(istWeekday(ms))) return true;
   const key = localDateKey(ms);
   return calendar.holidays.some((h) => h.date === key);
 }
@@ -78,8 +77,7 @@ export function workingMinutesBetween(startMs, endMs, calendar = ACTIVE_CALENDAR
   let cur = startMs;
   let guard = 0;
   while (cur < endMs && guard++ < 4000) {            // ~11 years of days; plenty
-    const d = new Date(cur);
-    const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    const nextMidnight = istNextMidnight(cur);
     const segEnd = Math.min(endMs, nextMidnight);
     if (!isClosedDay(cur, calendar)) total += segEnd - cur;
     cur = segEnd;
@@ -93,8 +91,7 @@ export function addWorkingMinutes(startMs, minutes, calendar = ACTIVE_CALENDAR) 
   let cur = startMs;
   let guard = 0;
   while (guard++ < 4000) {
-    const d = new Date(cur);
-    const nextMidnight = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+    const nextMidnight = istNextMidnight(cur);
     if (isClosedDay(cur, calendar)) { cur = nextMidnight; continue; }
     const room = nextMidnight - cur;
     if (left <= room) return cur + left;
@@ -197,7 +194,10 @@ export function computeOverrun(enteredAtIso, expectedMinutes, nowMs = Date.now()
 // than the (snapshot) accept-timeout. Phase A never writes status='held' —
 // this returns a boolean the UI consumes on every render.
 // 2026-10-30 — the acceptance timer also pauses on Tuesdays and holidays.
+// 2026-12-06 — the first argument may also be the hand-over itself; then the
+// clock starts at handoverClockStart(h) (release time on a rack hop).
 export function isHoldOverdue(sentAtIso, acceptTimeoutMinutes, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  if (sentAtIso && typeof sentAtIso === "object") sentAtIso = handoverClockStart(sentAtIso);
   if (!sentAtIso) return false;
   const t = typeof sentAtIso === "number" ? sentAtIso : Date.parse(sentAtIso);
   if (!Number.isFinite(t)) return false;
@@ -208,11 +208,97 @@ export function isHoldOverdue(sentAtIso, acceptTimeoutMinutes, nowMs = Date.now(
 // How much the handover has exceeded the accept-timeout (minutes). Zero when
 // not overdue. Used in reports to show "held for 1h 14m".
 export function heldMinutes(sentAtIso, acceptTimeoutMinutes, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  if (sentAtIso && typeof sentAtIso === "object") sentAtIso = handoverClockStart(sentAtIso);
   if (!isHoldOverdue(sentAtIso, acceptTimeoutMinutes, nowMs, calendar)) return 0;
   const t = typeof sentAtIso === "number" ? sentAtIso : Date.parse(sentAtIso);
   const diffMinutes = workingMinutesBetween(t, nowMs, calendar);
   const timeout = Math.max(0, Math.floor(Number(acceptTimeoutMinutes) || 0));
   return Math.max(0, diffMinutes - timeout);
+}
+
+// 2026-12-06 — ACCEPTANCE CLOCK START. Migration 036: on a rack-release hop
+// (Assembly → rack → Mechanical) the acceptance clock does not run while the
+// machine waits on the rack (released_at null); it starts at the release.
+// Every other hand-over starts at sent_at. Returns null while the clock is
+// not running, so isHoldOverdue / heldMinutes / computeElapsedMinutes give
+// "not late" / 0 for it.
+export function handoverClockStart(h) {
+  if (!h) return null;
+  if (h.releaseRequired && !h.releasedAt) return null;
+  return h.releasedAt || h.sentAt || null;
+}
+
+// 2026-12-06 — TIME ON HOLD DOES NOT COUNT. A machine put ON HOLD (Machine
+// Tracker → ON HOLD, migration 055) pauses its department timer: the paused
+// working minutes are taken off the elapsed time, and while it is on hold
+// right now the timer stays frozen at holdAt. Hold periods come from the
+// machine history (entries stamped with `at` and kind "hold" / "hold_released"
+// since 2026-12-06; older entries are recognised by their note text but carry
+// no time, so they are skipped) plus the live holdAt of a current hold.
+const toMs = (v) => (v == null || v === "" ? NaN : typeof v === "number" ? v : Date.parse(v));
+function holdEventKind(e) {
+  if (!e || typeof e !== "object") return "";
+  if (e.kind === "hold" || e.kind === "hold_released") return e.kind;
+  const n = String(e.note || "");
+  if (/^Put ON HOLD\b/.test(n)) return "hold";
+  if (/^Released from ON HOLD\b/.test(n)) return "hold_released";
+  return "";
+}
+// → [[startMs, endMs], ...] sorted and merged, clipped to [fromMs, nowMs].
+export function holdIntervals(machine, fromMs, nowMs = Date.now()) {
+  if (!machine || !Number.isFinite(fromMs) || !Number.isFinite(nowMs) || nowMs <= fromMs) return [];
+  const events = (Array.isArray(machine.history) ? machine.history : [])
+    .map((e) => ({ kind: holdEventKind(e), t: toMs(e && e.at) }))
+    .filter((e) => e.kind && Number.isFinite(e.t))
+    .sort((a, b) => a.t - b.t);
+  const raw = [];
+  let open = null;
+  for (const e of events) {
+    if (e.kind === "hold") { if (open == null) open = e.t; }
+    else if (open != null) { raw.push([open, e.t]); open = null; }
+  }
+  if (machine.holdActive) {
+    const ha = toMs(machine.holdAt);
+    const start = open != null ? (Number.isFinite(ha) ? Math.min(open, ha) : open) : ha;
+    if (Number.isFinite(start)) raw.push([start, nowMs]);
+  }
+  // A dangling "hold" with no release while the machine is no longer on hold
+  // has no known end: it is ignored rather than guessed.
+  const clipped = raw
+    .map(([a, b]) => [Math.max(a, fromMs), Math.min(b, nowMs)])
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  const merged = [];
+  for (const iv of clipped) {
+    const last = merged[merged.length - 1];
+    if (last && iv[0] <= last[1]) last[1] = Math.max(last[1], iv[1]);
+    else merged.push([...iv]);
+  }
+  return merged;
+}
+// Working minutes (closed days already excluded) the machine spent on hold
+// between fromMs and nowMs.
+export function holdPausedMinutes(machine, fromMs, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  return holdIntervals(machine, fromMs, nowMs)
+    .reduce((sum, [a, b]) => sum + workingMinutesBetween(a, b, calendar), 0);
+}
+// The department timer of a machine: computeOverrun on departmentEnteredAt
+// minus the time on hold. Same result shape as computeOverrun, plus
+// pausedMinutes. The deadline moves out by the paused time.
+export function machineDeptTimer(machine, expectedMinutes, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  const enteredAt = machine && machine.departmentEnteredAt;
+  const base = computeOverrun(enteredAt, expectedMinutes, nowMs, calendar);
+  const t = toMs(enteredAt);
+  if (!Number.isFinite(t)) return { ...base, pausedMinutes: 0 };
+  const pausedMinutes = Math.min(base.actualMinutes, holdPausedMinutes(machine, t, nowMs, calendar));
+  if (!pausedMinutes) return { ...base, pausedMinutes: 0 };
+  const actualMinutes = Math.max(0, base.actualMinutes - pausedMinutes);
+  const overrunMinutes = Math.max(0, actualMinutes - base.expectedMinutes);
+  return {
+    actualMinutes, expectedMinutes: base.expectedMinutes, overrunMinutes, isOverrun: overrunMinutes > 0,
+    deadlineMs: addWorkingMinutes(t, base.expectedMinutes + pausedMinutes, calendar),
+    pausedMinutes,
+  };
 }
 
 // 2026-11-03 (owner-approved) — SENDER UNDO. The worker who did Finish &

@@ -2,7 +2,7 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useRef } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
-import { computeOverrun, formatDuration } from "../../utils/handoverLogic.js";
+import { machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcNeedsReason, tcStampSigned } from "./certRules.js";
@@ -39,8 +39,8 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const expectedCfg = (machine.deptDurations && machine.deptDurations[fromDepartment])
                     || (workflow && workflow.dept_durations && workflow.dept_durations[fromDepartment]);
   const expectedDurationMinutes = (expectedCfg && expectedCfg.minutes) || 0;
-  const { actualMinutes, overrunMinutes, isOverrun } = computeOverrun(
-    machine.departmentEnteredAt, expectedDurationMinutes, nowTick
+  const { actualMinutes, overrunMinutes, isOverrun } = machineDeptTimer(
+    machine, expectedDurationMinutes, nowTick
   );
 
   // 2026-10-31 — nothing on the certificate is mandatory any more: an

@@ -10,7 +10,7 @@ import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, appendMachineHistory as machineAppendHistory, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, isHoldOverdue, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine } from "../../utils/handoverLogic.js";
 import { createResponse } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { uploadAttachment, deleteAttachment } from "../../stores/attachmentsStore.js";
@@ -717,7 +717,7 @@ export function createMachineTrackerHandlers(shell) {
     // Step 4: promote the machine (awaited + retried — see promoteAcceptedMachine).
     const newStage = handover.toDepartment;
     const isComplete = newStage === "Ready";
-    const lateNow = isHoldOverdue(handover.sentAt, handover.acceptTimeoutMinutes, Date.now());
+    const lateNow = isHoldOverdue(handoverClockStart(handover), handover.acceptTimeoutMinutes, Date.now());
     // Refresh handovers list locally (the accepted row is the database truth
     // whether or not the machine half below succeeds).
     setHandovers((prev) => prev.map((h) => h.id === handoverId ? accRes.handover : h));
@@ -742,7 +742,7 @@ export function createMachineTrackerHandlers(shell) {
       return { success: false, error: "Could not save — please try again (press Accept again)." };
     }
 
-    const timeToAcceptMin = Math.max(0, Math.floor((Date.parse(accRes.handover.acceptedAt) - Date.parse(accRes.handover.sentAt)) / 60000));
+    const timeToAcceptMin = Math.max(0, Math.floor((Date.parse(accRes.handover.acceptedAt) - Date.parse(handoverClockStart(accRes.handover) || accRes.handover.sentAt)) / 60000));
     const wasOverdue = timeToAcceptMin > (accRes.handover.acceptTimeoutMinutes || 0);
     logAudit({
       type: isComplete ? "machine_completed" : "handover_accepted",
@@ -998,7 +998,7 @@ export function createMachineTrackerHandlers(shell) {
       type: "handover_pulled_back", module: "Machine",
       action: `${senderUndo && !isAdmin ? "Taken back by sender (Undo)" : "Pulled back by admin"}: ${machine?.bomKey || h.bomKey || ""}${(machine?.serialNo || h.serialNo) ? ` [${machine?.serialNo || h.serialNo}]` : ""} — ${h.fromDepartment} → ${h.toDepartment} cancelled`,
       ref: machine?.bomKey || h.bomKey || "", serialNo: machine?.serialNo || h.serialNo || "",
-      details: { handoverId, machineId: h.machineId, from: h.fromDepartment, to: h.toDepartment, reason: why, wasOnHold: isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, Date.now()),
+      details: { handoverId, machineId: h.machineId, from: h.fromDepartment, to: h.toDepartment, reason: why, wasOnHold: isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now()),
                  ...(senderUndo ? { senderUndo: true, sentAt: h.sentAt || null } : {}) },
     });
     return res;
@@ -1022,7 +1022,8 @@ export function createMachineTrackerHandlers(shell) {
     const dateStr = fmtDate(new Date());
     const who = currentUser?.name || currentUser?.email || "user";
     const note = hold ? `Put ON HOLD by ${who}: ${why}` : `Released from ON HOLD by ${who}${why ? `: ${why}` : ""}`;
-    const nextHistory = [...(m.history || []), { stage: m.stage, date: dateStr, note }];
+    // 2026-12-06 — `at` + `kind` let the department timer leave out time on hold.
+    const nextHistory = [...(m.history || []), { stage: m.stage, date: dateStr, note, at: now, kind: hold ? "hold" : "hold_released" }];
     const patch = hold
       ? { holdActive: true, holdReason: why, holdBy: currentUser.id, holdAt: now }
       : { holdActive: false, holdReason: "", holdBy: null, holdAt: null };
