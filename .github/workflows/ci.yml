@@ -111,7 +111,12 @@ jobs:
   # push; the pull_request copy of this workflow skips it so it never runs twice.
   #   * FULL suite (every functional tests/e2e/*.mjs, 7 shards, gate check "e2e") on main,
   #     batch/**, modules/**, ci/**, any push whose head commit message holds
-  #     "[full e2e]", and whenever the related suites are most of the suite time.
+  #     "[full e2e]", whenever the related suites are most of the suite time, and
+  #     whenever the branch touches a RISKY path (see "Plan the suites": the locked
+  #     Machine Tracker folders, src/shared, src/app/App.jsx, src/stores,
+  #     src/utils/handoverLogic.js, shared CSS). Added 2026-12-06: affected-only runs
+  #     on such PRs missed arrival-alert, bom-photo, offline-draft and po-receive-local
+  #     regressions that only the full run on the batch PR caught.
   #   * Other feature branches: only the suites scripts/e2e-pick.py relates to the
   #     branch's changes since main (1-7 shards, gate check "e2e (affected)").
   #     scripts/ship.sh merge still requires the FULL "e2e" check, so a feature
@@ -166,6 +171,14 @@ jobs:
           full(){ printf 'mode=full\nsuites=\ncount=all\nshards=[1,2,3,4,5,6,7]\nperf=frame-budget inp-guard dashboard-3d-phone-4x\n' | tee -a "$GITHUB_OUTPUT"; exit 0; }
           if [ "$FULL" = 1 ]; then full; fi
           base=$(git merge-base HEAD origin/main) || { echo "::warning::no merge-base with main: full run"; full; }
+          # RISKY paths: code that many screens and suites share. Any change there runs the FULL
+          # shard set (gate check "e2e"), never affected-only. src/shared/ covers src/shared/ui/*.css.
+          RISKY='^src/(modules/(machine-tracker|pending-jobs|trial-certificate)/|shared/|app/App\.jsx$|stores/|utils/handoverLogic\.js$|index\.css$|world-ui\.css$)'
+          risky=$(git diff --name-only "$base" HEAD | grep -E "$RISKY" || true)
+          if [ -n "$risky" ]; then
+            echo "risky paths changed -> full e2e:"; echo "$risky" | sed 's/^/  /'
+            full
+          fi
           # reasons (file -> suites) go to stderr, i.e. into this log
           # write outside the checkout: an untracked file in the repo would count as a change
           python3 scripts/e2e-pick.py --plan "$base" >"$RUNNER_TEMP/plan.txt"

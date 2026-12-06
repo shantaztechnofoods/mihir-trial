@@ -14,6 +14,8 @@
 // Two classes live in older guard files and are extended there, not duplicated:
 //   check 3 (dead buttons)      → tests/deadButtons.test.mjs
 //   check 6 (UTC / raw dates)   → tests/bugClassGuards.test.mjs
+// Checks 9-13 (chaukidar 2, same day) guard the crash / CI-gap classes: TDZ at
+// login, backup vs migrations, npm test list, e2e suite map, timer text.
 //
 // Allowlist keys are "file::key" (the key is stable across line moves: a
 // function name, a field, a storage key ...). Set CHAUKIDAR_PRINT=1 to print
@@ -23,6 +25,13 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { ROOT, readSrc, srcFiles } from "./helpers/source.mjs";
+import { tdzHits } from "./helpers/tdz.mjs";
+import { BACKUP_TABLES, BACKUP_EXCLUDED_TABLES } from "../src/modules/settings/backupData.js";
+import { formatDuration } from "../src/utils/handoverLogic.js";
+import { shortLeft } from "../src/modules/machine-tracker/mtUx.js";
+import { ringState } from "../src/modules/machine-tracker/timeRing.js";
+import { humanTarget } from "../src/modules/dashboard/productionLine.js";
+import { spawnSync } from "node:child_process";
 
 const SCAN_DIRS = ["src/app", "src/modules", "src/shared", "src/stores"];
 const scanFiles = (dirs = SCAN_DIRS) => dirs.flatMap((d) => srcFiles(d));
@@ -333,4 +342,203 @@ function check8Hits() {
 }
 test("chaukidar 8: page navigation lives in files that check canOpenPage/canView", (t) => {
   judge(t, "check8", check8Hits(), CHECK8_ALLOW);
+});
+
+// ═══ 9. App crash at login: a const read before its declaration (TDZ) ══════
+// 2026-12-06: App.jsx read canDo in render-time code above `const canDo = ...`.
+// That is a ReferenceError ("Cannot access 'canDo' before initialization") on
+// the very first render, so every user saw a white screen at login, and no
+// unit test noticed because none of them renders App. tests/helpers/tdz.mjs
+// walks every straight-line body (module top level + every top-level function
+// / component / hook body) and reports a read of a same-body const/let/class
+// that RUNS before its declaration: plain expressions, hook deps arrays,
+// useMemo/useState initialisers, .map/.filter callbacks, IIFEs and calls to a
+// local function (followed transitively). Handlers, useCallback/useEffect
+// bodies and functions that are only defined are not "run" and are skipped.
+// Fix a hit by moving the declaration up above its first render-time read.
+const CHECK9_ALLOW = {
+};
+function check9Hits() {
+  return srcFiles("src").filter((f) => /\.(js|jsx|mjs)$/.test(f)).flatMap((f) => tdzHits(readSrc(f), f));
+}
+test("chaukidar 9: TDZ finder catches the canDo-before-declaration crash (self-test)", () => {
+  // the exact class: a render-time read of canDo above `const canDo = ...`
+  const bad = [
+    `export default function App() { const nav = useMemo(() => items.filter((n) => canDo(n.id, "view")), [items]); const canDo = authCanDo; return <div />; }`,
+    `function App() { const save = useCallback(() => canDo("a", "b"), [canDo]); const canDo = authCanDo; }`,   // deps array runs now
+    `function App() { const allowed = () => canDo("a", "b"); const ok = allowed(); const canDo = authCanDo; }`, // via a local function
+    `function App() { const tile = <Card on={canDo("a", "b")} />; const canDo = authCanDo; }`,
+    `const A = B + 1; const B = 2;`,                                                                           // module top level
+  ];
+  for (const s of bad) assert.equal(tdzHits(s).length, 1, `missed: ${s}`);
+  // runs later (handlers, effects, callbacks) or is shadowed: not a TDZ
+  const ok = [
+    `function App() { const h = () => canDo(); const e = useCallback(() => canDo(), []); useEffect(() => { canDo(); }, []); const canDo = a; return <B onClick={() => canDo()} />; }`,
+    `function App() { const loop = () => requestAnimationFrame(tick); const tick = () => loop(); loop; }`,
+    `function f(m) { if (m) { const h = 1; return h; } const h = 2; return h; }`,
+    `function App() { const canDo = authCanDo; const nav = useMemo(() => items.filter((n) => canDo(n.id)), [canDo]); }`,
+  ];
+  for (const s of ok) assert.deepEqual(tdzHits(s).map((h) => h.text), [], `false alarm: ${s}`);
+  // and on the real App.jsx: a render-time read of canDo right after useAuth() must be caught
+  const app = readSrc("src/app/App.jsx");
+  const anchor = app.indexOf("= useAuth();");
+  assert.ok(anchor > 0 && /\n  const canDo = authCanDo;/.test(app), "App.jsx still declares canDo from useAuth()");
+  const nl = app.indexOf("\n", anchor);
+  const mutated = app.slice(0, nl + 1) + `  const __probe = useMemo(() => canDo("inventory", "view"), [currentUser]);\n` + app.slice(nl + 1);
+  assert.ok(tdzHits(mutated, "src/app/App.jsx").some((h) => h.key === "App:canDo"), "a canDo read above its declaration in App.jsx is caught");
+});
+test("chaukidar 9: no const/let is read before its declaration at render/module-load time", (t) => {
+  judge(t, "check9", check9Hits(), CHECK9_ALLOW);
+});
+
+// ═══ 10. Backup table list vs supabase/migrations ═════════════════════════
+// PR #406 found the backup read 10 of 25 tables; migration 078 then added
+// pending_item_fits and the backup had to be patched (a0698f3). The #406 test in
+// settingsAuditAnalyticsAi.test.mjs covers unquoted CREATE TABLE names; this one
+// uses the same comment-aware, quote-aware parser as check 4, and also checks the
+// other direction: a backup table that no migration creates makes EVERY backup
+// fail (a file is built only when every table read succeeds).
+test("chaukidar 10: every migration table is in the backup or the explicit excluded list", () => {
+  const tables = [...migrationColumns().keys()].sort();
+  assert.ok(tables.length >= 25, `parser found ${tables.length} tables`);
+  const inBackup = new Set(BACKUP_TABLES.map((b) => b.table));
+  const excluded = new Set(BACKUP_EXCLUDED_TABLES);
+  assert.deepEqual(tables.filter((t) => !inBackup.has(t) && !excluded.has(t)), [],
+    "new table(s) in supabase/migrations: add each to BACKUP_TABLES (src/modules/settings/backupData.js) or, if it holds secrets, to BACKUP_EXCLUDED_TABLES");
+  assert.deepEqual([...inBackup].filter((t) => !tables.includes(t)), [], "backup lists a table no migration creates — the whole backup would fail on it");
+  assert.deepEqual([...inBackup].filter((t) => excluded.has(t)), [], "a table is both backed up and excluded");
+  assert.equal(new Set(BACKUP_TABLES.map((b) => b.key)).size, BACKUP_TABLES.length, "backup keys are unique");
+  assert.equal(inBackup.size, BACKUP_TABLES.length, "backup tables are unique");
+});
+
+// ═══ 11. Every tests/*.test.mjs runs in `npm test` ════════════════════════
+// 2026-12-06: several new test files (pendingFitRpc, mtHoldStageGuards, ...) were
+// committed but not added to the package.json "test" script, so they never ran
+// in CI. A test file that uses mock.module must be in the second
+// (--experimental-test-module-mocks) group or it fails / is skipped.
+test("chaukidar 11: every tests/*.test.mjs is listed once in the npm test script", () => {
+  const script = JSON.parse(readSrc("package.json")).scripts.test;
+  const listed = [...script.matchAll(/tests\/[\w./-]+\.test\.mjs/g)].map((m) => m[0]);
+  const onDisk = fs.readdirSync(path.join(ROOT, "tests")).filter((n) => n.endsWith(".test.mjs")).map((n) => `tests/${n}`).sort();
+  assert.deepEqual(onDisk.filter((f) => !listed.includes(f)), [], "test file(s) not in package.json scripts.test — they never run in CI");
+  assert.deepEqual(listed.filter((f) => !onDisk.includes(f)), [], "scripts.test names a test file that does not exist");
+  assert.deepEqual(listed.filter((f, i) => listed.indexOf(f) !== i), [], "test file listed twice");
+  const groups = script.split("&&").map((g) => g.trim()).filter((g) => /^node --test\b/.test(g));
+  assert.ok(groups.length >= 2, "plain group + module-mocks group");
+  const mockGroup = groups.find((g) => g.includes("--experimental-test-module-mocks")) || "";
+  for (const f of onDisk) {
+    if (/\bmock\.module\s*\(/.test(readSrc(f))) assert.ok(mockGroup.includes(f), `${f} uses mock.module: list it after --experimental-test-module-mocks`);
+  }
+});
+
+// ═══ 12. Every browser suite is reachable from the CI suite picker ═════════
+// scripts/e2e-pick.py runs ALL tests/e2e/*.mjs on full runs (main, batch/**) but
+// only the MAPPED suites on a feature-branch push. A suite in no map only runs
+// once the change is already in a batch PR. New suites go into a map in
+// e2e-pick.py, or into FULL_ONLY below with the reason a feature push may skip it.
+const E2E_FULL_ONLY = {
+  "arrival-alert": "machine arrival alert; MT is frozen and covered by the MT list on full runs (written before this guard)",
+  "assembly-head-assemble": "assembly head flow; full runs only (written before this guard)",
+  "bell-machine-waiting": "bell count for a waiting machine; full runs only (written before this guard)",
+  "bom-checklists": "BOM checklist editor; full runs only (written before this guard)",
+  "dashboard-3d-phone-dark": "3D dashboard on a phone, dark theme; full runs only (written before this guard)",
+  "dashboard-3d-phone": "3D dashboard on a phone; full runs only (written before this guard)",
+  "delete-machine": "admin delete-machine flow; full runs only (written before this guard)",
+  "dept-heads": "Settings department heads; full runs only (written before this guard)",
+  "harden-stress": "long stress walk; full runs only by design (too slow for every push)",
+  "motion3-moments": "motion moments; full runs only (written before this guard)",
+  "mt-search": "Machine Tracker search; full runs only (written before this guard)",
+  "offline-draft": "offline draft kept in popups; full runs only (written before this guard)",
+  "page-smoke": "every page opens; full runs only (SMOKE covers feature pushes)",
+  "po-receive-local": "PO receive in local mode; full runs only (written before this guard)",
+  "report-master": "Report Master settings; full runs only (written before this guard)",
+  "reset-roles-confirm": "reset roles confirm dialog; full runs only (written before this guard)",
+  "signature-touch": "finger signature on touch; full runs only (written before this guard)",
+  "take-from-rack": "take from rack flow; full runs only (written before this guard)",
+  "transfer-pending-item": "transfer with a pending item; full runs only (written before this guard)",
+  "ui-p0": "P0 UI checks; full runs only (written before this guard)",
+};
+function e2ePickNames() {
+  const py = readSrc("scripts/e2e-pick.py");
+  const names = new Set();
+  // every "suite-name" string inside a [...] list (SMOKE, PERF, MT, COMPONENT_MAP, PATH_MAP)
+  for (const m of py.matchAll(/\[([^[\]]*)\]/g)) for (const s of m[1].matchAll(/"([a-z0-9]+(?:-[a-z0-9]+)*)"/g)) names.add(s[1]);
+  names.delete("git");
+  return names;
+}
+test("chaukidar 12: every tests/e2e/*.mjs suite is in the CI affected-suite map or FULL_ONLY", (t) => {
+  const suites = fs.readdirSync(path.join(ROOT, "tests/e2e")).filter((n) => n.endsWith(".mjs")).map((n) => n.slice(0, -4)).sort();
+  const mapped = e2ePickNames();
+  for (const [k, why] of Object.entries(E2E_FULL_ONLY)) assert.ok(why.trim().length > 5, `FULL_ONLY ${k} needs a reason`);
+  assert.deepEqual(suites.filter((s) => !mapped.has(s) && !(s in E2E_FULL_ONLY)), [],
+    "browser suite(s) in no scripts/e2e-pick.py map: add each to a COMPONENT_MAP / PATH_MAP entry, or to E2E_FULL_ONLY with a reason");
+  // a map entry naming a missing suite is silently dropped by e2e-pick.py (os.path.exists filter)
+  assert.deepEqual([...mapped].filter((s) => !suites.includes(s)), [], "scripts/e2e-pick.py names a suite that has no tests/e2e/<name>.mjs (renamed? deleted?)");
+  const both = Object.keys(E2E_FULL_ONLY).filter((s) => mapped.has(s));
+  if (both.length) t.diagnostic(`now mapped in e2e-pick.py — delete from E2E_FULL_ONLY: ${both.join(", ")}`);
+  const gone = Object.keys(E2E_FULL_ONLY).filter((s) => !suites.includes(s));
+  assert.deepEqual(gone, [], "E2E_FULL_ONLY names a suite that no longer exists");
+});
+test("chaukidar 12: the full run (7 shards + perf job) covers every browser suite exactly once", (t) => {
+  const run = (...a) => spawnSync("python3", ["scripts/e2e-pick.py", ...a], { cwd: ROOT, encoding: "utf8" });
+  if (run("--perf").error) { t.skip("python3 not available"); return; }
+  const suites = fs.readdirSync(path.join(ROOT, "tests/e2e")).filter((n) => n.endsWith(".mjs")).map((n) => n.slice(0, -4)).sort();
+  const N = Number(readSrc("scripts/e2e-pick.py").match(/^FULL_SHARDS = (\d+)/m)[1]);
+  const got = [];
+  for (let k = 1; k <= N; k++) {
+    const r = run("--shard", String(k), String(N));
+    assert.equal(r.status, 0, r.stderr);
+    const part = r.stdout.split("\n").filter(Boolean);
+    assert.ok(part.length > 0, `shard ${k}/${N} is empty`);
+    got.push(...part);
+  }
+  got.push(...run("--perf").stdout.split("\n").filter(Boolean));
+  assert.deepEqual([...got].sort(), suites, "full run = every tests/e2e/*.mjs suite, once");
+});
+
+// ═══ 13. Visible timer text does not drift ════════════════════════════════
+// Workers read these words on the Machine Tracker strip, the dashboard line, the
+// time ring and printed reports. 2026-12-06 the owner set them: under a day
+// "1h 40m", a day or more "2 days 5 h"; phone strips "2d 5h left"; "Late by 20m".
+// A refactor that changes any output here changes what the floor sees — update
+// this snapshot only with the owner's OK.
+test("chaukidar 13: timer formatter outputs are snapshotted", () => {
+  const IN = [0, 20, 45, 59, 60, 100, 1439, 1440, 1500, 2880, 3180, 4650];
+  const map = (fn) => Object.fromEntries(IN.map((m) => [m, fn(m)]));
+  assert.deepEqual(map(formatDuration), {
+    0: "0m", 20: "20m", 45: "45m", 59: "59m", 60: "1h", 100: "1h 40m", 1439: "23h 59m",
+    1440: "1 day", 1500: "1 day 1 h", 2880: "2 days", 3180: "2 days 5 h", 4650: "3 days 5 h",
+  });
+  assert.deepEqual(map((m) => shortLeft(m)), {
+    0: "0m left", 20: "20m left", 45: "45m left", 59: "59m left", 60: "1h left", 100: "1h 40m left", 1439: "23h left",
+    1440: "1d left", 1500: "1d 1h left", 2880: "2d left", 3180: "2d 5h left", 4650: "3d 5h left",
+  });
+  assert.equal(shortLeft(20, true), "late by 20m");
+  assert.equal(shortLeft(70, true), "late by 1h 10m");
+  assert.deepEqual([60, 90, 480, 1440, 2880].map(humanTarget), ["1 h", "1h 30m", "8 h", "1 day", "2 days"]);
+  assert.deepEqual([
+    ringState({ usedMinutes: 380, target: 480, late: false, level: 80, held: false }).label,
+    ringState({ usedMinutes: 500, target: 480, late: true, level: 100, held: false }).label,
+    ringState({ usedMinutes: 100, target: 480, late: false, level: 0, held: true }).label,
+  ], [
+    "Time ring: 79% of the department target time used, 1h 40m left",
+    "Time ring: late by 20m, target 8h",
+    "Time ring: on hold, 21% of the department target time used",
+  ]);
+  // printed reports (reportFormat.js imports an .svg, so rptDur is read from source)
+  const rf = readSrc("src/modules/reports/reportFormat.js");
+  const body = rf.match(/export const rptDur = (\(min\) => \{[\s\S]*?\n\});/);
+  assert.ok(body, "rptDur still defined in reportFormat.js");
+  const rptDur = new Function(`return ${body[1]}`)();
+  assert.deepEqual([20, 100, 1440, 3180].map(rptDur), ["20 min", "1 h 40 min", "1 day", "2 days 5 h"]);
+});
+test("chaukidar 13: Machine Tracker strip words stay 'Late by <dur>' / '<dur> left'", () => {
+  const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  assert.match(mp, /`⏰ Late by \$\{formatDuration\(t\.overrunMinutes\)\}`/);
+  assert.match(mp, /`⏳ \$\{formatDuration\(leftMinutes\)\} left`/);
+  assert.match(mp, /\$\{formatDuration\(x\.leftMinutes\)\} left in \$\{x\.dept\}/);
+  // so the card reads exactly as the owner approved:
+  assert.equal(`⏳ ${formatDuration(100)} left`, "⏳ 1h 40m left");
+  assert.equal(`⏰ Late by ${formatDuration(20)}`, "⏰ Late by 20m");
+  assert.equal(`⏰ Late by ${formatDuration(3180)}`, "⏰ Late by 2 days 5 h");
 });
