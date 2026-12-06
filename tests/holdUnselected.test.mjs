@@ -70,7 +70,7 @@ test("App: manual ON HOLD / Release on the machine card, permission-gated, audit
   assert.match(app, /This machine is ON HOLD — release the hold before accepting it/);
   assert.match(app, /!machine\.pendingHandoverId && !machine\.holdActive && canFinishTransfer\(canDo\)/);
   // the automatic overdue logic is untouched and still feeds On HOLD
-  assert.match(app, /isHoldOverdue\(h\.sentAt, h\.acceptTimeoutMinutes, nowTick\)/);
+  assert.match(app, /isHoldOverdue\(handoverClockStart\(h\), h\.acceptTimeoutMinutes, nowTick\)/);
   assert.match(app, /if \(m\.holdActive\) return true;/);
 });
 

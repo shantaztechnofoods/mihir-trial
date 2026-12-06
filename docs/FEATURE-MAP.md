@@ -318,6 +318,17 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   (`utils/handoverLogic.js:43-48`, `workingMinutesBetween` `:75`; set in Settings → Department Workflow).
 * **Department target time** per department (default and per BOM, `DEFAULT_DEPT_DURATIONS` `handoverLogic.js:18`; owner's target 1 day each).
 * **Acceptance timeout** (default 120 min, `handoverLogic.js:40`): a machine not accepted in time is shown **ON HOLD (overdue)** (`isHoldOverdue` `:200`).
+  The acceptance clock starts at `handoverClockStart(h)` = `releasedAt || sentAt`; on a rack hop it does not run while the machine
+  waits on the rack (migration 036), so a released rack machine is not "Late" at once (2026-12-06).
+* **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
+  which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
+  `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
+  the machine card, Finish & Transfer, the Trial certificate, the Dashboard delayed list and the Production line.
+* **Near-deadline voice popup** skips machines on hold, alerts every machine that crosses the line (one combined
+  "N machines need attention" alert), and stays quiet for machines the near-limit strip already shows while they are only near the limit (the step to late always alarms) (`deadlineAlertPlan`, `mtUx.js`).
+  "My work today" does not count a machine on hold as late (`myWorkSummary`).
+* **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
+  (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list
   wherever the machine is (`handlers.js:531-557`, "Still owed" bucket).
 * **Pending jobs are tracking, not gates**, except: **a machine cannot be marked Ready while it has open pending jobs**
