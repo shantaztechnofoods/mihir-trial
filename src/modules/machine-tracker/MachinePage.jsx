@@ -485,25 +485,39 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     }
     tapHaptic();   // worker-ease: Save tap registered
     setDuringWorkModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-    const r = await onSubmitDuringWorkChecklist?.({ machine, template, answers });
-    if (r && r.success === false) {
-      setDuringWorkModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Save failed" } : prev);
-      return;
-    }
-    const dwDept = machine.currentDepartment || machine.stage;
-    let jobsRaised = 0, jobsFailed = 0;
-    if (duringRaisesJobs) {
-      for (const job of incompleteChecklistJobs(answers, "During Work")) {
-        const pr = await onRaisePendingItem({
-          machineId: machine.id, description: job.description,
-          assignedDepartment: dwDept, raisedInDepartment: dwDept, reason: job.reason,
-        });
-        if (pr && pr.success === false) jobsFailed += 1; else jobsRaised += 1;
+    // Review of #407: nothing below may leave the popup stuck on "busy". A
+    // throw from the save or from any job raise is caught; busy is always
+    // cleared, and the points whose job did not save are named.
+    try {
+      let r;
+      try { r = await onSubmitDuringWorkChecklist?.({ machine, template, answers }); }
+      catch (e) { r = { success: false, error: (e && e.message) || "Save failed" }; }
+      if (r && r.success === false) {
+        setDuringWorkModal((prev) => prev ? { ...prev, error: r.error || "Save failed" } : prev);
+        return;
       }
+      const dwDept = machine.currentDepartment || machine.stage;
+      let jobsRaised = 0;
+      const failedPoints = [];
+      if (duringRaisesJobs) {
+        for (const job of incompleteChecklistJobs(answers, "During Work")) {
+          let pr;
+          try {
+            pr = await onRaisePendingItem({
+              machineId: machine.id, description: job.description,
+              assignedDepartment: dwDept, raisedInDepartment: dwDept, reason: job.reason,
+            });
+          } catch (e) { pr = { success: false, error: (e && e.message) || "error" }; }
+          if (pr && pr.success === false) failedPoints.push(job.description.replace(/^Checklist not completed \(During Work\): /, ""));
+          else jobsRaised += 1;
+        }
+      }
+      setDuringWorkModal(null);
+      showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${dwDept}${jobsRaised ? ` · ${jobsRaised} pending job${jobsRaised === 1 ? "" : "s"} raised` : ""}`);
+      if (failedPoints.length) showToast("Pending job not saved", `Not raised: ${failedPoints.join("; ")}. Raise ${failedPoints.length === 1 ? "it" : "them"} again with Report an issue.`, "urgent");
+    } finally {
+      setDuringWorkModal((prev) => prev ? { ...prev, busy: false } : prev);
     }
-    setDuringWorkModal(null);
-    showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${dwDept}${jobsRaised ? ` · ${jobsRaised} pending job${jobsRaised === 1 ? "" : "s"} raised` : ""}`);
-    if (jobsFailed) showToast("Pending job not saved", `${jobsFailed} unticked point${jobsFailed === 1 ? "" : "s"} could not be raised. Raise ${jobsFailed === 1 ? "it" : "them"} again with Report an issue.`, "urgent");
   };
 
   // 2026-11-03 — Assemble on a rack machine first asks the Assembly

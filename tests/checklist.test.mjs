@@ -223,6 +223,11 @@ test("Settings panel saves a stage and shows the duplicate warning; MT During-Wo
   const mp = readSrc12(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
   assert.match(mp, /incompleteChecklistJobs\(answers, "During Work"\)/);
   assert.match(mp, /place="During-Work checklist"/);
+  // #407 review: a throwing save / job raise never leaves the popup busy.
+  const dw = mp.slice(mp.indexOf("const submitDuringWork"), mp.indexOf("const startChkTemplate"));
+  assert.match(dw, /finally \{\s*setDuringWorkModal\(\(prev\) => prev \? \{ \.\.\.prev, busy: false \} : prev\);/);
+  assert.match(dw, /catch \(e\) \{ pr = \{ success: false/);
+  assert.match(dw, /Not raised: \$\{failedPoints\.join/);
   assert.match(mp, /!startChkDone\(m\)/);
   assert.match(mp, /hasChecklistResponse\(checklistResponses, machine\.id, template\?\.id, "before_receive"\)/);
 });
