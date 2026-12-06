@@ -76,10 +76,11 @@ test("handleReceivePO uses the received qty everywhere stock moves (planned once
   assert.match(h, /const handleReceivePO = async \(id, receivedLines\) =>/);
   assert.match(h, /const lineDeductions = planPendingFill\(po\.lineItems \|\| \[\], rcvQty, pendingLog\);/); // pending auto-fulfil
   assert.match(h, /const netAdded = netByCode\(po\.lineItems \|\| \[\], rcvQty, lineDeductions\);/);
-  assert.match(h, /Object\.entries\(netAdded\)\.map\(\(\[code, qty\]\) => \(\{ code, qty: roundQty\(qty\) \}\)\)/); // receive_po lines
+  assert.match(h, /const arrivedByCode = receivedByCode\(po\.lineItems \|\| \[\], rcvQty\);/);
+  assert.match(h, /Object\.entries\(netAdded\)\.map\(\(\[code, qty\]\) => \(\{ code, qty: roundQty\(qty\), received: roundQty\(arrivedByCode\[code\] \?\? qty\) \}\)\)/); // receive_po lines: stock = net, inward = arrived (079)
   assert.match(h, /const newStock    = Math\.max\(0, item\.stock \+ added\);/);       // local stock, once per code
-  assert.match(h, /inwardRowsAfterFill\(po\.lineItems \|\| \[\], receivedByCode\(po\.lineItems \|\| \[\], rcvQty\)\)/); // inward row = what arrived (owner rule, 075)
-  assert.match(h, /const dbRowIndex = new Map\(inwardRowsAfterFill\(po\.lineItems \|\| \[\], netAdded\)/); // inward_ids mapped by line
+  assert.match(h, /const inwardEntries = inwardRowsAfterFill\(po\.lineItems \|\| \[\], arrivedByCode\)/); // inward row = what arrived (owner rule, 075)
+  assert.match(h, /const dbRowIndex = new Map\(inwardRowsAfterFill\(po\.lineItems \|\| \[\], rpcRes\?\.inward_qty === "arrived" \? arrivedByCode : netAdded\)/); // inward_ids mapped by line (079 arrived, 075 net)
   assert.doesNotMatch(h, /lineDeductions\[li\.code\] = /);
   assert.match(h, /type: "po_short_received"/);
   assert.match(h, /return \{ success: true \};\n  \};\n\n  const handleDeletePO/);
