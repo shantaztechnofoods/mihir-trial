@@ -353,6 +353,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * Fill-in modal (`TrialCertificateModal.jsx`): steps, speeds, timings, checkpoints, draw signature `:130`, Re-draw `:122`,
   **Confirm & Transfer to Ready** / Save certificate `:373` (`handleConfirm` `:62`), Print / Save as PDF `:360`.
 * Complete or correct a saved certificate later → `handleUpdateTrialCertificate` `handlers.js:14` (no stage change; audited).
+* Rules (`certRules.js`, tests `tests/trialCertRules.test.mjs`): Trial → Ready over the target needs a typed reason (box on Edit and Preview, Confirm disabled until typed; none for a correction); outside tap never closes the form; signature date = `signedAt` (set once), `updatedAt` separate; a failed correction save restores the old certificate.
 * Printable A4 sheet (`TrialCertificateSheet.jsx:485`), also inside the Company / Customer reports. Migration 032.
 * Owner: no auto-fill of the certificate (NOT wanted).
 
@@ -463,6 +464,13 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 ## 19. Login
 
 See §0. Accounts are created in User Management (no sign-up form on the login page).
+
+* **Phone session safety** (`auth/sessionDecisions.js`, used by `auth/AuthContext.jsx`; fix/phone-session 2026-12-06):
+  a tab refocus that re-fires SIGNED_IN for the user already on screen is ignored (`authEventAction`); a reload that fails,
+  times out or returns empty roles keeps the signed-in worker and retries quietly in the background (`decideSessionLoad`,
+  `quietRetryDelay`) — only a deleted profile or a disabled account signs out. "Retry" on the error screen follows the same rules.
+  Sign out always clears the stored session (`erp_supabase_session`) on the device, even offline. Sign In and its loads time out
+  after 15 s with "Network is slow — please try again" and the button comes back. Tests: `tests/phoneSession.test.mjs`.
 
 ---
 

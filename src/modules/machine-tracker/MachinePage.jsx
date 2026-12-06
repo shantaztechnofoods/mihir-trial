@@ -569,7 +569,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         toDepartment: "Ready",
         expectedDurationMinutes,
         actualDurationMinutes,
-        overrunNarration: narration || null,
+        overrunNarration: String(narration || "").trim() || null,
         checklistTemplate: null,
         checklistAnswers: [],
         workedBy: [],

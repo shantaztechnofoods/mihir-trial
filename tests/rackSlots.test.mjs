@@ -419,7 +419,9 @@ test("App: trial certificate confirmation-only gate, edit-later path, On Hold fi
   const app = appSource();
   assert.match(app, /const incomplete = \[\];\n  if \(!String\(cert\.trialByName/);
   assert.match(app, /const missing = \[\];\n/, "nothing is mandatory on the certificate");
-  assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed\}/);
+  // 2026-12-06 — plus the overrun reason when Trial ran over (DB check
+  // handover_narration_when_over); see tests/trialCertRules.test.mjs.
+  assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed \|\| !!reasonBlock\}/);
   assert.match(app, /function TrialCertificateModal\(\{ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null \}\)/);
   assert.match(app, /onSubmit=\{trialCertModal\.editOnly \? saveTrialCertificate : submitTrialCertificate\}/);
   assert.match(app, /const handleUpdateTrialCertificate = async \(machineId, cert\) => \{/);
