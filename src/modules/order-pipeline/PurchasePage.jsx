@@ -84,7 +84,13 @@ export function PurchasePage({ pos, vendorList, items, onCreatePO, onUpdatePO, o
 
       {receivePO && (
         <ReceiveGoodsSheet po={receivePO} onClose={() => setReceivePO(null)}
-                           onConfirm={(lines) => { const id = receivePO.id; setReceivePO(null); onReceivePO(id, lines); showToast("📦 GRN Recorded", `${id} — stock updated`); }} />
+                           onConfirm={async (lines) => {
+                             const id = receivePO.id;
+                             let res = null;
+                             try { res = await onReceivePO(id, lines); } catch (e) { res = { success: false, error: e?.message }; }
+                             setReceivePO(null);
+                             if (res && res.success === true) showToast("📦 GRN Recorded", `${id} — stock updated`);
+                           }} />
       )}
 
       {detailPO && (
