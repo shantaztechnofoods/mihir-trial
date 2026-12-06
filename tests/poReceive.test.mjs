@@ -71,21 +71,94 @@ test("every Mark Received path opens the Receive goods sheet", () => {
   assert.match(sheet, /`Receive \$\{totals\.received\} of \$\{totals\.ordered\}`/);
 });
 
-test("handleReceivePO uses the received qty everywhere stock moves", () => {
+test("handleReceivePO uses the received qty everywhere stock moves (planned once per item code)", () => {
   const h = read("src/modules/order-pipeline/handlers.js");
   assert.match(h, /const handleReceivePO = async \(id, receivedLines\) =>/);
-  assert.match(h, /const got = rcvQty\(li, i\);\s*let rem = got;/);                      // pending auto-fulfil
-  assert.match(h, /qty: roundQty\(Math\.max\(0, \(Number\(rcvQty\(li, i\)\) \|\| 0\)/);  // receive_po lines
-  assert.match(h, /item\.stock \+ \(Number\(rcvQty\(li, i\)\) \|\| 0\) - deduct/);        // local stock
-  assert.match(h, /qty:\s+rcvQty\(li, i\),/);                                              // inward rows on screen
+  assert.match(h, /const lineDeductions = planPendingFill\(po\.lineItems \|\| \[\], rcvQty, pendingLog\);/); // pending auto-fulfil
+  assert.match(h, /const netAdded = netByCode\(po\.lineItems \|\| \[\], rcvQty, lineDeductions\);/);
+  assert.match(h, /Object\.entries\(netAdded\)\.map\(\(\[code, qty\]\) => \(\{ code, qty: roundQty\(qty\) \}\)\)/); // receive_po lines
+  assert.match(h, /const newStock    = Math\.max\(0, item\.stock \+ added\);/);       // local stock, once per code
+  assert.match(h, /inwardRowsAfterFill\(po\.lineItems \|\| \[\], receivedByCode\(po\.lineItems \|\| \[\], rcvQty\)\)/); // inward row = what arrived (owner rule, 075)
+  assert.match(h, /const dbRowIndex = new Map\(inwardRowsAfterFill\(po\.lineItems \|\| \[\], netAdded\)/); // inward_ids mapped by line
+  assert.doesNotMatch(h, /lineDeductions\[li\.code\] = /);
   assert.match(h, /type: "po_short_received"/);
+  assert.match(h, /return \{ success: true \};\n  \};\n\n  const handleDeletePO/);
 });
 
-test("Reverse Receive takes back only what came in and clears receivedQty", () => {
+test("Reverse Receive takes back only what the receive added and gives the pending rows back", () => {
   const h = read("src/modules/order-pipeline/handlers.js");
   const r = h.slice(h.indexOf("const handleReverseReceive"));
   assert.match(r, /const gotQty = \(li\) => \(li\.receivedQty !== undefined/);
-  assert.match(r, /item\.stock - gotQty\(li\)/);
-  assert.match(r, /updateStockAndHistory\(li\.category, li\.code, -gotQty\(li\)/);
+  assert.match(r, /const rec = lastReceiveRecord\(po\.activityLog\);/);
+  assert.match(r, /item\.stock - qty/);
+  assert.match(r, /updateStockAndHistory\(codeCat\[code\], code, -qty,/);
+  assert.match(r, /planPendingRestore\(rec\?\.fills \|\| \[\], pendingLog\)/);
+  assert.match(r, /bulkCreatePending\(/);
+  assert.match(r, /pendingReopened: reopen\.map/);
+  assert.match(r, /pendingRestored: restore\.map/);
   assert.match(r, /lineItems: clearedLines/);
+});
+
+test("Receive screens wait for the receive and toast only on success; 0-qty PO can be closed", () => {
+  const page = read("src/modules/order-pipeline/OrderPipelinePage.jsx");
+  assert.match(page, /res = await onReceivePO\(poId, receivedLines\)/);
+  assert.match(page, /if \(!res \|\| res\.success !== true\) return;\s*setReceiveToast\(poId\)/);
+  const purchase = read("src/modules/order-pipeline/PurchasePage.jsx");
+  assert.match(purchase, /res = await onReceivePO\(id, lines\)/);
+  assert.match(purchase, /if \(res && res\.success === true\) showToast/);
+  const sheet = read("src/modules/order-pipeline/ReceiveGoodsSheet.jsx");
+  assert.match(sheet, /const nothing = !noQty && totals\.received <= 0;/);
+  assert.match(sheet, /"Mark received \(no quantities\)"/);
+});
+
+// ── receiveMath.js (pure) ──
+const RM = await import("../src/modules/order-pipeline/receiveMath.js");
+
+test("same item on two PO lines: pending fill is aggregated per code, not overwritten / double-subtracted", () => {
+  const po = [
+    { code: "BOLT", name: "Bolt", qty: 10, category: "HW" },
+    { code: "BOLT", name: "Bolt", qty: 5, category: "HW" },
+    { code: "NUT", name: "Nut", qty: 4, category: "HW" },
+  ];
+  const pending = [
+    { id: 1, code: "BOLT", issueId: "M1", pendingQty: 6, issueQty: 0 },
+    { id: 2, code: "BOLT", issueId: "M2", pendingQty: 6, issueQty: 1 },
+  ];
+  const q = (li) => li.qty;
+  const plan = RM.planPendingFill(po, q, pending);
+  assert.equal(plan.BOLT.received, 15);
+  assert.equal(plan.BOLT.deduct, 12);
+  assert.equal(plan.BOLT.fMap.get("M1::BOLT"), 6);
+  assert.equal(plan.BOLT.fMap.get("M2::BOLT"), 6);
+  assert.equal(plan.NUT, undefined);
+  const net = RM.netByCode(po, q, plan);
+  assert.deepEqual(net, { BOLT: 3, NUT: 4 });     // 15 received − 12 filled; old code gave max(0,10−12)+max(0,5−12)=0
+  // Inward rows on screen = what arrived per line (owner rule 075): 10 + 5 BOLT, 4 NUT
+  assert.deepEqual(RM.inwardRowsAfterFill(po, RM.receivedByCode(po, q)).map((r) => [r.index, r.qty]), [[0, 10], [1, 5], [2, 4]]);
+  // The DB is sent the net qty, so it writes rows for line 0 (3) and line 2 (4) only — ids map by line index.
+  assert.deepEqual(RM.inwardRowsAfterFill(po, net).map((r) => [r.index, r.qty]), [[0, 3], [2, 4]]);
+});
+
+test("partial receive: received qty per line is used; nothing received -> no inward rows", () => {
+  const po = [{ code: "A", qty: 10 }, { code: "", qty: 3 }, { code: "B", qty: 2 }];
+  const got = [4, 3, 0];
+  const q = (li, i) => got[i];
+  const plan = RM.planPendingFill(po, q, [{ id: 9, code: "A", bomKey: "K", date: "1 Dec 2026", pendingQty: 1 }]);
+  const net = RM.netByCode(po, q, plan);
+  assert.deepEqual(net, { A: 3, B: 0 });
+  assert.deepEqual(RM.inwardRowsAfterFill(po, net).map((r) => [r.index, r.qty]), [[0, 3]]);
+});
+
+test("Reverse plan: still-open rows are reopened, closed rows are restored; legacy POs have no record", () => {
+  const fills = [
+    { id: 1, key: "M1::BOLT", code: "BOLT", qty: 6, row: { id: 1, code: "BOLT", issueId: "M1", pendingQty: 6, issueQty: 0 } },
+    { id: 2, key: "M2::BOLT", code: "BOLT", qty: 4, row: { id: 2, code: "BOLT", issueId: "M2", pendingQty: 6, issueQty: 1 } },
+  ];
+  const nowPending = [{ id: 2, code: "BOLT", issueId: "M2", pendingQty: 2, issueQty: 5 }];
+  const { reopen, restore } = RM.planPendingRestore(fills, nowPending);
+  assert.deepEqual(reopen.map((r) => [r.row.id, r.pendingQty, r.issueQty]), [[2, 6, 1]]);
+  assert.deepEqual(restore.map((r) => [r.row.issueId, r.row.pendingQty, r.row.issueQty]), [["M1", 6, 0]]);
+  const log = [{ action: "Created" }, { action: "Received", added: { BOLT: 3 }, fills }];
+  assert.deepEqual(RM.lastReceiveRecord(log).added, { BOLT: 3 });
+  assert.equal(RM.lastReceiveRecord([{ action: "Received", note: "old" }]), null);
 });
