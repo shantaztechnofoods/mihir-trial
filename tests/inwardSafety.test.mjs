@@ -18,7 +18,25 @@ const undoEvent = (entry, details = {}) => ({
   details: { kind: "inward", entryId: entry.id, code: entry.code, qty: entry.qty, entryCreatedAt: entry.createdAt, delta: -entry.qty, undoneBy: "Mihir", reason: "wrong qty", ...details },
 });
 
-test("undo logged on the temp id still blocks the reloaded DB row (no double stock removal)", () => {
+test("two identical inwards within 2 minutes: undo by DB id marks only that one", () => {
+  const a = { ...reloaded, id: 5001, createdAt: new Date(tempId).toISOString() };
+  const b = { ...reloaded, id: 5002, createdAt: new Date(tempId + 30 * 1000).toISOString() };
+  const map = U.undoneMapFromAudit([undoEvent(a, { idFinal: true })]);
+  assert.equal(U.isEntryUndone("inward", a, map), true);
+  assert.equal(U.isEntryUndone("inward", b, map), false);
+  assert.equal(U.undoneInfo("inward", b, map), null);
+  assert.equal(U.canUndoEntry("inward", b, { ...admin, undoneMap: map }).ok, true);
+  const rows = L.inwardExportRows([a, b], map);
+  assert.equal(rows[0].Status, "Undone by Mihir · wrong qty");
+  assert.equal(rows[1].Status, "");
+});
+
+test("handler records the stored id with idFinal so new markers match by id only", () => {
+  const h = fs.readFileSync(new URL("../src/modules/inward/handlers.js", import.meta.url), "utf8");
+  assert.match(h, /entryId: entry\.id, idFinal: true/);
+});
+
+test("fallback for an older undo event (temp id, no idFinal) still blocks the reloaded DB row", () => {
   const map = U.undoneMapFromAudit([undoEvent(local)]);
   assert.equal(U.isEntryUndone("inward", reloaded, map), true);
   const r = U.canUndoEntry("inward", reloaded, { ...admin, undoneMap: map });

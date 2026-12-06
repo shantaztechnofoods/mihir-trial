@@ -51,12 +51,14 @@ export function isWithinUndoWindow(entry, now = Date.now()) {
   return day >= localIsoDate(new Date(now - UNDO_WINDOW_MS)) && day <= localIsoDate(new Date(now));
 }
 
-// 2026-12-06 — the undo marker must survive a reload. A new entry first lives
-// under a temporary id (Date.now()) until the DB row comes back; an undo logged
-// against that temp id would not match the reloaded row (DB id), so the same
-// entry could be undone twice. Besides the exact id key, each undo event also
-// carries a natural key — kind + item code + qty + creation time — and a row
-// whose own creation time is within NATURAL_MATCH_MS of it counts as undone.
+// 2026-12-06 — the undo marker must survive a reload. The exact id key is the
+// rule: a new entry is undoable only after its temp id (Date.now()) has been
+// swapped for the DB id, and the undo event records that stored id with
+// details.idFinal = true. Such events match ONLY by id, so two identical
+// inwards made close together stay apart (one undone, one not).
+// Fallback for OLDER undo events (no idFinal — they may carry a temp id the
+// reloaded row no longer has): natural key kind + item code + qty + creation
+// time, within NATURAL_MATCH_MS.
 export const NATURAL_MATCH_MS = 2 * 60 * 1000;
 
 function timeLikeMs(v) {
@@ -71,6 +73,7 @@ function timeLikeMs(v) {
 export function naturalKeyFromAudit(a) {
   if (!a || a.type !== UNDO_AUDIT_TYPE) return null;
   const d = a.details || {};
+  if (d.idFinal) return null;                 // recorded the stored id — exact match only
   const kind = d.kind || String(a.ref || "").split(":")[0];
   const timeMs = timeLikeMs(d.entryCreatedAt) ?? timeLikeMs(d.entryId) ?? timeLikeMs(String(a.ref || "").split(":")[1]);
   const qty = Math.abs(Number(d.qty ?? d.delta ?? a.qty) || 0);

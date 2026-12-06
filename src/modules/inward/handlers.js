@@ -117,8 +117,9 @@ export function createInwardHandlers(shell) {
       type: "stock_entry_undone", module: kind === "inward" ? "Inward" : "Outward",
       action: `Undo ${label}: ${mv.name} × ${Math.abs(mv.delta)} — ${why}`,
       ref: undoKey(kind, entry), itemCode: mv.code, itemName: mv.name, qty: Math.abs(mv.delta),
-      // code / qty / entryCreatedAt = the natural key that still matches after a reload (stockEntryUndo.js).
-      details: { kind, entryId: entry.id, code: mv.code, qty: Math.abs(mv.delta), entryCreatedAt: entryTimeMs(entry) != null ? new Date(entryTimeMs(entry)).toISOString() : "", delta: mv.delta, unit: mv.unit, undoneAt, undoneBy, reason: why },
+      // idFinal: entry.id is the stored id (undo waits for the DB id), so the marker
+      // matches by id only. code / qty / entryCreatedAt are kept for the record.
+      details: { kind, entryId: entry.id, idFinal: true, code: mv.code, qty: Math.abs(mv.delta), entryCreatedAt: entryTimeMs(entry) != null ? new Date(entryTimeMs(entry)).toISOString() : "", delta: mv.delta, unit: mv.unit, undoneAt, undoneBy, reason: why },
     });
     return { success: true };
   };
