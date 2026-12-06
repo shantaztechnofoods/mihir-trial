@@ -112,3 +112,43 @@ test("audit store never queries audit_log.created_at (column is ts)", async () =
   const src = readFileSync(new URL("../src/auth/auditStore.js", import.meta.url), "utf8");
   assert.doesNotMatch(src, /from\("audit_log"\)[\s\S]{0,200}created_at/);
 });
+
+// ── 1b. CHAUKIDAR check 6 (2026-12-06): raw getDay()/getDate() calendar logic ──
+// getDay()/getDate() read the DEVICE time zone. A phone or CI box not on IST, or
+// a Date built from a UTC ISO string, lands on the wrong day (wrong weekly-off,
+// wrong "today", wrong due date). Date logic goes through stores/localDate.js
+// (localIsoDate) or an IST Intl formatter. Fails only on NEW uses; current ones
+// are allowlisted as "file::method" with a reason. See docs/CHAUKIDAR.md.
+const RAW_DAY_ALLOW = {
+  "src/app/demoData.js::getDate": "demo seed data: relative day offsets only, never stored as a business date",
+  "src/devtools/testDataset.js::getDate": "dev-only test dataset generator, not shipped logic",
+  "src/modules/item-master/ItemDetailModal.jsx::getDate": "today/week window for item stats on device clock; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/modules/machine-tracker/StaffMyDashboard.jsx::getDate": "staff week-start on device clock (Machine Tracker frozen); known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/modules/machine-tracker/StaffMyDashboard.jsx::getDay": "staff week-start on device clock (Machine Tracker frozen); known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/modules/order-pipeline/OrderPipelinePage.jsx::getDate": "ETA / follow-up date = today + N days on device clock; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/modules/order-pipeline/POModal.jsx::getDate": "formats a picked local Date as yyyy-mm-dd (local parts, not UTC) — display/input only",
+  "src/modules/order-pipeline/handlers.js::getDate": "next follow-up = tomorrow on device clock; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/modules/reports/reportFlow.jsx::getDate": "report display formatting of an already-parsed date",
+  "src/shared/printFormat.js::getDate": "print display formatting of an already-parsed date",
+  "src/utils/gst.js::getDate": "invoice-date display formatting (dd) of a parsed date",
+  "src/utils/handoverLogic.js::getDate": "work-calendar math on device-local day (expects IST device); known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/utils/handoverLogic.js::getDay": "weekly_off_days check uses device-local weekday (expects IST device); known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/utils/idleStock.js::getDate": "local yyyy-mm-dd builder from local parts (same as localIsoDate)",
+  "src/utils/priceHistory.js::getDate": "price-history range windows (last N days) on device clock; coarse filter",
+  "src/utils/readyPopup.js::getDate": "local start-of-day for same-day comparison (device-local by design)",
+};
+test("guard (chaukidar 6): no NEW raw getDay()/getDate() date logic outside localDate.js", (t) => {
+  const hits = [];
+  for (const f of files()) {
+    if (f === "src/stores/localDate.js") continue;
+    readSrc(f).split("\n").forEach((line, i) => {
+      if (isComment(line)) return;
+      for (const m of line.matchAll(/\.(getDay|getDate)\(\)/g)) hits.push({ f, i, key: `${f}::${m[1]}`, line });
+    });
+  }
+  if (process.env.CHAUKIDAR_PRINT) for (const h of hits) console.log(`[check6] "${h.key}" (${h.f}:${h.i + 1}: ${h.line.trim().slice(0, 100)})`);
+  const stale = Object.keys(RAW_DAY_ALLOW).filter((k) => !hits.some((h) => h.key === k));
+  if (stale.length) t.diagnostic(`RAW_DAY_ALLOW entries no longer hit — delete them: ${stale.join(", ")}`);
+  const fresh = hits.filter((h) => !(h.key in RAW_DAY_ALLOW)).map((h) => `${h.f}:${h.i + 1}: ${h.line.trim().slice(0, 120)}`);
+  assert.deepEqual(fresh, [], "raw getDay()/getDate() — use localIsoDate()/IST helpers from stores/localDate.js");
+});

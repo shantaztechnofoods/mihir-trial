@@ -32,3 +32,24 @@ export function istNextMidnight(ms) {
   const shifted = Number(ms) + IST_OFFSET_MS;
   return (Math.floor(shifted / DAY_MS) + 1) * DAY_MS - IST_OFFSET_MS;
 }
+
+// ── Display formatting in IST (2026-12-06) ───────────────────────────────
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ISO_DAY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+// "2026-12-06" → "06 Dec 2026". Pure string work, so no time zone can shift
+// the day. Anything that is not a valid yyyy-mm-dd day → null.
+export function isoDayToDisplay(iso) {
+  const m = ISO_DAY_RE.exec(String(iso ?? "").trim());
+  if (!m) return null;
+  const mi = +m[2] - 1;
+  if (mi < 0 || mi > 11 || +m[3] < 1 || +m[3] > 31) return null;
+  return `${m[3]} ${MONTH_ABBR[mi]} ${m[1]}`;
+}
+// "2026-12-06" → "Dec-2026" (month bucket key). Invalid → null.
+export function isoDayMonthKey(iso) {
+  const m = ISO_DAY_RE.exec(String(iso ?? "").trim());
+  if (!m || +m[2] < 1 || +m[2] > 12) return null;
+  return `${MONTH_ABBR[+m[2] - 1]}-${m[1]}`;
+}
+// Instant → "06 Dec 2026" for the IST calendar day that contains it.
+export function istDisplayDate(ms) { return isoDayToDisplay(istIsoDate(ms)); }
