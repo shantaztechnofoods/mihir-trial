@@ -14,6 +14,7 @@ Inward: receive stock into the store (manual inward), with automatic fulfilment 
 | `InwardPage.jsx` | 276 |
 | `handlers.js` | 83 |
 | `index.js` | 3 |
+| `inwardLog.js` | 46 — pure Inward Log display + Excel export helpers (one date format, ISO in export, Status column for undone rows) |
 
 `index.js` is the public surface — the app shell imports only from it: `InwardPage`.
 

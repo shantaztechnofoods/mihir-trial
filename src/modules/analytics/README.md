@@ -13,6 +13,7 @@ Charts of purchases, stock and spend (recharts).
 |---|---|
 | `AnalyticsPage.jsx` | 231 |
 | `index.js` | 4 |
+| `poAnalytics.js` | 59 — pure PO maths for the page: rejected/cancelled POs are not spend, PO value by year-month (`countedPOs`, `monthlyPOValue`) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `AnalyticsPage`
