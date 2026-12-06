@@ -170,3 +170,59 @@ test("countChecked: counts ticked answers", () => {
   assert.equal(countChecked(null), 0);
   assert.equal(countChecked([]), 0);
 });
+
+// ─── 2026-12-06 checklist fixes ────────────────────────────────────────────
+import * as CL from "../src/utils/checklistLogic.js";
+import { readFileSync as readSrc12 } from "node:fs";
+
+test("checklistProblemText: During-Work without job raising does not promise a pending job", () => {
+  const chk = { ok: false, missing: [0, 2], requiredMissing: [] };
+  assert.match(CL.checklistProblemText(chk), /saved as a pending job on this machine/);
+  const t = CL.checklistProblemText(chk, { raisesJob: false });
+  assert.match(t, /saved with this machine's checklist/);
+  assert.doesNotMatch(t, /pending job/);
+  assert.equal(CL.checklistProblemText({ ok: true, missing: [] }, { raisesJob: false }), "");
+});
+
+test("hasChecklistResponse: matches machine + template + stage only", () => {
+  const rs = [{ machineId: 7, templateId: 3, stage: "before_receive" }, { machineId: 8, templateId: 3, stage: "during_work" }];
+  assert.equal(CL.hasChecklistResponse(rs, 7, 3, "before_receive"), true);
+  assert.equal(CL.hasChecklistResponse(rs, "7", "3", "before_receive"), true);
+  assert.equal(CL.hasChecklistResponse(rs, 7, 4, "before_receive"), false);
+  assert.equal(CL.hasChecklistResponse(rs, 8, 3, "before_receive"), false);
+  assert.equal(CL.hasChecklistResponse(null, 7, 3, "before_receive"), false);
+});
+
+test("stages: selector values are the pickTemplate stage values", () => {
+  assert.deepEqual(CL.CHECKLIST_STAGES.map((s) => s.value), ["before_receive", "during_work", "before_dispatch"]);
+  assert.equal(CL.checklistStageLabel("before_dispatch"), "Before Transfer");
+  assert.equal(CL.checklistStageLabel("before_receive"), "Before Receive");
+  // A dept-wide list with a stage set in Settings is now picked at Accept.
+  const t = { id: 1, department: "Mechanical", stage: "before_receive", bomKey: null, items: [], active: true };
+  assert.equal(CL.pickTemplate([t], "MIX-1", "Mechanical", "before_receive"), t);
+});
+
+test("duplicateActiveTemplates: warns for two active lists in one department × stage", () => {
+  const list = [
+    { id: 1, department: "Mechanical", stage: "before_dispatch", active: true },
+    { id: 2, department: "Mechanical", stage: "before_dispatch", active: true },
+    { id: 3, department: "Mechanical", stage: "before_dispatch", active: false },
+    { id: 4, department: "Mechanical", stage: "during_work", active: true },
+    { id: 5, department: "Mechanical", stage: "before_dispatch", bomKey: "B1", active: true },
+  ];
+  const d = CL.duplicateActiveTemplates(list);
+  assert.equal(d.length, 1);
+  assert.equal(d[0].text, "2 active lists for Mechanical · Before Transfer — workers get the newest edited one");
+});
+
+test("Settings panel saves a stage and shows the duplicate warning; MT During-Work raises jobs + has the mic", () => {
+  const panel = readSrc12(new URL("../src/modules/settings/ChecklistAdminPanel.jsx", import.meta.url), "utf8");
+  assert.match(panel, /stage: editing\.stage \|\| null/);
+  assert.match(panel, /data-cl-stage-select/);
+  assert.match(panel, /duplicateActiveTemplates\(templates\)/);
+  const mp = readSrc12(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
+  assert.match(mp, /incompleteChecklistJobs\(answers, "During Work"\)/);
+  assert.match(mp, /place="During-Work checklist"/);
+  assert.match(mp, /!startChkDone\(m\)/);
+  assert.match(mp, /hasChecklistResponse\(checklistResponses, machine\.id, template\?\.id, "before_receive"\)/);
+});
