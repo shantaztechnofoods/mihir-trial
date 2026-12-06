@@ -31,7 +31,7 @@ import { formatDuration } from "../src/utils/handoverLogic.js";
 import { shortLeft } from "../src/modules/machine-tracker/mtUx.js";
 import { ringState } from "../src/modules/machine-tracker/timeRing.js";
 import { humanTarget } from "../src/modules/dashboard/productionLine.js";
-import { spawnSync } from "node:child_process";
+import { spawnSync, execFileSync } from "node:child_process";
 
 const SCAN_DIRS = ["src/app", "src/modules", "src/shared", "src/stores"];
 const scanFiles = (dirs = SCAN_DIRS) => dirs.flatMap((d) => srcFiles(d));
@@ -414,20 +414,32 @@ test("chaukidar 10: every migration table is in the backup or the explicit exclu
 // ═══ 11. Every tests/*.test.mjs runs in `npm test` ════════════════════════
 // 2026-12-06: several new test files (pendingFitRpc, mtHoldStageGuards, ...) were
 // committed but not added to the package.json "test" script, so they never ran
-// in CI. A test file that uses mock.module must be in the second
-// (--experimental-test-module-mocks) group or it fails / is skipped.
-test("chaukidar 11: every tests/*.test.mjs is listed once in the npm test script", () => {
-  const script = JSON.parse(readSrc("package.json")).scripts.test;
-  const listed = [...script.matchAll(/tests\/[\w./-]+\.test\.mjs/g)].map((m) => m[0]);
+// in CI. Since PR #465 `npm test` is scripts/run-tests.mjs, which finds the files
+// by glob; this check runs its `--list` and proves every tests/*.test.mjs is in
+// exactly one group, nothing else is listed, and every file that uses mock.module
+// is in the mocks (--experimental-test-module-mocks) group or it fails / is skipped.
+test("chaukidar 11: every tests/*.test.mjs is listed once by the npm test runner", () => {
+  assert.equal(JSON.parse(readSrc("package.json")).scripts.test, "node scripts/run-tests.mjs",
+    "package.json scripts.test must be `node scripts/run-tests.mjs` (the runner that finds tests/*.test.mjs by glob)");
+  const runner = readSrc("scripts/run-tests.mjs");
+  assert.match(runner, /"--experimental-test-module-mocks"/, "runner must pass --experimental-test-module-mocks to the mocks group");
+  const out = execFileSync(process.execPath, [path.join(ROOT, "scripts/run-tests.mjs"), "--list"], { cwd: ROOT, encoding: "utf8" });
+  const groups = {};
+  let cur = null;
+  for (const line of out.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const h = line.match(/^# (\w+) \((\d+)\)$/);
+    if (h) { cur = h[1]; groups[cur] = []; continue; }
+    assert.ok(cur, `--list printed a file before any group header: ${line}`);
+    groups[cur].push(line);
+  }
+  assert.deepEqual(Object.keys(groups).sort(), ["mocks", "plain"], "runner --list must print a plain group and a mocks group");
+  const listed = [...groups.plain, ...groups.mocks];
   const onDisk = fs.readdirSync(path.join(ROOT, "tests")).filter((n) => n.endsWith(".test.mjs")).map((n) => `tests/${n}`).sort();
-  assert.deepEqual(onDisk.filter((f) => !listed.includes(f)), [], "test file(s) not in package.json scripts.test — they never run in CI");
-  assert.deepEqual(listed.filter((f) => !onDisk.includes(f)), [], "scripts.test names a test file that does not exist");
-  assert.deepEqual(listed.filter((f, i) => listed.indexOf(f) !== i), [], "test file listed twice");
-  const groups = script.split("&&").map((g) => g.trim()).filter((g) => /^node --test\b/.test(g));
-  assert.ok(groups.length >= 2, "plain group + module-mocks group");
-  const mockGroup = groups.find((g) => g.includes("--experimental-test-module-mocks")) || "";
+  assert.deepEqual(onDisk.filter((f) => !listed.includes(f)), [], "test file(s) the npm test runner does not run — they never run in CI");
+  assert.deepEqual(listed.filter((f) => !onDisk.includes(f)), [], "runner lists a test file that does not exist");
+  assert.deepEqual(listed.filter((f, i) => listed.indexOf(f) !== i), [], "test file listed twice (in both groups or twice in one)");
   for (const f of onDisk) {
-    if (/\bmock\.module\s*\(/.test(readSrc(f))) assert.ok(mockGroup.includes(f), `${f} uses mock.module: list it after --experimental-test-module-mocks`);
+    if (/\bmock\.module\s*\(/.test(readSrc(f))) assert.ok(groups.mocks.includes(f), `${f} uses mock.module: it must run in the mocks (--experimental-test-module-mocks) group`);
   }
 });
 
