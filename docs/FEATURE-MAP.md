@@ -450,9 +450,16 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 **Purpose:** who can log in and what each role may see and do.
 
-* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:110`),
-  Edit `:406`, **Reset PW** `:413` (`handleResetPassword` `:273`, `:651`), **Disable/Enable** `:420` (`handleToggleStatus` `:237`), Delete `:434`
-  (`handleDelete` `:198`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:111`),
+  Edit `:437`, **Reset PW** `:444` (`handleResetPassword` `:302`), **Disable/Enable** (`handleToggleStatus` `:266`), Delete
+  (`handleDelete` `:227`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **Edit really saves** (2026-12-06): Full Name, Mobile, Role, Departments → `public.users` via `updateUserProfile` (`auth/authStore.js`,
+  0 updated rows = failure); Status → `admin-deactivate-user`; New Password (only if filled) → `admin-reset-password`. Success toast only
+  after every part succeeds; a failure shows the real error and keeps the old values. Rules in `auth/userEditLogic.js`
+  (`planUserEdit`, `passwordError`: min 6 chars + "Confirm password" on create, error under Password).
+  DB: RLS `users_update` = `is_super_admin() OR id = auth.uid()`, trigger `users_update_guard` (053).
+* **Super Admin only** (Supabase mode): Add User, Edit, Reset PW, Disable/Enable and Delete are hidden for other roles, with the note
+  "Only Super Admin can manage logins" (`canManageLogins`); canDo checks stay. Test `tests/userEditSave.test.mjs`.
 * **Role Management** (`RoleManagementPage`): Role editor: one grid (pages as rows, Can open + actions, row All/None) `:347`,
   **Copy from role** `:320`, "Sees N of 17 pages" chip, **Preview as this role** `:327`, unsaved bar, search, phone cards;
   logic `utils/roleEditor.js`. Create Role / Save Changes `:404` (`handleSave` `:110`), Delete Role `:456` (`handleDelete` `:131`),

@@ -19,7 +19,7 @@ ok("Department Staff form is the default", await m.getByRole("tab", { name: "Dep
 ok("no Role dropdown in the Department Staff form", (await m.locator("select").count()) === 0);
 ok("no mobile / status fields", (await m.getByText(/Mobile Number|Status/).count()) === 0);
 ok("exactly four departments offered", (await m.locator('[role=radio]').allInnerTexts()).join(",") === "Assembly,Mechanical,Electrical,Trial");
-await m.locator("input").first().fill("nodept"); await m.locator('input[type=password]').fill("pw123456");
+await m.locator("input").first().fill("nodept"); for (const pw of await m.locator('input[type=password]').all()) await pw.fill("pw123456");
 await m.getByRole("button", { name: "Create User" }).click(); await p.waitForTimeout(400);
 ok("department is required", (await p.getByText("Pick a department").count()) === 1);
 await m.getByRole("tab", { name: "Other role" }).click();
@@ -31,7 +31,7 @@ for (const d of ["Assembly", "Mechanical", "Electrical", "Trial"]) {
   const u = "stf_" + d.toLowerCase();
   await p.getByRole("button", { name: /Add (New )?User|\+ Add/ }).first().click(); await p.waitForTimeout(300);
   const f = p.locator("form");
-  await f.locator("input").first().fill(u); await f.locator('input[type=password]').fill("pw-" + d);
+  await f.locator("input").first().fill(u); for (const pw of await f.locator('input[type=password]').all()) await pw.fill("pw-" + d);
   await f.locator('[role=radio]', { hasText: new RegExp("^" + d + "$") }).click();
   await f.getByRole("button", { name: "Create User" }).click(); await p.waitForTimeout(500);
 }

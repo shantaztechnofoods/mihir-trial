@@ -1,0 +1,92 @@
+// Pure rules for the User Management Add / Edit form (no React, no Supabase).
+// Used by src/modules/users-roles/UserManagementPage.jsx and unit-tested in
+// tests/userEditSave.test.mjs.
+//
+// Database facts these rules follow (see supabase/migrations):
+// * RLS policy `users_update` on public.users (006, re-created in 058, last
+//   rewritten in 074): USING / WITH CHECK `is_super_admin() OR id = auth.uid()`.
+//   So only a Super Admin can update ANOTHER user's row; for anyone else the
+//   UPDATE matches 0 rows and PostgREST returns no error.
+// * Trigger `users_update_guard` (053): a Super Admin (or the service role)
+//   may change any column; nobody else may grant super_admin, touch a super
+//   admin, or change their own role / status / departments.
+// * The admin-* Edge Functions (create, reset password, enable/disable,
+//   delete) answer 403 "Super Admin only" for every other caller.
+
+// Supabase Auth's default minimum; admin-reset-password also refuses < 6.
+export const MIN_PASSWORD_LENGTH = 6;
+
+export const SUPER_ADMIN_ONLY_NOTE = "Only Super Admin can manage logins";
+
+/**
+ * Password check for the Add / Edit form.
+ * @param {string} pw
+ * @param {{ required?: boolean, confirm?: string, needConfirm?: boolean }} opts
+ * @returns {string|null} the message to show under the Password field, or null.
+ */
+export function passwordError(pw, { required = false, confirm = "", needConfirm = false } = {}) {
+  const p = String(pw || "");
+  if (!p) return required ? "Password is required" : null;
+  if (p.length < MIN_PASSWORD_LENGTH) return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  if (needConfirm && p !== String(confirm || "")) return "Passwords do not match";
+  return null;
+}
+
+const normDepts = (d) =>
+  (Array.isArray(d) ? d : []).filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim());
+const sameList = (a, b) => [...normDepts(a)].sort().join("|") === [...normDepts(b)].sort().join("|");
+
+/**
+ * Work out what an Edit actually changes.
+ * @param {object} oldUser client user ({ role, fullName, mobile, status, departments, username })
+ * @param {object} form    form state ({ role, fullName, mobile, status, departments, password })
+ * @returns {{ profilePatch: object|null, localPatch: object, statusChange: string|null, passwordChange: boolean }}
+ *   profilePatch uses public.users column names and holds only changed columns
+ *   (null when nothing changed); localPatch is the same change in client shape.
+ */
+export function planUserEdit(oldUser, form) {
+  const o = oldUser || {};
+  const f = form || {};
+  const patch = {};
+  const local = {};
+  const role = f.role || o.role;
+  if (role !== o.role) { patch.role_key = role; local.role = role; }
+  const fullName = String(f.fullName ?? "").trim() || o.fullName || o.username || "";
+  if (fullName !== (o.fullName || "")) { patch.full_name = fullName; local.fullName = fullName; }
+  const mobile = String(f.mobile ?? "").trim();
+  if (mobile !== String(o.mobile || "")) { patch.mobile = mobile || null; local.mobile = mobile; }
+  if (!sameList(o.departments, f.departments)) {
+    patch.departments = normDepts(f.departments);
+    local.departments = [...patch.departments];
+  }
+  const statusChange = f.status && f.status !== o.status ? f.status : null;
+  return {
+    profilePatch: Object.keys(patch).length ? patch : null,
+    localPatch: local,
+    statusChange,
+    passwordChange: !!f.password,
+  };
+}
+
+/**
+ * Who may use the login buttons (Add, Reset PW, Enable/Disable, Delete, Edit).
+ * With Supabase on, only a Super Admin: the Edge Functions and the
+ * users_update policy refuse everyone else. Local (offline) mode keeps the
+ * old canDo-only behaviour. The caller still ANDs this with canDo(...).
+ */
+export function canManageLogins({ supabase, isSuperAdmin }) {
+  return !supabase || !!isSuperAdmin;
+}
+
+/** Message for an UPDATE that the users_update policy silently filtered out. */
+export const NO_ROW_UPDATED_ERROR =
+  "Not saved: the database changed nothing. Only a Super Admin can edit another user's login (policy users_update).";
+
+/** Turn the per-step results of an Edit into one toast. */
+export function summariseEdit(username, steps) {
+  const failed = steps.filter((s) => !s.ok);
+  if (!failed.length) return { type: "success", text: `Updated ${username}` };
+  const saved = steps.filter((s) => s.ok).map((s) => s.label);
+  const why = failed.map((s) => `${s.label} failed: ${s.error}`).join("; ");
+  return { type: "error", text: saved.length ? `${why}. Saved: ${saved.join(", ")}.` : why };
+}
