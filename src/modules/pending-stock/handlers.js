@@ -37,17 +37,17 @@ export function createPendingStockHandlers(shell) {
     // disappears. qty === issuedQty whenever stock is sufficient (the normal
     // case), so this only changes the over-issue edge.
     const onHand = items[entry.category]?.find((i) => i.code === entry.code)?.stock ?? 0;
-    const qty = Math.max(0, Math.min(issuedQty, onHand));
+    const qty = roundQty(Math.max(0, Math.min(Number(issuedQty) || 0, onHand)));
     if (qty <= 0) {
       flashStockError(`${entry.name || entry.code}: no stock on hand to issue`);
-      return;
+      return { success: false, issuedQty: 0, error: "No stock on hand to issue" };
     }
     // Move stock first and WAIT. On a Supabase failure handleUpdateStock reverts
     // the optimistic UI to DB truth, so we must not touch pending_log — otherwise
     // the stock comes back but the shortfall is already gone. Local mode always
     // resolves success, so this is a no-op delay there.
     const moveRes = await handleUpdateStock(entry.category, entry.code, -qty, `Fulfill: ${entry.bomKey}`);
-    if (moveRes && moveRes.success === false) return;
+    if (moveRes && moveRes.success === false) return { success: false, issuedQty: 0, error: moveRes.error || "Stock move failed" };
 
     const issuedQtyApplied = qty;
     const matched = (p) => entry.issueId
@@ -58,8 +58,8 @@ export function createPendingStockHandlers(shell) {
     // same React batch.
     const applyFulfill = (list) => list.reduce((acc, p) => {
       if (matched(p)) {
-        const rem = p.pendingQty - issuedQtyApplied;
-        if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: (p.issueQty || 0) + issuedQtyApplied });
+        const rem = roundQty(p.pendingQty - issuedQtyApplied);
+        if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + issuedQtyApplied) });
       } else { acc.push(p); }
       return acc;
     }, []);
@@ -68,8 +68,8 @@ export function createPendingStockHandlers(shell) {
     if (isSupabaseEnabled()) {
       const matchedRow = pendingLog.find(matched);
       if (matchedRow && matchedRow.id) {
-        const rem = matchedRow.pendingQty - issuedQtyApplied;
-        if (rem > 0) pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: (matchedRow.issueQty || 0) + issuedQtyApplied }).then((r) => { if (!r?.success) notSaved("Pending update", r?.error); }, (e) => notSaved("Pending update", e));
+        const rem = roundQty(matchedRow.pendingQty - issuedQtyApplied);
+        if (rem > 0) pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: roundQty((matchedRow.issueQty || 0) + issuedQtyApplied) }).then((r) => { if (!r?.success) notSaved("Pending update", r?.error); }, (e) => notSaved("Pending update", e));
         else pendingDelete(matchedRow.id).then((r) => { if (!r?.success) notSaved("Pending delete", r?.error); }, (e) => notSaved("Pending delete", e));
       }
     }
@@ -85,6 +85,8 @@ export function createPendingStockHandlers(shell) {
         criticalInput: criticalInput || undefined,
       },
     });
+    const row = pendingLog.find(matched);
+    return { success: true, issuedQty: issuedQtyApplied, remaining: row ? Math.max(0, roundQty(row.pendingQty - issuedQtyApplied)) : undefined };
   };
 
   // Atomic batch fulfillment for "Give All" — avoids stale-closure issues.
@@ -103,13 +105,14 @@ export function createPendingStockHandlers(shell) {
       onHandLeft[e.code] = roundQty(onHandLeft[e.code] - can);
       return { ...e, canIssue: can };
     }).filter((e) => e.canIssue > 0);
-    if (clamped.length === 0) { flashStockError("No stock on hand to issue"); return; }
+    const requested = (itemsToFulfill || []).length;
+    if (clamped.length === 0) { flashStockError("No stock on hand to issue"); return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "No stock on hand to issue" }; }
     const moves = await Promise.all(clamped.map((e) =>
       Promise.resolve(handleUpdateStock(e.category, e.code, -e.canIssue, `Fulfill: ${e.bomKey}`))
         .then((r) => ({ e, ok: !(r && r.success === false) }), () => ({ e, ok: false }))
     ));
     itemsToFulfill = moves.filter((m) => m.ok).map((m) => m.e);
-    if (itemsToFulfill.length === 0) return;
+    if (itemsToFulfill.length === 0) return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "Stock move failed" };
     const canMap = Object.fromEntries(itemsToFulfill.map((e) => [e.code, e.canIssue]));
     // 2b71bbc — functional-form setPendingLog + hoisted reducer so Fulfill All
     // on multiple groups stacks instead of overwriting earlier updates.
@@ -117,8 +120,8 @@ export function createPendingStockHandlers(shell) {
       if (p.issueId !== issueId) { acc.push(p); return acc; }
       const can = canMap[p.code];
       if (!can) { acc.push(p); return acc; }
-      const rem = p.pendingQty - can;
-      if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: (p.issueQty || 0) + can });
+      const rem = roundQty(p.pendingQty - can);
+      if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) });
       return acc;
     }, []);
     const newLog = applyFulfill(pendingLog);
@@ -127,9 +130,9 @@ export function createPendingStockHandlers(shell) {
       // Per affected row: update or delete in Supabase
       pendingLog.filter((p) => p.issueId === issueId && canMap[p.code]).forEach((p) => {
         const can = canMap[p.code];
-        const rem = p.pendingQty - can;
+        const rem = roundQty(p.pendingQty - can);
         if (p.id) {
-          if (rem > 0) pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can }).then((r) => { if (!r?.success) notSaved("Pending group-update", r?.error); }, (e) => notSaved("Pending group-update", e));
+          if (rem > 0) pendingUpdate(p.id, { pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) }).then((r) => { if (!r?.success) notSaved("Pending group-update", r?.error); }, (e) => notSaved("Pending group-update", e));
           else pendingDelete(p.id).then((r) => { if (!r?.success) notSaved("Pending group-delete", r?.error); }, (e) => notSaved("Pending group-delete", e));
         }
       });
@@ -142,12 +145,18 @@ export function createPendingStockHandlers(shell) {
       type: "pending_fulfilled", module: "Pending",
       action: `Batch Fulfilled: ${itemsToFulfill.length} items for Issue #${issueId}`,
       ref: String(issueId),
-      qty: itemsToFulfill.reduce((s, e) => s + e.canIssue, 0),
+      qty: roundQty(itemsToFulfill.reduce((s, e) => s + e.canIssue, 0)),
       details: {
         items: itemsToFulfill.map((e) => `${e.code}×${e.canIssue}`),
         criticalConfirmations: criticalConfirmations.length ? criticalConfirmations : undefined,
       },
     });
+    return {
+      success: true,
+      issuedLines: itemsToFulfill.length,
+      failedLines: requested - itemsToFulfill.length,
+      issuedQty: roundQty(itemsToFulfill.reduce((s, e) => s + e.canIssue, 0)),
+    };
   };
 
   return { handleClearPending, handleFulfillPending, handleFulfillGroup };

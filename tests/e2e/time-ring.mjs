@@ -32,8 +32,10 @@ await p.waitForTimeout(1200);
 const read = () => p.evaluate(() => {
   const rings = [...document.querySelectorAll("[data-time-ring]")].map((r) => {
     const v = r.querySelector(".mt-tring-val"); const rr = r.getBoundingClientRect();
+    const ph = r.querySelector(".wu-photo")?.getBoundingClientRect(); const vr = v.getBoundingClientRect();
     return { id: r.dataset.timeRing, tone: r.dataset.ringTone, label: r.getAttribute("aria-label"), stroke: getComputedStyle(v).stroke,
-      track: getComputedStyle(r.querySelector(".mt-tring-track")).stroke, w: rr.width, inView: rr.left >= 0 && rr.right <= innerWidth };
+      track: getComputedStyle(r.querySelector(".mt-tring-track")).stroke, w: rr.width, photo: ph ? [Math.round(ph.width), Math.round(ph.height)] : null,
+      ringOutside: !!ph && vr.left < ph.left - 1 && vr.right > ph.right + 1 && vr.top < ph.top - 1 && vr.bottom > ph.bottom + 1, inView: rr.left >= 0 && rr.right <= innerWidth };
   });
   return { rings, hscroll: document.documentElement.scrollWidth > innerWidth + 1 };
 });
@@ -55,6 +57,7 @@ for (const theme of ["light", "dark"]) {
       const c = document.querySelector(`[data-staff-timer='${r.dataset.timeRing}']`); if (!c) return false;
       const chip = c.classList.contains("is-bad") ? "late" : c.classList.contains("is-wait") ? "wait" : "ok";
       return r.dataset.ringTone === "hold" || r.dataset.ringTone === chip; })));
+    ok(`${theme} ${w}px: photo stays 64px, ring drawn outside it`, r.rings.every((x) => x.photo && x.photo[0] === 64 && x.photo[1] === 64 && x.ringOutside), JSON.stringify(r.rings.map((x) => [x.photo, x.ringOutside])));
     ok(`${theme} ${w}px: every ring has an English aria-label`, r.rings.every((x) => /^Time ring: /.test(x.label || "")));
     ok(`${theme} ${w}px: rings inside the screen, no sideways scroll`, !r.hscroll && r.rings.every((x) => x.inView));
     ok(`${theme} ${w}px: hold ring is grey, not the late red`, r.rings.find((x) => x.id === "5")?.stroke !== r.rings.find((x) => x.id === "4")?.stroke);

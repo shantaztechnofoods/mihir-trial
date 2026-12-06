@@ -13,6 +13,7 @@ import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
 import { failMessage } from "../../utils/failMessage.js";
+import { posForVendor, poCountsByVendorId } from "./vendorMatch.js";
 
 // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
 
@@ -27,6 +28,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
   const [toast,         setToast]         = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [archiving,     setArchiving]     = useState(false);
+  const [savingVendor,  setSavingVendor]  = useState(false);
   useEffect(() => {
     if (showModal || showImport || editingVendor || profileVendor || confirmDelete) return;
     const t = setTimeout(() => {
@@ -57,14 +59,13 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
     list.map((item) => ({ ...item, category: cat }))
   );
 
-  const vendorPOCounts = pos.reduce((acc, p) => {
-    acc[p.vendor] = (acc[p.vendor] || 0) + 1;
-    return acc;
-  }, {});
+  // POs link to a vendor by vendorId first, then by name (older POs), so a
+  // renamed vendor keeps its PO count and history.
+  const vendorPOCounts = poCountsByVendorId(pos, vendorList);
 
   // Pre-compute usage so the delete-confirm modal can choose archive vs hard delete.
   const usageFor = (v) => {
-    const hasPOs = pos.some((p) => p.vendor === v.name);
+    const hasPOs = posForVendor(pos, v).length > 0;
     const hasLinkedItems = allFlatItems.some((it) =>
       (it.vendorLinks || []).some((l) => l.vendorId === v.id) || it.vendor === v.name
     );
@@ -99,9 +100,17 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
         <VendorModal
           initialVendor={editingVendor}
           existingNames={vendorList.map((v) => v.name)}
-          onSave={(data) => {
-            if (editingVendor) { onEditVendor(data); showToast(`${data.name} updated`); }
-            else               { onAddVendor(data);  showToast(`${data.name} added`);   }
+          onSave={async (data) => {
+            // Wait for the save; say "added"/"updated" only when it really saved.
+            // On failure the handler already shows the error and the form stays open.
+            if (savingVendor) return;
+            setSavingVendor(true);
+            let res;
+            try { res = await (editingVendor ? onEditVendor(data) : onAddVendor(data)); }
+            catch (err) { res = { success: false, error: err?.message }; }
+            finally { setSavingVendor(false); }
+            if (!res?.success) return;
+            showToast(`${data.name} ${editingVendor ? "updated" : "added"}`);
             setShowModal(false); setEditingVendor(null);
           }}
           onClose={() => { setShowModal(false); setEditingVendor(null); }}
@@ -127,7 +136,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
       {confirmDelete && (() => {
         const use = usageFor(confirmDelete);
-        const poCount  = pos.filter((p) => p.vendor === confirmDelete.name).length;
+        const poCount  = posForVendor(pos, confirmDelete).length;
         const itmCount = allFlatItems.filter((it) =>
           (it.vendorLinks || []).some((l) => l.vendorId === confirmDelete.id) || it.vendor === confirmDelete.name
         ).length;
@@ -257,7 +266,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
                   {/* On-time delivery, computed from received POs (eta vs received date) */}
                   {(() => {
-                    const ot = vendorOnTime(v.name, pos);
+                    const ot = vendorOnTime(v.name, posForVendor(pos, v).map((p) => (p.vendor === v.name ? p : { ...p, vendor: v.name })));
                     if (!ot) return (
                       <div className="bg-slate-50 rounded-lg px-3 py-2.5 mb-3 text-[11px] text-slate-400 font-semibold" data-testid="vendor-ontime-empty">
                         No delivery data yet
@@ -284,7 +293,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
                   {/* Tags */}
                   <div className="flex flex-wrap gap-1 mb-3">
-                    {[v.category, v.leadDays != null ? `Lead: ${v.leadDays}d` : null, v.annualValue || null, `${vendorPOCounts[v.name] || 0} POs`].filter(Boolean).map((tag) => (
+                    {[v.category, v.leadDays != null ? `Lead: ${v.leadDays}d` : null, v.annualValue || null, `${vendorPOCounts[v.id] || 0} POs`].filter(Boolean).map((tag) => (
                       <span key={tag} className="text-[9px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">{tag}</span>
                     ))}
                   </div>
@@ -292,7 +301,10 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                   {/* Action buttons */}
                   <div className="flex gap-1.5 pt-2.5 border-t border-slate-100" onClick={(e) => e.stopPropagation()}>
                     <Btn variant="wa"    size="xs" onClick={() => { const r = openVendorWhatsApp(v); if (!r.ok) showToast(waErrorToast(r.error)); }}><LeadIcon e="📱" />WA</Btn>
-                    <Btn variant="mail"  size="xs"><Glyph e="✉️" size={14} /></Btn>
+                    {String(v.email || "").trim() && (
+                      <Btn variant="mail"  size="xs" title={`Email ${v.name}`}
+                           onClick={() => { window.location.href = `mailto:${String(v.email).trim()}`; }}><Glyph e="✉️" size={14} /></Btn>
+                    )}
                     {canDo("vendors","edit")   && <Btn variant="ghost" size="xs" onClick={() => { setEditingVendor(v); setShowModal(true); }}><Glyph e="✏️" size={14} /></Btn>}
                     {canDo("vendors","delete") && <Btn variant="orange" size="xs" title={`Archive ${v.name}`} onClick={() => setConfirmDelete(v)}><Glyph e="🗄" size={14} /></Btn>}
                   </div>
@@ -314,7 +326,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
             <div className="col-span-full">
               <ArchivedSection kind="vendor" testId="vendors" rows={vendorList.filter((v) => v.archived)}
                                getKey={(v) => v.id} getName={(v) => v.name}
-                               getMeta={(v) => `${v.category || "—"} · ${vendorPOCounts[v.name] || 0} POs`}
+                               getMeta={(v) => `${v.category || "—"} · ${vendorPOCounts[v.id] || 0} POs`}
                                canRestore={!!onRestoreVendor && canDo("vendors","delete")}
                                onRestore={async (v) => { const r = await onRestoreVendor(v); if (r?.success) showToast(`${v.name} restored`); return r; }} />
             </div>
@@ -322,7 +334,8 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
           {/* Vendor History panel */}
           {profileVendor && (() => {
-            const v = profileVendor;
+            // Read the vendor from the live list so an edit shows at once.
+            const v = vendorList.find((x) => x.id === profileVendor.id) || profileVendor;
 
             // Items linked via vendorLinks (new) or legacy vendor field
             const linkedItems = allFlatItems.filter((i) => {
@@ -331,7 +344,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
             });
 
             // All POs for this vendor
-            const vendorPOs     = pos.filter((p) => p.vendor === v.name);
+            const vendorPOs     = posForVendor(pos, v);
             const totalValue    = vendorPOs.reduce((s, p) => s + (p.amount || 0), 0);
             const pendingPOs    = vendorPOs.filter((p) => ["pending","approved","ordered"].includes(p.status));
             const receivedPOs   = vendorPOs.filter((p) => p.status === "received");

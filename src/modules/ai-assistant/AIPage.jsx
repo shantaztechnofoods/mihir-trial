@@ -6,8 +6,10 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 import { Btn, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { AI_NOT_SET_UP, aiErrorMessage } from "./aiErrors.js";
 
 // ─── AI ASSISTANT PAGE ────────────────────────────────────────────────────────
+
 
 export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog = [], pendingLog = [], settings = {} }) {
   const allItems   = Object.values(items).flat();
@@ -45,8 +47,13 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
       setInput("");
       return;
     }
-    const client = getSupabase();
-    if (!client) return;
+    // getSupabase() is null when the online keys are missing on this build.
+    const client = typeof getSupabase === "function" ? getSupabase() : null;
+    if (!client) {
+      setMessages((prev) => [...prev, { role: "user", text }, { role: "ai", text: `⚠️ ${AI_NOT_SET_UP}` }]);
+      setInput("");
+      return;
+    }
 
     const history = messages.slice(-10).map((m) => ({ role: m.role, text: m.text }));
     busyRef.current = true;
@@ -63,17 +70,24 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
         // supabase-js's FunctionsHttpError.message is always the generic
         // "Edge Function returned a non-2xx status code" — the actual reason the
         // function gave lives on error.context (the raw Response). Read it so the
-        // real error surfaces instead of that placeholder text.
+        // real error surfaces instead of that placeholder text. A 404 means the
+        // function is not deployed; a fetch/relay error means the network failed.
+        const status = error.context?.status;
+        if (status === 404 || error.name === "FunctionsFetchError" || error.name === "FunctionsRelayError") {
+          const e = new Error(error.message); e.name = error.name; e.status = status;
+          throw e;
+        }
         let detail = error.message;
         try {
           const body = await error.context?.json();
           if (body?.error) detail = body.error;
         } catch { /* context wasn't JSON — fall back to error.message */ }
-        throw new Error(detail);
+        const e = new Error(detail); e.status = status;
+        throw e;
       }
       setMessages((prev) => [...prev, { role: "ai", text: data?.answer || "No data found in ERP." }]);
     } catch (err) {
-      setMessages((prev) => [...prev, { role: "ai", text: `⚠️ AI Assistant error: ${err?.message || "request failed"}` }]);
+      setMessages((prev) => [...prev, { role: "ai", text: `⚠️ ${aiErrorMessage(err, err?.status)}` }]);
     } finally {
       busyRef.current = false;
       setSending(false);
@@ -88,19 +102,11 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
     { label: "🏭 Vendor performance",    query: "vendor performance summary"           },
   ];
 
-  const aiStats = [
-    { label: "Reorder Accuracy", pct: 94, color: "#15803d" },
-    { label: "Demand Forecast",  pct: 87, color: "#2E50D6" },
-    { label: "Vendor Scoring",   pct: 91, color: "#2E50D6" },
-    { label: "Price Prediction", pct: 78, color: "#b45309" },
-  ];
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <Topbar title="🤖 AI Inventory Assistant" subtitle={`Analyzing ${allItems.length} SKUs in real-time`}>
-        <Btn variant="ghost" size="sm"><LeadIcon e="🔄" />Reset</Btn>
-        <Btn variant="purple" size="sm"><LeadIcon e="📊" />Generate Report</Btn>
-      </Topbar>
+      {/* 2026-12-06 — the header "Reset" / "Generate Report" buttons had no click action: hidden. */}
+      <Topbar title="🤖 AI Inventory Assistant" subtitle={`Analyzing ${allItems.length} SKUs in real-time`} />
 
       <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Chat */}
@@ -157,23 +163,8 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
 
         {/* Sidebar */}
         <div className="space-y-4">
-          <div className="section-card p-5">
-            <SectionHeader><LeadIcon e="🎯" />AI Confidence Scores</SectionHeader>
-            <div className="space-y-3">
-              {aiStats.map((s) => (
-                <div key={s.label}>
-                  <div className="flex justify-between text-[11px] mb-1">
-                    <span className="text-slate-400">{s.label}</span>
-                    <span className="font-bold font-mono" style={{ color: s.color }}>{s.pct}%</span>
-                  </div>
-                  <div className="h-1.5 bg-slate-50 rounded-full overflow-hidden">
-                    <div className="h-full rounded-full" style={{ width: `${s.pct}%`, background: s.color }} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
+          {/* 2026-12-06 — the "AI Confidence Scores" card showed hard-coded numbers
+              (not measured from anything): hidden. */}
           <div className="section-card p-5">
             <SectionHeader><LeadIcon e="📊" />Live Inventory Stats</SectionHeader>
             <div className="space-y-3">
@@ -192,16 +183,8 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
             </div>
           </div>
 
-          <div className="section-card p-5">
-            <SectionHeader><LeadIcon e="⚡" />Quick Actions</SectionHeader>
-            <div className="space-y-2">
-              {/* 2026-12-05 — "Auto-create all POs" is hidden: it had no click action and
-                  there is no confirm-backed bulk PO handler to wire it to. */}
-              <Btn variant="wa" size="sm" className="w-full justify-center"><LeadIcon e="📱" />WA alert to vendors</Btn>
-              <Btn variant="mail" size="sm" className="w-full justify-center"><LeadIcon e="✉️" />Email daily report</Btn>
-              <Btn variant="ghost" size="sm" className="w-full justify-center"><LeadIcon e="📊" />Generate analytics PDF</Btn>
-            </div>
-          </div>
+          {/* 2026-12-06 — the Quick Actions card ("WA alert to vendors", "Email daily report",
+              "Generate analytics PDF") had no click actions: hidden, like "Auto-create all POs". */}
         </div>
       </div>
     </div>

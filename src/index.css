@@ -245,6 +245,11 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   opacity: 0.5;
 }
 input[type="number"]::-webkit-inner-spin-button { opacity: 0.3; }
+/* .no-spin: numeric input without the stepper arrows (they crowd short right-aligned
+   placeholders such as "Qty" / "Rate ₹"); still type=number, keyboard arrows still step */
+input[type="number"].no-spin { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"].no-spin::-webkit-inner-spin-button,
+input[type="number"].no-spin::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
 /* Select caret */
 select {

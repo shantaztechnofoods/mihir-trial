@@ -78,6 +78,35 @@ export function nearLimitList(rows, dismissed) {
     .sort((a, b) => (a.target - a.t.actualMinutes) - (b.target - b.t.actualMinutes));
 }
 
+// ── 3b. Near-deadline voice popup (2026-12-06) ───────────────────────────
+// rows: [{ m, dept, level (80 | 100), ... }] from the department timer.
+// fired: keys already alerted (localStorage). stripKeys: nearLimitKey of the
+// rows the near-limit strip is showing right now — the strip is enough for a
+// NEAR-limit row (no popup, still marked as alerted), but the step to LATE
+// always alarms, even for a machine the strip is showing.
+// → { markFired: [keys], alert: null | { rows, first, count, lateCount } }
+// Machines ON HOLD are skipped (same as the strip). Every fresh machine is
+// in the alert, most urgent (late) first, not only the first one.
+export const deadlineAlertKey = (x) => `${x.m.id}|${x.dept}|${x.m.departmentEnteredAt}|${x.level}`;
+export function deadlineAlertPlan(rows, fired, stripKeys) {
+  const seen = fired instanceof Set ? fired : new Set(fired || []);
+  const strip = stripKeys instanceof Set ? stripKeys : new Set(stripKeys || []);
+  const fresh = (rows || []).filter((x) => x && x.m && x.level > 0 && !x.m.holdActive && !seen.has(deadlineAlertKey(x)));
+  const markFired = fresh.map(deadlineAlertKey);
+  const toAlert = fresh.filter((x) => x.level === 100 || !strip.has(nearLimitKey(x.m, x.dept)))
+    .sort((a, b) => (b.level === 100) - (a.level === 100));
+  if (!toAlert.length) return { markFired, alert: null };
+  return { markFired, alert: { rows: toAlert, first: toAlert[0], count: toAlert.length, lateCount: toAlert.filter((x) => x.level === 100).length } };
+}
+// Screen line of a combined alert: "⏰ 3 machines need attention — 2 late, 1 near the time limit".
+export function deadlineAlertText(alert) {
+  const n = alert.count, late = alert.lateCount, near = n - late;
+  const parts = [];
+  if (late) parts.push(`${late} late`);
+  if (near) parts.push(`${near} near the time limit`);
+  return `${late ? "⏰" : "⏳"} ${n} machines need attention — ${parts.join(", ")}`;
+}
+
 export const dismissStorageKey = (userId) => `erp_mt_nearlimit_dismissed:${userId || "anon"}`;
 export function readDismissed(storage, userId) {
   try {
@@ -135,7 +164,8 @@ export function sortByUrgency(rows) {
 }
 export function myWorkSummary(rows) {
   const list = rows || [];
-  return { total: list.length, late: list.filter((r) => r.late).length, toAccept: list.filter((r) => r.toAccept).length };
+  // 2026-12-06 — a machine ON HOLD is not counted as late (its timer is paused).
+  return { total: list.length, late: list.filter((r) => r.late && !r.held).length, toAccept: list.filter((r) => r.toAccept).length };
 }
 export function summaryText(s) {
   const parts = [`${s.total} machine${s.total === 1 ? "" : "s"}`];

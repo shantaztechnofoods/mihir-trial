@@ -55,6 +55,7 @@
     "utils": [
       "utils/brandLogo.js",
       "utils/handoverLogic.js",
+      "utils/parseDate.js",
       "utils/poTemplate.js",
       "utils/rackSlots.js",
       "utils/ratingLogic.js",

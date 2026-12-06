@@ -112,22 +112,49 @@ export function mapRow(raw) {
   return out;
 }
 
-// ── Classify rows: "ready" (new vendor) / "update" (existing by name) / skip ─
+// ── Classify rows: "ready" (new vendor) / "update" (existing by name) /
+// "archived" (matches an archived vendor — not imported) / skip ─────────────
+// Names are compared the same way VendorModal does: trimmed, inner spaces
+// collapsed, case ignored. Duplicate names inside one sheet collapse into one
+// row (the first row wins; later rows only fill its blank fields).
+export const normVendorKey = (s) => String(s || "").trim().replace(/\s+/g, " ").toLowerCase();
+export const ARCHIVED_MATCH_MESSAGE = "matches an archived vendor — restore it first";
+
 export function parseRows(rawRows, existingVendors) {
-  const existing = new Map(
-    (existingVendors || []).map((v) => [String(v.name || "").trim().toLowerCase(), v])
-  );
+  const existing = new Map();
+  for (const v of existingVendors || []) {
+    const k = normVendorKey(v.name);
+    if (!k) continue;
+    // An active vendor wins over an archived one with the same name.
+    if (!existing.has(k) || (existing.get(k).archived && !v.archived)) existing.set(k, v);
+  }
   const out = [];
+  const seen = new Map(); // name key -> row in out
   for (const r of rawRows || []) {
     const mapped = mapRow(r);
+    mapped.name = String(mapped.name || "").trim().replace(/\s+/g, " ");
     // Only Vendor Name is required. If Name is blank, skip silently.
     if (!mapped.name) continue;
-    const match = existing.get(mapped.name.toLowerCase());
-    if (match) {
-      out.push({ ...mapped, _status: "update", _existingId: match.id });
-    } else {
-      out.push({ ...mapped, _status: "ready" });
+    const key = normVendorKey(mapped.name);
+    const prev = seen.get(key);
+    if (prev) {
+      for (const [k, val] of Object.entries(mapped)) {
+        if (!String(prev[k] || "").trim() && String(val || "").trim()) prev[k] = val;
+      }
+      prev._duplicates = (prev._duplicates || 0) + 1;
+      continue;
     }
+    const match = existing.get(key);
+    let row;
+    if (match && match.archived) {
+      row = { ...mapped, _status: "archived", _existingId: match.id, _message: ARCHIVED_MATCH_MESSAGE };
+    } else if (match) {
+      row = { ...mapped, _status: "update", _existingId: match.id };
+    } else {
+      row = { ...mapped, _status: "ready" };
+    }
+    seen.set(key, row);
+    out.push(row);
   }
   return out;
 }

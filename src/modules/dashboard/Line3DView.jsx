@@ -22,6 +22,7 @@ import { LINE_STAGES, stageStatusLines, visibleOnLine, tagStatus } from "./produ
 import { formatDuration } from "../../utils/handoverLogic.js";
 import { cutoutPhoto } from "./photoCutout.js";
 import { LinePoster } from "./LinePoster.jsx";
+import { check3d, LOAD_TIMEOUT_MS, NOTE_TIMEOUT, NOTE_LOST } from "./gpuCheck.js";
 import "./line3d.css";
 
 // First frame (2026-11-27): this view (React + CSS, small) shows at once with a
@@ -188,8 +189,27 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
   const itemsRef = useRef(items); itemsRef.current = items;
   const failRef = useRef(onFail); failRef.current = onFail;
 
+  // Safe 3D (2026-12-06): device check once, before three.js loads. "off" → Line
+  // with a short note; "safe" → light renderer (DPR 1, no shadows / env map / blur).
+  // The probe runs after the poster has painted (next frame + a task), never on the tap's frame.
+  const [gpu, setGpu] = useState(null);
+  useEffect(() => {
+    let raf = 0, t = 0;
+    raf = requestAnimationFrame(() => { t = setTimeout(() => setGpu(check3d()), 0); });
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, []);
+  const safe = gpu?.mode === "safe";
   const [photos, setPhotos] = useState(null);
   const [firstDone, setFirstDone] = useState(false); // the first real 3D frame is on screen
+  const firstRef = useRef(false); firstRef.current = firstDone;
+  useEffect(() => { if (gpu?.mode === "off") failRef.current?.(gpu.note); }, [gpu]);
+  // No first 3D frame within ~8 s (software WebGL, a stuck shader compile) → back to Line.
+  useEffect(() => {
+    if (!gpu || gpu.mode === "off") return undefined;
+    const ms = (typeof window !== "undefined" && Number(window.__dash3dTimeoutMs)) || LOAD_TIMEOUT_MS; // e2e hook
+    const t = setTimeout(() => { if (!firstRef.current) { console.warn("[dashboard-3d] no first frame in", ms, "ms"); failRef.current?.(NOTE_TIMEOUT); } }, ms);
+    return () => clearTimeout(t);
+  }, [gpu]);
   const [posterGone, setPosterGone] = useState(false);
   useEffect(() => { if (!firstDone) return undefined; const t = setTimeout(() => setPosterGone(true), 320); return () => clearTimeout(t); }, [firstDone]);
   const [mountN, setMountN] = useState(0);
@@ -212,8 +232,15 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
   // follows a moment later. Several quick switches rebuild it once.
   useEffect(() => {
     if (typeof MutationObserver === "undefined") return undefined;
-    let raf = 0, t = 0;
-    const later = () => { cancelAnimationFrame(raf); clearTimeout(t); raf = requestAnimationFrame(() => { t = setTimeout(() => setMountN((n) => n + 1), 0); }); };
+    let raf = 0, t = 0, was = isDark();
+    // Dark-mode crash (TV sweep, 2026-12-06): every data-theme write rebuilt the whole
+    // scene (a new WebGL context + env map), even when the theme did not change and
+    // while the first scene was still compiling. Now: only a real light ↔ dark flip
+    // rebuilds, after the switches settle (300 ms), one at a time.
+    const later = () => {
+      cancelAnimationFrame(raf); clearTimeout(t);
+      t = setTimeout(() => { raf = requestAnimationFrame(() => { const d = isDark(); if (d !== was) { was = d; setMountN((n) => n + 1); } }); }, 300);
+    };
     const mo = new MutationObserver(later);
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     return () => { mo.disconnect(); cancelAnimationFrame(raf); clearTimeout(t); };
@@ -238,21 +265,21 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
 
   // 2. Scene: mounted when the photos are ready; disposed on unmount / remount.
   useEffect(() => {
-    if (!photos || !glRef.current) return undefined;
+    if (!photos || !glRef.current || !gpu || gpu.mode === "off") return undefined;
     let alive = true, cleanup = null;
     loadLine3d().then((mod) => { if (alive) cleanup = start(mod) || null; }, (e) => {
       if (!alive) return; console.warn("[dashboard-3d] failed to load", e); failRef.current?.("3D view could not load. Showing Line.");
     });
     return () => { alive = false; if (cleanup) cleanup(); };
-  function start({ mountLine, webglAvailable }) {
+  function start({ mountLine }) {
     if (!glRef.current) return undefined;
-    if (!webglAvailable()) { failRef.current?.("3D view needs WebGL, which this browser has turned off. Showing Line."); return undefined; }
     const cur = latest.current, ph = (m) => ({ ...m, photo: m.url ? photos[m.url] || null : null });
     let api;
     try {
       api = mountLine(glRef.current, {
         zones: cur.zones, machines: cur.machines.map(ph), ready: cur.ready.map(ph), rackCount: cur.rackCount,
-        dark: isDark(), reduce: reduceMotion(), lite: phone,
+        dark: isDark(), reduce: reduceMotion(), lite: phone, safe,
+        onLost: () => { console.warn("[dashboard-3d] WebGL context lost"); failRef.current?.(NOTE_LOST); },
         onSpan: phone ? (tot) => { if (trackRef.current) trackRef.current.style.width = Math.max(wrapRef.current?.clientWidth || 0, Math.round(tot * PHONE_PPU)) + "px"; } : undefined,
         onHover: (sn) => setHot(sn),
         onPick: (sn) => setSel(sn),
@@ -310,7 +337,7 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
     };
     return () => { (window.cancelIdleCallback || clearTimeout)(idleId); if (tro) tro.disconnect(); api.stop(); if (apiRef.current === api) apiRef.current = null; if (window.__dash3d === api) window.__dash3d = null; if (trackRef.current) trackRef.current.style.width = ""; };
   }
-  }, [photos, mountN, wb, phone]);
+  }, [photos, mountN, wb, phone, gpu]);
 
 
   // 3. Live data: a dept change glides; anything structural remounts.
@@ -421,7 +448,7 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
     </div>
   );
   const chipsEl = (
-    <div className="f3-chips" ref={chipsRef}>
+    <div className="f3-chips" ref={chipsRef} data-wait={firstDone ? undefined : ""}>
       {line.stages.map((st) => {
         const c = chipOf(stageStatusLines(st));
         return (
@@ -437,7 +464,7 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
 
   if (!phone) {
     return (
-      <div className="f3-wrap" data-floor-3d ref={wrapRef}>
+      <div className="f3-wrap" data-floor-3d data-safe={safe ? "" : undefined} ref={wrapRef}>
         {stageEl}
         {chipsEl}
       </div>
@@ -445,7 +472,7 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
   }
   // Phone: numbers on top, the swipeable line, then the department pager.
   return (
-    <div className="f3-wrap" data-floor-3d data-phone ref={wrapRef}>
+    <div className="f3-wrap" data-floor-3d data-phone data-safe={safe ? "" : undefined} ref={wrapRef}>
       {kpisEl}
       {emptyEl}
       <div className="f3-view">

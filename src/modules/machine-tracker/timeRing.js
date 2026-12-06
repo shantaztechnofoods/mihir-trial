@@ -1,11 +1,11 @@
 // Time ring (Machine Tracker card, 2026-12-06, owner option A). UI-only and
 // pure: turns the department timer the card already has (deptTimerOf → target
-// minutes + computeOverrun result) into how much of the target is used and a
-// colour tone. No new time maths — swap ringTimerInput() if the timer helper
-// changes (e.g. machineDeptTimer / handoverClockStart from PR #402).
+// minutes + machineDeptTimer result) into how much of the target is used and a
+// colour tone. No new time maths — ringTimerInput() is the one place to change
+// if the timer shape ever changes.
 
 // The one place that reads the timer shape. { target, t, level } is what
-// deptTimerOf returns; t = computeOverrun(...) → { actualMinutes, isOverrun },
+// deptTimerOf returns; t = machineDeptTimer(...) → { actualMinutes, isOverrun },
 // level = the chip's own threshold (0 normal, 80 near limit, 100 late). The
 // ring takes its colour from that same level, so ring and chip always agree.
 export function ringTimerInput(timer, held) {

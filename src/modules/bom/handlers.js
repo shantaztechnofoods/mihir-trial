@@ -15,10 +15,15 @@ export function createBomHandlers(shell) {
   const { bomDefs, call, logAudit, machineLog, notSaved, saveFailed, setBomDefs, setChecklistTemplates, setMachineLog, setOutwardLog, setPendingLog } = shell;
   const handleRemoveRackMachine = (...args) => call("inventory.removeRackMachine", ...args);
 
+  // Returns a promise of the store result, so a caller that must write again
+  // (BOM edit + rename in one Save) can wait for this write to land first.
+  // Callers that ignore the return value behave exactly as before.
   const handleUpdateBOM  = (key, newBom) => {
     setBomDefs((prev) => ({ ...prev, [key]: newBom }));
-    if (isSupabaseEnabled()) bomUpdate(key, newBom).then((r) => { if (!r?.success) notSaved("BOM update", r?.error); }, (e) => notSaved("BOM update", e));
     logAudit({ type: "bom_updated", module: "BOM", action: `BOM Updated: ${key}`, ref: key, details: { items: (newBom.items || []).length } });
+    if (!isSupabaseEnabled()) return Promise.resolve({ success: true });
+    return bomUpdate(key, newBom).then((r) => { if (!r?.success) notSaved("BOM update", r?.error); return r || { success: false }; },
+                                       (e) => { notSaved("BOM update", e); return { success: false, error: e?.message || String(e) }; });
   };
 
   const handleCreateBOM = (key, def) => {
@@ -71,7 +76,8 @@ export function createBomHandlers(shell) {
     const newBom = {
       label:        src.label ? `${src.label} (Copy)` : newKey,
       color:        palette[Object.keys(bomDefs).length % palette.length],
-      items:        (src.items || []).map((i) => ({ code: i.code, qty: Number(i.qty) || 0 })),
+      // Each line keeps its own check points (migration 037), like Create does.
+      items:        (src.items || []).map((i) => ({ code: i.code, qty: Number(i.qty) || 0, checkPoints: Array.isArray(i.checkPoints) ? i.checkPoints.filter(Boolean) : [] })),
       rackCapacity: Number(src.rackCapacity) || 0,
       deptDurations: src.deptDurations || null,
       photoUrl: src.photoUrl || null,
@@ -125,15 +131,31 @@ export function createBomHandlers(shell) {
     // Step 1: reverse stock + clean up for each rack machine. Reuses the
     // existing handleRemoveRackMachine engine so stock integrity follows the
     // same audited path as a manual rack remove.
+    // If ANY removal fails the archive STOPS: the BOM stays live so the
+    // machines still on its rack are not orphaned under an archived BOM.
     let restored = 0;
+    let removed  = 0;
+    const failed = [];
     for (const m of info.rack) {
       try {
         const res = await handleRemoveRackMachine(m.id);
-        if (res?.success) restored += (res.restored || 0);
-        else notSaved(`BOM archive: rack machine ${m.serialNo || m.id} not removed`, res?.error);
+        if (res?.success) { removed += 1; restored += (res.restored || 0); }
+        else {
+          failed.push(m);
+          notSaved(`BOM archive: rack machine ${m.serialNo || m.id} not removed`, res?.error);
+        }
       } catch (e) {
         console.error("[App] handleDeleteBOM: rack remove threw for machine", m.id, e);
+        failed.push(m);
       }
+    }
+    if (failed.length > 0) {
+      const remaining = failed.map((m) => m.serialNo || String(m.id));
+      return {
+        success: false, stopped: true, remaining, rackCount: removed, restored,
+        error: `Archive stopped. ${failed.length} rack machine${failed.length !== 1 ? "s" : ""} could not be removed and ${failed.length !== 1 ? "are" : "is"} still on the rack: ${remaining.join(", ")}`
+          + (removed > 0 ? `. ${removed} other machine${removed !== 1 ? "s were" : " was"} removed (${restored} component${restored !== 1 ? "s" : ""} returned to stock)` : ""),
+      };
     }
     // Step 2: ARCHIVE the BOM (owner rule 2026-11-05 — never delete). It
     // gets retired_at, so it leaves issuing and the BOM list but the row, its
@@ -151,11 +173,11 @@ export function createBomHandlers(shell) {
     }
     logAudit({
       type: "bom_archived", module: "BOM",
-      action: `BOM Archived: ${key} — ${info.rack.length} rack machine(s) cleared, ${restored} component(s) returned to stock`,
+      action: `BOM Archived: ${key} — ${removed} rack machine(s) cleared, ${restored} component(s) returned to stock`,
       ref: key,
-      details: { rackCount: info.rack.length, completedCount: info.completed.length, restored, archivedAt: at },
+      details: { rackCount: removed, completedCount: info.completed.length, restored, archivedAt: at },
     });
-    return { success: true, rackCount: info.rack.length, completedCount: info.completed.length, restored, archived: true };
+    return { success: true, rackCount: removed, completedCount: info.completed.length, restored, archived: true };
   };
   const handleRestoreBOM = async (key) => {
     const def = bomDefs[key];
@@ -173,36 +195,51 @@ export function createBomHandlers(shell) {
     return { success: true };
   };
 
-  const handleRenameBOM = (oldKey, newKey, newLabel) => {
+  // savedDef = the BOM exactly as the same Save just wrote it (BOM edit +
+  // rename in one Save). Without it the rename rebuilt the BOM from the
+  // render-time bomDefs and silently dropped the edits. Writes run in
+  // sequence: the BOM row first, then the machine / outward / pending
+  // cascades, so no cascade points at a key that was never written.
+  const handleRenameBOM = async (oldKey, newKey, newLabel, savedDef = null) => {
     const nk = (newKey || "").trim();
     const nl = (newLabel || "").trim();
     if (!bomDefs[oldKey]) return { success: false, error: "BOM not found" };
     if (!nk) return { success: false, error: "BOM Key is required" };
     if (!nl) return { success: false, error: "Machine Model Name is required" };
     if (nk !== oldKey && bomDefs[nk]) return { success: false, error: isBomArchived(bomDefs[nk]) ? `BOM ${nk} is archived — restore it from Archived (below the BOM list)` : "A BOM with this key already exists" };
-    const old = bomDefs[oldKey];
+    const prevDef = bomDefs[oldKey];
+    const old = savedDef ? { ...prevDef, ...savedDef } : prevDef;
     const keyChanged   = nk !== oldKey;
-    const labelChanged = nl !== old.label;
+    const labelChanged = nl !== prevDef.label;
     if (!keyChanged && !labelChanged) return { success: true, noop: true };
 
+    if (isSupabaseEnabled()) {
+      let r;
+      try {
+        r = keyChanged ? await bomRename(oldKey, nk, nl) : await bomUpdate(oldKey, { ...old, label: nl });
+      } catch (e) { r = { success: false, error: e?.message || String(e) }; }
+      if (!r?.success) {
+        if (keyChanged) notSaved("BOM rename", r?.error); else notSaved("BOM label update", r?.error);
+        return { success: false, error: r?.error || "Rename was not saved" };
+      }
+    }
     setBomDefs((prev) => {
       const next = { ...prev };
+      // Functional form: prev[oldKey] already holds the edit queued by the
+      // same Save, so the renamed BOM keeps it.
+      const base = savedDef ? { ...(prev[oldKey] || old), ...savedDef } : (prev[oldKey] || old);
       if (keyChanged) delete next[oldKey];
-      next[nk] = { ...old, label: nl };
+      next[nk] = { ...base, label: nl };
       return next;
     });
-    if (isSupabaseEnabled()) {
-      if (keyChanged) bomRename(oldKey, nk, nl).then((r) => { if (!r?.success) notSaved("BOM rename", r?.error); }, (e) => notSaved("BOM rename", e));
-      else bomUpdate(oldKey, { ...old, label: nl }).then((r) => { if (!r?.success) notSaved("BOM label update", r?.error); }, (e) => notSaved("BOM label update", e));
-    }
     if (keyChanged || labelChanged) {
       setMachineLog((prev) => prev.map((m) => m.bomKey !== oldKey ? m : { ...m, bomKey: nk, bomLabel: nl }));
       setOutwardLog((prev) => prev.map((e) => e.ref !== oldKey ? e : { ...e, ref: nk, label: nl }));
       setPendingLog((prev) => prev.map((p) => p.bomKey !== oldKey ? p : { ...p, bomKey: nk, bomLabel: nl }));
       if (isSupabaseEnabled()) {
-        updateMachineBomKey(oldKey, nk, nl).then((r) => { if (!r?.success) notSaved("BOM rename: machine cascade", r?.error); }, (e) => notSaved("BOM rename: machine cascade", e));
-        updateOutwardRef(oldKey, nk, nl).then((r) => { if (!r?.success) notSaved("BOM rename: outward cascade", r?.error); }, (e) => notSaved("BOM rename: outward cascade", e));
-        updatePendingBomKey(oldKey, nk, nl).then((r) => { if (!r?.success) notSaved("BOM rename: pending cascade", r?.error); }, (e) => notSaved("BOM rename: pending cascade", e));
+        await updateMachineBomKey(oldKey, nk, nl).then((r) => { if (!r?.success) notSaved("BOM rename: machine cascade", r?.error); }, (e) => notSaved("BOM rename: machine cascade", e));
+        await updateOutwardRef(oldKey, nk, nl).then((r) => { if (!r?.success) notSaved("BOM rename: outward cascade", r?.error); }, (e) => notSaved("BOM rename: outward cascade", e));
+        await updatePendingBomKey(oldKey, nk, nl).then((r) => { if (!r?.success) notSaved("BOM rename: pending cascade", r?.error); }, (e) => notSaved("BOM rename: pending cascade", e));
       }
     }
     logAudit({
@@ -211,7 +248,7 @@ export function createBomHandlers(shell) {
         ? `BOM Renamed: ${oldKey} → ${nk} (${nl})`
         : `BOM Label Updated: ${oldKey} → "${nl}"`,
       ref: nk,
-      oldValue: { key: oldKey, label: old.label },
+      oldValue: { key: oldKey, label: prevDef.label },
       newValue: { key: nk,     label: nl },
     });
     return { success: true };
