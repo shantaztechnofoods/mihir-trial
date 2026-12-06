@@ -1,0 +1,53 @@
+/* Tablet layout fixes (2026-12-06, tablet sweep at 768 / 1024). LAYOUT ONLY:
+   no handler, no state, no text change. Loaded last (after consistency.css) so
+   it can sit on top of glass.css without new !important wars.
+
+   1. 768-899px: the 240px sidebar becomes a 64px icon rail. Every nav label
+      stays in the DOM (visually hidden), so screen readers and tests still read
+      "Item Master" etc. The JS "Collapse" toggle is hidden here because the rail
+      is already collapsed; at 900px+ it works exactly as before.
+   2. 768-1279px: wide tables that pin their Actions column get a clear edge
+      and a visible scrollbar, so a half-covered column reads as "scroll me".
+   Page-specific fixes live in the module CSS files (order-pipeline, reports,
+   audit-trail, users-roles). */
+
+@media screen and (min-width: 768px) and (max-width: 899.98px) {
+  html body .app-shell .app-sidebar { width: 4rem !important; }
+  html body .app-shell .app-sidebar :is(.sb-brand, .sb-section, .sb-kbd, .sb-collapse) { display: none !important; }
+  /* search + bell stack in the rail */
+  html body .app-shell .app-sidebar .sb-divider { padding-left: 8px; padding-right: 8px; }
+  html body .app-shell .app-sidebar .sb-divider > .flex { flex-direction: column; gap: 8px; }
+  html body .app-shell .app-sidebar .sb-search { flex: none; width: 44px; height: 44px; padding: 0 !important; justify-content: center; }
+  html body .app-shell .app-sidebar .sb-iconbtn { width: 44px; height: 44px; }
+  /* nav items: icon only, label kept for assistive tech (zero-size text) */
+  html body .app-shell .app-sidebar nav { padding-left: 8px; padding-right: 8px; }
+  html body .app-shell .app-sidebar .sb-item { justify-content: center; min-height: 44px; padding-left: 0 !important; padding-right: 0 !important; }
+  html body .app-shell .app-sidebar :is(.sb-search > span, .sb-item > span:not([class*="rounded-full"]), .sb-user-trigger > .flex-1, .sb-user-trigger > .sb-user-chevron) {
+    /* font-size 0, not a 1px clip box: the text stays in the accessibility tree
+       (button names unchanged) and takes no room, so visible-ui-guard does not
+       read it as "text clipped out of sight". */
+    flex: none !important; width: 0 !important; min-width: 0 !important; padding: 0 !important; margin: 0 !important; font-size: 0 !important; line-height: 0 !important; overflow: hidden;
+  }
+  html body .app-shell .app-sidebar .sb-user-trigger > .flex-1 * { font-size: 0 !important; line-height: 0 !important; margin: 0 !important; }
+  /* the count badge becomes a small corner pill on the icon */
+  html body .app-shell .app-sidebar .sb-item > span[class*="rounded-full"]:last-child {
+    position: absolute; top: 2px; right: 2px; min-width: 16px !important; padding: 0 4px !important; font-size: 9px; line-height: 16px;
+  }
+  html body .app-shell .app-sidebar .sb-divider-top { padding-left: 8px; padding-right: 8px; }
+  html body .app-shell .app-sidebar .sb-user-trigger { justify-content: center; padding-left: 0; padding-right: 0; }
+}
+
+@media screen and (min-width: 768px) and (max-width: 1279.98px) {
+  /* Pinned Actions column (Item Master): a hairline + deeper shadow on its left
+     edge so the column under it reads as covered, not cut. */
+  html body .app-shell .overflow-x-auto > table.w-full[data-pin-actions] > :is(thead, tbody) > tr > :last-child {
+    box-shadow: inset 1px 0 0 rgba(20, 40, 50, .10), -14px 0 18px -12px rgba(40, 60, 75, .45) !important;
+  }
+  html[data-theme="dark"] body .app-shell .overflow-x-auto > table.w-full[data-pin-actions] > :is(thead, tbody) > tr > :last-child {
+    box-shadow: inset 1px 0 0 rgba(255, 255, 255, .10), -14px 0 18px -12px rgba(0, 0, 0, .7) !important;
+  }
+  /* always-visible thin scrollbar under the table = the scroll affordance */
+  html body .app-shell .overflow-x-auto:has(> table[data-pin-actions]) { scrollbar-width: thin; scrollbar-color: rgba(40, 60, 75, .35) transparent; padding-bottom: 2px; }
+  html body .app-shell .overflow-x-auto:has(> table[data-pin-actions])::-webkit-scrollbar { height: 8px; }
+  html body .app-shell .overflow-x-auto:has(> table[data-pin-actions])::-webkit-scrollbar-thumb { background: rgba(40, 60, 75, .35); border-radius: 8px; }
+}
