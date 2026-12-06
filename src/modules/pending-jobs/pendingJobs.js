@@ -143,4 +143,20 @@ export const planFitOnReceipt = ({ stockInwarded = false, itemCode = "", categor
   return { fit: true, why: "" };
 };
 
-export const fitToastTitle = (machine) => `Part received · fitted to ${machine?.serialNo || machine?.bomKey || "machine"}`;
+// 2026-12-06 (migration 078) — with the database, fit_pending_part issues the
+// part out and is the real permission check, so the client no longer needs
+// outward/pending rights there. Local mode keeps the client-side rule.
+export const fitCanIssue = ({ supabase = false, hasMachine = false, isAdmin = false, canOutward = false } = {}) =>
+  !!hasMachine && (!!supabase || !!isAdmin || !!canOutward);
+
+// Plain-English reason when fit_pending_part refuses. A missing function (the
+// migration is not on this database) is the only case left for "ask Stores".
+export const fitRpcErrorMessage = (err = {}) => {
+  const msg = String(err?.error || err?.message || "").trim();
+  const code = String(err?.code || "");
+  if (code === "PGRST202" || code === "42883" || (/fit_pending_part/i.test(msg) && /(could not find|does not exist)/i.test(msg)))
+    return "the part was added to stock but the database cannot issue it to the machine yet — ask Stores to issue it";
+  return `the part was added to stock but was NOT issued to the machine: ${msg || "the database refused it"}`;
+};
+
+export const fitToastTitle =(machine) => `Part received · fitted to ${machine?.serialNo || machine?.bomKey || "machine"}`;

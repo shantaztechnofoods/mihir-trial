@@ -31,7 +31,8 @@ test("handleReceivePendingItem issues the received qty out through the outward p
   const i = src.indexOf("const handleReceivePendingItem");
   const body = src.slice(i, src.indexOf("const handleIssuePendingPart"));
   assert.match(body, /planFitOnReceipt\(/);
-  assert.match(body, /updateStockAndHistory\(cat, p\.itemCode, -recvQty/);
+  // Supabase: fit_pending_part (migration 078) does the issue; local: client stock-out.
+  assert.match(body, /await fitPendingPart\(id, \{ qty: recvQty, receiptId: receipt\.id/);
   assert.match(body, /handleUpdateStock\(cat, p\.itemCode, -recvQty/);
   assert.match(body, /handleAddOutward\(\{/);
   assert.match(body, /type: "pending_item_fitted"/);
