@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { localIsoDate } from "../../stores/localDate.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
+import { tcSignedDate } from "./certRules.js";
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
 // Redesigned 2026-10-27: a white A4 certificate with an explicit
@@ -440,8 +441,8 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
         </div>
       ) : (
         <div className="tc-sigs">
-          <TcSheetSig title="Machine Set and Trial By" name={c.trialByName} sig={c.trialBySignature} date={rptFmtD(c.updatedAt || c.trialDate)} />
-          <TcSheetSig title="Check By Service Engineer" name={c.checkByName} sig={c.checkBySignature} date={rptFmtD(c.updatedAt || c.trialDate)} />
+          <TcSheetSig title="Machine Set and Trial By" name={c.trialByName} sig={c.trialBySignature} date={rptFmtD(tcSignedDate(c))} />
+          <TcSheetSig title="Check By Service Engineer" name={c.checkByName} sig={c.checkBySignature} date={rptFmtD(tcSignedDate(c))} />
           <TcSheetSig title={`For ${(company && String(company.name || "").trim()) || RPT_LEGAL_NAME}`} showName={false} />
         </div>
       )}
