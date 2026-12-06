@@ -30,6 +30,20 @@ export function installLiteMode() {
   try { if (typeof document !== "undefined" && isLiteDevice()) document.documentElement.classList.add("wu-lite"); } catch { /* ignore */ }
 }
 
+// addConfetti(root, count, { doc, delay, spread })  the celebrate() confetti
+// pieces (.wu-confetti, world-ui.css wu-burst), shared with the appreciation
+// moment (shared/motion/appreciation.js) so there is one confetti code path.
+export function addConfetti(root, count = 26, { doc = document, delay = 90, spread = 90 } = {}) {
+  for (let i = 0; i < count; i++) {
+    const c = doc.createElement("i"); c.className = "wu-confetti";
+    const a = (Math.PI * 2 * i) / count + Math.random() * 0.4; const r = spread + Math.random() * spread;
+    c.style.setProperty("--dx", `${Math.cos(a) * r}px`); c.style.setProperty("--dy", `${Math.sin(a) * r - 30}px`);
+    c.style.setProperty("--rot", `${Math.round(Math.random() * 540 - 270)}deg`);
+    c.style.background = COLORS[i % COLORS.length]; c.style.animationDelay = `${delay + Math.random() * 80}ms`;
+    root.appendChild(c);
+  }
+}
+
 export function celebrate(label = "Done", { big = false } = {}) {
   if (typeof document === "undefined" || !document.body) return;
   try {
@@ -43,16 +57,7 @@ export function celebrate(label = "Done", { big = false } = {}) {
     seal.appendChild(svg);
     const t = document.createElement("span"); t.textContent = String(label).slice(0, 18); seal.appendChild(t);
     root.appendChild(seal);
-    if (big && !reduced() && !isLiteDevice()) {
-      for (let i = 0; i < 26; i++) {
-        const c = document.createElement("i"); c.className = "wu-confetti";
-        const a = (Math.PI * 2 * i) / 26 + Math.random() * 0.4; const r = 90 + Math.random() * 90;
-        c.style.setProperty("--dx", `${Math.cos(a) * r}px`); c.style.setProperty("--dy", `${Math.sin(a) * r - 30}px`);
-        c.style.setProperty("--rot", `${Math.round(Math.random() * 540 - 270)}deg`);
-        c.style.background = COLORS[i % COLORS.length]; c.style.animationDelay = `${90 + Math.random() * 80}ms`;
-        root.appendChild(c);
-      }
-    }
+    if (big && !reduced() && !isLiteDevice()) addConfetti(root, 26);
     document.body.appendChild(root);
     setTimeout(() => { try { root.remove(); } catch { /* gone */ } }, big ? 1250 : 950);
   } catch { /* decoration must never break an action */ }
