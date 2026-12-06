@@ -81,21 +81,30 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
       if (ctx) { ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); }
     }
   };
-  const end = (e) => {
-    if (pointerRef.current !== e.pointerId) return;
-    pointerRef.current = null;
-    try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+  // Moves the stroke being drawn (if any) into strokesRef — synchronously, so
+  // Save never misses the last stroke. Safe to call more than once.
+  const commitCurrent = () => {
     const pts = currentRef.current;
     currentRef.current = null;
-    if (!pts || pts.length < 1) return;
+    pointerRef.current = null;
+    if (!pts || pts.length < 1) return strokesRef.current;
     strokesRef.current = [...strokesRef.current, pts];
     setStrokes(strokesRef.current);
+    return strokesRef.current;
+  };
+  // pointerup, pointercancel and lostpointercapture all end the stroke; whichever comes first commits it.
+  const end = (e) => {
+    if (pointerRef.current !== e.pointerId) return;
+    try { if (e.type !== "lostpointercapture" && e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    commitCurrent();
   };
 
   const clear = () => { strokesRef.current = []; currentRef.current = null; pointerRef.current = null; setStrokes([]); setHint("Draw your signature inside the box."); };
 
   const save = () => {
-    const strokes = strokesRef.current;
+    // Read the ref, never React state: a stroke still being drawn (pointerup not
+    // delivered yet) is committed here first, so a drawn pad never saves empty.
+    const strokes = commitCurrent();
     if (strokes.length === 0) { setHint("Please draw a signature first."); return; }
     // Serialize to SVG. Each stroke becomes an <polyline>.
     const polylines = strokes.map((s) =>
@@ -103,6 +112,17 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
     ).join("");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${polylines}</svg>`;
     onSave(svg);
+  };
+
+  // Finger tap on Save: save on touchend itself. A tap that lands right after a
+  // stroke can lose its synthetic click on phones (seen in the CI touch suite);
+  // preventDefault stops that late click from also hitting what replaces the pad.
+  const saveOnTouchEnd = (e) => {
+    const t = e.changedTouches && e.changedTouches[0];
+    const r = e.currentTarget.getBoundingClientRect();
+    if (t && (t.clientX < r.left || t.clientX > r.right || t.clientY < r.top || t.clientY > r.bottom)) return; // finger slid off
+    e.preventDefault();
+    save();
   };
 
   return (
@@ -113,7 +133,7 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
         width={WIDTH} height={HEIGHT}
         style={{ width: "100%", maxWidth: WIDTH, height: HEIGHT, background: light ? "#ffffff" : "var(--surface-elevated)", border: light ? "1px solid #cbd5e1" : "1px solid var(--border-rim)", borderRadius: 8, touchAction: "none", cursor: "crosshair" }}
         data-signature-canvas
-        onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+        onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
       />
       <div className="sig-pad-btns flex items-center gap-2 mt-3">
         <button type="button" onClick={clear}
@@ -127,7 +147,7 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
             Cancel
           </button>
         )}
-        <button type="button" onClick={save}
+        <button type="button" onClick={save} onTouchEnd={saveOnTouchEnd}
                 className="wu-sig-save text-[11px] font-black text-white px-4 py-1.5 rounded-lg transition-all"
                 style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
           Save Signature
