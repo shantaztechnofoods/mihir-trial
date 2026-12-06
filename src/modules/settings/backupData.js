@@ -1,0 +1,100 @@
+// src/modules/settings/backupData.js — fresh, read-only data for Settings → Data & Backup.
+//
+// 2026-12-06 — in Supabase mode "Backup Now" and "Export Excel" used to read the
+// localStorage cache, which is only what THIS browser last loaded (stale, and
+// empty for screens the user never opened). They now read every table straight
+// from the database first: SELECT only, paged 1000 rows at a time
+// (utils/fetchAll.js fetchAllRows, the same pager the stores use). The store
+// fetch functions themselves fall back to the local cache on an error, which
+// would hide a failed table, so the reads are done here where a failure is
+// reported. A file is built only when EVERY table read succeeded — never a
+// "Downloaded" message over partial data.
+// No React, so tests/settingsBackup.test.mjs runs it in node with a fake client.
+import { fetchAllRows } from "../../utils/fetchAll.js";
+import { recomputeStatus } from "../../shared/format.js";
+
+// erp_* names match the local backup keys, so both files read the same way.
+export const BACKUP_TABLES = [
+  { key: "erp_items",     table: "items",            label: "Items" },
+  { key: "erp_pos",       table: "purchase_orders",  label: "Purchase orders" },
+  { key: "erp_vendors",   table: "vendors",          label: "Vendors" },
+  { key: "erp_bomdefs",   table: "bom_definitions",  label: "BOMs", id: "key" },
+  { key: "erp_outward",   table: "outward_log",      label: "Outward" },
+  { key: "erp_inward",    table: "inward_log",       label: "Inward" },
+  { key: "erp_pending",   table: "pending_log",      label: "Pending stock" },
+  { key: "erp_followups", table: "follow_ups",       label: "Follow-ups" },
+  { key: "erp_machines",  table: "machine_log",      label: "Machines" },
+  { key: "erp_audit",     table: "audit_log",        label: "Audit trail" },
+];
+
+const errText = (e) => String(e?.message || e?.details || e || "read failed");
+
+// Read one table, all rows, ordered by its primary key. { rows } or { error }.
+export async function readTable(client, { table, id = "id" }, opts = {}) {
+  try {
+    const { data, error } = await fetchAllRows(
+      () => client.from(table).select("*").order(id, { ascending: true }),
+      { key: id, tag: `backup:${table}`, ...opts },
+    );
+    if (error) return { error: errText(error) };
+    return { rows: data || [] };
+  } catch (e) {
+    return { error: errText(e) };
+  }
+}
+
+// Org settings through get_org_settings() (secret keys stripped — they must
+// not land in a downloaded file).
+export async function readSettings(client) {
+  try {
+    const { data, error } = await client.rpc("get_org_settings");
+    if (error) return { error: errText(error) };
+    return { rows: data ?? null };
+  } catch (e) {
+    return { error: errText(e) };
+  }
+}
+
+// Every table, one after another. onProgress({ done, total, label }).
+// Resolves { ok: true, backup } or { ok: false, failed: [{ label, error }] }.
+export async function collectSupabaseBackup(client, { onProgress, fetchOpts } = {}) {
+  if (!client) return { ok: false, failed: [{ label: "Database", error: "not connected" }] };
+  const steps = [...BACKUP_TABLES, { key: "erp_settings", label: "Settings", settings: true }];
+  const data = {};
+  const failed = [];
+  for (let i = 0; i < steps.length; i++) {
+    const s = steps[i];
+    onProgress?.({ done: i, total: steps.length, label: s.label });
+    const r = s.settings ? await readSettings(client) : await readTable(client, s, fetchOpts);
+    if (r.error) failed.push({ label: s.label, error: r.error });
+    else data[s.key] = r.rows;
+  }
+  onProgress?.({ done: steps.length, total: steps.length, label: "" });
+  if (failed.length) return { ok: false, failed };
+  const counts = Object.fromEntries(BACKUP_TABLES.map((t) => [t.key, (data[t.key] || []).length]));
+  return {
+    ok: true,
+    backup: { exportedAt: new Date().toISOString(), version: "2.0", source: "supabase", counts, data },
+  };
+}
+
+// Items for the Excel export, read fresh (active items only, like Item Master).
+export async function readActiveItems(client, opts = {}) {
+  const r = await readTable(client, { table: "items" }, opts);
+  if (r.error) return r;
+  return { rows: r.rows.filter((row) => row.is_active !== false) };
+}
+
+// DB item rows → the same CSV rows the local export writes.
+export function itemRowsToCsvRows(rows) {
+  return (rows || []).map((r) => {
+    const stock = Number(r.stock) || 0;
+    const min = Number(r.min_stock) || 0;
+    return [r.category || "", r.code || "", r.name || "", stock, min, r.unit || "", recomputeStatus(stock, min), Number(r.last_purchase_rate) || 0, r.location || ""];
+  });
+}
+
+export function failureText(failed) {
+  const names = (failed || []).map((f) => f.label).join(", ");
+  return `Could not read: ${names}. Nothing was downloaded — check the internet and try again.`;
+}
