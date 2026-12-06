@@ -3,6 +3,7 @@
 // createVendorsHandlers(shell) every render, right after it builds the shell object, and wires the
 // returned handlers into the pages exactly as before.
 import { createVendor, updateVendor, archiveVendor, restoreVendor } from "../../stores/vendorsStore.js";
+import { posForVendor } from "./vendorMatch.js";
 
 export function createVendorsHandlers(shell) {
   const { items, logAudit, notSaved, pos, saveFailed, setVendorList, vendorList } = shell;
@@ -10,16 +11,18 @@ export function createVendorsHandlers(shell) {
   // ── Vendor handlers ── (routed through vendorsStore: Supabase when enabled, localStorage otherwise)
   const handleAddVendor = async (v) => {
     const res = await createVendor(v);
-    if (!res.success) { notSaved("Vendor add", res.error); return; }
+    if (!res.success) { notSaved("Vendor add", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => [...prev, res.vendor]);
     logAudit({ type: "vendor_add", module: "Vendor", action: `Vendor Added: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
+    return { success: true, vendor: res.vendor };
   };
 
   const handleEditVendor = async (upd) => {
     const res = await updateVendor(upd);
-    if (!res.success) { notSaved("Vendor edit", res.error); return; }
+    if (!res.success) { notSaved("Vendor edit", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((v) => v.id === res.vendor.id ? res.vendor : v));
     logAudit({ type: "vendor_edit", module: "Vendor", action: `Vendor Updated: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
+    return { success: true, vendor: res.vendor };
   };
 
   // Phase 4: vendor delete = hard delete when unused, archive when referenced.
@@ -29,7 +32,7 @@ export function createVendorsHandlers(shell) {
   const handleDeleteVendor = async (id) => {
     const v = vendorList.find((x) => x.id === id);
     if (!v) return { success: false, error: "vendor not found" };
-    const hasPOs           = pos.some((p) => p.vendor === v.name);
+    const hasPOs           = posForVendor(pos, v).length > 0;
     const hasLinkedItems   = Object.values(items).some((arr) => (arr || []).some((it) =>
       (it.vendorLinks || []).some((l) => l.vendorId === v.id) || it.vendor === v.name
     ));
@@ -91,6 +94,7 @@ export function createVendorsHandlers(shell) {
           // Merge "missing fields only" — never overwrite a field that already has data.
           const existing = vendorList.find((v) => v.id === row._existingId);
           if (!existing) { failed++; failures.push({ name: row.name, error: "existing vendor not found" }); continue; }
+          if (existing.archived) { failed++; failures.push({ name: row.name, error: "matches an archived vendor — restore it first" }); continue; }
           const fillIfBlank = (key) => existing[key] && String(existing[key]).trim() ? existing[key] : (row[key] || existing[key] || "");
           const merged = {
             ...existing,

@@ -93,9 +93,9 @@ test("dashboard line: maps machines + hand-overs to stages, colours and attentio
   assert.equal(stage(r, "Ready").tone, "ok");
 
   // Words on every coloured state — never colour alone.
-  assert.deepEqual(stageStatusLines(stage(r, "Mechanical")).map((l) => l.text), ["Late 6 h"]);
+  assert.deepEqual(stageStatusLines(stage(r, "Mechanical")).map((l) => l.text), ["Late 6h"]);
   assert.deepEqual(stageStatusLines(stage(r, "Trial")).map((l) => l.text), ["On hold – Heater awaited", "1 waiting to accept"]);
-  assert.deepEqual(stageStatusLines(stage(r, "Electrical")).map((l) => l.text), ["On hold – Not accepted in time", "Near limit · 5 h left", "1 waiting to accept"]);
+  assert.deepEqual(stageStatusLines(stage(r, "Electrical")).map((l) => l.text), ["On hold – Not accepted in time", "Near limit · 5h left", "1 waiting to accept"]);
   assert.deepEqual(stageStatusLines(stage(r, "Assembly")).map((l) => l.text), ["Empty"]);
   assert.deepEqual(stageStatusLines(stage(r, "Ready")).map((l) => l.text), ["1 ready today"]);
   for (const s of r.stages) for (const l of stageStatusLines(s)) {
@@ -194,7 +194,7 @@ test("dashboard line: onLine lists machines in work departments with the Line wo
   ] });
   const by = Object.fromEntries(r.onLine.map((e) => [e.id, e]));
   assert.deepEqual(r.onLine.map((e) => e.id).sort(), [2, 3, 4], "rack + ready machines are not on the belt");
-  assert.equal(by[2].stage, "Assembly"); assert.equal(by[2].kind, "ok"); assert.match(by[2].text, /^On time · 2 h/);
+  assert.equal(by[2].stage, "Assembly"); assert.equal(by[2].kind, "ok"); assert.match(by[2].text, /^On time · 2h/);
   assert.equal(by[3].kind, "late"); assert.match(by[3].text, /^Late /);
   assert.equal(by[4].kind, "hold"); assert.equal(by[4].text, "On hold – Motor");
   assert.equal(by[2].serial, "SN-2"); assert.equal(by[2].name, "Kneader"); assert.equal(by[2].bomKey, "M-10");
@@ -233,7 +233,7 @@ test("dashboard 3D: tag time bar data + ready-today list come from the same rule
 
 test("dashboard 3D: tag words + bar share", async () => {
   const { tagStatus } = await import("../src/modules/dashboard/productionLine.js");
-  assert.deepEqual(tagStatus({ kind: "ok", text: "On time · 2h in dept", minutesInDept: 120, targetMinutes: 1440 }), { words: "2 h of 1 day", share: 120 / 1440 });
+  assert.deepEqual(tagStatus({ kind: "ok", text: "On time · 2h in dept", minutesInDept: 120, targetMinutes: 1440 }), { words: "2h of 1 day", share: 120 / 1440 });
   assert.equal(tagStatus({ kind: "late", text: "Late 3h", minutesInDept: 1620, targetMinutes: 1440 }).share, 1);
   assert.equal(tagStatus({ kind: "late", text: "Late 3h", minutesInDept: 1620, targetMinutes: 1440 }).words, "Late 3h");
   assert.deepEqual(tagStatus({ kind: "hold", text: "On hold – Motor", minutesInDept: null, targetMinutes: null }), { words: "On hold – Motor", share: null });

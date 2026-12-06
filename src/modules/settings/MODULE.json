@@ -54,6 +54,7 @@
     "shared/buildInfo.js",
     "shared/components/DataHealthPanel.jsx",
     "shared/components/LeadIcon.jsx",
+    "shared/format.js",
     "shared/motion/useTabIndicator.js",
     "shared/settingsDefaults.js",
     "shared/ui/OrgLayout.jsx",
@@ -70,8 +71,13 @@
     "config": [
       "config/env.js"
     ],
+    "supabase": [
+      "supabase/client.js"
+    ],
     "utils": [
+      "utils/checklistLogic.js",
       "utils/departmentHeads.js",
+      "utils/fetchAll.js",
       "utils/handoverLogic.js",
       "utils/haptics.js",
       "utils/modules.js",

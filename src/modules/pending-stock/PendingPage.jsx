@@ -6,6 +6,7 @@ import { roundQty } from "../../shared/format.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { pendingOrderStatus, pendingOrderLabel } from "../../utils/pendingOrderStatus.js";
+import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAllocation.js";
 import "./pending-stock.css";
 
 // Read-only "when will it come" chip on a short line (owner, 5 Dec 2026:
@@ -48,10 +49,13 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
   // Rapid double-clicks previously double-deducted stock; a sync-set ref blocks
   // re-entrance before React schedules the next render.
   const busyRef = useRef(false);
-  const guardedFulfill = (fn) => {
+  const [issuing, setIssuing] = useState(false);
+  // Held until the issue really finishes (the handlers are async), not a fixed delay.
+  const guardedFulfill = (fn) => async () => {
     if (busyRef.current) return;
     busyRef.current = true;
-    try { fn(); } finally { setTimeout(() => { busyRef.current = false; }, 400); }
+    setIssuing(true);
+    try { await fn(); } finally { busyRef.current = false; setIssuing(false); }
   };
 
   const allFlat  = Object.entries(items).flatMap(([cat, list]) => list.map((i) => ({ ...i, category: cat })));
@@ -66,13 +70,11 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
   // so the confirmation modal can render the right input per line without a
   // second lookup. inv may be null for soft-deleted items — treat them as
   // non-critical so the operator isn't blocked on a stale master-data row.
-  const enriched = pendingLog.map((p) => {
+  const base = pendingLog.map((p) => {
     const inv       = findItem(p.code);
     const liveStock = inv?.stock ?? 0;
-    const canIssue  = Math.min(p.pendingQty, liveStock);
-    const avail     = canIssue >= p.pendingQty ? "full" : canIssue > 0 ? "partial" : "none";
     return {
-      ...p, liveStock, canIssue, avail,
+      ...p, liveStock,
       unit: p.unit || inv?.unit || "—",
       category: inv?.category || p.category || "Other",
       inv,
@@ -80,6 +82,16 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
       outwardInputType: inv?.outwardInputType || "checkbox",
     };
   });
+
+  // Display order = machines in order of first appearance, lines within each.
+  // Live stock is shared across the lines in that order (allocateStock), so a
+  // part short for two machines is "Ready" only for the first one it covers.
+  const orderMap = {};
+  base.forEach((e) => {
+    const key = String(e.issueId ?? `${e.bomKey}-${e.date}`);
+    (orderMap[key] = orderMap[key] || []).push(e);
+  });
+  const enriched = allocateStock(Object.values(orderMap).flat());
 
   // Group by issueId, carry serialNo from the entry
   const groupMap = {};
@@ -101,7 +113,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     machineLog.filter((m) => m.issueId).map((m) => [String(m.issueId), m])
   );
 
-  const totalPending = enriched.reduce((s, e) => s + e.pendingQty, 0);
+  const totalPending = roundQty(enriched.reduce((s, e) => s + (Number(e.pendingQty) || 0), 0));
   const availN       = enriched.filter((e) => e.canIssue > 0).length;
 
   const getGroupStatus = (g) => {
@@ -116,11 +128,26 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
   // underlying commit is a plain call to onFulfillPending / onFulfillGroup (so
   // existing stock-movement, partial-qty, auto-complete, and audit paths are
   // reused verbatim).
-  const openGiveMaterial = (entry) => {
-    if (entry.canIssue <= 0) return;
+  // Serial-entry items are issued in whole units only: floor the qty, drop a
+  // line that has less than one whole unit, and tell the operator why.
+  const prepEntries = (list) => {
+    const notes = [];
+    const out = [];
+    (list || []).forEach((e) => {
+      const r = wholeUnitsForSerial(e);
+      if (r.note) notes.push(r.note);
+      if (r.entry.canIssue > 0) out.push(r.entry);
+    });
+    return { entries: out, notes };
+  };
+  const openGiveMaterial = (rawEntry) => {
+    if (rawEntry.canIssue <= 0) return;
+    const { entries: [entry], notes } = prepEntries([rawEntry]);
+    if (!entry) { showToast("Nothing to issue", notes[0] || "", "error"); return; }
     setConfirmFulfill({
       mode: "single",
       entries: [entry],
+      notes,
       title: `Issue ${entry.canIssue} ${entry.unit} — ${entry.name}`,
       subtitle: `${entry.bomKey}${entry.serialNo ? ` · S/N ${entry.serialNo}` : ""}`,
       criticalInputs: {},
@@ -128,11 +155,12 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     });
   };
   const openGiveAllForGroup = (group) => {
-    const available = group.items.filter((e) => e.canIssue > 0);
-    if (available.length === 0) return;
+    const { entries: available, notes } = prepEntries(group.items.filter((e) => e.canIssue > 0));
+    if (available.length === 0) { if (notes.length) showToast("Nothing to issue", notes[0], "error"); return; }
     setConfirmFulfill({
       mode: "group",
       entries: available,
+      notes,
       group,
       title: `Issue ${available.length} item${available.length > 1 ? "s" : ""} for ${group.bomKey}`,
       subtitle: group.serialNo ? `S/N ${group.serialNo} · ${group.bomLabel}` : group.bomLabel,
@@ -141,23 +169,14 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     });
   };
   const openFulfillAll = () => {
-    // Each row's canIssue is worked out against the FULL live stock, so two
-    // machines short of the same part both saw it all as theirs: Issue All
-    // gave the same stock twice, stock floored at 0 and the second machine's
-    // shortfall vanished from Pending. Share each code's stock out in order.
-    const left = {};
-    const available = [];
-    enriched.forEach((e) => {
-      if (!(e.code in left)) left[e.code] = e.liveStock;
-      const can = roundQty(Math.min(e.pendingQty, left[e.code]));
-      if (!(can > 0)) return;
-      left[e.code] = roundQty(left[e.code] - can);
-      available.push(can === e.canIssue ? e : { ...e, canIssue: can, avail: can >= e.pendingQty ? "full" : "partial" });
-    });
-    if (available.length === 0) return;
+    // canIssue is already shared out per code in display order (allocateStock),
+    // so Issue All never gives the same stock to two machines.
+    const { entries: available, notes } = prepEntries(enriched.filter((e) => e.canIssue > 0));
+    if (available.length === 0) { if (notes.length) showToast("Nothing to issue", notes[0], "error"); return; }
     setConfirmFulfill({
       mode: "all",
       entries: available,
+      notes,
       title: `Issue All Available (${available.length})`,
       subtitle: `${groups.length} machine${groups.length !== 1 ? "s" : ""} affected`,
       criticalInputs: {},
@@ -191,18 +210,18 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     return true;
   };
   const criticalRowsOf = (cf) => (cf?.entries || []).filter((e) => e.isCritical);
-  const allCriticalReady = (cf) => criticalRowsOf(cf).every((e) => isCriticalRowReady(e, (cf.criticalInputs || {})[e.code]));
+  const allCriticalReady = (cf) => criticalRowsOf(cf).every((e) => isCriticalRowReady(e, (cf.criticalInputs || {})[pendingLineKey(e)]));
 
   // ─── Commit the fulfillment after modal confirm ───────────────────────────
   // Reuses onFulfillPending / onFulfillGroup — the authoritative handlers that
   // own stock movement, pending-row reduction (partial-safe), auto-complete,
   // and audit emission. criticalInput travels along for the audit trail.
-  const commitConfirm = () => guardedFulfill(() => {
+  const commitConfirm = guardedFulfill(async () => {
     if (!confirmFulfill) return;
     const { mode, entries, group, criticalInputs } = confirmFulfill;
     if (!allCriticalReady(confirmFulfill)) {
       const missing = criticalRowsOf(confirmFulfill)
-        .filter((e) => !isCriticalRowReady(e, (criticalInputs || {})[e.code]))
+        .filter((e) => !isCriticalRowReady(e, (criticalInputs || {})[pendingLineKey(e)]))
         .map((e) => e.name).join(", ");
       setConfirmFulfill((prev) => prev ? { ...prev, err: `Confirm each critical item: ${missing}` } : prev);
       return;
@@ -210,45 +229,69 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     const buildCriticalInput = (entry) => {
       if (!entry.isCritical) return null;
       const type  = entry.outwardInputType === "serial" ? "serial" : "checkbox";
-      const state = (criticalInputs || {})[entry.code] || {};
+      const state = (criticalInputs || {})[pendingLineKey(entry)] || {};
       if (type === "checkbox") return { type, confirmed: !!state.confirmed };
       const serials = (state.serials || []).map((x) => (x || "").trim()).filter(Boolean);
       return { type, serials };
     };
 
+    // Wait for each issue and report what really happened (issued qty or
+    // failure) — never a "Fully fulfilled" the handler did not confirm.
+    const run = async (fn) => {
+      try { return (await fn()) || { success: false, issuedQty: 0 }; }
+      catch (err) { return { success: false, issuedQty: 0, error: err?.message }; }
+    };
+    const unitOf = (list) => { const u = [...new Set(list.map((e) => e.unit))]; return u.length === 1 ? ` ${u[0]}` : ""; };
     if (mode === "single") {
       const e = entries[0];
-      onFulfillPending(e, e.canIssue, buildCriticalInput(e));
-      const rem = e.pendingQty - e.canIssue;
-      showToast(
-        `Issued ${e.canIssue} ${e.unit} — ${e.name}`,
-        rem > 0 ? `${rem} ${e.unit} still pending` : "Fully fulfilled"
-      );
-    } else if (mode === "group") {
-      // Attach criticalInput onto each entry so the group handler can forward it.
-      const enrichedEntries = entries.map((e) => ({ ...e, criticalInput: buildCriticalInput(e) }));
-      if (onFulfillGroup && group?.issueId) {
-        onFulfillGroup(group.issueId, enrichedEntries);
+      const r = await run(() => onFulfillPending(e, e.canIssue, buildCriticalInput(e)));
+      if (!r.success) {
+        showToast(`Could not issue ${e.name}`, r.error || "Stock was not moved. The line is still pending.", "error");
       } else {
-        enrichedEntries.forEach((e) => onFulfillPending(e, e.canIssue, e.criticalInput));
+        const rem = roundQty((Number(r.remaining ?? (e.pendingQty - r.issuedQty))) || 0);
+        showToast(
+          `Issued ${roundQty(r.issuedQty)} ${e.unit} — ${e.name}`,
+          rem > 0 ? `${rem} ${e.unit} still pending` : "Fully fulfilled"
+        );
       }
-      showToast(
-        `Issued ${entries.length} item${entries.length > 1 ? "s" : ""} for ${group.bomKey}`,
-        group.serialNo ? `S/N: ${group.serialNo}` : group.bomLabel
-      );
-    } else { /* mode === "all" */
-      // Fan out per group so the group handler batches by issueId correctly.
+    } else {
+      // Fan out per machine so the group handler batches by issueId correctly.
       const byIssue = {};
-      entries.forEach((e) => {
-        const key = String(e.issueId || `${e.bomKey}::${e.date}`);
-        if (!byIssue[key]) byIssue[key] = { issueId: e.issueId, bomKey: e.bomKey, items: [] };
-        byIssue[key].items.push({ ...e, criticalInput: buildCriticalInput(e) });
-      });
-      Object.values(byIssue).forEach((g) => {
-        if (onFulfillGroup && g.issueId) onFulfillGroup(g.issueId, g.items);
-        else g.items.forEach((e) => onFulfillPending(e, e.canIssue, e.criticalInput));
-      });
-      showToast(`Issued ${entries.length} item${entries.length > 1 ? "s" : ""} across ${Object.keys(byIssue).length} machine${Object.keys(byIssue).length !== 1 ? "s" : ""}`);
+      const list = mode === "group"
+        ? [{ issueId: group?.issueId, items: entries.map((e) => ({ ...e, criticalInput: buildCriticalInput(e) })) }]
+        : (() => {
+            entries.forEach((e) => {
+              const key = String(e.issueId || `${e.bomKey}::${e.date}`);
+              if (!byIssue[key]) byIssue[key] = { issueId: e.issueId, bomKey: e.bomKey, items: [] };
+              byIssue[key].items.push({ ...e, criticalInput: buildCriticalInput(e) });
+            });
+            return Object.values(byIssue);
+          })();
+      let okLines = 0, failedLines = 0, qty = 0;
+      for (const g of list) {
+        if (onFulfillGroup && g.issueId) {
+          const r = await run(() => onFulfillGroup(g.issueId, g.items));
+          const n = r.issuedLines ?? (r.success ? g.items.length : 0);
+          okLines += n; failedLines += g.items.length - n; qty += Number(r.issuedQty) || 0;
+        } else {
+          for (const e of g.items) {
+            const r = await run(() => onFulfillPending(e, e.canIssue, e.criticalInput));
+            if (r.success) { okLines += 1; qty += Number(r.issuedQty) || 0; } else failedLines += 1;
+          }
+        }
+      }
+      const where = mode === "group"
+        ? (group?.serialNo ? `${group.bomKey} · S/N: ${group.serialNo}` : (group?.bomKey || ""))
+        : `${list.length} machine${list.length !== 1 ? "s" : ""}`;
+      if (okLines === 0) {
+        showToast("Nothing was issued", `${failedLines} line${failedLines !== 1 ? "s" : ""} failed — still pending`, "error");
+      } else {
+        showToast(
+          `Issued ${okLines} line${okLines !== 1 ? "s" : ""} (${roundQty(qty)}${unitOf(entries)}) — ${where}`,
+          failedLines > 0 ? `${failedLines} line${failedLines !== 1 ? "s" : ""} failed — still pending` : "All selected lines issued",
+          failedLines > 0 ? "error" : "success"
+        );
+      }
     }
     setConfirmFulfill(null);
   });
@@ -333,10 +376,12 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
         const criticalRows = criticalRowsOf(cf);
         const nonCriticalRows = (cf.entries || []).filter((e) => !e.isCritical);
         const ready = allCriticalReady(cf);
-        const setLine = (code, patch) => setConfirmFulfill((prev) => prev ? {
+        // Keyed per pending line (pendingLineKey), not per item code, so two
+        // machines short of the same part each get their own serials / checkbox.
+        const setLine = (lineKey, patch) => setConfirmFulfill((prev) => prev ? {
           ...prev,
           err: "",
-          criticalInputs: { ...(prev.criticalInputs || {}), [code]: { ...((prev.criticalInputs || {})[code] || {}), ...patch } },
+          criticalInputs: { ...(prev.criticalInputs || {}), [lineKey]: { ...((prev.criticalInputs || {})[lineKey] || {}), ...patch } },
         } : prev);
         return (
           <div className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center p-4"
@@ -367,6 +412,12 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
               {/* Body */}
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
+                {(cf.notes || []).length > 0 && (
+                  <div className="rounded-lg px-3 py-2 text-[11px] font-semibold space-y-1" data-testid="pending-serial-note"
+                       style={{ background: "rgba(217,119,6,0.08)", color: "#B45309", border: "1px solid rgba(217,119,6,0.3)" }}>
+                    {cf.notes.map((n, i) => <div key={i}>{n}</div>)}
+                  </div>
+                )}
                 {/* Critical items — require configured input */}
                 {criticalRows.length > 0 && (
                   <div className="space-y-2">
@@ -375,10 +426,11 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                     </div>
                     {criticalRows.map((entry) => {
                       const type   = entry.outwardInputType === "serial" ? "serial" : "checkbox";
-                      const state  = (cf.criticalInputs || {})[entry.code] || {};
+                      const lineKey = pendingLineKey(entry);
+                      const state  = (cf.criticalInputs || {})[lineKey] || {};
                       const rowReady = isCriticalRowReady(entry, state);
                       return (
-                        <div key={`crit-${entry.issueId || entry.bomKey}-${entry.code}`}
+                        <div key={`crit-${lineKey}`}
                              className="rounded-xl px-4 py-3"
                              style={{ background: rowReady ? "rgba(34,197,94,0.06)" : "rgba(217, 119, 6,0.04)",
                                       border: `1px solid ${rowReady ? "rgba(34,197,94,0.35)" : "rgba(217, 119, 6,0.28)"}` }}>
@@ -391,7 +443,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                             {entry.canIssue < entry.pendingQty && (
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
                                     style={{ background: "rgba(217, 119, 6,0.12)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
-                                partial · {entry.pendingQty - entry.canIssue} {entry.unit} will stay pending
+                                partial · {roundQty(entry.pendingQty - entry.canIssue)} {entry.unit} will stay pending
                               </span>
                             )}
                             <span className="ml-auto text-[9px] font-black uppercase tracking-wider"
@@ -402,7 +454,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                           {type === "checkbox" ? (
                             <label className="mt-2.5 flex items-start gap-2 cursor-pointer">
                               <input type="checkbox" checked={!!state.confirmed}
-                                     onChange={(e) => setLine(entry.code, { confirmed: e.target.checked })}
+                                     onChange={(e) => setLine(lineKey, { confirmed: e.target.checked })}
                                      className="accent-emerald-500 w-4 h-4 mt-0.5" />
                               <span className="text-[11px] text-slate-500 leading-relaxed">
                                 I confirm this critical item has been physically verified for all {entry.canIssue} unit(s).
@@ -424,7 +476,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                                              onChange={(e) => {
                                                const next = (state.serials || []).slice();
                                                next[idx] = e.target.value;
-                                               setLine(entry.code, { serials: next });
+                                               setLine(lineKey, { serials: next });
                                              }}
                                              placeholder={`Serial #${idx + 1}`}
                                              className="bg-slate-50 rounded-md px-2 py-1.5 text-[11px] text-slate-900 outline-none modal-input"
@@ -451,7 +503,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                       {criticalRows.length ? "Also issuing" : "Items to issue"} — {nonCriticalRows.length} line{nonCriticalRows.length === 1 ? "" : "s"}
                     </div>
                     {nonCriticalRows.map((entry) => (
-                      <div key={`nc-${entry.issueId || entry.bomKey}-${entry.code}`}
+                      <div key={`nc-${pendingLineKey(entry)}`}
                            className="rounded-lg px-3 py-2 flex items-center gap-2 flex-wrap"
                            style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
                         <span className="text-[11px] font-semibold text-slate-900">{entry.name}</span>
@@ -497,11 +549,11 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                           className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
                     Cancel
                   </button>
-                  <button onClick={commitConfirm} disabled={!ready}
+                  <button onClick={commitConfirm} disabled={!ready || issuing}
                           className="text-xs font-black text-slate-900 px-4 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                           style={{ background: !ready ? "#1f2937" : "#15803d",
                                    boxShadow: !ready ? "none" : "0 0 14px rgba(34,197,94,0.3)", color: "#ffffff" }}>
-                    {!ready ? "🔒 Complete Confirmations" : "✓ Confirm & Issue"}
+                    {!ready ? "🔒 Complete Confirmations" : issuing ? "Issuing…" : "✓ Confirm & Issue"}
                   </button>
                 </div>
               </div>

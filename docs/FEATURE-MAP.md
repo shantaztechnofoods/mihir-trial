@@ -104,6 +104,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Tapping a stage opens Machine Tracker on the matching filter. Rules: `productionLine.js`.
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
   real BOM photo cut-outs, info tags, previous/next department `Line3DView.jsx:164-166`, "Open in Machine Tracker" `:384`.
+  Device check before three.js loads (`gpuCheck.js`: WebGL, failIfMajorPerformanceCaveat, deviceMemory /
+  hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur) or Line with an English note; no first
+  frame in 8 s or WebGL context lost → back to Line with a note (`tests/dashboard3dSafe.test.mjs`).
 
 **Data flow:** reads items, POs, follow-ups, pendingLog, machineLog, handovers and stock_movements. Writes nothing.
 
@@ -174,6 +177,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   then moves stock (`handleAddOutward` `handlers.js:17`). If a later stock move fails the machine is removed again
   (`handleAbortMachineCreate` `handlers.js:303`).
 * **Shortfall → Pending Stock**: lines without enough stock become Pending Stock rows (no stock moves for them).
+* **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
+  on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
+  BOM rollback names any part that was NOT returned to stock.
 * **"Not issued" parts → pending jobs owed by Stores** (`raiseNotIssuedJobs` `handlers.js:113`): a part the operator did not issue
   (with a reason) becomes a pending job of kind *owed* on the machine. The machine can move through departments but **cannot become Ready** until it is received.
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
@@ -314,6 +320,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Certificate** buttons on Trial machines `:2094`, `:3644`, `:3652` (§11).
 * **Reports** chooser `:1617`, `:4149`: Company report `:3660`, Customer report `:3668`, On hold, Pending jobs; viewer with Print / PDF `:4130`.
 * **Rating override** (admin) → `handleOverrideRating` `handlers.js:1162` (**defined but no button passes it on**).
+* **Appreciation moment** (owner approved 2026-12-06): after a **successful** Finish & Transfer, Trial → Ready send or Accept, a non-modal
+  card for < 1.2 s — check badge (gold medal for Ready) turns and settles, light confetti, "Great work, <first name>!" + "Sent to Electrical ✓"
+  / "Accepted into Trial ✓" / "Machine is Ready ✓", and "On time" when the department / acceptance timer was met. Never on a failed save,
+  taps pass through, reduced motion = static badge (`shared/motion/appreciation.js` `appreciate`, `appreciation.css`; confetti shared with
+  `utils/worldMotion.js` `addConfetti`; test `tests/appreciation.test.mjs`).
 * **Offline draft** of an open Accept / Finish popup is kept on the device so a reload loses nothing (`mtDraft.js`, `MachinePage.jsx:332`).
 
 **Business rules:**
@@ -338,8 +349,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   only accepts `report.master` / `departmentHeads` and Admin must be able to change it without a new migration.
   Change → `handleSetWorkingDay` (`app/App.jsx`, Super Admin / Admin with `canDo("machines","configDept")`, audit
   `work_day_override_set`). Helpers: `utils/workDays.js` (`upcomingOffDays`, `setWorkingDay`, `keepWorkCalendar`, `workDayReminders`).
-* **Time shows as days and hours** (2026-12-06): `formatDuration` reads "2 days 5 h", "5 h 20 min", "45 min" — the same words as
-  the printed reports (`rptDur`); phone strips keep the compact "2d 5h" (`shortLeft`).
+* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h" (the same words as
+  the printed reports, `rptDur`); under a day it keeps the short form "1h 40m", "45m". Phone strips keep "2d 5h" (`shortLeft`).
 * **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
   (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list
@@ -367,6 +378,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * `handleIssuePendingPart` `:196`: issue the missing part from stock to that machine (outward under the same serial), then close the job.
 * `handleResolvePendingItem` `:69`: mark work completed.
 * Job history line inside the machine report.
+* **Part received = fitted** (2026-12-06): a receipt the database added to stock is issued straight out to the machine
+  (stock movement + BOM outward under the machine serial, audit `pending_item_fitted`; refused → `pending_item_fit_failed`
+  + red toast). Toast "Part received · fitted to <machine>". Logic `planFitOnReceipt` in `pendingJobs.js`.
+* **Only the assigned department (or an admin)** sees Part received / Work completed / Close job (`canActOnPendingJob`);
+  the actor's own department is recorded (`pendingJobActorDepartment`). **Close job** for a fully received part job still
+  open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
 
 ---
 
@@ -474,9 +491,16 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 **Purpose:** who can log in and what each role may see and do.
 
-* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:110`),
-  Edit `:406`, **Reset PW** `:413` (`handleResetPassword` `:273`, `:651`), **Disable/Enable** `:420` (`handleToggleStatus` `:237`), Delete `:434`
-  (`handleDelete` `:198`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:111`),
+  Edit `:437`, **Reset PW** `:444` (`handleResetPassword` `:302`), **Disable/Enable** (`handleToggleStatus` `:266`), Delete
+  (`handleDelete` `:227`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **Edit really saves** (2026-12-06): Full Name, Mobile, Role, Departments → `public.users` via `updateUserProfile` (`auth/authStore.js`,
+  0 updated rows = failure); Status → `admin-deactivate-user`; New Password (only if filled) → `admin-reset-password`. Success toast only
+  after every part succeeds; a failure shows the real error and keeps the old values. Rules in `auth/userEditLogic.js`
+  (`planUserEdit`, `passwordError`: min 6 chars + "Confirm password" on create, error under Password).
+  DB: RLS `users_update` = `is_super_admin() OR id = auth.uid()`, trigger `users_update_guard` (053).
+* **Super Admin only** (Supabase mode): Add User, Edit, Reset PW, Disable/Enable and Delete are hidden for other roles, with the note
+  "Only Super Admin can manage logins" (`canManageLogins`); canDo checks stay. Test `tests/userEditSave.test.mjs`.
 * **Role Management** (`RoleManagementPage`): Role editor: one grid (pages as rows, Can open + actions, row All/None) `:347`,
   **Copy from role** `:320`, "Sees N of 17 pages" chip, **Preview as this role** `:327`, unsaved bar, search, phone cards;
   logic `utils/roleEditor.js`. Create Role / Save Changes `:404` (`handleSave` `:110`), Delete Role `:456` (`handleDelete` `:131`),

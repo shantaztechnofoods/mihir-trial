@@ -138,10 +138,11 @@ test("dismissed reminders persist per user and survive a broken storage", () => 
   assert.doesNotThrow(() => W.writeWorkDayDismissed("u1", ["x"], bad));
 });
 
-test("time in a department reads as days and hours", () => {
+test("time in a department: days and hours from 1 day up, short form below", () => {
   assert.equal(formatDuration(2 * 1440 + 5 * 60 + 12), "2 days 5 h");
   assert.equal(formatDuration(1440), "1 day");
-  assert.equal(formatDuration(320), "5 h 20 min");
+  assert.equal(formatDuration(320), "5h 20m");          // under a day: existing short form
+  assert.equal(formatDuration(100), "1h 40m");
 });
 
 test("fast: 300 machine timers over a 90-day span with overrides stay well under a frame budget", () => {

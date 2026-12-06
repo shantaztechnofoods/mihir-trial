@@ -27,6 +27,10 @@ import SaveMorph from "./SaveMorph.jsx";
 import { readHapticPref, writeHapticPref, tapHaptic } from "../../utils/haptics.js";
 import "./settings.css";
 import { localIsoDate } from "../../stores/localDate.js";
+import { isSupabaseEnabled } from "../../config/env.js";
+import { getSupabase } from "../../supabase/client.js";
+import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText, canBackupData } from "./backupData.js";
+import { appendAuditWithUser } from "../../auth/auditStore.js";
 
 export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, onSave, isSuperAdmin = false, canDo = () => true, onRegisterSignature, currentUser = null,
   // Phase B — checklist admin props (optional)
@@ -71,6 +75,11 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   useTabIndicator(tabBarRef, tab, { variant: "line" });   // motion3: underline slides
   const [saved,    setSaved]    = useState(false);
   const [backupOk, setBackupOk] = useState(false);
+  // Data & Backup: progress while the database is read, and a red line when a table fails.
+  const [backupBusy, setBackupBusy] = useState("");      // "" | "backup" | "excel"
+  const [backupProgress, setBackupProgress] = useState("");
+  const [backupError, setBackupError] = useState("");
+  const [excelOk, setExcelOk] = useState(false);
   const logoRef = useRef(null);
 
   const upd = (key, val) => setSettings((prev) => ({ ...prev, [key]: val }));
@@ -141,38 +150,79 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
     } finally { setWorkDayBusy(""); }
   };
 
-  const handleBackup = () => {
+  const downloadBlob = (blob, name) => {
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a); a.click();
+    document.body.removeChild(a); URL.revokeObjectURL(url);
+  };
+
+  // 2026-12-06 — Supabase mode reads every table fresh from the database first
+  // (read-only, paged; backupData.js). The file downloads only when every table
+  // was read; otherwise a red line names the tables that failed. Local mode keeps
+  // the localStorage file, as before.
+  // A full copy of the company data: Super Admin / Admin only (canBackupData:
+  // role + canDo("users","view")), and every attempt is written to the audit log.
+  const canBackup = canBackupData(currentUser, canDo);
+  const handleBackup = async () => {
+    if (backupBusy) return;
+    if (!canBackup) { setBackupError("Only Super Admin or Admin can download a full backup."); return; }
+    setBackupError(""); setBackupOk(false);
+    if (isSupabaseEnabled()) {
+      setBackupBusy("backup");
+      const res = await collectSupabaseBackup(getSupabase(), {
+        onProgress: ({ done, total, label }) => setBackupProgress(label ? `Reading ${label} (${done + 1} of ${total})…` : ""),
+      });
+      setBackupBusy(""); setBackupProgress("");
+      if (!res.ok) {
+        setBackupError(failureText(res.failed));
+        appendAuditWithUser({ type: "data_backup_failed", module: "Settings", action: `Full backup failed: ${res.failed.map((f) => f.label).join(", ")}`, ref: "backup" });
+        return;
+      }
+      downloadBlob(new Blob([JSON.stringify(res.backup, null, 2)], { type: "application/json" }), `ERP_Backup_${localIsoDate()}.json`);
+      const rows = Object.values(res.backup.counts || {}).reduce((n, c) => n + c, 0);
+      appendAuditWithUser({ type: "data_backup_downloaded", module: "Settings", action: `Downloaded full backup (${Object.keys(res.backup.counts || {}).length} tables, ${rows.toLocaleString("en-IN")} rows)`, ref: "backup", newValue: res.backup.counts });
+      setBackupOk(true); setTimeout(() => setBackupOk(false), 2500);
+      return;
+    }
     const keys = ["erp_items","erp_pos","erp_vendors","erp_bomdefs","erp_outward","erp_inward","erp_pending","erp_followups","erp_machines","erp_audit","erp_settings"];
     const backup = { exportedAt: new Date().toISOString(), version: "1.0", data: {} };
     keys.forEach((k) => {
       try { backup.data[k] = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
     });
-    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement("a");
-    a.href = url;
-    a.download = `ERP_Backup_${localIsoDate()}.json`;
-    document.body.appendChild(a); a.click();
-    document.body.removeChild(a); URL.revokeObjectURL(url);
+    downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), `ERP_Backup_${localIsoDate()}.json`);
+    appendAuditWithUser({ type: "data_backup_downloaded", module: "Settings", action: "Downloaded backup (this device's saved data)", ref: "backup" });
     setBackupOk(true); setTimeout(() => setBackupOk(false), 2500);
   };
 
-  const handleExportExcel = () => {
-    try {
-      const rawItems = JSON.parse(localStorage.getItem("erp_items") || "{}");
-      const rows = Object.entries(rawItems).flatMap(([cat, list]) =>
-        (list || []).map((i) => [cat, i.code, i.name, i.stock, i.min, i.unit, i.status, i.lastPurchaseRate || 0, i.location || ""])
-      );
-      const headers = ["Category","Code","Name","Stock","Min Stock","Unit","Status","Last Rate (₹)","Location"];
-      const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\r\n");
-      const blob = new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8;" });
-      const url  = URL.createObjectURL(blob);
-      const a    = document.createElement("a");
-      a.href = url;
-      a.download = `Inventory_Export_${localIsoDate()}.csv`;
-      document.body.appendChild(a); a.click();
-      document.body.removeChild(a); URL.revokeObjectURL(url);
-    } catch {}
+  const handleExportExcel = async () => {
+    if (backupBusy) return;
+    setBackupError(""); setExcelOk(false);
+    const headers = ["Category","Code","Name","Stock","Min Stock","Unit","Status","Last Rate (₹)","Location"];
+    let rows;
+    if (isSupabaseEnabled()) {
+      setBackupBusy("excel"); setBackupProgress("Reading items…");
+      const client = getSupabase();
+      const res = client ? await readActiveItems(client) : { error: "not connected" };
+      setBackupBusy(""); setBackupProgress("");
+      if (res.error) { setBackupError(failureText([{ label: "Items" }])); return; }
+      rows = itemRowsToCsvRows(res.rows);
+    } else {
+      try {
+        const rawItems = JSON.parse(localStorage.getItem("erp_items") || "{}");
+        rows = Object.entries(rawItems).flatMap(([cat, list]) =>
+          (list || []).map((i) => [cat, i.code, i.name, i.stock, i.min, i.unit, i.status, i.lastPurchaseRate || 0, i.location || ""])
+        );
+      } catch {
+        setBackupError("Could not read the saved items on this device.");
+        return;
+      }
+    }
+    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    downloadBlob(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" }), `Inventory_Export_${localIsoDate()}.csv`);
+    setExcelOk(true); setTimeout(() => setExcelOk(false), 2500);
   };
 
   const inpCls = "w-full bg-white border border-slate-200 rounded-lg px-4 py-2.5 text-[13px] text-[#111827] placeholder-slate-400 outline-none focus:border-blue-500/40 transition-colors";
@@ -860,18 +910,20 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
           <Section icon="💾" title="Data & Backup">
             <div className="space-y-3">
               {isSuperAdmin && <DriveBackupPanel />}
+              {canBackup && (
               <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200"
                    style={{ background: "rgba(17,24,39,0.03)" }}>
                 <div>
                   <div className="text-[13px] font-semibold text-slate-900">Backup Data</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">Download a full backup file of all ERP data</div>
                 </div>
-                <button onClick={handleBackup}
-                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-lg border transition-all"
+                <button onClick={handleBackup} disabled={!!backupBusy}
+                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-lg border transition-all disabled:opacity-60 disabled:cursor-wait"
                         style={{ color: backupOk ? "#15803d" : "#2E50D6", background: backupOk ? "rgba(22,163,74,0.10)" : "rgba(46, 80, 214,0.06)", borderColor: backupOk ? "rgba(22,163,74,0.28)" : "rgba(46, 80, 214,0.22)" }}>
-                  {backupOk ? "✅ Downloaded" : "⬇ Backup Now"}
+                  {backupBusy === "backup" ? "Reading data…" : backupOk ? "✅ Downloaded" : "⬇ Backup Now"}
                 </button>
               </div>
+              )}
 
               <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200"
                    style={{ background: "rgba(17,24,39,0.03)" }}>
@@ -879,11 +931,18 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                   <div className="text-[13px] font-semibold text-slate-900">Export Inventory to Excel</div>
                   <div className="text-[11px] text-slate-500 mt-0.5">Download all inventory items as a CSV file (opens in Excel)</div>
                 </div>
-                <button onClick={handleExportExcel}
-                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-lg border transition-all bg-green-50 text-green-700 border-green-200 hover:bg-green-100 hover:border-green-300">
-                  <LeadIcon e="⬇" />Export Excel
+                <button onClick={handleExportExcel} disabled={!!backupBusy}
+                        className="flex-shrink-0 text-[12px] font-bold px-4 py-2 rounded-lg border transition-all bg-green-50 text-green-700 border-green-200 hover:bg-green-100 hover:border-green-300 disabled:opacity-60 disabled:cursor-wait">
+                  {backupBusy === "excel" ? "Reading items…" : excelOk ? "✅ Downloaded" : <><LeadIcon e="⬇" />Export Excel</>}
                 </button>
               </div>
+              {backupProgress && (
+                <div data-backup-progress role="status" className="text-[12px] text-slate-600 px-1">{backupProgress}</div>
+              )}
+              {backupError && (
+                <div data-backup-error role="alert" className="text-[12px] px-3 py-2 rounded-lg"
+                     style={{ color: "#b91c1c", background: "rgba(220,38,38,0.08)" }}>{backupError}</div>
+              )}
             </div>
             {(isSuperAdmin || canDo("machines", "configDept")) && (
               <AdminCleanupPanel machineLog={machineLog} currentUser={currentUser} onDone={onAdminCleanup} />

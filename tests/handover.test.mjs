@@ -184,17 +184,17 @@ test("heldMinutes returns 0 when not overdue, (now-sent-timeout) when overdue", 
 
 // ─── formatDuration ────────────────────────────────────────────────────────
 
-// 2026-12-06 (owner) — days AND hours of working time, same words as reports.
+// 2026-12-06 (owner) — under a day: the existing short form; a day or more: days AND hours.
 test("formatDuration handles minutes under 60", () => {
-  assert.equal(formatDuration(0), "0 min");
-  assert.equal(formatDuration(45), "45 min");
-  assert.equal(formatDuration(59), "59 min");
+  assert.equal(formatDuration(0), "0m");
+  assert.equal(formatDuration(45), "45m");
+  assert.equal(formatDuration(59), "59m");
 });
 
 test("formatDuration handles hours", () => {
-  assert.equal(formatDuration(60), "1 h");
-  assert.equal(formatDuration(90), "1 h 30 min");
-  assert.equal(formatDuration(23 * 60), "23 h");
+  assert.equal(formatDuration(60), "1h");
+  assert.equal(formatDuration(90), "1h 30m");
+  assert.equal(formatDuration(23 * 60), "23h");
 });
 
 test("formatDuration handles days: days and hours, minutes dropped", () => {
@@ -204,10 +204,10 @@ test("formatDuration handles days: days and hours, minutes dropped", () => {
   assert.equal(formatDuration(2 * 24 * 60 + 5 * 60 + 30), "2 days 5 h");
 });
 
-test("formatDuration clamps negatives to 0 min", () => {
-  assert.equal(formatDuration(-100), "0 min");
-  assert.equal(formatDuration(NaN), "0 min");
-  assert.equal(formatDuration(undefined), "0 min");
+test("formatDuration clamps negatives to 0m", () => {
+  assert.equal(formatDuration(-100), "0m");
+  assert.equal(formatDuration(NaN), "0m");
+  assert.equal(formatDuration(undefined), "0m");
 });
 
 // ─── Permission helpers ────────────────────────────────────────────────────
