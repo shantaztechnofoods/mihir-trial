@@ -5,6 +5,7 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { computeOverrun, formatDuration } from "../../utils/handoverLogic.js";
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
+import { TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcNeedsReason, tcStampSigned } from "./certRules.js";
 
 export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null }) {
   // 2026-10-31 — editOnly: complete / correct a certificate already saved
@@ -18,6 +19,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [stage, setStage] = useState("edit");        // "edit" | "preview"
   const [confirmed, setConfirmed] = useState(false);
   const bodyRef = useRef(null);
+  const reasonRef = useRef(null);
 
   const upd = (path, val) => {
     setCert((prev) => {
@@ -48,7 +50,10 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const incomplete = [];
   if (!String(cert.trialByName || "").trim()) incomplete.push("Trial By name");
   if (!cert.trialBySignature) incomplete.push("Trial By signature");
-  if (isOverrun && !narration.trim()) incomplete.push("overrun explanation");
+  // Trial → Ready over the limit needs a typed reason (same as Finish &
+  // Transfer; the DB rejects an empty one). A correction (editOnly) has none.
+  const needReason = tcNeedsReason({ isOverrun, editOnly });
+  const reasonBlock = tcConfirmBlock({ isOverrun, editOnly, narration });
   const missing = [];
 
   const showStage = (next) => {
@@ -66,8 +71,13 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       setFormError(`Complete before confirming: ${missing.join(", ")}.`);
       return;
     }
+    if (reasonBlock) {
+      setFormError(reasonBlock);
+      if (reasonRef.current) { reasonRef.current.scrollIntoView({ block: "center" }); reasonRef.current.focus(); }
+      return;
+    }
     if (!confirmed) return;
-    onSubmit({ cert, narration, actualDurationMinutes: actualMinutes, expectedDurationMinutes });
+    onSubmit({ cert: tcStampSigned(initialCert, cert, new Date().toISOString()), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
   };
 
   const renderCpEntry = (cp) => {
@@ -132,6 +142,18 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       </button>
     );
   };
+
+  const renderReason = () => needReason && (
+    <section data-cert-reason className="rounded-xl border border-amber-300 bg-amber-50 p-4 md:p-5">
+      <div className="text-[12px] font-bold text-amber-900 mb-2">
+        <LeadIcon e="⚠" />Over the target by {formatDuration(overrunMinutes)} — reason required
+      </div>
+      <textarea ref={reasonRef} value={narration} onChange={(e) => { setNarration(e.target.value); setFormError(""); }} rows={2}
+                data-cert-reason-input placeholder="Why did the Trial take longer than the target?"
+                className="w-full bg-white border border-amber-300 rounded-md px-3 py-2 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-amber-600 resize-none" />
+      {reasonBlock && <div data-cert-reason-missing className="mt-1.5 text-[11px] font-semibold text-amber-800">{TC_REASON_REQUIRED_TEXT}</div>}
+    </section>
+  );
 
   const renderEdit = () => (
     <>
@@ -259,16 +281,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         </div>
       </section>
 
-      {isOverrun && (
-        <section className="rounded-xl border border-amber-300 bg-amber-50 p-4 md:p-5">
-          <div className="text-[12px] font-bold text-amber-900 mb-2">
-            <LeadIcon e="⚠" />Overrun by {formatDuration(overrunMinutes)} — explanation required
-          </div>
-          <textarea value={narration} onChange={(e) => setNarration(e.target.value)} rows={2}
-                    placeholder="Briefly explain why the Trial took longer than expected…"
-                    className="w-full bg-white border border-amber-300 rounded-md px-3 py-2 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-amber-600 resize-none" />
-        </section>
-      )}
+      {renderReason()}
 
       <section className={TC_CARD}>
         <TcSectionHead title="Sign-off" />
@@ -309,6 +322,12 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           <b>Incomplete:</b> {missing.join(", ")}. Use “Back to Edit” to complete it before confirming.
         </div>
       )}
+      {renderReason()}
+      {formError && (
+        <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] font-semibold text-red-700">
+          <LeadIcon e="⚠" />{formError}
+        </div>
+      )}
       <div className="rounded-xl bg-slate-200/70 p-3 md:p-5">
         <TcPreviewFrame>
           <TrialCertificateSheet machine={machine} cert={cert} remarks={narration.trim()} company={company} />
@@ -318,8 +337,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   );
 
   return (
-    <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm"
-         onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    // A tap outside the form does NOT close it (it used to, losing everything
+    // typed). Close only with Cancel or the ✕ button.
+    <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm">
       <style>{TC_SHEET_CSS}</style>
       <div className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
            style={{ maxWidth: 980, maxHeight: "94vh" }}>
@@ -361,6 +381,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               <LeadIcon e="🖨" />Print / Save as PDF
             </button>
             <div className="ml-auto flex flex-wrap items-center gap-3">
+              {reasonBlock && (
+                <span data-cert-reason-needed className="text-[11px] font-semibold text-amber-800">{TC_REASON_REQUIRED_TEXT}</span>
+              )}
               {incomplete.length > 0 && (
                 <span data-cert-incomplete className="text-[11px] text-amber-700">Incomplete: {incomplete.join(", ")} — can be completed later from the Machine Tracker.</span>
               )}
@@ -370,11 +393,14 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                        className="h-4 w-4 accent-slate-900" />
                 I have checked this certificate
               </label>
+              <span onClick={() => { if (!busy && reasonBlock) handleConfirm(); }}>
               <button type="button" onClick={handleConfirm} data-cert-submit
-                      disabled={busy || !confirmed}
-                      className={TC_BTN_PRIMARY} style={{ color: "#fff" }}>
+                      disabled={busy || !confirmed || !!reasonBlock}
+                      style={{ color: "#fff", pointerEvents: (!busy && reasonBlock) ? "none" : undefined }}
+                      className={TC_BTN_PRIMARY}>
                 {busy ? "Saving…" : editOnly ? "Save certificate" : "Confirm & Transfer to Ready"}
               </button>
+              </span>
             </div>
           </footer>
         )}
