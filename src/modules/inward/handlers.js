@@ -5,7 +5,7 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
 import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
-import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor } from "../../utils/stockEntryUndo.js";
+import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor, entryTimeMs } from "../../utils/stockEntryUndo.js";
 
 export function createInwardHandlers(shell) {
   const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog,
@@ -117,7 +117,8 @@ export function createInwardHandlers(shell) {
       type: "stock_entry_undone", module: kind === "inward" ? "Inward" : "Outward",
       action: `Undo ${label}: ${mv.name} × ${Math.abs(mv.delta)} — ${why}`,
       ref: undoKey(kind, entry), itemCode: mv.code, itemName: mv.name, qty: Math.abs(mv.delta),
-      details: { kind, entryId: entry.id, delta: mv.delta, unit: mv.unit, undoneAt, undoneBy, reason: why },
+      // code / qty / entryCreatedAt = the natural key that still matches after a reload (stockEntryUndo.js).
+      details: { kind, entryId: entry.id, code: mv.code, qty: Math.abs(mv.delta), entryCreatedAt: entryTimeMs(entry) != null ? new Date(entryTimeMs(entry)).toISOString() : "", delta: mv.delta, unit: mv.unit, undoneAt, undoneBy, reason: why },
     });
     return { success: true };
   };
