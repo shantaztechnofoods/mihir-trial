@@ -10,7 +10,7 @@ import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
 import { resolveReportMaster } from "./reportMaster.js";
-import { canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, parseReportDate, pendingVisibleTo, ratingVisibleTo, viewerDepartments } from "./reportCenterLogic.js";
+import { canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
@@ -82,7 +82,8 @@ export function ReportCenterPage({
   const scopedMachineLog = (machineLog || []).filter((m) => rc.includeTestRecords || !isTestRecord(m));
   const testMachineIds = new Set((machineLog || []).filter(isTestRecord).map((m) => String(m.id)));
   const notTest = (machineId) => rc.includeTestRecords || !testMachineIds.has(String(machineId));
-  const filteredMachines = scopedMachineLog.filter(machineMatches).filter(serialMatches).filter((m) =>
+  // Non-admins: only machines their departments hold or handled, so totals match the scoped transfers / jobs / ratings.
+  const filteredMachines = scopedMachineLog.filter((m) => machineVisibleTo(myDepts, m, handovers)).filter(machineMatches).filter(serialMatches).filter((m) =>
     machineInDateRange(m, dateFrom, dateTo)
   );
   const filteredHandovers = (handovers || [])

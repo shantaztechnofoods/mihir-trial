@@ -143,3 +143,13 @@ test("report center: Monthly jobs use raisedAt; Auto Monthly Report reads create
   assert.doesNotMatch(hp, /m\.createdAt \|\| m\.issuedAt/);
   assert.match(hp, /parseReportDate\(m\.createdDate\)/);
 });
+
+test("report center: non-admins only count machines their departments hold or handled", () => {
+  const mine = RC.viewerDepartments({ role: "Production", departments: ["Assembly"] });
+  const hos = [{ machineId: 2, fromDepartment: "Assembly", toDepartment: "Wiring" }, { machineId: 3, fromDepartment: "Fabrication", toDepartment: "Wiring" }];
+  assert.equal(RC.machineVisibleTo(mine, { id: 1, currentDepartment: "Assembly" }, hos), true);
+  assert.equal(RC.machineVisibleTo(mine, { id: 2, currentDepartment: "Testing" }, hos), true);
+  assert.equal(RC.machineVisibleTo(mine, { id: 3, currentDepartment: "Testing" }, hos), false);
+  assert.equal(RC.machineVisibleTo(null, { id: 3 }, hos), true);
+  assert.match(read("src/modules/reports/ReportCenterPage.jsx"), /scopedMachineLog\.filter\(\(m\) => machineVisibleTo\(myDepts, m, handovers\)\)/);
+});

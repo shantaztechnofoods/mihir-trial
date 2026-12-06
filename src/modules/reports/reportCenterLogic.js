@@ -85,3 +85,14 @@ export const handoverVisibleTo = (set, h) => set === null || has(set, h?.fromDep
 export const pendingVisibleTo = (set, p) => set === null
   || has(set, p?.raisedInDepartment) || has(set, p?.assignedDepartment) || has(set, p?.resolvedInDepartment);
 export const ratingVisibleTo = (set, r) => set === null || has(set, r?.department);
+
+/**
+ * A machine a non-admin may see: it is in one of their departments now, or one
+ * of their departments sent or received it (a visible handover). null = all.
+ */
+export function machineVisibleTo(set, m, handovers = []) {
+  if (set === null) return true;
+  if (has(set, m?.currentDepartment) || has(set, m?.stage)) return true;
+  const id = String(m?.id);
+  return (handovers || []).some((h) => String(h?.machineId) === id && handoverVisibleTo(set, h));
+}
