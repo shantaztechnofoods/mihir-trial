@@ -132,8 +132,10 @@ test("hold handler stamps `at` and `kind` on the history entry; timers use machi
   assert.match(page, /machineDeptTimer\(\n\s*machine, expectedDurationMinutes, nowTick/);               // Finish & Transfer submit
   const line = readFileSync(new URL("../src/modules/dashboard/productionLine.js", import.meta.url), "utf8");
   assert.match(line, /const t = machineDeptTimer\(m, target, now\);/);
-  const dash = readFileSync(new URL("../src/modules/dashboard/DashboardPage.jsx", import.meta.url), "utf8");
+  // Dashboard Delayed rule moved to dashboardStats.js (PR #417); same check, new file.
+  const dash = readFileSync(new URL("../src/modules/dashboard/dashboardStats.js", import.meta.url), "utf8");
   assert.match(dash, /return machineDeptTimer\(m, target, now\)\.isOverrun;/);
+  assert.match(dash, /isHoldOverdue\(handoverClockStart\(h\), h\.acceptTimeoutMinutes, now\)/);
 });
 
 // ── 3. Deadline popup ─────────────────────────────────────────────────────

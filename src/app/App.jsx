@@ -53,6 +53,7 @@ import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inve
 import { GlobalSearch } from "./layout/GlobalSearch.jsx";
 import { navItems } from "./layout/navItems.js";
 import { NotificationPanel } from "./layout/NotificationPanel.jsx";
+import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed } from "./layout/notifAccess.js";
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
 import { AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, prefetchPage, prefetchPagesWhenIdle } from "./lazyPages.js";
@@ -136,6 +137,19 @@ export default function App() {
   const [showNotifs,    setShowNotifs]    = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [dismissedIds,  setDismissedIds]  = useState(() => new Set());
+  // 2026-12-06 (bell audit) — per-user session state: on sign-in / user switch
+  // load that user's dismissed bell ids; on logout or a different user, drop the
+  // previous user's in-memory state (page, open overlays, dismissed ids).
+  const bellPrevUser = useRef(undefined);
+  useEffect(() => {
+    const uid = currentUser?.id || null;
+    const prev = bellPrevUser.current;
+    bellPrevUser.current = uid;
+    if (prev !== undefined && prev !== uid) {
+      setActivePage("dashboard"); setShowSearch(false); setShowNotifs(false);
+    }
+    setDismissedIds(loadDismissed(uid));
+  }, [currentUser?.id]);
 
   // ── Toast notification system ──
   const [toasts, setToasts] = useState([]);
@@ -935,10 +949,15 @@ export default function App() {
       desc:  `${m.bomLabel || ""}${m.serialNo ? " · S/N: " + m.serialNo : ""} · Completed ${m.completedDate || ""}`,
     }))),
   ];
-  const activeNotifs = notifications.filter((n) => !dismissedIds.has(n.id));
-
-  const dismissNotif    = (id) => setDismissedIds((prev) => new Set([...prev, id]));
-  const dismissAllNotifs = ()  => setDismissedIds((prev) => new Set([...prev, ...notifications.map((n) => n.id)]));
+  // 2026-12-06 (bell audit) — only notifications for pages this login may open;
+  // the badge counts the same list. Dismissed ids are kept per user (localStorage).
+  const visibleNotifs = visibleNotifications(notifications, canOpenPage);
+  const activeNotifs  = activeNotifications(notifications, canOpenPage, dismissedIds);
+  const bellUserId = currentUser?.id || null;
+  const dismissNotif    = (id) => setDismissedIds((prev) => { const next = new Set([...prev, id]); saveDismissed(bellUserId, next); return next; });
+  const dismissAllNotifs = ()  => setDismissedIds((prev) => { const next = new Set([...prev, ...visibleNotifs.map((n) => n.id)]); saveDismissed(bellUserId, next); return next; });
+  // Role-aware jump for the bell and search: never lands on a page the role can't open.
+  const openPageIfAllowed = (id) => { if (canOpenPage(id)) setActivePage(id); };
 
   const logAudit = (entry) => { appendAuditWithUser(entry); };
 
@@ -1412,18 +1431,19 @@ export default function App() {
         <SafeBoundary name="global-search" label="search" overlay onClose={() => setShowSearch(false)}>
         <GlobalSearch
           items={items} pos={pos} vendorList={vendorList} machineLog={machineLog}
+          canOpen={canOpenPage} currency={settings?.currency}
           onClose={() => setShowSearch(false)}
-          onNavigate={(page) => { goToPage(page); setMobileNavOpen(false); }}
+          onNavigate={(page) => { openPageIfAllowed(page); setMobileNavOpen(false); }}
         />
         </SafeBoundary>
       )}
       {showNotifs && (
         <SafeBoundary name="notifications" label="notifications" overlay onClose={() => setShowNotifs(false)}>
         <NotificationPanel
-          notifications={notifications}
+          notifications={visibleNotifs}
           dismissed={dismissedIds}
           onClose={() => setShowNotifs(false)}
-          onNavigate={(page) => { goToPage(page); setShowNotifs(false); setMobileNavOpen(false); }}
+          onNavigate={(page) => { openPageIfAllowed(page); setShowNotifs(false); setMobileNavOpen(false); }}
           onDismiss={dismissNotif}
           onDismissAll={dismissAllNotifs}
         />
