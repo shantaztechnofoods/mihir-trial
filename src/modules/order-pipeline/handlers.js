@@ -142,6 +142,7 @@ export function createOrderPipelineHandlers(shell) {
     // same PO is added up first, so the fill is neither overwritten nor subtracted once per line.
     const lineDeductions = planPendingFill(po.lineItems || [], rcvQty, pendingLog); // code -> { received, deduct, fMap, fills }
     const netAdded = netByCode(po.lineItems || [], rcvQty, lineDeductions);          // code -> qty that goes into stock
+    const arrivedByCode = receivedByCode(po.lineItems || [], rcvQty);                // code -> qty that actually arrived
     const fills = Object.values(lineDeductions).flatMap((d) => d.fills.map(({ id: pid, key, code, qty, row }) => ({ id: pid, key, code, qty, row })));
     const newLog = [
       ...(po.activityLog || []),
@@ -157,8 +158,9 @@ export function createOrderPipelineHandlers(shell) {
     // nothing. The pending auto-fulfil below stays in the client as before.
     let rpcRes = null;
     if (isSupabaseEnabled()) {
-      // One line per item code: received − filled into pending (receive_po adds the lines up per code anyway).
-      const lines = Object.entries(netAdded).map(([code, qty]) => ({ code, qty: roundQty(qty) }));
+      // One line per item code: qty = received − filled into pending (the stock to add; receive_po adds the
+      // lines up per code anyway), received = what arrived (079: the inward row is written with this).
+      const lines = Object.entries(netAdded).map(([code, qty]) => ({ code, qty: roundQty(qty), received: roundQty(arrivedByCode[code] ?? qty) }));
       rpcRes = await poReceive(id, { lines, receivedDate: dateStr, activityLog: newLog });
       if (!rpcRes.success) {
         receivingRef.current.delete(id);
@@ -281,11 +283,12 @@ export function createOrderPipelineHandlers(shell) {
     }));
     // Owner rule (075, 5 Dec): an inward row = the qty that ACTUALLY ARRIVED on that line (shared over
     // the PO lines of one code, at most each line's ordered qty); a line where nothing arrived gets no row.
-    // receive_po returns inward_ids only for the lines it wrote a row for (it shares out the qty it is
-    // sent, i.e. after the pending fill), so ids are matched to those lines by index, not by position.
+    // receive_po returns inward_ids only for the lines it wrote a row for, so ids are matched to those
+    // lines by index, not by position. 079 writes rows from the arrived qty (inward_qty: "arrived");
+    // a database still on 075 writes them from the net qty (after the pending fill).
     const inwardIds = Array.isArray(rpcRes?.inward_ids) ? rpcRes.inward_ids : [];
-    const dbRowIndex = new Map(inwardRowsAfterFill(po.lineItems || [], netAdded).map(({ index }, n) => [index, n]));
-    const inwardEntries = inwardRowsAfterFill(po.lineItems || [], receivedByCode(po.lineItems || [], rcvQty)).map(({ index, li, qty }) => ({
+    const dbRowIndex = new Map(inwardRowsAfterFill(po.lineItems || [], rpcRes?.inward_qty === "arrived" ? arrivedByCode : netAdded).map(({ index }, n) => [index, n]));
+    const inwardEntries = inwardRowsAfterFill(po.lineItems || [], arrivedByCode).map(({ index, li, qty }) => ({
       id:     dbRowIndex.has(index) && dbRowIndex.get(index) < inwardIds.length ? inwardIds[dbRowIndex.get(index)] : Date.now() + index,
       date:   dateStr,
       vendor: po.vendor,
