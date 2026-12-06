@@ -121,9 +121,15 @@ export async function updateTemplate(id, patch) {
   if (patch.active     !== undefined) row.active     = !!patch.active;
   if (patch.bomKey     !== undefined) row.bom_key    = patch.bomKey || null;
   if (patch.stage      !== undefined) row.stage      = patch.stage  || null;
-  // Fetch current version to bump
-  const { data: cur } = await c.from("checklist_templates").select("version").eq("id", id).maybeSingle();
-  row.version = (cur?.version || 1) + 1;
+  // Version race (2026-12-06): two admins saving the same row at once both read
+  // version N and both wrote N+1. Now the next version is computed from the
+  // row's CURRENT version at write time and the UPDATE only lands while the
+  // row still has that version (.eq("version", cur)). When it matched nothing
+  // because the version moved on, re-read and retry ONCE.
+  const readVersion = async () => {
+    const { data: cur } = await c.from("checklist_templates").select("version").eq("id", id).maybeSingle();
+    return cur ? Math.max(1, Number(cur.version) || 1) : null;
+  };
   // `.select("id")` is load-bearing: without it PostgREST answers an UPDATE
   // that matched ZERO rows with no error and no data, and this function
   // reported success for a write that never happened. Zero rows means either
@@ -131,11 +137,30 @@ export async function updateTemplate(id, patch) {
   // failures the caller must see. Same trap as machinesStore.updateMachine.
   // The 028 retry below carries the .select() too, since that retry is the
   // call that actually lands on a pre-028 schema.
-  let { data, error } = await c.from("checklist_templates").update(row).eq("id", id).select("id");
-  if (error && isMissingColumnError(error)) {
-    console.warn("[checklists:update] migration 028 columns missing — retrying without bom_key/stage");
-    const slim = { ...row }; delete slim.bom_key; delete slim.stage;
-    ({ data, error } = await c.from("checklist_templates").update(slim).eq("id", id).select("id"));
+  const send = (payload, curV) => {
+    let q = c.from("checklist_templates").update(payload).eq("id", id);
+    if (curV != null) q = q.eq("version", curV);
+    return q.select("id");
+  };
+  const writeAt = async (curV) => {
+    const full = { ...row, version: (curV || 1) + 1 };
+    let res = await send(full, curV);
+    if (res.error && isMissingColumnError(res.error)) {
+      console.warn("[checklists:update] migration 028 columns missing — retrying without bom_key/stage");
+      const slim = { ...full }; delete slim.bom_key; delete slim.stage;
+      res = await send(slim, curV);
+    }
+    return res;
+  };
+  let curV = await readVersion();
+  let { data, error } = await writeAt(curV);
+  if (!error && (!Array.isArray(data) || data.length === 0) && curV != null) {
+    const nowV = await readVersion();
+    if (nowV != null && nowV !== curV) {
+      console.warn("[checklists:update] version changed while saving — retrying once", { id, from: curV, to: nowV });
+      curV = nowV;
+      ({ data, error } = await writeAt(curV));
+    }
   }
   if (error) { console.error("[checklists:update] failed", error); return { success: false, error: error.message }; }
   if (!Array.isArray(data) || data.length === 0) {
