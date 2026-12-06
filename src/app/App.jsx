@@ -1151,8 +1151,18 @@ export default function App() {
     if (!shouldAutoRepairStuckAccept(currentUser, handover)) return;
     const done = stuckRepairDoneRef.current;
     if (done.has(handover.id)) return;
+    // 2026-12-06 (review #2) — never while this device is itself saving the
+    // Accept ("Accept again" in flight); the same in-flight key also makes a
+    // tap on Accept wait while the repair runs.
+    const G = inFlightRef.current;
+    if (G && G.has(`accept:${handover.id}`)) return;
     done.add(handover.id);
-    (async () => {
+    const runRepair = async () => {
+      // The database state decides, not this screen: only a hand-over that is
+      // accepted AND still linked from the machine is repaired. Several
+      // receiving-department devices may get here at once; the move itself is
+      // a compare-and-set (promoteAcceptedMachine), so only one of them moves
+      // the machine and logs it — the others see alreadyMoved and stay quiet.
       const [lock, fresh] = await Promise.all([fetchMachineLockState(machine.id), fetchHandoverById(handover.id)]);
       if (!lock || !fresh || fresh.status !== "accepted" || String(lock.pendingHandoverId) !== String(handover.id)) {
         rtMach(); rtHandovers();   // only the screen was stale
@@ -1167,6 +1177,7 @@ export default function App() {
         setTimeout(() => done.delete(handover.id), 120000);
         return;
       }
+      if (r.alreadyMoved) { rtHandovers(); return; }   // another device finished it
       logAudit({
         type: fresh.toDepartment === "Ready" ? "machine_completed" : "handover_accepted",
         module: "Machine",
@@ -1174,7 +1185,11 @@ export default function App() {
         ref: fresh.bomKey, serialNo: fresh.serialNo || "",
         details: { handoverId: fresh.id, machineId: fresh.machineId, from: fresh.fromDepartment, to: fresh.toDepartment, repaired: true },
       });
-    })();
+    };
+    (G ? G.run(`accept:${handover.id}`, runRepair) : runRepair()).catch((e) => {
+      saveFailed("Accept (repair)", (e && e.message) || String(e));
+      setTimeout(() => done.delete(handover.id), 120000);
+    });
   };
 
   const handleRegisterSignature = async (signatureSvg) => {

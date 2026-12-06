@@ -10,8 +10,8 @@ import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, appendMachineHistory as machineAppendHistory, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave } from "../../utils/handoverLogic.js";
-import { createResponse } from "../../stores/checklistsStore.js";
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse } from "../../utils/handoverLogic.js";
+import { createResponse, fetchResponsesForHandover } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
 import { uploadAttachment, deleteAttachment } from "../../stores/attachmentsStore.js";
 import { createRating, overrideRating } from "../../stores/ratingsStore.js";
@@ -585,10 +585,13 @@ export function createMachineTrackerHandlers(shell) {
         template: checklistTemplate, answers: checklistAnswers,
         submittedBy: currentUser.id,
       });
+      // 2026-12-06 — a Retry first looks for the checklist on the hand-over
+      // (a save whose answer was lost may have committed): no duplicate row.
+      const saveChk = saveChecklistOnce(snap, !!res.adopted);
       followUps.push({ kind: "checklist", label: checklistTemplate.name || "Checklist", run: async () => {
-      const cr = await createResponse(snap);
+      const cr = await saveChk();
       if (cr.success) {
-        setChecklistResponses((prev) => [cr.response, ...prev]);
+        setChecklistResponses((prev) => [cr.response, ...prev.filter((x) => x.id !== cr.response.id)]);
         logAudit({
           type: "checklist_submitted_finish", module: "Machine",
           action: `Checklist submitted (Before Dispatch): ${checklistTemplate.name || ""} for ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""} (${fromDepartment})`,
@@ -619,7 +622,7 @@ export function createMachineTrackerHandlers(shell) {
         checkFirst: !!res.adopted,
         find: async () => {
           const r = await fetchPendingItemsForHandover(res.handover.id);
-          return r.success ? { success: true, found: findSameJob(r.items, { machineId, raisedInHandoverId: res.handover.id, description: text, kind: "owed", assignedDepartment: fromDepartment }) } : r;
+          return r.success ? { success: true, found: findSameJob(r.items, { machineId, raisedInHandoverId: res.handover.id, description: text, kind: "owed", assignedDepartment: fromDepartment, partSerialNo: job.partSerialNo || "", reason: job.reason || "" }) } : r;
         },
         create: () => createPendingItem({
         machineId,
@@ -679,6 +682,24 @@ export function createMachineTrackerHandlers(shell) {
   // retried; a retry first re-reads the machine so an attempt whose answer was
   // lost (but which did save) is not applied twice. On failure the optimistic
   // move is dropped and the database truth is reloaded.
+  // 2026-12-06 — a checklist save that is safe to retry (Finish "Retry",
+  // "Accept again"): a retry first looks for the same response on the
+  // hand-over and adopts it instead of inserting a second one.
+  const saveChecklistOnce = (snap, checkFirst = false) => {
+    const save = idempotentSave({
+      checkFirst,
+      find: async () => {
+        const f = await fetchResponsesForHandover(snap.handoverId);
+        return f.success ? { success: true, found: findSameChecklistResponse(f.responses, snap) } : f;
+      },
+      create: () => createResponse(snap),
+    });
+    return async () => {
+      const r = await save();
+      return r.adopted ? { success: true, response: r.found, adopted: true } : r;
+    };
+  };
+
   const acceptHistoryEntry = (handover, byName, noteSuffix, dateStr, nowIso) => ({ stage: handover.toDepartment, date: dateStr,
     by: byName, department: handover.toDepartment, at: nowIso, handoverId: handover.id, signed: true,
     note: `Accepted into ${handover.toDepartment} by ${byName}${noteSuffix}` });
@@ -702,15 +723,17 @@ export function createMachineTrackerHandlers(shell) {
         : m
     ));
     if (!isSupabaseEnabled()) return { success: true };
-    // 063: append-only (no stage check — the acceptance is already committed).
-    const r = await saveWithRetry(async (attempt) => {
-      if (attempt > 0) {
-        const fresh = await fetchMachineLockState(handover.machineId);
-        if (fresh && String(fresh.pendingHandoverId) !== String(handoverId)) return { success: true };
-      }
-      return machineAppendHistory(handover.machineId, {
+    // 2026-12-06 (review #2) — idempotent: EVERY attempt (the first too) re-reads
+    // the machine and skips when it no longer points at this hand-over (another
+    // device, the repair or "Accept again" already moved it); the 063 append is
+    // a compare-and-set on the stage just read, so two devices cannot both move it.
+    const r = await moveAcceptedMachineOnce({
+      handoverId, toDepartment: newStage,
+      readLock: () => fetchMachineLockState(handover.machineId),
+      write: (expectedStage) => machineAppendHistory(handover.machineId, {
         entries: [historyEntry],
         fullHistory: [...(machine.history || []), historyEntry],
+        expectedStage: expectedStage || machine.stage || null,
         updates: {
           stage: newStage,
           status: isComplete ? "completed" : "active",
@@ -719,8 +742,14 @@ export function createMachineTrackerHandlers(shell) {
           departmentEnteredAt: nowIso,
           pendingHandoverId:   null,
         },
-      });
+      }),
     });
+    if (r.success && r.alreadyMoved) {
+      // Our optimistic line was never written — show the database truth.
+      setMachineLog((prev) => prev.map((m) => String(m.id) === String(handover.machineId) ? machine : m));
+      rtMach();
+      return r;
+    }
     if (!r.success) {
       // 2026-12-06 (weak-wifi safety) — put the machine back as it was
       // (still pointing at the accepted hand-over) so "Press Accept again"
@@ -842,9 +871,13 @@ export function createMachineTrackerHandlers(shell) {
       by: acceptedByName, department: newStage, at: nowIso, handoverId, signed: true,
       note: `Accepted into ${newStage} by ${acceptedByName}${lateNow ? ` (ON HOLD — accepted late${holdReason ? `: ${holdReason}` : ""})` : ""}` };
     const promote = await promoteAcceptedMachine(handover, machine, { historyEntry, dateStr, nowIso });
-    const timeToAcceptMin = Math.max(0, Math.floor((Date.parse(accRes.handover.acceptedAt) - Date.parse(handoverClockStart(accRes.handover) || accRes.handover.sentAt)) / 60000));
-    const wasOverdue = timeToAcceptMin > (accRes.handover.acceptTimeoutMinutes || 0);
-    if (promote.success) {
+    // 2026-12-06 (review #4) — the same working-minutes clock as the late
+    // check above (closed days do not count), not the wall clock.
+    const acceptClock = acceptTiming(accRes.handover);
+    const timeToAcceptMin = acceptClock.minutes;
+    const wasOverdue = acceptClock.late;
+    // alreadyMoved: another device / the repair already moved it and logged it.
+    if (promote.success && !promote.alreadyMoved) {
       logAudit({
         type: isComplete ? "machine_completed" : "handover_accepted",
         module: "Machine",
@@ -868,24 +901,32 @@ export function createMachineTrackerHandlers(shell) {
     const partKey = (k) => `${handoverId}:${k}`;
     const partDone = (k) => acceptExtrasDone(extrasStore, partKey(k));
     const markPart = (k) => markAcceptExtrasDone(extrasStore, partKey(k));
+    // Rows already adopted in this save, so one saved row never stands for two.
+    const adoptedJobIds = new Set();
     const createJobOnce = async (key, spec) => {
       const r = await idempotentSave({
         checkFirst: resumeAccept,
         find: async () => {
           const f = await fetchPendingItemsForHandover(handoverId);
-          return f.success ? { success: true, found: findSameJob(f.items, spec) } : f;
+          return f.success ? { success: true, found: findSameJob(f.items, { ...spec, partSerialNo: spec.partSerialNo || "", reason: spec.reason || "", excludeIds: adoptedJobIds }) } : f;
         },
         create: () => createPendingItem(spec),
       })();
       if (r.success) markPart(key);
+      if (r.adopted && r.found) adoptedJobIds.add(String(r.found.id));
       return r.adopted ? { success: true, item: r.found } : r;
     };
+    // 2026-12-06 (review #5) — one key per row (its whole content), not per
+    // description: two "Bearing × 1" rows with different serials or notes are
+    // two jobs. Only exact duplicates collapse. `raisedJobs` counts what is
+    // really saved, for the success toast.
+    const faultRows = keyedPendingJobs(cleanPendingJobs(pendingItemsToRaise), "fault");
+    let raisedJobs = 0;
     const saveAcceptExtras = async () => {
       // Phase B — raise any pending items the receiver flagged.
-      for (const job of cleanPendingJobs(pendingItemsToRaise)) {
+      for (const { key: jobKey, job } of faultRows) {
         const desc = job.description;
-        const jobKey = `fault:${String(desc).trim().toLowerCase()}`;
-        if (partDone(jobKey)) continue;
+        if (partDone(jobKey)) { raisedJobs += 1; continue; }
         const pi = await createJobOnce(jobKey, {
           machineId: handover.machineId,
           raisedInHandoverId: handoverId,
@@ -904,6 +945,7 @@ export function createMachineTrackerHandlers(shell) {
           critical: !!job.critical, partSerialNo: job.partSerialNo || "", criticalChecks: job.criticalChecks || null,
         });
         if (pi.success) {
+          raisedJobs += 1;
           setPendingHandoverItems((prev) => [pi.item, ...prev.filter((x) => x.id !== pi.item.id)]);
           logAudit({
             type: "pending_item_raised", module: "Machine",
@@ -928,10 +970,12 @@ export function createMachineTrackerHandlers(shell) {
           template: checklistTemplate, answers: checklistAnswers,
           submittedBy: currentUser.id,
         });
-        const cr = await createResponse(snap);
+        // 2026-12-06 — "Accept again" first looks for the checklist on the
+        // hand-over (a save whose answer was lost may have committed): no duplicate.
+        const cr = await saveChecklistOnce(snap, resumeAccept)();
         if (cr.success) {
           markPart("checklist");
-          setChecklistResponses((prev) => [cr.response, ...prev]);
+          setChecklistResponses((prev) => [cr.response, ...prev.filter((x) => x.id !== cr.response.id)]);
           logAudit({
             type: "checklist_submitted_accept", module: "Machine",
             action: `Checklist submitted (Before Receive): ${checklistTemplate.name || ""} for ${handover.bomKey}${handover.serialNo ? ` [${handover.serialNo}]` : ""} (${department || handover.toDepartment})`,
@@ -949,8 +993,7 @@ export function createMachineTrackerHandlers(shell) {
       // department whose work they check. Kind 'owed': the machine keeps moving
       // but cannot be Ready until they are completed.
       if (checklistTemplate && Array.isArray(checklistAnswers)) {
-        for (const job of incompleteChecklistJobs(checklistAnswers, "After Acceptance")) {
-          const jobKey = `owed:${String(job.description).trim().toLowerCase()}`;
+        for (const { key: jobKey, job } of keyedPendingJobs(incompleteChecklistJobs(checklistAnswers, "After Acceptance"), "owed")) {
           if (partDone(jobKey)) continue;
           const pi = await createJobOnce(jobKey, {
             machineId: handover.machineId, raisedInHandoverId: handoverId,
@@ -976,11 +1019,9 @@ export function createMachineTrackerHandlers(shell) {
       if (partDone("rating")) return;
       const openPendingItemsCount =
         (pendingHandoverItems.filter((p) => p.machineId === handover.machineId && pendingItemIsOpen(p)).length)
-        + cleanPendingJobs(pendingItemsToRaise).length;
+        + faultRows.length;
       const overrunMinutesForRating = Number(accRes.handover.overrunMinutes) || 0;
-      const heldMinutesForRating = wasOverdue
-        ? Math.max(0, timeToAcceptMin - (accRes.handover.acceptTimeoutMinutes || 0))
-        : 0;
+      const heldMinutesForRating = acceptClock.heldMinutes;
       const calc = computeDepartmentRating({
         overrunMinutes:   overrunMinutesForRating,
         heldMinutes:      heldMinutesForRating,
@@ -1024,7 +1065,7 @@ export function createMachineTrackerHandlers(shell) {
       return { success: false, halfAccepted: true, handover: accRes.handover, error: "The acceptance was saved but the machine did not move — press Accept again to finish." };
     }
 
-    return { success: true };
+    return { success: true, raisedJobs };
   };
 
   // Migration 028 — During-Work checklist submission. Optional; no stage

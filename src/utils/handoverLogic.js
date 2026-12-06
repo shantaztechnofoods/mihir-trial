@@ -563,13 +563,113 @@ export function newSendKey(now = Date.now(), rnd = Math.random) {
 // A job already saved for this hand-over (same text, kind and owner) — so a
 // retried save adopts it instead of inserting it twice.
 const normText = (t) => String(t || "").trim().replace(/\s+/g, " ").toLowerCase();
-export function findSameJob(items, { machineId, raisedInHandoverId, description, kind, assignedDepartment } = {}) {
+// 2026-12-06 (review #5) — when the caller gives a part serial or a reason
+// (notes), they must match too, so two "Bearing × 1" rows with different
+// serials are two jobs, not one. `excludeIds` keeps one saved row from being
+// adopted by two different rows of the same save.
+export function findSameJob(items, { machineId, raisedInHandoverId, description, kind, assignedDepartment, partSerialNo, reason, excludeIds } = {}) {
+  const skip = excludeIds instanceof Set ? excludeIds : new Set(Array.isArray(excludeIds) ? excludeIds.map(String) : []);
   return (Array.isArray(items) ? items : []).find((x) => x
+    && !skip.has(String(x.id))
     && String(x.machineId) === String(machineId)
     && String(x.raisedInHandoverId) === String(raisedInHandoverId)
     && normText(x.description) === normText(description)
     && (!kind || !x.kind || x.kind === kind)
-    && (!assignedDepartment || !x.assignedDepartment || x.assignedDepartment === assignedDepartment)) || null;
+    && (!assignedDepartment || !x.assignedDepartment || x.assignedDepartment === assignedDepartment)
+    && (partSerialNo === undefined || normText(x.partSerialNo) === normText(partSerialNo))
+    && (reason === undefined || normText(x.reason) === normText(reason))) || null;
+}
+
+// 2026-12-06 — a checklist response already saved for this hand-over by the
+// same person for the same department, stage and template (a retried save
+// adopts it instead of inserting a second row). Stage is compared only when
+// both sides have it (pre-028 rows carry none).
+export function findSameChecklistResponse(responses, { machineId, handoverId, department, stage, templateId, submittedBy } = {}) {
+  if (handoverId == null) return null;
+  return (Array.isArray(responses) ? responses : []).find((x) => x
+    && String(x.handoverId) === String(handoverId)
+    && String(x.machineId) === String(machineId)
+    && (x.department || "") === (department || "")
+    && String(x.templateId ?? "") === String(templateId ?? "")
+    && String(x.submittedBy ?? "") === String(submittedBy ?? "")
+    && (!x.stage || !stage || x.stage === stage)) || null;
+}
+
+// 2026-12-06 (review #5) — the rows of one Accept / Finish pending list, each
+// with its own stable key. Only EXACT duplicates (every field the same) collapse
+// into one; rows that differ in serial, reason/notes, quantity or part stay
+// separate. The key is built from the row's content, so the same row keeps the
+// same key when the user presses Accept again.
+const jobSignature = (j) => JSON.stringify([
+  normText(j && j.description), normText(j && j.itemCode), normText(j && j.itemName),
+  j && j.qty != null && j.qty !== "" ? Number(j.qty) : null, normText(j && j.reason),
+  !!(j && j.critical), normText(j && j.partSerialNo),
+  j && j.criticalChecks ? j.criticalChecks : null,
+]);
+export function keyedPendingJobs(jobs, prefix = "job") {
+  const seen = new Set();
+  const out = [];
+  for (const j of Array.isArray(jobs) ? jobs : []) {
+    if (!j) continue;
+    const sig = jobSignature(j);
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    out.push({ key: `${prefix}:${sig}`, job: j });
+  }
+  return out;
+}
+
+// 2026-12-06 (review #2) — before the machine half of an Accept moves a
+// machine, read the database: "move" while the machine still points at this
+// accepted hand-over; "done" when it was already moved (it is in the receiving
+// department, or already linked to a later hand-over) by another device, a
+// repair or an earlier attempt; "unknown" when the read failed. A machine
+// whose link to the hand-over was never written (pointer empty, still in the
+// sending department) is still moved — the stage compare-and-set guards it.
+export function acceptMoveState(lock, handoverId, toDepartment = null) {
+  if (!lock) return "unknown";
+  const ptr = lock.pendingHandoverId == null ? "" : String(lock.pendingHandoverId);
+  if (ptr === String(handoverId)) return "move";
+  if (ptr !== "") return "done";
+  if (!toDepartment || lock.stage === toDepartment) return "done";
+  return "move";
+}
+
+// The machine half of an Accept, made idempotent (review #2). Every attempt
+// — the first one too — re-reads the machine; it is skipped when the machine
+// no longer points at the hand-over, and the write is a compare-and-set on the
+// stage just read (063 p_expected_stage), so two devices that read at the same
+// moment cannot both move it: the second gets "stale", re-reads and sees
+// "done". `readLock()` → { pendingHandoverId, stage } | null;
+// `write(expectedStage)` → the appendMachineHistory result.
+// Returns { success, alreadyMoved? } (alreadyMoved: someone else did it — the
+// caller must not log a second acceptance).
+export async function moveAcceptedMachineOnce({ handoverId, toDepartment = null, readLock, write, retry = {} }) {
+  return saveWithRetry(async () => {
+    const lock = await readLock();
+    if (acceptMoveState(lock, handoverId, toDepartment) === "done") return { success: true, alreadyMoved: true };
+    const r = await write(lock && lock.stage ? lock.stage : null);
+    if (r && r.stale) {
+      const again = await readLock();
+      if (acceptMoveState(again, handoverId, toDepartment) === "done") return { success: true, alreadyMoved: true };
+    }
+    return r;
+  }, retry);
+}
+
+// 2026-12-06 (review #4) — ONE acceptance clock. Working minutes (closed days
+// do not count) from the clock start (the release on a rack hop, else sent_at)
+// to the acceptance, or to `nowMs` while it is still pending. The late check,
+// the audit "(OVERDUE)", the department rating and Report Center all use it.
+export function acceptTiming(h, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  const timeoutMinutes = Math.max(0, Math.floor(Number(h && h.acceptTimeoutMinutes) || 0));
+  const start = h ? (handoverClockStart(h) || (h.releaseRequired && !h.releasedAt ? null : h.sentAt) || null) : null;
+  const startMs = start == null ? NaN : (typeof start === "number" ? start : Date.parse(start));
+  const endRaw = h && h.acceptedAt ? Date.parse(h.acceptedAt) : nowMs;
+  if (!Number.isFinite(startMs) || !Number.isFinite(endRaw)) return { minutes: 0, timeoutMinutes, late: false, heldMinutes: 0 };
+  const minutes = workingMinutesBetween(startMs, endRaw, calendar);
+  const late = minutes > timeoutMinutes;
+  return { minutes, timeoutMinutes, late, heldMinutes: late ? minutes - timeoutMinutes : 0 };
 }
 
 // A save that is safe to retry: the first call inserts; every later call

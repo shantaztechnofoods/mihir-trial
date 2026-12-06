@@ -113,11 +113,11 @@ export async function fetchMachineLockState(id) {
   try {
     const { data, error } = await c
       .from("machine_log")
-      .select("pending_handover_id,status")
+      .select("pending_handover_id,status,stage")
       .eq("id", id)
       .single();
     if (error) return null;
-    return { pendingHandoverId: data?.pending_handover_id ?? null, status: data?.status ?? null };
+    return { pendingHandoverId: data?.pending_handover_id ?? null, status: data?.status ?? null, stage: data?.stage ?? null };
   } catch {
     return null;
   }
