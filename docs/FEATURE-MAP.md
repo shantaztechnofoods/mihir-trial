@@ -100,6 +100,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Tapping a stage opens Machine Tracker on the matching filter. Rules: `productionLine.js`.
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
   real BOM photo cut-outs, info tags, previous/next department `Line3DView.jsx:164-166`, "Open in Machine Tracker" `:384`.
+  Device check before three.js loads (`gpuCheck.js`: WebGL, failIfMajorPerformanceCaveat, deviceMemory /
+  hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur) or Line with an English note; no first
+  frame in 8 s or WebGL context lost → back to Line with a note (`tests/dashboard3dSafe.test.mjs`).
 
 **Data flow:** reads items, POs, follow-ups, pendingLog, machineLog, handovers and stock_movements. Writes nothing.
 
