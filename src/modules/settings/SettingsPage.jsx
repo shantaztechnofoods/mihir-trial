@@ -5,6 +5,7 @@ import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { LeadIcon, LeadLabel } from "../../shared/components/LeadIcon.jsx";
 import { SETTINGS_TAB_MODULE } from "../../utils/modules.js";
 import { readDeptWorkflowSettings, writeDeptWorkflowSettings, formatDuration, canConfigureDept } from "../../utils/handoverLogic.js";
+import { canEditWorkDays, upcomingOffDays, setWorkingDay, keepWorkCalendar } from "../../utils/workDays.js";
 import { POSettings } from "../order-pipeline/index.js";
 import { REPORT_LANGS, canEditReportMaster } from "../reports/index.js";
 import { AdminCleanupPanel } from "./AdminCleanupPanel.jsx";
@@ -32,6 +33,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate,
   // Migration 029 — department-wise employee assignment (optional)
   allUsers = [], onSaveUserDepartments,
+  // 2026-12-06 — mark an off day as a working day (App.handleSetWorkingDay)
+  onSetWorkingDay = null,
   // Scoped view — when provided, only show matching tabs and start on initialTab
   initialTab = "company", restrictTabs = null, pageTitle = "Settings",
   // Admin Data Cleanup (migration 051) — optional
@@ -121,6 +124,21 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
     return { success: true };
+  };
+
+  // 2026-12-06 — "Working day" toggle on an upcoming off day. Saved at once
+  // (no Save Changes needed); the form copy follows so a later Save keeps it.
+  const [workDayBusy, setWorkDayBusy] = useState("");
+  const applyWorkingDay = async (date, on) => {
+    if (!onSetWorkingDay || workDayBusy) return;
+    setSaveError(""); setWorkDayBusy(date);
+    try {
+      const res = await onSetWorkingDay(date, on, "settings");
+      if (res && res.success === false) { setSaveError(res.error || "Could not save the working day. Please retry."); return; }
+      const heads = setWorkingDay(settings, date, on);
+      setSettings((prev) => ({ ...prev, departmentHeads: heads }));
+      try { const snap = JSON.parse(lastSavedSnapshotRef.current); lastSavedSnapshotRef.current = JSON.stringify({ ...snap, departmentHeads: heads }); } catch { /* snapshot unreadable — dirty pill shows */ }
+    } finally { setWorkDayBusy(""); }
   };
 
   const handleBackup = () => {
@@ -574,11 +592,43 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                 <OrgGroup id="dept-heads" icon="👤" title="Department heads"
                           hint="Who leads each department. Shown on the Dashboard production line.">
                   <DepartmentHeadsPanel settings={settings} allUsers={allUsers} canEdit={canConfig}
-                                        onSaveHeads={(heads) => persistPatch("departmentHeads", heads)} />
+                                        onSaveHeads={(heads) => persistPatch("departmentHeads", keepWorkCalendar(heads, settings))} />
                 </OrgGroup>
 
                 <OrgGroup id="calendar" icon="📅" title="Working calendar"
                           hint="Weekly off day and holidays. All timers pause on these days.">
+                {/* ── 2026-12-06 — upcoming off days, each with a "Working day" toggle ── */}
+                {(() => {
+                  const canWD = canEditWorkDays(currentUser, canDo) && !!onSetWorkingDay;
+                  const rows = upcomingOffDays(Date.now(), current);
+                  return (
+                    <div className="mb-4" data-work-days>
+                      <SLabel text="Upcoming off days" hint="Timers skip off days. If the factory works on one, switch on Working day and the timers count it." />
+                      {rows.length === 0 ? (
+                        <div className="text-[13px] text-slate-500 py-2">No off days in the next 60 days.</div>
+                      ) : (
+                        <ul className="rounded-lg overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
+                          {rows.map((r) => (
+                            <li key={r.date} data-work-day={r.date} className="flex items-center gap-3 px-3 min-h-[52px] border-t first:border-t-0 border-slate-200">
+                              <div className="flex-1 min-w-0">
+                                <div className="text-[14px] font-semibold text-slate-900">{r.label}</div>
+                                <div className="text-[12px] text-slate-500 truncate">{r.name || (r.reason === "weekly" ? "Weekly off" : "Holiday")}</div>
+                              </div>
+                              <button type="button" role="switch" aria-checked={r.working} aria-label={`Working day: ${r.label}`}
+                                      disabled={!canWD || workDayBusy === r.date} onClick={() => applyWorkingDay(r.date, !r.working)}
+                                      className="flex items-center gap-2 h-11 pl-2 flex-shrink-0 disabled:opacity-50">
+                                <span className="text-[12px] font-semibold" style={{ color: r.working ? "#15803d" : "#64748b" }}>Working day</span>
+                                <span className="relative w-11 h-6 rounded-full transition-colors" style={{ background: r.working ? "#15803d" : "#cbd5e1" }}>
+                                  <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all" style={{ left: r.working ? 22 : 2 }} />
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
                 {/* ── Working calendar (2026-10-30): weekly off + holidays ── */}
                 {(() => {
                   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];

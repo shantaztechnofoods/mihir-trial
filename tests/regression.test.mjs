@@ -345,6 +345,8 @@ const AUDIT_EVENT_TYPES = [
   "bom_checklist_changed",
   // Migration 029 — department-employees admin audit.
   "user_departments_updated",
+  // 2026-12-06 — an off day (Tuesday / holiday) marked as a working day, or back.
+  "work_day_override_set",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {
