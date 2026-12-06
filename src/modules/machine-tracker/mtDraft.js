@@ -60,9 +60,21 @@ export function clearDraft(storage, action, machineId) {
 }
 
 // Checklist answers are restored only onto the same checklist (same item
-// count and item ids/labels), otherwise the fresh list is kept.
+// count and item ids), otherwise the fresh list is kept. A point whose TEXT
+// changed since the draft was saved (template edited → newer version) keeps
+// the fresh answer with the current text: the old tick / reason was given to
+// a different question and is dropped.
+const itemKey = (x, i) => String((x && (x.itemId ?? x.id)) ?? i);
 const sameChecklist = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length
-  && a.every((x, i) => String((x && (x.itemId ?? x.id ?? x.label)) ?? i) === String((b[i] && (b[i].itemId ?? b[i].id ?? b[i].label)) ?? i));
+  && a.every((x, i) => itemKey(x, i) === itemKey(b[i], i));
+export function mergeDraftAnswers(fresh, draft) {
+  if (!sameChecklist(fresh, draft)) return fresh;
+  return fresh.map((f, i) => {
+    const d = draft[i];
+    if (!d || String((d.label ?? "")).trim() !== String((f && f.label) ?? "").trim()) return f;
+    return { ...d, label: f.label, required: f.required };
+  });
+}
 
 // The popup state to open with: the fresh state, with the draft's fields laid
 // over it. Returns { state, restored }.
@@ -72,8 +84,8 @@ export function applyDraft(action, fresh, draft) {
   let restored = false;
   for (const f of DRAFT_FIELDS[action] || []) {
     if (!(f in draft.data)) continue;
-    const v = draft.data[f];
-    if (f === "checklistAnswers" || f === "answers") { if (!sameChecklist(fresh[f], v)) continue; }
+    let v = draft.data[f];
+    if (f === "checklistAnswers" || f === "answers") { if (!sameChecklist(fresh[f], v)) continue; v = mergeDraftAnswers(fresh[f], v); }
     if (JSON.stringify(v) === JSON.stringify(fresh[f])) continue;
     out[f] = v;
     restored = true;

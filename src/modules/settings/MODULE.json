@@ -70,6 +70,7 @@
       "config/env.js"
     ],
     "utils": [
+      "utils/checklistLogic.js",
       "utils/departmentHeads.js",
       "utils/handoverLogic.js",
       "utils/haptics.js",

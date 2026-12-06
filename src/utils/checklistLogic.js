@@ -77,9 +77,53 @@ export function validateChecklistAnswers(answers) {
   return { ok: missing.length === 0, missing, requiredMissing };
 }
 // One sentence for the operator, from a validate result.
-export function checklistProblemText(chk) {
+// `raisesJob: false` is for a list whose reasons are NOT turned into pending
+// jobs by the caller (e.g. During-Work when the worker cannot raise jobs) — the
+// text must not promise a job that will never exist.
+export function checklistProblemText(chk, { raisesJob = true } = {}) {
   if (!chk || chk.ok) return "";
-  return `Write the reason for ${chk.missing.length} unticked item${chk.missing.length === 1 ? "" : "s"} — it is saved as a pending job on this machine.`;
+  const n = chk.missing.length;
+  const tail = raisesJob ? "it is saved as a pending job on this machine." : "it is saved with this machine's checklist.";
+  return `Write the reason for ${n} unticked item${n === 1 ? "" : "s"} — ${tail}`;
+}
+
+// True when `responses` already hold a saved answer of this template at this
+// stage for this machine. Used so a retried / re-opened "Before Starting Work"
+// run never saves the same machine twice (and never raises its jobs twice).
+export function hasChecklistResponse(responses, machineId, templateId, stage) {
+  if (!Array.isArray(responses) || machineId == null || templateId == null) return false;
+  return responses.some((r) => r
+    && String(r.machineId) === String(machineId)
+    && String(r.templateId) === String(templateId)
+    && (r.stage || null) === (stage || null));
+}
+
+// The stage values a template can carry (migration 028) and their labels.
+export const CHECKLIST_STAGES = Object.freeze([
+  { value: "before_receive",  label: "Before Receive" },
+  { value: "during_work",     label: "During Work" },
+  { value: "before_dispatch", label: "Before Transfer" },
+]);
+export function checklistStageLabel(stage) {
+  const hit = CHECKLIST_STAGES.find((s) => s.value === stage);
+  return hit ? hit.label : "Before Transfer (old list, no stage)";
+}
+
+// Slots (department × stage × BOM) that have MORE THAN ONE active template.
+// pickTemplate then silently uses the newest edited one, so Settings warns.
+export function duplicateActiveTemplates(templates) {
+  const groups = new Map();
+  for (const t of Array.isArray(templates) ? templates : []) {
+    if (!t || t.active === false || !t.department) continue;
+    const key = `${t.department}|${t.stage || ""}|${t.bomKey || ""}`;
+    const g = groups.get(key) || { department: t.department, stage: t.stage || null, bomKey: t.bomKey || null, count: 0 };
+    g.count += 1;
+    groups.set(key, g);
+  }
+  return [...groups.values()].filter((g) => g.count > 1).map((g) => ({
+    ...g,
+    text: `${g.count} active lists for ${g.department} · ${checklistStageLabel(g.stage)}${g.bomKey ? ` · BOM ${g.bomKey}` : ""} — workers get the newest edited one`,
+  }));
 }
 // Every unticked item (with its reason) as a pending job to raise against the
 // machine. `stageLabel` is "Before Transfer" / "After Acceptance".
@@ -134,10 +178,11 @@ export function pickTemplate(templates, bomKey, department, stage) {
     if (scoped.length) return sorted(scoped)[0];
   }
   // 2026-10-31 — a DEPARTMENT-WIDE template for this stage (bom_key null,
-  // stage set: "Mechanical · Before Dispatch") applies to every BOM that has
-  // no template of its own. These are what Settings → Department Checklists
-  // creates, and they were never picked up for a BOM-scoped lookup, so the
-  // transfer form showed "no checklist configured".
+  // stage set, e.g. "Mechanical · before_dispatch") applies to every BOM that
+  // has no template of its own for that stage. Settings → Department
+  // Checklists creates these once a stage is chosen there (stage selector,
+  // 2026-12-06); a list saved there with NO stage is a legacy dept-only row and
+  // only reaches the before_dispatch slot through the fallback below.
   if (stage) {
     const deptWide = active.filter((t) => !t.bomKey && t.stage === stage);
     if (deptWide.length) return sorted(deptWide)[0];
