@@ -371,3 +371,50 @@ export function findStuckAccepts(machines, handovers, nowMs = Date.now(), minAge
   }
   return out;
 }
+
+// ── 2026-12-06 (weak-wifi safety) ─────────────────────────────────────────
+// A half-saved Accept: the hand-over row is accepted (final) by THIS user but
+// the machine still points at it (the move failed). Accept may be pressed
+// again to finish it — the sheet must not close as "Already accepted".
+export function canResumeAccept(handover, machine, userId) {
+  if (!handover || !machine || !userId) return false;
+  return handover.status === "accepted"
+    && String(handover.acceptedBy || "") === String(userId)
+    && String(machine.pendingHandoverId || "") === String(handover.id);
+}
+
+// The automatic repair of a half-saved Accept (App.jsx) runs only on the
+// receiving department's devices — or on the device of the user who accepted
+// it — so other departments' screens do not all race to fix (and flicker) it.
+export function shouldAutoRepairStuckAccept(user, handover) {
+  if (!user || !user.id || !handover) return false;
+  if (handover.acceptedBy && String(handover.acceptedBy) === String(user.id)) return true;
+  const depts = Array.isArray(user.departments) ? user.departments.filter(Boolean) : [];
+  return !!handover.toDepartment && depts.includes(handover.toDepartment);
+}
+
+// Runs follow-up saves (pending jobs, checklist) one by one and returns the
+// ones that failed, each still holding its `run` so the same task can be
+// retried later. Never throws.
+export async function runPendingSaves(tasks) {
+  const failed = [];
+  for (const t of Array.isArray(tasks) ? tasks : []) {
+    if (!t || typeof t.run !== "function") continue;
+    let r;
+    try { r = await t.run(); } catch (e) { r = { success: false, error: (e && e.message) || String(e) }; }
+    if (!r || !r.success) failed.push({ ...t, error: (r && r.error) || "unknown error" });
+  }
+  return { ok: failed.length === 0, failed };
+}
+
+// "Sent, but 2 jobs not saved — tap to retry" (kind "checklist" or "job").
+export function partialSaveText(failed, verb = "Sent") {
+  const list = Array.isArray(failed) ? failed : [];
+  const jobs = list.filter((t) => t && t.kind !== "checklist").length;
+  const chk = list.some((t) => t && t.kind === "checklist");
+  const parts = [];
+  if (chk) parts.push("the checklist");
+  if (jobs) parts.push(`${jobs} job${jobs === 1 ? "" : "s"}`);
+  if (!parts.length) return "";
+  return `${verb}, but ${parts.join(" and ")} not saved — tap to retry`;
+}

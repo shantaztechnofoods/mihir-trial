@@ -80,3 +80,32 @@ export function applyDraft(action, fresh, draft) {
   }
   return { state: out, restored };
 }
+
+// ── 2026-12-06 (weak-wifi safety) ─────────────────────────────────────────
+// The draft is now kept while ANY Accept / Finish & Transfer popup is open
+// (not only offline) and cleared only after a fully successful save. A close
+// after a failed save keeps it, so the entry comes back on the next open.
+export function shouldClearDraftOnClose({ saved = false, failed = false } = {}) {
+  if (saved) return true;
+  return !failed;
+}
+
+// The receiver's follow-up writes of an Accept (pending jobs, checklist,
+// rating) are made once per hand-over. Remembered on the device so pressing
+// Accept again to finish a half-saved accept (even after a reload) does not
+// write them twice.
+export const ACCEPT_EXTRAS_KEY = "erp_mt_accept_extras_done";
+const EXTRAS_KEEP = 50;
+const readExtras = (storage) => {
+  try { const a = JSON.parse((storage && storage.getItem(ACCEPT_EXTRAS_KEY)) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+};
+export function acceptExtrasDone(storage, handoverId) {
+  if (handoverId == null) return false;
+  return readExtras(storage).includes(String(handoverId));
+}
+export function markAcceptExtrasDone(storage, handoverId) {
+  if (!storage || handoverId == null) return false;
+  const id = String(handoverId);
+  const next = [id, ...readExtras(storage).filter((x) => x !== id)].slice(0, EXTRAS_KEEP);
+  try { storage.setItem(ACCEPT_EXTRAS_KEY, JSON.stringify(next)); return true; } catch { return false; }
+}
