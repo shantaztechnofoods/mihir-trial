@@ -47,11 +47,12 @@ const drawTouch = async (box, n) => {
   await touch("touchEnd", []);
 };
 
-const FINGER_GAP = Number(process.env.SIG_GAP || 500);
 const canvas = () => p.locator("[data-accept-signature] canvas").first();
 let saved = 0; const outs = [];
 for (let n = 0; n < 10; n++) {
-  await canvas().evaluate((el) => el.scrollIntoView({ block: "center" })); await p.waitForTimeout(120);
+  // Bring the pad AND its Save button on screen before drawing (the popup has a sticky footer),
+  // so Save is tapped the instant the finger lifts, with no wait or scroll in between.
+  await p.getByRole("button", { name: "Save Signature" }).evaluate((el) => el.scrollIntoView({ block: "center" })); await p.waitForTimeout(120);
   const box = await canvas().boundingBox();
   await drawTouch(box, n);
   if (n === 0) {
@@ -59,11 +60,7 @@ for (let n = 0; n < 10; n++) {
     const dark = await canvas().evaluate((c) => { const d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let k = 0; for (let i = 0; i < d.length; i += 4) if (d[i] < 60 && d[i + 1] < 60 && d[i + 2] < 60 && d[i + 3] > 200) k++; return k; });
     ok("finger stroke shows as dark ink while drawing", dark > 200, `${dark} dark px`);
   }
-  // A person lifts the finger and then reaches for Save: Chrome swallows a tap fired
-  // within a few ms of the stroke's touchEnd (gesture detector), so wait like a hand does.
-  await p.waitForTimeout(FINGER_GAP);
-  // The popup has a sticky footer: bring Save to the middle of the screen (as a worker scrolls) before tapping.
-  await p.getByRole("button", { name: "Save Signature" }).evaluate((el) => el.scrollIntoView({ block: "center" })); await p.waitForTimeout(120);
+  // No wait: Save must work the instant the finger lifts.
   await p.getByRole("button", { name: "Save Signature" }).tap(); await p.waitForTimeout(250);
   const img = p.locator('[data-accept-signature] img[alt="Saved signature"]');
   await img.waitFor({ timeout: 4000 }).catch(() => {});
@@ -81,8 +78,8 @@ ok("touch signature saves non-empty output 10 out of 10 times", saved === 10, `$
 ok("no 'Unable to preventDefault inside passive event listener' warning", passiveWarn.length === 0, passiveWarn[0] || "");
 
 // Final save leaves Confirm usable once a signature is saved (same flow as a worker).
-await canvas().scrollIntoViewIfNeeded(); await drawTouch(await canvas().boundingBox(), 0); await p.waitForTimeout(FINGER_GAP);
 await p.getByRole("button", { name: "Save Signature" }).evaluate((el) => el.scrollIntoView({ block: "center" })); await p.waitForTimeout(120);
+await drawTouch(await canvas().boundingBox(), 0);
 await p.getByRole("button", { name: "Save Signature" }).tap(); await p.locator("text=Signature saved").waitFor({ timeout: 4000 }).catch(() => {});
 ok("signature saved tick shows after a finger signature", await p.locator("text=Signature saved").count() > 0);
 
