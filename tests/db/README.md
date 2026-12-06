@@ -109,3 +109,11 @@ being handed into, one of the caller's departments, or the row must be the exact
 Inward submit). Covers super admin, Admin, department staff of own / other departments, Production (Assembly,
 Mechanical, Stores), Store Manager, Production Head, a disabled user and anon; the guard abort, re-run and rollback.
 Note: re-running 074 after 077 would put this policy back in its 074 form — run 077 again afterwards.
+
+## 078 — fit a received pending part to its machine
+
+`bash tests/db/build_local_db.sh 078` then
+`su postgres -c "psql -q -d erp_test -f tests/db/078_pending_part_fit_tests.sql"`: `fit_pending_part()` lets the
+job's assigned department (Finish & Transfer only, no stock-out permission), a Stores job's inward user or an
+Admin issue a received part out to the machine; other departments, disabled users and anon are refused; one
+fit per receipt (retry = no-op), never more than was received into stock, all or nothing.
