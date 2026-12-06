@@ -347,6 +347,8 @@ const AUDIT_EVENT_TYPES = [
   "user_departments_updated",
   // 2026-12-06 — Settings → Data & Backup full backup (Super Admin / Admin).
   "data_backup_downloaded", "data_backup_failed",
+  // 2026-12-06 — an off day (Tuesday / holiday) marked as a working day, or back.
+  "work_day_override_set",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {
