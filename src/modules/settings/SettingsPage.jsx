@@ -642,7 +642,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                 <OrgGroup id="dept-heads" icon="👤" title="Department heads"
                           hint="Who leads each department. Shown on the Dashboard production line.">
                   <DepartmentHeadsPanel settings={settings} allUsers={allUsers} canEdit={canConfig}
-                                        onSaveHeads={(heads) => persistPatch("departmentHeads", keepWorkCalendar(heads, settings))} />
+                                        onSaveHeads={(heads) => persistPatch("departmentHeads", keepWorkCalendar(heads, initialSettings))} />
                 </OrgGroup>
 
                 <OrgGroup id="calendar" icon="📅" title="Working calendar"

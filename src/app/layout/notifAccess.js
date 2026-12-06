@@ -1,5 +1,6 @@
 // src/app/layout/notifAccess.js — bell + search access rules (2026-12-06, dashboard/bell audit).
 // Pure helpers, unit-tested in tests/dashboardBell.test.mjs. No React, no DOM.
+import { istIsoDate } from "../../stores/localDate.js";
 //   * each notification type opens one page; a login only sees the notifications
 //     whose page it may open (canOpenPage), and the badge counts the same list;
 //   * dismissed notification ids are kept per user in localStorage, so a reload
@@ -28,6 +29,16 @@ export function visibleNotifications(list, canOpen) {
 export function activeNotifications(list, canOpen, dismissed) {
   const d = dismissed instanceof Set ? dismissed : new Set();
   return visibleNotifications(list, canOpen).filter((n) => !d.has(n.id));
+}
+
+// Low-stock bell ids carry the alert's condition (2026-12-06, review "more"):
+// the stock level and the IST day. Dismissing "Critical: Bearing 6204" hides
+// only that exact alert; when the stock changes, or on the next day, the id is
+// new and the alert comes back. Old ids simply fall off the DISMISSED_MAX list.
+export function stockAlertId(kind, item, nowMs = Date.now()) {
+  const code = item && item.code != null ? String(item.code) : "";
+  const stock = Number(item && item.stock);
+  return `${kind}-${code}@${Number.isFinite(stock) ? stock : "?"}@${istIsoDate(nowMs)}`;
 }
 
 export const DISMISSED_MAX = 500;
