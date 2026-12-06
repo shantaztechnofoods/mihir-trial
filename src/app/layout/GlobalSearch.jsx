@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Glyph } from "../../shared/components/LeadIcon.jsx";
 import { EmptyState } from "../../shared/ui/primitives.jsx";
+import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
+import { getCurrSymbol } from "../../shared/format.js";
+import { searchTypeAllowed } from "./notifAccess.js";
 
 // Voice search (2026-11-06): the mic code is loaded on the first tap only.
 let voiceModP = null;
@@ -16,8 +19,14 @@ const MicIcon = () => (
 
 // ─── GLOBAL SEARCH ────────────────────────────────────────────────────────────
 
-export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNavigate }) {
+export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNavigate, canOpen = null, currency = "INR" }) {
   const [q,         setQ]         = useState("");
+  // 2026-12-06 — keyboard focus stays in the search pop-up and returns on close.
+  const dlgRef = useRef(null);
+  useDialogFocus(dlgRef);
+  // 2026-12-06 — a role only sees result types for pages it may open.
+  const allow = (type) => searchTypeAllowed(type, canOpen);
+  const curr = getCurrSymbol(currency);
   const [activeIdx, setActiveIdx] = useState(-1);
   const inputRef = useRef(null);
   const listRef  = useRef(null);
@@ -69,27 +78,27 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
   const SBg   = { critical: "#ef444420", warning: "#f59e0b20", safe: "#22c55e20" };
   const LIMIT = 5;
 
-  const matchedItems = lq.length < 2 ? [] : allItems.filter((i) =>
+  const matchedItems = lq.length < 2 || !allow("item") ? [] : allItems.filter((i) =>
     (i.name || "").toLowerCase().includes(lq) ||
     (i.code || "").toLowerCase().includes(lq) ||
     (i.category || "").toLowerCase().includes(lq) ||
     (i.location || "").toLowerCase().includes(lq) ||
     (i.status || "").toLowerCase().includes(lq)
   );
-  const matchedPOs = lq.length < 2 ? [] : pos.filter((p) =>
+  const matchedPOs = lq.length < 2 || !allow("po") ? [] : pos.filter((p) =>
     String(p.id || "").toLowerCase().includes(lq) ||
     (p.vendor || "").toLowerCase().includes(lq) ||
     (p.status || "").toLowerCase().includes(lq) ||
     (p.lineItems || []).some((l) => (l.name || "").toLowerCase().includes(lq) || (l.code || "").toLowerCase().includes(lq))
   );
-  const matchedVendors = lq.length < 2 ? [] : vendorList.filter((v) =>
+  const matchedVendors = lq.length < 2 || !allow("vendor") ? [] : vendorList.filter((v) =>
     (v.name || "").toLowerCase().includes(lq) ||
     (v.category || "").toLowerCase().includes(lq) ||
     (v.phone || "").includes(lq) ||
     (v.contactPerson || "").toLowerCase().includes(lq) ||
     (v.email || "").toLowerCase().includes(lq)
   );
-  const matchedMachines = lq.length < 2 ? [] : machineLog.filter((m) =>
+  const matchedMachines = lq.length < 2 || !allow("machine") ? [] : machineLog.filter((m) =>
     (m.bomKey || "").toLowerCase().includes(lq) ||
     (m.bomLabel || "").toLowerCase().includes(lq) ||
     (m.serialNo || "").toLowerCase().includes(lq) ||
@@ -117,7 +126,7 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
           nav: "pipeline", icon: "🛒", color: "#2E50D6",
           label: p.id,
           badge: { text: p.status, bg: stClr + "20", color: stClr },
-          sub: `${p.vendor}  ·  ₹${(p.amount || 0).toLocaleString("en-IN")}  ·  ${p.date || ""}`,
+          sub: `${p.vendor}  ·  ${curr}${(Number(p.amount) || 0).toLocaleString("en-IN")}  ·  ${p.date || ""}`,
         };
       }),
     },
@@ -166,7 +175,7 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[8vh]"
          style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(6px)" }}
          onClick={onClose}>
-      <div className="wu-search-in w-full max-w-xl mx-4 overflow-hidden"
+      <div ref={dlgRef} role="dialog" aria-modal="true" aria-label="Search" className="wu-search-in w-full max-w-xl mx-4 overflow-hidden"
            style={{ background: "var(--surface-elevated)", border: "1px solid var(--border-rim)", borderRadius: 16, boxShadow: "0 32px 80px rgba(17,24,39,0.22)" }}
            onClick={(e) => e.stopPropagation()}>
 

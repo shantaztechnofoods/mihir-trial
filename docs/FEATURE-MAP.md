@@ -26,9 +26,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (`shared/components/LoginBrand3D.jsx`, `shantazLogoScene.js`). "Sign in again" banner when the session expires `app/App.jsx:802`.
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:17`), collapse/expand `:135`,
   Search button `:55`. On a phone, a bottom bar with "More" / "All pages" `app/App.jsx:1586`.
-* **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines, with keyboard navigation
+* **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
+  can open its page, `app/layout/notifAccess.js`), with keyboard navigation
   (`handleKeyDown` `:152`), **voice search** (mic) `:182`, Clear `:181`, Show all `:253`.
-* **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:63`, Clear all `:37`.
+* **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:63`, Clear all `:37`. Shows (and the bell badge counts)
+  only notifications for pages the role can open; dismissed ids are kept per user in localStorage (`app/layout/notifAccess.js`),
+  and cleared from memory on logout / user change. Search and the panel trap focus (`useDialogFocus`, `aria-modal`).
 * **Profile menu** `shared/components/UserProfileMenu.jsx`: edit own name/details (`handleSave` `:308`),
   change own password (`handleSave` `:427`, Update Password `:552`), Light/Dark theme switch (`shared/ui/ThemeSwitch.jsx`).
 * **Access denied page** (`AccessDeniedPage`, `shared/components/AccessDeniedPage.jsx:3`): "Go to Home" when a role may not open a page.
@@ -77,7 +80,11 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 **Purpose:** a one-screen overview of stock, purchase and production, with links into each module.
 
 * Greeting header + "+ New PO" (opens Order Pipeline) `DashboardPage.jsx:184-187`.
-  "WhatsApp Alert" and "Send Report" header buttons appear only when those settings are on, **but they have no click action** (placeholders) `:185-186`.
+  The old "WhatsApp Alert" / "Send Report" placeholder buttons (no click action) were removed on 2026-12-06.
+  Every Dashboard link is role-aware: a link to a page this role can't open is hidden, and the PO tiles and
+  the Pending PO Approvals card show only for roles that can open Order Pipeline. Counts come from
+  `modules/dashboard/dashboardStats.js` (Delayed excludes machines on hold / waiting to accept; On Hold counts each
+  machine once; Materials Blocking adds up pending qty per item code, rounded with `roundQty`).
 * **Nine KPI tiles**, each tile opens its page `:153-161`, `:199`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
   In Production, Machines Ready, Pending Materials, Pending Approvals, In Follow Up.
 * **Production overview** tiles `:243-246`: Delayed machines, On Hold, Awaiting acceptance, Open pending jobs.
@@ -245,12 +252,18 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   ("↑ ₹3 (+23%)"); nothing shown when same, cheaper or first purchase.
 * **Order column**: Confirm Order + ETA (`handleConfirm` `:131`, Confirm & Start Follow-Up `:986`, custom date `:977`) → `handleConfirmOrder` `handlers.js:371`.
 * **Follow-ups**: due / overdue list, Follow-Up Done (`handleFuDone` `:137`) → `handleFollowUpDone` `handlers.js:395`.
-* **Mark Received** (`handleReceive` `:142`) → `handleReceivePO` `handlers.js:112`: stock in, inward rows, **open Pending Stock for those
-  items filled automatically** `:133`, one DB transaction (RPC `receive_po`).
+* **Mark Received** (`handleReceive` `:148`) → `handleReceivePO` `handlers.js:116`: stock in, inward rows, **open Pending Stock for those
+  items filled automatically**, one DB transaction (RPC `receive_po`). The fill is planned **once per item code** (an item on two
+  lines of one PO is added up first; `receiveMath.js`), stock gets received − filled, and each on-screen inward row
+  is the qty that actually arrived on that line (owner rule, 075; 0-qty lines skipped, `inward_ids` mapped by line index). The "Received" activity entry keeps `added` + `fills`.
+  The page waits for the receive and shows "Received" only when it worked. A PO whose ordered total is 0 can still be closed:
+  "Mark received (no quantities)" (`ReceiveGoodsSheet.jsx`).
 * **WhatsApp the PO to the vendor** (WA `:452`, `utils/whatsapp.js:78`), **PO PDF** `:686` (`utils/poTemplate.js:308`), View PO / PO detail
   (`PODetailModal.jsx`: Edit, Delete, Approve, Mark Ordered, Mark Received).
 * **PO Search Center** (`POSearchCenter.jsx`): search all POs, paged.
-* **Super Admin corrections**: **Reverse Receive** `:922` → `handleReverseReceive` `handlers.js:308` (takes the stock back out, PO back to ordered);
+* **Super Admin corrections**: **Reverse Receive** `:922` → `handleReverseReceive` `handlers.js:324` (takes back only what the receive added = received − pending filled,
+  reopens / re-creates the Pending Stock rows that receive filled, audit `po_receive_reversed` lists `stockTakenBack`,
+  `pendingReopened`, `pendingRestored`; POs received before this record existed fall back to the received qty; PO back to ordered);
   **Delete Record** (test/incorrect PO) `:883` → `handleDeletePO` `handlers.js:285`.
 * **PO template settings** (`POSettings.jsx`, shown in Settings): several companies, active company, logo, T&C, declaration, reset to default.
 * Older screens kept but not in the menu: `PurchasePage` (`PurchasePage.jsx:14`), `ApprovalsPage` (`ApprovalsPage.jsx:10`, `handleApprove` `:15`,
@@ -285,6 +298,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **"Today" line and near-limit strip** (MT UX pack): what was sent/accepted/late today (`mtUx.js:165`), a small dismissible
   warning when a machine has used 80 % of its department time (`NEAR_LIMIT_SHARE`, `mtUx.js:66`; `MachinePage.jsx:1114`),
   and a "next step" button per card (`nextStepFor`, `:1047`).
+* **Time ring around the machine photo** (staff "In your department" cards, owner option A, 2026-12-06): `TimeRing.jsx`
+  draws an SVG ring showing how much of the department target time is used, from the same `deptTimerOf` timer the chip uses
+  (`timeRing.js`: `ringTimerInput` is the one place that reads the timer; `ringTone` uses the chip's own `deptTimerOf` level, so ring and chip
+  always agree: green normally, amber from 80 %, red + gentle pulse when late, grey on hold; `timeRing.css`, reduced-motion safe). UI only; the "left / late" chip stays the text.
 * **My work / All machines** switch `:2346`, `:2354`; My Work buckets "Go and fix / Take in / Working on / **Still owed**" `:2410`;
   **My department / All departments** (`MyWork.jsx:85`). Staff **My Dashboard** (own departments only) `:1915`, `:4107`, `StaffMyDashboard.jsx`.
 * **Pending acceptance** section at the top `:2211`; **Departments that have been called** `:2470`; **released off the rack, waiting to be picked up** `:2376`.
@@ -375,6 +392,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Part received = fitted** (2026-12-06): a receipt the database added to stock is issued straight out to the machine
   (stock movement + BOM outward under the machine serial, audit `pending_item_fitted`; refused → `pending_item_fit_failed`
   + red toast). Toast "Part received · fitted to <machine>". Logic `planFitOnReceipt` in `pendingJobs.js`.
+  With Supabase the issue is ONE database call, `fit_pending_part` (migration 078, store `fitPendingPart`), passed
+  `receipt.id`: it writes the stock-out, outward row and `pending_item_fitted` audit row itself and is the permission
+  check, so a Finish & Transfer-only user on their own department's job no longer has to "ask Stores". A retry
+  of the same receipt returns `already_fitted` (success, nothing moves). A refusal shows the database's reason
+  (`fitRpcErrorMessage`). Local mode still does the client-side stock-out (`fitCanIssue`).
 * **Only the assigned department (or an admin)** sees Part received / Work completed / Close job (`canActOnPendingJob`);
   the actor's own department is recorded (`pendingJobActorDepartment`). **Close job** for a fully received part job still
   open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
@@ -545,7 +567,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | Quick **Add Stock / Remove Stock** | +/− any qty, logged as Restock / Usage | `inventory.adjust` (Admin, Store Manager) | `InventoryPage.jsx:386`, `ItemDetailModal.jsx:42` |
 | **Inward** (manual receipt) | + qty with vendor/invoice note | `inward.submit` | `InwardPage.jsx:49` |
 | **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:198` |
-| **Reverse Receive** of a PO | takes received stock back out, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:308` |
+| **Reverse Receive** of a PO | takes back the stock the receive added (received − pending filled), gives the filled Pending Stock rows back, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:324` |
 | **Delete PO record** | removes a test/wrong PO and its inward rows | Super Admin only | `OrderPipelinePage.jsx:883`, `handlers.js:285` |
 | **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:94`; test `tests/stockEntryUndo.test.mjs` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |
@@ -601,7 +623,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 37. ON HOLD with reason chips + Other; Release.
 38. Acceptance timeout shows a machine as ON HOLD (overdue).
 39. Department target times (default and per BOM).
-40. Near-limit warning at 80 % of department time (once, dismissible).
+40. Near-limit warning at 80 % of department time (once, dismissible). Time ring around the machine photo shows the share of target time used.
 41. Weekly off Tuesday + holidays pause all timers.
 42. Sender undo / Pull back within 5 minutes; admin pull back.
 43. Admin "Change stage" correction.
@@ -646,7 +668,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
 
 **Placeholders that look like features but do nothing yet** (AI "Auto-create all POs" and Analytics "All time" / "Email Report" / "Download PDF" are now hidden): "WA alert to vendors", "Email daily report",
-"Generate analytics PDF", "Reset", "Generate Report"; Dashboard "WhatsApp Alert", "Send Report".
+"Generate analytics PDF", "Reset", "Generate Report".
 There is **no automatic PO creation**, no physical stock-count screen, and `handleOverrideRating` has no button (`handleInventoryCorrection` now has **Correct stock**, §21).
 
 ---

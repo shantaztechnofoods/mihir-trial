@@ -41,6 +41,7 @@ import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
+import { TimeRing } from "./TimeRing.jsx";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
@@ -1952,14 +1953,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // card's title block, so workers recognise the machine at a glance.
           // World UI: picture first on every card; a machine without a BOM photo
           // gets a quiet machine tile so all cards line up the same way.
-          const withPhoto  = (m, h, body) => {
+          const withPhoto  = (m, h, body, ring) => {
             const url = (bomDefs || {})[(m && m.bomKey) || (h && h.bomKey)]?.photoUrl;
             return (
               <div className="wu-card-top">
-                <Machine3DButton machine={m || h} photoUrl={url}>
-                  <BomPhotoThumb url={url} size={64} className="wu-photo"
-                                 fallback={<span className="wu-photo wu-photo-ph" aria-hidden="true"><Wrench size={24} strokeWidth={1.7} /></span>} />
-                </Machine3DButton>
+                <Machine3DButton machine={m || h} photoUrl={url}>{(badge) => (
+                  <TimeRing timer={ring} held={!!(m && m.holdActive)} mid={m && m.id}><BomPhotoThumb url={url} size={64} className="wu-photo"
+                               fallback={<span className="wu-photo wu-photo-ph" aria-hidden="true"><Wrench size={24} strokeWidth={1.7} /></span>} />{badge}</TimeRing>
+                )}</Machine3DButton>
                 <div className="min-w-0 flex-1">{body}</div>
               </div>
             );
@@ -2175,7 +2176,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               {voiceBadge(m)}
                             </div>
                             {holdBadge(m)}
-                          </div>)}
+                          </div>, { target, t, level })}
                           {/* 2026-11-06 MT UX pack — ONE next step (Fill checklist →
                               Finish → next dept; Resume when held), every other
                               action a smaller secondary below it. Same modals. */}

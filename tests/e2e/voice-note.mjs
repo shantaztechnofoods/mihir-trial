@@ -76,7 +76,7 @@ await openIssue();
 const rec = p.locator("[data-voice-recorder='Report Issue']");
 const box = p.locator("#raise-desc");
 const micB = await rec.locator("[data-voice-record]").boundingBox(); const boxB = await box.boundingBox();
-ok("Report Issue shows a small 🎤 icon inside the text box", await rec.locator("[data-voice-record]").count() === 1 && micB.height <= 40.5 && micB.width <= 40.5 && micB.x + micB.width <= boxB.x + boxB.width + 0.5 && micB.y >= boxB.y - 1 && micB.y + micB.height <= boxB.y + boxB.height + 1, JSON.stringify({ micB, boxB }));
+ok("Report Issue shows a small 44x44 🎤 icon inside the text box", await rec.locator("[data-voice-record]").count() === 1 && micB.height >= 43.5 && micB.height <= 44.5 && micB.width >= 43.5 && micB.width <= 44.5 && micB.x + micB.width <= boxB.x + boxB.width + 0.5 && micB.y >= boxB.y - 1 && micB.y + micB.height <= boxB.y + boxB.height + 1, JSON.stringify({ micB, boxB }));
 ok("only one mic in Report Issue", await p.locator(".modal-backdrop [data-voice-record]").count() === 1);
 await rec.locator("[data-voice-record]").click(); await p.waitForTimeout(1300);
 const live = await rec.locator("[data-voice-live]").innerText().catch(() => "");

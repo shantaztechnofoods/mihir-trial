@@ -1,0 +1,80 @@
+// src/modules/dashboard/dashboardStats.js — Dashboard counts (2026-12-06, dashboard audit).
+// Pure, read-only; unit-tested in tests/dashboardBell.test.mjs.
+//   * productionOverview: same rules as productionLine.js — a machine on hold
+//     (put on hold by hand, or a hand-over not accepted in time) is ON HOLD,
+//     never also "Delayed"; a machine waiting to be accepted or parked on the
+//     rack has no department clock, so it is not Delayed either; On Hold counts
+//     each machine once.
+//   * blockingMaterials: pending qty is added up per item code before it is
+//     compared with stock (two jobs needing 6 each of an item with 10 in stock
+//     DO block), rounded with roundQty.
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, machineDeptTimer } from "../../utils/handoverLogic.js";
+import { roundQty } from "../../shared/format.js";
+
+// isOpenJob: pendingItemIsOpen from stores/pendingItemsStore.js (passed in so this file stays store-free).
+export function productionOverview({ machineLog = [], handovers = [], pendingHandoverItems = [], settings = {}, now = Date.now(), isOpenJob = Boolean } = {}) {
+  const wf = readDeptWorkflowSettings(settings || {});
+  const machines = (Array.isArray(machineLog) ? machineLog : []).filter(Boolean);
+  const hos = (Array.isArray(handovers) ? handovers : []).filter((h) => h && h.status === "pending");
+  const live = machines.filter((m) => m.status !== "completed");
+  const byStage = {};
+  ["BOM Issued", "Assembly", "Mechanical", "Electrical", "Trial", "Ready"].forEach((st) => { byStage[st] = 0; });
+  live.forEach((m) => { if (m.stage in byStage) byStage[m.stage] += 1; });
+
+  const isOnRack = (h) => !!(h.releaseRequired && !h.releasedAt);
+  const pendingHo = hos.filter((h) => !isOnRack(h));
+  const onRack = hos.filter(isOnRack).length;
+  // Acceptance clock = handoverClockStart (rack-release hops start at release), as in Machine Tracker.
+  const overdueHo = pendingHo.filter((h) => isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, now));
+  const awaiting = pendingHo.length - overdueHo.length;
+
+  const liveIds = new Set(live.map((m) => String(m.id)));
+  const holdIds = new Set();
+  live.forEach((m) => { if (m.holdActive) holdIds.add(String(m.id)); });
+  overdueHo.forEach((h) => { const id = String(h.machineId); if (liveIds.has(id)) holdIds.add(id); });
+  // A hand-over whose machine is not in the log still counts (once) as on hold.
+  const orphanOverdue = overdueHo.filter((h) => !liveIds.has(String(h.machineId))).length;
+  const withHandover = new Set(hos.map((h) => String(h.machineId)));
+
+  const delayed = live.filter((m) => {
+    if (!m.departmentEnteredAt || m.stage === "BOM Issued") return false;
+    if (holdIds.has(String(m.id)) || withHandover.has(String(m.id))) return false;
+    const dept = m.currentDepartment || m.stage;
+    const cfg = (m.deptDurations && m.deptDurations[dept]) || (wf.dept_durations || {})[dept];
+    const target = (cfg && cfg.minutes) || 0;
+    if (!target) return false;
+    // Department timer = machineDeptTimer (time on hold does not count), as in Machine Tracker.
+    return machineDeptTimer(m, target, now).isOverrun;
+  });
+  const openJobs = (Array.isArray(pendingHandoverItems) ? pendingHandoverItems : []).filter((it) => isOpenJob(it));
+  return {
+    live: live.length, byStage, delayed,
+    holdCount: holdIds.size + orphanOverdue,
+    onRack, awaiting, openJobs,
+    completed: machines.filter((m) => m.status === "completed").length,
+  };
+}
+
+export function blockingMaterialRows(pendingLog = [], allItems = []) {
+  const stockOf = new Map();
+  (Array.isArray(allItems) ? allItems : []).forEach((i) => { if (i && i.code != null && !stockOf.has(i.code)) stockOf.set(i.code, Number(i.stock) || 0); });
+  const byCode = new Map();
+  (Array.isArray(pendingLog) ? pendingLog : []).forEach((p) => {
+    if (!p || p.code == null) return;
+    const row = byCode.get(p.code);
+    if (row) {
+      row.pendingQty = roundQty(row.pendingQty + (Number(p.pendingQty) || 0));
+      row.entries += 1;
+      if (p.bomKey && !row.bomKeys.includes(p.bomKey)) row.bomKeys.push(p.bomKey);
+    } else {
+      byCode.set(p.code, { code: p.code, name: p.name || p.code, unit: p.unit || "", pendingQty: roundQty(Number(p.pendingQty) || 0),
+        entries: 1, bomKeys: p.bomKey ? [p.bomKey] : [], serialNo: p.serialNo || "" });
+    }
+  });
+  const out = [];
+  byCode.forEach((row) => {
+    const stock = roundQty(stockOf.get(row.code) ?? 0);
+    if (stock < row.pendingQty) out.push({ ...row, stock, shortage: roundQty(row.pendingQty - stock) });
+  });
+  return out;
+}

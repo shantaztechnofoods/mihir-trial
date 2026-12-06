@@ -93,3 +93,8 @@ test("3D badge sits inside the 64px photo and never styles the time ring", () =>
   assert.ok(!/(^|[^-])(width|height)\s*:/.test(btn), "the photo button never sets a size: the photo stays 64px");
   assert.ok(!/mt-tring/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "no rule touches .mt-tring* classes");
 });
+
+test("staff card: time ring outside, 64px photo inside, 3D badge inside the photo", () => {
+  const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
+  assert.match(page, /<Machine3DButton machine=\{m \|\| h\} photoUrl=\{url\}>\{\(badge\) => \(\s*<TimeRing [^>]*><BomPhotoThumb url=\{url\} size=\{64\}[\s\S]*?\/>\{badge\}<\/TimeRing>/);
+});

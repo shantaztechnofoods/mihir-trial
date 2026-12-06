@@ -1,10 +1,15 @@
 // src/app/layout/NotificationPanel.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React from "react";
+import React, { useRef } from "react";
 import { EmptyState } from "../../shared/ui/primitives.jsx";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
+import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
+import { notifPage } from "./notifAccess.js";
 
 export function NotificationPanel({ notifications, dismissed, onClose, onNavigate, onDismiss, onDismissAll }) {
+  // 2026-12-06 — focus moves into the panel, Tab stays inside, focus returns on close.
+  const dlgRef = useRef(null);
+  useDialogFocus(dlgRef);
   const TYPE_CFG = {
     machine_waiting: { label: "Machine waiting for you", icon: "📥", color: "#c2410c", nav: "machines" },
     critical:      { label: "Critical Stock",     icon: "🔴", color: "#b91c1c", nav: "inventory" },
@@ -20,7 +25,7 @@ export function NotificationPanel({ notifications, dismissed, onClose, onNavigat
 
   return (
     <div className="fixed inset-0 z-[90]" onClick={onClose}>
-      <div role="dialog" aria-label="Notifications" className="wu-notif-in absolute right-4 top-16 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden"
+      <div ref={dlgRef} role="dialog" aria-modal="true" aria-label="Notifications" className="wu-notif-in absolute right-4 top-16 w-[360px] max-w-[calc(100vw-2rem)] overflow-hidden"
            style={{ background: "#ffffff", border: "1px solid rgba(17,24,39,0.10)", borderRadius: 14, boxShadow: "0 24px 64px rgba(17,24,39,0.18)" }}
            onClick={(e) => e.stopPropagation()}>
 
@@ -45,7 +50,7 @@ export function NotificationPanel({ notifications, dismissed, onClose, onNavigat
           ) : (
             <div className="p-2">
               {Object.entries(byType).map(([type, items]) => {
-                const cfg = TYPE_CFG[type] || { label: type, icon: "•", color: "#64748b", nav: "dashboard" };
+                const cfg = { ...(TYPE_CFG[type] || { label: type, icon: "•", color: "#64748b" }), nav: notifPage(type) };
                 return (
                   <div key={type} className="mb-1">
                     <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider" style={{ color: cfg.color }}>
