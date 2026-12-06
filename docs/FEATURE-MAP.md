@@ -321,6 +321,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   with the Assembly **"Before Starting Work" checklist** `:5570` and "Save · Next machine" `:5616`.
 * **Machine card** `:3274`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `:3675`), attachments and
   **voice notes** (upload/delete `:4019`, `:4034` → `handleUploadAttachment` `handlers.js:1127`, `handleDeleteAttachment` `:1146`).
+* **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
+  "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
+  the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
+  `machine3dParts.js`: Hopper, Body, Motor, Control panel). Turn only ±90° left/right with a small tilt, gentle spring back, no zoom
+  (`machine3dControls.js`, tested in `tests/machine3d.test.mjs`); frames only while moving; DPR capped; reduced motion respected;
+  no WebGL / context lost → the picture with one line; everything disposed on close. Checklist answers are not linked to parts, so
+  labels show part names only. A real CAD/GLB can replace `machine3dModel.js` later.
 * **Finish & Transfer** modal `:5083` → `handleFinishTransfer` `handlers.js:264`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `:5203`. Haptic tap on save.
 * **Accept** modal `:5261` (`acceptHistoryEntry` `handlers.js:583`, `handleAcceptHandover` `:629`): **signature** (re-sign `:5425`), optional
