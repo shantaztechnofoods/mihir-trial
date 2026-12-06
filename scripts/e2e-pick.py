@@ -53,6 +53,7 @@ COMPONENT_MAP = [
 ]
 PATH_MAP = [
     # motion / CSS / dialog shells → the ERP-wide frame budget (2026-11-05)
+    (r"^(src/modules/machine-tracker/([Tt]imeRing)|tests/e2e/time-ring)", MT + ["time-ring", "mobile-sweep"]),
     (r"^src/modules/machine-tracker/mtMotion", MT + ["ready-popup", "delay-reasons", "compact-checklist", "mobile-sweep"]),
     (r"^src/shared/(theme\.js|theme-inline-dark\.css|ui/ThemeSwitch)", ["inp-guard", "theme-petrol"]),
     (r"^src/(world-ui\.css|index\.css|utils/worldMotion|shared/(ui/Count|motion/))", ["frame-budget", "inp-guard"] + SMOKE),
