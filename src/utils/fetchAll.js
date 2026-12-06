@@ -111,3 +111,14 @@ export function readLocalJson(key, fallback) {
     return fallback;
   }
 }
+
+// 2026-12-06 (weak-wifi safety) — a load that failed falls back to the local
+// cache; that copy is marked `stale` (non-enumerable, so JSON / spreads are
+// unchanged) so a REFETCH can keep the live list instead of overwriting it
+// with older cached rows. First load still uses the cache as before.
+export function markStaleList(a) {
+  const out = Array.isArray(a) ? a.slice() : [];
+  try { Object.defineProperty(out, "stale", { value: true, enumerable: false }); } catch { /* ignore */ }
+  return out;
+}
+export const isStaleList = (a) => !!(a && a.stale === true);

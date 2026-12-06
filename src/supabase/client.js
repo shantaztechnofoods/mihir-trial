@@ -11,6 +11,7 @@
 
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseEnabled, IS_PROD } from "../config/env.js";
+import { makeTimeoutFetch } from "./timeoutFetch.js";
 
 let _client = null;
 let _initLogged = false;
@@ -32,6 +33,9 @@ export function getSupabase() {
         detectSessionInUrl: true,
         storageKey: "erp_supabase_session",
       },
+      // 2026-12-06 (weak-wifi safety) — a hung request becomes an error after
+      // 20 s (uploads 120 s, Edge Functions 60 s) instead of spinning forever.
+      global: { fetch: makeTimeoutFetch(typeof fetch === "function" ? fetch.bind(globalThis) : null) },
     });
     if (typeof console !== "undefined") {
       console.info("[supabase] client initialized OK", { url: SUPABASE_URL.slice(0, 40) + "…" });
