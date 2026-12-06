@@ -1,5 +1,14 @@
 // admin-deactivate-user
 // Body: { userId, status }  status = "active" | "disabled"
+//
+// fix/deactivated-session: disabling also ends the user's sessions. supabase-js
+// has no admin "sign out by user id" (auth.admin.signOut needs the user's own
+// JWT), so we ban the auth user (auth.admin.updateUserById ban_duration). A
+// banned user's refresh token is refused and they cannot sign in, so open tabs
+// lose their session at the next token refresh; the ERP tab also re-checks the
+// users row on refocus / every 5 min and signs out on status "disabled".
+// Enabling lifts the ban (ban_duration "none") BEFORE the row turns active.
+const BAN_FOREVER = "876000h"; // 100 years, the documented "ban" value
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -42,8 +51,28 @@ serve(async (req: Request) => {
   const { data: target } = await service.from("users").select("full_name, username, status").eq("id", userId).single();
   if (!target) return json(404, { error: "User not found" });
 
+  if (status === "active") {
+    // Lift the ban first: an "active" row whose auth user is still banned could
+    // not sign in at all.
+    const { error: unbanErr } = await service.auth.admin.updateUserById(userId, { ban_duration: "none" });
+    if (unbanErr) return json(500, { error: `Could not re-enable sign-in: ${unbanErr.message}` });
+  }
+
   const { error: updErr } = await service.from("users").update({ status }).eq("id", userId);
   if (updErr) return json(500, { error: updErr.message });
+
+  // End the disabled user's sessions. The row is already "disabled" (RLS refuses
+  // their writes), so a failure here is reported but does not undo the disable.
+  let sessionsEnded: boolean | null = null;
+  let sessionError: string | null = null;
+  if (status === "disabled") {
+    const { error: banErr } = await service.auth.admin.updateUserById(userId, { ban_duration: BAN_FOREVER });
+    sessionsEnded = !banErr;
+    if (banErr) {
+      sessionError = banErr.message;
+      console.warn("[admin-deactivate-user] could not end sessions", banErr.message);
+    }
+  }
 
   await service.from("audit_log").insert({
     user_id: user.id, user_name: caller.full_name, user_role: caller.role_key,
@@ -51,8 +80,8 @@ serve(async (req: Request) => {
     module: "User Mgmt",
     action: `User ${status === "disabled" ? "Disabled" : "Enabled"}: ${target.full_name} (${target.username})`,
     ref: userId,
-    old_value: { status: target.status }, new_value: { status },
+    old_value: { status: target.status }, new_value: { status, sessionsEnded },
   });
 
-  return json(200, { success: true });
+  return json(200, { success: true, sessionsEnded, ...(sessionError ? { warning: `User disabled, but sessions could not be ended: ${sessionError}` } : {}) });
 });

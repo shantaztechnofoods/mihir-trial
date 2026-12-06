@@ -7,7 +7,8 @@ import { recomputeStatus, fmtDate } from "../../shared/format.js";
 import { deletePending as pendingDelete, bulkCreatePending } from "../../stores/pendingStore.js";
 import { createOutward, deleteOutwardByIssueId } from "../../stores/outwardStore.js";
 import { createPendingItem } from "../../stores/pendingItemsStore.js";
-import { createMachine as machineCreate, deleteMachine as machineDelete } from "../../stores/machinesStore.js";
+import { createMachine as machineCreate, deleteMachine as machineDelete, appendMachineHistory } from "../../stores/machinesStore.js";
+import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage } from "./abortMachine.js";
 import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from "../../utils/rackSlots.js";
 import { getSupabase } from "../../supabase/client.js";
 
@@ -295,34 +296,83 @@ export function createOutwardHandlers(shell) {
 
   // Compensation for the order above: the machine row exists but a stock
   // movement for its BOM was refused, so the issue is aborted. The lines that
-  // did move have already been reversed by the caller (BOMDrawer); this
-  // removes the machine again (its pending jobs cascade in the database) and
-  // records why. If the delete itself fails the operator is told: a machine
-  // with no materials behind it is then on the rack and must be removed with
-  // Remove From Rack. Nothing in this path touches stock.
-  const handleAbortMachineCreate = async (machineId, why) => {
-    const machine = machineLog.find((m) => String(m.id) === String(machineId));
-    setMachineLog((prev) => prev.filter((m) => String(m.id) !== String(machineId)));
-    setPendingHandoverItems((prev) => prev.filter((p) => String(p.machineId) !== String(machineId)));
-    let persisted = true;
-    if (isSupabaseEnabled()) {
-      const r = await machineDelete(machineId);
-      if (!r.success) {
-        persisted = false;
-        saveFailed("Abort machine create: machine delete", r.error);
-        flashSaveError("Issue aborted — machine not removed",
-          `${machine?.bomKey || ""}${machine?.serialNo ? ` · ${machine.serialNo}` : ""}: the stock was not issued but the machine record could not be deleted — ${r.error || "unknown error"}. Use Remove From Rack.`);
-      }
-    } else {
+  // did move have already been reversed by the caller (BOMDrawer). Nothing in
+  // this path touches stock.
+  // 2026-12-06 — machineDelete() is refused by the database since migration
+  // 070 (no hard delete), so it always failed here. Now (abortMachine.js):
+  // a rack machine goes through rack_remove_machine (the sanctioned removal);
+  // a Direct production machine — or a rack one the RPC refused — is put ON
+  // HOLD with "ask Super Admin to delete <serial>" through
+  // machine_append_history; if that is refused too, the operator is told to
+  // ask Super Admin. Local state changes only after the database confirms.
+  // `hint` is the machine the caller just created (this closure's machineLog
+  // can be older than the create).
+  const handleAbortMachineCreate = async (machineId, why, hint = null) => {
+    const machine = machineLog.find((m) => String(m.id) === String(machineId)) || hint || null;
+    const label = machineLabelOf(machine, machineId);
+    const dropLocal = () => {
+      setMachineLog((prev) => prev.filter((m) => String(m.id) !== String(machineId)));
+      setPendingHandoverItems((prev) => prev.filter((p) => String(p.machineId) !== String(machineId)));
+    };
+    let persisted = false, how = "", error = "";
+    if (!isSupabaseEnabled()) {
+      dropLocal();
       machineDelete(machineId);
+      persisted = true; how = "local_delete";
+    } else {
+      const path = abortPathFor(machine);
+      if (path === "rack") {
+        const c = getSupabase();
+        let data = null, rpcErr = null;
+        if (!c) rpcErr = { message: "Not connected to the database." };
+        else {
+          try { ({ data, error: rpcErr } = await c.rpc("rack_remove_machine", { p_machine_id: Number(machineId) })); } catch (e) { rpcErr = e; }
+        }
+        if (!rpcErr) {
+          const res = data || {};
+          const outIds = new Set((res.outward_ids || []).map(String));
+          const pendIds = new Set((res.pending_ids || []).map(String));
+          dropLocal();
+          if (outIds.size) setOutwardLog((prev) => prev.filter((e) => !outIds.has(String(e.id))));
+          if (pendIds.size) setPendingLog((prev) => prev.filter((p) => !pendIds.has(String(p.id))));
+          if (Array.isArray(res.returned) && res.returned.length) reconcileItems();
+          persisted = true; how = "rack_remove";
+        } else {
+          error = rpcErr.message || String(rpcErr);
+          saveFailed("Abort machine create: rack remove", error);
+        }
+      }
+      if (!persisted && machine) {
+        const reason = abortHoldReason(label);
+        const r = await appendMachineHistory(machineId, {
+          entries: [{ stage: machine.stage || "", date: fmtDate(new Date()), note: `BOM issue aborted — ${why || "stock movement refused"}` }],
+          updates: { holdActive: true, holdReason: reason },
+          expectedStage: machine.stage || null,
+          fullHistory: [...(machine.history || []), { stage: machine.stage || "", date: fmtDate(new Date()), note: `BOM issue aborted — ${why || "stock movement refused"}` }],
+        });
+        if (r && r.success) {
+          setMachineLog((prev) => prev.map((m) => String(m.id) === String(machineId) ? { ...m, holdActive: true, holdReason: reason } : m));
+          persisted = true; how = "hold";
+          flashSaveError("Issue aborted — machine put on hold",
+            `${machine.bomKey || ""}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: the stock was not issued. ${reason}`);
+        } else {
+          error = (r && r.error) || error || "unknown error";
+          saveFailed("Abort machine create: hold", error);
+        }
+      }
+      if (!persisted) {
+        how = "ask_super_admin";
+        flashSaveError("Issue aborted — machine not removed",
+          `${machine?.bomKey || ""}${machine?.serialNo ? ` · ${machine.serialNo}` : ""}: ${abortAskAdminMessage(label)}${error ? ` (${error})` : ""}`);
+      }
     }
     logAudit({
       type: "machine_issue_aborted", module: "Machine",
-      action: `BOM issue aborted: ${machine?.bomKey || ""}${machine?.serialNo ? ` [${machine.serialNo}]` : ""} — ${why || "stock movement refused"}`,
+      action: `BOM issue aborted: ${machine?.bomKey || ""}${machine?.serialNo ? ` [${machine.serialNo}]` : ""} — ${why || "stock movement refused"}${how === "hold" ? " (machine put on hold — ask Super Admin to delete)" : how === "ask_super_admin" ? " (machine NOT removed — ask Super Admin to delete)" : ""}`,
       ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
-      details: { machineId, why: why || "", issueId: machine?.issueId || null, persisted },
+      details: { machineId, why: why || "", issueId: machine?.issueId || null, persisted, how, error: error || undefined },
     });
-    return { success: persisted };
+    return { success: persisted && how !== "hold", how, error: error || undefined };
   };
 
   // Feature 3: remove a machine from the rack. Restores the materials that

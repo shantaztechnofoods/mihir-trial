@@ -8,3 +8,21 @@
   .hr-page > .hr-tabs::-webkit-scrollbar { display: none; }
   .hr-page > .hr-tabs > button { flex-shrink: 0; white-space: nowrap; }
 }
+
+/* Tablet (768-1279px, 2026-12-06 tablet sweep). LAYOUT ONLY. The filter strip
+   (History & Reports and Audit Trail use the same .filter-bar) ran edge to edge
+   outside the page margins, and the date range wrapped with a lone "→". Now it
+   sits inside the 24px page margin as a rounded panel: search on row 1,
+   From → To together on row 2, pickers two per row. */
+@media screen and (min-width: 768px) and (max-width: 1279.98px) {
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar {
+    margin: 12px 24px 0; border-radius: 14px; padding: 10px 12px !important; gap: 8px !important; align-items: center;
+  }
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar > * { flex: 1 1 calc(50% - 4px); min-width: 0; }
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar > :is(input, select) { width: 100% !important; }
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar > .relative:first-child { flex-basis: 100%; }
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar > .relative:first-child input { width: 100% !important; }
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar > input[type="date"] { flex: 1 1 calc(50% - 14px); }
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar > input[type="date"] + span { flex: 0 0 12px; text-align: center; }
+  html body .app-shell main:is([data-page="history"], [data-page="audit"]) .filter-bar > button { flex: 0 0 auto; }
+}

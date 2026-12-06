@@ -248,7 +248,11 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
         <div className="px-6 py-5 border-b border-slate-200"
              style={{ background: "linear-gradient(90deg,rgba(239,68,68,0.10),rgba(239,68,68,0.04))" }}>
           <div className="text-[15px] font-semibold text-slate-900"><LeadIcon e="🧹" />Clear Demo Data</div>
-          <div className="text-[11px] text-slate-500 mt-0.5">Archive old demo data (Trial only) — nothing is deleted, everything can be restored</div>
+          <div className="text-[11px] text-slate-500 mt-0.5">Archive old demo data — nothing is deleted, everything can be restored</div>
+        </div>
+        <div role="alert" className="mx-6 mt-4 rounded-lg px-3 py-2 text-[12px] font-semibold"
+             style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}>
+          Warning: this runs on the live ERP too. It archives REAL items and BOMs — they disappear from every list until restored (Item Master → Archived).
         </div>
 
         <div className="px-6 py-5 space-y-4">
@@ -424,6 +428,15 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
   );
 });
 
+// Old vendor_links rows hold only {vendorId, role}; name the Preferred (else first)
+// vendor from the vendor list so the Vendor column / sort / search / export work.
+function vendorNameFromList(links, vendorList) {
+  if (!Array.isArray(links) || !links.length) return "";
+  const l = links.find((x) => x && x.role === "Preferred") || links[0];
+  if (!l?.vendorId) return "";
+  return (vendorList || []).find((v) => v.id === l.vendorId)?.name || "";
+}
+
 export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null, canClearDemoData = false }) {
   const [search,        setSearch]        = useState("");
   // Search input ref so we can auto-focus on page mount (Tally-style: land
@@ -498,8 +511,8 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   // version reflowed all four downstream metric calcs and the sort/filter on
   // every render.
   const allItems = useMemo(
-    () => Object.entries(items).flatMap(([cat, arr]) => arr.map((item) => ({ ...item, category: cat }))).filter((i) => !i.archived),
-    [items]
+    () => Object.entries(items).flatMap(([cat, arr]) => arr.map((item) => ({ ...item, category: cat, vendor: item.vendor || vendorNameFromList(item.vendorLinks, vendorList) }))).filter((i) => !i.archived),
+    [items, vendorList]
   );
 
   const { criticalCount, warningCount, safeCount, totalSKUs } = useMemo(() => {
@@ -991,7 +1004,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
             const r = res || { imported: 0, updated: 0, failed: 0 };
             // Spec format: "Imported X · Updated Y · Failed Z" — always show all
             // three counters so the operator can see at a glance what happened.
-            const summary = `Imported ${r.imported} · Updated ${r.updated} · Failed ${r.failed}`;
+            const summary = `Imported ${r.imported} · Updated ${r.updated}${r.skipped ? ` · ${r.skipped} skipped (already exist)` : ""}${r.unitMissing ? ` · Unit missing on ${r.unitMissing}` : ""} · Failed ${r.failed}`;
             setToast({ status: r.failed > 0 ? "warning" : "safe", name: summary, machine: "Import" });
             setTimeout(() => setToast(null), 4500);
           }}

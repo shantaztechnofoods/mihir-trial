@@ -1,0 +1,36 @@
+// SHANTAZ ERP — Trial Certificate rules (pure, unit-tested in tests/trialCertRules.test.mjs).
+// Kept out of the .jsx files so node --test can import them without a JSX loader.
+
+// Same rule as Finish & Transfer: a Trial that ran over its limit needs a
+// typed reason before the machine can go to Ready (DB check
+// handover_narration_when_over, migration 021).
+export const TC_REASON_REQUIRED_TEXT = "Trial took longer than the target — write the reason to continue.";
+
+// A correction of a saved certificate (editOnly) is not a handover, so it has
+// no overrun and never asks for a reason.
+export function tcNeedsReason({ isOverrun, editOnly }) {
+  return !!isOverrun && !editOnly;
+}
+
+// "" when Confirm may proceed, otherwise the message to show.
+export function tcConfirmBlock({ isOverrun, editOnly, narration }) {
+  if (tcNeedsReason({ isOverrun, editOnly }) && !String(narration || "").trim()) return TC_REASON_REQUIRED_TEXT;
+  return "";
+}
+
+// Keep the date a certificate was first signed. signedAt is set once (the first
+// save that carries a signature) and never moved by later edits; updatedAt is
+// separate and changes on every save.
+export function tcStampSigned(prevCert, nextCert, nowIso) {
+  const next = { ...(nextCert || {}) };
+  const prevSigned = prevCert && prevCert.signedAt;
+  if (prevSigned) next.signedAt = prevSigned;
+  else if (!next.signedAt && (next.trialBySignature || next.checkBySignature)) next.signedAt = nowIso;
+  return next;
+}
+
+// Date printed under the signatures: the original signed date, never updatedAt.
+export function tcSignedDate(cert) {
+  const c = cert || {};
+  return c.signedAt || c.trialDate || "";
+}

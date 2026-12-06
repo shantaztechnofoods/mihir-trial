@@ -1,7 +1,7 @@
 // Machine Log store — public.machine_log
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
 
 const LOCAL_KEY = "erp_machines";
@@ -92,7 +92,9 @@ export async function fetchMachines() {
   if (!isSupabaseEnabled()) return getLocal();
   const c = getSupabase(); if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("machine_log").select("*").order("created_at", { ascending: false }).order("id", { ascending: false }), { tag: "machines:load" });
-  if (error) { console.error("[machines:load] failed", error); return getLocal(); }
+  // 2026-12-06 (weak-wifi) — the cached copy is flagged `stale` so a refetch
+  // caller can keep its live list instead of overwriting it with old data.
+  if (error) { console.error("[machines:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   setLocal(out);
   console.info("[machines:load] supabase ok", { count: out.length });

@@ -1,0 +1,11 @@
+/* Audit Trail — tablet layout (2026-12-06 tablet sweep). LAYOUT ONLY.
+   Filter strip: shared tablet filter rules live in modules/reports/history.css
+   (same .filter-bar on both pages). Table: at 768-1279px the 7 columns did not
+   fit and Reference was clipped; the table now scrolls sideways in its own box
+   with a visible scrollbar instead. */
+@media screen and (min-width: 768px) and (max-width: 1279.98px) {
+  main[data-page="audit"] div.flex-1.overflow-y-auto:has(> table.w-full.text-xs) {
+    overflow-x: auto; scrollbar-width: thin; scrollbar-color: rgba(40, 60, 75, .35) transparent;
+  }
+  main[data-page="audit"] div.flex-1.overflow-y-auto > table.w-full.text-xs { min-width: 960px; }
+}

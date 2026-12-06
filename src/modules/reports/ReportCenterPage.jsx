@@ -2,13 +2,15 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useRef, useState } from "react";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, formatDuration } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, formatDuration } from "../../utils/handoverLogic.js";
 import { summarizeMachineRatings, buildDepartmentScoreboard } from "../../utils/ratingLogic.js";
 import { rackKeyNorm } from "../../utils/rackSlots.js";
 import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
+import { resolveReportMaster } from "./reportMaster.js";
+import { canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
@@ -29,7 +31,11 @@ export function ReportCenterPage({
   currentUser = null,
 }) {
   const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
-  const [tab, setTab] = useState(isAdminUser ? "machine" : "factory");
+  // 2026-12-06 — Report Master (settings.report.master.access) decides which
+  // tabs each role may open; non-admins only see their own departments' rows.
+  const reportMaster = resolveReportMaster((settings && settings.report) || {});
+  const myDepts = viewerDepartments(currentUser);
+  const [tabPick, setTab] = useState(isAdminUser ? "machine" : "factory");
   const [dateFrom,    setDateFrom]    = useState("");
   const [dateTo,      setDateTo]      = useState("");
   const [machineFilter,  setMachineFilter]  = useState("");
@@ -43,7 +49,7 @@ export function ReportCenterPage({
   // 2026-10-31 — the seven agreed reports. "factory" is the Admin / Company
   // production report, "stuck" is Where It Sticks, "machine" the A-to-Z
   // journey, "customer" the customer progress report.
-  const tabs = [
+  const tabsAll = [
     { id: "factory",    label: "Production",      hint: "admin / company report" },
     { id: "owner",      label: "Owner summary",   hint: "performance at a glance" },
     { id: "department", label: "Department-wise", hint: "per department" },
@@ -53,16 +59,13 @@ export function ReportCenterPage({
     { id: "monthly",    label: "Monthly",         hint: "month by month" },
     { id: "customer",   label: "Customer",        hint: "progress PDF to send" },
   ].filter((t) => t.id !== "machine" || isAdminUser);
+  const tabs = tabsAll.filter((t) => canOpenReportTab(reportMaster, t.id, currentUser));
+  const tab = tabs.some((t) => t.id === tabPick) ? tabPick : (tabs[0]?.id || "");
   const [serialFilter, setSerialFilter] = useState("");
 
   // ── Filters ──
-  const inRange = (iso) => {
-    if (!iso) return true;
-    const t = Date.parse(iso);
-    if (dateFrom && t < Date.parse(dateFrom + "T00:00:00")) return false;
-    if (dateTo   && t > Date.parse(dateTo   + "T23:59:59")) return false;
-    return true;
-  };
+  // A row without a date is left out once a From / To range is set.
+  const inRange = (v) => inDateRange(v, dateFrom, dateTo);
   const serialMatches = (m) => !serialFilter || String(m.serialNo || "").toLowerCase().includes(serialFilter.trim().toLowerCase());
   // Machine model filter is an exact BOM key (select); serial is its own filter.
   const machineMatches = (m) => !machineFilter || rackKeyNorm(m.bomKey) === rackKeyNorm(machineFilter);
@@ -79,20 +82,24 @@ export function ReportCenterPage({
   const scopedMachineLog = (machineLog || []).filter((m) => rc.includeTestRecords || !isTestRecord(m));
   const testMachineIds = new Set((machineLog || []).filter(isTestRecord).map((m) => String(m.id)));
   const notTest = (machineId) => rc.includeTestRecords || !testMachineIds.has(String(machineId));
-  const filteredMachines = scopedMachineLog.filter(machineMatches).filter(serialMatches).filter((m) =>
-    inRange(m.createdDate) || inRange(m.completedDate)
+  // Non-admins: only machines their departments hold or handled, so totals match the scoped transfers / jobs / ratings.
+  const filteredMachines = scopedMachineLog.filter((m) => machineVisibleTo(myDepts, m, handovers)).filter(machineMatches).filter(serialMatches).filter((m) =>
+    machineInDateRange(m, dateFrom, dateTo)
   );
   const filteredHandovers = (handovers || [])
     .filter((h) => notTest(h.machineId))
+    .filter((h) => handoverVisibleTo(myDepts, h))
     .filter((h) => deptMatches(h.fromDepartment) || deptMatches(h.toDepartment))
     .filter((h) => inRange(h.sentAt))
     .filter((h) => !machineFilter || machineMatches({ bomKey: h.bomKey, serialNo: h.serialNo, bomLabel: "" }));
   const filteredPending = (pendingHandoverItems || [])
     .filter((p) => notTest(p.machineId))
+    .filter((p) => pendingVisibleTo(myDepts, p))
     .filter((p) => inRange(p.raisedAt))
     .filter((p) => deptMatches(p.raisedInDepartment) || deptMatches(p.resolvedInDepartment))
     .filter((p) => !machineFilter || machineMatches((machineLog || []).find((m) => m.id === p.machineId) || {}));
   const filteredRatings = (deptRatings || [])
+    .filter((r) => ratingVisibleTo(myDepts, r))
     .filter((r) => inRange(r.createdAt))
     .filter((r) => deptMatches(r.department))
     .filter((r) => !machineFilter || machineMatches((machineLog || []).find((m) => m.id === r.machineId) || {}));
@@ -114,11 +121,8 @@ export function ReportCenterPage({
     // Machine journey tab the PDF is named after the report reference.
     if (tab === "machine") {
       const m = (machineLog || []).find((x) => String(x.id) === String(atozMachineId || ""))
-             || (filteredMachines || []).slice().sort((a, b) => {
-                  // same order as the Machine journey picker, so the default pick matches
-                  if ((a.status !== "completed") !== (b.status !== "completed")) return a.status !== "completed" ? -1 : 1;
-                  return (b.createdDate || "").localeCompare(a.createdDate || "");
-                })[0];
+             // same order as the Machine journey picker, so the default pick matches
+             || (filteredMachines || []).slice().sort(compareMachinesForPicker)[0];
       printWithTitle(machineReportRef(m));
       return;
     }
@@ -134,10 +138,10 @@ export function ReportCenterPage({
     const delayedHandovers = filteredHandovers.filter((h) => (h.overrunMinutes || 0) > 0).length;
     const heldHandovers = filteredHandovers.filter((h) =>
       h.status === "pending"
-        ? isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, Date.now())
-        : (h.acceptedAt && (Date.parse(h.acceptedAt) - Date.parse(h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0))
+        ? isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now())
+        : (h.acceptedAt && (Date.parse(h.acceptedAt) - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0))
     ).length;
-    const openPending = filteredPending.filter((p) => p.status === "open").length;
+    const openPending = filteredPending.filter(isOpenPendingItem).length;
     const resolvedPending = filteredPending.filter((p) => p.status === "resolved").length;
     const avgRating = filteredRatings.length
       ? Math.round((filteredRatings.reduce((s, r) => s + (Number(r.rating) || 0), 0) / filteredRatings.length) * 10) / 10
@@ -155,13 +159,14 @@ export function ReportCenterPage({
 
   const holdRows = filteredHandovers
     .filter((h) => {
-      if (h.status === "pending") return isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, Date.now());
-      if (h.acceptedAt) return (Date.parse(h.acceptedAt) - Date.parse(h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0);
+      if (h.status === "pending") return isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now());
+      if (h.acceptedAt) return (Date.parse(h.acceptedAt) - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0);
       return false;
     })
     .map((h) => {
       const until = h.acceptedAt ? Date.parse(h.acceptedAt) : Date.now();
-      const timeToAccept = Math.max(0, Math.floor((until - Date.parse(h.sentAt)) / 60000));
+      // 2026-12-06 — rack hops: the acceptance clock starts at the release.
+      const timeToAccept = Math.max(0, Math.floor((until - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000));
       const held = Math.max(0, timeToAccept - (h.acceptTimeoutMinutes || 0));
       return {
         Machine: h.bomKey, Serial: h.serialNo || "", From: h.fromDepartment, To: h.toDepartment,
@@ -304,7 +309,7 @@ export function ReportCenterPage({
     const overrun = sent.filter((h) => (h.overrunMinutes || 0) > 0);
     const late = received.filter((h) => h.sentAt && h.acceptedAt && minutesBetween(h.sentAt, h.acceptedAt) > (h.acceptTimeoutMinutes || 0));
     const jobs = filteredPending.filter((p) => p.assignedDepartment === d);
-    const openJobs = jobs.filter((p) => p.status === "open");
+    const openJobs = jobs.filter(isOpenPendingItem);
     const rated = filteredRatings.filter((r) => r.department === d && Number.isFinite(Number(r.stars ?? r.rating)));
     const avgStars = rated.length ? Math.round((rated.reduce((a, r) => a + Number(r.stars ?? r.rating), 0) / rated.length) * 10) / 10 : "";
     const avgWork = sent.length ? Math.round(sent.reduce((a, h) => a + (Number(h.actualDurationMinutes) || 0), 0) / sent.length) : 0;
@@ -313,7 +318,7 @@ export function ReportCenterPage({
              "Took longer": overrun.length, "Accepted late": late.length, "Avg work time": formatDuration(avgWork),
              "Pending jobs (open)": openJobs.length, "Pending jobs (total)": jobs.length, [T("Avg rating")]: avgStars };
   });
-  const monthKey = (iso) => { const t = iso ? Date.parse(iso) : NaN; if (Number.isNaN(t)) return null; const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
+  const monthKey = (v) => { const t = parseReportDate(v); if (t == null) return null; const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; };
   const monthLabel = (k) => { const [y, m] = k.split("-"); return new Date(Number(y), Number(m) - 1, 1).toLocaleDateString("en-IN", { month: "short", year: "numeric" }); };
   const monthlyRows = (() => {
     const acc = {};
@@ -324,14 +329,14 @@ export function ReportCenterPage({
       if (m.status === "completed") bump(monthKey(m.completedDate) || ks, "completed");
     }
     for (const h of filteredHandovers) { const k = monthKey(h.sentAt); bump(k, "handovers"); if ((h.overrunMinutes || 0) > 0) bump(k, "overrun"); }
-    for (const p of filteredPending) { bump(monthKey(p.createdAt), "jobsRaised"); if (p.status === "resolved") bump(monthKey(p.resolvedAt || p.createdAt), "jobsClosed"); }
+    for (const p of filteredPending) { bump(monthKey(p.raisedAt), "jobsRaised"); if (p.status === "resolved") bump(monthKey(p.resolvedAt || p.raisedAt), "jobsClosed"); }
     return Object.keys(acc).sort().reverse().map((k) => ({ Month: monthLabel(k), "Machines started": acc[k].started, [T("Completed")]: acc[k].completed,
       "Models": Object.entries(acc[k].models).map(([b, n]) => `${b} × ${n}`).join(", "), "Transfers": acc[k].handovers, "Took longer": acc[k].overrun,
       "Jobs raised": acc[k].jobsRaised, "Jobs closed": acc[k].jobsClosed }));
   })();
   const ownerRows = (() => {
     const done = filteredMachines.filter((m) => m.status === "completed");
-    const leadDays = done.map((m) => { const a = Date.parse(m.createdDate), b = Date.parse(m.completedDate); return Number.isNaN(a) || Number.isNaN(b) ? null : (b - a) / 86400000; }).filter((x) => x != null);
+    const leadDays = done.map((m) => { const a = parseReportDate(m.createdDate), b = parseReportDate(m.completedDate); return a == null || b == null ? null : (b - a) / 86400000; }).filter((x) => x != null);
     const avgLead = leadDays.length ? Math.round((leadDays.reduce((a, b) => a + b, 0) / leadDays.length) * 10) / 10 : "";
     const onTime = filteredHandovers.length ? Math.round((filteredHandovers.filter((h) => !(h.overrunMinutes > 0)).length / filteredHandovers.length) * 100) : "";
     const worst = departmentRows.slice().sort((a, b) => (b["Took longer"] + b["Accepted late"]) - (a["Took longer"] + a["Accepted late"]))[0];
@@ -496,6 +501,12 @@ export function ReportCenterPage({
         </div>
 
         {/* Tab content */}
+        {tabs.length === 0 && (
+          <div className="rounded-xl py-14 text-center" data-report-center-no-access style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
+            <div className="text-sm font-bold text-slate-400 mb-1">No reports for your role</div>
+            <div className="text-[11px] text-slate-600">Ask an Admin to give your role access in Settings → Report Master.</div>
+          </div>
+        )}
         {tab === "owner" && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 no-print">
@@ -564,13 +575,8 @@ export function ReportCenterPage({
         {tab === "machine" && isAdminUser && (() => {
           // Picker candidates: honour the shared Machine / dept / date filters
           // (filteredMachines already applies them). Operator picks one.
-          const options = filteredMachines.slice().sort((a, b) => {
-            // Sort active first, then by started date desc.
-            if ((a.status !== "completed") !== (b.status !== "completed")) {
-              return a.status !== "completed" ? -1 : 1;
-            }
-            return (b.createdDate || "").localeCompare(a.createdDate || "");
-          });
+          // Active first, then by started date (parsed, newest first).
+          const options = filteredMachines.slice().sort(compareMachinesForPicker);
           const pickedId = atozMachineId || (options[0] && String(options[0].id)) || "";
           return (
             <div>

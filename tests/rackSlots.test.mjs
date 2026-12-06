@@ -338,7 +338,8 @@ test("App: Accept Machine on the card reuses the accept modal and refuses duplic
   assert.doesNotMatch(app, /const cardCanAccept = mtTab/);
   assert.match(app, /machineOverdue \? "✓ Accept · release from hold" : "✓ Accept Machine"/);
   assert.match(app, /data-card-accept=\{h\.id\}\n\s+onClick=\{\(\) => \{ if \(!acceptModal\) openAcceptModal\(h\); \}\}/);
-  assert.match(app, /if \(!live \|\| live\.status !== "pending"\) \{ setAcceptModal\(null\); showToast\("Already accepted"/);
+  // 2026-12-06 (weak-wifi) — still refused unless it is THIS user's own half-saved accept (canResumeAccept).
+  assert.match(app, /if \(!live \|\| \(live\.status !== "pending" && !canResumeAccept\(live, liveMachine, currentUser\?\.id\)\)\) \{ setAcceptModal\(null\); showToast\("Already accepted"/);
   // the Transfer & Accept section still offers its own button
   assert.match(app, /<button onClick=\{\(\) => openAcceptModal\(h\)\}/);
 });
@@ -418,7 +419,9 @@ test("App: trial certificate confirmation-only gate, edit-later path, On Hold fi
   const app = appSource();
   assert.match(app, /const incomplete = \[\];\n  if \(!String\(cert\.trialByName/);
   assert.match(app, /const missing = \[\];\n/, "nothing is mandatory on the certificate");
-  assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed\}/);
+  // 2026-12-06 — plus the overrun reason when Trial ran over (DB check
+  // handover_narration_when_over); see tests/trialCertRules.test.mjs.
+  assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed \|\| !!reasonBlock\}/);
   assert.match(app, /function TrialCertificateModal\(\{ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null \}\)/);
   assert.match(app, /onSubmit=\{trialCertModal\.editOnly \? saveTrialCertificate : submitTrialCertificate\}/);
   assert.match(app, /const handleUpdateTrialCertificate = async \(machineId, cert\) => \{/);

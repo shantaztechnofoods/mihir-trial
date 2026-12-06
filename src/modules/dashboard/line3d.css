@@ -152,3 +152,8 @@
 .f3-wrap[data-phone] .f3-empty { position: static; padding: 8px 0; }
 /* Phone: the CSS poster covers the swipeable line until the first 3D frame */
 .f3-view { position: relative; }
+/* Safe 3D (2026-12-06): the poster already names the six departments, so the zone
+   chips stay invisible (layout kept, no shift) until the first real 3D frame. */
+.f3-chips[data-wait] { visibility: hidden; }
+/* Software / weak GPU: no backdrop blur over the live canvas (costly to composite). */
+.f3-wrap[data-safe] .f3-tag, .f3-wrap[data-safe] .f3-pop { -webkit-backdrop-filter: none; backdrop-filter: none; background: var(--paper, #fff); }
