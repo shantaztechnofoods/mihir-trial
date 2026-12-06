@@ -17,10 +17,13 @@
       "CRITICAL_MODES",
       "JobHistory",
       "PendingJobRows",
+      "canActOnPendingJob",
       "cleanPendingJobs",
       "emptyPendingJob",
+      "fitToastTitle",
       "flagField",
-      "pendingItemsProblem"
+      "pendingItemsProblem",
+      "pendingJobNeedsClose"
     ],
     "reports": [
       "AtoZMachineReport",
