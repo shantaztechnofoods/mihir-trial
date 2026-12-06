@@ -23,7 +23,7 @@ import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
 import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
 import { adminSettingsPatch } from "../utils/adminSettingsKeys.js";
-import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel } from "../utils/workDays.js";
+import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel, withLiveWorkCalendar } from "../utils/workDays.js";
 import { listVendors } from "../stores/vendorsStore.js";
 import { fetchItems, fetchArchivedItems, updateStockAndHistory } from "../stores/itemsStore.js";
 import { fetchBOMs } from "../stores/bomsStore.js";
@@ -54,7 +54,7 @@ import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inve
 import { GlobalSearch } from "./layout/GlobalSearch.jsx";
 import { navItems } from "./layout/navItems.js";
 import { NotificationPanel } from "./layout/NotificationPanel.jsx";
-import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed } from "./layout/notifAccess.js";
+import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId } from "./layout/notifAccess.js";
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
@@ -279,6 +279,10 @@ export default function App() {
   const [deptRatings, setDeptRatings] = useState(() => { if (SUPA) return []; { const v = readLocalJson("erp_dept_ratings", NO_LOCAL_LIST); if (v !== NO_LOCAL_LIST) return v; } return []; });
   const [auditLog,   setAuditLog]   = useState(() => getAuditLog());
   const [settings,   setSettings]   = useState(() => { try { const s = localStorage.getItem("erp_settings"); if (s) return { ...SETTINGS_DEFAULTS, ...JSON.parse(s) }; } catch {} return { ...SETTINGS_DEFAULTS }; });
+  // Latest settings for async handlers (review #1: a save must merge with the
+  // newest working-day list, not the one captured when the form rendered).
+  const settingsLiveRef = useRef(settings);
+  settingsLiveRef.current = settings;
   // Go-live 2026-11-04 — module on/off switch (src/utils/modules.js).
   // settings.enabledModules ∩ VITE_ENABLED_MODULES; both unset ⇒ every module
   // ON (Trial unchanged). canOpenPage = module ON *and* role may view it; it
@@ -390,10 +394,14 @@ export default function App() {
   const handleSaveSettings = async (newSettingsIn) => {
     console.info("[App] handleSaveSettings called");
     // Form-only scratch fields (holiday entry boxes) never persist.
-    const { __newHolidayDate: _hd, __newHolidayName: _hn, ...newSettings } = newSettingsIn || {};
+    const { __newHolidayDate: _hd, __newHolidayName: _hn, ...formSettings } = newSettingsIn || {};
     // Snapshot before so the audit record can show what actually changed. Keep
     // the detail payload shallow (no logo blob) so audit rows stay small.
-    const before = settings || {};
+    const before = settingsLiveRef.current || settings || {};
+    // Review #1 — the working-day list belongs to handleSetWorkingDay. A form
+    // that was dirty when a day was marked (bell / another device) still holds
+    // the old list; always keep the live one so Save never wipes a working day.
+    const newSettings = withLiveWorkCalendar(formSettings, before);
     // The module on/off list is owned by Settings → Modules (handleSaveModules).
     // A Settings form opened earlier may still carry an older copy — never let
     // an unrelated "Save Changes" switch modules back on or off.
@@ -908,6 +916,7 @@ export default function App() {
   const workDayRows = workDayAdmin
     ? workDayReminders(Date.now(), readDeptWorkflowSettings(settings), activityDates(handovers)).filter((r) => !workDayDismissed.has(reminderId(r)))
     : [];
+  const bellNowMs = Date.now();   // low-stock ids carry the IST day (dismissal lasts that day)
   const notifications = [
     ...workDayRows.map((r) => ({
       id: reminderId(r), type: r.kind === "past" ? "workday_past" : "workday", ...reminderText(r),
@@ -924,12 +933,12 @@ export default function App() {
       };
     }),
     ...allItemsForNotif.filter((i) => i?.status === "critical").map((i) => ({
-      id: `critical-${i.code}`, type: "critical",
+      id: stockAlertId("critical", i, bellNowMs), type: "critical",
       title: `Critical: ${i.name}`,
       desc:  `Only ${i.stock} ${i.unit} remaining — minimum is ${i.min} ${i.unit}`,
     })),
     ...allItemsForNotif.filter((i) => i?.status === "warning").map((i) => ({
-      id: `warning-${i.code}`, type: "warning",
+      id: stockAlertId("warning", i, bellNowMs), type: "warning",
       title: `Low Stock: ${i.name}`,
       desc:  `${i.stock} ${i.unit} left, below minimum of ${i.min} ${i.unit}`,
     })),

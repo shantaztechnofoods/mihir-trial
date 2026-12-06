@@ -11,7 +11,7 @@ import {
   AUTH_TIMEOUT_MS, LOGOUT_TIMEOUT_MS, SLOW_NETWORK_MSG,
   authEventAction, decideSessionLoad, quietRetryDelay,
   withTimeout, isAuthTimeout, clearStoredSupabaseSession,
-  decideAccountCheck, ACCOUNT_RECHECK_MS, ACCOUNT_RECHECK_MIN_GAP_MS,
+  decideAccountCheck, ACCOUNT_RECHECK_MS, ACCOUNT_RECHECK_MIN_GAP_MS, profileRefresh,
 } from "./sessionDecisions.js";
 
 function safeLocalStorage() {
@@ -41,6 +41,8 @@ export function AuthProvider({ children }) {
   const [users,      setUsersState] = useState(() => SUPA ? [] : getUsers());
   const [roles,      setRolesState] = useState(() => SUPA ? {} : getRoles());
   const [supaUser,   setSupaUser]   = useState(null);            // Supabase-mode current user (already mapped)
+  const supaUserRef = useRef(null);                                 // latest supaUser for the account re-check
+  supaUserRef.current = supaUser;
   const [isLoading,  setIsLoading]  = useState(SUPA);            // true while initial session is restored
   // Set when session restore fails (network/RLS/etc.). Surfaces a retry UI at the app shell
   // instead of the "Invalid username or password" scenario or a silent stuck-on-loading screen.
@@ -197,6 +199,20 @@ export function AuthProvider({ children }) {
       }
       if (cancelled || loadedUserId.current !== uid) return;
       const decision = decideAccountCheck({ loadedUserId: uid, failed, authError, authUserId, profile, profileError });
+      if (decision.action === "ok") {
+        // Review #3 — apply an admin's edit (departments / role / name) to the
+        // open tab. Never signs anyone out; a failed roles read keeps the old map.
+        const { changed, roleChanged } = profileRefresh(supaUserRef.current, profile);
+        if (!changed) return;
+        if (roleChanged) {
+          let rolesMap = null;
+          try { rolesMap = await withTimeout(fetchAllRoles(), AUTH_TIMEOUT_MS); } catch { rolesMap = null; }
+          if (cancelled || loadedUserId.current !== uid) return;
+          if (rolesMap && Object.keys(rolesMap).length) setRolesState(rolesMap);
+        }
+        setSupaUser(profile);
+        return;
+      }
       if (decision.action !== "signout") return;
       clearTimeout(retryTimer.current);
       retryAttempt.current = 0;
