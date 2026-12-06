@@ -16,6 +16,7 @@ import { localIsoDate } from "../../stores/localDate.js";
 import { preferredVendorName } from "../../utils/preferredVendor.js";
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
+import { inwardDisplayDate, inwardExportRows, sortInwardNewestFirst } from "./inwardLog.js";
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 
@@ -50,6 +51,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
 
   const handleSubmit = async () => {
     if (submitting) return;                 // duplicate-inward guard
+    if (!canDo("inward", "submit")) return; // 2026-12-06 — Enter in Qty must not bypass the permission
     const n = parseStoreQty(qty);
     const e = {};
     if (!selectedCode)             e.item = "Select an item";
@@ -63,7 +65,9 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
       if (res && res.success === false) return;   // movement rejected — error toast already shown, don't log a phantom inward
       if (onInwardComplete) onInwardComplete(selectedItem.code, selectedItem.category, n);
       const entry = {
-        id: Date.now(), date: fmtDate(new Date()),
+        // Temporary id until the DB row comes back (App swaps in the real id);
+        // createdAt is the creation time the undo marker keys on.
+        id: Date.now(), createdAt: new Date().toISOString(), date: fmtDate(new Date()),
         vendor: vendor || "—", item: selectedItem.name,
         code: selectedItem.code, unit: selectedItem.unit, qty: n, notes: notes || "—",
       };
@@ -97,7 +101,8 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
           // Was a dead button.
           if (!appInwardLog.length) { alert("No inward entries to export yet."); return; }
           const XLSX = await loadXLSX();
-          const ws = XLSX.utils.json_to_sheet(appInwardLog.map((e) => ({ Date: e.date, Code: e.code, Item: e.item, Qty: e.qty, Unit: e.unit, Vendor: e.vendor, Notes: e.notes, PO: e.fromPO || "" })));
+          // ISO dates (Excel sorts them) + Status "Undone by X · reason" for undone rows.
+          const ws = XLSX.utils.json_to_sheet(inwardExportRows(sortInwardNewestFirst(appInwardLog), undoneEntryMap));
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Inward");
           XLSX.writeFile(wb, `inward-log-${localIsoDate()}.xlsx`);
         }}><LeadIcon e="⬇️" />Export Log</Btn>
@@ -148,7 +153,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
             <div>
               <ILabel text="Quantity" req />
               <input type="number" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)}
-                     onKeyDown={(e) => e.key === "Enter" && handleSubmit()}
+                     onKeyDown={(e) => e.key === "Enter" && canDo("inward", "submit") && handleSubmit()}
                      aria-label="Quantity" placeholder="Enter quantity" className={inpCls(errors.qty)}
                      style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif" }} />
               {errors.qty && <div className="text-[10px] text-red-600 mt-1">{errors.qty}</div>}
@@ -242,7 +247,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
 
         {/* ── Log ── */}
         {appInwardLog.length > 0 && (() => {
-          const combined = [...appInwardLog].sort((a, b) => b.id - a.id);
+          const combined = sortInwardNewestFirst(appInwardLog);
           return (
             <div className="section-card p-5" style={{ animation: "slideUp 0.4s ease both" }}>
               <div className="flex items-center gap-2 mb-4">
@@ -266,7 +271,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                     {combined.slice(0, inwardLogRows.shown).map((entry) => { const undone = isEntryUndone("inward", entry, undoneEntryMap); return (
                       <tr key={entry.id} data-undone={undone ? "1" : undefined} style={undone ? { textDecoration: "line-through", opacity: 0.6 } : undefined}
                           className={`border-b border-slate-200 hover:bg-transparent transition-colors ${entry.fromPO ? "bg-green-500/[0.02]" : ""}`}>
-                        <td className="px-4 py-2 text-[10px] text-slate-500 font-mono">{entry.date}</td>
+                        <td className="px-4 py-2 text-[10px] text-slate-500 font-mono">{inwardDisplayDate(entry)}</td>
                         <td className="px-4 py-2 text-[10px] text-slate-400">
                           {entry.vendor}
                           {entry.fromPO && <span className="ml-1.5 text-[8px] font-bold text-green-500 bg-green-500/10 border border-green-500/20 px-1 py-0.5 rounded">AUTO</span>}

@@ -44,6 +44,7 @@ export function VendorImportModal({ vendorList, onImport, onClose }) {
 
   const readyCount  = (rows || []).filter((r) => r._status === "ready").length;
   const updateCount = (rows || []).filter((r) => r._status === "update").length;
+  const archivedCount = (rows || []).filter((r) => r._status === "archived").length;
 
   const handleImport = () => {
     const toImport = (rows || []).filter((r) => r._status === "ready" || r._status === "update");
@@ -149,6 +150,7 @@ export function VendorImportModal({ vendorList, onImport, onClose }) {
                 <div className="flex items-center gap-3 text-[10px]">
                   {readyCount  > 0 && <span className="font-bold text-green-700">{readyCount} new</span>}
                   {updateCount > 0 && <span className="font-bold text-yellow-300">{updateCount} existing — missing fields will be filled in</span>}
+                  {archivedCount > 0 && <span className="font-bold text-red-600">{archivedCount} skipped — {archivedCount === 1 ? "matches an archived vendor" : "match archived vendors"}, restore first</span>}
                 </div>
               </div>
               <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.08)" }}>
@@ -165,7 +167,9 @@ export function VendorImportModal({ vendorList, onImport, onClose }) {
                       {rows.map((r, i) => (
                         <tr key={i} style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
                           <td className="px-3 py-2.5 whitespace-nowrap">
-                            {r._status === "ready"
+                            {r._status === "archived"
+                              ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-red-600" title={r._message} style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.22)" }}>✕ {r._message}</span>
+                              : r._status === "ready"
                               ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-green-700" style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.22)" }}>✓ New</span>
                               : <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-yellow-300" style={{ background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.25)" }}>↻ Update existing</span>}
                           </td>

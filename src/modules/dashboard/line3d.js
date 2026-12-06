@@ -88,29 +88,44 @@ export function zoneGrid(ids, w = BOX_W, widths = null) {
  *   ready:    [{ id, photo }] ready-today machines (shown on the Ready bay)
  */
 export const PHONE_DPR = 1.5;
-export function mountLine(host, { zones, machines, ready = [], rackCount = 0, dark = false, reduce = false, lite = false, onSpan, onPick, onHover } = {}) {
+// safe (2026-12-06, gpuCheck.js): software / weak GPU → DPR 1, no MSAA, no shadow
+// map, no environment map and normal (not additive) blending, so a factory PC or
+// TV never runs out of graphics memory. onLost: the browser dropped the WebGL
+// context (GPU reset / out of memory) → the view falls back to Line.
+export const SAFE_DPR = 1, MAX_CANVAS_PX = 2560; // big TV: never a buffer wider than 2560 device px
+export function dprFor(deviceDpr, { lite = false, safe = false, width = 0 } = {}) {
+  const d = Number(deviceDpr) > 0 ? Number(deviceDpr) : 1;
+  if (safe) return Math.min(d, SAFE_DPR);
+  if (lite) return Math.min(d, PHONE_DPR);
+  const byWidth = width > 0 ? Math.max(1, MAX_CANVAS_PX / width) : 2;
+  return Math.min(d, 2, byWidth);
+}
+export function mountLine(host, { zones, machines, ready = [], rackCount = 0, dark = false, reduce = false, lite = false, safe = false, onSpan, onPick, onHover, onLost } = {}) {
   const N = zones.length;
-  const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: lite ? "default" : "high-performance" });
-  r.setPixelRatio(Math.min(window.devicePixelRatio || 1, lite ? PHONE_DPR : 2));
+  const noEnv = lite || safe, noShadow = lite || safe;
+  const r = new THREE.WebGLRenderer({ antialias: !safe, alpha: true, powerPreference: lite || safe ? "default" : "high-performance" });
+  r.setPixelRatio(dprFor(window.devicePixelRatio || 1, { lite, safe, width: host.clientWidth || 0 }));
+  const onCtxLost = (e) => { try { e.preventDefault(); } catch { /* ignore */ } if (onLost) onLost(); };
+  r.domElement.addEventListener("webglcontextlost", onCtxLost);
   r.setClearColor(0x000000, 0);
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = dark ? 1.05 : 1.12;
   r.outputColorSpace = THREE.SRGBColorSpace;
-  r.shadowMap.enabled = !lite; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true; // static floor: re-draw shadows only when a machine moves
+  r.shadowMap.enabled = !noShadow; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true; // static floor: re-draw shadows only when a machine moves
   host.appendChild(r.domElement);
   const maxAniso = r.capabilities.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : 4;
   const sc = new THREE.Scene();
   // Phone: no image-based light (the PMREM pass + its shaders cost most of a second on a
   // mid phone); the hemisphere + key + a soft front fill light the scene instead.
   let envTex = null;
-  if (!lite) { const pmrem = new THREE.PMREMGenerator(r); envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose(); sc.environment = envTex; }
+  if (!noEnv) { const pmrem = new THREE.PMREMGenerator(r); envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose(); sc.environment = envTex; }
   const mark = (n) => { try { performance.mark(n); } catch { /* old browser */ } };
   mark("dash3d-env");
   const cam = new THREE.PerspectiveCamera(8, 6, 1, 2000);
   const baseCam = new THREE.PerspectiveCamera(8, 6, 1, 2000); // never zooms: zone chips stay put
-  sc.add(new THREE.HemisphereLight(0xffffff, dark ? 0x0d2224 : 0xdfe5ee, lite ? (dark ? 1.1 : 1.5) : dark ? 0.55 : 0.75));
-  if (lite) { const fill = new THREE.DirectionalLight(0xffffff, dark ? 0.5 : 0.7); fill.position.set(0, 4, 12); sc.add(fill); }
+  sc.add(new THREE.HemisphereLight(0xffffff, dark ? 0x0d2224 : 0xdfe5ee, noEnv ? (dark ? 1.1 : 1.5) : dark ? 0.55 : 0.75));
+  if (noEnv) { const fill = new THREE.DirectionalLight(0xffffff, dark ? 0.5 : 0.7); fill.position.set(0, 4, 12); sc.add(fill); }
   const key = new THREE.DirectionalLight(0xffffff, dark ? 1.5 : 1.9);
-  key.castShadow = !lite; sc.add(key, key.target);
+  key.castShadow = !noShadow; sc.add(key, key.target);
 
   const textures = envTex ? [envTex] : [];
   const tex = (w, h, draw, srgb = true) => {
@@ -153,7 +168,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     const col = new THREE.Color(C[k]);
     lampOn[k] = new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.25), toneMapped: false });
     lampOff[k] = new THREE.MeshStandardMaterial({ color: col.clone().lerp(new THREE.Color(dark ? 0x1d3436 : 0xcbd5e1), 0.72), roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.8, envMapIntensity: 0.9 });
-    haloMat[k] = new THREE.SpriteMaterial({ map: radial(C[k], "rgba(0,0,0,0)", C[k] + "55"), transparent: true, depthWrite: false, toneMapped: false, opacity: dark ? 0.9 : 0.55, blending: dark ? THREE.AdditiveBlending : THREE.NormalBlending });
+    haloMat[k] = new THREE.SpriteMaterial({ map: radial(C[k], "rgba(0,0,0,0)", C[k] + "55"), transparent: true, depthWrite: false, toneMapped: false, opacity: dark ? 0.9 : 0.55, blending: dark && !safe ? THREE.AdditiveBlending : THREE.NormalBlending });
   }
   const lampOf = (state) => (state === "late" || state === "near" || state === "ok" || state === "hold" ? state : null);
   const andon = (s, poleH) => {
@@ -617,10 +632,11 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     },
     setHover: (sn) => setHover(sn ? units.get(String(sn)) || null : null),
     isZoomed: () => zoomTarget === 1,
-    info: () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures, dpr: r.getPixelRatio(), shadows: r.shadowMap.enabled, programs: (r.info.programs || []).length }),
+    info: () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures, dpr: r.getPixelRatio(), shadows: r.shadowMap.enabled, safe, programs: (r.info.programs || []).length }),
     stop() {
       if (!run) return;
       run = false; cancelAnimationFrame(raf); raf = 0;
+      r.domElement.removeEventListener("webglcontextlost", onCtxLost); // our own forceContextLoss() below is not a failure
       ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis);
       r.domElement.removeEventListener("pointermove", onMove);
       r.domElement.removeEventListener("pointerleave", onLeave);
