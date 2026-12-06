@@ -869,7 +869,9 @@ export function createMachineTrackerHandlers(shell) {
         const pi = await createJobOnce(jobKey, {
           machineId: handover.machineId,
           raisedInHandoverId: handoverId,
-          raisedInDepartment: handover.fromDepartment,
+          // Raised BY the receiving department at Accept (2026-12-06); owed by
+          // the sending department (assignedDepartment below).
+          raisedInDepartment: handover.toDepartment,
           // The Accept modal asks "any work from <fromDepartment> still
           // pending?", so that department owns the fix. Without this the item
           // was saved Unassigned: it showed under "Unassigned" in Departments
@@ -887,7 +889,7 @@ export function createMachineTrackerHandlers(shell) {
             type: "pending_item_raised", module: "Machine",
             action: `Pending item raised: ${desc}  (${handover.bomKey}${handover.serialNo ? ` [${handover.serialNo}]` : ""})`,
             ref: handover.bomKey, serialNo: handover.serialNo || "",
-            details: { handoverId, machineId: handover.machineId, raisedInDepartment: handover.fromDepartment, itemCode: job.itemCode || undefined, qty: job.qty ?? undefined, reason: job.reason || undefined },
+            details: { handoverId, machineId: handover.machineId, raisedInDepartment: handover.toDepartment, itemCode: job.itemCode || undefined, qty: job.qty ?? undefined, reason: job.reason || undefined },
           });
         } else {
           saveFailed("Pending item", pi.error);

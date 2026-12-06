@@ -173,6 +173,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   then moves stock (`handleAddOutward` `handlers.js:17`). If a later stock move fails the machine is removed again
   (`handleAbortMachineCreate` `handlers.js:303`).
 * **Shortfall → Pending Stock**: lines without enough stock become Pending Stock rows (no stock moves for them).
+* **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
+  on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
+  BOM rollback names any part that was NOT returned to stock.
 * **"Not issued" parts → pending jobs owed by Stores** (`raiseNotIssuedJobs` `handlers.js:113`): a part the operator did not issue
   (with a reason) becomes a pending job of kind *owed* on the machine. The machine can move through departments but **cannot become Ready** until it is received.
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
@@ -357,6 +360,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * `handleIssuePendingPart` `:196`: issue the missing part from stock to that machine (outward under the same serial), then close the job.
 * `handleResolvePendingItem` `:69`: mark work completed.
 * Job history line inside the machine report.
+* **Part received = fitted** (2026-12-06): a receipt the database added to stock is issued straight out to the machine
+  (stock movement + BOM outward under the machine serial, audit `pending_item_fitted`; refused → `pending_item_fit_failed`
+  + red toast). Toast "Part received · fitted to <machine>". Logic `planFitOnReceipt` in `pendingJobs.js`.
+* **Only the assigned department (or an admin)** sees Part received / Work completed / Close job (`canActOnPendingJob`);
+  the actor's own department is recorded (`pendingJobActorDepartment`). **Close job** for a fully received part job still
+  open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
 
 ---
 
