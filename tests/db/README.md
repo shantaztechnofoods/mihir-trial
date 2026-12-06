@@ -97,3 +97,11 @@ overrides are honoured; writes and `receive_po` are unchanged; rollback
 restores the old rule. Note: `074_dev_audit_safety_tests.sql` asserts the
 074-era full-receive inward rows — run it against `build_local_db.sh 074`
 (one check differs on 075+, by design of 075).
+
+## 078 — fit a received pending part to its machine
+
+`bash tests/db/build_local_db.sh 078` then
+`su postgres -c "psql -q -d erp_test -f tests/db/078_pending_part_fit_tests.sql"`: `fit_pending_part()` lets the
+job's assigned department (Finish & Transfer only, no stock-out permission), a Stores job's inward user or an
+Admin issue a received part out to the machine; other departments, disabled users and anon are refused; one
+fit per receipt (retry = no-op), never more than was received into stock, all or nothing.
