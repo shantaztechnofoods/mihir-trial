@@ -597,8 +597,12 @@
   .modal-backdrop span:has(> button[data-finish-confirm]) { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; }
   /* fast tap: was `span:has(> button[data-finish-confirm]) > button` (that span holds only this button); :is(button) keeps the old specificity */
   .modal-backdrop span > button[data-finish-confirm]:is(button) { flex: 0 1 auto; }
+  /* 2026-12-06 go-live phone audit: "Finish & Transfer → Electrical" ran off a 360px screen — wrap it, a size smaller */
+  @media (max-width: 420px) {
+    .modal-backdrop span > button[data-finish-confirm]:is(button) { white-space: normal; overflow-wrap: anywhere; text-align: center; font-size: 13px !important; line-height: 1.25; padding: 6px 12px !important; }
+  }
   [data-accept-confirm] { white-space: nowrap; font-weight: 600 !important; }
-  .modal-backdrop [data-voice-record] { min-width: 40px !important; min-height: 40px !important; }
+  .modal-backdrop [data-voice-record] { min-width: 44px !important; min-height: 44px !important; } /* 2026-12-06: 44px touch target */
   [data-accept-signature] button { min-height: 40px !important; padding-left: 14px; padding-right: 14px; border-radius: 10px !important; font-weight: 600 !important; box-shadow: none !important; }
 }
 
