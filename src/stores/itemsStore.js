@@ -49,6 +49,16 @@ function toRow(item, category) {
   };
 }
 
+// Preferred vendor link, else the first one (null when none).
+function primaryVendorLink(links) {
+  if (!Array.isArray(links) || !links.length) return null;
+  return links.find((l) => l && l.role === "Preferred") || links[0] || null;
+}
+export function vendorFromLinks(links) {
+  const l = primaryVendorLink(links);
+  return String(l?.vendorName || l?.name || "").trim();
+}
+
 function fromRow(r) {
   const stock    = Number(r.stock) || 0;
   const reserved = Number(r.reserved_stock) || 0;
@@ -70,7 +80,9 @@ function fromRow(r) {
     status:           recomputeStatus(stock, Number(r.min_stock) || 0),
     location:         r.location || "",
     lastPurchaseRate: r.last_purchase_rate || 0,
-    vendor:           "",                          // derived at render time from vendorLinks
+    // Vendor column / sort / search / export read item.vendor — derive it from
+    // the Preferred link (else the first), same rule as AddItemModal's save.
+    vendor:           vendorFromLinks(r.vendor_links),
     vendorLinks:      r.vendor_links || [],
     trend:            Array.isArray(r.trend) ? r.trend : [0, 0, 0, 0, stock],
     history:          [],                          // hydrated on demand from item_history
