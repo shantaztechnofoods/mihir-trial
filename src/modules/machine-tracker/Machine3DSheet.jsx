@@ -14,6 +14,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MACHINE_PARTS } from "./machine3dParts.js";
+import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 
 const loadScene = () => import("./machine3dScene.js");
 const PHONE_MQ = "(max-width: 767px)";
@@ -56,16 +57,20 @@ export default function Machine3DSheet({ machine, photoUrl, onClose }) {
   const [state, setState] = useState(phone ? "picture" : "loading"); // picture | loading | ready | failed
   const [note, setNote] = useState("");
   const [photoBroken, setPhotoBroken] = useState(false);
-  const stageRef = useRef(null), apiRef = useRef(null), closeRef = useRef(null), pinRefs = useRef({});
+  const sheetRef = useRef(null), stageRef = useRef(null), apiRef = useRef(null), closeRef = useRef(null), pinRefs = useRef({});
   const name = machine.bomLabel || machine.bomKey || "Machine";
 
-  // Focus the close button; Esc closes; focus returns to the opener.
+  // Tab / Shift+Tab stay inside the sheet; focus returns to the opener on close.
+  // Declared before the effect below so it records the real opener first.
+  useDialogFocus(sheetRef);
+  // Focus the close button; Esc closes. (Focus goes back to the opener through
+  // useDialogFocus above — one restore, so React's dev double-mount cannot leave
+  // focus on the removed close button.)
   useEffect(() => {
-    const opener = document.activeElement;
     closeRef.current?.focus();
     const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
     document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); try { opener?.focus?.(); } catch { /* ignore */ } };
+    return () => { document.removeEventListener("keydown", onKey); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Start / stop the 3D scene.
@@ -98,7 +103,7 @@ export default function Machine3DSheet({ machine, photoUrl, onClose }) {
   return createPortal(
     <div className="m3d-backdrop" role="presentation" data-m3d-sheet={machine.id}
          onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="m3d-sheet" role="dialog" aria-modal="true" aria-labelledby="m3d-title">
+      <div ref={sheetRef} className="m3d-sheet" role="dialog" aria-modal="true" aria-labelledby="m3d-title">
         <div className="m3d-head">
           <div className="min-w-0">
             <div id="m3d-title" className="m3d-title" title={name}>{name}</div>

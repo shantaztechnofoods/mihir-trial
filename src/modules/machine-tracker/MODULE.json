@@ -98,6 +98,7 @@
     "shared/ui/SignaturePad.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/toast.js",
+    "shared/ui/useDialogFocus.js",
     "shared/ui/useSwap.js",
     "shared/voice/VoiceNote.jsx"
   ],
