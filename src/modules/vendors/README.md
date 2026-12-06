@@ -19,6 +19,7 @@ The vendor list: add / edit, archive / restore (a vendor is never deleted), Exce
 | `handlers.js` | `createVendorsHandlers(shell)` — the vendor writes |
 | `index.js` | public surface: `VendorsPage` |
 | `MODULE.json` | manifest |
+| `vendorMatch.js` | pure vendor ↔ PO matching: by `vendorId` first, name only for older POs (`posForVendor`, `poCountsByVendorId`) |
 
 ## How it plugs into the app
 | component | prop | handler |

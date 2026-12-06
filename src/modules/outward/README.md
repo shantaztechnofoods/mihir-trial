@@ -15,6 +15,8 @@ Stock movements: Outward (manual issue and BOM issue to a rack or straight to pr
 | `OutwardPage.jsx` | 1135 |
 | `handlers.js` | 479 |
 | `index.js` | 5 |
+| `abortMachine.js` | 19 — pure helpers used by `handleAbortMachineCreate`: how a half-created machine is taken back out (rack RPC or hold + ask Super Admin) |
+| `historyQty.js` | 19 — Outward History "Qty" cell: never adds different units together (`historyQtyLabel`) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `OutwardPage`

@@ -13,6 +13,7 @@ Chat assistant that answers questions about the ERP data through the `ai-assista
 |---|---|
 | `AIPage.jsx` | 209 |
 | `index.js` | 4 |
+| `aiErrors.js` | 21 — plain error messages for a failed AI Assistant call (`aiErrorMessage`); pure, tested in node |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `AIPage`
