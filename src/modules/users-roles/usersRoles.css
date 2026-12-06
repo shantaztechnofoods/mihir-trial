@@ -8,7 +8,9 @@
    x=499-737 on a 390 px phone and x=747-950 on a 768 px tablet, off screen. */
 @media (max-width: 1023.98px) {
   .um-table { min-width: 0 !important; }
-  .um-table thead { display: none; }
+  /* !important: the 768-1279 table rule in index.css (.rounded-xl > table > thead
+     { display: table-header-group }) put the header row back above the cards. */
+  .um-table > thead { display: none !important; }
   .um-table, .um-table tbody { display: block; }
   .um-table tbody > tr:not(.um-empty) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; padding: 12px 16px; }
   .um-table tbody > tr > td { display: block; padding: 0 !important; min-width: 0; overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from "react";
+import "./audit-trail.css";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import { useAuth } from "../../auth/AuthContext.jsx";

@@ -1,0 +1,23 @@
+/* Order Pipeline board — tablet layout (2026-12-06 tablet sweep). LAYOUT ONLY.
+   The board is a 1160px row of columns in a sideways scroller. Before, at 768px
+   the 3rd column was cut at the right edge with nothing saying "scroll".
+   · under 900px the columns stack, one under another, full width;
+   · from 900px the row scrolls as before, with a visible scrollbar and a soft
+     fade on the right edge (56px spare room at the end so the fade never hides
+     the last column). */
+@media screen and (min-width: 768px) and (max-width: 899.98px) {
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 { overflow-x: hidden !important; overflow-y: auto !important; }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 > div { flex-direction: column; min-width: 0 !important; height: auto !important; gap: 20px; }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 > div > div { flex: none !important; min-width: 0 !important; max-width: none !important; }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 > div > div > .overflow-y-auto { flex: none !important; overflow: visible !important; }
+}
+@media screen and (min-width: 900px) {
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 {
+    scrollbar-width: thin; scrollbar-color: rgba(40, 60, 75, .35) transparent;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 > div[style*="min-width"] { min-width: 1216px !important; padding-right: 56px; }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5::-webkit-scrollbar { height: 8px; }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5::-webkit-scrollbar-thumb { background: rgba(40, 60, 75, .35); border-radius: 8px; }
+}
