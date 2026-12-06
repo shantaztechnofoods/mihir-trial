@@ -35,7 +35,14 @@ create policy item_media_auth_delete on storage.objects for delete to authentica
 -- (EXECUTE is only checked when a trigger is created, not when it fires.)
 revoke execute on function public.handle_new_auth_user()       from public, anon, authenticated;
 revoke execute on function public.machine_log_rack_set_guard() from public, anon, authenticated;
-revoke execute on function public.rls_auto_enable()            from public, anon, authenticated;
+-- rls_auto_enable() is a Supabase-provided event-trigger function that only some projects have
+-- (MIHIR TRIAL has it, ERP LIVE does not) — revoke only when it exists.
+do $$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    execute 'revoke execute on function public.rls_auto_enable() from public, anon, authenticated';
+  end if;
+end $$;
 
 -- L1. Pin search_path on the 4 functions the advisor flags.
 alter function public.set_updated_at()          set search_path = public, pg_temp;

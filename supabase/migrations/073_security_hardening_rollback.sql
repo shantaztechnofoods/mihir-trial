@@ -13,7 +13,7 @@ create policy item_media_auth_delete on storage.objects for delete to authentica
 
 grant execute on function public.handle_new_auth_user()       to public, anon, authenticated;
 grant execute on function public.machine_log_rack_set_guard() to public, anon, authenticated;
-grant execute on function public.rls_auto_enable()            to public, anon, authenticated;
+do $$ begin if to_regprocedure('public.rls_auto_enable()') is not null then execute 'grant execute on function public.rls_auto_enable() to public, anon, authenticated'; end if; end $$;
 
 alter function public.set_updated_at()          reset search_path;
 alter function public.reject_audit_change()     reset search_path;
