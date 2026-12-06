@@ -7,3 +7,21 @@
   html[data-theme="dark"] body .modal-backdrop.modal-backdrop > div:not(.tc-form) { background-color: #1a272f !important; }
   html body .modal-backdrop :is(.overflow-y-auto, .overflow-auto) { overscroll-behavior: contain; }
 }
+/* 2026-12-06 (MT phone a11y) — a pop-up that takes focus itself on open
+   (<FocusDialog>, tabIndex -1) is not a control: no ring around the whole sheet.
+   Its buttons and fields keep their own focus rings. */
+[data-focus-dialog]:focus { outline: none; }
+/* Signature pad Clear / Save on a narrow screen: 44px even with a mouse-type
+   pointer (coarse pointers already get 44px from index.css). */
+@media screen and (max-width: 767.98px) {
+  html body .sig-pad-btns > button { min-height: 44px !important; }
+}
+/* Signature "Save Signature": the glass CTA sheen (glass.css D1) put white 13px text
+   at 4.1:1 on the top of the button. Same blue capsule, no sheen, a slightly deeper
+   top stop: ≥ 5:1 everywhere behind the words (WCAG 1.4.3). */
+html body :is(#root) .sig-pad-btns > button.wu-sig-save:where(:not(:disabled)) {
+  background: linear-gradient(180deg, #3a63e8 0%, #2a4fd6 100%) !important; color: #fff !important;
+}
+html[data-theme="dark"] body :is(#root) .sig-pad-btns > button.wu-sig-save:where(:not(:disabled)) {
+  background: linear-gradient(180deg, #1a6acc 0%, #0a56b8 100%) !important; color: #fff !important;
+}

@@ -33,6 +33,7 @@ import { waAlertTime, waDispatch } from "../whatsapp/index.js";
 import { fmtDate, svgDataUri } from "../../shared/format.js";
 import { DISPLAY_STAGES, DISPLAY_STAGE_COLORS, MACHINE_STAGES, STAGE_COLORS, displayStageOf } from "../../shared/machineStages.js";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
+import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
@@ -121,7 +122,7 @@ function StaffSection({ title, count, hint, children }) {
     <div className="wu-section" data-staff-section={title}>
       <div className="wu-section-head">
         <h2 className="wu-section-title">{title}</h2>
-        <span className={`wu-count${count ? " is-on" : ""}`} aria-label={`${count} machines`}><Count value={count} aria-hidden="true" /></span>
+        <span className={`wu-count${count ? " is-on" : ""}`}><span className="sr-only">{count} machines</span><Count value={count} aria-hidden="true" /></span>
         {hint && <span className="wu-section-hint">{hint}</span>}
       </div>
       {children}
@@ -1704,6 +1705,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </div>
       )}
 
+      {/* 2026-12-06 (MT phone a11y) — the region stays mounted so screen readers announce each toast. */}
+      <div role="status" aria-live="polite" aria-atomic="true" data-mt-toast-live>
       {toast && (() => {
         const prio = toast.priority || "info";
         const icon = prio === "urgent" ? "🔴" : prio === "warning" ? "🟡" : "🟢";
@@ -1719,10 +1722,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             <div className="text-xs font-bold text-slate-900">{toast.text}</div>
             <div className="text-[10px] text-slate-500 mt-0.5">{toast.sub}</div>
           </div>
-          <button onClick={() => setToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button type="button" aria-label="Dismiss notification" onClick={() => setToast(null)} className="ml-1 -mr-3 w-11 h-11 flex-shrink-0 inline-flex items-center justify-center rounded-full text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
         );
       })()}
+      </div>
       </div>
 
       <Topbar title="Machine Tracker" subtitle="Mechanical → Electrical → Trial → Ready">
@@ -4452,8 +4456,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div data-hold-modal className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && !holdModal.busy && setHoldModal(null)}>
-            <div className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
-              <h3 className="text-base font-black text-slate-800 mb-1">{holdModal.release ? "Release ON HOLD" : "Put machine ON HOLD"}</h3>
+            <FocusDialog aria-labelledby="mt-hold-title" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
+              <h3 id="mt-hold-title" className="text-base font-black text-slate-800 mb-1">{holdModal.release ? "Release ON HOLD" : "Put machine ON HOLD"}</h3>
               <p className="text-[11px] text-slate-500 mb-3">{m.bomKey}{m.serialNo ? ` · S/N ${m.serialNo}` : ""} · now in {m.currentDepartment || m.stage}</p>
               {holdModal.release ? (
                 <p className="text-[11px] text-slate-600 mb-3">On hold since {m.holdAt ? new Date(m.holdAt).toLocaleString() : "—"}: {m.holdReason || "no reason recorded"}. Releasing lets the machine be finished, transferred and accepted again.</p>
@@ -4484,7 +4488,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <LeadLabel text={holdModal.busy ? "Saving…" : holdModal.release ? "▶ Release ON HOLD" : "⏸ Put ON HOLD"} />
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4881,10 +4885,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={(e) => { if (e.target === e.currentTarget && !raiseBusy) { setRaiseModal(null); } }}>
-          <div className="relative w-full max-w-lg rounded-2xl p-6"
+          <FocusDialog aria-labelledby="mt-raise-title" className="relative w-full max-w-lg rounded-2xl p-6"
                style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
             <ModalX disabled={raiseBusy} onClose={() => { setRaiseModal(null); }} />
-            <h3 className="text-base font-black text-slate-800 mb-1">Report an issue</h3>
+            <h3 id="mt-raise-title" className="text-base font-black text-slate-800 mb-1">Report an issue</h3>
             <p className="text-[11px] text-slate-500 mb-4">
               {m.bomKey}{m.serialNo ? ` · S/N ${m.serialNo}` : ""} · in {here}
             </p>
@@ -4962,7 +4966,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 {raiseBusy ? "Sending…" : (raiseDept ? `Call ${raiseDept}` : "Send")}
               </button>
             </div>
-          </div>
+          </FocusDialog>
         </div>
         );
       })()}
@@ -5233,11 +5237,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
                onClick={(e) => e.target === e.currentTarget && !transferBusy && setFinishModal(null)}>
-            <div className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col bg-white"
+            <FocusDialog aria-labelledby="mt-finish-title" className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col bg-white"
                  style={{ border: "1px solid #e2e8f0", boxShadow: "0 25px 60px rgba(0,0,0,0.18)", maxHeight: "90vh" }}>
               <ModalX onClose={() => setFinishModal(null)} disabled={transferBusy} />
               <div className="px-6 py-5 border-b border-slate-100 flex-shrink-0 bg-white">
-                <div className="text-sm font-black text-slate-900">{rackReturn ? "Finish Assembly · Return to Rack" : "Finish & Transfer"}</div>
+                <div id="mt-finish-title" className="text-sm font-black text-slate-900">{rackReturn ? "Finish Assembly · Return to Rack" : "Finish & Transfer"}</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">{machine.bomKey}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""}{rackReturn ? ` · back to ${slotLabel(machine.rackSlot)}` : ""}</div>
                 {(() => {
                   // World UI: required steps done so far (display only).
@@ -5366,7 +5370,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </button>
                 </span>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -5430,11 +5434,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
                onClick={(e) => e.target === e.currentTarget && !busy && setAcceptModal(null)}>
-            <div className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
+            <FocusDialog aria-labelledby="mt-accept-title" className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
                  style={{ background: "var(--surface-elevated)", border: "1px solid rgba(14,23,38,0.10)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)", maxHeight: "90vh" }}>
               <ModalX onClose={() => setAcceptModal(null)} disabled={!!busy} />
               <div className="px-6 py-5 border-b border-slate-200 flex-shrink-0 bg-white" data-sheet-head>
-                <div className="text-sm font-black text-slate-900">Accept into {handover.toDepartment}</div>
+                <div id="mt-accept-title" className="text-sm font-black text-slate-900">Accept into {handover.toDepartment}</div>
                 <div className="text-[11px] text-slate-400 mt-0.5">{handover.bomKey}{handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}</div>
                 {(() => {
                   // World UI: how far along the required steps are (display only).
@@ -5517,27 +5521,28 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {acceptDeptEmps.length > 0 && (
                       <div data-accept-people className="accept-step rounded-xl px-3 py-3" style={{ background: "#fff", border: "1px solid rgba(14,23,38,0.12)" }}>
                         {stepHead(1, "Receiving employees", selectedTeam.length > 0)}
-                        <label className="text-[12px] font-bold text-slate-700 block mb-1">Main person</label>
-                        <select data-accept-main value={mainName} disabled={busy}
+                        <label htmlFor="mt-accept-main" className="text-[12px] font-bold text-slate-700 block mb-1">Main person</label>
+                        <select id="mt-accept-main" data-accept-main value={mainName} disabled={busy}
                                 onChange={(e) => setMain(e.target.value)}
                                 className="w-full bg-white border-2 border-slate-300 rounded-xl px-3 text-[15px] font-bold text-slate-900 outline-none focus:border-indigo-500"
                                 style={{ minHeight: 50 }}>
                           {mainOptions.map((n) => <option key={n} value={n}>{n}</option>)}
                         </select>
-                        <label className="text-[12px] font-bold text-slate-700 block mt-3 mb-1">Other people</label>
+                        <label htmlFor="mt-accept-add" className="text-[12px] font-bold text-slate-700 block mt-3 mb-1">Other people</label>
                         {others.length > 0 && (
                           <div className="flex flex-wrap gap-2 mb-2">
                             {others.map((n) => (
                               <button key={n} type="button" data-accept-other={n} disabled={busy} onClick={() => toggleTeamMember(n)}
+                                      aria-label={`Remove ${n}`}
                                       className="accept-pop text-[13px] font-bold px-3 rounded-full"
-                                      style={{ minHeight: 40, background: "rgba(34,197,94,0.14)", border: "2px solid rgba(34,197,94,0.5)", color: "#15803d" }}>
+                                      style={{ minHeight: 44, background: "rgba(34,197,94,0.14)", border: "2px solid rgba(34,197,94,0.5)", color: "#15803d" }}>
                                 ✓ {n}  ✕
                               </button>
                             ))}
                           </div>
                         )}
                         {addableOthers.length > 0 && (
-                          <select data-accept-add value="" disabled={busy}
+                          <select id="mt-accept-add" data-accept-add value="" disabled={busy}
                                   onChange={(e) => { if (e.target.value) toggleTeamMember(e.target.value); }}
                                   className="w-full bg-white border-2 border-slate-300 rounded-xl px-3 text-[14px] font-semibold text-slate-700 outline-none focus:border-indigo-500"
                                   style={{ minHeight: 48 }}>
@@ -5558,7 +5563,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <div className="flex items-center justify-between mt-1.5">
                             <div className="accept-pop text-[13px] font-bold text-emerald-700">✓ Signature saved</div>
                             <button type="button" disabled={busy} onClick={() => setField({ sigSvg: null })}
-                                    className="text-[10px] font-bold text-slate-500 hover:text-slate-900 underline">Re-sign</button>
+                                    className="min-h-[44px] px-3 -mr-3 text-[12px] font-bold text-slate-600 hover:text-slate-900 underline">Re-sign</button>
                           </div>
                         </div>
                       ) : (
@@ -5646,7 +5651,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 )}
                 </span>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
