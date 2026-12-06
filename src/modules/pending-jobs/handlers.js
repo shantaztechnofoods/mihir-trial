@@ -69,12 +69,16 @@ export function createPendingJobsHandlers(shell) {
     return res;
   };
 
-  const handleResolvePendingItem = async (id, { notes }) => {
+  // 2026-12-06 — `fromIssue`: internal only (never passed by a screen). "Issue
+  // now" (Outward → BOM permission) issued the part from store, which IS the
+  // job's completion; the assigned-department rule for "Mark completed" must
+  // not leave that job open after the stock already left.
+  const closePendingItem = async (id, { notes } = {}, { fromIssue = false } = {}) => {
     const job = pendingHandoverItems.find((x) => x.id === id) || null;
     const machine = job ? (machineLog.find((m) => String(m.id) === String(job.machineId)) || null) : null;
     // 2026-12-06 — only the department that owes the work (or an admin) may
     // close it; the machine's current department alone is not enough.
-    if (job && !canActOnPendingJob({ job, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete" })) {
+    if (job && !fromIssue && !canActOnPendingJob({ job, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete" })) {
       return { success: false, error: `Only ${job.assignedDepartment || "the assigned department"} or an admin can complete this job.` };
     }
     // Record the actor's real department, not the machine's.
@@ -92,10 +96,11 @@ export function createPendingJobsHandlers(shell) {
       type: "pending_item_resolved", module: "Machine",
       action: `Pending item resolved${machine ? ` for ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}` : ""}`,
       ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
-      details: { itemId: id, notes: notes || "" },
+      details: { itemId: id, notes: notes || "", ...(fromIssue ? { via: "issue_now" } : {}) },
     });
     return res;
   };
+  const handleResolvePendingItem = (id, opts) => closePendingItem(id, opts || {});
 
   // 2026-10-30 — the responsible department records that the missing part has
   // arrived. 2026-11-03: the receipt that completes the quantity also completes
@@ -319,7 +324,7 @@ export function createPendingJobsHandlers(shell) {
         ref: machine.bomKey, serialNo: machine.serialNo || "",
         details: { itemId: id, machineId: machine.id, itemCode: p.itemCode, qty, issueId, slotId: machine.rackSlot || null, originalReason: p.reason || "" },
       });
-      const done = await handleResolvePendingItem(id, { notes: `Part issued from store × ${qty}` });
+      const done = await closePendingItem(id, { notes: `Part issued from store × ${qty}` }, { fromIssue: true });
       if (!done || done.success === false) return { success: true, partial: true, error: `Issued, but the job could not be closed: ${(done && done.error) || "unknown error"} — use Mark completed.` };
       return { success: true };
     } finally {

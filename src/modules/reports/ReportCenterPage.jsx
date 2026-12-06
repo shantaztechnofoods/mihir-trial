@@ -2,7 +2,7 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useRef, useState } from "react";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, formatDuration } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, formatDuration, acceptTiming } from "../../utils/handoverLogic.js";
 import { summarizeMachineRatings, buildDepartmentScoreboard } from "../../utils/ratingLogic.js";
 import { rackKeyNorm } from "../../utils/rackSlots.js";
 import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
@@ -136,10 +136,12 @@ export function ReportCenterPage({
     const active = filteredMachines.filter((m) => m.status !== "completed").length;
     const completed = filteredMachines.filter((m) => m.status === "completed").length;
     const delayedHandovers = filteredHandovers.filter((h) => (h.overrunMinutes || 0) > 0).length;
+    // 2026-12-06 (review #4) — working minutes (closed days do not count),
+    // the same clock as Machine Tracker and the printed hold report.
     const heldHandovers = filteredHandovers.filter((h) =>
       h.status === "pending"
         ? isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now())
-        : (h.acceptedAt && (Date.parse(h.acceptedAt) - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0))
+        : (!!h.acceptedAt && acceptTiming(h).late)
     ).length;
     const openPending = filteredPending.filter(isOpenPendingItem).length;
     const resolvedPending = filteredPending.filter((p) => p.status === "resolved").length;
@@ -160,14 +162,15 @@ export function ReportCenterPage({
   const holdRows = filteredHandovers
     .filter((h) => {
       if (h.status === "pending") return isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now());
-      if (h.acceptedAt) return (Date.parse(h.acceptedAt) - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0);
+      if (h.acceptedAt) return acceptTiming(h).late;
       return false;
     })
     .map((h) => {
-      const until = h.acceptedAt ? Date.parse(h.acceptedAt) : Date.now();
-      // 2026-12-06 — rack hops: the acceptance clock starts at the release.
-      const timeToAccept = Math.max(0, Math.floor((until - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000));
-      const held = Math.max(0, timeToAccept - (h.acceptTimeoutMinutes || 0));
+      // 2026-12-06 — rack hops: the acceptance clock starts at the release;
+      // working minutes only (review #4), to the acceptance or to now.
+      const clock = acceptTiming(h, Date.now());
+      const timeToAccept = clock.minutes;
+      const held = clock.heldMinutes;
       return {
         Machine: h.bomKey, Serial: h.serialNo || "", From: h.fromDepartment, To: h.toDepartment,
         SentAt: h.sentAt || "", AcceptedAt: h.acceptedAt || "", Status: h.status,

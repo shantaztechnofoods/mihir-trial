@@ -111,7 +111,11 @@ test("a hold set before go-live (no time on its line) keeps its paused time afte
 test("Reports: accepted rack hand-overs are timed from the release, not from sentAt", () => {
   const src = readFileSync(new URL("../src/modules/reports/ReportCenterPage.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(src, /Date\.parse\(h\.sentAt\)/);
-  assert.equal((src.match(/Date\.parse\(handoverClockStart\(h\) \|\| h\.sentAt\)/g) || []).length, 3);
+  // 2026-12-06 (review #4) — the three places now use acceptTiming(h), which
+  // starts at handoverClockStart(h) (release on a rack hop) and counts working
+  // minutes; tests/reviewAcceptPath.test.mjs checks its rack-hop behaviour.
+  assert.equal((src.match(/acceptTiming\(h[,)]/g) || []).length, 3);
+  assert.doesNotMatch(src, /Date\.parse\(handoverClockStart\(h\) \|\| h\.sentAt\)/);
 });
 
 test("machineDeptTimer: on hold right now → frozen at holdAt", () => {
