@@ -11,6 +11,7 @@ import {
   AUTH_TIMEOUT_MS, LOGOUT_TIMEOUT_MS, SLOW_NETWORK_MSG,
   authEventAction, decideSessionLoad, quietRetryDelay,
   withTimeout, isAuthTimeout, clearStoredSupabaseSession,
+  decideAccountCheck, ACCOUNT_RECHECK_MS, ACCOUNT_RECHECK_MIN_GAP_MS,
 } from "./sessionDecisions.js";
 
 function safeLocalStorage() {
@@ -53,6 +54,7 @@ export function AuthProvider({ children }) {
   const retryTimer = useRef(null);
   const retryAttempt = useRef(0);
   const loadRef = useRef(null);   // loadFromSession, shared with retryAuthLoad
+  const accountCheckRef = useRef(null); // checkAccount, shared with recheckAccount
 
   // currentUser derivation:
   // - Supabase mode → supaUser state (set on login / session restore)
@@ -162,6 +164,70 @@ export function AuthProvider({ children }) {
     };
     loadRef.current = loadFromSession;
 
+    // ── Account re-check (fix/deactivated-session) ──────────────────────────
+    // Tab refocus no longer reloads the account (authEventAction ignores it), so
+    // a user the Super Admin deactivated would stay signed in on an open tab.
+    // Re-check the user's own row on refocus and every ~5 min while the tab is
+    // visible. decideAccountCheck() signs out ONLY on a definitive answer (row
+    // inactive / deleted, confirmed 401 / invalid session) — a network error,
+    // timeout or 5xx leaves the worker signed in (the #401 phone-session fix).
+    let accountChecking = false;
+    let lastAccountCheck = 0;
+    const checkAccount = async ({ force = false } = {}) => {
+      const uid = loadedUserId.current;
+      if (cancelled || !uid || accountChecking || loginBusy.current > 0) return;
+      const now = Date.now();
+      if (!force && now - lastAccountCheck < ACCOUNT_RECHECK_MIN_GAP_MS) return;
+      accountChecking = true;
+      lastAccountCheck = now;
+      let failed = false, authError = null, authUserId = null, profile = null, profileError = null;
+      try {
+        const { data, error } = await withTimeout(c.auth.getUser(), AUTH_TIMEOUT_MS);
+        authError = error || null;
+        authUserId = data?.user?.id || null;
+        if (!authError && authUserId === uid) {
+          const prof = await withTimeout(fetchUserProfile(uid), AUTH_TIMEOUT_MS);
+          profile = prof?.user || null;
+          profileError = prof?.error || null;
+        }
+      } catch {
+        failed = true;
+      } finally {
+        accountChecking = false;
+      }
+      if (cancelled || loadedUserId.current !== uid) return;
+      const decision = decideAccountCheck({ loadedUserId: uid, failed, authError, authUserId, profile, profileError });
+      if (decision.action !== "signout") return;
+      clearTimeout(retryTimer.current);
+      retryAttempt.current = 0;
+      loadSeq++; // drop any reload still in flight
+      try { await c.auth.signOut({ scope: "local" }); } catch {}
+      clearStoredSupabaseSession(safeLocalStorage());
+      loadedUserId.current = null;
+      setSupaUser(null);
+      setSession(null);
+      setAuthLoadError(decision.message);
+      setIsLoading(false);
+    };
+    accountCheckRef.current = checkAccount;
+    const hasDom = typeof document !== "undefined" && typeof window !== "undefined";
+    const isVisible = () => !hasDom || document.visibilityState !== "hidden";
+    const onVisibility = () => { if (isVisible()) checkAccount(); };
+    const onFocus = () => checkAccount();
+    if (hasDom) {
+      document.addEventListener("visibilitychange", onVisibility);
+      window.addEventListener("focus", onFocus);
+    }
+    const accountTimer = setInterval(() => { if (isVisible()) checkAccount({ force: true }); }, ACCOUNT_RECHECK_MS);
+    const stopAccountCheck = () => {
+      clearInterval(accountTimer);
+      if (hasDom) {
+        document.removeEventListener("visibilitychange", onVisibility);
+        window.removeEventListener("focus", onFocus);
+      }
+      accountCheckRef.current = null;
+    };
+
     // Cap the initial-restore wait so a hung fetch doesn't leave the UI stuck on the
     // loading screen forever. If we haven't heard from Supabase in 8s, drop into the
     // login screen so the operator can act.
@@ -204,7 +270,7 @@ export function AuthProvider({ children }) {
     });
     unsub = () => { try { listener?.subscription?.unsubscribe(); } catch {} };
 
-    return () => { cancelled = true; clearTimeout(initialTimeout); clearTimeout(retryTimer.current); loadRef.current = null; unsub(); };
+    return () => { cancelled = true; clearTimeout(initialTimeout); clearTimeout(retryTimer.current); loadRef.current = null; stopAccountCheck(); unsub(); };
   }, [SUPA]);
 
   // ── login ──────────────────────────────────────────────────────────────────
@@ -487,6 +553,10 @@ export function AuthProvider({ children }) {
     setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, password: hashPassword(newPassword) } : u)));
   }, [setUsers, SUPA]);
 
+  // Re-check the signed-in account now (e.g. after the server refused a write).
+  // Same rules as the refocus check: only a definitive answer signs out.
+  const recheckAccount = useCallback(() => { accountCheckRef.current?.(); }, []);
+
   const roleLabel = currentUser ? getRoleLabel(currentUser, roles) : "";
   const roleColor = currentUser ? getRoleColor(currentUser, roles) : "#B01218";
   const roleIcon  = currentUser ? getRoleIcon(currentUser, roles)  : "👤";
@@ -503,6 +573,7 @@ export function AuthProvider({ children }) {
         isLoading,           // true while Supabase restores the initial session
         authLoadError,       // non-null when session restore failed (roles/profile/timeout)
         retryAuthLoad,       // retries the failed session restore
+        recheckAccount,      // re-checks the account row (deactivated → sign out)
         supabaseMode: SUPA,  // useful for UI hints
       }}
     >

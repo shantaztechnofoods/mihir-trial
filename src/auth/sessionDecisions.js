@@ -76,6 +76,71 @@ export function decideSessionLoad({ loadedUserId = null, sessUserId = null, fail
   return { action: "accept" };
 }
 
+// ── Account re-check (fix/deactivated-session) ─────────────────────────────
+// Tab refocus no longer reloads the account (see authEventAction), so a user
+// the Super Admin deactivated would stay signed in on a tab that was already
+// open. AuthContext re-checks the user's own row on refocus and every ~5 min
+// while the tab is visible. Same rule as above: ONLY a definitive answer signs
+// out — never a network error, a timeout or a 5xx.
+
+export const ACCOUNT_RECHECK_MS = 5 * 60 * 1000;
+export const ACCOUNT_RECHECK_MIN_GAP_MS = 30 * 1000;
+export const DEACTIVATED_MSG = "Your account has been deactivated. Contact your administrator.";
+export const SESSION_ENDED_MSG = "Your session has ended. Please sign in again.";
+export const PROFILE_MISSING_MSG = "User profile missing in database. Contact your administrator.";
+
+// Supabase Auth error codes that mean "this session / user is gone for good".
+const DEFINITIVE_AUTH_CODES = new Set([
+  "session_not_found", "user_not_found", "refresh_token_not_found", "user_banned",
+]);
+
+/**
+ * True only when a supabase auth error is a confirmed rejection of the session:
+ * HTTP 401, or one of the codes above. Network failures (no status /
+ * AuthRetryableFetchError), timeouts and 5xx are never definitive.
+ */
+export function isDefinitiveAuthRejection(err) {
+  if (!err) return false;
+  const name = String(err.name || "");
+  if (/RetryableFetch|Timeout|NetworkError|TypeError|AbortError/i.test(name)) return false;
+  const status = Number(err.status) || 0;
+  if (status === 0 || status >= 500) return false;
+  if (status === 401) return true;
+  return DEFINITIVE_AUTH_CODES.has(String(err.code || ""));
+}
+
+/**
+ * Decide the outcome of one account re-check.
+ *
+ * Input:
+ *   loadedUserId — id of the user signed in on screen (or null)
+ *   failed       — the check threw / timed out
+ *   authError    — error from supabase auth.getUser() (or null)
+ *   authUserId   — id auth.getUser() returned (or null)
+ *   profile      — the user's mapped row, or null when no row came back
+ *   profileError — the row query returned an error
+ *
+ * Returns { action: "ok" | "stay" | "signout", message? }.
+ *   "ok"      — account still active.
+ *   "stay"    — no definitive answer (network, timeout, 5xx...) — do nothing.
+ *   "signout" — row inactive / deleted, or a confirmed 401 / invalid session.
+ */
+export function decideAccountCheck({ loadedUserId = null, failed = false, authError = null, authUserId = null, profile = null, profileError = null } = {}) {
+  if (!loadedUserId || failed) return { action: "stay" };
+  if (authError) {
+    return isDefinitiveAuthRejection(authError)
+      ? { action: "signout", message: SESSION_ENDED_MSG }
+      : { action: "stay" };
+  }
+  // Without a confirmed auth user the row query below may have run without the
+  // user's token, so an empty answer would prove nothing.
+  if (!authUserId || authUserId !== loadedUserId) return { action: "stay" };
+  if (profileError) return { action: "stay" };
+  if (!profile) return { action: "signout", message: PROFILE_MISSING_MSG };
+  if (profile.status && profile.status !== "active") return { action: "signout", message: DEACTIVATED_MSG };
+  return { action: "ok" };
+}
+
 /** Quiet-retry delay: 5 s, 10 s, 20 s, 40 s, then 60 s. */
 export function quietRetryDelay(attempt) {
   const n = Math.max(0, Number(attempt) || 0);
