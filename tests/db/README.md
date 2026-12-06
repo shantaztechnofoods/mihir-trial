@@ -97,3 +97,15 @@ overrides are honoured; writes and `receive_po` are unchanged; rollback
 restores the old rule. Note: `074_dev_audit_safety_tests.sql` asserts the
 074-era full-receive inward rows — run it against `build_local_db.sh 074`
 (one check differs on 075+, by design of 075).
+
+## 077 — pending job raise limited to the caller's departments
+
+`bash tests/db/build_local_db.sh 077` then
+`su postgres -c "psql -q -d erp_test -f tests/db/077_pending_raise_scope_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'`
+(run from the repo root: the file `\i`s the 077 migration and its rollback). `pending_handover_items_insert_outward`
+no longer lets an outward.bom holder (Production) raise a pending job on any machine: the machine must be in, or
+being handed into, one of the caller's departments, or the row must be the exact BOM Outward Stores job
+(Stores / Stores / owed / not_issued|bom_outward, no hand-over) raised by a Stores-side user (Stores department or
+Inward submit). Covers super admin, Admin, department staff of own / other departments, Production (Assembly,
+Mechanical, Stores), Store Manager, Production Head, a disabled user and anon; the guard abort, re-run and rollback.
+Note: re-running 074 after 077 would put this policy back in its 074 form — run 077 again afterwards.
