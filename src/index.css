@@ -2981,7 +2981,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(46,80,214
 .vn-field > textarea{display:block}
 .vn-field-bare{min-height:40px}
 .vn-field-plain > input{padding-right:10px!important}
-.vn-mic{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:36px;height:36px;min-height:36px!important;min-width:36px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+.vn-mic{position:absolute;right:0;top:50%;transform:translateY(-50%);width:44px;height:44px;min-height:44px!important;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;
   border-radius:8px;border:1px solid transparent;background:transparent;color:#475569;font-size:16px;line-height:1;cursor:pointer;transition:background-color .15s,color .15s,transform .1s}
 .vn-field > textarea ~ .vn-mic{top:4px;transform:none}
 .vn-mic:hover{background:rgba(38,64,176,.07);color:#2640B0}
@@ -3014,7 +3014,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(46,80,214
 .ck-label{font-size:15px;line-height:1.35;color:#111827;font-weight:400;min-width:0;overflow-wrap:anywhere}
 .ck-row[data-check-state="ok"] .ck-label{color:#1f2937}
 .ck-must{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;line-height:16px;color:#92400e;background:rgba(180,83,9,.09);white-space:nowrap;vertical-align:1px}
-.ck-no{flex-shrink:0;width:38px;height:38px;min-height:38px!important;margin-right:4px;border-radius:8px;border:1px solid rgba(17,24,39,.12);background:#fff;color:#94a3b8;font-size:13px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+.ck-no{flex-shrink:0;width:44px;height:44px;min-height:44px!important;margin-right:4px;border-radius:8px;border:1px solid rgba(17,24,39,.12);background:#fff;color:#94a3b8;font-size:13px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
 .ck-no:hover{color:#dc2626;border-color:rgba(220,38,38,.35)}
 .ck-no[aria-pressed="true"]{background:#fee2e2;color:#dc2626;border-color:rgba(220,38,38,.5)}
 .ck-reason{padding:0 6px 6px 42px;animation:ckOpen .16s ease-out}
@@ -4088,3 +4088,7 @@ button.rack-btn:disabled { background: #e5e7eb !important; color: #6b7280 !impor
 .app-shell > main > .flex-1:not(.mt-premium) :is(.text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]):not(.modal-backdrop *):not([role="dialog"] *) {
   font-size: 11px !important; /* beats the older 9-10.5 px !important phone/tile rules */
 }
+
+/* 2026-12-06 — go-live phone audit: the browser must never scroll/zoom while a finger
+   draws a signature (the pad also sets touch-action inline). */
+canvas[data-signature-canvas]{touch-action:none;-ms-touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
