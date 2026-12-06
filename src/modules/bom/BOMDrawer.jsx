@@ -42,7 +42,15 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   rackSet = null,
   // 2026-10-31 — every empty unit of this BOM's rack; BOM Outward asks the
   // operator to pick one.
-  rackFreeSlots = [] }) {
+  rackFreeSlots = [],
+  // Permission check from the host page. Default denies: Edit needs
+  // outward.editBOM; Issue Stock needs outward.bom AND a serial number
+  // (the "Open BOM" serial/confirm path). A drawer opened without a serial
+  // (e.g. from "Edit BOM") can never issue stock.
+  canDo = () => false }) {
+  const canEditBOM    = canDo("outward", "editBOM");
+  const canIssueStock = canDo("outward", "bom") && !!(serialNo && String(serialNo).trim());
+  const [editSaving,    setEditSaving]    = useState(false);
   const [showCostPanel, setShowCostPanel] = useState(false);
   const [materialBlock, setMaterialBlock] = useState(false);
   // Pre-issue check — which rows have their checklist / serials open, and
@@ -380,6 +388,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const rackIncomplete = () => enriched.filter((i) => !skippedCodes.has(i.code) && (!isItemChecked(i.code) || !i.inv || i.pendingQty > 0 || i.issueQty < i.required));
   const doIssue = async (chosenDest, { durationConfirmed = false, slot = null } = {}) => {
     if (issuing) return;                    // duplicate production-issue guard
+    if (!canIssueStock) return;             // no permission, or no serial → no machine record
     // 2026-10-31 M/R sets — a rack is filled only with its OWN BOM complete:
     // every line ticked, in the Item Master and issued in full. A critical
     // item marked "not issued" also blocks it (Direct Production keeps its
@@ -679,7 +688,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
     });
   };
 
-  const saveBOMEdit = () => {
+  const saveBOMEdit = async () => {
+    if (!canEditBOM || editSaving) return;
     setRenameErr("");
     const newKey   = (editKey || "").trim().toUpperCase().replace(/\s+/g, "-");
     const newLabel = (editLabel || "").trim();
@@ -695,21 +705,30 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
     const v = validateBomLines(editItems, findInv);
     if (!v.ok) { setEditValidationErr(v.errors.join(" ")); return; }
     setEditValidationErr("");
-    // First save items + rack capacity + durations under the existing key
-    onUpdateBOM(bomKey, {
+    // First save items + rack capacity + durations under the existing key,
+    // and WAIT for it; then rename using this freshly saved BOM, so the
+    // rename can never rebuild the BOM from the old lines.
+    const saved = {
       ...bom,
       items: editItems.filter((i) => i.qty > 0),
       rackCapacity: Math.max(0, parseInt(editRackCap, 10) || 0),
       deptDurations: durationsStoreFrom(editDurations),
       photoUrl: editPhoto || null,
-    });
-    // Then rename if key or label changed
-    if ((newKey !== bomKey || newLabel !== bom.label) && onRenameBOM) {
-      const res = onRenameBOM(bomKey, newKey, newLabel);
-      if (res?.success === false) { setRenameErr(res.error || "Rename failed"); return; }
-      if (newKey !== bomKey && onAfterRename) onAfterRename(newKey);
+    };
+    setEditSaving(true);
+    try {
+      const upd = await onUpdateBOM(bomKey, saved);
+      if (upd && upd.success === false) { setRenameErr(`BOM was not saved. ${upd.error || "Please try again."}`); return; }
+      // Then rename if key or label changed
+      if ((newKey !== bomKey || newLabel !== bom.label) && onRenameBOM) {
+        const res = await onRenameBOM(bomKey, newKey, newLabel, saved);
+        if (res?.success === false) { setRenameErr(res.error || "Rename failed"); return; }
+        if (newKey !== bomKey && onAfterRename) onAfterRename(newKey);
+      }
+      setEditMode(false);
+    } finally {
+      setEditSaving(false);
     }
-    setEditMode(false);
   };
 
   const resetEditState = () => {
@@ -771,7 +790,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               </button>
             );
           })()}
-          {!rackSet && (
+          {!rackSet && canEditBOM && (
           <button onClick={() => { if (editMode) { setEditMode(false); resetEditState(); } else { resetEditState(); setEditMode(true); } }}
                   className={`text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all ${editMode ? "bg-amber-500/10 text-amber-700 border-amber-500/30" : "bg-slate-50 text-slate-400 border-slate-200 hover:text-slate-900"}`}>
             {editMode ? "✕ Cancel" : "✏️ Edit BOM"}
@@ -1154,9 +1173,9 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             <div className="org-edit-footer">
               <button onClick={() => { setEditMode(false); resetEditState(); }}
                       className="text-xs font-bold text-slate-400 px-5 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Discard Changes</button>
-              <button onClick={saveBOMEdit}
-                      className="text-xs font-black text-slate-900 px-8 py-2.5 rounded-xl transition-all"
-                      style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>✓ Save BOM</button>
+              <button onClick={saveBOMEdit} disabled={editSaving}
+                      className="text-xs font-black text-slate-900 px-8 py-2.5 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>{editSaving ? "⏳ Saving…" : "✓ Save BOM"}</button>
             </div>
           </div></div>
 
@@ -1266,7 +1285,11 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               )}
             </div>
             <button onClick={onClose} className="text-xs font-bold text-slate-500 px-4 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Cancel</button>
-            {!confirmIssue ? (
+            {!canIssueStock ? (
+              <span data-issue-locked className="text-[11px] font-bold text-slate-500">
+                {canDo("outward", "bom") ? "To issue stock, close this and use Open BOM (Issue) with a serial number." : "You do not have permission to issue stock."}
+              </span>
+            ) : !confirmIssue ? (
               <button onClick={() => {
                         // Anything to check (check points or critical items) →
                         // the single pre-issue popup. Nothing to check → the
