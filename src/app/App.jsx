@@ -23,6 +23,7 @@ import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
 import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
 import { adminSettingsPatch } from "../utils/adminSettingsKeys.js";
+import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel } from "../utils/workDays.js";
 import { listVendors } from "../stores/vendorsStore.js";
 import { fetchItems, fetchArchivedItems, updateStockAndHistory } from "../stores/itemsStore.js";
 import { fetchBOMs } from "../stores/bomsStore.js";
@@ -54,6 +55,7 @@ import { GlobalSearch } from "./layout/GlobalSearch.jsx";
 import { navItems } from "./layout/navItems.js";
 import { NotificationPanel } from "./layout/NotificationPanel.jsx";
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed } from "./layout/notifAccess.js";
+import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
 import { AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, prefetchPage, prefetchPagesWhenIdle } from "./lazyPages.js";
@@ -316,6 +318,12 @@ export default function App() {
   // department / acceptance timer. Kept in sync with settings here so the pure
   // helpers in handoverLogic never need React.
   useEffect(() => { setWorkCalendar(readDeptWorkflowSettings(settings)); }, [settings]);
+  // 2026-12-06 — admin bell: off-day reminders ("make it a working day"). The
+  // dismissed dates are a per-user convenience kept in localStorage.
+  const workDayUid = currentUser ? String(currentUser.id || currentUser.username || "") : "";
+  const [workDayDismissed, setWorkDayDismissed] = useState(() => new Set());
+  const [workDaySheet, setWorkDaySheet] = useState(null);
+  useEffect(() => { setWorkDayDismissed(workDayUid ? readWorkDayDismissed(workDayUid) : new Set()); }, [workDayUid]);
   // 2026-11-04 (fix/perf-1) — warm the charts chunk in the background once the
   // app is idle, only for people who can open a page with charts.
   useEffect(() => {
@@ -895,7 +903,16 @@ export default function App() {
   const waitingForMe = myBellDepts.length && canOpenPage("machines")
     ? (Array.isArray(handovers) ? handovers : []).filter((h) => h && h.status === "pending" && myBellDepts.includes(h.toDepartment))
     : [];
+  // 2026-12-06 — off-day reminders for Super Admin / Admin (tap → confirm sheet).
+  const workDayAdmin = canEditWorkDays(currentUser, authCanDo);
+  const workDayRows = workDayAdmin
+    ? workDayReminders(Date.now(), readDeptWorkflowSettings(settings), activityDates(handovers)).filter((r) => !workDayDismissed.has(reminderId(r)))
+    : [];
   const notifications = [
+    ...workDayRows.map((r) => ({
+      id: reminderId(r), type: r.kind === "past" ? "workday_past" : "workday", ...reminderText(r),
+      onOpen: () => { setMobileNavOpen(false); setWorkDaySheet(r); },
+    })),
     ...waitingForMe.map((h) => {
       const m = safeMachines.find((x) => String(x?.id) === String(h.machineId)) || null;
       const onRack = !!(h.releaseRequired && !h.releasedAt);
@@ -954,12 +971,45 @@ export default function App() {
   const visibleNotifs = visibleNotifications(notifications, canOpenPage);
   const activeNotifs  = activeNotifications(notifications, canOpenPage, dismissedIds);
   const bellUserId = currentUser?.id || null;
-  const dismissNotif    = (id) => setDismissedIds((prev) => { const next = new Set([...prev, id]); saveDismissed(bellUserId, next); return next; });
-  const dismissAllNotifs = ()  => setDismissedIds((prev) => { const next = new Set([...prev, ...visibleNotifs.map((n) => n.id)]); saveDismissed(bellUserId, next); return next; });
+  // Off-day reminders stay dismissed per date (per user, across reloads).
+  const dismissWorkDays = (ids) => {
+    const wd = ids.filter((id) => String(id).startsWith("workday-"));
+    if (wd.length) setWorkDayDismissed((prev) => writeWorkDayDismissed(workDayUid, [...prev, ...wd]));
+  };
+  const dismissNotif    = (id) => { dismissWorkDays([id]); setDismissedIds((prev) => { const next = new Set([...prev, id]); saveDismissed(bellUserId, next); return next; }); };
+  const dismissAllNotifs = ()  => { const ids = visibleNotifs.map((n) => n.id); dismissWorkDays(ids); setDismissedIds((prev) => { const next = new Set([...prev, ...ids]); saveDismissed(bellUserId, next); return next; }); };
   // Role-aware jump for the bell and search: never lands on a page the role can't open.
   const openPageIfAllowed = (id) => { if (canOpenPage(id)) setActivePage(id); };
 
   const logAudit = (entry) => { appendAuditWithUser(entry); };
+
+  // 2026-12-06 (owner) — mark an off day (Tuesday / holiday) as a working day,
+  // or back to off. Super Admin and Admin, instantly: saved through
+  // save_org_setting('departmentHeads') (migration 072), which both may call;
+  // local mode caches it in localStorage. Timers re-count at once because the
+  // calendar follows `settings`.
+  const handleSetWorkingDay = async (date, on, source = "settings") => {
+    if (!canEditWorkDays(currentUser, authCanDo)) return { success: false, error: "Only Super Admin or Admin can change working days." };
+    let heads;
+    try { heads = setWorkingDay(settings, date, !!on); } catch (e) { return { success: false, error: e.message }; }
+    const next = { ...settings, departmentHeads: heads };
+    setSettings((prev) => ({ ...prev, departmentHeads: heads }));
+    const res = await saveSettingsKeys(next, [{ key: "departmentHeads", value: heads }]);
+    if (!res.success) {
+      setSettings((prev) => ({ ...prev, departmentHeads: settings.departmentHeads }));
+      saveFailed("Working day", res.error);
+      addToast("error", "Not saved", res.error || "Could not save the working day. Please retry.");
+      return res;
+    }
+    logAudit({
+      type: "work_day_override_set", module: "Machine Tracker",
+      action: `${dayLabel(date)} marked as ${on ? "a working day" : "an off day"}`,
+      ref: date,
+      details: { date, working: !!on, source },
+    });
+    addToast("success", on ? "Working day" : "Off day", `${dayLabel(date)} is ${on ? "now a working day — timers count it" : "an off day again — timers skip it"}.`);
+    return res;
+  };
 
   const handleUpdateStock = async (category, code, rawDelta, eventType = null) => {
     // 2026-12-05 (bug hunt) — a string qty ("5") made `stock + delta` a string
@@ -1352,6 +1402,7 @@ export default function App() {
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
+                              onSetWorkingDay={handleSetWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments} />,
     machines_settings: <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
@@ -1360,6 +1411,7 @@ export default function App() {
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
+                              onSetWorkingDay={handleSetWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments}
                               initialTab="department"
                               restrictTabs={["department","checklists","employees"]}
@@ -1447,6 +1499,15 @@ export default function App() {
           onDismiss={dismissNotif}
           onDismissAll={dismissAllNotifs}
         />
+        </SafeBoundary>
+      )}
+
+      {workDaySheet && (
+        <SafeBoundary name="work-day-sheet" label="working day" overlay onClose={() => setWorkDaySheet(null)}>
+        <WorkDaySheet reminder={workDaySheet}
+          onClose={() => setWorkDaySheet(null)}
+          onMakeWorking={async () => { const r = workDaySheet; const res = await handleSetWorkingDay(r.date, true, `bell-${r.kind}`); if (res.success) { dismissNotif(reminderId(r)); setWorkDaySheet(null); } }}
+          onKeepOff={() => { dismissNotif(reminderId(workDaySheet)); setWorkDaySheet(null); }} />
         </SafeBoundary>
       )}
 

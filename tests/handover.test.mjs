@@ -184,6 +184,7 @@ test("heldMinutes returns 0 when not overdue, (now-sent-timeout) when overdue", 
 
 // ─── formatDuration ────────────────────────────────────────────────────────
 
+// 2026-12-06 (owner) — under a day: the existing short form; a day or more: days AND hours.
 test("formatDuration handles minutes under 60", () => {
   assert.equal(formatDuration(0), "0m");
   assert.equal(formatDuration(45), "45m");
@@ -196,11 +197,11 @@ test("formatDuration handles hours", () => {
   assert.equal(formatDuration(23 * 60), "23h");
 });
 
-test("formatDuration handles days", () => {
-  assert.equal(formatDuration(24 * 60), "1d");
-  assert.equal(formatDuration(2 * 24 * 60), "2d");
-  assert.equal(formatDuration(2 * 24 * 60 + 5 * 60), "2d 5h");
-  assert.equal(formatDuration(2 * 24 * 60 + 5 * 60 + 30), "2d 5h 30m");
+test("formatDuration handles days: days and hours, minutes dropped", () => {
+  assert.equal(formatDuration(24 * 60), "1 day");
+  assert.equal(formatDuration(2 * 24 * 60), "2 days");
+  assert.equal(formatDuration(2 * 24 * 60 + 5 * 60), "2 days 5 h");
+  assert.equal(formatDuration(2 * 24 * 60 + 5 * 60 + 30), "2 days 5 h");
 });
 
 test("formatDuration clamps negatives to 0m", () => {
