@@ -177,3 +177,24 @@ test("draft: finish — notes / ticks / owed jobs; checklist only onto the same 
   assert.deepEqual(applyDraft("finish", fresh, null), { state: fresh, restored: false });
   assert.equal(DRAFT_RESTORED_TEXT, "Restored your unsaved entry from earlier");
 });
+
+test("draft: a point whose text changed since the draft keeps the fresh answer and current text", async () => {
+  const { mergeDraftAnswers } = await import("../src/modules/machine-tracker/mtDraft.js");
+  const fresh = { narration: "", answers: [
+    { id: "a", label: "Bolts tight", checked: false, remark: "" },
+    { id: "b", label: "Oil level OK (new text)", checked: false, remark: "", required: true },
+  ], owedItems: [] };
+  const draft = { data: { answers: [
+    { id: "a", label: "Bolts tight", checked: true, remark: "" },
+    { id: "b", label: "Oil level", checked: false, remark: "low" },
+  ] } };
+  const { state, restored } = applyDraft("finish", fresh, draft);
+  assert.equal(restored, true);
+  assert.equal(state.answers[0].checked, true);
+  assert.equal(state.answers[1].label, "Oil level OK (new text)");
+  assert.equal(state.answers[1].remark, "");
+  assert.equal(state.answers[1].required, true);
+  const allChanged = mergeDraftAnswers([{ id: "a", label: "X" }], [{ id: "a", label: "Y", checked: true }]);
+  assert.deepEqual(allChanged, [{ id: "a", label: "X" }]);
+  assert.equal(applyDraft("finish", { ...fresh, answers: [{ id: "a", label: "X", checked: false }] }, { data: { answers: [{ id: "a", label: "Y", checked: true }] } }).restored, false);
+});
