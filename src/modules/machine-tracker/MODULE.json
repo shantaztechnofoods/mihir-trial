@@ -128,7 +128,8 @@
   "npm": [
     "lucide-react",
     "react",
-    "react-dom"
+    "react-dom",
+    "three"
   ],
   "migrations": [
     "021_dept_workflow_phase_a",

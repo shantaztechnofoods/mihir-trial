@@ -20,6 +20,7 @@ import { pulseOffline } from "../../utils/online.js";
 import { isVoiceAttachment, voiceNotesFor } from "../../utils/voiceNote.js";
 import { PHYSICAL_RACK_LAYOUT, physicalRackFamily, rackCapacityFor, buildFamilyRacks, slotLabel, rackViewLog, pairSlotOf, bomFillCheck, rCrateIssues, rackBoms } from "../../utils/rackSlots.js";
 import { BomPhotoThumb } from "../bom/index.js";
+import { Machine3DButton } from "./Machine3DButton.jsx";
 import { ChecklistBulkBar, ChecklistRows, flagChecklist } from "./checklists.jsx";
 import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_ORDER } from "./constants.js";
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
@@ -1843,8 +1844,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             const url = (bomDefs || {})[(m && m.bomKey) || (h && h.bomKey)]?.photoUrl;
             return (
               <div className="wu-card-top">
-                <BomPhotoThumb url={url} size={64} className="wu-photo"
-                               fallback={<span className="wu-photo wu-photo-ph" aria-hidden="true"><Wrench size={24} strokeWidth={1.7} /></span>} />
+                <Machine3DButton machine={m || h} photoUrl={url}>
+                  <BomPhotoThumb url={url} size={64} className="wu-photo"
+                                 fallback={<span className="wu-photo wu-photo-ph" aria-hidden="true"><Wrench size={24} strokeWidth={1.7} /></span>} />
+                </Machine3DButton>
                 <div className="min-w-0 flex-1">{body}</div>
               </div>
             );
@@ -3672,6 +3675,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           Customer report
                         </button>
                       )}
+                      <Machine3DButton machine={machine} photoUrl={(bomDefs || {})[machine.bomKey]?.photoUrl} />
                       <button onClick={() => setExpanded(isExpanded ? null : machine.id)}
                               className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">
                         {isExpanded ? "Hide" : "History"}
