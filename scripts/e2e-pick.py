@@ -11,7 +11,9 @@
   e2e-pick.py --plan <base>        CI plan for a feature-branch push (key=value lines for $GITHUB_OUTPUT):
                                    mode=pick|full, suites, count, shards (JSON list), perf (related PERF suites). "full" when the related
                                    suites are most of the suite time anyway. The FULL suite always runs in CI on
-                                   main, batch/**, modules/** and ci/** pushes (see .github/workflows/ci.yml).
+                                   main, batch/**, modules/** and ci/** pushes, and on any branch that touches
+                                   a RISKY path (MT folders, src/shared, src/app/App.jsx, src/stores,
+                                   src/utils/handoverLogic.js, shared CSS) — see "Plan the suites" in ci.yml.
 
 Changed-file -> suite map: a changed suite runs itself; hunks in the screen code (src/app,
 src/modules, src/shared — the former src/App.jsx, split 2026-11-04) are mapped by the top-level
@@ -35,15 +37,22 @@ UI_GUARD = "visible-ui-guard"
 # REPORT-ONLY job "e2e perf": results + a warning annotation, never a red "e2e" gate. Functional suites stay blocking.
 PERF = ["frame-budget", "inp-guard", "dashboard-3d-phone-4x"]
 FULL_SHARDS = 7            # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
-MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget"]
+# arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
+# runs missed regressions in all three that only the full batch run caught).
+MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
+      "arrival-alert", "bom-photo", "offline-draft"]
+TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
 COMPONENT_MAP = [
     (r"^(InventoryPage|InwardPage|AddItemModal|ItemImportModal|EditItemModal|QuickStock\w*|Item\w*|ClearDemoDataModal)$", ["store-audit", "perf-budget", "no-delete"]),
+    (r"^(BomPhoto\w*)$", ["bom-photo", "bom-create-dialog", "settings-bom-organised"]),
+    (r"^(TimeRing\w*)$", MT + ["time-ring", "mobile-sweep"]),
+    (r"^(ReceiveGoods\w*|\w*Receive(PO|Goods)\w*|receivePo\w*)$", ["po-receive-local", "part-received-completes", "store-audit"]),
     (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "store-audit", "no-delete"]),
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
-    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["perf-budget", "store-audit", "no-delete"]),
+    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["perf-budget", "store-audit", "no-delete", "po-receive-local"]),
     (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "my-dashboard", "go-live-workflows"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create"]),
     (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report"]),
@@ -54,19 +63,25 @@ COMPONENT_MAP = [
 PATH_MAP = [
     # motion / CSS / dialog shells → the ERP-wide frame budget (2026-11-05)
     (r"^(src/modules/machine-tracker/([Tt]imeRing)|tests/e2e/time-ring)", MT + ["time-ring", "mobile-sweep"]),
+    # draft code (offline draft of the open popup) → offline-draft
+    (r"^src/.*[Dd]raft[^/]*$", ["offline-draft", "offline"] + MT),
+    # timer / format helpers → arrival-alert (+ the time ring)
+    (r"^src/(modules/machine-tracker/mtUx\.js|shared/(format\.js|ui/countFormat)|stores/localDate|utils/(workDays|haptics))", TIMER + ["offline-draft"]),
+    # PO receive (local path + receive_po RPC caller) → po-receive-local
+    (r"^src/(utils/poReceive|stores/posStore|modules/order-pipeline/(ReceiveGoods|PODetail|handlers))", ["po-receive-local", "part-received-completes", "store-audit"]),
     (r"^src/modules/machine-tracker/mtMotion", MT + ["ready-popup", "delay-reasons", "compact-checklist", "mobile-sweep"]),
     (r"^src/shared/(theme\.js|theme-inline-dark\.css|ui/ThemeSwitch)", ["inp-guard", "theme-petrol"]),
     (r"^src/(world-ui\.css|index\.css|utils/worldMotion|shared/(ui/Count|motion/))", ["frame-budget", "inp-guard"] + SMOKE),
     (r"^(src/main\.jsx|src/app/(LoginPage|loginBoot|loadApp)|src/shared/components/(LoginBrand3D|shantazLogo)|src/auth/AuthContext|scripts/vite-login-boot|index\.html|vite\.config)", ["login-speed"] + SMOKE),
     (r"^tests/e2e/lib/", SMOKE),
     (r"^src/realtime/|liveSync", ["live-sync"]),
-    (r"online|offline", ["offline"]),
+    (r"online|offline", ["offline", "offline-draft"]),
     (r"voice|GlobalSearch", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create"]),
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),
-    (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + ["bom-unselected", "assembly-start-checklist"]),
+    (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + TIMER + ["bom-unselected", "assembly-start-checklist"]),
     (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2"]),
-    (r"^src/stores/", ["store-audit", "go-live-workflows"]),
+    (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "bom-photo", "settings-bom-organised"]),
@@ -75,7 +90,7 @@ PATH_MAP = [
     (r"^src/modules/inward/", ["store-audit", "part-received-completes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
-    (r"^src/modules/(order-pipeline|vendors|analytics)/", ["perf-budget", "store-audit"]),
+    (r"^src/modules/(order-pipeline|vendors|analytics)/", ["perf-budget", "store-audit", "po-receive-local"]),
     (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create"]),
     (r"^src/modules/dashboard/", ["dashboard-line", "my-dashboard", "go-live-workflows"]),
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),
