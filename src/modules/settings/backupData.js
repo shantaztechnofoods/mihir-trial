@@ -10,10 +10,15 @@
 // reported. A file is built only when EVERY table read succeeded — never a
 // "Downloaded" message over partial data.
 // No React, so tests/settingsBackup.test.mjs runs it in node with a fake client.
-import { fetchAllRows } from "../../utils/fetchAll.js";
+import { fetchAllRows, PAGE_SIZE, MAX_PAGES } from "../../utils/fetchAll.js";
 import { recomputeStatus } from "../../shared/format.js";
 
-// erp_* names match the local backup keys, so both files read the same way.
+// Every app table in supabase/migrations (2026-12-06 review: the first cut read
+// only 10 of 25 and missed all Machine Tracker workflow history). Left out:
+//  * backup_secrets — Google Drive tokens, never in a downloaded file;
+//  * settings       — read through get_org_settings() below, which strips the
+//                     WhatsApp / AI secret keys.
+// The original 10 keep their erp_* names, so old and new files read the same way.
 export const BACKUP_TABLES = [
   { key: "erp_items",     table: "items",            label: "Items" },
   { key: "erp_pos",       table: "purchase_orders",  label: "Purchase orders" },
@@ -25,18 +30,59 @@ export const BACKUP_TABLES = [
   { key: "erp_followups", table: "follow_ups",       label: "Follow-ups" },
   { key: "erp_machines",  table: "machine_log",      label: "Machines" },
   { key: "erp_audit",     table: "audit_log",        label: "Audit trail" },
+  { key: "item_history",           table: "item_history",           label: "Item history" },
+  { key: "stock_movements",        table: "stock_movements",        label: "Stock movements" },
+  { key: "handover_events",        table: "handover_events",        label: "Machine hand-overs" },
+  { key: "pending_handover_items", table: "pending_handover_items", label: "Hand-over pending items" },
+  { key: "pending_item_receipts",  table: "pending_item_receipts",  label: "Pending item receipts" },
+  { key: "checklist_templates",    table: "checklist_templates",    label: "Checklist templates" },
+  { key: "checklist_responses",    table: "checklist_responses",    label: "Checklist answers" },
+  { key: "department_ratings",     table: "department_ratings",     label: "Department ratings" },
+  { key: "employee_signatures",    table: "employee_signatures",    label: "Signatures" },
+  { key: "machine_attachments",    table: "machine_attachments",    label: "Machine photos / files" },
+  { key: "users",                  table: "users",                  label: "Users" },
+  { key: "roles",                  table: "roles",                  label: "Roles", id: "key" },
+  { key: "backup_runs",            table: "backup_runs",            label: "Drive backup runs" },
+  { key: "backup_files",           table: "backup_files",           label: "Drive backup files", id: "src" },
 ];
+// Tables that must never be in a downloaded file.
+export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings"];
+
+// Only Super Admin and Admin may download a full copy of the company data.
+// Role check plus canDo("users", "view") — the admin-level permission only
+// those two roles hold by default, so a per-user override can still remove it.
+export function canBackupData(user, canDo) {
+  const role = user?.role;
+  if (role !== "super_admin" && role !== "Admin") return false;
+  return typeof canDo === "function" ? !!canDo("users", "view") : false;
+}
 
 const errText = (e) => String(e?.message || e?.details || e || "read failed");
 
 // Read one table, all rows, ordered by its primary key. { rows } or { error }.
-export async function readTable(client, { table, id = "id" }, opts = {}) {
+// fetchAllRows stops quietly at its safety cap (MAX_PAGES × PAGE_SIZE rows);
+// for a backup that would be a silent partial file, so hitting the cap is an error.
+export async function readTable(client, { table, id = "id", label }, opts = {}) {
+  const pageSize = opts.pageSize || PAGE_SIZE;
+  const maxPages = opts.maxPages || MAX_PAGES;
+  let pages = 0;
+  let lastLen = 0;
+  const makeQuery = () => {
+    pages += 1;
+    const q = client.from(table).select("*").order(id, { ascending: true });
+    const range = q.range.bind(q);
+    q.range = (a, z) => Promise.resolve(range(a, z)).then((res) => {
+      lastLen = Array.isArray(res?.data) ? res.data.length : 0;
+      return res;
+    });
+    return q;
+  };
   try {
-    const { data, error } = await fetchAllRows(
-      () => client.from(table).select("*").order(id, { ascending: true }),
-      { key: id, tag: `backup:${table}`, ...opts },
-    );
+    const { data, error } = await fetchAllRows(makeQuery, { key: id, tag: `backup:${table}`, ...opts, pageSize, maxPages });
     if (error) return { error: errText(error) };
+    if (pages >= maxPages && lastLen >= pageSize) {
+      return { error: `more than ${(pageSize * maxPages).toLocaleString("en-IN")} rows in ${label || table} — the backup stopped at the safety limit` };
+    }
     return { rows: data || [] };
   } catch (e) {
     return { error: errText(e) };
@@ -95,6 +141,11 @@ export function itemRowsToCsvRows(rows) {
 }
 
 export function failureText(failed) {
-  const names = (failed || []).map((f) => f.label).join(", ");
+  const list = failed || [];
+  const names = list.map((f) => f.label).join(", ");
+  const capped = list.filter((f) => /safety limit/.test(f.error || ""));
+  if (capped.length) {
+    return `Backup stopped: ${capped.map((f) => f.label).join(", ")} has too many rows for one file (${capped[0].error}). Nothing was downloaded — ask the developer.`;
+  }
   return `Could not read: ${names}. Nothing was downloaded — check the internet and try again.`;
 }

@@ -80,6 +80,8 @@ const TYPE_META = {
   item_restored:         { label: "Item Restored",        color: "#15803d" },
   checklist_template_archived: { label: "Checklist Switched Off", color: "#b45309" },
   checklist_template_restored: { label: "Checklist Restored",     color: "#15803d" },
+  data_backup_downloaded: { label: "Backup Downloaded",   color: "#2E50D6" },
+  data_backup_failed:     { label: "Backup Failed",       color: "#b91c1c" },
 };
 
 function fmtTs(iso) {

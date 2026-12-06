@@ -28,7 +28,8 @@ import "./settings.css";
 import { localIsoDate } from "../../stores/localDate.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
-import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText } from "./backupData.js";
+import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText, canBackupData } from "./backupData.js";
+import { appendAuditWithUser } from "../../auth/auditStore.js";
 
 export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, onSave, isSuperAdmin = false, canDo = () => true, onRegisterSignature, currentUser = null,
   // Phase B — checklist admin props (optional)
@@ -144,8 +145,12 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // (read-only, paged; backupData.js). The file downloads only when every table
   // was read; otherwise a red line names the tables that failed. Local mode keeps
   // the localStorage file, as before.
+  // A full copy of the company data: Super Admin / Admin only (canBackupData:
+  // role + canDo("users","view")), and every attempt is written to the audit log.
+  const canBackup = canBackupData(currentUser, canDo);
   const handleBackup = async () => {
     if (backupBusy) return;
+    if (!canBackup) { setBackupError("Only Super Admin or Admin can download a full backup."); return; }
     setBackupError(""); setBackupOk(false);
     if (isSupabaseEnabled()) {
       setBackupBusy("backup");
@@ -153,8 +158,14 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
         onProgress: ({ done, total, label }) => setBackupProgress(label ? `Reading ${label} (${done + 1} of ${total})…` : ""),
       });
       setBackupBusy(""); setBackupProgress("");
-      if (!res.ok) { setBackupError(failureText(res.failed)); return; }
+      if (!res.ok) {
+        setBackupError(failureText(res.failed));
+        appendAuditWithUser({ type: "data_backup_failed", module: "Settings", action: `Full backup failed: ${res.failed.map((f) => f.label).join(", ")}`, ref: "backup" });
+        return;
+      }
       downloadBlob(new Blob([JSON.stringify(res.backup, null, 2)], { type: "application/json" }), `ERP_Backup_${localIsoDate()}.json`);
+      const rows = Object.values(res.backup.counts || {}).reduce((n, c) => n + c, 0);
+      appendAuditWithUser({ type: "data_backup_downloaded", module: "Settings", action: `Downloaded full backup (${Object.keys(res.backup.counts || {}).length} tables, ${rows.toLocaleString("en-IN")} rows)`, ref: "backup", newValue: res.backup.counts });
       setBackupOk(true); setTimeout(() => setBackupOk(false), 2500);
       return;
     }
@@ -164,6 +175,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       try { backup.data[k] = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
     });
     downloadBlob(new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" }), `ERP_Backup_${localIsoDate()}.json`);
+    appendAuditWithUser({ type: "data_backup_downloaded", module: "Settings", action: "Downloaded backup (this device's saved data)", ref: "backup" });
     setBackupOk(true); setTimeout(() => setBackupOk(false), 2500);
   };
 
@@ -848,6 +860,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
           <Section icon="💾" title="Data & Backup">
             <div className="space-y-3">
               {isSuperAdmin && <DriveBackupPanel />}
+              {canBackup && (
               <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200"
                    style={{ background: "rgba(17,24,39,0.03)" }}>
                 <div>
@@ -860,6 +873,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                   {backupBusy === "backup" ? "Reading data…" : backupOk ? "✅ Downloaded" : "⬇ Backup Now"}
                 </button>
               </div>
+              )}
 
               <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200"
                    style={{ background: "rgba(17,24,39,0.03)" }}>

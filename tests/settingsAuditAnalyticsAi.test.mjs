@@ -3,12 +3,12 @@
 process.env.TZ = "Asia/Kolkata";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 
 import { mergeAuditRows, isSameAction, combinePages, auditRowDate } from "../src/modules/audit-trail/auditMerge.js";
 import { countedPOs, monthlyPOValue, poAmount, poYearMonth } from "../src/modules/analytics/poAnalytics.js";
 import { aiErrorMessage, AI_NOT_SET_UP, AI_NETWORK_PROBLEM } from "../src/modules/ai-assistant/aiErrors.js";
-import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText, BACKUP_TABLES } from "../src/modules/settings/backupData.js";
+import { collectSupabaseBackup, readActiveItems, readTable, itemRowsToCsvRows, failureText, canBackupData, BACKUP_TABLES, BACKUP_EXCLUDED_TABLES } from "../src/modules/settings/backupData.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -183,6 +183,56 @@ test("excel export: fresh active items mapped to the CSV columns", async () => {
 test("Settings page: Supabase mode uses the fresh read, never a green message over a failure", () => {
   const src = read("src/modules/settings/SettingsPage.jsx");
   assert.match(src, /collectSupabaseBackup\(getSupabase\(\)/);
-  assert.match(src, /if \(!res\.ok\) \{ setBackupError\(failureText\(res\.failed\)\); return; \}/);
+  const fail = src.indexOf("if (!res.ok) {");
+  assert.ok(fail > 0);
+  const block = src.slice(fail, src.indexOf("downloadBlob(", fail));
+  assert.match(block, /setBackupError\(failureText\(res\.failed\)\)/);
+  assert.match(block, /return;\s*\}\s*$/);   // no download, no green message after a failure
   assert.match(src, /readActiveItems\(client\)/);
+});
+
+// ── PR #406 review ─────────────────────────────────────────────────────────
+test("backup covers every app table in supabase/migrations except secrets", () => {
+  const dir = new URL("../supabase/migrations/", import.meta.url);
+  const tables = new Set();
+  for (const f of readdirSync(dir).filter((n) => n.endsWith(".sql") && !/rollback/i.test(n))) {
+    const sql = readFileSync(new URL(f, dir), "utf8");
+    for (const m of sql.matchAll(/create table (?:if not exists )?(?:public\.)?([a-z_]+)\s*\(/gi)) tables.add(m[1].toLowerCase());
+  }
+  assert.ok(tables.size >= 25, `found ${tables.size} tables`);
+  const covered = new Set([...BACKUP_TABLES.map((t) => t.table), ...BACKUP_EXCLUDED_TABLES]);
+  const missing = [...tables].filter((t) => !covered.has(t));
+  assert.deepEqual(missing, [], "tables missing from the backup");
+  assert.ok(!BACKUP_TABLES.some((t) => t.table === "backup_secrets"), "secrets must never be in the file");
+  for (const t of ["handover_events", "pending_handover_items", "checklist_responses", "machine_attachments", "stock_movements"]) {
+    assert.ok(BACKUP_TABLES.some((x) => x.table === t), t);
+  }
+});
+
+test("backup: hitting the row safety cap is a named error, not a quiet success", async () => {
+  const rows = Array.from({ length: 30 }, (_, i) => ({ id: i }));
+  const c = fakeClient({ machine_log: rows });
+  const r = await readTable(c, { table: "machine_log", label: "Machines" }, { pageSize: 10, maxPages: 3 });
+  assert.match(r.error, /more than 30 rows in Machines/);
+  const ok = await readTable(c, { table: "machine_log", label: "Machines" }, { pageSize: 10, maxPages: 4 });
+  assert.equal(ok.rows.length, 30);
+  const res = await collectSupabaseBackup(fakeClient({ handover_events: rows }), { fetchOpts: { pageSize: 10, maxPages: 3 } });
+  assert.equal(res.ok, false);
+  assert.deepEqual(res.failed.map((f) => f.label), ["Machine hand-overs"]);
+  assert.match(failureText(res.failed), /Backup stopped: Machine hand-overs/);
+});
+
+test("backup: Super Admin / Admin only (canDo checked) and every attempt audited", () => {
+  const yes = () => true, no = () => false;
+  assert.equal(canBackupData({ role: "super_admin" }, yes), true);
+  assert.equal(canBackupData({ role: "Admin" }, yes), true);
+  assert.equal(canBackupData({ role: "Admin" }, no), false);
+  assert.equal(canBackupData({ role: "Purchase Manager" }, yes), false);
+  assert.equal(canBackupData(null, yes), false);
+  const src = read("src/modules/settings/SettingsPage.jsx");
+  assert.match(src, /const canBackup = canBackupData\(currentUser, canDo\)/);
+  assert.match(src, /if \(!canBackup\) \{/);
+  assert.match(src, /\{canBackup && \(/);
+  assert.match(src, /type: "data_backup_downloaded"/);
+  assert.match(src, /type: "data_backup_failed"/);
 });
