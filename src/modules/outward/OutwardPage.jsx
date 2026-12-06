@@ -17,6 +17,7 @@ import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import "./outward.css";
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
+import { historyQtyLabel } from "./historyQty.js";
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
@@ -201,6 +202,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
   const handleManualSubmit = async () => {
     if (manualBusy) return;                 // duplicate production-issue guard
+    if (!canDo("outward","manual")) return; // Enter key / any caller: same gate as the button
     const n   = parseStoreQty(manualQty);
     const inv = findItem(manualCode);
     if (!inv || !(n > 0))     { setManualError("Select an item and enter a valid quantity."); return; }
@@ -530,6 +532,11 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                               if (res.completedCount > 0) parts.push(`${res.completedCount} completed retained in history`);
                               setBomActionToast({ text: `BOM Archived: ${cfm.key}`, sub: parts.join(" · ") || cfm.label });
                               setTimeout(() => setBomActionToast(null), 4500);
+                            } else if (res?.stopped) {
+                              // A rack removal failed: the BOM was NOT archived. Name the
+                              // machines still on its rack; stay up longer so it is read.
+                              setBomActionToast({ text: `Archive stopped: ${cfm.key} is still active`, sub: res.error });
+                              setTimeout(() => setBomActionToast(null), 9000);
                             } else {
                               setBomActionToast({ text: `Could not archive ${cfm.key}`, sub: failReason(res?.error) });
                               setTimeout(() => setBomActionToast(null), 4500);
@@ -642,6 +649,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           pos={pos}
           canSetRate={canSetRate}
           onSetItemRate={onSetItemRate}
+          canDo={canDo}
         />
         );
       })()}
@@ -892,17 +900,22 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                                     className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
                               <span>📤</span>Open BOM (Issue)
                             </button>
-                            <button onClick={() => { setActionsKey(null); setOpenBOM(bomKey); }}
+                            {canDo("outward","editBOM") && (
+                            <button onClick={() => { setActionsKey(null); setActiveSerial(""); setFillTarget(null); setOpenBOM(bomKey); }}
                                     className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
                               <span><Glyph e="✏️" size={14} /></span>Edit BOM
                             </button>
-                            {onDuplicateBOM && canDo("outward","bom") && (
+                            )}
+                            {onDuplicateBOM && canDo("outward","editBOM") && (
                               <button onClick={() => {
                                         setActionsKey(null);
                                         const res = onDuplicateBOM(bomKey);
                                         if (res?.success) {
                                           setBomActionToast({ text: `Duplicated → ${res.newKey}`, sub: bom.label });
                                           setTimeout(() => setBomActionToast(null), 3000);
+                                        } else {
+                                          setBomActionToast({ text: `Could not duplicate ${bomKey}`, sub: failReason(res?.error) });
+                                          setTimeout(() => setBomActionToast(null), 4500);
                                         }
                                       }}
                                       className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
@@ -925,7 +938,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                                 The action is ALWAYS rendered when the operator
                                 has bom-edit permission; the destructive rules
                                 are enforced by the confirm modal that follows. */}
-                            {onDeleteBOM && computeBOMDeletionInfo && canDo("outward","bom") && (
+                            {onDeleteBOM && computeBOMDeletionInfo && canDo("outward","editBOM") && (
                               <button onClick={() => {
                                         setActionsKey(null);
                                         const info = computeBOMDeletionInfo(bomKey);
@@ -1079,7 +1092,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             <div>
               <OLabel text="Quantity" req />
               <input type="number" min="0" step="any" value={manualQty} onChange={(e) => setManualQty(e.target.value)}
-                     onKeyDown={(e) => e.key === "Enter" && handleManualSubmit()}
+                     onKeyDown={(e) => e.key === "Enter" && canDo("outward","manual") && handleManualSubmit()}
                      aria-label="Quantity" placeholder="Enter quantity" className={inpCls}
                      style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif" }} />
             </div>
@@ -1189,7 +1202,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                         })()}
                       </td>
                       <td className="px-4 py-2 text-[10px] font-bold font-mono text-amber-700">
-                        {entry.items ? `${entry.items.reduce((s, i) => s + (i.issueQty || 0), 0)} units` : "—"}
+                        {(() => { const q = historyQtyLabel(entry.items); return q ? <span title={q.title}>{q.text}</span> : "—"; })()}
                       </td>
                       <td className="px-4 py-2 text-[10px] text-slate-500">
                         {entry.note}
