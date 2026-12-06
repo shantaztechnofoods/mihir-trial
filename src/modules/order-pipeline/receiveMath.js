@@ -4,7 +4,7 @@
 // * Pending auto-fill is planned PER ITEM CODE (an item can sit on two lines of one PO): the
 //   received qty of all its lines is added up once, filled into open Pending Stock once, and the
 //   net (received − filled) goes to stock once.
-// * Inward rows mirror receive_po (migration 075): net qty per code shared out over the PO lines
+// * Inward rows on screen = the qty that ARRIVED per line (owner rule, 075), shared out over the PO lines
 //   of that code (each line at most its ordered qty), lines without a code or with 0 qty get no row.
 // * The "Received" activity-log entry keeps what the receive added and which pending rows it
 //   filled, so Reverse Receive takes back only that and reopens / restores those rows.
@@ -62,8 +62,9 @@ export function netByCode(lineItems = [], qtyAt, plan = {}) {
 }
 
 /**
- * The inward rows receive_po writes (075), in the same order, so inward_ids map 1:1.
- * Returns [{ index, li, qty }] — only lines with a code and qty > 0.
+ * Share a { code: qty } total over the PO lines of each code (each line at most its ordered qty), like
+ * receive_po (075). With the received qty it gives the on-screen inward rows; with the net qty it gives
+ * the lines the DB wrote a row for (to map inward_ids). Returns [{ index, li, qty }], only qty > 0.
  */
 export function inwardRowsAfterFill(lineItems = [], net = {}) {
   const left = { ...net };

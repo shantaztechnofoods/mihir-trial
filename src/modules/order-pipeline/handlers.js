@@ -279,11 +279,14 @@ export function createOrderPipelineHandlers(shell) {
       itemCode: r.code, itemName: r.name, qty: r.received,
       details: { po: id, ordered: r.ordered, received: r.received, short: r.short },
     }));
-    // receive_po (075) writes one inward row per PO line with a code and qty > 0 after the pending
-    // fill, and returns their ids in that order — build the same rows here so the ids map 1:1.
+    // Owner rule (075, 5 Dec): an inward row = the qty that ACTUALLY ARRIVED on that line (shared over
+    // the PO lines of one code, at most each line's ordered qty); a line where nothing arrived gets no row.
+    // receive_po returns inward_ids only for the lines it wrote a row for (it shares out the qty it is
+    // sent, i.e. after the pending fill), so ids are matched to those lines by index, not by position.
     const inwardIds = Array.isArray(rpcRes?.inward_ids) ? rpcRes.inward_ids : [];
-    const inwardEntries = inwardRowsAfterFill(po.lineItems || [], netAdded).map(({ index, li, qty }, n) => ({
-      id:     n < inwardIds.length ? inwardIds[n] : Date.now() + index,
+    const dbRowIndex = new Map(inwardRowsAfterFill(po.lineItems || [], netAdded).map(({ index }, n) => [index, n]));
+    const inwardEntries = inwardRowsAfterFill(po.lineItems || [], receivedByCode(po.lineItems || [], rcvQty)).map(({ index, li, qty }) => ({
+      id:     dbRowIndex.has(index) && dbRowIndex.get(index) < inwardIds.length ? inwardIds[dbRowIndex.get(index)] : Date.now() + index,
       date:   dateStr,
       vendor: po.vendor,
       item:   li.name,

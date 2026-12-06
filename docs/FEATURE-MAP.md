@@ -247,8 +247,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Follow-ups**: due / overdue list, Follow-Up Done (`handleFuDone` `:137`) → `handleFollowUpDone` `handlers.js:395`.
 * **Mark Received** (`handleReceive` `:148`) → `handleReceivePO` `handlers.js:116`: stock in, inward rows, **open Pending Stock for those
   items filled automatically**, one DB transaction (RPC `receive_po`). The fill is planned **once per item code** (an item on two
-  lines of one PO is added up first; `receiveMath.js`), stock gets received − filled, and the on-screen inward rows match the DB
-  (qty after the fill, 0-qty lines skipped, `inward_ids` mapped line by line). The "Received" activity entry keeps `added` + `fills`.
+  lines of one PO is added up first; `receiveMath.js`), stock gets received − filled, and each on-screen inward row
+  is the qty that actually arrived on that line (owner rule, 075; 0-qty lines skipped, `inward_ids` mapped by line index). The "Received" activity entry keeps `added` + `fills`.
   The page waits for the receive and shows "Received" only when it worked. A PO whose ordered total is 0 can still be closed:
   "Mark received (no quantities)" (`ReceiveGoodsSheet.jsx`).
 * **WhatsApp the PO to the vendor** (WA `:452`, `utils/whatsapp.js:78`), **PO PDF** `:686` (`utils/poTemplate.js:308`), View PO / PO detail

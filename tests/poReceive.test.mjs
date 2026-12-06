@@ -78,7 +78,8 @@ test("handleReceivePO uses the received qty everywhere stock moves (planned once
   assert.match(h, /const netAdded = netByCode\(po\.lineItems \|\| \[\], rcvQty, lineDeductions\);/);
   assert.match(h, /Object\.entries\(netAdded\)\.map\(\(\[code, qty\]\) => \(\{ code, qty: roundQty\(qty\) \}\)\)/); // receive_po lines
   assert.match(h, /const newStock    = Math\.max\(0, item\.stock \+ added\);/);       // local stock, once per code
-  assert.match(h, /inwardRowsAfterFill\(po\.lineItems \|\| \[\], netAdded\)/);       // inward rows on screen = DB rows
+  assert.match(h, /inwardRowsAfterFill\(po\.lineItems \|\| \[\], receivedByCode\(po\.lineItems \|\| \[\], rcvQty\)\)/); // inward row = what arrived (owner rule, 075)
+  assert.match(h, /const dbRowIndex = new Map\(inwardRowsAfterFill\(po\.lineItems \|\| \[\], netAdded\)/); // inward_ids mapped by line
   assert.doesNotMatch(h, /lineDeductions\[li\.code\] = /);
   assert.match(h, /type: "po_short_received"/);
   assert.match(h, /return \{ success: true \};\n  \};\n\n  const handleDeletePO/);
@@ -132,9 +133,10 @@ test("same item on two PO lines: pending fill is aggregated per code, not overwr
   assert.equal(plan.NUT, undefined);
   const net = RM.netByCode(po, q, plan);
   assert.deepEqual(net, { BOLT: 3, NUT: 4 });     // 15 received − 12 filled; old code gave max(0,10−12)+max(0,5−12)=0
-  // Inward rows mirror receive_po 075: 3 shared over the BOLT lines, 0-qty line skipped
-  const rows = RM.inwardRowsAfterFill(po, net);
-  assert.deepEqual(rows.map((r) => [r.index, r.qty]), [[0, 3], [2, 4]]);
+  // Inward rows on screen = what arrived per line (owner rule 075): 10 + 5 BOLT, 4 NUT
+  assert.deepEqual(RM.inwardRowsAfterFill(po, RM.receivedByCode(po, q)).map((r) => [r.index, r.qty]), [[0, 10], [1, 5], [2, 4]]);
+  // The DB is sent the net qty, so it writes rows for line 0 (3) and line 2 (4) only — ids map by line index.
+  assert.deepEqual(RM.inwardRowsAfterFill(po, net).map((r) => [r.index, r.qty]), [[0, 3], [2, 4]]);
 });
 
 test("partial receive: received qty per line is used; nothing received -> no inward rows", () => {
