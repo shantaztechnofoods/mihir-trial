@@ -490,6 +490,11 @@
   .wu-count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center;
     font: 600 12.5px/1 var(--font-ui); color: var(--ink-3); background: rgba(11, 18, 32, .06); font-variant-numeric: tabular-nums; }
   .wu-count.is-on { color: #fff; background: var(--ink); }
+  /* MT phone a11y (2026-12-06, WCAG 1.4.3): in dark --ink is near-white, so the white
+     count was 1.1:1 — dark digits on the light chip there. A zero step on the route
+     (light) was #98A2B3 on grey, 2.1:1 — a darker grey that still reads as "none". */
+  html[data-theme="dark"] .wu-count.is-on { color: #0B1220; }
+  html:not([data-theme="dark"]) .wu-step:not(.has):not(.is-now) .wu-step-n { color: #5B6475; }
   .wu-section-hint { font-size: 13px; color: var(--ink-3); flex-basis: 100%; }
   @media (min-width: 640px) { .wu-section-hint { flex-basis: auto; } .wu-section-hint::before { content: "·"; margin-right: 8px; color: var(--ink-4); } }
   .wu-section > .grid, .wu-section > .flex { gap: 12px !important; }

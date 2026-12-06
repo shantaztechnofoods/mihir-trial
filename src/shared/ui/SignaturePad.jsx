@@ -1,6 +1,6 @@
 // src/shared/ui/SignaturePad.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useId } from "react";
 
 // ── Phase A — Signature Pad ────────────────────────────────────────────────
 // Minimal <canvas>-based pad. Captures mouse + touch + pen strokes (Pointer Events), serializes to
@@ -8,6 +8,7 @@ import React, { useState, useEffect, useRef } from "react";
 // gets persisted to employee_signatures.signature_svg.
 export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false }) {
   const canvasRef = useRef(null);
+  const hintId = useId();
   const [strokes, setStrokes] = useState([]);
   const [hint,    setHint]    = useState(initialSvg ? "Draw to replace the previous signature." : "Draw your signature inside the box.");
   const WIDTH = 400, HEIGHT = 150;
@@ -127,28 +128,29 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
 
   return (
     <div className="w-full">
-      <div className={"text-[11px] mb-2 " + (light ? "text-slate-500" : "text-slate-400")}>{hint}</div>
+      <div id={hintId} aria-live="polite" className={"text-[11px] mb-2 " + (light ? "text-slate-500" : "text-slate-400")}>{hint}</div>
       <canvas
         ref={canvasRef}
         width={WIDTH} height={HEIGHT}
         style={{ width: "100%", maxWidth: WIDTH, height: HEIGHT, background: light ? "#ffffff" : "var(--surface-elevated)", border: light ? "1px solid #cbd5e1" : "1px solid var(--border-rim)", borderRadius: 8, touchAction: "none", cursor: "crosshair" }}
         data-signature-canvas
+        role="img" aria-label="Signature box: draw your signature with your finger, pen or mouse" aria-describedby={hintId}
         onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} onLostPointerCapture={end}
       />
       <div className="sig-pad-btns flex items-center gap-2 mt-3">
         <button type="button" onClick={clear}
-                className={light ? "text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
+                className={light ? "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
           Clear
         </button>
         <div className="flex-1" />
         {onCancel && (
           <button type="button" onClick={onCancel}
-                  className={light ? "text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
+                  className={light ? "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
             Cancel
           </button>
         )}
         <button type="button" onClick={save} onTouchEnd={saveOnTouchEnd}
-                className="wu-sig-save text-[11px] font-black text-white px-4 py-1.5 rounded-lg transition-all"
+                className="wu-sig-save min-h-[44px] text-[11px] font-black text-white px-4 py-1.5 rounded-lg transition-all"
                 style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
           Save Signature
         </button>
