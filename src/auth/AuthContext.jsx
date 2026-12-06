@@ -5,8 +5,17 @@ import {
   checkPassword, hashPassword,
   resolveCanDo, resolveCanView,
   getRoleLabel, getRoleColor, getRoleIcon,
-  fetchUserById, fetchAllUsers, fetchAllRoles, touchLastLogin,
+  fetchUserById, fetchUserProfile, fetchAllUsers, fetchAllRoles, touchLastLogin,
 } from "./authStore.js";
+import {
+  AUTH_TIMEOUT_MS, LOGOUT_TIMEOUT_MS, SLOW_NETWORK_MSG,
+  authEventAction, decideSessionLoad, quietRetryDelay,
+  withTimeout, isAuthTimeout, clearStoredSupabaseSession,
+} from "./sessionDecisions.js";
+
+function safeLocalStorage() {
+  try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; }
+}
 import { appendAudit, setAuditUserCtx } from "./auditStore.js";
 import { setItemHistoryUserCtx } from "../stores/itemsStore.js";
 import { setMovementUserCtx } from "../stores/stockMovementsStore.js";
@@ -38,6 +47,12 @@ export function AuthProvider({ children }) {
   // > 0 while login() runs: it loads the profile / roles / users itself, so the
   // SIGNED_IN event it causes must not fetch the same three tables again.
   const loginBusy = useRef(0);
+  // Id of the user currently signed in on screen (Supabase mode). A reload for this
+  // same id may never sign them out on a network failure (fix/phone-session).
+  const loadedUserId = useRef(null);
+  const retryTimer = useRef(null);
+  const retryAttempt = useRef(0);
+  const loadRef = useRef(null);   // loadFromSession, shared with retryAuthLoad
 
   // currentUser derivation:
   // - Supabase mode → supaUser state (set on login / session restore)
@@ -63,71 +78,89 @@ export function AuthProvider({ children }) {
     let cancelled = false;
     let loadSeq = 0; // guards against stale concurrent loadFromSession() results
 
-    const loadFromSession = async (sess) => {
+    // Quiet background retry while a signed-in worker keeps working (weak signal).
+    const scheduleQuietRetry = (sess) => {
+      clearTimeout(retryTimer.current);
+      const attempt = retryAttempt.current++;
+      retryTimer.current = setTimeout(() => {
+        if (cancelled) return;
+        loadFromSession(sess, { quiet: true });
+      }, quietRetryDelay(attempt));
+    };
+
+    const loadFromSession = async (sess, { quiet = false } = {}) => {
       const mySeq = ++loadSeq;
       if (!sess?.user) {
         if (cancelled || mySeq !== loadSeq) return;
+        clearTimeout(retryTimer.current);
+        retryAttempt.current = 0;
+        loadedUserId.current = null;
         setSupaUser(null);
         setSession(null);
         setAuthLoadError(null);
         setIsLoading(false);
         return;
       }
-      // Fetch profile + roles + users in parallel. If ANY of them fail (network / RLS
-      // misconfig / transient outage), we must NOT silently leave the user "authenticated
-      // with an empty roles map" — that's the exact state where every canView() returns
-      // false and the operator gets Access Denied on every module. Instead we sign out,
-      // surface a retry-able error, and let them try again.
-      let u, rolesMap, allUsers;
+      // Fetch profile + roles + users in parallel (time-boxed). The outcome is
+      // decided by decideSessionLoad() (src/auth/sessionDecisions.js):
+      //  - a worker already signed in is NEVER signed out because a reload failed
+      //    or came back empty — we keep their user + permissions and retry quietly;
+      //  - nobody loaded yet + failure → retryable error, no sign-out;
+      //  - only an explicit server answer (row deleted / status disabled) signs out.
+      // Never leave a user "authenticated with an empty roles map" (Access Denied
+      // on every module) — the empty-roles case is "keep" or "error", never "accept".
+      let u = null, profileError = null, rolesMap = null, allUsers = null, failed = false;
       try {
-        [u, rolesMap, allUsers] = await Promise.all([
-          fetchUserById(sess.user.id),
+        let prof;
+        [prof, rolesMap, allUsers] = await withTimeout(Promise.all([
+          fetchUserProfile(sess.user.id),
           fetchAllRoles(),
           fetchAllUsers(),
-        ]);
-      } catch (err) {
-        if (cancelled || mySeq !== loadSeq) return;
-        setAuthLoadError(err?.message || "Failed to load session data.");
-        setIsLoading(false);
-        return;
+        ]), AUTH_TIMEOUT_MS);
+        u = prof?.user || null;
+        profileError = prof?.error || null;
+      } catch {
+        failed = true;
       }
       if (cancelled || mySeq !== loadSeq) return;
-      if (!u) {
-        // Profile row missing → do not authenticate; sign out to clear the orphaned session.
-        try { await c.auth.signOut(); } catch {}
-        setSupaUser(null);
-        setSession(null);
-        setAuthLoadError("User profile missing in database. Contact your administrator.");
+      const decision = decideSessionLoad({
+        loadedUserId: loadedUserId.current, sessUserId: sess.user.id,
+        failed, profile: u, profileError, rolesMap,
+      });
+      if (decision.action === "keep") {
+        // Keep everything on screen exactly as it is; try again in the background.
+        setIsLoading(false);
+        scheduleQuietRetry(sess);
+        return;
+      }
+      if (decision.action === "error") {
+        if (!quiet) setAuthLoadError(decision.message);
         setIsLoading(false);
         return;
       }
-      if (u.status === "disabled") {
-        try { await c.auth.signOut(); } catch {}
+      if (decision.action === "signout") {
+        clearTimeout(retryTimer.current);
+        retryAttempt.current = 0;
+        try { await c.auth.signOut({ scope: "local" }); } catch {}
+        clearStoredSupabaseSession(safeLocalStorage());
+        loadedUserId.current = null;
         setSupaUser(null);
         setSession(null);
-        setAuthLoadError("Account disabled. Contact your administrator.");
+        setAuthLoadError(decision.message);
         setIsLoading(false);
         return;
       }
-      // Roles are required for anyone except super_admin. Without them,
-      // resolveCanView returns false for every page and the operator hits
-      // "Access Denied" on every module they open — the exact recurrence
-      // pattern this audit was created to prevent.
-      if (!rolesMap && u.role !== "super_admin") {
-        try { await c.auth.signOut(); } catch {}
-        setSupaUser(null);
-        setSession(null);
-        setAuthLoadError("Could not load permission data. Please retry.");
-        setIsLoading(false);
-        return;
-      }
+      clearTimeout(retryTimer.current);
+      retryAttempt.current = 0;
       if (rolesMap) setRolesState(rolesMap);
       if (allUsers) setUsersState(allUsers);
+      loadedUserId.current = u.id;
       setSupaUser(u);
       setSession({ userId: sess.user.id, loginTime: Date.now() });
       setAuthLoadError(null);
       setIsLoading(false);
     };
+    loadRef.current = loadFromSession;
 
     // Cap the initial-restore wait so a hung fetch doesn't leave the UI stuck on the
     // loading screen forever. If we haven't heard from Supabase in 8s, drop into the
@@ -165,11 +198,13 @@ export function AuthProvider({ children }) {
     const { data: listener } = c.auth.onAuthStateChange((event, sess) => {
       if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED" || event === "PASSWORD_RECOVERY") return;
       if (event === "SIGNED_IN" && loginBusy.current > 0) return;   // login() below loads it (no duplicate round-trips)
+      // Tab refocus re-fires SIGNED_IN for the user already on screen → treat like TOKEN_REFRESHED.
+      if (authEventAction(event, sess?.user?.id, loadedUserId.current, loginBusy.current) === "ignore") return;
       loadFromSession(sess);
     });
     unsub = () => { try { listener?.subscription?.unsubscribe(); } catch {} };
 
-    return () => { cancelled = true; clearTimeout(initialTimeout); unsub(); };
+    return () => { cancelled = true; clearTimeout(initialTimeout); clearTimeout(retryTimer.current); loadRef.current = null; unsub(); };
   }, [SUPA]);
 
   // ── login ──────────────────────────────────────────────────────────────────
@@ -194,8 +229,9 @@ export function AuthProvider({ children }) {
       console.info("[auth] login: signing in", { input: raw, resolvedEmail: email, passwordLength: password?.length || 0 });
       let data, error;
       try {
-        ({ data, error } = await c.auth.signInWithPassword({ email, password }));
+        ({ data, error } = await withTimeout(c.auth.signInWithPassword({ email, password }), AUTH_TIMEOUT_MS));
       } catch (thrown) {
+        if (isAuthTimeout(thrown)) return { success: false, error: SLOW_NETWORK_MSG };
         // Supabase-js normally wraps network failures into `error`, but occasionally
         // the underlying fetch throws (e.g. AbortError, TypeError). Treat these
         // exactly like the SDK's own network-error path below.
@@ -244,7 +280,16 @@ export function AuthProvider({ children }) {
       }
       // Profile, roles and all users in ONE parallel round-trip (2026-11-04
       // perf/login-fast — was profile first, then roles + users).
-      const [profile, rolesMap, allUsers] = await Promise.all([fetchUserById(data.user.id), fetchAllRoles(), fetchAllUsers()]);
+      // Time-boxed (fix/phone-session): on a slow network show a clear message and
+      // drop the half-made session on this device so the button can be pressed again.
+      let profile, rolesMap, allUsers;
+      try {
+        [profile, rolesMap, allUsers] = await withTimeout(Promise.all([fetchUserById(data.user.id), fetchAllRoles(), fetchAllUsers()]), AUTH_TIMEOUT_MS);
+      } catch {
+        try { await c.auth.signOut({ scope: "local" }); } catch {}
+        clearStoredSupabaseSession(safeLocalStorage());
+        return { success: false, error: SLOW_NETWORK_MSG };
+      }
       if (!profile) {
         await c.auth.signOut();
         return { success: false, error: "User profile missing in database." };
@@ -267,6 +312,7 @@ export function AuthProvider({ children }) {
       if (allUsers) setUsersState(allUsers);
       // Update last_login (best-effort)
       touchLastLogin(profile.id);
+      loadedUserId.current = profile.id;
       setSupaUser(profile);
       setSession({ userId: profile.id, loginTime: Date.now() });
       setAuthLoadError(null);
@@ -328,7 +374,21 @@ export function AuthProvider({ children }) {
     }
     if (SUPA) {
       const c = getSupabase();
-      if (c) await c.auth.signOut();
+      // A shared phone must never stay signed in as the previous worker: try the
+      // server sign-out (time-boxed), then ALWAYS drop the session on this device,
+      // even when the network call failed or hung (fix/phone-session).
+      if (c) {
+        let failed = false;
+        try {
+          const res = await withTimeout(c.auth.signOut(), LOGOUT_TIMEOUT_MS);
+          if (res?.error) failed = true;
+        } catch { failed = true; }
+        if (failed) { try { await c.auth.signOut({ scope: "local" }); } catch {} }
+      }
+      clearStoredSupabaseSession(safeLocalStorage());
+      loadedUserId.current = null;
+      clearTimeout(retryTimer.current);
+      retryAttempt.current = 0;
       setSupaUser(null);
       setSession(null);
       setAuthLoadError(null);
@@ -339,44 +399,20 @@ export function AuthProvider({ children }) {
   }, [currentUser, roles, SUPA]);
 
   // Retry initial session restore after a transient failure (used by the auth error screen).
+  // Same rules as the automatic reload (decideSessionLoad): a failed or empty
+  // retry never signs out a worker who is already loaded.
   const retryAuthLoad = useCallback(async () => {
     if (!SUPA) return;
     const c = getSupabase();
     if (!c) return;
     setAuthLoadError(null);
-    setIsLoading(true);
+    if (!loadedUserId.current) setIsLoading(true);
     try {
-      const { data } = await c.auth.getSession();
-      const sess = data?.session;
-      if (!sess?.user) { setSupaUser(null); setSession(null); setIsLoading(false); return; }
-      const [u, rolesMap, allUsers] = await Promise.all([
-        fetchUserById(sess.user.id), fetchAllRoles(), fetchAllUsers(),
-      ]);
-      if (!u) {
-        try { await c.auth.signOut(); } catch {}
-        setSupaUser(null); setSession(null);
-        setAuthLoadError("User profile missing in database. Contact your administrator.");
-        setIsLoading(false); return;
-      }
-      if (u.status === "disabled") {
-        try { await c.auth.signOut(); } catch {}
-        setSupaUser(null); setSession(null);
-        setAuthLoadError("Account disabled. Contact your administrator.");
-        setIsLoading(false); return;
-      }
-      if (!rolesMap && u.role !== "super_admin") {
-        try { await c.auth.signOut(); } catch {}
-        setSupaUser(null); setSession(null);
-        setAuthLoadError("Could not load permission data. Please retry.");
-        setIsLoading(false); return;
-      }
-      if (rolesMap) setRolesState(rolesMap);
-      if (allUsers) setUsersState(allUsers);
-      setSupaUser(u);
-      setSession({ userId: sess.user.id, loginTime: Date.now() });
+      const { data } = await withTimeout(c.auth.getSession(), AUTH_TIMEOUT_MS);
+      if (loadRef.current) { await loadRef.current(data?.session); return; }
       setIsLoading(false);
     } catch (err) {
-      setAuthLoadError(err?.message || "Retry failed.");
+      if (!loadedUserId.current) setAuthLoadError(isAuthTimeout(err) ? SLOW_NETWORK_MSG : (err?.message || "Retry failed."));
       setIsLoading(false);
     }
   }, [SUPA]);
