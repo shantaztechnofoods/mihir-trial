@@ -3,7 +3,8 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { getAuditLog, subscribeAudit } from "../../auth/auditStore.js";
-import { fetchAuditFromSupabase } from "./auditFetch.js";
+import { fetchAuditFromSupabase, AUDIT_PAGE_SIZE } from "./auditFetch.js";
+import { mergeAuditRows, combinePages, auditRowDate } from "./auditMerge.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { localIsoDate } from "../../stores/localDate.js";
 
@@ -143,26 +144,52 @@ function exportExcel(rows) {
 export default function AuditHistoryPage() {
   const { users, roles } = useAuth();
   const [logs, setLogs]   = useState(() => getAuditLog());
-  // Always subscribe to local audit changes (for instant UI updates after the user's own actions).
-  React.useEffect(() => subscribeAudit((next) => setLogs(next)), []);
-  // When Supabase is enabled, also pull the canonical multi-user log on mount + after each local write.
+  const live = isSupabaseEnabled();
+  // Supabase mode: DB rows read so far (newest page + any "Load older" pages).
+  const remoteRef = React.useRef(null);
+  const [hasOlder, setHasOlder]       = useState(false);
+  const [loadingOlder, setLoadingOlder] = useState(false);
+  const [olderError, setOlderError]   = useState("");
+  // Local mode: the local log is the whole record; follow it live.
   React.useEffect(() => {
-    if (!isSupabaseEnabled()) return;
+    if (live) return undefined;
+    return subscribeAudit((next) => setLogs(next));
+  }, [live]);
+  // Supabase mode: pull the canonical multi-user log on mount + after each local write.
+  // 2026-12-06 — merge = DB rows + only the local rows newer than the newest DB row
+  // that are not in the DB yet (type + ref + action within ±2 min). The old key
+  // (ts + type + ref + userId) never matched, so every action showed twice.
+  React.useEffect(() => {
+    if (!live) return undefined;
     let cancelled = false;
     const pull = async () => {
-      const remote = await fetchAuditFromSupabase({ limit: 1000 });
-      if (cancelled || !remote) return;
-      // Merge: prefer Supabase rows by (ts + type + ref + user_id). Local rows already in localStorage
-      // remain visible if Supabase didn't return them (e.g. offline append). Sort by ts desc.
-      const seen = new Set(remote.map((r) => `${r.ts}|${r.type}|${r.ref}|${r.userId}`));
-      const localOnly = getAuditLog().filter((l) => !seen.has(`${l.ts}|${l.type}|${l.ref}|${l.userId}`));
-      const merged = [...remote, ...localOnly].sort((a, b) => (a.ts < b.ts ? 1 : -1));
-      setLogs(merged);
+      const newest = await fetchAuditFromSupabase({ limit: AUDIT_PAGE_SIZE, offset: 0 });
+      if (cancelled || !newest) return;
+      const prev = remoteRef.current;
+      const remote = prev ? combinePages(newest, prev) : newest;
+      if (!prev) setHasOlder(newest.length === AUDIT_PAGE_SIZE);
+      remoteRef.current = remote;
+      setLogs(mergeAuditRows(remote, getAuditLog()));
     };
     pull();
     const unsub = subscribeAudit(() => { pull(); });
     return () => { cancelled = true; unsub(); };
-  }, []);
+  }, [live]);
+
+  // "Load older" — next page from the server (.range), appended below.
+  const loadOlder = async () => {
+    if (loadingOlder) return;
+    setLoadingOlder(true); setOlderError("");
+    const have = remoteRef.current || [];
+    const chunk = await fetchAuditFromSupabase({ limit: AUDIT_PAGE_SIZE, offset: have.length });
+    setLoadingOlder(false);
+    if (!chunk) { setOlderError("Could not load older entries. Try again."); return; }
+    const remote = combinePages(have, chunk);
+    remoteRef.current = remote;
+    setHasOlder(chunk.length === AUDIT_PAGE_SIZE);
+    setLogs(mergeAuditRows(remote, getAuditLog()));
+  };
+  const remoteCount = live ? (remoteRef.current || []).length : 0;
 
   const [search,        setSearch]        = useState("");
   const [dateFrom,      setDateFrom]      = useState("");
@@ -193,7 +220,7 @@ export default function AuditHistoryPage() {
     const q = search.trim().toLowerCase();
     return logs.filter((l) => {
       if (dateFrom || dateTo) {
-        const iso = l.ts ? l.ts.slice(0, 10) : "";
+        const iso = auditRowDate(l.ts);   // IST calendar date, not the UTC one
         if (dateFrom && iso < dateFrom) return false;
         if (dateTo   && iso > dateTo)   return false;
       }
@@ -267,6 +294,25 @@ export default function AuditHistoryPage() {
             <LeadIcon e="📊" />Excel
           </button>
       </PageHeader>
+
+      {/* 2026-12-06 — the DB list is read 1000 rows at a time; say so, so nobody
+          thinks the oldest actions are missing. */}
+      {live && (hasOlder || olderError) && (
+        <div data-audit-older className="px-6 py-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"
+             style={{ background: "rgba(46,80,214,0.05)", borderBottom: "1px solid rgba(26,31,46,0.05)" }}>
+          <span>Showing newest {remoteCount.toLocaleString("en-IN")}</span>
+          {hasOlder && (
+            <>
+              <span aria-hidden="true">—</span>
+              <button type="button" onClick={loadOlder} disabled={loadingOlder}
+                className="font-semibold text-[#2640B0] hover:underline disabled:opacity-60 max-sm:!min-h-[44px]">
+                {loadingOlder ? "Loading…" : "Load older"}
+              </button>
+            </>
+          )}
+          {olderError && <span role="status" className="text-slate-500">{olderError}</span>}
+        </div>
+      )}
 
       {/* Filters */}
       <div className="filter-bar px-6 py-3 flex flex-wrap items-center gap-2" style={{ background: "rgba(26,31,46,0.04)", borderBottom: "1px solid rgba(26,31,46,0.05)" }}>
