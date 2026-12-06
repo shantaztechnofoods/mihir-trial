@@ -1233,6 +1233,7 @@ export default function App() {
                               onDeleteBOM={guarded.deleteBOM}
                               archivedItems={archivedItems} onRestoreItem={guarded.restoreItemRow}
                               onBulkAddItems={handleBulkAddItems}
+                              canClearDemoData={isAdminUser(currentUser)}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
     inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r?.success) notSaved("Manual inward", r?.error); }, (e) => notSaved("Manual inward", e)); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo}
                               onUndoEntry={canUndoStockEntries ? handleUndoStockEntry : null} undoneEntryMap={undoneEntryMap} />,

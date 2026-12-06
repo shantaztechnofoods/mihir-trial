@@ -13,7 +13,6 @@ import { loadXLSX } from "../../shared/loadXlsx.js";
 import { Btn, MetricCard, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
-import { ERP_INSTANCE } from "../../config/env.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
 import { failMessage } from "../../utils/failMessage.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
@@ -153,12 +152,13 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
 
 // ─── INVENTORY PAGE ───────────────────────────────────────────────────────────
 
-// ─── CLEAR DEMO DATA MODAL (MIHIR TRIAL only) ────────────────────────────────
+// ─── CLEAR DEMO DATA MODAL (Super Admin / Admin only) ────────────────────────
 // 2026-11-05: on ERP LIVE this button wiped all 6 BOMs (both boxes were ticked
 // by default) — the owner's "nothing may ever disappear" incident. Now:
-//   • the button renders ONLY when ERP_INSTANCE === "trial" (VITE_ERP_INSTANCE,
-//     set on the Trial Vercel project; Live leaves it unset) — same code in
-//     both, hidden on Live;
+//   • owner decision 2026-12-06: the button exists in BOTH Trial and Live (same
+//     code, no ERP_INSTANCE gate) but renders ONLY for Super Admin and Admin
+//     role users (isAdminUser in App.jsx → canClearDemoData prop) who also
+//     hold canDo("inventory","delete");
 //   • it ARCHIVES (BOM → retired_at, item → is_active=false); everything comes
 //     back from the "Archived (N)" sections — the database refuses DELETE
 //     anyway (migration 070);
@@ -424,7 +424,7 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
   );
 });
 
-export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null }) {
+export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null, canClearDemoData = false }) {
   const [search,        setSearch]        = useState("");
   // Search input ref so we can auto-focus on page mount (Tally-style: land
   // the cursor in search so the operator types straight away). Same pattern
@@ -748,10 +748,11 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
             <LeadIcon e="⬆" />Import Items
           </button>
         )}
-        {/* MIHIR TRIAL only (VITE_ERP_INSTANCE=trial) — hidden on ERP LIVE. Archives, never deletes. */}
-        {ERP_INSTANCE === "trial" && canDo("inventory","delete") && (
+        {/* Trial AND Live, Super Admin / Admin only. Archives (restorable), never deletes;
+            BOMs box starts unticked; already-archived rows are skipped. */}
+        {canClearDemoData && canDo("inventory","delete") && (
           <button onClick={() => setShowClearDemo(true)}
-                  title="Archive demo items and BOMs together (Trial only)"
+                  title="Archive demo items and BOMs together (Super Admin / Admin only)"
                   className="text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex items-center gap-1.5"
                   style={{ borderColor: "rgba(217,119,6,0.35)", color: "#b45309" }}>
             <LeadIcon e="🧹" />Clear Demo Data
@@ -964,7 +965,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           "+ Add Item" mounts its form as a React transition: the button answers in the next
           frame, the form (≈150 elements) is drawn right after. */}
       {showModal && <AddItemModal machines={machines} onSave={handleAddItem} onClose={() => setShowModal(false)} vendorList={vendorList} existingCodes={allCodes} />}
-      {showClearDemo && ERP_INSTANCE === "trial" && (
+      {showClearDemo && canClearDemoData && canDo("inventory","delete") && (
         <ClearDemoDataModal
           items={items}
           bomDefs={bomDefs}

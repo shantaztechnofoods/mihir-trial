@@ -131,7 +131,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Export** the table as it is filtered/sorted to Excel `InventoryPage.jsx:710`.
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:708`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
-* **Clear Demo Data** (Trial only, `inventory.delete`) `InventoryPage.jsx:726`: archives demo items and BOMs together.
+* **Clear Demo Data** (Trial and Live, Super Admin / Admin only via `canClearDemoData={isAdminUser(currentUser)}` + `inventory.delete`) `InventoryPage.jsx:753`, `ClearDemoDataModal` `:173`: archives (restorable, never deletes) demo items and BOMs together; BOMs box starts unticked; already-archived rows are skipped.
 * `handleCreateItemRow` `handlers.js:14` (create), `handleInventoryCorrection` `handlers.js:259` (Super Admin correction, see §21; wired to the **Correct stock** button in the item detail, `ItemDetailModal.jsx:759` → `handleCorrect` `ItemDetailModal.jsx:58`).
 
 **Business rules:** status is computed from stock and minimum (`shared/format.js:21` `recomputeStatus`):
@@ -593,7 +593,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 79. Double-save guard ("Already saving").
 80. Haptic tap on phones.
 81. Sentry error reporting.
-82. Clear Demo Data (Trial only).
+82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
 
 **Placeholders that look like features but do nothing yet** (AI "Auto-create all POs" and Analytics "All time" / "Email Report" / "Download PDF" are now hidden): "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report"; Dashboard "WhatsApp Alert", "Send Report".

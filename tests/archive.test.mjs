@@ -86,11 +86,16 @@ test("store delete* names archive instead (kept for the regression inventory)", 
   assert.match(read("src/stores/vendorsStore.js"), /export async function deleteVendor[\s\S]*?return archiveVendor\(v\);/);
 });
 
-test("Clear Demo Data: Trial-only (ERP_INSTANCE), BOMs unticked, archives instead of deleting", () => {
+test("Clear Demo Data: Super Admin / Admin only (no ERP_INSTANCE gate), BOMs unticked, archives instead of deleting", () => {
   const inv = read("src/modules/item-master/InventoryPage.jsx");
-  assert.match(inv, /import \{ ERP_INSTANCE \} from "..\/..\/config\/env.js"/);
-  assert.match(inv, /\{ERP_INSTANCE === "trial" && canDo\("inventory","delete"\) && \(\s*<button onClick=\{\(\) => setShowClearDemo\(true\)\}/, "button rendered only on Trial");
-  assert.match(inv, /\{showClearDemo && ERP_INSTANCE === "trial" && \(/, "modal rendered only on Trial");
+  // Owner decision 2026-12-06: same code in Trial and Live, visible only to Super Admin + Admin.
+  assert.doesNotMatch(code(inv), /ERP_INSTANCE/, "no Trial/Live instance gate on Item Master any more");
+  assert.match(inv, /canClearDemoData = false \}\)/, "admin prop defaults to hidden");
+  assert.match(inv, /\{canClearDemoData && canDo\("inventory","delete"\) && \(\s*<button onClick=\{\(\) => setShowClearDemo\(true\)\}/, "button rendered only for admins with inventory.delete");
+  assert.match(inv, /\{showClearDemo && canClearDemoData && canDo\("inventory","delete"\) && \(/, "modal rendered only for admins with inventory.delete");
+  const app = read("src/app/App.jsx");
+  assert.match(app, /canClearDemoData=\{isAdminUser\(currentUser\)\}/, "App.jsx passes the Super Admin / Admin check");
+  assert.match(read("src/utils/stockEntryUndo.js"), /user\.role === "super_admin" \|\| user\.role === "Admin"/, "isAdminUser = super_admin or Admin only");
   assert.match(inv, /const \[wipeBoms,\s+setWipeBoms\]\s+= useState\(false\)/, "BOMs box unticked by default");
   assert.match(inv, /toUpperCase\(\) === "ARCHIVE"/, "typed confirmation is ARCHIVE");
   assert.doesNotMatch(code(inv), /Delete all BOMs|Delete all items|This cannot be undone/);
