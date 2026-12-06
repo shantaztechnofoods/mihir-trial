@@ -1977,6 +1977,30 @@ tbody tr:hover {
   html { font-size: 21px; }
 }
 
+/* Big monitors (wider than 1440). Reading pages (dashboard, forms, analytics,
+   AI, settings) stop at a comfortable measure and sit centred in the page
+   area, instead of stretching three KPI cards to 700px each. The sticky page
+   header keeps the full width. Tables and boards (Item Master, Pending,
+   Order Pipeline, Machine Tracker, Vendors, History, Audit, Users, Roles)
+   keep the full width; the Order Pipeline columns drop their 270px cap so
+   they share the board instead of leaving dead space on the right.
+   Layout only: nothing here applies at 1440 or below. */
+@media screen and (min-width: 1441px) {
+  :root { --content-max: 1600px; }
+  /* :where() = zero specificity, so a page's own max-width / margins still win. */
+  :where(:is(main[data-page="dashboard"], main[data-page="inward"], main[data-page="outward"],
+      main[data-page="analytics"], main[data-page="ai"], main[data-page="whatsapp"],
+      main[data-page="settings"])
+    > .flex-1 > :not(.page-header, .fixed, .absolute)) {
+    width: 100%;
+    max-width: var(--content-max);
+    margin-inline: auto;
+  }
+  main[data-page="pipeline"] .flex.gap-4.h-full > .flex-1.min-w-\[210px\].max-w-\[270px\] {
+    max-width: none;
+  }
+}
+
 /* ── Print ────────────────────────────────────────────────────────────────────── */
 /* The app shell is a fixed-height flex row (`h-screen overflow-hidden`) with the
    page body in its own `overflow-y-auto` column. On screen that is what we want.
