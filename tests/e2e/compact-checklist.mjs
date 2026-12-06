@@ -83,7 +83,7 @@ await r2.locator("[data-check-no]").click(); await p.waitForTimeout(250);
 ok("✕ opens one reason box under that row only", await chk.locator("[data-check-reason]").count() === 1 && await r2.locator("[data-check-reason] input").count() === 1);
 const mic = r2.locator("[data-voice-record]");
 const micBox = await mic.boundingBox(); const inBox = await r2.locator("[data-check-reason] input").boundingBox();
-ok("the 🎤 is a small icon (≤ 40px) inside the right end of the reason box", micBox && micBox.width <= 40.5 && micBox.height <= 40.5
+ok("the 🎤 is a small 44x44 icon (2026-12-06 phone audit: 44px touch target) inside the right end of the reason box", micBox && micBox.width >= 43.5 && micBox.width <= 44.5 && micBox.height >= 43.5 && micBox.height <= 44.5
    && micBox.x + micBox.width <= inBox.x + inBox.width + 0.5 && micBox.x >= inBox.x + inBox.width - 48 && micBox.y >= inBox.y - 3 && micBox.y + micBox.height <= inBox.y + inBox.height + 3,
    JSON.stringify({ micBox, inBox }));
 ok("✕ is shown as pressed", await r2.locator("[data-check-no]").getAttribute("aria-pressed") === "true");
