@@ -3,9 +3,9 @@
 // createItemMasterHandlers(shell) every render, right after it builds the shell object, and
 // wires the returned handlers into the pages exactly as before.
 import { isSupabaseEnabled } from "../../config/env.js";
-import { recomputeStatus, fmtDate } from "../../shared/format.js";
+import { recomputeStatus, fmtDate, roundQty } from "../../shared/format.js";
 import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory } from "../../stores/itemsStore.js";
-import { generateItemCode } from "./itemImport.js";
+import { generateItemCode, fillBlankItemFields } from "./itemImport.js";
 
 export function createItemMasterHandlers(shell) {
   const { currentUser, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
@@ -153,11 +153,12 @@ export function createItemMasterHandlers(shell) {
   // a populated value. In practice the only thing the import can add to an
   // existing item is the HSN code (if existing.code was empty, which is rare
   // — code is the table's PK-style identifier so it's almost always set).
-  // Returns { imported, updated, failed, failures } for the toast.
+  // Returns { imported, updated, skipped, failed, failures } for the toast;
+  // skipped = already exists and had no blank field the row could fill.
   const handleBulkAddItems = async (importRows) => {
-    let imported = 0, updated = 0, failed = 0;
+    let imported = 0, updated = 0, skipped = 0, failed = 0, unitMissing = 0;
     const failures = [];
-    if (!Array.isArray(importRows) || importRows.length === 0) return { imported, updated, failed, failures };
+    if (!Array.isArray(importRows) || importRows.length === 0) return { imported, updated, skipped, failed, unitMissing, failures };
 
     // Build a flat code-set across categories so auto-generated codes don't collide
     // mid-batch (importRows themselves can also collide on auto-gen).
@@ -193,15 +194,12 @@ export function createItemMasterHandlers(shell) {
           );
           if (!existing) { failed++; failures.push({ name: row.name, error: "existing item not found in state" }); continue; }
 
-          // Fill ONLY blank fields. With the 2-column import the only field the
-          // sheet can contribute is `code` (HSN) — everything else came from
-          // DEFAULTS and would clobber a real value. So we only touch `code`,
-          // and only when the existing item has no code at all.
-          const incomingCode = String(row.code || "").trim();
-          const needsCode = !existing.code && incomingCode;
-          if (!needsCode) { continue; }   // nothing to fill — silent skip
-
-          const merged = { ...existing, code: incomingCode };
+          // Fill ONLY blank fields (code, name, min, location, rates) —
+          // never stock, never unit, never a populated value (fillBlankItemFields).
+          const { merged, filled, unitMissing: noUnit } = fillBlankItemFields(existing, row);
+          if (noUnit) unitMissing++;   // unit stays blank — reported as "Unit missing"
+          if (filled.length === 0) { skipped++; continue; }   // reported as "skipped (already exist)"
+          const incomingCode = merged.code;
           const ures = await itemUpdate(existing.code, existingCat, merged, existingCat);
           if (ures?.success) {
             updated++;
@@ -210,7 +208,7 @@ export function createItemMasterHandlers(shell) {
               next[existingCat] = (prev[existingCat] || []).map((it) => it.code === existing.code ? { ...ures.item, history: existing.history || [] } : it);
               return next;
             });
-            logAudit({ type: "inventory_edit", module: "Inventory", action: `Item Updated via Import: ${existing.name}`, ref: incomingCode, itemCode: incomingCode, itemName: existing.name });
+            logAudit({ type: "inventory_edit", module: "Inventory", action: `Item Updated via Import: ${existing.name} (filled ${filled.join(", ")})`, ref: incomingCode, itemCode: incomingCode, itemName: existing.name });
           } else {
             failed++; failures.push({ name: row.name, error: ures?.error || "update failed" });
           }
@@ -253,7 +251,7 @@ export function createItemMasterHandlers(shell) {
       }
     }
     if (failures.length) saveFailed("Item import (some rows)", failures);
-    return { imported, updated, failed, failures };
+    return { imported, updated, skipped, failed, unitMissing, failures };
   };
 
   const handleInventoryCorrection = async (category, code, newStock, reason = "") => {
@@ -261,7 +259,7 @@ export function createItemMasterHandlers(shell) {
     const item = items[category]?.find((i) => i.code === code);
     if (!item) return { success: false, error: "Item not found" };
     const oldStock = item.stock;
-    const delta    = newStock - oldStock;
+    const delta    = roundQty(newStock - oldStock);
     const dateStr  = fmtDate(new Date());
     if (isSupabaseEnabled()) {
       const res = await updateStockAndHistory(category, code, delta, `Correction: ${reason || "Super Admin adjustment"}`);
