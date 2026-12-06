@@ -225,17 +225,7 @@ export const SENDER_UNDO_WINDOW_MS = 5 * 60 * 1000;
 
 // → { allowed, remainingMs, reason }   reason ∈ "", "no-user", "not-pending",
 //   "accepted", "other-sender", "no-time", "expired"
-// 2026-12-06 — phone clock vs server clock. h.sentAt is stamped by the
-// database (server time); nowMs comes from the phone. When the caller knows
-// the server-time offset (serverMs - phoneMs) it passes { serverOffsetMs } and
-// the window is measured exactly on the server clock. The app does not keep
-// such an offset today, so without one the gate allows ±2 minutes of phone
-// clock error (SENDER_UNDO_CLOCK_TOLERANCE_MS): a phone running slow or fast
-// by up to 2 min neither hides Undo early nor shows it beyond 5 + 2 min. The
-// database stays the authority on the real 5 minutes.
-export const SENDER_UNDO_CLOCK_TOLERANCE_MS = 2 * 60 * 1000;
-
-export function senderUndoState(h, user, nowMs = Date.now(), opts = {}) {
+export function senderUndoState(h, user, nowMs = Date.now()) {
   const no = (reason) => ({ allowed: false, remainingMs: 0, reason });
   if (!user || !user.id) return no("no-user");
   if (!h || h.status !== "pending") return no(h && h.status === "accepted" ? "accepted" : "not-pending");
@@ -243,16 +233,9 @@ export function senderUndoState(h, user, nowMs = Date.now(), opts = {}) {
   if (!h.sentBy || String(h.sentBy) !== String(user.id)) return no("other-sender");
   const t = typeof h.sentAt === "number" ? h.sentAt : Date.parse(h.sentAt || "");
   if (!Number.isFinite(t)) return no("no-time");
-  const offset = Number(opts && opts.serverOffsetMs);
-  const hasOffset = opts && opts.serverOffsetMs != null && Number.isFinite(offset);
-  const serverNow = hasOffset ? nowMs + offset : nowMs;
-  const tolerance = hasOffset ? 0 : SENDER_UNDO_CLOCK_TOLERANCE_MS;
-  const elapsed = serverNow - t;
-  if (elapsed >= SENDER_UNDO_WINDOW_MS + tolerance) return no("expired");
-  // The countdown shows the plain 5 minutes; during the tolerance it reads 0:00
-  // while Undo stays available (the database gives the final answer).
-  const remainingMs = Math.max(0, Math.min(SENDER_UNDO_WINDOW_MS, SENDER_UNDO_WINDOW_MS - elapsed));
-  return { allowed: true, remainingMs, reason: "", ...(tolerance && remainingMs === 0 ? { grace: true } : {}) };
+  const remainingMs = SENDER_UNDO_WINDOW_MS - (nowMs - t);
+  if (remainingMs <= 0) return no("expired");
+  return { allowed: true, remainingMs: Math.min(SENDER_UNDO_WINDOW_MS, remainingMs), reason: "" };
 }
 
 // Admin (super_admin / Admin) may always pull a pending hand-over back; anyone
