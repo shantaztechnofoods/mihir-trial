@@ -152,10 +152,9 @@
   /* light rail: the logo's tagline and ® are painted for a dark rail — give them ink */
   html:not([data-theme="dark"]) body .app-sidebar .sb-logo-wide path[fill="#C3CCDB"] { fill: #2b3438; }
   html:not([data-theme="dark"]) body .app-sidebar .sb-logo-wide path { stroke-opacity: 0; }
-  /* dark rail: the logo sits on a white plate, as in the reference */
-  html[data-theme="dark"] body .app-sidebar .sb-brand { background: rgba(255, 255, 255, .94); border-radius: 18px; box-shadow: inset 0 1px 0 #fff, 0 6px 18px -8px rgba(0, 0, 0, .5); }
-  html[data-theme="dark"] body .app-sidebar .sb-logo-wide path[fill="#C3CCDB"] { fill: #2b3438; }
-  html[data-theme="dark"] body .app-sidebar .sb-logo-wide path { stroke-opacity: 0; }
+  /* dark rail (laptop polish 2026-12-06): no light plate — the logo sits straight on
+     the rail and keeps its own dark tone (steel tagline + ®, thin cool rim on the gear) */
+  html[data-theme="dark"] body .app-sidebar .sb-brand { background: transparent; border-radius: 16px; box-shadow: none; }
 
   html body .app-shell .app-sidebar :is(.sb-search, .sb-iconbtn) {
     background: var(--g-well) !important; border-color: transparent !important; color: var(--g-side-tx2) !important; border-radius: 999px !important; box-shadow: none !important;
@@ -554,6 +553,9 @@
     font-size: 12px; letter-spacing: -0.01em; font-weight: 560; color: var(--ink-2); white-space: nowrap; overflow: hidden;
   }
   html body .app-shell .dash-line-stage .dash-line-flag + .dash-line-flag > span { display: block; -webkit-line-clamp: unset; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  /* laptop polish: the secondary chip ("1 waiting to accept") wraps to a 2nd line instead of an ellipsis */
+  html body .app-shell .dash-line-stage .dash-line-flag + .dash-line-flag { height: auto; min-height: 26px; padding: 4px 8px; white-space: normal; line-height: 1.25; }
+  html body .app-shell .dash-line-stage .dash-line-flag + .dash-line-flag > span { white-space: normal; text-overflow: clip; overflow-wrap: normal; }
   html body .app-shell .dash-line-stage .dash-line-flag + .dash-line-flag > svg { padding: 0; box-shadow: none; background: none; width: 13px; height: 13px; }
   html body .app-shell .dash-line-stage > .dash-line-sub { order: 5; margin: 8px 6px 0; text-overflow: ellipsis; }
   html body .app-shell .dash-line-stage .dash-line-flags { order: 4; }
@@ -570,8 +572,8 @@
   html[data-theme="dark"] body .app-shell :is(.dash-line-photo, .dash-line-thumb)[data-photo="none"] { background: radial-gradient(120% 90% at 50% 18%, #2e3e47 0%, #24333b 60%, #1c2a31 100%); }
   html[data-theme="dark"] body .app-shell .dash-line-art { color: #9fb1b8; }
 
-  /* 4 · dark: a soft light plate for the logo (padding by spread, so nothing moves) */
-  html[data-theme="dark"] body .app-sidebar .sb-brand { background: linear-gradient(160deg, rgba(232, 238, 241, .92), rgba(206, 216, 221, .86)); border-radius: 16px; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 6px 18px -10px rgba(0, 0, 0, .6); }
+  /* 4 · dark: no plate behind the logo (see Sidebar contents above) */
+  html[data-theme="dark"] body .app-sidebar .sb-brand { background: transparent; box-shadow: none; }
 
   /* 5 · build badge: small and muted, in the sidebar footer margin */
   html body #erp-build-badge, html body:has(.mt-premium) #erp-build-badge {
