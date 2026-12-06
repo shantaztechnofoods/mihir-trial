@@ -26,9 +26,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (`shared/components/LoginBrand3D.jsx`, `shantazLogoScene.js`). "Sign in again" banner when the session expires `app/App.jsx:802`.
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:17`), collapse/expand `:135`,
   Search button `:55`. On a phone, a bottom bar with "More" / "All pages" `app/App.jsx:1586`.
-* **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines, with keyboard navigation
+* **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
+  can open its page, `app/layout/notifAccess.js`), with keyboard navigation
   (`handleKeyDown` `:152`), **voice search** (mic) `:182`, Clear `:181`, Show all `:253`.
-* **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:63`, Clear all `:37`.
+* **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:63`, Clear all `:37`. Shows (and the bell badge counts)
+  only notifications for pages the role can open; dismissed ids are kept per user in localStorage (`app/layout/notifAccess.js`),
+  and cleared from memory on logout / user change. Search and the panel trap focus (`useDialogFocus`, `aria-modal`).
 * **Profile menu** `shared/components/UserProfileMenu.jsx`: edit own name/details (`handleSave` `:308`),
   change own password (`handleSave` `:427`, Update Password `:552`), Light/Dark theme switch (`shared/ui/ThemeSwitch.jsx`).
 * **Access denied page** (`AccessDeniedPage`, `shared/components/AccessDeniedPage.jsx:3`): "Go to Home" when a role may not open a page.
@@ -77,7 +80,11 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 **Purpose:** a one-screen overview of stock, purchase and production, with links into each module.
 
 * Greeting header + "+ New PO" (opens Order Pipeline) `DashboardPage.jsx:184-187`.
-  "WhatsApp Alert" and "Send Report" header buttons appear only when those settings are on, **but they have no click action** (placeholders) `:185-186`.
+  The old "WhatsApp Alert" / "Send Report" placeholder buttons (no click action) were removed on 2026-12-06.
+  Every Dashboard link is role-aware: a link to a page this role can't open is hidden, and the PO tiles and
+  the Pending PO Approvals card show only for roles that can open Order Pipeline. Counts come from
+  `modules/dashboard/dashboardStats.js` (Delayed excludes machines on hold / waiting to accept; On Hold counts each
+  machine once; Materials Blocking adds up pending qty per item code, rounded with `roundQty`).
 * **Nine KPI tiles**, each tile opens its page `:153-161`, `:199`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
   In Production, Machines Ready, Pending Materials, Pending Approvals, In Follow Up.
 * **Production overview** tiles `:243-246`: Delayed machines, On Hold, Awaiting acceptance, Open pending jobs.
@@ -596,7 +603,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
 
 **Placeholders that look like features but do nothing yet** (AI "Auto-create all POs" and Analytics "All time" / "Email Report" / "Download PDF" are now hidden): "WA alert to vendors", "Email daily report",
-"Generate analytics PDF", "Reset", "Generate Report"; Dashboard "WhatsApp Alert", "Send Report".
+"Generate analytics PDF", "Reset", "Generate Report".
 There is **no automatic PO creation**, no physical stock-count screen, and `handleOverrideRating` has no button (`handleInventoryCorrection` now has **Correct stock**, §21).
 
 ---

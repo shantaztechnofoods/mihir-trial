@@ -2,9 +2,10 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect, useRef } from "react";
 import { Hourglass, Boxes, AlertOctagon, AlertTriangle, Wallet, Cog, CircleCheckBig, ClipboardList, PhoneCall, Clock, AlertCircle } from "lucide-react";
-import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
-import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, formatDuration } from "../../utils/handoverLogic.js";
+import { Glyph } from "../../shared/components/LeadIcon.jsx";
+import { readDeptWorkflowSettings, computeOverrun, formatDuration } from "../../utils/handoverLogic.js";
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
+import { productionOverview, blockingMaterialRows } from "./dashboardStats.js";
 import { fetchRecentMovements, MOVEMENT_META } from "../../stores/stockMovementsStore.js";
 import { getCurrSymbol } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
@@ -73,6 +74,10 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // 2026-11-04 — a login that may not open a page (e.g. a Production Head and
   // Order Pipeline) used to get buttons that silently did nothing.
   const canOpen = (id) => typeof canView !== "function" || canView(id);
+  // 2026-12-06 (dashboard audit) — every jump is role-aware; links to pages
+  // this role can't open are hidden (see `canOpen(...) &&` below).
+  const go = (id) => { if (canOpen(id)) onNavigate?.(id); };
+  const showPOs = canOpen("pipeline");
   const allItems = Object.entries(items).flatMap(([cat, list]) =>
     list.map((i) => ({ ...i, category: cat }))
   );
@@ -106,12 +111,9 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     : `${curr}${Math.round(Number(v) || 0)}`; // 999.4999… from float sums showed every decimal
 
   // Pending items where no stock is available (blocking production)
-  const blockingMaterials = (() => {
-    const findStock = (code) => allItems.find((i) => i.code === code)?.stock ?? 0;
-    return pendingLog
-      .filter((p) => findStock(p.code) < p.pendingQty)
-      .slice(0, 5);
-  })();
+  // 2026-12-06 — pending qty added up per item code before comparing with stock.
+  const blockingAll = blockingMaterialRows(pendingLog, allItems);
+  const blockingMaterials = blockingAll.slice(0, 5);
 
   // Active machines (in-progress builds that need stage updates)
   const activeMachines = machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").slice(0, 4);
@@ -120,33 +122,9 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // (machine log, handovers, pending jobs). Same rules as Machine Tracker
   // and the Report Center: working-time timers, BOM target per department,
   // On Hold = acceptance pending longer than the configured timeout.
-  const production = (() => {
-    const wf = readDeptWorkflowSettings(settings);
-    const now = Date.now();
-    const live = machineLog.filter((m) => m.status !== "completed");
-    const byStage = {};
-    ["BOM Issued", "Assembly", "Mechanical", "Electrical", "Trial", "Ready"].forEach((st) => { byStage[st] = 0; });
-    live.forEach((m) => { if (m.stage in byStage) byStage[m.stage] += 1; });
-    const delayed = live.filter((m) => {
-      if (!m.departmentEnteredAt || m.stage === "BOM Issued") return false;
-      const dept = m.currentDepartment || m.stage;
-      const cfg = (m.deptDurations && m.deptDurations[dept]) || (wf.dept_durations || {})[dept];
-      const target = (cfg && cfg.minutes) || 0;
-      if (!target) return false;
-      return computeOverrun(m.departmentEnteredAt, target, now).isOverrun;
-    });
-    // Same buckets as the Machine Tracker summary cards: a handover parked
-    // on the rack (release required, not yet released) is not being asked
-    // for yet, so no acceptance clock runs on it.
-    const pendingHo = (handovers || []).filter((h) => h && h.status === "pending" && !(h.releaseRequired && !h.releasedAt));
-    const onRack = (handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).length;
-    const onHold = pendingHo.filter((h) => isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, now));
-    const awaiting = pendingHo.length - onHold.length;
-    const openJobs = (pendingHandoverItems || []).filter(pendingItemIsOpen);
-    // 2026-11-02 — machines put ON HOLD by hand (machine card) count too.
-    const manualHold = live.filter((m) => m.holdActive).length;
-    return { live: live.length, byStage, delayed, onHold, manualHold, onRack, awaiting, openJobs, completed: machineLog.filter((m) => m.status === "completed").length };
-  })();
+  // 2026-12-06 — Delayed excludes machines on hold / waiting to be accepted;
+  // On Hold counts each machine once (rules match productionLine.js).
+  const production = productionOverview({ machineLog, handovers, pendingHandoverItems, settings, isOpenJob: pendingItemIsOpen });
 
   // Same reasoning as the navigation: these nine tiles are the first thing
   // anyone sees, and emoji rendered in nine different device fonts is what made
@@ -163,6 +141,9 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     { label: "Pending Approvals", value: pos.filter((p) => p.status === "pending").length,       Icon: ClipboardList,color: "#2E50D6", nav: "pipeline",   sub: "awaiting review",                 alert: pos.filter((p) => p.status === "pending").length > 0 },
     { label: "In Follow Up",      value: followUps.length,                                       Icon: PhoneCall,    color: "#6d28d9", nav: "pipeline",   sub: "orders tracked" },
   ];
+
+  // 2026-12-06 — PO tiles only for roles that can open Order Pipeline.
+  const kpisShown = showPOs ? kpis : kpis.filter((k) => k.nav !== "pipeline");
 
   const EmptyState = ({ icon, title, sub, action, actionLabel }) => (
     <div className="empty-state py-10">
@@ -185,9 +166,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   return (
     <div className="flex-1 overflow-y-auto">
       <Topbar title={greeting} subtitle={`${settings.companyName || "Shantaz Technofoods"} — real-time overview`}>
-        {settings.whatsappAlerts && <Btn variant="wa" size="sm"><LeadIcon e="📱" />WhatsApp Alert</Btn>}
-        {settings.emailAlerts    && <Btn variant="mail" size="sm"><LeadIcon e="✉️" />Send Report</Btn>}
-        {canOpen("pipeline") && <Btn variant="primary" size="sm" onClick={() => onNavigate?.("pipeline")}>+ New PO</Btn>}
+        {/* 2026-12-06 — "WhatsApp Alert" / "Send Report" placeholders (no click action) removed. */}
+        {canOpen("pipeline") && <Btn variant="primary" size="sm" onClick={() => go("pipeline")}>+ New PO</Btn>}
       </Topbar>
 
       <div className="p-6 space-y-6">
@@ -196,7 +176,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
              Machine Tracker (same gate as its nav item: canView("machines")). ── */}
         {typeof canView === "function" && canView("machines") && (
           <ProductionLinePanel machines={machineLog} handovers={handovers} settings={settings} bomDefs={bomDefs}
-            onOpenMachines={(filter) => (onOpenMachines ? onOpenMachines(filter) : onNavigate?.("machines"))} />
+            onOpenMachines={(filter) => (onOpenMachines ? onOpenMachines(filter) : go("machines"))} />
         )}
 
         {/* ── 2026-12-05 Data health (Super Admin / Admin only; show-only). Kept AFTER
@@ -207,7 +187,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
              The number is always ink; meaning is a dot + one word, never a coloured number. ── */}
         {(() => {
           const tile = (kpi, big) => (
-            <button key={kpi.label} onClick={() => canOpen(kpi.nav) && onNavigate?.(kpi.nav)} aria-disabled={!canOpen(kpi.nav) || undefined}
+            <button key={kpi.label} onClick={() => go(kpi.nav)} aria-disabled={!canOpen(kpi.nav) || undefined}
               className={`dash-tile group${big ? " dash-tile--lg" : ""}`} style={{ cursor: canOpen(kpi.nav) ? undefined : "default" }}>
               <div className="dash-tile-head">
                 <kpi.Icon size={big ? 18 : 16} strokeWidth={2} aria-hidden="true" className="dash-tile-icon" />
@@ -223,8 +203,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
           );
           return (
             <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{kpis.slice(0, 3).map((k) => tile(k, true))}</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">{kpis.slice(3).map((k) => tile(k, false))}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{kpisShown.slice(0, 3).map((k) => tile(k, true))}</div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">{kpisShown.slice(3).map((k) => tile(k, false))}</div>
             </>
           );
         })()}
@@ -241,18 +221,18 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                 <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>{production.live} machine{production.live === 1 ? "" : "s"} in progress · {production.completed} completed</div>
               </div>
             </div>
-            <button onClick={() => onNavigate?.("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Open Machine Tracker →</button>
+            {canOpen("machines") && <button onClick={() => go("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Open Machine Tracker →</button>}
           </div>
           <div className="px-5 pb-4 space-y-3">
             {/* Alerts row */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               {[
                 { label: "Delayed machines", n: production.delayed.length, Icon: Clock, tone: "bad", nav: "machines", hint: "Past the department target" },
-                { label: "On Hold", n: production.onHold.length + production.manualHold, Icon: AlertCircle, tone: "bad", nav: "machines", hint: "Acceptance overdue / put on hold" },
+                { label: "On Hold", n: production.holdCount, Icon: AlertCircle, tone: "bad", nav: "machines", hint: "Acceptance overdue / put on hold" },
                 { label: "Awaiting acceptance", n: production.awaiting, Icon: Hourglass, tone: "warn", nav: "machines", hint: production.onRack > 0 ? `Not yet accepted · ${production.onRack} on rack` : "Transferred, not yet accepted" },
                 { label: "Open pending jobs", n: production.openJobs.length, Icon: ClipboardList, tone: "warn", nav: "machines", hint: "Must close before Ready" },
               ].map((a) => (
-                <button key={a.label} onClick={() => onNavigate?.(a.nav)} className="dash-tile dash-tile--sm" data-on={a.n > 0 || undefined}>
+                <button key={a.label} onClick={() => go(a.nav)} aria-disabled={!canOpen(a.nav) || undefined} style={{ cursor: canOpen(a.nav) ? undefined : "default" }} className="dash-tile dash-tile--sm" data-on={a.n > 0 || undefined}>
                   <div className="dash-tile-head">
                     <a.Icon size={16} strokeWidth={2} aria-hidden="true" className="dash-tile-icon" />
                     {a.n > 0 && <span className={`dash-tile-dot is-${a.tone}`} aria-hidden="true" />}
@@ -265,7 +245,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
             </div>
             {/* Department progress */}
             {production.live === 0 ? (
-              <EmptyState icon="🏭" title="No machines in production" sub="Issue a BOM from Outward to start a build." action={() => onNavigate?.("outward")} actionLabel="Go to Outward" />
+              <EmptyState icon="🏭" title="No machines in production" sub="Issue a BOM from Outward to start a build." action={canOpen("outward") ? () => go("outward") : null} actionLabel="Go to Outward" />
             ) : (
               <div>
                 <div className="text-[10px] font-semibold mb-1.5" style={{ color: "var(--text-dim)" }}>Machines by current stage</div>
@@ -298,8 +278,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                     </div>
                   );
                 })}
-                {production.delayed.length > 4 && (
-                  <button onClick={() => onNavigate?.("machines")} className="w-full text-[10px] py-1" style={{ color: "var(--text-muted)" }}>+{production.delayed.length - 4} more delayed machines →</button>
+                {production.delayed.length > 4 && canOpen("machines") && (
+                  <button onClick={() => go("machines")} className="w-full text-[10px] py-1" style={{ color: "var(--text-muted)" }}>+{production.delayed.length - 4} more delayed machines →</button>
                 )}
               </div>
             )}
@@ -324,11 +304,11 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(220,38,38,0.08)", color: "#dc2626", border: "1px solid rgba(220,38,38,0.22)" }}>{criticalN}</span>
                 )}
               </div>
-              <button onClick={() => onNavigate?.("inventory")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View All →</button>
+              {canOpen("inventory") && <button onClick={() => go("inventory")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View All →</button>}
             </div>
             <div className="px-5 pb-4">
             {criticalItems.length === 0 ? (
-              <EmptyState icon="✅" title="All stock levels safe" sub="No critical items right now." action={() => onNavigate?.("inventory")} actionLabel="View Inventory" />
+              <EmptyState icon="✅" title="All stock levels safe" sub="No critical items right now." action={canOpen("inventory") ? () => go("inventory") : null} actionLabel="View Inventory" />
             ) : (
               <div className="space-y-2.5">
                 {criticalItems.slice(0, 4).map((item) => {
@@ -347,7 +327,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                             {item.vendor && item.vendor !== "—" && <span className="text-slate-400"> · {item.vendor}</span>}
                           </div>
                         </div>
-                        <Btn variant="primary" size="xs" onClick={() => onNavigate?.("pipeline")}>Order →</Btn>
+                        {canOpen("pipeline") && <Btn variant="primary" size="xs" onClick={() => go("pipeline")}>Order →</Btn>}
                       </div>
                       <div className="h-1 rounded-full overflow-hidden" style={{ background: "rgba(220,38,38,0.12)" }}>
                         <div className="h-full rounded-full bg-red-500" style={{ width: `${pct}%` }} />
@@ -355,8 +335,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                     </div>
                   );
                 })}
-                {criticalItems.length > 4 && (
-                  <button onClick={() => onNavigate?.("inventory")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                {criticalItems.length > 4 && canOpen("inventory") && (
+                  <button onClick={() => go("inventory")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
                     +{criticalItems.length - 4} more critical items →
                   </button>
                 )}
@@ -365,7 +345,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
             </div>
           </div>
 
-          {/* 2. Pending PO Approvals */}
+          {/* 2. Pending PO Approvals — only for roles that can open Order Pipeline */}
+          {showPOs && (
           <div className="section-card status-strip status-strip-yellow overflow-hidden">
             <div className="flex items-center justify-between px-5 pt-4 pb-3">
               <div className="flex items-center gap-2.5">
@@ -380,11 +361,11 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(217,119,6,0.08)", color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" }}>{pendingPOs.length}</span>
                 )}
               </div>
-              <button onClick={() => onNavigate?.("pipeline")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Open Pipeline →</button>
+              {canOpen("pipeline") && <button onClick={() => go("pipeline")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Open Pipeline →</button>}
             </div>
             <div className="px-5 pb-4">
             {pendingPOs.length === 0 ? (
-              <EmptyState icon="✅" title="No approvals pending" sub="All POs are up to date." action={() => onNavigate?.("pipeline")} actionLabel="Create PO" />
+              <EmptyState icon="✅" title="No approvals pending" sub="All POs are up to date." action={canOpen("pipeline") ? () => go("pipeline") : null} actionLabel="Create PO" />
             ) : (
               <div className="space-y-2.5">
                 {pendingPOs.slice(0, 4).map((po) => (
@@ -400,15 +381,15 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                           }`}>{po.status}</span>
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                          {po.vendor} · ₹{(po.amount || 0).toLocaleString("en-IN")} · {(po.lineItems || []).length} item{(po.lineItems || []).length !== 1 ? "s" : ""}
+                          {po.vendor} · {curr}{(Number(po.amount) || 0).toLocaleString("en-IN")} · {(po.lineItems || []).length} item{(po.lineItems || []).length !== 1 ? "s" : ""}
                         </div>
                       </div>
-                      <Btn variant="secondary" size="xs" onClick={() => onNavigate?.("pipeline")}>Review →</Btn>
+                      {canOpen("pipeline") && <Btn variant="secondary" size="xs" onClick={() => go("pipeline")}>Review →</Btn>}
                     </div>
                   </div>
                 ))}
-                {pendingPOs.length > 4 && (
-                  <button onClick={() => onNavigate?.("pipeline")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                {pendingPOs.length > 4 && canOpen("pipeline") && (
+                  <button onClick={() => go("pipeline")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
                     +{pendingPOs.length - 4} more pending →
                   </button>
                 )}
@@ -416,6 +397,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
             )}
             </div>
           </div>
+          )}
 
           {/* 3. Pending Materials Blocking Production */}
           <div className="section-card status-strip status-strip-yellow overflow-hidden">
@@ -432,18 +414,18 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(217,119,6,0.08)", color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" }}>{blockingMaterials.length}</span>
                 )}
               </div>
-              <button onClick={() => onNavigate?.("pending")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Pending →</button>
+              {canOpen("pending") && <button onClick={() => go("pending")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Pending →</button>}
             </div>
             <div className="px-5 pb-4">
             {blockingMaterials.length === 0 ? (
-              <EmptyState icon="✅" title="All materials available" sub="No production blockers right now." action={() => onNavigate?.("pending")} actionLabel="View Pending Stock" />
+              <EmptyState icon="✅" title="All materials available" sub="No production blockers right now." action={canOpen("pending") ? () => go("pending") : null} actionLabel="View Pending Stock" />
             ) : (
               <div className="space-y-2.5">
                 {blockingMaterials.map((p, i) => {
-                  const liveStock = allItems.find((it) => it.code === p.code)?.stock ?? 0;
-                  const shortage  = p.pendingQty - liveStock;
+                  const liveStock = p.stock;
+                  const shortage  = p.shortage;
                   return (
-                    <div key={i} className="rounded-xl p-3.5 border bg-amber-600/[0.06] border-amber-500/20">
+                    <div key={p.code} className="rounded-xl p-3.5 border bg-amber-600/[0.06] border-amber-500/20">
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -455,16 +437,16 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                             {" · "}Have: <span className={liveStock > 0 ? "text-amber-700 font-bold" : "text-red-600 font-bold"}>{liveStock} {p.unit}</span>
                             {" · "}<span className="text-red-600">Short {shortage}</span>
                           </div>
-                          {p.bomKey && <div className="text-[9px] text-slate-400 mt-0.5">{p.bomKey}{p.serialNo ? ` · ${p.serialNo}` : ""}</div>}
+                          {p.bomKeys.length > 0 && <div className="text-[9px] text-slate-400 mt-0.5">{p.bomKeys.slice(0, 3).join(", ")}{p.bomKeys.length > 3 ? "…" : ""}{p.entries === 1 && p.serialNo ? ` · ${p.serialNo}` : ""}{p.entries > 1 ? ` · ${p.entries} pending entries` : ""}</div>}
                         </div>
-                        <Btn variant="primary" size="xs" onClick={() => onNavigate?.("pipeline")}>+ PO</Btn>
+                        {canOpen("pipeline") && <Btn variant="primary" size="xs" onClick={() => go("pipeline")}>+ PO</Btn>}
                       </div>
                     </div>
                   );
                 })}
-                {pendingLog.filter((p) => (allItems.find((it) => it.code === p.code)?.stock ?? 0) < p.pendingQty).length > 5 && (
-                  <button onClick={() => onNavigate?.("pending")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
-                    +{pendingLog.filter((p) => (allItems.find((it) => it.code === p.code)?.stock ?? 0) < p.pendingQty).length - 5} more blocking →
+                {blockingAll.length > 5 && canOpen("pending") && (
+                  <button onClick={() => go("pending")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                    +{blockingAll.length - 5} more blocking →
                   </button>
                 )}
               </div>
@@ -487,11 +469,11 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(37,99,235,0.08)", color: "#2563eb", border: "1px solid rgba(37,99,235,0.22)" }}>{activeMachines.length}</span>
                 )}
               </div>
-              <button onClick={() => onNavigate?.("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Tracker →</button>
+              {canOpen("machines") && <button onClick={() => go("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Tracker →</button>}
             </div>
             <div className="px-5 pb-4">
             {activeMachines.length === 0 ? (
-              <EmptyState icon="🔧" title="No active builds" sub="Start a machine from the rack to begin a build." action={() => onNavigate?.("machines")} actionLabel="Open Machine Tracker" />
+              <EmptyState icon="🔧" title="No active builds" sub="Start a machine from the rack to begin a build." action={canOpen("machines") ? () => go("machines") : null} actionLabel="Open Machine Tracker" />
             ) : (
               <div className="space-y-2.5">
                 {activeMachines.map((m) => {
@@ -514,13 +496,13 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                           </div>
                           {m.createdDate && <div className="text-[9px] text-slate-400 mt-0.5">Started {m.createdDate}</div>}
                         </div>
-                        <Btn variant="primary" size="xs" onClick={() => onNavigate?.("machines")}>Update →</Btn>
+                        {canOpen("machines") && <Btn variant="primary" size="xs" onClick={() => go("machines")}>Update →</Btn>}
                       </div>
                     </div>
                   );
                 })}
-                {machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length > 4 && (
-                  <button onClick={() => onNavigate?.("machines")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                {machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length > 4 && canOpen("machines") && (
+                  <button onClick={() => go("machines")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
                     +{machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length - 4} more active builds →
                   </button>
                 )}
@@ -543,11 +525,11 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                 <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>Live stock ledger</div>
               </div>
             </div>
-            <button onClick={() => onNavigate?.("history")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Full Ledger →</button>
+            {canOpen("history") && <button onClick={() => go("history")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Full Ledger →</button>}
           </div>
           <div className="px-5 pb-4">
           {recentMoves.length === 0 ? (
-            <EmptyState icon="📒" title="No movements recorded yet" sub="Stock changes appear here in real time." action={() => onNavigate?.("history")} actionLabel="View History" />
+            <EmptyState icon="📒" title="No movements recorded yet" sub="Stock changes appear here in real time." action={canOpen("history") ? () => go("history") : null} actionLabel="View History" />
           ) : (
             <div className="space-y-1.5">
               {recentMoves.map((m) => {
