@@ -109,6 +109,7 @@ being handed into, one of the caller's departments, or the row must be the exact
 Inward submit). Covers super admin, Admin, department staff of own / other departments, Production (Assembly,
 Mechanical, Stores), Store Manager, Production Head, a disabled user and anon; the guard abort, re-run and rollback.
 Note: re-running 074 after 077 would put this policy back in its 074 form — run 077 again afterwards.
+
 ## 078 — fit a received pending part to its machine
 
 `bash tests/db/build_local_db.sh 078` then

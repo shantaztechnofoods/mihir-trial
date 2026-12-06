@@ -35,6 +35,7 @@ export const BACKUP_TABLES = [
   { key: "handover_events",        table: "handover_events",        label: "Machine hand-overs" },
   { key: "pending_handover_items", table: "pending_handover_items", label: "Hand-over pending items" },
   { key: "pending_item_receipts",  table: "pending_item_receipts",  label: "Pending item receipts" },
+  { key: "pending_item_fits",      table: "pending_item_fits",      label: "Pending part fits" },
   { key: "checklist_templates",    table: "checklist_templates",    label: "Checklist templates" },
   { key: "checklist_responses",    table: "checklist_responses",    label: "Checklist answers" },
   { key: "department_ratings",     table: "department_ratings",     label: "Department ratings" },
