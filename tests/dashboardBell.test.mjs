@@ -105,3 +105,52 @@ test("UI wiring: bell, search and dashboard use the role-aware rules", () => {
   assert.doesNotMatch(dash, /₹\{/);
   assert.match(dash, /\{showPOs && \(/);
 });
+
+// 2026-12-06 (after #402) — the Dashboard Delayed / On Hold counts use the
+// Machine Tracker timers: machineDeptTimer (hold time does not count) and
+// handoverClockStart (rack-release hops start at release).
+import { machineDeptTimer, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart } from "../src/utils/handoverLogic.js";
+// The MT late rule (MachinePage deptTimerOf: level 100 = over target).
+const mtLate = (m, settings, now) => {
+  const wf = readDeptWorkflowSettings(settings);
+  const dept = m.currentDepartment || m.stage;
+  const cfg = (m.deptDurations && m.deptDurations[dept]) || wf.dept_durations[dept];
+  const target = (cfg && cfg.minutes) || 0;
+  const t = m.departmentEnteredAt ? machineDeptTimer(m, target, now) : null;
+  return !!(t && target && t.isOverrun);
+};
+
+test("Dashboard Delayed count equals the Machine Tracker late rule (hold time paused)", () => {
+  const S = { department_workflow: { dept_durations: { Assembly: { minutes: 120 }, Mechanical: { minutes: 120 } } } };
+  const iso = (ms) => new Date(ms).toISOString();
+  const machineLog = [
+    // in dept since 09:00, now 12:00 → 180 min > 120: late on MT and Dashboard.
+    { id: "a", status: "active", stage: "Assembly", currentDepartment: "Assembly", departmentEnteredAt: iso(at(6, 9)) },
+    // same, but held 09:30–11:30 → 60 working min < 120: NOT late (old computeOverrun said late).
+    { id: "b", status: "active", stage: "Assembly", currentDepartment: "Assembly", departmentEnteredAt: iso(at(6, 9)),
+      history: [{ kind: "hold", at: iso(at(6, 9) + 30 * 60000) }, { kind: "hold_released", at: iso(at(6, 11) + 30 * 60000) }] },
+    // per-machine target snapshot of 240 min → not late.
+    { id: "c", status: "active", stage: "Mechanical", currentDepartment: "Mechanical", departmentEnteredAt: iso(at(6, 9)), deptDurations: { Mechanical: { minutes: 240 } } },
+    { id: "d", status: "active", stage: "Mechanical", currentDepartment: "Mechanical", departmentEnteredAt: iso(at(6, 8)) },
+  ];
+  const p = productionOverview({ machineLog, handovers: [], settings: S, now: NOW });
+  const expected = machineLog.filter((m) => mtLate(m, S, NOW)).map((m) => m.id);
+  assert.deepEqual(p.delayed.map((m) => m.id), expected);
+  assert.deepEqual(expected, ["a", "d"]);
+});
+
+test("On Hold uses handoverClockStart: a rack-release hop's clock starts at release", () => {
+  const iso = (ms) => new Date(ms).toISOString();
+  const machineLog = [{ id: "r", status: "active", stage: "Assembly", currentDepartment: "Assembly", departmentEnteredAt: iso(at(6, 11)) }];
+  // Sent long ago, released 10 min ago, 30-min accept timeout → not overdue.
+  const h = { id: "hr", machineId: "r", status: "pending", toDepartment: "Mechanical", releaseRequired: true,
+    sentAt: iso(at(5, 9)), releasedAt: iso(NOW - 10 * 60000), acceptTimeoutMinutes: 30 };
+  assert.equal(isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, NOW), false);
+  const p = productionOverview({ machineLog, handovers: [h], settings: SETTINGS, now: NOW });
+  assert.equal(p.holdCount, 0);
+  assert.equal(p.awaiting, 1);
+  // Not yet released → on the rack, no clock.
+  const p2 = productionOverview({ machineLog, handovers: [{ ...h, releasedAt: null }], settings: SETTINGS, now: NOW });
+  assert.equal(p2.onRack, 1);
+  assert.equal(p2.holdCount, 0);
+});

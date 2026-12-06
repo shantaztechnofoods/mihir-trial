@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { SLabel, Section } from "./settingsUi.jsx";
+import { CHECKLIST_STAGES, checklistStageLabel, duplicateActiveTemplates } from "../../utils/checklistLogic.js";
 
 // ── Phase B — Checklist admin panel (Settings tab) ───────────────────────
 export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreate, onUpdate, onDelete }) {
@@ -16,8 +17,11 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
   const [showOff, setShowOff] = useState(false);
   const activeTemplates = templates.filter((t) => t && t.active !== false);
   const offTemplates    = templates.filter((t) => t && t.active === false);
+  // 2026-12-06 — two active lists for one department × stage: the worker only
+  // ever gets the newest edited one, so say so instead of failing silently.
+  const duplicates      = duplicateActiveTemplates(templates);
 
-  const start = (tpl) => setEditing(tpl ? { ...tpl, items: Array.isArray(tpl.items) ? tpl.items : [] } : { department: "Assembly", name: "", items: [], active: true });
+  const start = (tpl) => setEditing(tpl ? { ...tpl, items: Array.isArray(tpl.items) ? tpl.items : [] } : { department: "Assembly", name: "", items: [], active: true, stage: "before_dispatch" });
   const addItem = () => setEditing((e) => e && ({ ...e, items: [...e.items, { id: `i${Date.now()}`, label: "", required: false }] }));
   const removeItem = (idx) => setEditing((e) => e && ({ ...e, items: e.items.filter((_, i) => i !== idx) }));
   const patchItem = (idx, patch) => setEditing((e) => e && ({ ...e, items: e.items.map((it, i) => i === idx ? { ...it, ...patch } : it) }));
@@ -38,7 +42,9 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
     if (editing.items.some((it) => !it.label || !it.label.trim())) { setErr("Each item must have a label."); return; }
     setBusy(true); setErr("");
     try {
-      const payload = { department: editing.department, name: editing.name.trim(), items: editing.items, active: editing.active !== false };
+      // 2026-12-06 — stage is saved too (before_receive / during_work /
+      // before_dispatch); without it these lists never showed at Accept.
+      const payload = { department: editing.department, name: editing.name.trim(), items: editing.items, active: editing.active !== false, stage: editing.stage || null };
       const res = editing.id
         ? await onUpdate?.(editing.id, payload)
         : await onCreate?.(payload);
@@ -69,6 +75,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
                  style={{ background: t.active === false ? "rgba(17,24,39,0.03)" : "rgba(46, 80, 214,0.05)", border: `1px solid ${t.active === false ? "rgba(17,24,39,0.06)" : "rgba(46, 80, 214,0.25)"}` }}>
               <span className="text-[11px] font-black text-blue-300 w-28">{t.department}</span>
               <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-slate-200 bg-white text-slate-600" title={t.bomKey ? `Only for BOM ${t.bomKey}` : "Common – all BOMs"}>{t.bomKey || "Common"}</span>
+              <span data-cl-stage className="text-[10px] font-bold px-1.5 py-0.5 rounded-full border border-blue-200 bg-blue-50 text-blue-700">{checklistStageLabel(t.stage)}</span>
               <span className="text-[12px] font-bold text-slate-900 flex-1">{t.name}</span>
               <span className="text-[10px] text-slate-500">{(t.items || []).length} item{(t.items || []).length === 1 ? "" : "s"} · v{t.version || 1}</span>
               {t.active === false && <span className="text-[9px] font-bold text-slate-500 px-1.5 py-0.5 rounded-full bg-white/5 border border-white/10">inactive</span>}
@@ -102,6 +109,13 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
         )}
       </div>
 
+      {!editing && duplicates.length > 0 && (
+        <div data-cl-duplicates className="mb-3 px-3 py-2 rounded-lg text-[11px] font-semibold space-y-0.5"
+             style={{ background: "rgba(217, 119, 6,0.08)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+          {duplicates.map((d) => <div key={`${d.department}|${d.stage}|${d.bomKey}`}><LeadIcon e="⚠" />{d.text}</div>)}
+        </div>
+      )}
+
       {!editing && (
         <div className="space-y-2">
           {activeTemplates.length === 0 && (
@@ -124,12 +138,20 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
       {editing && (
         <div className="rounded-xl p-4 space-y-3" style={{ background: "rgba(46, 80, 214,0.05)", border: "1px solid rgba(46, 80, 214,0.3)" }}>
           <div className="text-[11px] font-black text-blue-300">{editing.id ? "Edit template" : "New template"}</div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <SLabel text="Department" />
               <select value={editing.department} onChange={(e) => setEditing((p) => ({ ...p, department: e.target.value }))}
                       disabled={!canConfig} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 outline-none">
                 {DEPTS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </div>
+            <div>
+              <SLabel text="Stage" />
+              <select data-cl-stage-select value={editing.stage || ""} onChange={(e) => setEditing((p) => ({ ...p, stage: e.target.value || null }))}
+                      disabled={!canConfig} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 outline-none">
+                {CHECKLIST_STAGES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
+                {!editing.stage && <option value="">{checklistStageLabel(null)}</option>}
               </select>
             </div>
             <div>
@@ -196,7 +218,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
           <div className="flex items-center gap-3 flex-wrap">
             <label className="text-[11px] text-slate-500 flex items-center gap-2">
               <input type="checkbox" checked={editing.active !== false} onChange={(e) => setEditing((p) => ({ ...p, active: e.target.checked }))} disabled={!canConfig} />
-              Active (shown on Finish & Transfer)
+              Active (shown to workers at {checklistStageLabel(editing.stage)})
             </label>
             <div className="flex-1" />
             <button onClick={() => setPreview((p) => !p)}

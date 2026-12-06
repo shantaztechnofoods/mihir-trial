@@ -8,7 +8,7 @@
 //   * blockingMaterials: pending qty is added up per item code before it is
 //     compared with stock (two jobs needing 6 each of an item with 10 in stock
 //     DO block), rounded with roundQty.
-import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, machineDeptTimer } from "../../utils/handoverLogic.js";
 import { roundQty } from "../../shared/format.js";
 
 // isOpenJob: pendingItemIsOpen from stores/pendingItemsStore.js (passed in so this file stays store-free).
@@ -24,7 +24,8 @@ export function productionOverview({ machineLog = [], handovers = [], pendingHan
   const isOnRack = (h) => !!(h.releaseRequired && !h.releasedAt);
   const pendingHo = hos.filter((h) => !isOnRack(h));
   const onRack = hos.filter(isOnRack).length;
-  const overdueHo = pendingHo.filter((h) => isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, now));
+  // Acceptance clock = handoverClockStart (rack-release hops start at release), as in Machine Tracker.
+  const overdueHo = pendingHo.filter((h) => isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, now));
   const awaiting = pendingHo.length - overdueHo.length;
 
   const liveIds = new Set(live.map((m) => String(m.id)));
@@ -42,7 +43,8 @@ export function productionOverview({ machineLog = [], handovers = [], pendingHan
     const cfg = (m.deptDurations && m.deptDurations[dept]) || (wf.dept_durations || {})[dept];
     const target = (cfg && cfg.minutes) || 0;
     if (!target) return false;
-    return computeOverrun(m.departmentEnteredAt, target, now).isOverrun;
+    // Department timer = machineDeptTimer (time on hold does not count), as in Machine Tracker.
+    return machineDeptTimer(m, target, now).isOverrun;
   });
   const openJobs = (Array.isArray(pendingHandoverItems) ? pendingHandoverItems : []).filter((it) => isOpenJob(it));
   return {

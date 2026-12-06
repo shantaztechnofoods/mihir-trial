@@ -1,5 +1,6 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
+import { NO_ROW_UPDATED_ERROR } from "./userEditLogic.js";
 
 // Simple password obfuscation — local ERP, no backend (used only in localStorage mode)
 export const hashPassword = (pw) => btoa(unescape(encodeURIComponent(pw)));
@@ -287,6 +288,26 @@ export async function fetchUserById(id) {
   return mapSupabaseUser(data);
 }
 
+// Same as fetchUserById, but keeps "query failed" apart from "no such row":
+// returns { user, error }. A network drop gives { user: null, error: "..." },
+// a deleted user gives { user: null, error: null }. Session reloads use this so
+// a weak signal is never read as "profile missing" (fix/phone-session).
+export async function fetchUserProfile(id) {
+  if (!isSupabaseEnabled()) return { user: null, error: "Supabase disabled" };
+  const c = getSupabase();
+  if (!c || !id) return { user: null, error: "Supabase client not initialized" };
+  try {
+    const { data, error } = await c.from("users").select("*").eq("id", id).maybeSingle();
+    if (error) {
+      if (typeof console !== "undefined") console.warn("[auth] fetchUserProfile failed:", error.message);
+      return { user: null, error: error.message || "query failed" };
+    }
+    return { user: mapSupabaseUser(data), error: null };
+  } catch (err) {
+    return { user: null, error: String(err?.message || err || "query failed") };
+  }
+}
+
 // Fetch all users (for User Management page when Supabase is enabled).
 export async function fetchAllUsers() {
   if (!isSupabaseEnabled()) return null;
@@ -378,6 +399,28 @@ export async function touchLastLogin(id) {
 // text[] mutation; no FK, no checks. Returns { success, error? }. Falls back
 // to the pre-029 schema with a column-missing retry so the client ships
 // safely ahead of the migration.
+// Save the profile columns an Edit changes (role_key, full_name, mobile,
+// departments) to public.users. `.select("id")` returns the updated rows, so an
+// update the users_update RLS policy filters out (0 rows, no error) is reported
+// as a failure instead of a false "Updated".
+export async function updateUserProfile(userId, patch) {
+  if (!isSupabaseEnabled() || !userId) return { success: false, error: "Supabase disabled or missing id" };
+  const c = getSupabase();
+  if (!c) return { success: false, error: "Supabase client not initialized" };
+  const allowed = ["role_key", "full_name", "mobile", "departments"];
+  const payload = Object.fromEntries(Object.entries(patch || {}).filter(([k]) => allowed.includes(k)));
+  if (!Object.keys(payload).length) return { success: true, rows: 0 };
+  const { data, error } = await c.from("users").update(payload).eq("id", userId).select("id");
+  if (error) {
+    console.warn("[auth:updateUserProfile] failed", error);
+    return { success: false, error: error.message || String(error) };
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    return { success: false, error: NO_ROW_UPDATED_ERROR };
+  }
+  return { success: true, rows: data.length };
+}
+
 export async function updateUserDepartments(userId, departments) {
   if (!isSupabaseEnabled() || !userId) return { success: false, error: "Supabase disabled or missing id" };
   const c = getSupabase();

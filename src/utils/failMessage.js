@@ -13,3 +13,17 @@ export function failReason(error) {
 export function failMessage(action, error) {
   return `Could not ${action}. ${failReason(error)}`;
 }
+
+// fix/deactivated-session — the server refused a write because of Row Level
+// Security / a missing permission (Postgres 42501). The usual reason is that the
+// account was deactivated while this tab stayed open. Never call that "check
+// the network": say plainly that it was NOT saved and why.
+export const PERMISSION_DENIED_SAVE_MSG =
+  "Not saved — the server refused this change. Your account may have been deactivated, or it does not have permission for this. Ask your administrator.";
+
+export function isPermissionDenied(error) {
+  if (error == null) return false;
+  if (String(error?.code || "") === "42501") return true;
+  const raw = String(error?.message ?? error);
+  return /row-level security|permission denied|insufficient[_ ]privilege|42501/i.test(raw);
+}

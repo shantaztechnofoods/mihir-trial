@@ -14,10 +14,11 @@ import AccessDeniedPage from "../shared/components/AccessDeniedPage.jsx";
 import PageErrorBoundary from "../shared/components/PageErrorBoundary.jsx";
 import SafeBoundary from "../shared/components/SafeBoundary.jsx";
 import { makeInFlight, makeLatest } from "../utils/inFlight.js";
-import { readLocalJson } from "../utils/fetchAll.js";
+import { readLocalJson, isStaleList } from "../utils/fetchAll.js";
+import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
 import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType } from "../auth/auditStore.js";
-import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE } from "../utils/stockEntryUndo.js";
+import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE, applySavedInwardRow } from "../utils/stockEntryUndo.js";
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
 import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
@@ -33,7 +34,7 @@ import { fetchFollowUps } from "../stores/followupsStore.js";
 import { fetchMachines, fetchMachineLockState, appendMachineHistory as machineAppendHistory } from "../stores/machinesStore.js";
 import { fetchHandovers, fetchHandoverById } from "../stores/handoverStore.js";
 import { saveMySignature } from "../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, canAcceptHandover, findStuckAccepts } from "../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, handoverClockStart, canAcceptHandover, findStuckAccepts, shouldAutoRepairStuckAccept } from "../utils/handoverLogic.js";
 // Phase B
 import { fetchTemplates, fetchResponses } from "../stores/checklistsStore.js";
 import { fetchPendingItems } from "../stores/pendingItemsStore.js";
@@ -100,7 +101,7 @@ export const saveFailed = (where, err) => {
 // ─── ROOT APP ─────────────────────────────────────────────────────────────────
 
 export default function App() {
-  const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, supabaseMode } = useAuth();
+  const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode } = useAuth();
 
   // Boot mode. In Supabase mode the DB is the single source of truth — state starts EMPTY
   // and is filled by the on-mount hydration, so no demo/stale data is ever shown.
@@ -459,13 +460,20 @@ export default function App() {
   // failure. Entries stay until dismissed by hand.
   const [saveErrors, setSaveErrors] = useState([]);
   const flashSaveError = useCallback((what, detail) => {
+    // fix/deactivated-session: a write refused by RLS / a missing permission is
+    // not a network problem — say so plainly, and re-check the account at once
+    // (a deactivated user is then signed out; any other answer keeps them in).
+    if (isPermissionDenied(detail)) {
+      detail = PERMISSION_DENIED_SAVE_MSG;
+      recheckAccount?.();
+    }
     setSaveErrors((prev) => {
       // Collapse an identical repeat rather than stacking it — a retry loop
       // should not bury the screen.
       if (prev.some((e) => e.what === what && e.detail === detail)) return prev;
       return [...prev, { id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, what, detail, at: new Date() }];
     });
-  }, []);
+  }, [recheckAccount]);
   // dev-audit #5 — the ONE call for a fire-and-forget mirror that failed:
   // logs it (saveFailed → OfflineBanner) AND shows the persistent red toast.
   // Local state is kept as-is (the toast tells the operator the screen is not
@@ -514,11 +522,11 @@ export default function App() {
   const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && setPos(p)); }, []);
   const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && setInwardLog(x)); }, []);
   const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && setOutwardLog(x)); }, []);
-  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && setMachineLog(m)); }, []);
+  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(m)); }, []);   // weak wifi: a failed refetch keeps the live list
   const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && setPendingLog(p)); }, []);
   // Phase A — handovers refresh. Falls back silently if table doesn't exist
   // (store handles the error).
-  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h) setHandovers(h); }); }, []);
+  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(h); }); }, []);
   // 2026-11-04 (fix/live-sync) — the five tables added to the realtime
   // publication: BOM definitions (incl. photos), checklist templates, the org
   // settings row (company name / logo / employees), vendors and follow-ups.
@@ -891,7 +899,7 @@ export default function App() {
     ...waitingForMe.map((h) => {
       const m = safeMachines.find((x) => String(x?.id) === String(h.machineId)) || null;
       const onRack = !!(h.releaseRequired && !h.releasedAt);
-      const late = !onRack && isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, Date.now());
+      const late = !onRack && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now());
       return {
         id: `machine_waiting-${h.id}`, type: "machine_waiting",
         title: `${late ? "Late · " : ""}${onRack ? "On the rack for you" : "Waiting for you to accept"}: ${(m && m.bomKey) || h.bomKey || "Machine"}`,
@@ -1078,6 +1086,10 @@ export default function App() {
   // that state, and at most once per hand-over until a failure re-arms it.
   repairStuckAcceptRef.current = ({ machine, handover }) => {
     if (!currentUser?.id || !canAcceptHandover(authCanDo, handover.toDepartment)) return;
+    // 2026-12-06 (weak-wifi safety) — only the receiving department's devices
+    // (or the user who accepted it) repair it; every other screen racing to do
+    // the same caused the flicker.
+    if (!shouldAutoRepairStuckAccept(currentUser, handover)) return;
     const done = stuckRepairDoneRef.current;
     if (done.has(handover.id)) return;
     done.add(handover.id);
@@ -1254,7 +1266,7 @@ export default function App() {
                               onBulkAddItems={handleBulkAddItems}
                               canClearDemoData={isAdminUser(currentUser)}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
-    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { setInwardLog(prev => [entry, ...prev]); if (isSupabaseEnabled()) createInward(entry).then((r) => { if (!r?.success) notSaved("Manual inward", r?.error); }, (e) => notSaved("Manual inward", e)); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo}
+    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { const sb = isSupabaseEnabled(); setInwardLog(prev => [sb ? { ...entry, savePending: true } : entry, ...prev]); if (sb) createInward(entry).then((r) => { setInwardLog(prev => applySavedInwardRow(prev, entry.id, r?.success ? r.entry : null)); if (!r?.success) notSaved("Manual inward", r?.error); }, (e) => { setInwardLog(prev => applySavedInwardRow(prev, entry.id, null)); notSaved("Manual inward", e); }); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo}
                               onUndoEntry={canUndoStockEntries ? handleUndoStockEntry : null} undoneEntryMap={undoneEntryMap} />,
     outward:   <OutwardPage {...outwardPageProps} />,
     pending:   <PendingPage   pendingLog={pendingLog} items={items} bomDefs={bomDefs} pos={pos}

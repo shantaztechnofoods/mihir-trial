@@ -5,9 +5,16 @@ import { PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { monthIndex } from "../../utils/parseDate.js";
-import { fmtDate, parseStoreQty } from "../../shared/format.js";
+import { parseStoreQty } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { stockCorrectionPreview } from "./stockCorrection.js";
+import { monthKeyOf, compareDateDesc, displayItemDate } from "./itemDates.js";
+import { mergeItemHistory } from "./itemHistory.js";
+import { isSupabaseEnabled } from "../../config/env.js";
+import { fetchItemHistory } from "../../stores/itemsStore.js";
+
+// Rows fetched per item; when this many come back there may be older ones.
+const HISTORY_LIMIT = 200;
 
 // ─── ITEM DETAIL MODAL ───────────────────────────────────────────────────────
 
@@ -39,8 +46,24 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
   const cfg      = statusConfig[item.status];
   const stockPct = item.min > 0 ? Math.min(Math.round((item.stock / item.min) * 100), 150) : 0;
 
-  const history     = item.history || [];
-  const lastUpdated = history.length > 0 ? history[0].date : fmtDate(new Date());
+  // Supabase items load with history: [] — fetch item_history (read-only) when
+  // the popup opens. Rows added in this session (item.history) come first.
+  const [loadedHistory, setLoadedHistory] = useState(null);
+  const [histLoading,   setHistLoading]   = useState(false);
+  useEffect(() => {
+    if (!isSupabaseEnabled() || !item?.id) return undefined;
+    let alive = true;
+    setHistLoading(true);
+    fetchItemHistory(item.id, { limit: HISTORY_LIMIT })
+      .then((rows) => { if (alive) setLoadedHistory(Array.isArray(rows) ? rows : []); })
+      .catch((e) => { console.warn("[item_history:fetch] failed", e); if (alive) setLoadedHistory([]); })
+      .finally(() => { if (alive) setHistLoading(false); });
+    return () => { alive = false; };
+  }, [item?.id]);
+  // Session rows are also in the DB fetch — merge without showing them twice.
+  const history     = mergeItemHistory(item.history, loadedHistory, item.code);
+  const historyCapped = (loadedHistory || []).length >= HISTORY_LIMIT;
+  const lastUpdated = history.length > 0 ? history[0].date : (histLoading ? "Loading…" : "—");
   const invValue    = item.lastPurchaseRate ? (item.stock * item.lastPurchaseRate) : 0;
 
   const adjustParsed = parseStoreQty(adjustQty);
@@ -327,6 +350,12 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
           {/* Stock History */}
           <div>
             <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] mb-2.5">Stock History</div>
+            {historyCapped && (
+              <div role="note" className="mb-2 rounded-lg px-3 py-2 text-[11px]"
+                   style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.3)", color: "#92400e" }}>
+                Showing the latest {HISTORY_LIMIT} movements only. Older movements are kept and can be seen in History &amp; Reports.
+              </div>
+            )}
             <div className="rounded-xl overflow-hidden border border-slate-200">
               <table className="w-full">
                 <thead>
@@ -338,6 +367,12 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                   </tr>
                 </thead>
                 <tbody>
+                  {histLoading && history.length === 0 && (
+                    <tr><td colSpan={4} className="px-3 py-3 text-[11px] text-slate-500" aria-busy="true">Loading stock history…</td></tr>
+                  )}
+                  {!histLoading && history.length === 0 && (
+                    <tr><td colSpan={4} className="px-3 py-3 text-[11px] text-slate-500">No stock movements recorded yet.</td></tr>
+                  )}
                   {history.map((h, i) => (
                     <tr key={i} className="border-b border-slate-200 last:border-0 hover:bg-transparent transition-colors">
                       <td className="px-3 py-2 text-[10px] text-slate-500"
@@ -361,7 +396,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
             // Outward entries that involved this item
             const itemOutward = outwardLog
               .filter((e) => (e.items || []).some((i) => i.code === item.code))
-              .sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+              .sort((a, b) => compareDateDesc(a.date, b.date));
 
             if (itemOutward.length === 0) return null;
 
@@ -371,7 +406,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
             };
 
             const totalConsumed = itemOutward.reduce((s, e) => s + getQty(e), 0);
-            const lastConsDate  = itemOutward[0]?.date || null;
+            const lastConsDate  = itemOutward[0]?.date ? displayItemDate(itemOutward[0].date) : null;
 
             // By BOM
             const byBOM = {};
@@ -390,13 +425,8 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
             });
 
             // Monthly trend — last 6 months
-            const parseMonthYear = (dateStr) => {
-              if (!dateStr) return null;
-              const parts = dateStr.trim().split(/[\s\-/]+/);
-              const monthPart = parts.find((p) => isNaN(Number(p)));
-              const yearPart  = parts.find((p) => p.length === 4 && !isNaN(Number(p)));
-              return monthPart && yearPart ? `${monthPart}-${yearPart}` : null;
-            };
+            // Reads "06 Dec 2026" and Supabase ISO "2026-12-06" alike.
+            const parseMonthYear = monthKeyOf;
             const now = new Date();
             const monthNames = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
             const months = Array.from({ length: 6 }, (_, i) => {
@@ -412,7 +442,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
             // Last 10 usages
             const last10 = itemOutward.slice(0, 10).map((e) => ({
-              date:     e.date,
+              date:     displayItemDate(e.date),
               qty:      getQty(e),
               type:     e.type,
               bom:      e.ref,
@@ -569,7 +599,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
             // Build unified movement timeline from item.history (has authoritative balance),
             // enriched with reference numbers from inward/outward logs.
-            const movements = [...(item.history || [])].map((h) => {
+            const movements = [...history].map((h) => {
               let ref     = "—";
               let txnType = h.event || "—";
 
