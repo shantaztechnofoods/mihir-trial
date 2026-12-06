@@ -326,7 +326,7 @@ const AUDIT_EVENT_TYPES = [
   // 2026-11-05 — checklist_template_deleted → checklist_template_archived (switched
   // off, active=false), + checklist_template_restored (switched back on).
   "checklist_template_created", "checklist_template_updated", "checklist_template_archived", "checklist_template_restored",
-  "machine_hold_set", "machine_hold_released", "machine_deleted", "pending_item_raised", "pending_item_resolved", "pending_item_received", "pending_item_completed_on_receipt", "pending_item_issued", "acting_main_assigned", "handover_pulled_back",
+  "machine_hold_set", "machine_hold_released", "machine_deleted", "pending_item_raised", "pending_item_resolved", "pending_item_received", "pending_item_completed_on_receipt", "pending_item_issued", "pending_item_fitted", "pending_item_fit_failed", "acting_main_assigned", "handover_pulled_back",
   // Migration 036 — a production head releases a machine off the rack.
   "handover_released",
   // Migration 045 — rack slots (brief §14).

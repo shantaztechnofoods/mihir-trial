@@ -77,7 +77,8 @@ test("App: manual ON HOLD / Release on the machine card, permission-gated, audit
 test("App: Part received is department-aware, not Stores-only; Admin unrestricted", () => {
   assert.match(app, /const canReceiveJob = \(p\) =>/);
   assert.equal((app.match(/canReceiveJob\(p\)/g) || []).length, 3, "all three Part received buttons use the same gate");
-  assert.match(app, /if \(isAdminUser\) return true;/);
+  // 2026-12-06 — the gate moved to canActOnPendingJob (pending-jobs); Admin is passed in and unrestricted there.
+  assert.match(app, /const canReceiveJob = \(p\) => canActOnPendingJob\(\{ job: p, machine: jobMachineOf\(p\), isAdmin: isAdminUser,/);
   assert.match(app, /You can only record received parts for your own department's jobs/);
 });
 

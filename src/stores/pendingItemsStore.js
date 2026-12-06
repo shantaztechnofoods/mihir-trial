@@ -237,6 +237,26 @@ export async function createPendingItem(p) {
   return { success: true, item: fromRow(data) };
 }
 
+// 2026-12-06 — an UPDATE that matched 0 rows is either "someone already did
+// it" or "RLS filtered the row out for this user". Re-read the row to tell
+// them apart; when the row is still open (or not visible at all) the user
+// was refused, so never claim "already done".
+export const NOT_ALLOWED_JOB_MSG = "You can't change this job.";
+export function explainZeroRowUpdate(row, kind = "resolve") {
+  if (!row) return NOT_ALLOWED_JOB_MSG;
+  const status = row.status;
+  const received = !!(row.received_at || row.receivedAt);
+  if (status && status !== "open") return kind === "receive" ? "This job is already received or completed." : "Item is already resolved.";
+  if (kind === "receive" && received) return "This job is already received or completed.";
+  return NOT_ALLOWED_JOB_MSG;
+}
+async function zeroRowReason(c, id, kind) {
+  try {
+    const { data } = await c.from("pending_handover_items").select("id, status, received_at").eq("id", id).maybeSingle();
+    return explainZeroRowUpdate(data || null, kind);
+  } catch { return NOT_ALLOWED_JOB_MSG; }
+}
+
 export async function resolvePendingItem(id, { resolvedBy, resolvedInDepartment, notes }) {
   if (!isSupabaseEnabled()) {
     const all = getLocal().map((p) => p.id === id
@@ -254,7 +274,7 @@ export async function resolvePendingItem(id, { resolvedBy, resolvedInDepartment,
     resolution_notes: notes || null,
   }).eq("id", id).eq("status", "open").select().maybeSingle();
   if (error) { console.error("[pending_items:resolve] failed", error); return { success: false, error: error.message }; }
-  if (!data)  return { success: false, error: "Item is already resolved." };
+  if (!data)  return { success: false, error: await zeroRowReason(c, id, "resolve") };
   return { success: true, item: fromRow(data) };
 }
 
@@ -286,7 +306,7 @@ export async function receivePendingItem(id, { receivedBy, notes, receivedInDepa
     ({ data, error } = await run(legacy));
   }
   if (error) { console.error("[pending_items:receive] failed", error); return { success: false, error: error.message }; }
-  if (!data)  return { success: false, error: "This job is already received or completed." };
+  if (!data)  return { success: false, error: await zeroRowReason(c, id, "receive") };
   return { success: true, item: fromRow(data) };
 }
 
