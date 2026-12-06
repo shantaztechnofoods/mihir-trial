@@ -3,59 +3,99 @@
 import React, { useState, useEffect, useRef } from "react";
 
 // ── Phase A — Signature Pad ────────────────────────────────────────────────
-// Minimal <canvas>-based pad. Captures mouse + touch strokes, serializes to
+// Minimal <canvas>-based pad. Captures mouse + touch + pen strokes (Pointer Events), serializes to
 // an SVG path on export. Zero third-party deps; the serialized SVG is what
 // gets persisted to employee_signatures.signature_svg.
 export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false }) {
   const canvasRef = useRef(null);
-  const [drawing, setDrawing] = useState(false);
   const [strokes, setStrokes] = useState([]);
-  const [current, setCurrent] = useState([]);
   const [hint,    setHint]    = useState(initialSvg ? "Draw to replace the previous signature." : "Draw your signature inside the box.");
   const WIDTH = 400, HEIGHT = 150;
+  // 2026-12-06 (phone audit) — the live stroke lives in refs and is drawn
+  // straight to the canvas; React state changes once, at pointerup. Touch
+  // input via React's passive onTouch* listeners lost strokes on phones.
+  const strokesRef = useRef([]);
+  const currentRef = useRef(null);   // points of the stroke being drawn, or null
+  const pointerRef = useRef(null);   // pointerId that owns the current stroke
+  const INK = "#111";                // same colour as the saved SVG ink
 
-  useEffect(() => {
+  const ctxFor = () => {
     const c = canvasRef.current;
-    if (!c) return;
+    if (!c) return null;
     const ctx = c.getContext("2d");
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.strokeStyle = "#e5e7eb";
+    ctx.strokeStyle = INK;
+    ctx.fillStyle = INK;
     ctx.lineWidth = 2;
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
-    // Replay strokes so a mid-draw re-render doesn't blank the pad.
+    return ctx;
+  };
+
+  // Full repaint (mount, clear, after a stroke is committed).
+  useEffect(() => {
+    const ctx = ctxFor();
+    if (!ctx) return;
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.fillStyle = INK;
     for (const s of strokes) {
       if (s.length < 1) continue;
+      if (s.length === 1) { ctx.beginPath(); ctx.arc(s[0].x, s[0].y, 1, 0, Math.PI * 2); ctx.fill(); continue; }
       ctx.beginPath();
       ctx.moveTo(s[0].x, s[0].y);
       for (let i = 1; i < s.length; i++) ctx.lineTo(s[i].x, s[i].y);
       ctx.stroke();
     }
-    if (current.length > 1) {
-      ctx.beginPath();
-      ctx.moveTo(current[0].x, current[0].y);
-      for (let i = 1; i < current.length; i++) ctx.lineTo(current[i].x, current[i].y);
-      ctx.stroke();
-    }
-  }, [strokes, current]);
+  }, [strokes]);
 
   const pointFromEvent = (e) => {
     const c = canvasRef.current;
     const rect = c.getBoundingClientRect();
     const scaleX = WIDTH / rect.width;
     const scaleY = HEIGHT / rect.height;
-    const t = e.touches ? e.touches[0] : e;
-    return { x: (t.clientX - rect.left) * scaleX, y: (t.clientY - rect.top) * scaleY };
+    return { x: (e.clientX - rect.left) * scaleX, y: (e.clientY - rect.top) * scaleY };
   };
 
-  const start = (e) => { e.preventDefault(); setDrawing(true); setCurrent([pointFromEvent(e)]); };
-  const move  = (e) => { if (!drawing) return; e.preventDefault(); setCurrent((prev) => [...prev, pointFromEvent(e)]); };
-  const end   = () => { if (!drawing) return; setDrawing(false); setStrokes((prev) => [...prev, current]); setCurrent([]); };
+  const start = (e) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (pointerRef.current !== null) return;          // ignore a second finger
+    e.preventDefault();
+    pointerRef.current = e.pointerId;
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture is best-effort */ }
+    const pt = pointFromEvent(e);
+    currentRef.current = [pt];
+    const ctx = ctxFor();
+    if (ctx) { ctx.beginPath(); ctx.arc(pt.x, pt.y, 1, 0, Math.PI * 2); ctx.fill(); }
+  };
+  const move = (e) => {
+    if (pointerRef.current !== e.pointerId || !currentRef.current) return;
+    e.preventDefault();
+    const pts = currentRef.current;
+    const evs = typeof e.nativeEvent.getCoalescedEvents === "function" ? e.nativeEvent.getCoalescedEvents() : [];
+    const list = evs.length ? evs : [e];
+    const ctx = ctxFor();
+    for (const ev of list) {
+      const pt = pointFromEvent(ev);
+      const prev = pts[pts.length - 1];
+      pts.push(pt);
+      if (ctx) { ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); }
+    }
+  };
+  const end = (e) => {
+    if (pointerRef.current !== e.pointerId) return;
+    pointerRef.current = null;
+    try { if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+    const pts = currentRef.current;
+    currentRef.current = null;
+    if (!pts || pts.length < 1) return;
+    strokesRef.current = [...strokesRef.current, pts];
+    setStrokes(strokesRef.current);
+  };
 
-  const clear = () => { setStrokes([]); setCurrent([]); setHint("Draw your signature inside the box."); };
+  const clear = () => { strokesRef.current = []; currentRef.current = null; pointerRef.current = null; setStrokes([]); setHint("Draw your signature inside the box."); };
 
   const save = () => {
+    const strokes = strokesRef.current;
     if (strokes.length === 0) { setHint("Please draw a signature first."); return; }
     // Serialize to SVG. Each stroke becomes an <polyline>.
     const polylines = strokes.map((s) =>
@@ -72,8 +112,8 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
         ref={canvasRef}
         width={WIDTH} height={HEIGHT}
         style={{ width: "100%", maxWidth: WIDTH, height: HEIGHT, background: light ? "#ffffff" : "var(--surface-elevated)", border: light ? "1px solid #cbd5e1" : "1px solid var(--border-rim)", borderRadius: 8, touchAction: "none", cursor: "crosshair" }}
-        onMouseDown={start} onMouseMove={move} onMouseUp={end} onMouseLeave={end}
-        onTouchStart={start} onTouchMove={move} onTouchEnd={end}
+        data-signature-canvas
+        onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
       />
       <div className="sig-pad-btns flex items-center gap-2 mt-3">
         <button type="button" onClick={clear}
