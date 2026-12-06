@@ -89,6 +89,7 @@
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
     "shared/machineStages.js",
+    "shared/motion/appreciation.js",
     "shared/motion/bigMoments.js",
     "shared/ui/Count.jsx",
     "shared/ui/SignaturePad.jsx",
@@ -121,8 +122,7 @@
       "utils/ratingLogic.js",
       "utils/readyPopup.js",
       "utils/teamMemory.js",
-      "utils/voiceNote.js",
-      "utils/worldMotion.js"
+      "utils/voiceNote.js"
     ]
   },
   "npm": [

@@ -109,7 +109,10 @@ ok("Save Signature with an empty pad does not enable Confirm", await confirmBtn.
 await draw(p, p.locator("[data-accept-signature] canvas").first()); await p.getByRole("button", { name: "Save Signature" }).click(); await p.waitForTimeout(400);
 ok("signature saved: tick shown and Confirm enabled", await p.locator("text=Signature saved").count() > 0 && await confirmBtn.isEnabled());
 ok("main person dropdown shows Ramesh Patel and steps come in order: people, signature", await p.locator("[data-accept-main]").inputValue() === "Ramesh Patel" && await p.evaluate(() => { const a = document.querySelector("[data-accept-people]"), b = document.querySelector("[data-accept-signature]"); return !!a && !!b && !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING); }));
+// Appreciation moment (2026-12-06): record every moment shown, only after the save.
+await p.evaluate(() => { window.__appr = []; new MutationObserver((l) => l.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1 && n.matches("[data-appreciation]")) window.__appr.push(`${n.getAttribute("data-appreciation")}|${n.textContent}|${getComputedStyle(n).pointerEvents}`); }))).observe(document.body, { childList: true }); });
 await confirmBtn.click(); await p.waitForTimeout(1200);
+{ const a = await p.evaluate(() => window.__appr.slice()); ok("Accept shows the appreciation moment once, non-blocking", a.length === 1 && /^accept\|Great work, .+!Accepted into Mechanical ✓/.test(a[0]) && /\|none$/.test(a[0]), JSON.stringify(a)); }
 let hs = await ls(p, "erp_handovers"); let ms = await ls(p, "erp_machines");
 const h21 = hs.find((h) => h.id === 21), m2 = ms.find((m) => m.id === 2);
 ok("hand-over 21 accepted with signer identity + timestamp", h21 && h21.status === "accepted" && !!h21.acceptedBy && !!h21.acceptedAt, h21 ? `by ${h21.acceptedBy}` : "missing");
@@ -131,6 +134,7 @@ const hNew = hs.find((h) => h.machineId === 1 && h.status === "pending");
 ok("pending hand-over created SN-101 Mechanical → Electrical recorded from the login (name + from-department), no signature required", hNew && hNew.toDepartment === "Electrical" && hNew.fromDepartment === "Mechanical" && !!hNew.sentBy && !!hNew.mainEmployeeName && !hNew.mainEmployeeSignatureSvg);
 ok("SN-101 linked to the open hand-over", ms.find((m) => m.id === 1)?.pendingHandoverId === hNew?.id);
 ok("Transfer logged the transferer (signed-in user), no worker names", hNew?.sentBy === "u_mech" && (!hNew.workedBy || hNew.workedBy.length === 0) && !hNew.workedBySnapshot);
+{ const a = await p.evaluate(() => window.__appr.slice(1)); ok("Finish & Transfer shows the appreciation moment (Sent to Electrical)", a.length === 1 && /^transfer\|Great work, .+!Sent to Electrical ✓/.test(a[0]), JSON.stringify(a)); }
 ok("open pending jobs did not block the transfer", (await ls(p, "erp_pending_handover_items")).filter((i) => i.status === "open").length >= 3);
 
 // ── 1b. Part received: partial quantity, stock inward, remaining stays pending ──

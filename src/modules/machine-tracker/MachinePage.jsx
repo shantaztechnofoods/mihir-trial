@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "r
 import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
 import { Wrench, User, Boxes, AlertOctagon, Trash2, Bell, History } from "lucide-react";
-import { celebrate } from "../../utils/worldMotion.js";
+import { appreciate } from "../../shared/motion/appreciation.js";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
@@ -564,7 +564,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       }
       setTrialCertModal(null);
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
-        celebrate("Sent");   // world UI: success moment (visual only)
+        appreciate(res, { kind: "transfer", user: currentUser, toDepartment: "Ready", onTime: expectedDurationMinutes > 0 && actualDurationMinutes <= expectedDurationMinutes });   // appreciation moment: only after a successful save (visual only)
         sonnerToast.success(`${machine.bomKey} sent to Ready`, { description: `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}Trial Certificate saved. Awaiting Ready acceptance.` });
       });
     } finally {
@@ -635,7 +635,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       setFinishModal(null);
       const backToRack = !!machine.rackSlot && fromDepartment === "Assembly" && isRackReleaseHop(fromDepartment, toDepartment);
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
-        celebrate("Sent");   // world UI: success moment (visual only)
+        appreciate(res, { kind: backToRack ? "rack" : "transfer", user: currentUser, toDepartment, onTime: expectedDurationMinutes > 0 && !isOverrun });   // appreciation moment: only after a successful save (visual only)
         sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · Ready` : `${machine.bomKey} sent to ${toDepartment}`,
           { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — an admin sends it to ${toDepartment} from the Rack View`
             : `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}${overrunMinutes > 0 ? `Awaiting accept · Overrun ${formatDuration(overrunMinutes)}` : "Awaiting accept"}` });
@@ -749,7 +749,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     }
     setAcceptModal(null);
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
-      celebrate(handover.toDepartment === "Ready" ? "Ready" : "Accepted", { big: handover.toDepartment === "Ready" });   // world UI: success moment (visual only; confetti only for Ready)
+      appreciate(res, { kind: handover.toDepartment === "Ready" ? "ready" : "accept", user: currentUser, toDepartment: handover.toDepartment, onTime: !acceptingLate });   // appreciation moment: only after a successful save (visual only)
       sonnerToast.success(`${handover.bomKey} accepted`,
         { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${pendingItemsToRaise.length ? ` · ${pendingItemsToRaise.length} pending item${pendingItemsToRaise.length === 1 ? "" : "s"} raised` : ""}` });
     });
