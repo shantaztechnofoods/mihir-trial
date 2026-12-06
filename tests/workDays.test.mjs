@@ -162,7 +162,7 @@ test("app wiring: bell reminder, confirm sheet, audit, Settings toggle (source c
   assert.match(app, /<WorkDaySheet reminder=\{workDaySheet\}/);
   const settings = fs.readFileSync(new URL("../src/modules/settings/SettingsPage.jsx", import.meta.url), "utf8");
   assert.match(settings, /role="switch" aria-checked=\{r\.working\}/);
-  assert.match(settings, /keepWorkCalendar\(heads, settings\)/);
+  assert.match(settings, /keepWorkCalendar\(heads, initialSettings\)/);
   const panel = fs.readFileSync(new URL("../src/app/layout/NotificationPanel.jsx", import.meta.url), "utf8");
   assert.match(panel, /typeof n\.onOpen === "function"/);
   const sheet = fs.readFileSync(new URL("../src/app/layout/WorkDaySheet.jsx", import.meta.url), "utf8");

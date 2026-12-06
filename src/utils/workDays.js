@@ -72,6 +72,18 @@ export function keepWorkCalendar(heads, settings) {
   return wc ? { ...(heads || {}), [WORK_CALENDAR_HEADS_KEY]: wc } : { ...(heads || {}) };
 }
 
+// Review #1 (2026-12-06) — the working-day list is owned by
+// App.handleSetWorkingDay (bell, Settings toggle, another device). A Settings
+// form that was dirty when such a change arrived still holds the OLD list, so
+// every whole-form save takes the list from the LIVE settings, never the form.
+// Returns a new settings object (the form's own heads edits are kept).
+export function withLiveWorkCalendar(next, live) {
+  if (!next || typeof next !== "object") return next;
+  const liveWc = live && live.departmentHeads && live.departmentHeads[WORK_CALENDAR_HEADS_KEY];
+  if (!liveWc) return next;
+  return { ...next, departmentHeads: keepWorkCalendar(next.departmentHeads, live) };
+}
+
 // IST dates on which the line did something (a hand-over sent, accepted or
 // released). Used to ask "Was it a working day?" after an off day.
 export function activityDates(handovers) {

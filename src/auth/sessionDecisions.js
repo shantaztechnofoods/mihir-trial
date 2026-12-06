@@ -141,6 +141,22 @@ export function decideAccountCheck({ loadedUserId = null, failed = false, authEr
   return { action: "ok" };
 }
 
+// Review #3 (2026-12-06) — an "ok" re-check also carries the user's fresh row.
+// When the Super Admin edited this user (role, departments, name...), apply it
+// on the open tab without a sign-out. lastLogin is ignored (it changes on every
+// login and is not shown). Returns { changed, roleChanged }.
+const PROFILE_FIELDS = ["username", "fullName", "mobile", "role", "status", "overrides", "departments"];
+export function profileRefresh(current, next) {
+  if (!current || !next || current.id !== next.id) return { changed: false, roleChanged: false };
+  const norm = (u, k) => {
+    const v = u[k];
+    if (k === "departments") return JSON.stringify((Array.isArray(v) ? v : []).map(String).slice().sort());
+    return JSON.stringify(v === undefined ? null : v);
+  };
+  const changed = PROFILE_FIELDS.some((k) => norm(current, k) !== norm(next, k));
+  return { changed, roleChanged: changed && current.role !== next.role };
+}
+
 /** Quiet-retry delay: 5 s, 10 s, 20 s, 40 s, then 60 s. */
 export function quietRetryDelay(attempt) {
   const n = Math.max(0, Number(attempt) || 0);
