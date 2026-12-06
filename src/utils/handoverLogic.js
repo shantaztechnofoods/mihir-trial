@@ -58,17 +58,44 @@ export function normalizeCalendar(raw) {
     .map((h) => (typeof h === "string" ? { date: h, name: "" } : { date: String(h?.date || ""), name: String(h?.name || "") }))
     .filter((h) => /^\d{4}-\d{2}-\d{2}$/.test(h.date))
     .sort((a, b) => a.date.localeCompare(b.date));
-  return { weekly_off_days, holidays };
+  // 2026-12-06 (owner) — "Working day" overrides: an off day (Tuesday or a
+  // holiday) the admin marked as worked. It wins over the weekly rule and the
+  // holiday list, so the timers count that whole day.
+  const working_days = [...new Set((Array.isArray(raw?.working_days) ? raw.working_days : [])
+    .map((d) => String(d || "")).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+  return { weekly_off_days, holidays, working_days };
+}
+// Fast lookups per calendar object (timers run for every card every tick).
+const CAL_INDEX = new WeakMap();
+function calIndex(calendar) {
+  let ix = CAL_INDEX.get(calendar);
+  if (!ix) {
+    ix = {
+      off: new Set(calendar?.weekly_off_days || []),
+      holidays: new Set((calendar?.holidays || []).map((h) => h.date)),
+      working: new Set(calendar?.working_days || []),
+    };
+    if (calendar && typeof calendar === "object") CAL_INDEX.set(calendar, ix);
+  }
+  return ix;
 }
 // Module-level calendar used by every timer below. App sets it from settings
 // on load and whenever settings change; tests may pass a calendar directly.
 let ACTIVE_CALENDAR = normalizeCalendar(null);
 export function setWorkCalendar(raw) { ACTIVE_CALENDAR = normalizeCalendar(raw); return ACTIVE_CALENDAR; }
 export function getWorkCalendar() { return ACTIVE_CALENDAR; }
-export function isClosedDay(ms, calendar = ACTIVE_CALENDAR) {
-  if (calendar.weekly_off_days.includes(istWeekday(ms))) return true;
+// Why a day is closed: "working" (override → open), "holiday", "weekly", or "" (open).
+export function dayStatus(ms, calendar = ACTIVE_CALENDAR) {
+  const ix = calIndex(calendar);
   const key = localDateKey(ms);
-  return calendar.holidays.some((h) => h.date === key);
+  if (ix.working.has(key)) return "working";
+  if (ix.holidays.has(key)) return "holiday";
+  if (ix.off.has(istWeekday(ms))) return "weekly";
+  return "";
+}
+export function isClosedDay(ms, calendar = ACTIVE_CALENDAR) {
+  const s = dayStatus(ms, calendar);
+  return s === "holiday" || s === "weekly";
 }
 // Minutes between two instants that fall on open (working) days.
 export function workingMinutesBetween(startMs, endMs, calendar = ACTIVE_CALENDAR) {
@@ -106,6 +133,18 @@ export function addWorkingMinutes(startMs, minutes, calendar = ACTIVE_CALENDAR) 
 // via the Department Workflow Settings toggle.
 export const DEFAULT_REQUIRE_PASSWORD_AT_ACCEPT = false;
 
+// 2026-12-06 — where the "Working day" overrides live. Super Admin AND Admin
+// must be able to flip them, and without a new migration the only org-settings
+// keys Admin may write are the two save_org_setting() accepts (migration 072):
+// report.master and departmentHeads. They ride inside departmentHeads under a
+// key that is never a department name (readDepartmentHeads ignores it):
+//   settings.departmentHeads.workCalendar = { working_days: ["2026-12-09", …] }
+export const WORK_CALENDAR_HEADS_KEY = "workCalendar";
+export function readWorkingDays(settings) {
+  const wc = settings && settings.departmentHeads && settings.departmentHeads[WORK_CALENDAR_HEADS_KEY];
+  return normalizeCalendar({ working_days: wc && wc.working_days }).working_days;
+}
+
 // Settings shape for the JSONB key. Merged against defaults on read so new
 // departments added in the future don't break historical rows.
 export function readDeptWorkflowSettings(settings) {
@@ -117,13 +156,14 @@ export function readDeptWorkflowSettings(settings) {
   const requirePwd = typeof raw.require_password_at_accept === "boolean"
     ? raw.require_password_at_accept
     : DEFAULT_REQUIRE_PASSWORD_AT_ACCEPT;
-  const cal = normalizeCalendar(raw);
+  const cal = normalizeCalendar({ ...raw, working_days: readWorkingDays(settings) });
   return {
     dept_durations: durations,
     accept_timeout_minutes: timeout,
     require_password_at_accept: requirePwd,
     weekly_off_days: cal.weekly_off_days,
     holidays: cal.holidays,
+    working_days: cal.working_days,
   };
 }
 
@@ -341,22 +381,16 @@ export function formatUndoCountdown(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-// "90 min" → "1h 30m". "2880 min" → "2d". Format matches the Settings UI
-// rendering of per-department durations.
+// Under a day the existing short form stays: "45m", "1h", "1h 40m".
+// 2026-12-06 (owner) — a day or more reads as days AND hours of working time:
+// "1 day", "2 days 5 h" (minutes dropped), the same words as the printed
+// reports (reportFormat rptDur). Phone strips keep "2d 5h" (mtUx shortLeft).
 export function formatDuration(minutes) {
   const m = Math.max(0, Math.floor(Number(minutes) || 0));
-  if (m === 0) return "0m";
   if (m < 60) return `${m}m`;
-  const hours = Math.floor(m / 60);
-  const remMin = m % 60;
-  if (hours < 24) {
-    return remMin ? `${hours}h ${remMin}m` : `${hours}h`;
-  }
-  const days = Math.floor(hours / 24);
-  const remHours = hours % 24;
-  if (!remHours && !remMin) return `${days}d`;
-  if (!remMin) return `${days}d ${remHours}h`;
-  return `${days}d ${remHours}h ${remMin}m`;
+  if (m < 1440) { const h = Math.floor(m / 60), r = m % 60; return r ? `${h}h ${r}m` : `${h}h`; }
+  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
+  return `${d} day${d === 1 ? "" : "s"}${h ? ` ${h} h` : ""}`;
 }
 
 // Everyone who worked on a handover, in display order.

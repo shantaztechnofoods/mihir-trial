@@ -32,6 +32,10 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:63`, Clear all `:37`. Shows (and the bell badge counts)
   only notifications for pages the role can open; dismissed ids are kept per user in localStorage (`app/layout/notifAccess.js`),
   and cleared from memory on logout / user change. Search and the panel trap focus (`useDialogFocus`, `aria-modal`).
+  **Off-day reminder** (Super Admin / Admin only, 2026-12-06): 2 days before, 1 day before and on a Tuesday / holiday —
+  "Tue 9 Dec is a holiday — tap to make it a working day"; after an off day with hand-over activity — "Was Tue 9 Dec a working day?".
+  Tap → `WorkDaySheet` (`app/layout/WorkDaySheet.jsx`: Make working day / Keep holiday) → `handleSetWorkingDay`. Dismissed per date
+  per user (localStorage, `readWorkDayDismissed`).
 * **Profile menu** `shared/components/UserProfileMenu.jsx`: edit own name/details (`handleSave` `:308`),
   change own password (`handleSave` `:427`, Update Password `:552`), Light/Dark theme switch (`shared/ui/ThemeSwitch.jsx`).
 * **Access denied page** (`AccessDeniedPage`, `shared/components/AccessDeniedPage.jsx:3`): "Go to Home" when a role may not open a page.
@@ -355,6 +359,15 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Near-deadline voice popup** skips machines on hold, alerts every machine that crosses the line (one combined
   "N machines need attention" alert), and stays quiet for machines the near-limit strip already shows while they are only near the limit (the step to late always alarms) (`deadlineAlertPlan`, `mtUx.js`).
   "My work today" does not count a machine on hold as late (`myWorkSummary`).
+* **Working day overrides** (owner, 2026-12-06): timers count the full 24 h of every **working** day; Tuesday and holidays are
+  skipped unless an admin switched that date to **Working day** (override wins over the weekly rule and the holiday list:
+  `dayStatus` / `isClosedDay` in `handoverLogic.js`, `working_days` in `normalizeCalendar`). Stored at
+  `settings.departmentHeads.workCalendar.working_days` (`WORK_CALENDAR_HEADS_KEY`) because `save_org_setting()` (migration 072)
+  only accepts `report.master` / `departmentHeads` and Admin must be able to change it without a new migration.
+  Change → `handleSetWorkingDay` (`app/App.jsx`, Super Admin / Admin with `canDo("machines","configDept")`, audit
+  `work_day_override_set`). Helpers: `utils/workDays.js` (`upcomingOffDays`, `setWorkingDay`, `keepWorkCalendar`, `workDayReminders`).
+* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h" (the same words as
+  the printed reports, `rptDur`); under a day it keeps the short form "1h 40m", "45m". Phone strips keep "2d 5h" (`shortLeft`).
 * **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
   (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list
@@ -480,7 +493,7 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 * **Purchase Order**: the PO template panel (§7).
 * **Inventory**: currency only (`:395`). Minimum stock is set per item in Item Master.
 * **Department Workflow** `:415`: per-department **work-duration limits** `:443`, **acceptance timeout** `:488`, department-wise employees
-  `:521` (→ `handleSaveUserDepartments` `handlers.js:124`), **working calendar: weekly off + holidays** `:576`, **password-at-accept** toggle `:629`,
+  `:521` (→ `handleSaveUserDepartments` `handlers.js:124`), **working calendar: weekly off + holidays** `:576` with the **Upcoming off days** list (one "Working day" switch per date → `handleSetWorkingDay`), **password-at-accept** toggle `:629`,
   **department heads** (display names on the Dashboard; `DepartmentHeadsPanel.jsx:83`, `utils/departmentHeads.js`).
 * **Department Checklists** `:669` (`ChecklistAdminPanel.jsx`): edit questions, preview, **switch off / restore** (never delete) →
   `handleCreateChecklistTemplate` `handlers.js:86`, `handleUpdateChecklistTemplate` `:99`, `handleDeleteChecklistTemplate` `:119` (switches off).

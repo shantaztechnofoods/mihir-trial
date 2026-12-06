@@ -233,7 +233,7 @@ test("dashboard 3D: tag time bar data + ready-today list come from the same rule
 
 test("dashboard 3D: tag words + bar share", async () => {
   const { tagStatus } = await import("../src/modules/dashboard/productionLine.js");
-  assert.deepEqual(tagStatus({ kind: "ok", text: "On time · 2h in dept", minutesInDept: 120, targetMinutes: 1440 }), { words: "2h of 1d", share: 120 / 1440 });
+  assert.deepEqual(tagStatus({ kind: "ok", text: "On time · 2h in dept", minutesInDept: 120, targetMinutes: 1440 }), { words: "2h of 1 day", share: 120 / 1440 });
   assert.equal(tagStatus({ kind: "late", text: "Late 3h", minutesInDept: 1620, targetMinutes: 1440 }).share, 1);
   assert.equal(tagStatus({ kind: "late", text: "Late 3h", minutesInDept: 1620, targetMinutes: 1440 }).words, "Late 3h");
   assert.deepEqual(tagStatus({ kind: "hold", text: "On hold – Motor", minutesInDept: null, targetMinutes: null }), { words: "On hold – Motor", share: null });
