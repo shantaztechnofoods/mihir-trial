@@ -91,3 +91,19 @@ test("critical CSS is cut from the real stylesheet (tokens, login section, keyfr
   assert.match(c, /\[data-has-session\] #login-boot\{display:none\}/);
   assert.match(c, /\[data-login-boot\] \.lg-spot/);
 });
+
+test("perf/first-load: a stored sign-in preloads the app (+ Machine Tracker on phones) and skips the 3D login logo", () => {
+  const boot = read("scripts/vite-login-boot.mjs");
+  const head = boot.slice(boot.indexOf("const headJs"), boot.indexOf("async function renderMarkup"));
+  // app chunk preloaded from the head script, only with a stored session
+  assert.match(head, /if\(localStorage\.getItem\("erp_supabase_session"\)\|\|localStorage\.getItem\("erp_session"\)\)\{document\.documentElement\.setAttribute\("data-has-session",""\)/);
+  assert.match(head, /l\.rel="modulepreload";l\.crossOrigin="";/);
+  assert.match(head, /A\.forEach\(function\(h\)\{L\(h,mt\);\}\)/);
+  assert.match(head, /l\.fetchPriority="low"/);
+  // Machine Tracker chunks: phones only, never on Save-Data, only after the app chunk arrived
+  assert.match(head, /matchMedia\("\(max-width: 768px\)"\)\.matches&&!\(c&&c\.saveData\)\?\(F\.mt\|\|\[\]\)/);
+  assert.match(head, /mt=function\(\)\{if\(--n===0\)M\.forEach/);
+  assert.match(boot, /mt: chunkFiles\(bundle, "\/src\/modules\/machine-tracker\/index\.js", base\)/);
+  // the 3D logo (three.js) is preloaded only when the login screen will really show
+  assert.match(boot, /if\(hero==="webgl"&&!document\.documentElement\.hasAttribute\("data-has-session"\)\)\{var F=/);
+});

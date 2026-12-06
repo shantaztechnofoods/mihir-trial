@@ -9,7 +9,7 @@
 //   node tests/e2e/signature-touch.mjs
 import fs from "fs";
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { BASE, makeOk, settle } from "./lib/helpers.mjs";
+import { BASE, makeOk, settle, stableBox } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/); const seed = eval("(" + m[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
 const { ok, done } = makeOk();
@@ -52,8 +52,10 @@ let saved = 0; const outs = [];
 for (let n = 0; n < 10; n++) {
   // Bring the pad AND its Save button on screen before drawing (the popup has a sticky footer),
   // so Save is tapped the instant the finger lifts, with no wait or scroll in between.
-  await p.getByRole("button", { name: "Save Signature" }).evaluate((el) => el.scrollIntoView({ block: "center" })); await p.waitForTimeout(120);
-  const box = await canvas().boundingBox();
+  // Then wait for the pad to stop moving (scroll / re-mount after Re-sign) before taking its box:
+  // a box read mid-scroll put the whole stroke outside the pad (CI 6 Dec: 9/10, one save had 0 points).
+  await p.getByRole("button", { name: "Save Signature" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+  const box = await stableBox(canvas());
   await drawTouch(box, n);
   if (n === 0) {
     // Live ink straight on the canvas must be dark (same as the saved #111 ink), not the old near-white #e5e7eb.
@@ -71,15 +73,17 @@ for (let n = 0; n < 10; n++) {
     outs.push(nPts);
     if (/<polyline /.test(svg) && nPts >= 10 && /stroke="#111"/.test(svg)) saved++;
     await p.getByRole("button", { name: "Re-sign" }).tap();
-    await canvas().waitFor({ timeout: 4000 }).catch(() => {}); await p.waitForTimeout(150);
+    // Re-sign swaps the saved image back for a fresh pad: wait for that swap to finish.
+    await img.waitFor({ state: "detached", timeout: 4000 }).catch(() => {});
+    await canvas().waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
   } else outs.push(0);
 }
 ok("touch signature saves non-empty output 10 out of 10 times", saved === 10, `${saved}/10 · points per save: ${outs.join(",")}`);
 ok("no 'Unable to preventDefault inside passive event listener' warning", passiveWarn.length === 0, passiveWarn[0] || "");
 
 // Final save leaves Confirm usable once a signature is saved (same flow as a worker).
-await p.getByRole("button", { name: "Save Signature" }).evaluate((el) => el.scrollIntoView({ block: "center" })); await p.waitForTimeout(120);
-await drawTouch(await canvas().boundingBox(), 0);
+await p.getByRole("button", { name: "Save Signature" }).evaluate((el) => el.scrollIntoView({ block: "center" }));
+await drawTouch(await stableBox(canvas()), 0);
 await p.getByRole("button", { name: "Save Signature" }).tap(); await p.locator("text=Signature saved").waitFor({ timeout: 4000 }).catch(() => {});
 ok("signature saved tick shows after a finger signature", await p.locator("text=Signature saved").count() > 0);
 

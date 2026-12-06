@@ -49,4 +49,19 @@ export const login = async (p, u, pass) => { await p.locator("#login-username").
   await p.getByRole("button", { name: "Sign In" }).click(); await waitSignedIn(p); };
 export const loginAdmin = (p) => login(p, "admin", "admin123");
 export const gotoMachineTracker = async (p) => { await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await settle(p, 1200); };
+// Wait until an element has stopped moving (same rect for `frames` animation frames in a row:
+// scroll, entrance animation and layout shifts are over), then return its bounding box.
+// Use before pointer/touch input at coordinates, instead of a fixed sleep after scrollIntoView.
+export const stableBox = async (loc, max = 3000, frames = 3) => {
+  await loc.evaluate((el, [max, frames]) => new Promise((res) => {
+    const t0 = performance.now(); let last = "", same = 0;
+    const tick = () => {
+      const r = el.getBoundingClientRect(); const k = [r.x, r.y, r.width, r.height].map((v) => v.toFixed(1)).join();
+      same = k === last ? same + 1 : 0; last = k;
+      if (same >= frames || performance.now() - t0 >= max) res(); else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }), [max, frames]).catch(() => {});
+  return loc.boundingBox();
+};
 export const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), k);
