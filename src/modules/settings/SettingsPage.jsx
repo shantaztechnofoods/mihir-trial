@@ -668,8 +668,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                                       disabled={!canWD || workDayBusy === r.date} onClick={() => applyWorkingDay(r.date, !r.working)}
                                       className="flex items-center gap-2 h-11 pl-2 flex-shrink-0 disabled:opacity-50">
                                 <span className="text-[12px] font-semibold" style={{ color: r.working ? "#15803d" : "#64748b" }}>Working day</span>
-                                <span className="relative w-11 h-6 rounded-full transition-colors" style={{ background: r.working ? "#15803d" : "#cbd5e1" }}>
-                                  <span className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all" style={{ left: r.working ? 22 : 2 }} />
+                                <span data-wd-track className="relative w-11 h-6 rounded-full transition-colors" style={{ background: r.working ? "#15803d" : "#cbd5e1" }}>
+                                  <span data-wd-knob className="absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all" style={{ left: r.working ? 22 : 2 }} />
                                 </span>
                               </button>
                             </li>

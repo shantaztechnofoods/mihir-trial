@@ -68,7 +68,7 @@ const app = appSource();
 test("app keeps the calendar in sync and uses working time on the acceptance list and card timers", () => {
   assert.match(app, /useEffect\(\(\) => \{ setWorkCalendar\(readDeptWorkflowSettings\(settings\)\); \}, \[settings\]\)/);
   assert.match(app, /const sentMin\s+= computeElapsedMinutes\(handoverClockStart\(h\), nowTick\)/);
-  assert.match(app, /DELAYED \$\{formatDuration\(t\.overrunMinutes\)\}/);
+  assert.match(app, / · Late by \$\{formatDuration\(t\.overrunMinutes\)\}/);
   assert.match(app, /paused — closed day/);
 });
 test("admin pull back: admin-only handler, cancelled hand-over kept, history + audit", () => {

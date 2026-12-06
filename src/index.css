@@ -4138,3 +4138,16 @@ button.rack-btn:disabled { background: #e5e7eb !important; color: #6b7280 !impor
 /* 2026-12-06 — go-live phone audit: the browser must never scroll/zoom while a finger
    draws a signature (the pad also sets touch-action inline). */
 canvas[data-signature-canvas]{touch-action:none;-ms-touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+
+/* 2026-12-06 — new-features polish (phone + laptop review, CSS only).
+   Signature pad: 44px buttons and 13px words on every screen (laptop was 40px / 11px). */
+.sig-pad-btns > button, [data-accept-signature] .sig-pad-btns > button { min-height: 44px !important; font-size: 13px !important; padding-left: 16px !important; padding-right: 16px !important; }
+.sig-pad-hint { font-size: 13px !important; }
+/* Settings > Upcoming off days: the off switch track was 1.5:1 on white and the knob turned
+   dark in dark mode. Track ≥3:1 against the card, knob always white. */
+[data-work-day] [role="switch"][aria-checked="false"] [data-wd-track] { background: #7B8698 !important; }
+[data-work-day] [data-wd-knob] { background: #fff !important; }
+@media (prefers-reduced-motion: reduce) { [data-work-day] [data-wd-track], [data-work-day] [data-wd-knob] { transition: none !important; } }
+/* Bell off-day sheet: "Keep holiday" border was invisible on dark. */
+html[data-theme="dark"] [data-work-day-no] { border-color: rgba(255, 255, 255, .24) !important; }
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) [data-work-day-no] { border-color: rgba(255, 255, 255, .24) !important; } }
