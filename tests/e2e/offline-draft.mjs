@@ -1,6 +1,6 @@
 // 2026-11-06 (worker-ease) — offline draft of the open Machine Tracker popup,
 // the "Today" line, and "Tap vibration" (never on desktop).
-// Offline → fill Accept (person + signature) → reload → reopen → restored with
+// Fill Accept (kept online too since PR #403) → offline → signature → reload → reopen → restored with
 // "Restored your unsaved entry from earlier", nothing submitted; Cancel clears it.
 // LOCAL TEST DATA ONLY (localStorage mode build, see tests/e2e/lib/helpers.mjs).
 import fs from "fs";
@@ -45,7 +45,12 @@ await p.screenshot({ path: SHOTS + "worker-ease-today-390.png" });
 await p.locator("[data-staff-accept]").first().click(); await p.waitForTimeout(700);
 ok("Accept popup open, no restored note on a fresh open", await p.locator("text=Accept into Mechanical").count() > 0 && await p.locator("[data-draft-restored]").count() === 0);
 await p.locator("[data-accept-main]").selectOption("Ramesh Patel"); await p.waitForTimeout(200);
-ok("online: nothing stored as a draft", (await drafts()).length === 0);
+// 2026-12-06 (PR #403, weak-wifi safety) — the draft is now kept while the
+// popup is open whether or not the device reports online: weak factory wifi
+// still reads as "online" while requests fail, and the owner asked that an
+// entry is never lost before a fully successful save.
+const onlineKeys = await drafts();
+ok("online: the entry is already kept as a draft (weak wifi reads as online)", onlineKeys.length === 1 && /^erp_mt_draft:accept:/.test(onlineKeys[0]), onlineKeys.join(","));
 await ctx.setOffline(true); await p.waitForTimeout(400);
 await draw(p.locator("[data-accept-signature] canvas").first());
 await p.getByRole("button", { name: "Save Signature" }).click(); await p.waitForTimeout(400);
