@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { hashPassword, getRoleLabel, getRoleColor, fetchAllUsers, updateUserDepartments } from "../../auth/authStore.js";
+import { hashPassword, getRoleLabel, getRoleColor, fetchAllUsers, updateUserDepartments, updateUserProfile } from "../../auth/authStore.js";
+import { passwordError, planUserEdit, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
 import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { isSupabaseEnabled } from "../../config/env.js";
@@ -23,7 +24,7 @@ export const DEPARTMENT_STAFF_ROLE = "dept_staff";
 
 // `kind` is only used when adding: "department" is the short Department Staff
 // form (username, password, department); "other" is the full form with a Role.
-const EMPTY_FORM = { kind: "department", mobile: "", username: "", password: "", role: "Admin", status: "active", departments: [] };
+const EMPTY_FORM = { kind: "department", mobile: "", fullName: "", username: "", password: "", confirm: "", role: "Admin", status: "active", departments: [] };
 
 export default function UserManagementPage({ canDo }) {
   const { currentUser, users, setUsers, roles } = useAuth();
@@ -55,6 +56,9 @@ export default function UserManagementPage({ canDo }) {
   }, [showModal, showResetModal, deleteConfirm, deleteSubmitting, resetSubmitting]);
 
   const isSuperAdmin = currentUser?.role === "super_admin";
+  // With Supabase on, the admin-* Edge Functions and the users_update policy
+  // refuse everyone but a Super Admin, so only a Super Admin sees the login buttons.
+  const canManage = canManageLogins({ supabase: isSupabaseEnabled(), isSuperAdmin });
 
   const showToast = (text, type = "success") => {
     setToast({ text, type });
@@ -70,7 +74,8 @@ export default function UserManagementPage({ canDo }) {
 
   const openEdit = (user) => {
     setEditUser(user);
-    setForm({ mobile: user.mobile || "", username: user.username, password: "", role: user.role, status: user.status,
+    setForm({ mobile: user.mobile || "", fullName: user.fullName || user.username, username: user.username, password: "", confirm: "",
+              role: user.role, status: user.status,
               departments: Array.isArray(user.departments) ? user.departments : [] });
     setErrors({});
     setShowModal(true);
@@ -82,7 +87,8 @@ export default function UserManagementPage({ canDo }) {
     const e = {};
     const u = form.username.trim().toLowerCase();
     if (!u) e.username = "Required";
-    if (!editUser && !form.password) e.password = "Required";
+    const pwErr = passwordError(form.password, { required: !editUser, confirm: form.confirm, needConfirm: true });
+    if (pwErr) e.password = pwErr;
     const dup = users.find((x) => x.username === u && x.id !== editUser?.id);
     if (dup) e.username = `Username "${u}" is already taken`;
     if (!editUser && form.kind === "department" && (form.departments || []).length !== 1) e.department = "Pick a department";
@@ -92,11 +98,6 @@ export default function UserManagementPage({ canDo }) {
   // A department login is the department head's login. Saved to
   // users.departments (migration 029), which is what scopes the Machine
   // Tracker's "My work" view to that department's machines.
-  const sameDepts = (a, b) => {
-    const A = [...(a || [])].sort().join("|");
-    const B = [...(b || [])].sort().join("|");
-    return A === B;
-  };
   const persistDepartments = async (userId, departments) => {
     const res = await updateUserDepartments(userId, departments);
     if (res && res.success === false) {
@@ -112,12 +113,48 @@ export default function UserManagementPage({ canDo }) {
     if (Object.keys(e).length) { setErrors(e); return; }
     setSubmitting(true);
     try {
-      if (editUser) {
+      if (editUser && isSupabaseEnabled()) {
+        // Each part is saved for real and the list changes only after the
+        // database / Edge Function says yes; a failure keeps the old values.
+        const username = editUser.username;
+        const plan = planUserEdit(editUser, form);
+        const steps = [];
+        if (plan.profilePatch) {
+          const res = await updateUserProfile(editUser.id, plan.profilePatch);
+          if (!res.success) {
+            setErrors({ form: res.error || "Could not save the user" });
+            showToast(`Not saved: ${res.error || "unknown error"}`, "error");
+            return;
+          }
+          setUsers((prev) => prev.map((u) => u.id === editUser.id ? { ...u, ...plan.localPatch } : u));
+          appendAuditWithUser({
+            type: "user_edit", module: "User Mgmt", action: `User Updated: ${username}`, ref: editUser.id,
+            oldValue: { role: editUser.role, fullName: editUser.fullName, mobile: editUser.mobile, departments: editUser.departments || [] },
+            newValue: plan.localPatch,
+          });
+          steps.push({ label: "Details", ok: true });
+        }
+        if (plan.statusChange) {
+          const res = await adminDeactivateUser({ userId: editUser.id, status: plan.statusChange });
+          if (res.success) setUsers((prev) => prev.map((u) => u.id === editUser.id ? { ...u, status: plan.statusChange } : u));
+          steps.push({ label: "Status", ok: !!res.success, error: res.error });
+        }
+        if (plan.passwordChange) {
+          const res = await adminResetPassword({ userId: editUser.id, newPassword: form.password });
+          if (!res.success) setErrors({ password: res.error || "Password not changed" });
+          steps.push({ label: "Password", ok: !!res.success, error: res.error });
+        }
+        const sum = summariseEdit(username, steps);
+        if (!steps.length) { showToast(`No changes for ${username}`); setShowModal(false); return; }
+        showToast(sum.text, sum.type);
+        if (sum.type === "error") return;   // keep the form open so the owner sees what failed
+      } else if (editUser) {
         const username = form.username.trim().toLowerCase();
+        const fullName = (form.fullName || "").trim() || username;
         const oldSnap = { mobile: editUser.mobile, username: editUser.username, role: editUser.role, status: editUser.status };
         const newSnap = { mobile: form.mobile.trim(), username, role: form.role, status: form.status };
         setUsers((prev) => prev.map((u) => u.id !== editUser.id ? u : {
-          ...u, ...newSnap, fullName: username,
+          ...u, ...newSnap, fullName, departments: [...(form.departments || [])],
           ...(form.password ? { password: hashPassword(form.password) } : {}),
         }));
         appendAuditWithUser({
@@ -126,16 +163,6 @@ export default function UserManagementPage({ canDo }) {
           ref: editUser.id, oldValue: oldSnap, newValue: newSnap,
           details: { passwordChanged: !!form.password },
         });
-        if (!sameDepts(editUser.departments, form.departments)) {
-          await persistDepartments(editUser.id, form.departments);
-          appendAuditWithUser({
-            type: "user_edit", module: "User Mgmt",
-            action: `Departments set for ${username}: ${form.departments.join(", ") || "none"}`,
-            ref: editUser.id,
-            oldValue: { departments: editUser.departments || [] },
-            newValue: { departments: form.departments },
-          });
-        }
         showToast(`Updated ${username}`);
       } else if (isSupabaseEnabled()) {
         const username = form.username.trim().toLowerCase();
@@ -153,6 +180,8 @@ export default function UserManagementPage({ canDo }) {
           // Field-shaped errors (validation, duplicate) → inline under username
           if (res.notDeployed) {
             showToast("Edge Function not deployed — run: supabase functions deploy admin-create-user", "error");
+          } else if (/password/i.test(res.error || "")) {
+            setErrors({ password: res.error });
           } else if ((res.error || "").length > 80) {
             showToast(res.error, "error");
           } else {
@@ -273,8 +302,7 @@ export default function UserManagementPage({ canDo }) {
   const handleResetPassword = async () => {
     // GUARD: prevent duplicate concurrent invocations (the #1 cause of multi-click symptom)
     if (resetSubmitting) return;
-    if (!resetPw.pw) return;
-    if (resetPw.pw !== resetPw.confirm) return;
+    if (passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })) return;
     setResetSubmitting(true);                          // disable button immediately
     try {
       const user = users.find((u) => u.id === resetPw.userId);
@@ -347,7 +375,10 @@ export default function UserManagementPage({ canDo }) {
           <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search users" placeholder="Search users…"
             className="um-search px-3 py-1.5 rounded-lg text-xs placeholder-slate-400 outline-none w-full sm:w-44"
             style={inputStyle} />
-          {(isSuperAdmin || canDo?.("users", "create")) && (
+          {!canManage && (
+            <span className="text-[11px] font-semibold text-slate-500" role="note">{SUPER_ADMIN_ONLY_NOTE}</span>
+          )}
+          {canManage && (isSuperAdmin || canDo?.("users", "create")) && (
             <button onClick={openAdd}
               className="um-act px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all"
               style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
@@ -402,21 +433,21 @@ export default function UserManagementPage({ canDo }) {
                     <td data-label="Last Login" className="px-4 py-3 text-slate-500">{fmtDate(user.lastLogin)}</td>
                     <td data-label="Actions" className="um-actions px-4 py-3">
                       <div className="flex items-center gap-1.5 justify-end">
-                        {(isSuperAdmin || canDo?.("users", "edit")) && (
+                        {canManage && (isSuperAdmin || canDo?.("users", "edit")) && (
                           <button onClick={() => openEdit(user)}
                             className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-slate-600 hover:text-slate-900 transition-all"
                             style={{ background: "rgba(26,31,46,0.06)", border: "1px solid rgba(26,31,46,0.1)" }}>
                             Edit
                           </button>
                         )}
-                        {(isSuperAdmin || canDo?.("users", "edit")) && (
+                        {canManage && (isSuperAdmin || canDo?.("users", "edit")) && (
                           <button onClick={() => openReset(user)}
                             className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-blue-700 hover:text-blue-900 transition-all"
                             style={{ background: "rgba(46, 80, 214,0.08)", border: "1px solid rgba(46, 80, 214,0.2)" }}>
                             Reset PW
                           </button>
                         )}
-                        {!isSelf && !isSA && (isSuperAdmin || canDo?.("users", "edit")) && (
+                        {!isSelf && !isSA && canManage && (isSuperAdmin || canDo?.("users", "edit")) && (
                           <button onClick={() => handleToggleStatus(user)}
                             disabled={statusBusyId === user.id}
                             className={`um-act px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${user.status === "active" ? "text-amber-700 hover:text-amber-900" : "text-emerald-700 hover:text-emerald-900"}`}
@@ -430,7 +461,7 @@ export default function UserManagementPage({ canDo }) {
                             {statusBusyId === user.id ? "…" : (user.status === "active" ? "Disable" : "Enable")}
                           </button>
                         )}
-                        {!isSelf && !isSA && (isSuperAdmin || canDo?.("users", "delete")) && (
+                        {!isSelf && !isSA && canManage && (isSuperAdmin || canDo?.("users", "delete")) && (
                           <button onClick={() => setDeleteConfirm(user)}
                             className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-red-700 hover:text-red-900 transition-all"
                             style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>
@@ -488,6 +519,13 @@ export default function UserManagementPage({ canDo }) {
                   form so an existing user can still have a number added. */}
               {editUser && (
                 <div>
+                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Full Name</label>
+                  <input value={form.fullName} onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                    placeholder="e.g. Ramesh Patel" className={inputCls} style={inputStyle} />
+                </div>
+              )}
+              {editUser && (
+                <div>
                   <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Mobile Number</label>
                   <input value={form.mobile} onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value }))}
                     placeholder="e.g. 9876543210" className={inputCls} style={inputStyle} />
@@ -498,9 +536,16 @@ export default function UserManagementPage({ canDo }) {
                   {editUser ? "New Password (leave blank to keep current)" : "Password *"}
                 </label>
                 <input type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                  placeholder={editUser ? "Leave blank to keep current" : "Enter password"} className={inputCls} style={inputStyle} />
-                {errors.password && <div className="text-red-600 text-[10px] mt-1">{errors.password}</div>}
+                  placeholder={editUser ? "Leave blank to keep current" : `At least ${MIN_PASSWORD_LENGTH} characters`} className={inputCls} style={inputStyle} />
               </div>
+              {(!editUser || form.password) && (
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Confirm password{editUser ? "" : " *"}</label>
+                  <input type="password" value={form.confirm} onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))}
+                    placeholder="Repeat password" className={inputCls} style={inputStyle} />
+                </div>
+              )}
+              {errors.password && <div className="text-red-600 text-[10px] -mt-2">{errors.password}</div>}
               {(editUser || form.kind === "other") && (
               <div>
                 <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Role *</label>
@@ -583,6 +628,7 @@ export default function UserManagementPage({ canDo }) {
                 </div>
               )}
 
+              {errors.form && <div role="alert" className="text-red-600 text-[11px] font-semibold">{errors.form}</div>}
               <div className="flex gap-2.5 pt-2">
                 <button type="button" onClick={() => setShowModal(false)} disabled={submitting}
                   className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
@@ -628,8 +674,8 @@ export default function UserManagementPage({ canDo }) {
                   onChange={(e) => setResetPw((r) => ({ ...r, confirm: e.target.value }))}
                   disabled={resetSubmitting}
                   placeholder="Repeat password" className={inputCls} style={inputStyle} />
-                {resetPw.confirm && resetPw.pw !== resetPw.confirm && (
-                  <div className="text-red-600 text-[10px] mt-1">Passwords do not match</div>
+                {resetPw.pw && passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: !!resetPw.confirm }) && (
+                  <div className="text-red-600 text-[10px] mt-1">{passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: !!resetPw.confirm })}</div>
                 )}
               </div>
               <div className="flex gap-2.5 pt-2">
@@ -640,7 +686,7 @@ export default function UserManagementPage({ canDo }) {
                 </button>
                 <button
                   type="submit"
-                  disabled={resetSubmitting || !resetPw.pw || resetPw.pw !== resetPw.confirm}
+                  disabled={resetSubmitting || !!passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })}
                   onClick={(ev) => {
                     // Belt-and-braces: in addition to <form onSubmit>, run the handler from the
                     // button's onClick too. This guarantees one click triggers the action even if
@@ -654,7 +700,7 @@ export default function UserManagementPage({ canDo }) {
                   className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2"
                   style={{
                     background: "linear-gradient(135deg,#2E50D6,#2640B0)",
-                    opacity: (resetSubmitting || !resetPw.pw || resetPw.pw !== resetPw.confirm) ? 0.5 : 1,
+                    opacity: (resetSubmitting || !!passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })) ? 0.5 : 1,
                     cursor: resetSubmitting ? "wait" : (!resetPw.pw || resetPw.pw !== resetPw.confirm) ? "not-allowed" : "pointer",
                     color: "#ffffff",
                   }}
