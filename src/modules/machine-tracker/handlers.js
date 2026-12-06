@@ -28,9 +28,17 @@ import { fmtDate } from "../../shared/format.js";
 const attemptedSends = new Set();
 
 export function createMachineTrackerHandlers(shell) {
+  // 2026-12-06 — Hold / Change stage double tap: the same inFlight lock as
+  // Accept (shell.inFlightRef, made once by App.jsx, so it survives the
+  // per-render re-creation of these handlers). Own "mt-" keys, so it also
+  // covers any caller that reaches the raw handler without App's guard.
+  const mtHoldStageLocks = shell.inFlightRef?.current || { run: (_key, fn) => fn() };
   const { allUsers, attachments, authCanDo, bomDefs, currentUser, flashSaveError, handovers, items, logAudit, machineLog, notSaved, pendingHandoverItems, rackSlotReservationRef, releaseBusyRef, rtMach, saveFailed, sendWhatsApp, setAttachments, setBomOpenRequest, setChecklistResponses, setDeptRatings, setHandovers, setMachineLog, setPendingHandoverItems, settings, stuckRepairDoneRef, transferringRef } = shell;
 
   const handleUpdateMachineStage = async (machineId, newStage) => {
+    return mtHoldStageLocks.run(`mt-stage:${machineId}`, () => updateMachineStageOnce(machineId, newStage));
+  };
+  const updateMachineStageOnce = async (machineId, newStage) => {
     const dateStr = fmtDate(new Date());
     const nowIso = new Date().toISOString();
     const machine = machineLog.find((m) => m.id === machineId);
@@ -59,6 +67,18 @@ export function createMachineTrackerHandlers(shell) {
         : "A machine in production cannot be sent back to the rack.";
       flashSaveError("Stage not changed", `${machine?.bomKey || ""}${machine?.serialNo ? ` · ${machine.serialNo}` : ""}: ${msg}`);
       return { success: false, error: msg };
+    }
+    // 2026-12-06 — the hand-over may have been sent from another phone after
+    // this screen last refreshed: re-read the machine row from the database
+    // and refuse while it still points at a waiting hand-over.
+    if (isSupabaseEnabled() && machine) {
+      const lock = await fetchMachineLockState(machineId);
+      if (lock && lock.pendingHandoverId) {
+        const msg = "A transfer is waiting — accept or pull it back first.";
+        flashSaveError("Stage not changed", `${machine.bomKey || ""}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${msg}`);
+        rtMach();
+        return { success: false, error: msg };
+      }
     }
     const stageAuditEntry = { type: isComplete ? "machine_completed" : "machine_stage", module: "Machine", action: `${machine?.bomKey || ""} [${machine?.serialNo || ""}] → ${newStage}`, ref: machine?.bomKey || "", serialNo: machine?.serialNo || "", details: { from: machine?.stage, to: newStage, bomLabel: machine?.bomLabel } };
     // 063: when the database already wrote the audit row in the same
@@ -1137,12 +1157,19 @@ export function createMachineTrackerHandlers(shell) {
   // 2026-11-02 — manual ON HOLD / Release from the machine card. Local state
   // first; the database (migration 055) is the authority on who may do it and
   // stamps hold_by / hold_at itself. A refused save is rolled back on screen.
-  const handleSetMachineHold = async ({ machineId, hold, reason }) => {
+  const handleSetMachineHold = async (args) => mtHoldStageLocks.run(`mt-hold:${args?.machineId}`, () => setMachineHoldOnce(args || {}));
+  const setMachineHoldOnce = async ({ machineId, hold, reason }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     const m = machineLog.find((x) => String(x.id) === String(machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const isAdmin = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
     if (!isAdmin && !authCanDo("machines", "finishTransfer") && !authCanDo("machines", "updateStage")) return { success: false, error: "You do not have permission to put a machine on hold or release it." };
+    // 2026-12-06 — same department rule as the Hold button: a user tied to
+    // departments may hold / release only a machine that is in one of them.
+    const myDepts = Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : [];
+    // The receiving department of a waiting hand-over (Accept / Take from Rack) counts too.
+    const waitingTo = pendingHandoverForMachine(handovers, m.id)?.toDepartment;
+    if (!isAdmin && myDepts.length && !myDepts.includes(m.currentDepartment || m.stage) && !(waitingTo && myDepts.includes(waitingTo))) return { success: false, error: "This machine is not in your department." };
     const why = String(reason || "").trim();
     if (hold && !why) return { success: false, error: "Write why the machine is being put on hold." };
     if (hold && m.holdActive) return { success: false, error: "This machine is already on hold." };

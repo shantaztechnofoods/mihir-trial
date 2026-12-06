@@ -1140,15 +1140,23 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // existing button opens (Accept / During-Work / Finish & Transfer / Release
   // hold), behind the same permission checks as those buttons.
   const canHoldAny = !!onSetMachineHold && (isAdminUser || canFinishTransfer(canDo) || canDo("machines", "updateStage"));
+  // 2026-12-06 — Hold / Release only for a machine in one of the user's own
+  // departments (admins, and users with no department assignment, as before),
+  // so nobody gets a database refusal after typing the reason.
+  // Also the RECEIVING department while a hand-over (Accept, or Take from
+  // Rack) addressed to it is waiting, so it can Resume a held machine.
+  const holdDeptOk = (m) => assignedDepartments.includes(m.currentDepartment || m.stage)
+    || (handovers || []).some((h) => h && h.status === "pending" && String(h.machineId) === String(m.id) && assignedDepartments.includes(h.toDepartment));
+  const canHoldMachine = (m) => canHoldAny && !!m && (isAdminUser || !assignedDepartments.length || holdDeptOk(m));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
   const stepForWorking = (m) => nextStepFor({
-    held: !!m.holdActive, canResume: canHoldAny,
+    held: !!m.holdActive, canResume: canHoldMachine(m),
     checklistLeft: checklistLeftOf(m),
     nextDept: nextDepartment(m.currentDepartment || m.stage), canFinish: canFinishTransfer(canDo) && !!onFinishTransfer,
   });
   const stepForAccept = (m, h) => nextStepFor({
-    held: !!(m && m.holdActive), canResume: canHoldAny,
+    held: !!(m && m.holdActive), canResume: canHoldMachine(m),
     toAccept: true, canAccept: canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover, acceptDept: h.toDepartment,
   });
   const runStep = (step, m, h) => {
@@ -1917,7 +1925,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // the admin card: red badge with the reason, no Finish / Accept /
           // Take (the handlers refuse them anyway), and the same Hold /
           // Release button for the same permission.
-          const canHoldM = !!onSetMachineHold && (isAdminUser || canFinishTransfer(canDo) || canDo("machines", "updateStage"));
+          const canHoldM = canHoldAny;
           const holdBadge = (m) => (m && m.holdActive) ? (
             <div data-staff-hold-badge={m.id} className="wu-hold-badge">
               <LeadIcon e="⏸" />ON HOLD{m.holdReason ? ` · ${m.holdReason}` : ""}
@@ -1925,7 +1933,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ) : null;
           // 2026-11-06 MT UX pack — a held machine's ONE next step is Resume
           // (same Release ON HOLD modal); putting on hold is a quiet secondary.
-          const holdBtn = (m) => (canHoldM && m) ? (m.holdActive ? (
+          const holdBtn = (m) => (canHoldM && canHoldMachine(m)) ? (m.holdActive ? (
             <NextStepButton step={{ kind: "resume", label: "Resume" }} data-staff-release-hold={m.id} title="Release ON HOLD"
                             onClick={() => setHoldModal({ machine: m, release: true, reason: "", chip: "", busy: false, error: "" })} />
           ) : (
@@ -3625,7 +3633,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           🛑 ON HOLD{machine.holdReason ? ` · ${machine.holdReason.length > 40 ? `${machine.holdReason.slice(0, 40)}…` : machine.holdReason}` : ""}
                         </span>
                       )}
-                      {!isComplete && onSetMachineHold && (isAdminUser || canFinishTransfer(canDo) || canDo("machines", "updateStage")) && (
+                      {!isComplete && canHoldMachine(machine) && (
                         machine.holdActive ? (
                           <button data-needs-net type="button" data-card-release-hold={machine.id}
                                   onClick={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })}
