@@ -321,6 +321,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   with the Assembly **"Before Starting Work" checklist** `:5570` and "Save · Next machine" `:5616`.
 * **Machine card** `:3274`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `:3675`), attachments and
   **voice notes** (upload/delete `:4019`, `:4034` → `handleUploadAttachment` `handlers.js:1287`, `handleDeleteAttachment` `:1306`).
+* **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
+  "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
+  the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
+  `machine3dParts.js`: Hopper, Body, Motor, Control panel). Turn only ±90° left/right with a small tilt, gentle spring back, no zoom
+  (`machine3dControls.js`, tested in `tests/machine3d.test.mjs`); frames only while moving; DPR capped; reduced motion respected;
+  no WebGL / context lost → the picture with one line; everything disposed on close. Checklist answers are not linked to parts, so
+  labels show part names only. A real CAD/GLB can replace `machine3dModel.js` later.
 * **Finish & Transfer** modal `:5083` → `handleFinishTransfer` `handlers.js:291`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `:5203`. Haptic tap on save.
 * **Accept** modal `:5261` (`acceptHistoryEntry` `handlers.js:682`, `handleAcceptHandover` `:736`): **signature** (re-sign `:5425`), optional
@@ -332,7 +339,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `:3520-3527`, `:4304` (`mtUx.js:48`) → `handleSetMachineHold` `handlers.js:1160`.
 * **Pull back** (sender undo within 5 minutes, before accept) `:4397` → `handlePullBackHandover` `handlers.js:1095`; **Admin pull back** `:4114`.
 * **Release from rack** (`handleReleaseHandover` `handlers.js:1250`).
-* **Change stage (admin correction)** `:3440` (`handleStageUpdate` `MachinePage.jsx:1664` → `handleUpdateMachineStage` `handlers.js:38`).
+* **Change stage (admin correction)** `:3440` (`handleStageUpdate` `MachinePage.jsx:1665` → `handleUpdateMachineStage` `handlers.js:38`).
 * **Delete machine** (Super Admin only) `:3538`, `:4295` → `handleDeleteMachine` `handlers.js:1224` (migration 060).
 * **Certificate** buttons on Trial machines `:2094`, `:3644`, `:3652` (§11).
 * **Reports** chooser `:1617`, `:4149`: Company report `:3660`, Customer report `:3668`, On hold, Pending jobs; viewer with Print / PDF `:4130`.
@@ -835,7 +842,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleSaveUserDepartments` | `src/modules/settings/handlers.js:124` |
 | `handleSetItemDefaultRate` | `src/modules/item-master/handlers.js:117` |
 | `handleSetMachineHold` | `src/modules/machine-tracker/handlers.js:1160` |
-| `handleStageUpdate` | `src/modules/machine-tracker/MachinePage.jsx:1664` |
+| `handleStageUpdate` | `src/modules/machine-tracker/MachinePage.jsx:1665` |
 | `handleStartProduction` | `src/modules/machine-tracker/handlers.js:141` |
 | `handleSubmit` | `src/app/LoginPage.jsx:134` |
 | `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:1037` |
