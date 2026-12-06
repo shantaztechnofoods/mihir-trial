@@ -228,3 +228,30 @@ export function generateItemCode(name) {
   const suffix = Math.floor(Math.random() * 9000 + 1000).toString();
   return slug ? `${slug}-${suffix}` : `ITEM-${Date.now().toString(36).toUpperCase()}`;
 }
+
+// ── Fill blank fields on an existing item ───────────────────────────────────
+// Re-importing a row for an item that already exists fills ONLY the fields that
+// are empty on the item and have a real value in the row: code (HSN), name,
+// unit, min, location and rates. Stock is NEVER touched, and a populated value
+// is never overwritten. Returns { merged, filled: [field names] } — filled is
+// empty when there is nothing to fill (the caller reports it as skipped).
+const FILLABLE_TEXT = ["code", "name", "unit", "location"];
+const FILLABLE_NUM  = ["min", "lastPurchaseRate", "defaultPurchaseRate"];
+const isBlankText = (v) => v == null || String(v).trim() === "";
+const isBlankNum  = (v) => v == null || v === "" || !(Number(v) > 0);
+
+export function fillBlankItemFields(existing, row) {
+  const merged = { ...(existing || {}) };
+  const filled = [];
+  if (!existing || !row) return { merged, filled };
+  for (const f of FILLABLE_TEXT) {
+    const incoming = String(row[f] ?? "").trim();
+    if (incoming && isBlankText(existing[f])) { merged[f] = incoming; filled.push(f); }
+  }
+  for (const f of FILLABLE_NUM) {
+    const incoming = Number(row[f]);
+    if (incoming > 0 && isBlankNum(existing[f])) { merged[f] = incoming; filled.push(f); }
+  }
+  merged.stock = existing.stock;   // never changed by an import
+  return { merged, filled };
+}
