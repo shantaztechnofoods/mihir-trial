@@ -1045,7 +1045,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-12-06 — Hold / Release only for a machine in one of the user's own
   // departments (admins, and users with no department assignment, as before),
   // so nobody gets a database refusal after typing the reason.
-  const canHoldMachine = (m) => canHoldAny && !!m && (isAdminUser || !assignedDepartments.length || assignedDepartments.includes(m.currentDepartment || m.stage));
+  // Also the RECEIVING department while a hand-over (Accept, or Take from
+  // Rack) addressed to it is waiting, so it can Resume a held machine.
+  const holdDeptOk = (m) => assignedDepartments.includes(m.currentDepartment || m.stage)
+    || (handovers || []).some((h) => h && h.status === "pending" && String(h.machineId) === String(m.id) && assignedDepartments.includes(h.toDepartment));
+  const canHoldMachine = (m) => canHoldAny && !!m && (isAdminUser || !assignedDepartments.length || holdDeptOk(m));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
   const stepForWorking = (m) => nextStepFor({

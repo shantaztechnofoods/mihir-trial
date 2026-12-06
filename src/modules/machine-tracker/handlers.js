@@ -1037,7 +1037,9 @@ export function createMachineTrackerHandlers(shell) {
     // 2026-12-06 — same department rule as the Hold button: a user tied to
     // departments may hold / release only a machine that is in one of them.
     const myDepts = Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : [];
-    if (!isAdmin && myDepts.length && !myDepts.includes(m.currentDepartment || m.stage)) return { success: false, error: "This machine is not in your department." };
+    // The receiving department of a waiting hand-over (Accept / Take from Rack) counts too.
+    const waitingTo = pendingHandoverForMachine(handovers, m.id)?.toDepartment;
+    if (!isAdmin && myDepts.length && !myDepts.includes(m.currentDepartment || m.stage) && !(waitingTo && myDepts.includes(waitingTo))) return { success: false, error: "This machine is not in your department." };
     const why = String(reason || "").trim();
     if (hold && !why) return { success: false, error: "Write why the machine is being put on hold." };
     if (hold && m.holdActive) return { success: false, error: "This machine is already on hold." };
