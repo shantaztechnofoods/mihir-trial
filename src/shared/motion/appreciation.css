@@ -1,0 +1,47 @@
+/* Appreciation moment (2026-12-06, owner approved). Visual only, < 1.2 s,
+   transform / opacity only, pointer-events: none everywhere (taps pass
+   through). Reduced motion (.is-still): the same card, static, no confetti. */
+.wu-appreciate { position: fixed; inset: 0; z-index: 400; pointer-events: none; display: flex; align-items: center; justify-content: center;
+  padding: 0 24px 14vh; contain: layout style; }
+.wu-appreciate * { pointer-events: none; }
+.wu-appr-card { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 220px; max-width: min(320px, calc(100vw - 48px));
+  padding: 22px 22px 18px; border-radius: 22px; text-align: center; perspective: 520px;
+  background: var(--surface-card, #fff); color: var(--text, #0f172a);
+  border: 1px solid color-mix(in srgb, var(--ok, #12804A) 22%, transparent);
+  box-shadow: 0 28px 64px -20px rgba(15, 23, 42, .38), 0 2px 6px rgba(15, 23, 42, .08);
+  animation: wu-appr-card 1200ms cubic-bezier(.23, 1, .32, 1) both; }
+.wu-appr-coin { position: relative; width: 68px; height: 68px; margin-bottom: 8px; border-radius: 50%; overflow: hidden;
+  display: grid; place-items: center; color: #fff; transform-style: preserve-3d; backface-visibility: visible;
+  background: radial-gradient(circle at 32% 28%, #3DBE78, #12804A 70%);
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, .14), inset 0 2px 0 rgba(255, 255, 255, .28), 0 10px 22px -8px rgba(18, 128, 74, .6), 0 0 0 7px color-mix(in srgb, var(--ok, #12804A) 13%, transparent);
+  animation: wu-appr-turn 720ms cubic-bezier(.3, 1.35, .5, 1) 60ms both; }
+.wu-appr-coin svg { width: 34px; height: 34px; filter: drop-shadow(0 1px 0 rgba(0, 0, 0, .18)); }
+.wu-appr-coin::after { content: ""; position: absolute; inset: -20%; transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(90deg, transparent 30%, rgba(255, 255, 255, .55) 50%, transparent 70%);
+  animation: wu-appr-shine 420ms ease-out 560ms both; }
+.wu-appreciate.is-medal .wu-appr-coin { color: #7A4B00;
+  background: radial-gradient(circle at 32% 28%, #FFE58A, #F2B230 55%, #C98306 100%);
+  box-shadow: inset 0 0 0 3px rgba(255, 255, 255, .35), inset 0 -3px 0 rgba(0, 0, 0, .14), 0 10px 24px -8px rgba(201, 131, 6, .7), 0 0 0 7px rgba(242, 178, 48, .2); }
+.wu-appreciate.is-medal .wu-appr-coin svg { fill: #FFF3C4; }
+.wu-appr-title { font: 800 18px/1.25 var(--font-display, var(--font-ui, system-ui)); letter-spacing: -.01em; color: var(--text, #0f172a); }
+.wu-appr-sub { font: 600 14px/1.3 var(--font-ui, system-ui); color: var(--ok, #12804A); }
+.wu-appr-ontime { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font: 700 12px/18px var(--font-ui, system-ui); font-style: normal;
+  color: var(--ok, #12804A); background: var(--ok-wash, #ECF7F1); }
+.wu-appr-ontime::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.wu-appreciate .wu-confetti { z-index: 0; animation-duration: 900ms; }   /* bursts out from behind the card */
+:where(html[data-theme="dark"]) .wu-appr-card { box-shadow: 0 28px 64px -18px rgba(0, 0, 0, .7), 0 0 0 1px rgba(255, 255, 255, .04); }
+
+@keyframes wu-appr-card { 0% { opacity: 0; transform: translateY(10px) scale(.92); } 16% { opacity: 1; transform: none; }
+  82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-6px) scale(.98); } }
+@keyframes wu-appr-turn { 0% { opacity: 0; transform: rotateY(-200deg) scale(.6); } 30% { opacity: 1; }
+  60% { transform: rotateY(16deg) scale(1.06); } 80% { transform: rotateY(-5deg) scale(1); } 100% { transform: none; } }
+@keyframes wu-appr-shine { to { transform: translateX(120%) skewX(-18deg); } }
+
+/* Reduced motion: a static badge, shown for the same 1.2 s, then removed. */
+.wu-appreciate.is-still .wu-appr-card, .wu-appreciate.is-still .wu-appr-coin { animation: none !important; }
+.wu-appreciate.is-still .wu-appr-coin::after, .wu-appreciate.is-still .wu-confetti { display: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .wu-appr-card, .wu-appr-coin { animation: none !important; }
+  .wu-appr-coin::after, .wu-appreciate .wu-confetti { display: none !important; }
+}
+html.wu-lite .wu-appr-coin::after { display: none; }
