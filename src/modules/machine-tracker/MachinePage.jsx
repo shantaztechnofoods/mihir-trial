@@ -3491,7 +3491,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               <span className="font-bold px-2 py-0.5 rounded-full" title={`Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun ? ` · due ${dueTxt}` : ""}`}
                                     style={t.isOverrun ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
                                 <LeadIcon e="⏱" />{formatDuration(t.actualMinutes)} / {formatDuration(target)}
-                                {t.isOverrun ? ` · DELAYED ${formatDuration(t.overrunMinutes)}` : ""}
+                                {t.isOverrun ? ` · Late by ${formatDuration(t.overrunMinutes)}` : ""}
                               </span>
                               {/* 2026-11-03 — said once, next to the Today line; kept here (hidden) as the per-card hook. */}
                               {closedToday && <span data-card-closed-day className="mt-closed-chip font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}>⏸ paused — closed day</span>}
