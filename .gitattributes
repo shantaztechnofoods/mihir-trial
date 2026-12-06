@@ -1,0 +1,5 @@
+# Optional structural merge driver for JS/JSX (see docs/MERGING.md).
+# Git uses it only if a [merge "mergiraf"] driver is set up in your git config;
+# without that, Git silently falls back to its normal text merge. CI never needs it.
+*.js merge=mergiraf
+*.jsx merge=mergiraf
