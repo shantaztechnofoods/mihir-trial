@@ -367,3 +367,33 @@ export async function receivePendingPart(id, { qty, notes = "", verification = n
     fullyReceived: r.fully_received === true, stockInwarded: r.stock_inwarded === true,
   };
 }
+
+// Migration 078 — issue a received pending part OUT to its machine in ONE
+// database transaction (fit_pending_part): stock movement (production_issue),
+// BOM outward row under the machine serial, fit row and the
+// `pending_item_fitted` audit row. The database decides who may do it
+// (Admin, or Finish & Transfer on the job's own department, or Stores with
+// inward.submit on a Stores job). Same receipt id again → already_fitted,
+// nothing moves. Supabase only: local mode moves stock in the handler.
+export async function fitPendingPart(id, { qty, receiptId = null, department = "", notes = "" }) {
+  if (!isSupabaseEnabled()) return { success: false, error: "fit_pending_part needs the database" };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.rpc("fit_pending_part", {
+    p_item_id: id, p_qty: Number(qty), p_receipt_id: receiptId ?? null,
+    p_department: department || null, p_notes: String(notes || "").trim() || null,
+  });
+  if (error) { console.error("[pending_items:fit_part] failed", error); return { success: false, error: error.message || String(error), code: error.code || "" }; }
+  return parseFitPendingPartResult(data);
+}
+
+// Pure: map the fit_pending_part jsonb to the shape the handler uses.
+export function parseFitPendingPartResult(data) {
+  const r = data || {};
+  const num = (v) => (v == null || v === "" ? null : Number(v));
+  if (r.success === false) return { success: false, error: r.error || "fit refused" };
+  return {
+    success: true, fitted: r.fitted === true, alreadyFitted: r.already_fitted === true,
+    fitId: num(r.fit_id), qty: num(r.qty), issueId: num(r.issue_id), outwardId: num(r.outward_id),
+    stockAfter: num(r.stock_after), fittedTotal: num(r.fitted_total), fittableLeft: num(r.fittable_left),
+  };
+}

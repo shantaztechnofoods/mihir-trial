@@ -368,6 +368,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Part received = fitted** (2026-12-06): a receipt the database added to stock is issued straight out to the machine
   (stock movement + BOM outward under the machine serial, audit `pending_item_fitted`; refused → `pending_item_fit_failed`
   + red toast). Toast "Part received · fitted to <machine>". Logic `planFitOnReceipt` in `pendingJobs.js`.
+  With Supabase the issue is ONE database call, `fit_pending_part` (migration 078, store `fitPendingPart`), passed
+  `receipt.id`: it writes the stock-out, outward row and `pending_item_fitted` audit row itself and is the permission
+  check, so a Finish & Transfer-only user on their own department's job no longer has to "ask Stores". A retry
+  of the same receipt returns `already_fitted` (success, nothing moves). A refusal shows the database's reason
+  (`fitRpcErrorMessage`). Local mode still does the client-side stock-out (`fitCanIssue`).
 * **Only the assigned department (or an admin)** sees Part received / Work completed / Close job (`canActOnPendingJob`);
   the actor's own department is recorded (`pendingJobActorDepartment`). **Close job** for a fully received part job still
   open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).

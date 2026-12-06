@@ -7,13 +7,12 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { fmtDate } from "../../shared/format.js";
 import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { slotLabel } from "../../utils/rackSlots.js";
-import { createPendingItem, resolvePendingItem, receivePendingItem, receivePendingPart, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
-import { updateStockAndHistory } from "../../stores/itemsStore.js";
-import { canActOnPendingJob, pendingJobActorDepartment, planFitOnReceipt } from "./pendingJobs.js";
+import { createPendingItem, resolvePendingItem, receivePendingItem, receivePendingPart, fitPendingPart, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
+import { canActOnPendingJob, pendingJobActorDepartment, planFitOnReceipt, fitCanIssue, fitRpcErrorMessage } from "./pendingJobs.js";
 import { waAlertTime } from "../whatsapp/index.js";
 
 export function createPendingJobsHandlers(shell) {
-  const { authCanDo, call, currentUser, handleUpdateStock, issuePendingRef, items, logAudit, saveFailed, machineLog, pendingHandoverItems, receivePartRef, reconcileItems, sendWhatsApp, setPendingHandoverItems, settings } = shell;
+  const { authCanDo, call, currentUser, handleUpdateStock, issuePendingRef, items, logAudit, saveFailed, machineLog, pendingHandoverItems, receivePartRef, reconcileItems, sendWhatsApp, setOutwardLog, setPendingHandoverItems, settings } = shell;
   const handleAddOutward = (...args) => call("inventory.addOutward", ...args);
   const isAdminUser = () => currentUser?.role === "super_admin" || currentUser?.role === "Admin";
   const myDepts = () => (Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : []);
@@ -161,27 +160,52 @@ export function createPendingJobsHandlers(shell) {
       // BOM outward row under the machine's serial, so Remove From Rack still
       // returns it). Without this the store showed stock that was already
       // inside a machine.
-      const canIssueOut = isAdminUser() || !!authCanDo("outward", "bom") || !!authCanDo("outward", "manual") || !!authCanDo("pending", "fulfill");
-      const fitPlan = planFitOnReceipt({ stockInwarded, itemCode: p.itemCode, category: cat, qty: recvQty, canIssue: canIssueOut && !!machine });
-      let fitted = false, fitError = "";
-      if (fitPlan.fit) {
+      // 2026-12-06 (migration 078) — with the database, fit_pending_part does
+      // the issue (stock out + outward row + audit row) in one transaction and
+      // is the permission check, so a Finish & Transfer-only user on their own
+      // department's job no longer needs Stores. Local mode is unchanged.
+      const supa = isSupabaseEnabled();
+      const canIssueOut = fitCanIssue({ supabase: supa, hasMachine: !!machine, isAdmin: isAdminUser(),
+        canOutward: !!authCanDo("outward", "bom") || !!authCanDo("outward", "manual") || !!authCanDo("pending", "fulfill") });
+      // With the database the server already found the code in the Item
+      // Master (stockInwarded), even when the local item list lags behind.
+      const fitPlan = planFitOnReceipt({ stockInwarded, itemCode: p.itemCode, category: cat || (supa && stockInwarded ? "(database)" : null), qty: recvQty, canIssue: canIssueOut });
+      let fitted = false, fitError = "", alreadyFitted = false;
+      if (fitPlan.fit && supa) {
+        const fr = await fitPendingPart(id, { qty: recvQty, receiptId: receipt.id ?? null, department: receivedInDepartment, notes: String(notes || "").trim() });
+        if (!fr.success || !fr.fitted) {
+          fitError = fitRpcErrorMessage(fr);
+          saveFailed("Pending part fit on receipt", fr.error || fitError);
+        } else {
+          // Success, or already_fitted (a retry of the same receipt): nothing
+          // more to write — the RPC wrote the outward row and the
+          // pending_item_fitted audit row. Only mirror the outward row locally.
+          fitted = true; alreadyFitted = fr.alreadyFitted;
+          reconcileItems();
+          if (fr.issueId != null) {
+            const inv = (cat && (items[cat] || []).find((i) => i && i.code === p.itemCode)) || {};
+            const entry = {
+              id: fr.issueId, type: "bom", date: fmtDate(new Date()), ref: machine.bomKey, label: "Pending part fitted", units: 1,
+              note: `Pending part received and fitted to ${machine.serialNo || machine.bomKey}${machine.rackSlot ? ` (rack ${slotLabel(machine.rackSlot)})` : ""}`,
+              items: [{ code: p.itemCode, name: inv.name || p.itemName || p.itemCode, unit: inv.unit, category: cat || inv.category, required: fr.qty ?? recvQty, issueQty: fr.qty ?? recvQty, pendingQty: 0 }],
+              serialNo: machine.serialNo || "",
+            };
+            setOutwardLog((prev) => (prev.some((e) => e && String(e.id) === String(entry.id)) ? prev : [entry, ...prev]));
+          }
+        }
+      } else if (fitPlan.fit) {
         const inv = (items[cat] || []).find((i) => i && i.code === p.itemCode) || {};
         const fitRef = `Pending part issued (received): ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`;
         let mv;
         try {
-          // Supabase: book the issue directly in the database (the local stock
-          // has not caught up with the receipt yet, so the local clamp in
-          // handleUpdateStock could issue less than was received).
-          mv = isSupabaseEnabled()
-            ? await updateStockAndHistory(cat, p.itemCode, -recvQty, fitRef, { movementType: "production_issue", referenceType: "pending_fit", referenceId: String(receipt.id ?? id) })
-            : await handleUpdateStock(cat, p.itemCode, -recvQty, fitRef);
+          // Local mode only (the database path above uses fit_pending_part).
+          mv = await handleUpdateStock(cat, p.itemCode, -recvQty, fitRef);
         } catch (e) { mv = { success: false, error: e?.message || String(e) }; }
         if (mv && mv.success === false) {
           fitError = mv.error || "stock movement rejected";
           saveFailed("Pending part fit on receipt", fitError);
         } else {
           fitted = true;
-          if (isSupabaseEnabled()) reconcileItems();
           const issueId = Date.now();
           handleAddOutward({
             id: issueId, type: "bom", date: fmtDate(new Date()), ref: machine.bomKey, label: "Pending part fitted", units: 1,
@@ -239,7 +263,7 @@ export function createPendingJobsHandlers(shell) {
           saveFailed("Pending job complete on receipt", completeError);
         }
       }
-      return { ...res, stockInwarded, completed, completeError, fitted, fitError, machineLabel: machine ? (machine.serialNo || machine.bomKey) : "" };
+      return { ...res, stockInwarded, completed, completeError, fitted, alreadyFitted, fitError, machineLabel: machine ? (machine.serialNo || machine.bomKey) : "" };
     } finally {
       receivePartRef.current.delete(id);
     }
