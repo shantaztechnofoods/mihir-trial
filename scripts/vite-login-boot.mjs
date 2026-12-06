@@ -70,11 +70,21 @@ R.addEventListener("focusin",function(e){fld(e,1);});R.addEventListener("focusou
 if(eye)eye.addEventListener("click",function(){var s=p.type==="password";p.type=s?"text":"password";eye.setAttribute("aria-pressed",s?"true":"false");eye.setAttribute("aria-label",s?"Hide password":"Show password");open();p.focus();});
 f.addEventListener("submit",function(e){e.preventDefault();if(B.submitted)return;if(!u.value.trim()||!p.value){(u.value.trim()?p:u).focus();return;}
 B.submitted=true;btn.disabled=true;btn.classList.add("is-busy");btn.setAttribute("aria-busy","true");var i=btn.querySelector("svg");if(i){var s=document.createElement("span");s.className="lg-spin";s.setAttribute("aria-hidden","true");i.parentNode.replaceChild(s,i);}var l=btn.querySelector("span:last-child");if(l)l.textContent="Signing in\\u2026";});
-if(hero==="webgl"){var F=(window.__LOGIN_BOOT_FILES&&window.__LOGIN_BOOT_FILES.three)||[];requestAnimationFrame(function(){setTimeout(function(){F.forEach(function(h){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=h;document.head.appendChild(l);});},0);});}
+if(hero==="webgl"&&!document.documentElement.hasAttribute("data-has-session")){var F=(window.__LOGIN_BOOT_FILES&&window.__LOGIN_BOOT_FILES.three)||[];requestAnimationFrame(function(){setTimeout(function(){F.forEach(function(h){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.href=h;document.head.appendChild(l);});},0);});}
 })();`;
 
 // Stored sign-in → the app opens straight to its own "restoring" screen: hide the boot login.
-const headJs = (files) => `window.__LOGIN_BOOT_FILES=${JSON.stringify(files)};try{if(localStorage.getItem("erp_supabase_session")||localStorage.getItem("erp_session"))document.documentElement.setAttribute("data-has-session","")}catch(e){}`;
+// perf/first-load (2026-12-06), preloading only: with a stored sign-in the login
+// screen is never shown, so
+//   * the app chunk is fetched now, at low priority beside the entry (it used to
+//     start only after the entry ran + the app CSS applied: one more round trip
+//     on a weak-wifi phone);
+//   * on a phone (<= 768 px, not Save-Data) the Machine Tracker chunks follow as
+//     soon as the app chunk has arrived (the app's idle prefetch fetches them
+//     first anyway; now they no longer wait for the app to run + sign-in);
+//   * BOOT_JS does not preload the 3D login logo (three.js, ~150 KB gz).
+// Nothing runs early: modulepreload only downloads + compiles.
+const headJs = (files) => `window.__LOGIN_BOOT_FILES=${JSON.stringify(files)};try{if(localStorage.getItem("erp_supabase_session")||localStorage.getItem("erp_session")){document.documentElement.setAttribute("data-has-session","");var F=window.__LOGIN_BOOT_FILES,A=F.app||[],c=navigator.connection,M=window.matchMedia&&matchMedia("(max-width: 768px)").matches&&!(c&&c.saveData)?(F.mt||[]).filter(function(h){return A.indexOf(h)<0;}):[],L=function(h,d){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.fetchPriority="low";l.href=h;if(d)l.onload=l.onerror=d;document.head.appendChild(l);},n=A.length,mt=function(){if(--n===0)M.forEach(function(h){L(h);});};A.forEach(function(h){L(h,mt);});}}catch(e){}`;
 
 async function renderMarkup(root, server) {
   // quiet: the app modules log their config when they load
@@ -146,8 +156,8 @@ export default function loginBoot() {
           return base + a.fileName;
         };
         const fontHref = { latin: assetHref(INTER.latin.file), ext: assetHref(INTER.ext.file) };
-        const files = bundle ? { three: chunkFiles(bundle, "/src/shared/components/LoginBrand3D.jsx", base), app: chunkFiles(bundle, "/src/app/App.jsx", base) } : { three: [], app: [] };
-        if (bundle && (!files.three.length || !files.app.length)) throw new Error("login-boot: the 3D logo / app chunks were not found in the build");
+        const files = bundle ? { three: chunkFiles(bundle, "/src/shared/components/LoginBrand3D.jsx", base), app: chunkFiles(bundle, "/src/app/App.jsx", base), mt: chunkFiles(bundle, "/src/modules/machine-tracker/index.js", base) } : { three: [], app: [], mt: [] };
+        if (bundle && (!files.three.length || !files.app.length || !files.mt.length)) throw new Error("login-boot: the 3D logo / app / Machine Tracker chunks were not found in the build");
         const head = [
           bundle ? `<link rel="preload" as="font" type="font/woff2" crossorigin href="${fontHref.latin}">` : "",
           `<style id="login-critical">${criticalCss(root, fontHref)}</style>`,
