@@ -15,7 +15,7 @@
 //   * department time = working minutes (closed days pause it), via
 //     computeOverrun; target = the machine's snapshot, else Settings →
 //     department workflow, else 1 day.
-import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, heldMinutes, formatDuration, localDateKey } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, formatDuration, localDateKey } from "../../utils/handoverLogic.js";
 import { readyAtOf } from "../../utils/readyPopup.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 
@@ -142,19 +142,19 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
       if (!to) continue;
       const st = stages[to];
       st.count += 1; st.incoming += 1;
-      const overdue = isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, now);
+      const overdue = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, now);
       if (m.holdActive || overdue) {
         const reason = m.holdActive ? (m.holdReason || "") : "Not accepted in time";
         st.hold += 1;
         if (!st.holdReason) st.holdReason = reason;
         // Time shown = how long it has waited for the next department.
-        const waited = computeOverrun(h.sentAt, h.acceptTimeoutMinutes, now).actualMinutes;
-        const row = attnRow(m, h.toDepartment, "hold", waited, null, reason, "hold", overdue ? heldMinutes(h.sentAt, h.acceptTimeoutMinutes, now) : null);
+        const waited = computeOverrun(handoverClockStart(h), h.acceptTimeoutMinutes, now).actualMinutes;
+        const row = attnRow(m, h.toDepartment, "hold", waited, null, reason, "hold", overdue ? heldMinutes(handoverClockStart(h), h.acceptTimeoutMinutes, now) : null);
         row.waitingAccept = true;
         attention.push(row);
         if (to !== "Rack" && to !== "Ready") placed(m, to, "hold", `On hold${reason ? ` – ${reason}` : ""}`, waited, null);
       } else if (to !== "Rack" && to !== "Ready") {
-        const waited = computeOverrun(h.sentAt, h.acceptTimeoutMinutes, now).actualMinutes;
+        const waited = computeOverrun(handoverClockStart(h), h.acceptTimeoutMinutes, now).actualMinutes;
         placed(m, to, "incoming", `Waiting to accept · ${formatDuration(waited)}`, waited, h.acceptTimeoutMinutes || null);
       }
       continue;
@@ -163,7 +163,7 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
     const st = stages[here];
     st.count += 1;
     const target = targetMinutesFor(m, here, wf);
-    const t = computeOverrun(m.departmentEnteredAt, target, now);
+    const t = machineDeptTimer(m, target, now);
     const level = m.departmentEnteredAt ? timeLevel(t.actualMinutes, target) : "ok";
     if (m.holdActive) {
       st.hold += 1;

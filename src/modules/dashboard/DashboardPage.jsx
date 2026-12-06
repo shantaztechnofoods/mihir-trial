@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Hourglass, Boxes, AlertOctagon, AlertTriangle, Wallet, Cog, CircleCheckBig, ClipboardList, PhoneCall, Clock, AlertCircle } from "lucide-react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
-import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, formatDuration } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { fetchRecentMovements, MOVEMENT_META } from "../../stores/stockMovementsStore.js";
 import { getCurrSymbol } from "../../shared/format.js";
@@ -133,14 +133,14 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
       const cfg = (m.deptDurations && m.deptDurations[dept]) || (wf.dept_durations || {})[dept];
       const target = (cfg && cfg.minutes) || 0;
       if (!target) return false;
-      return computeOverrun(m.departmentEnteredAt, target, now).isOverrun;
+      return machineDeptTimer(m, target, now).isOverrun;
     });
     // Same buckets as the Machine Tracker summary cards: a handover parked
     // on the rack (release required, not yet released) is not being asked
     // for yet, so no acceptance clock runs on it.
     const pendingHo = (handovers || []).filter((h) => h && h.status === "pending" && !(h.releaseRequired && !h.releasedAt));
     const onRack = (handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).length;
-    const onHold = pendingHo.filter((h) => isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, now));
+    const onHold = pendingHo.filter((h) => isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, now));
     const awaiting = pendingHo.length - onHold.length;
     const openJobs = (pendingHandoverItems || []).filter(pendingItemIsOpen);
     // 2026-11-02 — machines put ON HOLD by hand (machine card) count too.
@@ -285,7 +285,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                 {production.delayed.slice(0, 4).map((m) => {
                   const dept = m.currentDepartment || m.stage;
                   const cfg = (m.deptDurations && m.deptDurations[dept]) || (readDeptWorkflowSettings(settings).dept_durations || {})[dept];
-                  const t = computeOverrun(m.departmentEnteredAt, (cfg && cfg.minutes) || 0, Date.now());
+                  const t = machineDeptTimer(m, (cfg && cfg.minutes) || 0, Date.now());
                   return (
                     <div key={m.id} className="wu-delayrow flex items-center gap-3 px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)" }}>
                       <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: "#dc2626" }} />
