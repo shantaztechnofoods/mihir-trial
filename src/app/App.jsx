@@ -34,7 +34,7 @@ import { fetchFollowUps } from "../stores/followupsStore.js";
 import { fetchMachines, fetchMachineLockState, appendMachineHistory as machineAppendHistory } from "../stores/machinesStore.js";
 import { fetchHandovers, fetchHandoverById } from "../stores/handoverStore.js";
 import { saveMySignature } from "../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, canAcceptHandover, findStuckAccepts } from "../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, handoverClockStart, canAcceptHandover, findStuckAccepts } from "../utils/handoverLogic.js";
 // Phase B
 import { fetchTemplates, fetchResponses } from "../stores/checklistsStore.js";
 import { fetchPendingItems } from "../stores/pendingItemsStore.js";
@@ -885,7 +885,7 @@ export default function App() {
     ...waitingForMe.map((h) => {
       const m = safeMachines.find((x) => String(x?.id) === String(h.machineId)) || null;
       const onRack = !!(h.releaseRequired && !h.releasedAt);
-      const late = !onRack && isHoldOverdue(h.sentAt, h.acceptTimeoutMinutes, Date.now());
+      const late = !onRack && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now());
       return {
         id: `machine_waiting-${h.id}`, type: "machine_waiting",
         title: `${late ? "Late · " : ""}${onRack ? "On the rack for you" : "Waiting for you to accept"}: ${(m && m.bomKey) || h.bomKey || "Machine"}`,
