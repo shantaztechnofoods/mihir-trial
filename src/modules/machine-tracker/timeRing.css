@@ -1,0 +1,28 @@
+/* Time ring around the machine photo (Machine Tracker staff card, 2026-12-06,
+   owner option A). VISUAL ONLY. Tokens from world-ui.css (--ok, --wait, --bad,
+   --line, --ink-4, --sunk) so light and dark both follow the theme. The
+   stroke-dashoffset is set inline; this file only colours and eases it. */
+@media screen {
+  .mt-tring { position: relative; width: 80px; height: 80px; flex: none; margin: -8px 0 -8px -8px; }
+  .mt-tring > svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+  .mt-tring circle { fill: none; stroke-width: 6; }
+  .mt-tring-track { stroke: var(--line, #E6E8EC); }
+  .mt-tring-val { stroke: var(--ok, #12804A); stroke-linecap: round;
+    transition: stroke-dashoffset 1.2s cubic-bezier(.23, 1, .32, 1), stroke .2s ease; }
+  .mt-tring.is-wait .mt-tring-val { stroke: var(--wait, #B45309); }
+  .mt-tring.is-bad .mt-tring-val, .mt-tring.is-late .mt-tring-val { stroke: var(--bad, #C8282E); }
+  .mt-tring.is-hold .mt-tring-val { stroke: var(--ink-4, #98A2B3); }
+  .mt-tring.is-late .mt-tring-val { animation: mt-tring-pulse 2.4s ease-in-out infinite; }
+  @keyframes mt-tring-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  .mt-tring-photo { position: absolute; inset: 11px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+    background: var(--sunk, #F0F2F5); }
+  .mt-tring-photo > * { width: 58px !important; height: 58px !important; border-radius: 50% !important; }
+  :where(html[data-theme="dark"]) .mt-tring-track { stroke: rgba(255, 255, 255, .12); }
+}
+@media screen and (prefers-color-scheme: dark) {
+  :where(html:not([data-theme="light"])) .mt-tring-track { stroke: rgba(255, 255, 255, .12); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mt-tring-val { transition: none !important; }
+  .mt-tring.is-late .mt-tring-val { animation: none !important; }
+}
