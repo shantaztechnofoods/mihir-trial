@@ -33,7 +33,8 @@ test("Sign In starts the app chunk in parallel with the auth call; the intro pre
 });
 
 test("login: profile, roles and users load in ONE parallel round-trip; SIGNED_IN during login() does not reload them", () => {
-  assert.match(auth, /await Promise\.all\(\[fetchUserById\(data\.user\.id\), fetchAllRoles\(\), fetchAllUsers\(\)\]\)/);
+  // fix/phone-session: the same single round-trip, now time-boxed by withTimeout(…, AUTH_TIMEOUT_MS).
+  assert.match(auth, /await withTimeout\(Promise\.all\(\[fetchUserById\(data\.user\.id\), fetchAllRoles\(\), fetchAllUsers\(\)\]\), AUTH_TIMEOUT_MS\)/);
   assert.doesNotMatch(auth, /const profile = await fetchUserById/);
   assert.match(auth, /if \(event === "SIGNED_IN" && loginBusy\.current > 0\) return;/);
   assert.match(auth, /loginBusy\.current \+= 1;/);

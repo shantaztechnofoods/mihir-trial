@@ -287,6 +287,26 @@ export async function fetchUserById(id) {
   return mapSupabaseUser(data);
 }
 
+// Same as fetchUserById, but keeps "query failed" apart from "no such row":
+// returns { user, error }. A network drop gives { user: null, error: "..." },
+// a deleted user gives { user: null, error: null }. Session reloads use this so
+// a weak signal is never read as "profile missing" (fix/phone-session).
+export async function fetchUserProfile(id) {
+  if (!isSupabaseEnabled()) return { user: null, error: "Supabase disabled" };
+  const c = getSupabase();
+  if (!c || !id) return { user: null, error: "Supabase client not initialized" };
+  try {
+    const { data, error } = await c.from("users").select("*").eq("id", id).maybeSingle();
+    if (error) {
+      if (typeof console !== "undefined") console.warn("[auth] fetchUserProfile failed:", error.message);
+      return { user: null, error: error.message || "query failed" };
+    }
+    return { user: mapSupabaseUser(data), error: null };
+  } catch (err) {
+    return { user: null, error: String(err?.message || err || "query failed") };
+  }
+}
+
 // Fetch all users (for User Management page when Supabase is enabled).
 export async function fetchAllUsers() {
   if (!isSupabaseEnabled()) return null;

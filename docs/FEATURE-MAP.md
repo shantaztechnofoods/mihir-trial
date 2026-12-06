@@ -464,6 +464,13 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 See §0. Accounts are created in User Management (no sign-up form on the login page).
 
+* **Phone session safety** (`auth/sessionDecisions.js`, used by `auth/AuthContext.jsx`; fix/phone-session 2026-12-06):
+  a tab refocus that re-fires SIGNED_IN for the user already on screen is ignored (`authEventAction`); a reload that fails,
+  times out or returns empty roles keeps the signed-in worker and retries quietly in the background (`decideSessionLoad`,
+  `quietRetryDelay`) — only a deleted profile or a disabled account signs out. "Retry" on the error screen follows the same rules.
+  Sign out always clears the stored session (`erp_supabase_session`) on the device, even offline. Sign In and its loads time out
+  after 15 s with "Network is slow — please try again" and the button comes back. Tests: `tests/phoneSession.test.mjs`.
+
 ---
 
 ## 20. Data flow between modules (one picture in words)
