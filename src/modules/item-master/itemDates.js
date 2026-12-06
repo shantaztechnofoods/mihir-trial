@@ -2,9 +2,10 @@
 // Outward rows come in two shapes: local/legacy "06 Dec 2026" display strings
 // and Supabase ISO "2026-12-06" (or a full timestamp). Both must land in the
 // same month bucket and sort by the real date.
+// Calendar days are worked out in IST (stores/localDate.js), never from the
+// device's own time zone, so a phone set to another zone shows the same day.
 import { parseDisplayDate } from "../../utils/parseDate.js";
-
-const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { localIsoDate, istIsoDate, isoDayToDisplay, isoDayMonthKey } from "../../stores/localDate.js";
 
 // "2026-12-06" / "2026-12-06T10:00:00Z" / "06 Dec 2026" / "6 Sept 2026" → Date, else null.
 export function parseItemDate(value) {
@@ -24,10 +25,25 @@ export function parseItemDate(value) {
   return parseDisplayDate(s.replace(/[-/]/g, " "));
 }
 
+// Date-like → "YYYY-MM-DD" calendar day. A plain day or a display string is
+// already a calendar day (read as written); a full timestamp is an instant and
+// takes the IST day that contains it. null when unparseable.
+export function itemCalendarDay(value) {
+  if (value == null || value === "") return null;
+  const s = value instanceof Date ? null : String(value).trim();
+  if (s && /^\d{4}-\d{2}-\d{2}$/.test(s)) return parseItemDate(s) ? s : null;
+  const d = parseItemDate(value);
+  if (!d) return null;
+  // Display strings / plain days were built as local-midnight dates from their
+  // own y/m/d, so localIsoDate gives those numbers back; instants go via IST.
+  const isInstant = value instanceof Date || /^\d{4}-\d{2}-\d{2}[T\s]/.test(s || "");
+  return isInstant ? istIsoDate(d.getTime()) : localIsoDate(d);
+}
+
 // Date-like → "Dec-2026" (null when unparseable).
 export function monthKeyOf(value) {
-  const d = parseItemDate(value);
-  return d ? `${MONTH_ABBR[d.getMonth()]}-${d.getFullYear()}` : null;
+  const day = itemCalendarDay(value);
+  return day ? isoDayMonthKey(day) : null;
 }
 
 // Newest first by real date; unparseable dates go last.
@@ -39,9 +55,9 @@ export function compareDateDesc(a, b) {
   return db.getTime() - da.getTime();
 }
 
-// Show any supported date as "06 Dec 2026".
+// Show any supported date as "06 Dec 2026" (IST day for timestamps).
 export function displayItemDate(value) {
-  const d = parseItemDate(value);
-  if (!d) return value ? String(value) : "";
-  return `${String(d.getDate()).padStart(2, "0")} ${MONTH_ABBR[d.getMonth()]} ${d.getFullYear()}`;
+  const day = itemCalendarDay(value);
+  if (!day) return value ? String(value) : "";
+  return isoDayToDisplay(day) || String(value);
 }
