@@ -22,6 +22,10 @@ Report Center (KPIs, tables, department scoreboard, exports), the four printable
 | `index.js` | 9 |
 | `reportFormat.js` | 324 |
 | `reportParts.jsx` | 203 |
+| `historyDate.js` | 17 — History filters compare the row's local (IST) day with From/To (`matchDateRange`) |
+| `reportCenterLogic.js` | 98 — pure Report Center rules: tab guards from Report Master, own-department rows for non-admins, date-range filters, open pending items |
+| `reportFlow.jsx` | 222 — visual pieces of the Company / Customer machine reports (letterhead, glance tiles, journey ribbon, From → To chips) |
+| `reportMaster.js` | 106 — Report Master: which sections each machine report prints and which roles may open it (stored in settings) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `AtoZMachineReport`, `HistoryPage`, `REPORT_LANGS`, `CustomerMachineReport`, `OnHoldReport`, `PendingJobsReport`, `ReportCenterPage`, `machineReportRef`, `printWithTitle`, `RPT_PERIODS`, `rptCompany`

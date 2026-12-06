@@ -19,6 +19,10 @@ Item Master: the item list, quick stock change, item detail with history, add / 
 | `index.js` | 3 |
 | `itemImport.js` | 230 |
 | `item-master.css` | 18 |
+| `PriceChangesSheet.jsx` | 103 — read-only "Price changes" sheet: items whose purchase rate changed in a period, biggest rise first |
+| `itemDates.js` | 47 — pure date helpers for item history (display strings and ISO dates in one month bucket / sort order) |
+| `itemHistory.js` | 41 — pure merge of this-session and DB item history rows without duplicates (`mergeItemHistory`) |
+| `stockCorrection.js` | 24 — pure helpers for the Super Admin "Correct stock" form (`canCorrectStock`, `stockCorrectionPreview`); the write stays `handleInventoryCorrection` |
 
 `index.js` is the public surface — the app shell imports only from it: `InventoryPage`.
 `itemImport.js` (Excel parsing / item-code generation) moved here from `src/utils/` — only Item Master uses it.

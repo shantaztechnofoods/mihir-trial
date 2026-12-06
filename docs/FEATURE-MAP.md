@@ -28,7 +28,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Search button `:55`. On a phone, a bottom bar with "More" / "All pages" `app/App.jsx:1586`.
 * **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
   can open its page, `app/layout/notifAccess.js`), with keyboard navigation
-  (`handleKeyDown` `:152`), **voice search** (mic) `:182`, Clear `:181`, Show all `:253`.
+  (`handleKeyDown` `app/layout/GlobalSearch.jsx:161`), **voice search** (mic) `:182`, Clear `:181`, Show all `:253`.
 * **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:63`, Clear all `:37`. Shows (and the bell badge counts)
   only notifications for pages the role can open; dismissed ids are kept per user in localStorage (`app/layout/notifAccess.js`),
   and cleared from memory on logout / user change. Search and the panel trap focus (`useDialogFocus`, `aria-modal`).
@@ -50,21 +50,21 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 **Shell write paths (shared by several modules):**
 
-* `handleUpdateStock` `app/App.jsx:919`: the single stock engine call (+/− qty with an event label → `itemsStore.updateStockAndHistory`
+* `handleUpdateStock` `app/App.jsx:1014`: the single stock engine call (+/− qty with an event label → `itemsStore.updateStockAndHistory`
   → RPC `record_stock_movement`). Every stock change in the ERP goes through it.
-* `handleSaveSettings` `app/App.jsx:365`: saves org settings (Settings, WhatsApp, Department Workflow).
-* `handleRegisterSignature` `app/App.jsx:1063`: saves a user's drawn signature (used at Accept and in Settings).
-* `logAudit` `app/App.jsx:917`: appends to the audit log (append-only).
-* `reconcileItems` `:414`, `flashStockError` `:424`, `flashSaveError` `:445`: re-read DB truth, show a clear error when a save fails.
-* `notifyMachineComplete` `app/App.jsx:1002`: when the last shortfall of a BOM issue is filled, adds "All materials issued" to that machine's history.
-* `guarded` `app/App.jsx:1141`: double-click guards (one save at a time; `utils/inFlight.js`, "Already saving — please wait a moment.").
+* `handleSaveSettings` `app/App.jsx:390`: saves org settings (Settings, WhatsApp, Department Workflow).
+* `handleRegisterSignature` `app/App.jsx:1171`: saves a user's drawn signature (used at Accept and in Settings).
+* `logAudit` `app/App.jsx:984`: appends to the audit log (append-only).
+* `reconcileItems` `:439`, `flashStockError` `:449`, `flashSaveError` `:470`: re-read DB truth, show a clear error when a save fails.
+* `notifyMachineComplete` `app/App.jsx:1106`: when the last shortfall of a BOM issue is filled, adds "All materials issued" to that machine's history.
+* `guarded` `app/App.jsx:1251`: double-click guards (one save at a time; `utils/inFlight.js`, "Already saving — please wait a moment.").
 
 **Cross-module rules:**
 
 * **Permissions per role.** `canDo(module, action)` hides buttons (`app/App.jsx:1087`), `canView(page)` hides pages.
-  Default roles in `auth/authStore.js`: `Admin` `:9` (all pages, all actions), `Purchase Manager` `:26`
+  Default roles in `auth/authStore.js`: `Admin` `:10` (all pages, all actions), `Purchase Manager` `:26`
   (pipeline create/approve/reject/ordered/receive, inward), `Store Manager` `:41` (stock adjust, inward, outward, pending),
-  `Production` `:65`, `dept_staff` "Department Staff" `:85` (own department only). `super_admin` passes every check.
+  `Production` `:69`, `dept_staff` "Department Staff" `:85` (own department only). `super_admin` passes every check.
   The database (RLS, migrations 006, 035, 053, 058, 073) is the real enforcer.
 * **Archive instead of delete.** Items, vendors, BOMs and checklist templates are archived and can be restored
   (`utils/archive.js`, `shared/components/ArchivedSection.jsx` Restore `:61`). The database blocks hard deletes
@@ -146,7 +146,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:748`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
 * **Clear Demo Data** (Trial and Live, Super Admin / Admin only via `canClearDemoData={isAdminUser(currentUser)}` + `inventory.delete`) `InventoryPage.jsx:767` (typed ARCHIVE confirm `:285`), `ClearDemoDataModal` `:173`: archives (restorable, never deletes) demo items and BOMs together; BOMs box starts unticked; already-archived rows are skipped.
-* `handleCreateItemRow` `handlers.js:14` (create), `handleInventoryCorrection` `handlers.js:259` (Super Admin correction, see §21; wired to the **Correct stock** button in the item detail, `ItemDetailModal.jsx:759` → `handleCorrect` `ItemDetailModal.jsx:58`).
+* `handleCreateItemRow` `handlers.js:14` (create), `handleInventoryCorrection` `handlers.js:257` (Super Admin correction, see §21; wired to the **Correct stock** button in the item detail, `ItemDetailModal.jsx:759` → `handleCorrect` `ItemDetailModal.jsx:81`).
 
 **Business rules:** status is computed from stock and minimum (`shared/format.js:21` `recomputeStatus`):
 stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical**; stock ≤ min → **warning ("Low")**; otherwise **safe**.
@@ -158,13 +158,13 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 **Purpose:** receive goods into the store by hand (goods receipt), outside a PO.
 
-* Entry form: item, quantity, vendor, notes / invoice number (`InwardPage`, `InwardPage.jsx:101`, `handleSubmit` `:49`), Clear `:229`.
+* Entry form: item, quantity, vendor, notes / invoice number (`InwardPage`, `InwardPage.jsx:101`, `handleSubmit` `:52`), Clear `:229`.
 * **Remembers the vendor** (2026-12-05): after a save only item, qty and notes clear; the vendor stays for the next line until changed
   (Clear still clears all). Choosing an item while the vendor is empty pre-fills its preferred vendor (`utils/preferredVendor.js`:
   `vendorLinks` Preferred → `vendorId` → `item.vendor`). Test `tests/rememberLastChoice.test.mjs`.
 * Inward log list `:229` and **Export Log** `:90`.
 * Saves the stock (`handleUpdateStock`) and the log row (inline `onAddInward`, `app/App.jsx:1206`).
-* **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:12`: open shortfalls for that item are
+* **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:14`: open shortfalls for that item are
   filled from the new stock, oldest first; with Supabase this is one transaction (RPC `fulfil_pending_on_inward`, migration 074).
   When an issue's last shortfall is filled the machine gets "All materials issued".
 * **Admin Undo of a wrong entry** (2026-12-05, owner approved): see §21 row "Undo entry". Inward log rows show "Undo" for
@@ -179,22 +179,22 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 * **BOM cards** `OutwardPage.jsx:843` with a ⋮ menu `:868`: Open BOM (Issue) `:885`, Edit BOM `:889`, Duplicate BOM `:894`, Archive BOM `:923`,
   "Check points for this BOM" `:712`. Create new BOM dialog `:648` (BOM key, model name, lines, durations, photo, checklist slots).
-* **BOM issue** (`handleBOMIssue` `:158`): issue a whole BOM for N units; choose destination **Rack** or **Direct Production**
-  (`bom/BOMDrawer.jsx:1593`). Creates the machine first (`handleCreateMachineFirst` `:153` → `handleCreateMachine` `handlers.js:193`),
-  then moves stock (`handleAddOutward` `handlers.js:17`). If a later stock move fails the machine is removed again
-  (`handleAbortMachineCreate` `handlers.js:303`).
+* **BOM issue** (`handleBOMIssue` `:164`): issue a whole BOM for N units; choose destination **Rack** or **Direct Production**
+  (`bom/BOMDrawer.jsx:1593`). Creates the machine first (`handleCreateMachineFirst` `OutwardPage.jsx:159` → `handleCreateMachine` `handlers.js:194`),
+  then moves stock (`handleAddOutward` `handlers.js:18`). If a later stock move fails the machine is removed again
+  (`handleAbortMachineCreate` `handlers.js:310`).
 * **Shortfall → Pending Stock**: lines without enough stock become Pending Stock rows (no stock moves for them).
 * **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
   on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
   BOM rollback names any part that was NOT returned to stock.
-* **"Not issued" parts → pending jobs owed by Stores** (`raiseNotIssuedJobs` `handlers.js:113`): a part the operator did not issue
+* **"Not issued" parts → pending jobs owed by Stores** (`raiseNotIssuedJobs` `handlers.js:114`): a part the operator did not issue
   (with a reason) becomes a pending job of kind *owed* on the machine. The machine can move through departments but **cannot become Ready** until it is received.
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
 * **Pending Stock banner** linking to Pending Stock `:1037`.
-* **Manual Outward** `:1055` (`handleManualSubmit` `:198`): item, qty, department/machine, notes, Issue Stock `:1130`.
+* **Manual Outward** `:1055` (`handleManualSubmit` `OutwardPage.jsx:203`): item, qty, department/machine, notes, Issue Stock `:1130`.
   The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
 * **Outward history** list `:1143`. Manual rows have an admin **Undo** (same handler as Inward, `handleUndoStockEntry`).
-* `handleRemoveRackMachine` `handlers.js:333`: Remove from rack returns that machine's issued materials to stock (only while still on the rack).
+* `handleRemoveRackMachine` `handlers.js:383`: Remove from rack returns that machine's issued materials to stock (only while still on the rack).
 * Permissions: `outward.bom`, `outward.manual`, `outward.editBOM`, `outward.delete`.
 
 ---
@@ -209,10 +209,10 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Department target durations per BOM** (`bomDurations.js`, migration 041); **BOM photo** upload (`BomFields.jsx:40`, migration 061).
 * **Per-line check points** (`BomLineCheckPointsModal.jsx`, migration 037).
 * **BOM checklists** per department × stage: make a list, add/edit/move/remove points, Copy to another slot (`BomChecklistsPanel.jsx:202-246`)
-  → `handleSaveBomChecklist` `handlers.js:224` (an emptied list is switched off, never deleted).
-* Create `handleCreateBOM` `:24`, edit `handleUpdateBOM` `:18`, **Duplicate** `handleDuplicateBOM` `:64` ("-COPY", new colour),
-  **Rename** `handleRenameBOM` `:176`, **Safe archive** `handleDeleteBOM` `:119` with `computeBOMDeletionInfo` `:109`
-  (shows what uses it; rack machines are cleared through `handleRemoveRackMachine` `:16`), **Restore** `handleRestoreBOM` `:160`.
+  → `handleSaveBomChecklist` `handlers.js:261` (an emptied list is switched off, never deleted).
+* Create `handleCreateBOM` `:29`, edit `handleUpdateBOM` `:21`, **Duplicate** `handleDuplicateBOM` `:69` ("-COPY", new colour),
+  **Rename** `handleRenameBOM` `:203`, **Safe archive** `handleDeleteBOM` `:125` with `computeBOMDeletionInfo` `:115`
+  (shows what uses it; rack machines are cleared through `handleRemoveRackMachine` `:16`), **Restore** `handleRestoreBOM` `:182`.
 * Physical rack layout per BOM family (M/R tiers, slots, pairs; `utils/rackSlots.js:27`).
 
 ---
@@ -222,7 +222,7 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 **Purpose:** material shortfalls left when a BOM was issued without enough stock.
 
 * List grouped by BOM issue with three summary tiles (`PendingPage`, `PendingPage.jsx:495`), live stock beside each line `:47`.
-* **Give one line** → `handleFulfillPending` `handlers.js:33`; **Give All (n)** for an issue `:600` → `handleFulfillGroup` `handlers.js:94`.
+* **Give one line** → `handleFulfillPending` `handlers.js:33`; **Give All (n)** for an issue `:600` → `handleFulfillGroup` `handlers.js:96`.
 * **Critical item confirmation** (tick or serials) before giving a critical item `:651`.
 * View BOM `:606`; **Clear All** `:540` → `handleClearPending` `handlers.js:12` (`pending.clear`).
 * Automatic fill on Inward and on PO receive (see §3, §7). When the last shortfall is filled the machine gets "All materials issued".
@@ -247,16 +247,16 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   This is the closest thing to "auto-PO": **no PO is ever created without a person pressing save.**
 * **PO wizard** (`POModal.jsx`, `handleSave` `:228`): vendor, lines with item search, GST purchase type (`utils/gst.js`), rate auto-fill
   from default/last rate, price history beside each line, vendor's low-stock items "add all" `:499`, attachments `:625`,
-  Save Draft `:708`, Submit for Approval `:712` → `handleCreatePO` `handlers.js:26` / `handleUpdatePO` `:69` (PO number from the DB, migration 074).
-* **Approval column**: Approve `:441` / Reject with a reason (`handleReject` `:126`, Confirm Reject `:953`).
+  Save Draft `:708`, Submit for Approval `:712` → `handleCreatePO` `handlers.js:28` / `handleUpdatePO` `:71` (PO number from the DB, migration 074).
+* **Approval column**: Approve `:441` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:132`, Confirm Reject `:953`).
   **Costlier-than-last-time flag** `:430`: one amber line on the approval card when any line's rate is above the last price paid
   ("2 items costlier than last time · up to +32%", hover lists each item) — `costlierLines` / `costlierLabel` in `utils/priceHistory.js`.
   Display only: no confirm, approve stays one tap, no permission change.
 * **View PO / PO detail rate column** (`OrderPipelinePage.jsx:787`, `PODetailModal.jsx:109`): `RateDeltaChip upOnly` beside each rate
   ("↑ ₹3 (+23%)"); nothing shown when same, cheaper or first purchase.
-* **Order column**: Confirm Order + ETA (`handleConfirm` `:131`, Confirm & Start Follow-Up `:986`, custom date `:977`) → `handleConfirmOrder` `handlers.js:371`.
-* **Follow-ups**: due / overdue list, Follow-Up Done (`handleFuDone` `:137`) → `handleFollowUpDone` `handlers.js:395`.
-* **Mark Received** (`handleReceive` `:148`) → `handleReceivePO` `handlers.js:116`: stock in, inward rows, **open Pending Stock for those
+* **Order column**: Confirm Order + ETA (`handleConfirm` `OrderPipelinePage.jsx:137`, Confirm & Start Follow-Up `:986`, custom date `:977`) → `handleConfirmOrder` `handlers.js:436`.
+* **Follow-ups**: due / overdue list, Follow-Up Done (`handleFuDone` `OrderPipelinePage.jsx:143`) → `handleFollowUpDone` `handlers.js:460`.
+* **Mark Received** (`handleReceive` `OrderPipelinePage.jsx:149`) → `handleReceivePO` `handlers.js:116`: stock in, inward rows, **open Pending Stock for those
   items filled automatically**, one DB transaction (RPC `receive_po`). The fill is planned **once per item code** (an item on two
   lines of one PO is added up first; `receiveMath.js`), stock gets received − filled, and each on-screen inward row
   is the qty that actually arrived on that line (owner rule, 075; 0-qty lines skipped, `inward_ids` mapped by line index). The "Received" activity entry keeps `added` + `fills`.
@@ -265,10 +265,10 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **WhatsApp the PO to the vendor** (WA `:452`, `utils/whatsapp.js:78`), **PO PDF** `:686` (`utils/poTemplate.js:308`), View PO / PO detail
   (`PODetailModal.jsx`: Edit, Delete, Approve, Mark Ordered, Mark Received).
 * **PO Search Center** (`POSearchCenter.jsx`): search all POs, paged.
-* **Super Admin corrections**: **Reverse Receive** `:922` → `handleReverseReceive` `handlers.js:324` (takes back only what the receive added = received − pending filled,
+* **Super Admin corrections**: **Reverse Receive** `:922` → `handleReverseReceive` `handlers.js:327` (takes back only what the receive added = received − pending filled,
   reopens / re-creates the Pending Stock rows that receive filled, audit `po_receive_reversed` lists `stockTakenBack`,
   `pendingReopened`, `pendingRestored`; POs received before this record existed fall back to the received qty; PO back to ordered);
-  **Delete Record** (test/incorrect PO) `:883` → `handleDeletePO` `handlers.js:285`.
+  **Delete Record** (test/incorrect PO) `:883` → `handleDeletePO` `handlers.js:304`.
 * **PO template settings** (`POSettings.jsx`, shown in Settings): several companies, active company, logo, T&C, declaration, reset to default.
 * Older screens kept but not in the menu: `PurchasePage` (`PurchasePage.jsx:14`), `ApprovalsPage` (`ApprovalsPage.jsx:10`, `handleApprove` `:15`,
   `handleReject` `:16`, `handleApproveAll` `:17`).
@@ -282,9 +282,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 * List with search and metric cards: Total, Preferred, Under Review, Poor (`VendorsPage`, `VendorsPage.jsx:192-210`).
 * **On-time % and stars from real PO deliveries** (`utils/vendorOnTime.js:41`, shown `VendorsPage.jsx:248`).
-* Add / edit (`VendorModal.jsx`, `handleSave` `:28`) → `handleAddVendor` `handlers.js:11`, `handleEditVendor` `:18`.
-* **Archive vendor** `:176` → `handleDeleteVendor` `handlers.js:29`; **Restore** → `handleRestoreVendor` `:47`.
-* **Import from Excel** `:196` (`VendorImportModal.jsx`, `handleImport` `:48`) → `handleBulkAddVendors` `handlers.js:61`.
+* Add / edit (`VendorModal.jsx`, `handleSave` `:28`) → `handleAddVendor` `handlers.js:12`, `handleEditVendor` `:20`.
+* **Archive vendor** `:176` → `handleDeleteVendor` `handlers.js:32`; **Restore** → `handleRestoreVendor` `:50`.
+* **Import from Excel** `:196` (`VendorImportModal.jsx`, `handleImport` `:49`) → `handleBulkAddVendors` `handlers.js:64`.
 * WhatsApp the vendor (WA) `:282`. A vendor marked *preferred* on an item drives the Vendor PO wizard.
 * Permissions `vendors.add/edit/delete`.
 
@@ -301,7 +301,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Summary boxes = filters** (On rack, Active, Ready, On hold…) `:2625`, clickable cards `:2301`, search machines `:1689`, which-screen bar `:3226`.
 * **"Today" line and near-limit strip** (MT UX pack): what was sent/accepted/late today (`mtUx.js:165`), a small dismissible
   warning when a machine has used 80 % of its department time (`NEAR_LIMIT_SHARE`, `mtUx.js:66`; `MachinePage.jsx:1114`),
-  and a "next step" button per card (`nextStepFor`, `:1047`).
+  and a "next step" button per card (`nextStepFor`, `mtUx.js:24`).
 * **Time ring around the machine photo** (staff "In your department" cards, owner option A, 2026-12-06): `TimeRing.jsx`
   draws an SVG ring showing how much of the department target time is used, from the same `deptTimerOf` timer the chip uses
   (`timeRing.js`: `ringTimerInput` is the one place that reads the timer; `ringTone` uses the chip's own `deptTimerOf` level, so ring and chip
@@ -314,29 +314,29 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Arrival alert sound** on/off `:1890`.
 * **Production Rack View** `:2677`: physical racks by tier/family/column with crate faces `:2768`; each crate shows whether the BOM
   **can be filled from current stock** (`bomFillCheck`, `utils/rackSlots.js:245`, `MachinePage.jsx:2732`); **Fill Rack** on an empty unit `:2728`
-  → `handleFillRack` `handlers.js:194` (reserve that unit, open that rack's BOM; `handleReserveRackSlot` `:187`);
-  **Assign here** (pin a machine to a slot) `:4883` → `handleAssignRackSlot` `:212`; **Remove from rack (restore materials to stock)** `:4974`;
+  → `handleFillRack` `handlers.js:219` (reserve that unit, open that rack's BOM; `handleReserveRackSlot` `:212`);
+  **Assign here** (pin a machine to a slot) `:4883` → `handleAssignRackSlot` `:237`; **Remove from rack (restore materials to stock)** `:4974`;
   R-crate "Issue now (received)" `:2993`; "BOM Ready · N Pending" chip `:2816`.
-* **Start Production** modal `:4835` → `handleStartProduction` `handlers.js:116` (serial-based: only the chosen rack machines move to Assembly),
+* **Start Production** modal `:4835` → `handleStartProduction` `handlers.js:141` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `:5570` and "Save · Next machine" `:5616`.
 * **Machine card** `:3274`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `:3675`), attachments and
-  **voice notes** (upload/delete `:4019`, `:4034` → `handleUploadAttachment` `handlers.js:1127`, `handleDeleteAttachment` `:1146`).
-* **Finish & Transfer** modal `:5083` → `handleFinishTransfer` `handlers.js:264`: before-transfer checklist, **narration is required when the
+  **voice notes** (upload/delete `:4019`, `:4034` → `handleUploadAttachment` `handlers.js:1287`, `handleDeleteAttachment` `:1306`).
+* **Finish & Transfer** modal `:5083` → `handleFinishTransfer` `handlers.js:291`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `:5203`. Haptic tap on save.
-* **Accept** modal `:5261` (`acceptHistoryEntry` `handlers.js:583`, `handleAcceptHandover` `:629`): **signature** (re-sign `:5425`), optional
+* **Accept** modal `:5261` (`acceptHistoryEntry` `handlers.js:682`, `handleAcceptHandover` `:736`): **signature** (re-sign `:5425`), optional
   password at accept, accepting team snapshot, before-accept checklist, "Verify & Accept" `:5505`; then the department rating is computed
   (`utils/ratingLogic.js:13`).
-* **During-Work Checks** `:2083`, `:5519` → `handleSubmitDuringWorkChecklist` `handlers.js:887` (a ✗ point needs a reason and becomes a job owed by that department).
+* **During-Work Checks** `:2083`, `:5519` → `handleSubmitDuringWorkChecklist` `handlers.js:1037` (a ✗ point needs a reason and becomes a job owed by that department).
 * **Report Issue** (call a department back to a machine) `:3491`, modal `:4717` → `handleRaisePendingItem` (§10).
 * **Pending job actions**: Part received / Work completed `:1205`, `:4465`.
-* **ON HOLD / Release ON HOLD** with reason chips + "Other" `:3520-3527`, `:4304` (`mtUx.js:48`) → `handleSetMachineHold` `handlers.js:1010`.
-* **Pull back** (sender undo within 5 minutes, before accept) `:4397` → `handlePullBackHandover` `handlers.js:945`; **Admin pull back** `:4114`.
-* **Release from rack** (`handleReleaseHandover` `handlers.js:1090`).
-* **Change stage (admin correction)** `:3440` (`handleStageUpdate` `:1551` → `handleUpdateMachineStage` `handlers.js:28`).
-* **Delete machine** (Super Admin only) `:3538`, `:4295` → `handleDeleteMachine` `handlers.js:1064` (migration 060).
+* **ON HOLD / Release ON HOLD** with reason chips + "Other" `:3520-3527`, `:4304` (`mtUx.js:48`) → `handleSetMachineHold` `handlers.js:1160`.
+* **Pull back** (sender undo within 5 minutes, before accept) `:4397` → `handlePullBackHandover` `handlers.js:1095`; **Admin pull back** `:4114`.
+* **Release from rack** (`handleReleaseHandover` `handlers.js:1250`).
+* **Change stage (admin correction)** `:3440` (`handleStageUpdate` `MachinePage.jsx:1664` → `handleUpdateMachineStage` `handlers.js:38`).
+* **Delete machine** (Super Admin only) `:3538`, `:4295` → `handleDeleteMachine` `handlers.js:1224` (migration 060).
 * **Certificate** buttons on Trial machines `:2094`, `:3644`, `:3652` (§11).
 * **Reports** chooser `:1617`, `:4149`: Company report `:3660`, Customer report `:3668`, On hold, Pending jobs; viewer with Print / PDF `:4130`.
-* **Rating override** (admin) → `handleOverrideRating` `handlers.js:1162` (**defined but no button passes it on**).
+* **Rating override** (admin) → `handleOverrideRating` `handlers.js:1322` (**defined but no button passes it on**).
 * **Appreciation moment** (owner approved 2026-12-06): after a **successful** Finish & Transfer, Trial → Ready send or Accept, a non-modal
   card for < 1.2 s — check badge (gold medal for Ready) turns and settles, light confetti, "Great work, <first name>!" + "Sent to Electrical ✓"
   / "Accepted into Trial ✓" / "Machine is Ready ✓", and "On time" when the department / acceptance timer was met. Never on a failed save,
@@ -347,9 +347,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 **Business rules:**
 
 * **Weekly off = Tuesday** plus admin holidays: every department timer and the acceptance timer pause on closed days
-  (`utils/handoverLogic.js:43-48`, `workingMinutesBetween` `:75`; set in Settings → Department Workflow).
-* **Department target time** per department (default and per BOM, `DEFAULT_DEPT_DURATIONS` `handoverLogic.js:18`; owner's target 1 day each).
-* **Acceptance timeout** (default 120 min, `handoverLogic.js:40`): a machine not accepted in time is shown **ON HOLD (overdue)** (`isHoldOverdue` `:200`).
+  (`utils/handoverLogic.js:43-48`, `workingMinutesBetween` `:101`; set in Settings → Department Workflow).
+* **Department target time** per department (default and per BOM, `DEFAULT_DEPT_DURATIONS` `handoverLogic.js:19`; owner's target 1 day each).
+* **Acceptance timeout** (default 120 min, `handoverLogic.js:40`): a machine not accepted in time is shown **ON HOLD (overdue)** (`isHoldOverdue` `:239`).
   The acceptance clock starts at `handoverClockStart(h)` = `releasedAt || sentAt`; on a rack hop it does not run while the machine
   waits on the rack (migration 036), so a released rack machine is not "Late" at once (2026-12-06).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
@@ -375,7 +375,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Pending jobs are tracking, not gates**, except: **a machine cannot be marked Ready while it has open pending jobs**
   (Dashboard hint "Must close before Ready"; parts owed by Stores block Ready until received).
 * **Ready only through the Trial Certificate** (§11).
-* **Sender undo window 5 minutes** (`SENDER_UNDO_WINDOW_MS` `handoverLogic.js:224`).
+* **Sender undo window 5 minutes** (`SENDER_UNDO_WINDOW_MS` `handoverLogic.js:353`).
 * Rack slots: one machine per slot, a slot belongs to one model family, R units go in pairs (DB guards, migrations 045, 047-049).
 * WhatsApp triggers (when WhatsApp is on): deadline exceeded once per handover `MachinePage.jsx:371`, transfer complete `handlers.js:481`.
 * Permissions: `machines.updateStage`, `machines.finishTransfer`, `machines.accept`, `machines.configDept`, `machines.release`,
@@ -390,10 +390,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * "Anything still pending?" rows in Finish & Transfer, Accept and BOM Outward (`PendingJobRows.jsx`): 📦 part rows (item + qty) and
   💬 comment rows; Edit / Remove / Save `:34-95`; per-row check points `:160`.
 * **"No pending item"**: when nothing is written, the rows stay empty and nothing is created (`pendingItemsProblem` validation on the forms, `MachinePage.jsx:601`).
-* `handleRaisePendingItem` `handlers.js:21`: Report Issue — call any department back to a machine; the machine does not move.
-* `handleReceivePendingItem` `:96`: the responsible department records the part arrived; the receipt that completes the qty also completes the job (migration 054).
-* `handleIssuePendingPart` `:196`: issue the missing part from stock to that machine (outward under the same serial), then close the job.
-* `handleResolvePendingItem` `:69`: mark work completed.
+* `handleRaisePendingItem` `handlers.js:24`: Report Issue — call any department back to a machine; the machine does not move.
+* `handleReceivePendingItem` `:103`: the responsible department records the part arrived; the receipt that completes the qty also completes the job (migration 054).
+* `handleIssuePendingPart` `:281`: issue the missing part from stock to that machine (outward under the same serial), then close the job.
+* `handleResolvePendingItem` `:72`: mark work completed.
 * Job history line inside the machine report.
 * **Part received = fitted** (2026-12-06): a receipt the database added to stock is issued straight out to the machine
   (stock movement + BOM outward under the machine serial, audit `pending_item_fitted`; refused → `pending_item_fit_failed`
@@ -414,8 +414,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 **Purpose:** the Trial department's certificate; **a machine reaches Ready only through it.**
 
 * Fill-in modal (`TrialCertificateModal.jsx`): steps, speeds, timings, checkpoints, draw signature `:130`, Re-draw `:122`,
-  **Confirm & Transfer to Ready** / Save certificate `:373` (`handleConfirm` `:62`), Print / Save as PDF `:360`.
-* Complete or correct a saved certificate later → `handleUpdateTrialCertificate` `handlers.js:14` (no stage change; audited).
+  **Confirm & Transfer to Ready** / Save certificate `:373` (`handleConfirm` `:67`), Print / Save as PDF `:360`.
+* Complete or correct a saved certificate later → `handleUpdateTrialCertificate` `handlers.js:15` (no stage change; audited).
 * Rules (`certRules.js`, tests `tests/trialCertRules.test.mjs`): Trial → Ready over the target needs a typed reason (box on Edit and Preview, Confirm disabled until typed; none for a correction); outside tap never closes the form; signature date = `signedAt` (set once), `updatedAt` separate; a failed correction save restores the old certificate.
 * Printable A4 sheet (`TrialCertificateSheet.jsx:485`), also inside the Company / Customer reports. Migration 032.
 * Owner: no auto-fill of the certificate (NOT wanted).
@@ -490,7 +490,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 * **Data health** row under the header (Super Admin / Admin only, `SettingsPage.jsx:210`): same summary and sheet as the Dashboard card (§1).
-* **Company**: several companies + active one, logo (`handleLogoUpload` `:71`), Save (`handleSave` `:83`).
+* **Company**: several companies + active one, logo (`handleLogoUpload` `:87`), Save (`handleSave` `:99`).
 * **Purchase Order**: the PO template panel (§7).
 * **Inventory**: currency only (`:395`). Minimum stock is set per item in Item Master.
 * **Department Workflow** `:415`: per-department **work-duration limits** `:443`, **acceptance timeout** `:488`, department-wise employees
@@ -502,7 +502,7 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 * **Report Settings** `:286`: report logo, company line, PDF language; **Report Master** `:381` (`ReportMasterPanel.jsx`): which sections each report
   shows and which roles may open it (Super Admin + Admin; migration 072).
 * **Notifications** `:689`: WhatsApp keys, owner/heads numbers, which alerts (issue raised, transfer complete, deadline exceeded, daily summary), email alerts.
-* **Data & Backup** `:802`: Export Excel (`handleExportExcel` `:138`), backup download (`handleBackup` `:122`), **Google Drive backup**
+* **Data & Backup** `:802`: Export Excel (`handleExportExcel` `SettingsPage.jsx:200`), backup download (`handleBackup` `SettingsPage.jsx:169`), **Google Drive backup**
   (Back up now, Download latest ZIP, Connect Google Drive; `DriveBackupPanel.jsx:123-133`, migration 071, `supabase/functions/drive-backup`, runs 1 PM and 9 PM IST).
 * **Modules** (super admin) `:797` → `handleSaveModules` `handlers.js:25`.
 * Admin cleanup panel (disabled) → `handleAdminCleanupDone` `handlers.js:58`; signature registration; build badge.
@@ -755,100 +755,100 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `AIPage` | `src/app/lazyPages.js:48` |
 | `AnalyticsPage` | `src/app/lazyPages.js:47` |
 | `ApprovalsPage` | `src/modules/order-pipeline/ApprovalsPage.jsx:10` |
-| `AuditHistoryPage` | `src/app/App.jsx:89` |
+| `AuditHistoryPage` | `src/app/App.jsx:95` |
 | `DashboardPage` | `src/app/lazyPages.js:39` |
-| `handleAbortMachineCreate` | `src/modules/outward/handlers.js:303` |
-| `handleAcceptHandover` | `src/modules/machine-tracker/handlers.js:629` |
+| `handleAbortMachineCreate` | `src/modules/outward/handlers.js:310` |
+| `handleAcceptHandover` | `src/modules/machine-tracker/handlers.js:736` |
 | `handleAddItem` | `src/modules/item-master/InventoryPage.jsx:649` |
-| `handleAddOutward` | `src/modules/outward/handlers.js:17` |
-| `handleAddVendor` | `src/modules/vendors/handlers.js:11` |
+| `handleAddOutward` | `src/modules/outward/handlers.js:18` |
+| `handleAddVendor` | `src/modules/vendors/handlers.js:12` |
 | `handleAdjust` | `src/modules/item-master/ItemDetailModal.jsx:71` |
 | `handleAdminCleanupDone` | `src/modules/settings/handlers.js:58` |
 | `handleApprove` | `src/modules/order-pipeline/ApprovalsPage.jsx:15` |
 | `handleApproveAll` | `src/modules/order-pipeline/ApprovalsPage.jsx:17` |
-| `handleAssignRackSlot` | `src/modules/machine-tracker/handlers.js:212` |
-| `handleBackup` | `src/modules/settings/SettingsPage.jsx:122` |
-| `handleBOMIssue` | `src/modules/outward/OutwardPage.jsx:158` |
+| `handleAssignRackSlot` | `src/modules/machine-tracker/handlers.js:237` |
+| `handleBackup` | `src/modules/settings/SettingsPage.jsx:169` |
+| `handleBOMIssue` | `src/modules/outward/OutwardPage.jsx:164` |
 | `handleBulkAddItems` | `src/modules/item-master/handlers.js:158` |
-| `handleBulkAddVendors` | `src/modules/vendors/handlers.js:61` |
+| `handleBulkAddVendors` | `src/modules/vendors/handlers.js:64` |
 | `handleClearPending` | `src/modules/pending-stock/handlers.js:12` |
-| `handleConfirm` | `src/modules/order-pipeline/OrderPipelinePage.jsx:131` |
+| `handleConfirm` | `src/modules/order-pipeline/OrderPipelinePage.jsx:137` |
 | `handleConfirmDelete` | `src/modules/item-master/InventoryPage.jsx:681` |
-| `handleConfirmOrder` | `src/modules/order-pipeline/handlers.js:371` |
-| `handleCreateBOM` | `src/modules/bom/handlers.js:24` |
+| `handleConfirmOrder` | `src/modules/order-pipeline/handlers.js:436` |
+| `handleCreateBOM` | `src/modules/bom/handlers.js:29` |
 | `handleCreateChecklistTemplate` | `src/modules/settings/handlers.js:86` |
 | `handleCreateItemRow` | `src/modules/item-master/handlers.js:14` |
-| `handleCreateMachine` | `src/modules/outward/handlers.js:193` |
-| `handleCreateMachineFirst` | `src/modules/outward/OutwardPage.jsx:153` |
-| `handleCreatePO` | `src/modules/order-pipeline/handlers.js:26` |
+| `handleCreateMachine` | `src/modules/outward/handlers.js:194` |
+| `handleCreateMachineFirst` | `src/modules/outward/OutwardPage.jsx:159` |
+| `handleCreatePO` | `src/modules/order-pipeline/handlers.js:28` |
 | `handleDelete` | `src/modules/users-roles/RoleManagementPage.jsx:131` |
-| `handleDeleteAttachment` | `src/modules/machine-tracker/handlers.js:1146` |
-| `handleDeleteBOM` | `src/modules/bom/handlers.js:119` |
+| `handleDeleteAttachment` | `src/modules/machine-tracker/handlers.js:1306` |
+| `handleDeleteBOM` | `src/modules/bom/handlers.js:125` |
 | `handleDeleteChecklistTemplate` | `src/modules/settings/handlers.js:119` |
 | `handleDeleteItemRow` | `src/modules/item-master/handlers.js:77` |
-| `handleDeleteMachine` | `src/modules/machine-tracker/handlers.js:1064` |
-| `handleDeletePO` | `src/modules/order-pipeline/handlers.js:285` |
+| `handleDeleteMachine` | `src/modules/machine-tracker/handlers.js:1224` |
+| `handleDeletePO` | `src/modules/order-pipeline/handlers.js:304` |
 | `handleDeleteRequest` | `src/modules/item-master/InventoryPage.jsx:673` |
-| `handleDeleteVendor` | `src/modules/vendors/handlers.js:29` |
-| `handleDuplicateBOM` | `src/modules/bom/handlers.js:64` |
-| `handleEditVendor` | `src/modules/vendors/handlers.js:18` |
-| `handleExportExcel` | `src/modules/settings/SettingsPage.jsx:138` |
-| `handleFillRack` | `src/modules/machine-tracker/handlers.js:194` |
-| `handleFinishTransfer` | `src/modules/machine-tracker/handlers.js:264` |
-| `handleFollowUpDone` | `src/modules/order-pipeline/handlers.js:395` |
-| `handleFuDone` | `src/modules/order-pipeline/OrderPipelinePage.jsx:137` |
-| `handleFulfillGroup` | `src/modules/pending-stock/handlers.js:94` |
+| `handleDeleteVendor` | `src/modules/vendors/handlers.js:32` |
+| `handleDuplicateBOM` | `src/modules/bom/handlers.js:69` |
+| `handleEditVendor` | `src/modules/vendors/handlers.js:20` |
+| `handleExportExcel` | `src/modules/settings/SettingsPage.jsx:200` |
+| `handleFillRack` | `src/modules/machine-tracker/handlers.js:219` |
+| `handleFinishTransfer` | `src/modules/machine-tracker/handlers.js:291` |
+| `handleFollowUpDone` | `src/modules/order-pipeline/handlers.js:460` |
+| `handleFuDone` | `src/modules/order-pipeline/OrderPipelinePage.jsx:143` |
+| `handleFulfillGroup` | `src/modules/pending-stock/handlers.js:96` |
 | `handleFulfillPending` | `src/modules/pending-stock/handlers.js:33` |
 | `handleImport` | `src/modules/item-master/ItemImportModal.jsx:68` |
 | `handleInventoryCorrection` | `src/modules/item-master/handlers.js:257` |
 | `handleCorrect` | `src/modules/item-master/ItemDetailModal.jsx:81` (Correct stock → `handleInventoryCorrection`) |
-| `handleInwardComplete` | `src/modules/inward/handlers.js:12` |
+| `handleInwardComplete` | `src/modules/inward/handlers.js:14` |
 | `handleUndoStockEntry` | `src/modules/inward/handlers.js:94` |
-| `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:196` |
-| `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:152` |
-| `handleLogoUpload` | `src/modules/settings/SettingsPage.jsx:71` |
-| `handleManualSubmit` | `src/modules/outward/OutwardPage.jsx:197` |
-| `handleOverrideRating` | `src/modules/machine-tracker/handlers.js:1162` |
-| `handlePullBackHandover` | `src/modules/machine-tracker/handlers.js:945` |
-| `handleRaisePendingItem` | `src/modules/pending-jobs/handlers.js:21` |
-| `handleReceive` | `src/modules/order-pipeline/OrderPipelinePage.jsx:142` |
-| `handleReceivePendingItem` | `src/modules/pending-jobs/handlers.js:96` |
-| `handleReceivePO` | `src/modules/order-pipeline/handlers.js:112` |
-| `handleRegisterSignature` | `src/app/App.jsx:1063` |
+| `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:281` |
+| `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:161` |
+| `handleLogoUpload` | `src/modules/settings/SettingsPage.jsx:87` |
+| `handleManualSubmit` | `src/modules/outward/OutwardPage.jsx:203` |
+| `handleOverrideRating` | `src/modules/machine-tracker/handlers.js:1322` |
+| `handlePullBackHandover` | `src/modules/machine-tracker/handlers.js:1095` |
+| `handleRaisePendingItem` | `src/modules/pending-jobs/handlers.js:24` |
+| `handleReceive` | `src/modules/order-pipeline/OrderPipelinePage.jsx:149` |
+| `handleReceivePendingItem` | `src/modules/pending-jobs/handlers.js:103` |
+| `handleReceivePO` | `src/modules/order-pipeline/handlers.js:116` |
+| `handleRegisterSignature` | `src/app/App.jsx:1171` |
 | `handleReject` | `src/modules/order-pipeline/ApprovalsPage.jsx:16` |
-| `handleReleaseHandover` | `src/modules/machine-tracker/handlers.js:1090` |
+| `handleReleaseHandover` | `src/modules/machine-tracker/handlers.js:1250` |
 | `handleRemoveRackMachine` | `src/modules/bom/handlers.js:16` |
-| `handleRenameBOM` | `src/modules/bom/handlers.js:176` |
-| `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:187` |
+| `handleRenameBOM` | `src/modules/bom/handlers.js:203` |
+| `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:212` |
 | `handleReset` | `src/modules/users-roles/RoleManagementPage.jsx:144` |
-| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:273` |
-| `handleResolvePendingItem` | `src/modules/pending-jobs/handlers.js:69` |
-| `handleRestoreBOM` | `src/modules/bom/handlers.js:160` |
+| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:302` |
+| `handleResolvePendingItem` | `src/modules/pending-jobs/handlers.js:72` |
+| `handleRestoreBOM` | `src/modules/bom/handlers.js:182` |
 | `handleRestoreItemRow` | `src/modules/item-master/handlers.js:94` |
-| `handleRestoreVendor` | `src/modules/vendors/handlers.js:47` |
-| `handleReverseReceive` | `src/modules/order-pipeline/handlers.js:308` |
+| `handleRestoreVendor` | `src/modules/vendors/handlers.js:50` |
+| `handleReverseReceive` | `src/modules/order-pipeline/handlers.js:327` |
 | `handleSave` | `src/modules/item-master/AddItemModal.jsx:186` |
-| `handleSaveBomChecklist` | `src/modules/bom/handlers.js:224` |
+| `handleSaveBomChecklist` | `src/modules/bom/handlers.js:261` |
 | `handleSaveEdit` | `src/modules/item-master/InventoryPage.jsx:701` |
 | `handleSaveModules` | `src/modules/settings/handlers.js:25` |
-| `handleSaveSettings` | `src/app/App.jsx:365` |
+| `handleSaveSettings` | `src/app/App.jsx:390` |
 | `handleSaveUserDepartments` | `src/modules/settings/handlers.js:124` |
 | `handleSetItemDefaultRate` | `src/modules/item-master/handlers.js:117` |
-| `handleSetMachineHold` | `src/modules/machine-tracker/handlers.js:1010` |
-| `handleStageUpdate` | `src/modules/machine-tracker/MachinePage.jsx:1551` |
-| `handleStartProduction` | `src/modules/machine-tracker/handlers.js:116` |
+| `handleSetMachineHold` | `src/modules/machine-tracker/handlers.js:1160` |
+| `handleStageUpdate` | `src/modules/machine-tracker/MachinePage.jsx:1664` |
+| `handleStartProduction` | `src/modules/machine-tracker/handlers.js:141` |
 | `handleSubmit` | `src/app/LoginPage.jsx:134` |
-| `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:887` |
+| `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:1037` |
 | `handleTest` | `src/modules/whatsapp/WhatsAppPage.jsx:236` |
-| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:237` |
-| `handleUpdateBOM` | `src/modules/bom/handlers.js:18` |
+| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:266` |
+| `handleUpdateBOM` | `src/modules/bom/handlers.js:21` |
 | `handleUpdateChecklistTemplate` | `src/modules/settings/handlers.js:99` |
 | `handleUpdateItemRow` | `src/modules/item-master/handlers.js:44` |
-| `handleUpdateMachineStage` | `src/modules/machine-tracker/handlers.js:28` |
-| `handleUpdatePO` | `src/modules/order-pipeline/handlers.js:69` |
-| `handleUpdateStock` | `src/app/App.jsx:919` |
-| `handleUpdateTrialCertificate` | `src/modules/trial-certificate/handlers.js:14` |
-| `handleUploadAttachment` | `src/modules/machine-tracker/handlers.js:1127` |
+| `handleUpdateMachineStage` | `src/modules/machine-tracker/handlers.js:38` |
+| `handleUpdatePO` | `src/modules/order-pipeline/handlers.js:71` |
+| `handleUpdateStock` | `src/app/App.jsx:1014` |
+| `handleUpdateTrialCertificate` | `src/modules/trial-certificate/handlers.js:15` |
+| `handleUploadAttachment` | `src/modules/machine-tracker/handlers.js:1287` |
 | `HistoryPage` | `src/app/lazyPages.js:50` |
 | `InventoryPage` | `src/app/lazyPages.js:40` |
 | `InwardPage` | `src/app/lazyPages.js:41` |
@@ -857,10 +857,10 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `OrderPipelinePage` | `src/app/lazyPages.js:44` |
 | `OutwardPage` | `src/app/lazyPages.js:42` |
 | `PendingPage` | `src/app/lazyPages.js:43` |
-| `PurchasePage` | `src/modules/order-pipeline/PurchasePage.jsx:14` |
+| `PurchasePage` | `src/modules/order-pipeline/PurchasePage.jsx:15` |
 | `ReportCenterPage` | `src/app/lazyPages.js:51` |
-| `RoleManagementPage` | `src/app/App.jsx:81` |
+| `RoleManagementPage` | `src/app/App.jsx:87` |
 | `SettingsPage` | `src/app/lazyPages.js:52` |
-| `UserManagementPage` | `src/app/App.jsx:79` |
+| `UserManagementPage` | `src/app/App.jsx:85` |
 | `VendorsPage` | `src/app/lazyPages.js:46` |
 | `WhatsAppPage` | `src/app/lazyPages.js:49` |

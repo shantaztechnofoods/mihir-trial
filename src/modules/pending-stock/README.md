@@ -14,6 +14,7 @@ Pending Stock: the shortfalls left when a BOM was issued without enough stock �
 | `PendingPage.jsx` | 685 |
 | `handlers.js` | 154 |
 | `index.js` | 3 |
+| `pendingAllocation.js` | 42 — pure helpers: share live stock across pending lines in screen order (`allocateStock`), line keys, whole units per serial |
 
 `index.js` is the public surface — the app shell imports only from it: `PendingPage`.
 

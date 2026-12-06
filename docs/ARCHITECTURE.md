@@ -60,8 +60,8 @@ main.jsx → app/ → modules/* → shared/ → stores/ utils/ auth/ config/ sup
 * Modules may import other modules **only through that module's `index.js`**.
 * There are **no import cycles**, neither between files nor between module folders.
   Current module-to-module arrows:
-  `inventory → bom`, `bom → pending-jobs`, `machine-tracker → bom, pending-jobs, reports, trial-certificate, whatsapp`,
-  `reports → pending-jobs, trial-certificate`, `settings → order-pipeline, reports`.
+  `outward → bom`, `bom → pending-jobs`, `machine-tracker → bom, pending-jobs, reports, trial-certificate, whatsapp`,
+  `pending-jobs → whatsapp`, `reports → trial-certificate`, `settings → order-pipeline, reports`.
   (Trial certificate is its own folder, and `JobHistory` lives in pending-jobs,
   precisely so reports and Machine Tracker do not import each other.)
 
