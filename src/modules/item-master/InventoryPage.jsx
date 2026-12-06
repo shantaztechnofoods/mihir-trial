@@ -1004,7 +1004,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
             const r = res || { imported: 0, updated: 0, failed: 0 };
             // Spec format: "Imported X · Updated Y · Failed Z" — always show all
             // three counters so the operator can see at a glance what happened.
-            const summary = `Imported ${r.imported} · Updated ${r.updated}${r.skipped ? ` · ${r.skipped} skipped (already exist)` : ""} · Failed ${r.failed}`;
+            const summary = `Imported ${r.imported} · Updated ${r.updated}${r.skipped ? ` · ${r.skipped} skipped (already exist)` : ""}${r.unitMissing ? ` · Unit missing on ${r.unitMissing}` : ""} · Failed ${r.failed}`;
             setToast({ status: r.failed > 0 ? "warning" : "safe", name: summary, machine: "Import" });
             setTimeout(() => setToast(null), 4500);
           }}

@@ -156,9 +156,9 @@ export function createItemMasterHandlers(shell) {
   // Returns { imported, updated, skipped, failed, failures } for the toast;
   // skipped = already exists and had no blank field the row could fill.
   const handleBulkAddItems = async (importRows) => {
-    let imported = 0, updated = 0, skipped = 0, failed = 0;
+    let imported = 0, updated = 0, skipped = 0, failed = 0, unitMissing = 0;
     const failures = [];
-    if (!Array.isArray(importRows) || importRows.length === 0) return { imported, updated, skipped, failed, failures };
+    if (!Array.isArray(importRows) || importRows.length === 0) return { imported, updated, skipped, failed, unitMissing, failures };
 
     // Build a flat code-set across categories so auto-generated codes don't collide
     // mid-batch (importRows themselves can also collide on auto-gen).
@@ -194,9 +194,10 @@ export function createItemMasterHandlers(shell) {
           );
           if (!existing) { failed++; failures.push({ name: row.name, error: "existing item not found in state" }); continue; }
 
-          // Fill ONLY blank fields (code, name, unit, min, location, rates) —
-          // never stock, never a populated value (fillBlankItemFields).
-          const { merged, filled } = fillBlankItemFields(existing, row);
+          // Fill ONLY blank fields (code, name, min, location, rates) —
+          // never stock, never unit, never a populated value (fillBlankItemFields).
+          const { merged, filled, unitMissing: noUnit } = fillBlankItemFields(existing, row);
+          if (noUnit) unitMissing++;   // unit stays blank — reported as "Unit missing"
           if (filled.length === 0) { skipped++; continue; }   // reported as "skipped (already exist)"
           const incomingCode = merged.code;
           const ures = await itemUpdate(existing.code, existingCat, merged, existingCat);
@@ -250,7 +251,7 @@ export function createItemMasterHandlers(shell) {
       }
     }
     if (failures.length) saveFailed("Item import (some rows)", failures);
-    return { imported, updated, skipped, failed, failures };
+    return { imported, updated, skipped, failed, unitMissing, failures };
   };
 
   const handleInventoryCorrection = async (category, code, newStock, reason = "") => {

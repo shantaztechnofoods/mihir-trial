@@ -125,6 +125,8 @@ function historyFromRow(r) {
   // history drawer renders rows written by either path.
   const rawDate = r.created_at || r.event_date;
   return {
+    id:    r.id ?? null,                    // DB id — lets the item popup de-duplicate
+    ts:    rawDate || null,                 // raw timestamp (date-only fallback key)
     date:  rawDate ? new Date(rawDate).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "",
     event: r.event_type ?? r.event ?? "",
     change: Number(r.quantity_change ?? r.change) || 0,

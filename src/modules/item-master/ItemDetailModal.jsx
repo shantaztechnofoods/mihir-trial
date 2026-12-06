@@ -9,6 +9,7 @@ import { parseStoreQty } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { stockCorrectionPreview } from "./stockCorrection.js";
 import { monthKeyOf, compareDateDesc, displayItemDate } from "./itemDates.js";
+import { mergeItemHistory } from "./itemHistory.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fetchItemHistory } from "../../stores/itemsStore.js";
 
@@ -59,7 +60,8 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
       .finally(() => { if (alive) setHistLoading(false); });
     return () => { alive = false; };
   }, [item?.id]);
-  const history     = [...(item.history || []), ...(loadedHistory || [])];
+  // Session rows are also in the DB fetch — merge without showing them twice.
+  const history     = mergeItemHistory(item.history, loadedHistory, item.code);
   const historyCapped = (loadedHistory || []).length >= HISTORY_LIMIT;
   const lastUpdated = history.length > 0 ? history[0].date : (histLoading ? "Loading…" : "—");
   const invValue    = item.lastPurchaseRate ? (item.stock * item.lastPurchaseRate) : 0;
