@@ -25,7 +25,7 @@ import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
-import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem } from "../pending-jobs/index.js";
+import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -830,12 +830,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // Finish & Transfer AND the job assigned to one of their departments (or on
   // a machine now in one; a user with no department assignment is unscoped, as
   // everywhere else here); a Stores job also goes to the inward permission.
-  const canReceiveJob = (p) => {
-    if (isAdminUser) return true;
-    const mach = (machineLog || []).find((x) => String(x.id) === String(p?.machineId));
-    const inDept = !hasDepartments || myDepartments.includes(p?.assignedDepartment) || (mach && myDepartments.includes(mach.currentDepartment || mach.stage));
-    return (canFinishTransfer(canDo) && !!inDept) || (p?.assignedDepartment === "Stores" && !!canDo("inward", "submit"));
-  };
+  // 2026-12-06 — only the department the job is ASSIGNED to (or an admin)
+  // sees Part received / Work completed / Close job; the machine's current
+  // department alone no longer qualifies (it let one department close work
+  // another department owed).
+  const jobMachineOf = (p) => (machineLog || []).find((x) => String(x.id) === String(p?.machineId)) || null;
+  const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), action: "receive" });
+  const canCompleteJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), action: "complete" });
   // A floor login is one that works machines through the handover chain and is
   // not an admin. It is LOCKED to its own departments: no "All machines"
   // switch, and no machines at all when no department has been assigned.
@@ -1189,7 +1190,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // the Pending Jobs tab and by the "Pending Jobs" drawer opened from a
   // machine card (same rows, same Part received / Work completed actions).
   const renderJobGroup = (m, list, key) => {
-    const canAct = canFinishTransfer(canDo);
     return (
                   <div key={key} className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
                     <div className="px-3 py-2 flex items-center gap-2 flex-wrap" style={{ background: "rgba(17,24,39,0.03)" }}>
@@ -1269,11 +1269,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   <LeadLabel text="📦 Part received" />
                                 </button>
                               )}
-                              {canAct && onResolvePendingItem && p.status === "open" && !pendingItemIsPart(p) && (
+                              {canCompleteJob(p) && onResolvePendingItem && p.status === "open" && !pendingItemIsPart(p) && (
                                 <button data-needs-net type="button" onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}
                                         className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
                                         style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
                                   Work completed
+                                </button>
+                              )}
+                              {canCompleteJob(p) && onResolvePendingItem && pendingJobNeedsClose(p) && (
+                                <button data-needs-net data-job-close type="button" onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}
+                                        className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
+                                        style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
+                                  Close job
                                 </button>
                               )}
                             </div>
@@ -2216,10 +2223,16 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   <LeadLabel text="📦 Part received" />
                                 </button>
                               )}
-                              {onResolvePendingItem && !pendingItemIsPart(p) && (
+                              {canCompleteJob(p) && onResolvePendingItem && !pendingItemIsPart(p) && (
                                 <button data-needs-net type="button" className={`${btn} wu-ok`}
                                         onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}>
                                   ✓ Work completed
+                                </button>
+                              )}
+                              {onResolvePendingItem && pendingJobNeedsClose(p) && canCompleteJob(p) && (
+                                <button data-needs-net data-job-close type="button" className={`${btn} wu-ok`}
+                                        onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}>
+                                  ✓ Close job
                                 </button>
                               )}
                             </div>
@@ -3029,7 +3042,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               {(() => {
                                 const busy = pendIssueBusy === p2.id;
                                 if (p2.receivedAt) {
-                                  return canFinishTransfer(canDo) && onResolvePendingItem ? (
+                                  return canCompleteJob(p2) && onResolvePendingItem ? (
                                     <button data-needs-net type="button" data-pending-action="complete" disabled={busy}
                                             onClick={async () => { setPendIssueBusy(p2.id); const r = await onResolvePendingItem(p2.id, { notes: "Part fitted — completed from Rack View" }); setPendIssueBusy(null); if (!r || r.success === false) showToast("Could not complete", (r && r.error) || "", "urgent"); else showToast("Pending part completed", p2.itemName || p2.itemCode || ""); }}
                                             className="text-[10.5px] font-bold px-2 py-1 rounded-md text-white disabled:opacity-50" style={{ background: "#15803d" }}>✓ Mark completed</button>
@@ -4014,6 +4027,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                         <span className="text-[9px] font-bold" style={{ color: p.receivedAt ? "#1d4ed8" : "#b45309" }}>
                                           {p.receivedAt ? "Part received · finish work" : (Number(p.receivedQty) || 0) > 0 ? `Partly received · ${pendingItemRemaining(p)} left` : p.itemCode ? "Awaiting part" : "Awaiting work"}
                                         </span>
+                                        {canCompleteJob(p) && onResolvePendingItem && pendingJobNeedsClose(p) && (
+                                          <button data-needs-net data-job-close onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}
+                                                  className="text-[10px] font-bold px-2 py-0.5 rounded border"
+                                                  style={{ color: "#15803d", borderColor: "rgba(22,163,74,0.4)", background: "rgba(22,163,74,0.08)" }}>
+                                            Close job
+                                          </button>
+                                        )}
                                         {onReceivePendingItem && pendingItemIsPart(p) && canReceiveJob(p) && !p.receivedAt && (
                                           <button data-needs-net onClick={() => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" })}
                                                   className="text-[10px] font-bold px-2 py-0.5 rounded border"
@@ -4021,7 +4041,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                             <LeadLabel text="📦 Part received" />
                                           </button>
                                         )}
-                                        {canFinishTransfer(canDo) && onResolvePendingItem && !pendingItemIsPart(p) && (
+                                        {canCompleteJob(p) && onResolvePendingItem && !pendingItemIsPart(p) && (
                                           <button data-needs-net onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}
                                                   className="text-[10px] font-bold px-2 py-0.5 rounded border"
                                                   style={{ color: "#15803d", borderColor: "rgba(22,163,74,0.4)", background: "rgba(22,163,74,0.08)" }}>
@@ -4625,8 +4645,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             : await onResolvePendingItem(p.id, { notes: jobAction.notes.trim() });
           if (r && r.success === false) { setJobAction((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setJobAction(null);
-          showToast(isReceive ? (r && r.fullyReceived === false ? `Received ${recvQty} · ${r.remainingQty} still pending` : r && r.completed ? "Part received · job completed" : "Part received") : "Work completed",
-                    `${m?.bomKey || ""}${m?.serialNo ? ` · S/N ${m.serialNo}` : ""}${p.itemCode ? ` · ${p.itemCode}` : p.itemName ? ` · ${p.itemName}` : ""}${isReceive && r && r.stockInwarded ? ` · ${recvQty} added to stock` : ""}`);
+          // 2026-12-06 — a received part is fitted to the machine: the receipt
+          // is issued straight out to it (stock is not left inflated).
+          showToast(isReceive ? (r && r.fitted ? `${fitToastTitle(m)}${r.fullyReceived === false ? ` · ${r.remainingQty} still pending` : ""}` : r && r.fullyReceived === false ? `Received ${recvQty} · ${r.remainingQty} still pending` : r && r.completed ? "Part received · job completed" : "Part received") : "Work completed",
+                    `${m?.bomKey || ""}${m?.serialNo ? ` · S/N ${m.serialNo}` : ""}${p.itemCode ? ` · ${p.itemCode}` : p.itemName ? ` · ${p.itemName}` : ""}${isReceive && r && r.fitted ? ` · ${recvQty} issued to the machine` : isReceive && r && r.stockInwarded ? ` · ${recvQty} added to stock` : ""}`);
+          if (isReceive && r && r.fitError) showToast("Part not issued to the machine", r.fitError, "urgent");
         };
         return (
           <div className="modal-backdrop fixed inset-0 z-[96] flex items-center justify-center p-4"

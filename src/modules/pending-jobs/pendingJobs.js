@@ -78,3 +78,69 @@ export const flagField = (selector) => {
     } catch { /* ignore */ }
   }, 30);
 };
+
+// ── 2026-12-06 — pending-job ownership, closing and fit-on-receipt ───────────
+// Who may act on a job. Admin: any job. Everyone else: only the department the
+// job is ASSIGNED to (the department that owes the work). An unassigned job
+// falls back to the department the machine is in now. A user with no
+// department assignment stays unscoped, as everywhere else (the database
+// scopes them). A Stores part job may also be received by a user who holds
+// the stock-inward permission. The machine's current department alone is no
+// longer enough — it let one department close work another department owed.
+export const pendingJobOwnedBy = (job, machine, myDepartments = []) => {
+  const depts = (Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean);
+  if (depts.length === 0) return true;
+  const assigned = String(job?.assignedDepartment || "").trim();
+  if (assigned) return depts.includes(assigned);
+  const now = machine ? (machine.currentDepartment || machine.stage || "") : "";
+  return !!now && depts.includes(now);
+};
+
+export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, action = "complete" } = {}) => {
+  if (!job) return false;
+  if (isAdmin) return true;
+  if (action === "receive" && job.assignedDepartment === "Stores" && canInward) return true;
+  return !!canFinish && pendingJobOwnedBy(job, machine, myDepartments);
+};
+
+// The department to record on a receipt / completion: the actor's own, never
+// the job's assigned department on their behalf. Admins without a department
+// are recorded as "Admin"; an empty string lets the caller fall back.
+export const pendingJobActorDepartment = ({ currentUser, job, machine = null } = {}) => {
+  const depts = Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : [];
+  const assigned = String(job?.assignedDepartment || "").trim();
+  const now = machine ? (machine.currentDepartment || machine.stage || "") : "";
+  if (assigned && depts.includes(assigned)) return assigned;
+  if (now && depts.includes(now)) return now;
+  if (depts.length) return depts[0];
+  if (currentUser?.role === "super_admin" || currentUser?.role === "Admin") return "Admin";
+  return "";
+};
+
+// A part job whose full quantity has arrived but which is still open (e.g.
+// received by a Stores-only user, or the auto-close after the receipt
+// failed) needs a "Close job" button.
+export const pendingJobNeedsClose = (p) => {
+  if (!p || p.status !== "open") return false;
+  const isPart = String(p.itemCode || "").trim() !== "" || String(p.itemName || "").trim() !== "";
+  if (!isPart) return false;
+  if (p.receivedAt) return true;
+  const qty = p.qty == null || p.qty === "" ? null : Number(p.qty);
+  return qty != null && Number.isFinite(qty) && qty > 0 && (Number(p.receivedQty) || 0) >= qty;
+};
+
+// "Part received" means the part arrived AND was fitted to the machine. The
+// database (receive_pending_part, migration 058) books the quantity INTO stock
+// (purchase_in); without a matching issue OUT the store shows stock that is
+// already inside a machine. This decides whether the receipt must be issued
+// out to the machine, and why not when it cannot be.
+export const planFitOnReceipt = ({ stockInwarded = false, itemCode = "", category = null, qty = 0, canIssue = false } = {}) => {
+  const n = Number(qty);
+  if (!stockInwarded) return { fit: false, why: "not-in-stock" };     // nothing was added to stock: nothing to issue
+  if (!String(itemCode || "").trim() || !category) return { fit: false, why: "not-in-item-master" };
+  if (!Number.isFinite(n) || n <= 0) return { fit: false, why: "no-qty" };
+  if (!canIssue) return { fit: false, why: "no-permission" };
+  return { fit: true, why: "" };
+};
+
+export const fitToastTitle = (machine) => `Part received · fitted to ${machine?.serialNo || machine?.bomKey || "machine"}`;
