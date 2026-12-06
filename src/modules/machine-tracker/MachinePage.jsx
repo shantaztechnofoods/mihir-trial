@@ -2061,7 +2061,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               {voiceBadge(m)}
                             </div>
                             {holdBadge(m)}
-                          </div>, { target, t })}
+                          </div>, { target, t, level })}
                           {/* 2026-11-06 MT UX pack — ONE next step (Fill checklist →
                               Finish → next dept; Resume when held), every other
                               action a smaller secondary below it. Same modals. */}

@@ -281,8 +281,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   and a "next step" button per card (`nextStepFor`, `:1047`).
 * **Time ring around the machine photo** (staff "In your department" cards, owner option A, 2026-12-06): `TimeRing.jsx`
   draws an SVG ring showing how much of the department target time is used, from the same `deptTimerOf` timer the chip uses
-  (`timeRing.js`: `ringTimerInput` is the one place that reads the timer; `ringTone` green < 60 %, orange 60-90 %, red >= 90 %,
-  red + gentle pulse when late, grey on hold; `timeRing.css`, reduced-motion safe). UI only; the "left / late" chip stays the text.
+  (`timeRing.js`: `ringTimerInput` is the one place that reads the timer; `ringTone` uses the chip's own `deptTimerOf` level, so ring and chip
+  always agree: green normally, amber from 80 %, red + gentle pulse when late, grey on hold; `timeRing.css`, reduced-motion safe). UI only; the "left / late" chip stays the text.
 * **My work / All machines** switch `:2346`, `:2354`; My Work buckets "Go and fix / Take in / Working on / **Still owed**" `:2410`;
   **My department / All departments** (`MyWork.jsx:85`). Staff **My Dashboard** (own departments only) `:1915`, `:4107`, `StaffMyDashboard.jsx`.
 * **Pending acceptance** section at the top `:2211`; **Departments that have been called** `:2470`; **released off the rack, waiting to be picked up** `:2376`.

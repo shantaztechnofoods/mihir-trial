@@ -10,7 +10,7 @@
   .mt-tring-val { stroke: var(--ok, #12804A); stroke-linecap: round;
     transition: stroke-dashoffset 1.2s cubic-bezier(.23, 1, .32, 1), stroke .2s ease; }
   .mt-tring.is-wait .mt-tring-val { stroke: var(--wait, #B45309); }
-  .mt-tring.is-bad .mt-tring-val, .mt-tring.is-late .mt-tring-val { stroke: var(--bad, #C8282E); }
+  .mt-tring.is-late .mt-tring-val { stroke: var(--bad, #C8282E); }
   .mt-tring.is-hold .mt-tring-val { stroke: var(--ink-4, #98A2B3); }
   .mt-tring.is-late .mt-tring-val { animation: mt-tring-pulse 2.4s ease-in-out infinite; }
   @keyframes mt-tring-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }

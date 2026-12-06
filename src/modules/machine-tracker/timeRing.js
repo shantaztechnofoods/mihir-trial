@@ -4,13 +4,16 @@
 // colour tone. No new time maths — swap ringTimerInput() if the timer helper
 // changes (e.g. machineDeptTimer / handoverClockStart from PR #402).
 
-// The one place that reads the timer shape. { target, t } is what deptTimerOf
-// returns; t = computeOverrun(...) → { actualMinutes, isOverrun, overrunMinutes }.
+// The one place that reads the timer shape. { target, t, level } is what
+// deptTimerOf returns; t = computeOverrun(...) → { actualMinutes, isOverrun },
+// level = the chip's own threshold (0 normal, 80 near limit, 100 late). The
+// ring takes its colour from that same level, so ring and chip always agree.
 export function ringTimerInput(timer, held) {
   const target = Number(timer && timer.target) || 0;
   const t = timer && timer.t;
   if (!t || !target) return null;
-  return { usedMinutes: Number(t.actualMinutes) || 0, target, late: !!t.isOverrun, held: !!held };
+  const late = !!t.isOverrun;
+  return { usedMinutes: Number(t.actualMinutes) || 0, target, late, level: late ? 100 : Number(timer.level) || 0, held: !!held };
 }
 
 // Percent of the target used, 0..100 for the ring (the label says "late").
@@ -20,13 +23,12 @@ export function ringPercent(usedMinutes, target) {
   return Math.min(100, Math.max(0, p));
 }
 
-// green < 60, orange 60-90, red >= 90, red + pulse when late, grey on hold.
-export function ringTone(percent, { late = false, held = false } = {}) {
+// Same thresholds as the chip (deptTimerOf level): normal → green, 80 % → amber,
+// late → red + pulse; on hold → grey. No thresholds of its own.
+export function ringTone(level, { late = false, held = false } = {}) {
   if (held) return "hold";
-  if (late) return "late";
-  const p = Number(percent) || 0;
-  if (p >= 90) return "bad";
-  if (p >= 60) return "wait";
+  if (late || Number(level) >= 100) return "late";
+  if (Number(level) >= 80) return "wait";
   return "ok";
 }
 
@@ -40,9 +42,9 @@ const fmt = (min) => {
 
 export function ringState(input) {
   if (!input) return null;
-  const { usedMinutes, target, late, held } = input;
+  const { usedMinutes, target, late, level, held } = input;
   const percent = ringPercent(usedMinutes, target);
-  const tone = ringTone(percent, { late, held });
+  const tone = ringTone(level, { late, held });
   const rounded = Math.round(late ? Math.max(100, (usedMinutes / target) * 100) : percent);
   const label = held
     ? `Time ring: on hold, ${rounded}% of the department target time used`

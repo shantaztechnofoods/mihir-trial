@@ -50,7 +50,11 @@ for (const theme of ["light", "dark"]) {
     const r = await read();
     const tones = Object.fromEntries(r.rings.map((x) => [x.id, x.tone]));
     ok(`${theme} ${w}px: a ring on each of the 5 working cards`, r.rings.length === 5, JSON.stringify(tones));
-    ok(`${theme} ${w}px: tones green/orange/red/late/hold`, tones[1] === "ok" && tones[2] === "wait" && tones[3] === "bad" && tones[4] === "late" && tones[5] === "hold", JSON.stringify(tones));
+    ok(`${theme} ${w}px: tones follow the chip (green/green/amber/late/hold)`, tones[1] === "ok" && tones[2] === "ok" && tones[3] === "wait" && tones[4] === "late" && tones[5] === "hold", JSON.stringify(tones));
+    ok(`${theme} ${w}px: ring tone = chip tone on every card`, await p.evaluate(() => [...document.querySelectorAll("[data-time-ring]")].every((r) => {
+      const c = document.querySelector(`[data-staff-timer='${r.dataset.timeRing}']`); if (!c) return false;
+      const chip = c.classList.contains("is-bad") ? "late" : c.classList.contains("is-wait") ? "wait" : "ok";
+      return r.dataset.ringTone === "hold" || r.dataset.ringTone === chip; })));
     ok(`${theme} ${w}px: every ring has an English aria-label`, r.rings.every((x) => /^Time ring: /.test(x.label || "")));
     ok(`${theme} ${w}px: rings inside the screen, no sideways scroll`, !r.hscroll && r.rings.every((x) => x.inView));
     ok(`${theme} ${w}px: hold ring is grey, not the late red`, r.rings.find((x) => x.id === "5")?.stroke !== r.rings.find((x) => x.id === "4")?.stroke);
