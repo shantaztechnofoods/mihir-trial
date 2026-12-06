@@ -123,29 +123,29 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 **Purpose:** the list of all items with stock, minimum, status, rates, vendor and location.
 
-* **Item table/cards** (`InventoryPage`, `InventoryPage.jsx`) with search by code, name, vendor and **location** `:846`, category filter `:836`,
-  sortable columns incl. Location `:698`, Clear filters `:882`.
-* **Metric cards** `:764-781`: Total SKUs, **Critical**, **Low Stock**, Safe, **Idle stock**.
+* **Item table/cards** (`InventoryPage`, `InventoryPage.jsx`) with search by code, name, vendor and **location** `:598`, category filter `:888`,
+  sortable columns incl. Location `:738`, Clear filters `:904`.
+* **Metric cards** `:779-797`: Total SKUs, **Critical**, **Low Stock**, Safe, **Idle stock**.
 * **Idle stock** (show-only, never blocks anything; owner approved 5 Dec 2026): an item with stock > 0 and **no inward or outward
   movement for 90+ days** (never moved → counted from its created date, `items.created_at`). Rule in `utils/idleStock.js`
   (`idleStatus`, `lastMovementByCode`, `idleSummary`; tests `tests/idleStock.test.mjs`); movement = App's `inwardLog` + `outwardLog`
-  (no extra query). Grey chip **"No movement 90d+"** on the row and phone card (`InventoryPage.jsx:357`); **Idle stock** card shows
-  the count and value (stock × last purchase rate, else default rate; "—" when no rate) and taps to filter (`:774`); **Idle** filter chip too (`:864`).
-* **Quick Add Stock / Remove Stock** per row `:386`, `:392` (needs `inventory.adjust`); Edit `:398`; More (opens detail) `:404`.
-* **Add Item** (`AddItemModal.jsx`, `handleSave` `:186`; page `handleAddItem` `InventoryPage.jsx:609`): code, name, category, unit,
+  (no extra query). Grey chip **"No movement 90d+"** on the row and phone card (`InventoryPage.jsx:361`); **Idle stock** card shows
+  the count and value (stock × last purchase rate, else default rate; "—" when no rate) and taps to filter (`:789`); **Idle** filter chip too (`:879`).
+* **Quick Add Stock / Remove Stock** per row `:400`, `:406` (needs `inventory.adjust`); Edit `:412`; More (opens detail) `:418`.
+* **Add Item** (`AddItemModal.jsx`, `handleSave` `:186`; page `handleAddItem` `InventoryPage.jsx:649`): code, name, category, unit,
   opening stock, **minimum stock**, **Storage Location** (e.g. "Rack M-2, Bin 4") `AddItemModal.jsx:335`, purchase rate, GST rate,
-  vendor, **critical item flag** + how it is checked at outward (checkbox or serial numbers; migration 026), check points, photo/drawing upload `:658`.
-* **Edit item** (`handleSaveEdit` `InventoryPage.jsx:661` → `handleUpdateItemRow` `handlers.js:44`): rename, change category, min, vendor, rates.
-  Editing **never changes stock** (`stores/itemsStore.js:341`; DB trigger `items_stock_guard`, migration 074).
+  vendor, **critical item flag** + how it is checked at outward (checkbox or serial numbers; migration 026), check points, photo/drawing upload `:642`.
+* **Edit item** (`handleSaveEdit` `InventoryPage.jsx:701` → `handleUpdateItemRow` `handlers.js:44`): rename, change category, min, vendor, rates.
+  Editing **never changes stock** (`stores/itemsStore.js:359`; DB trigger `items_stock_guard`, migration 074).
 * **Item detail** (`ItemDetailModal.jsx`): stock bar, value, history of every movement, **price history** (`shared/components/PriceHistory.jsx`),
-  Add/Remove stock with a confirm step (`handleAdjust` `:42`, Confirm `:252`), Edit `:692`, Archive `:693`.
-* **Archive item** (type ARCHIVE to confirm) `InventoryPage.jsx:278`, `:1006`; `handleDeleteRequest` `:633`, `handleConfirmDelete` `:641`
+  Add/Remove stock with a confirm step (`handleAdjust` `:71`, Confirm `:300`), Edit `:782`, Archive `:783`.
+* **Archive item** (named confirm modal "Archive item", no typing) `InventoryPage.jsx:1060`; `handleDeleteRequest` `:673`, `handleConfirmDelete` `:681`
   → `handleDeleteItemRow` `handlers.js:77` (archives, never deletes). **Restore** from the Archived section → `handleRestoreItemRow` `:94`.
-* **Import Items from Excel** (`ItemImportModal.jsx`, `handleImport` `:68`) → `handleBulkAddItems` `handlers.js:157` (new + update, failures listed).
-* **Export** the table as it is filtered/sorted to Excel `InventoryPage.jsx:710`.
-* **Price changes report** (purchase/admin roles: `pipeline.approve`) `:708`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
+* **Import Items from Excel** (`ItemImportModal.jsx`, `handleImport` `:68`) → `handleBulkAddItems` `handlers.js:158` (new + update, failures listed).
+* **Export** the table as it is filtered/sorted to Excel `InventoryPage.jsx:750`.
+* **Price changes report** (purchase/admin roles: `pipeline.approve`) `:748`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
-* **Clear Demo Data** (Trial and Live, Super Admin / Admin only via `canClearDemoData={isAdminUser(currentUser)}` + `inventory.delete`) `InventoryPage.jsx:753`, `ClearDemoDataModal` `:173`: archives (restorable, never deletes) demo items and BOMs together; BOMs box starts unticked; already-archived rows are skipped.
+* **Clear Demo Data** (Trial and Live, Super Admin / Admin only via `canClearDemoData={isAdminUser(currentUser)}` + `inventory.delete`) `InventoryPage.jsx:767` (typed ARCHIVE confirm `:285`), `ClearDemoDataModal` `:173`: archives (restorable, never deletes) demo items and BOMs together; BOMs box starts unticked; already-archived rows are skipped.
 * `handleCreateItemRow` `handlers.js:14` (create), `handleInventoryCorrection` `handlers.js:259` (Super Admin correction, see §21; wired to the **Correct stock** button in the item detail, `ItemDetailModal.jsx:759` → `handleCorrect` `ItemDetailModal.jsx:58`).
 
 **Business rules:** status is computed from stock and minimum (`shared/format.js:21` `recomputeStatus`):
@@ -453,9 +453,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 **Purpose:** ask questions about the ERP data in plain words.
 
 * Chat (`AIPage`, `AIPage.jsx`) sends a snapshot of items/POs/vendors/BOMs/machines/pending + the question to the Edge Function
-  `supabase/functions/ai-assistant` (Gemini). Opening message lists critical items, warning items and POs awaiting approval `:18-25`.
-* Quick prompts and side cards. Buttons "Reset", "Generate Report" `:101-102` and Quick Actions "WA alert to vendors",
-  "Email daily report", "Generate analytics PDF" `:198-201` have **no click action** (placeholders; nothing is created). "Auto-create all POs" is now hidden (no handler).
+  `supabase/functions/ai-assistant` (Gemini). Opening message lists critical items, warning items and POs awaiting approval `:17-25`.
+* Quick prompts `:148` (each sends its question) and Send `:159`. The header "Reset" / "Generate Report" buttons and the Quick Actions card
+  ("WA alert to vendors", "Email daily report", "Generate analytics PDF") had no click action and are **hidden** since 2026-12-06
+  (`AIPage.jsx:108`, `:186`), like "Auto-create all POs". No placeholder buttons remain on the page.
 
 ---
 
@@ -570,7 +571,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 
 | path | what it does | who (default) | where |
 |---|---|---|---|
-| Quick **Add Stock / Remove Stock** | +/− any qty, logged as Restock / Usage | `inventory.adjust` (Admin, Store Manager) | `InventoryPage.jsx:386`, `ItemDetailModal.jsx:42` |
+| Quick **Add Stock / Remove Stock** | +/− any qty, logged as Restock / Usage | `inventory.adjust` (Admin, Store Manager) | `InventoryPage.jsx:400`, `ItemDetailModal.jsx:71` |
 | **Inward** (manual receipt) | + qty with vendor/invoice note | `inward.submit` | `InwardPage.jsx:49` |
 | **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:198` |
 | **Reverse Receive** of a PO | takes back the stock the receive added (received − pending filled), gives the filled Pending Stock rows back, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:324` |
@@ -578,7 +579,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:94`; test `tests/stockEntryUndo.test.mjs` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |
 | Abort machine create | if a BOM issue fails half way, nothing stays issued | automatic | `outward/handlers.js:303` |
-| `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:259` — called by **Correct stock** (`ItemDetailModal.jsx:759`, `handleCorrect` `:58`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1206`) |
+| `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:257` — called by **Correct stock** (`ItemDetailModal.jsx:789`, `handleCorrect` `:81`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1318`) |
 | Edit item | **cannot** change stock (metadata only) | — | `stores/itemsStore.js:341` |
 
 Database rules (migration 074): stock changes only through `record_stock_movement` (trigger `items_stock_guard`), and each movement type is
@@ -758,21 +759,21 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `DashboardPage` | `src/app/lazyPages.js:39` |
 | `handleAbortMachineCreate` | `src/modules/outward/handlers.js:303` |
 | `handleAcceptHandover` | `src/modules/machine-tracker/handlers.js:629` |
-| `handleAddItem` | `src/modules/item-master/InventoryPage.jsx:609` |
+| `handleAddItem` | `src/modules/item-master/InventoryPage.jsx:649` |
 | `handleAddOutward` | `src/modules/outward/handlers.js:17` |
 | `handleAddVendor` | `src/modules/vendors/handlers.js:11` |
-| `handleAdjust` | `src/modules/item-master/ItemDetailModal.jsx:42` |
+| `handleAdjust` | `src/modules/item-master/ItemDetailModal.jsx:71` |
 | `handleAdminCleanupDone` | `src/modules/settings/handlers.js:58` |
 | `handleApprove` | `src/modules/order-pipeline/ApprovalsPage.jsx:15` |
 | `handleApproveAll` | `src/modules/order-pipeline/ApprovalsPage.jsx:17` |
 | `handleAssignRackSlot` | `src/modules/machine-tracker/handlers.js:212` |
 | `handleBackup` | `src/modules/settings/SettingsPage.jsx:122` |
 | `handleBOMIssue` | `src/modules/outward/OutwardPage.jsx:158` |
-| `handleBulkAddItems` | `src/modules/item-master/handlers.js:157` |
+| `handleBulkAddItems` | `src/modules/item-master/handlers.js:158` |
 | `handleBulkAddVendors` | `src/modules/vendors/handlers.js:61` |
 | `handleClearPending` | `src/modules/pending-stock/handlers.js:12` |
 | `handleConfirm` | `src/modules/order-pipeline/OrderPipelinePage.jsx:131` |
-| `handleConfirmDelete` | `src/modules/item-master/InventoryPage.jsx:641` |
+| `handleConfirmDelete` | `src/modules/item-master/InventoryPage.jsx:681` |
 | `handleConfirmOrder` | `src/modules/order-pipeline/handlers.js:371` |
 | `handleCreateBOM` | `src/modules/bom/handlers.js:24` |
 | `handleCreateChecklistTemplate` | `src/modules/settings/handlers.js:86` |
@@ -787,7 +788,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleDeleteItemRow` | `src/modules/item-master/handlers.js:77` |
 | `handleDeleteMachine` | `src/modules/machine-tracker/handlers.js:1064` |
 | `handleDeletePO` | `src/modules/order-pipeline/handlers.js:285` |
-| `handleDeleteRequest` | `src/modules/item-master/InventoryPage.jsx:633` |
+| `handleDeleteRequest` | `src/modules/item-master/InventoryPage.jsx:673` |
 | `handleDeleteVendor` | `src/modules/vendors/handlers.js:29` |
 | `handleDuplicateBOM` | `src/modules/bom/handlers.js:64` |
 | `handleEditVendor` | `src/modules/vendors/handlers.js:18` |
@@ -799,8 +800,8 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleFulfillGroup` | `src/modules/pending-stock/handlers.js:94` |
 | `handleFulfillPending` | `src/modules/pending-stock/handlers.js:33` |
 | `handleImport` | `src/modules/item-master/ItemImportModal.jsx:68` |
-| `handleInventoryCorrection` | `src/modules/item-master/handlers.js:259` |
-| `handleCorrect` | `src/modules/item-master/ItemDetailModal.jsx:58` (Correct stock → `handleInventoryCorrection`) |
+| `handleInventoryCorrection` | `src/modules/item-master/handlers.js:257` |
+| `handleCorrect` | `src/modules/item-master/ItemDetailModal.jsx:81` (Correct stock → `handleInventoryCorrection`) |
 | `handleInwardComplete` | `src/modules/inward/handlers.js:12` |
 | `handleUndoStockEntry` | `src/modules/inward/handlers.js:94` |
 | `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:196` |
@@ -828,7 +829,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleReverseReceive` | `src/modules/order-pipeline/handlers.js:308` |
 | `handleSave` | `src/modules/item-master/AddItemModal.jsx:186` |
 | `handleSaveBomChecklist` | `src/modules/bom/handlers.js:224` |
-| `handleSaveEdit` | `src/modules/item-master/InventoryPage.jsx:661` |
+| `handleSaveEdit` | `src/modules/item-master/InventoryPage.jsx:701` |
 | `handleSaveModules` | `src/modules/settings/handlers.js:25` |
 | `handleSaveSettings` | `src/app/App.jsx:365` |
 | `handleSaveUserDepartments` | `src/modules/settings/handlers.js:124` |
