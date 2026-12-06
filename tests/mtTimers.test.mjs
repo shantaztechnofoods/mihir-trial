@@ -89,6 +89,31 @@ test("machineDeptTimer: time on hold does not count toward the timer, the late s
   assert.equal(machineDeptTimer({}, 60, now, noOff).actualMinutes, 0);
 });
 
+test("a hold set before go-live (no time on its line) keeps its paused time after release via holdFrom", () => {
+  const t0 = ist("2026-11-02T08:00:00");
+  const onHold = { departmentEnteredAt: iso(t0), holdActive: true, holdAt: iso(t0 + 2 * H),
+    history: [{ note: "Put ON HOLD by A: old", date: "2 Nov 2026" }] };
+  assert.equal(machineDeptTimer(onHold, 8 * 60, t0 + 9 * H, noOff).actualMinutes, 120, "frozen while on hold");
+  const released = { departmentEnteredAt: iso(t0), holdActive: false, holdAt: null,
+    history: [...onHold.history, { note: "Released from ON HOLD by A", at: iso(t0 + 9 * H), kind: "hold_released", holdFrom: iso(t0 + 2 * H) }] };
+  const r = machineDeptTimer(released, 8 * 60, t0 + 9 * H, noOff);
+  assert.equal(r.actualMinutes, 120, "no jump after release");
+  assert.equal(r.isOverrun, false);
+  assert.equal(machineDeptTimer(released, 8 * 60, t0 + 10 * H, noOff).actualMinutes, 180, "runs again after release");
+  // a timed hold line wins; holdFrom on the release is then not double-counted
+  const both = { departmentEnteredAt: iso(t0), history: [{ kind: "hold", at: iso(t0 + 2 * H) },
+    { kind: "hold_released", at: iso(t0 + 9 * H), holdFrom: iso(t0 + 2 * H) }] };
+  assert.equal(holdPausedMinutes(both, t0, t0 + 10 * H, noOff), 7 * 60);
+  const h = readFileSync(new URL("../src/modules/machine-tracker/handlers.js", import.meta.url), "utf8");
+  assert.match(h, /\.\.\.\(!hold && m\.holdAt \? \{ holdFrom: m\.holdAt \} : \{\}\)/);
+});
+
+test("Reports: accepted rack hand-overs are timed from the release, not from sentAt", () => {
+  const src = readFileSync(new URL("../src/modules/reports/ReportCenterPage.jsx", import.meta.url), "utf8");
+  assert.doesNotMatch(src, /Date\.parse\(h\.sentAt\)/);
+  assert.equal((src.match(/Date\.parse\(handoverClockStart\(h\) \|\| h\.sentAt\)/g) || []).length, 3);
+});
+
 test("machineDeptTimer: on hold right now → frozen at holdAt", () => {
   const t0 = ist("2026-11-02T08:00:00");
   const m = { departmentEnteredAt: iso(t0), holdActive: true, holdAt: iso(t0 + 3 * H) };
@@ -100,7 +125,7 @@ test("machineDeptTimer: on hold right now → frozen at holdAt", () => {
 
 test("hold handler stamps `at` and `kind` on the history entry; timers use machineDeptTimer", () => {
   const h = readFileSync(new URL("../src/modules/machine-tracker/handlers.js", import.meta.url), "utf8");
-  assert.match(h, /note, at: now, kind: hold \? "hold" : "hold_released" \}/);
+  assert.match(h, /note, at: now, kind: hold \? "hold" : "hold_released",/);
   const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
   assert.match(page, /m\.departmentEnteredAt \? machineDeptTimer\(m, target, nowTick\) : null/);       // deptTimerOf
   assert.match(page, /machineDeptTimer\(machine, expectedMin, nowTick\)/);                              // Finish & Transfer modal
@@ -123,8 +148,8 @@ test("deadlineAlertPlan: all machines, late first, skips on-hold and already-fir
   assert.equal(U.deadlineAlertText(p.alert), "⏰ 2 machines need attention — 1 late, 1 near the time limit");
   assert.equal(U.deadlineAlertText({ count: 3, lateCount: 0 }), "⏳ 3 machines need attention — 3 near the time limit");
 });
-test("deadlineAlertPlan: a machine the strip is showing gets no popup, but is marked alerted", () => {
-  const rows = [row(1, 100), row(2, 80)];
+test("deadlineAlertPlan: a near-limit machine the strip is showing gets no popup, but is marked alerted", () => {
+  const rows = [row(1, 80), row(2, 80)];
   const p = U.deadlineAlertPlan(rows, new Set(), [U.nearLimitKey(rows[0].m, "Assembly"), U.nearLimitKey(rows[1].m, "Assembly")]);
   assert.equal(p.alert, null);
   assert.equal(p.markFired.length, 2);
@@ -132,6 +157,17 @@ test("deadlineAlertPlan: a machine the strip is showing gets no popup, but is ma
   assert.equal(q.alert.count, 1);
   assert.equal(q.alert.first.m.id, 2);
   assert.deepEqual(U.deadlineAlertPlan([], [], []), { markFired: [], alert: null });
+});
+test("deadlineAlertPlan: the step to LATE alarms even while the strip shows the machine", () => {
+  const near = row(1, 80), late = row(1, 100);
+  const strip = [U.nearLimitKey(near.m, "Assembly")];
+  const first = U.deadlineAlertPlan([near], [], strip);
+  assert.equal(first.alert, null, "near-limit: the strip is enough");
+  const next = U.deadlineAlertPlan([late], first.markFired, strip);
+  assert.equal(next.alert.count, 1);
+  assert.equal(next.alert.lateCount, 1);
+  assert.deepEqual(next.markFired, ["1|Assembly|E|100"]);
+  assert.equal(U.deadlineAlertPlan([late], [...first.markFired, ...next.markFired], strip).alert, null, "only once");
 });
 test("MachinePage deadlineWatch skips on-hold machines and uses the plan", () => {
   const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");

@@ -1022,8 +1022,10 @@ export function createMachineTrackerHandlers(shell) {
     const dateStr = fmtDate(new Date());
     const who = currentUser?.name || currentUser?.email || "user";
     const note = hold ? `Put ON HOLD by ${who}: ${why}` : `Released from ON HOLD by ${who}${why ? `: ${why}` : ""}`;
-    // 2026-12-06 — `at` + `kind` let the department timer leave out time on hold.
-    const nextHistory = [...(m.history || []), { stage: m.stage, date: dateStr, note, at: now, kind: hold ? "hold" : "hold_released" }];
+    // 2026-12-06 — `at` + `kind` let the department timer leave out time on
+    // hold; a release also keeps when the hold began (holdFrom), so a hold
+    // whose own line has no time (set before this change) is still paused.
+    const nextHistory = [...(m.history || []), { stage: m.stage, date: dateStr, note, at: now, kind: hold ? "hold" : "hold_released", ...(!hold && m.holdAt ? { holdFrom: m.holdAt } : {}) }];
     const patch = hold
       ? { holdActive: true, holdReason: why, holdBy: currentUser.id, holdAt: now }
       : { holdActive: false, holdReason: "", holdBy: null, holdAt: null };

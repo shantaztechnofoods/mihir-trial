@@ -135,7 +135,7 @@ export function ReportCenterPage({
     const heldHandovers = filteredHandovers.filter((h) =>
       h.status === "pending"
         ? isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now())
-        : (h.acceptedAt && (Date.parse(h.acceptedAt) - Date.parse(h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0))
+        : (h.acceptedAt && (Date.parse(h.acceptedAt) - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0))
     ).length;
     const openPending = filteredPending.filter((p) => p.status === "open").length;
     const resolvedPending = filteredPending.filter((p) => p.status === "resolved").length;
@@ -156,12 +156,13 @@ export function ReportCenterPage({
   const holdRows = filteredHandovers
     .filter((h) => {
       if (h.status === "pending") return isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now());
-      if (h.acceptedAt) return (Date.parse(h.acceptedAt) - Date.parse(h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0);
+      if (h.acceptedAt) return (Date.parse(h.acceptedAt) - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000 > (h.acceptTimeoutMinutes || 0);
       return false;
     })
     .map((h) => {
       const until = h.acceptedAt ? Date.parse(h.acceptedAt) : Date.now();
-      const timeToAccept = Math.max(0, Math.floor((until - Date.parse(h.sentAt)) / 60000));
+      // 2026-12-06 — rack hops: the acceptance clock starts at the release.
+      const timeToAccept = Math.max(0, Math.floor((until - Date.parse(handoverClockStart(h) || h.sentAt)) / 60000));
       const held = Math.max(0, timeToAccept - (h.acceptTimeoutMinutes || 0));
       return {
         Machine: h.bomKey, Serial: h.serialNo || "", From: h.fromDepartment, To: h.toDepartment,

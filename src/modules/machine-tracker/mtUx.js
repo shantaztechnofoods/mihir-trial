@@ -81,8 +81,9 @@ export function nearLimitList(rows, dismissed) {
 // ── 3b. Near-deadline voice popup (2026-12-06) ───────────────────────────
 // rows: [{ m, dept, level (80 | 100), ... }] from the department timer.
 // fired: keys already alerted (localStorage). stripKeys: nearLimitKey of the
-// rows the near-limit strip is showing right now — the strip is enough for
-// those, so no popup for them (they are still marked as alerted).
+// rows the near-limit strip is showing right now — the strip is enough for a
+// NEAR-limit row (no popup, still marked as alerted), but the step to LATE
+// always alarms, even for a machine the strip is showing.
 // → { markFired: [keys], alert: null | { rows, first, count, lateCount } }
 // Machines ON HOLD are skipped (same as the strip). Every fresh machine is
 // in the alert, most urgent (late) first, not only the first one.
@@ -92,7 +93,7 @@ export function deadlineAlertPlan(rows, fired, stripKeys) {
   const strip = stripKeys instanceof Set ? stripKeys : new Set(stripKeys || []);
   const fresh = (rows || []).filter((x) => x && x.m && x.level > 0 && !x.m.holdActive && !seen.has(deadlineAlertKey(x)));
   const markFired = fresh.map(deadlineAlertKey);
-  const toAlert = fresh.filter((x) => !strip.has(nearLimitKey(x.m, x.dept)))
+  const toAlert = fresh.filter((x) => x.level === 100 || !strip.has(nearLimitKey(x.m, x.dept)))
     .sort((a, b) => (b.level === 100) - (a.level === 100));
   if (!toAlert.length) return { markFired, alert: null };
   return { markFired, alert: { rows: toAlert, first: toAlert[0], count: toAlert.length, lateCount: toAlert.filter((x) => x.level === 100).length } };

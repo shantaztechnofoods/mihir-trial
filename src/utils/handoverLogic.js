@@ -248,7 +248,7 @@ function holdEventKind(e) {
 export function holdIntervals(machine, fromMs, nowMs = Date.now()) {
   if (!machine || !Number.isFinite(fromMs) || !Number.isFinite(nowMs) || nowMs <= fromMs) return [];
   const events = (Array.isArray(machine.history) ? machine.history : [])
-    .map((e) => ({ kind: holdEventKind(e), t: toMs(e && e.at) }))
+    .map((e) => ({ kind: holdEventKind(e), t: toMs(e && e.at), from: toMs(e && e.holdFrom) }))
     .filter((e) => e.kind && Number.isFinite(e.t))
     .sort((a, b) => a.t - b.t);
   const raw = [];
@@ -256,6 +256,9 @@ export function holdIntervals(machine, fromMs, nowMs = Date.now()) {
   for (const e of events) {
     if (e.kind === "hold") { if (open == null) open = e.t; }
     else if (open != null) { raw.push([open, e.t]); open = null; }
+    // A release whose hold line has no time (holds set before 2026-12-06)
+    // carries the hold start itself (holdFrom = the machine's holdAt).
+    else if (Number.isFinite(e.from) && e.from < e.t) raw.push([e.from, e.t]);
   }
   if (machine.holdActive) {
     const ha = toMs(machine.holdAt);

@@ -322,10 +322,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   waits on the rack (migration 036), so a released rack machine is not "Late" at once (2026-12-06).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
   which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
-  `handleSetMachineHold`, plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
+  `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
   the machine card, Finish & Transfer, the Trial certificate, the Dashboard delayed list and the Production line.
 * **Near-deadline voice popup** skips machines on hold, alerts every machine that crosses the line (one combined
-  "N machines need attention" alert), and stays quiet for machines the near-limit strip already shows (`deadlineAlertPlan`, `mtUx.js`).
+  "N machines need attention" alert), and stays quiet for machines the near-limit strip already shows while they are only near the limit (the step to late always alarms) (`deadlineAlertPlan`, `mtUx.js`).
   "My work today" does not count a machine on hold as late (`myWorkSummary`).
 * **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
   (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
