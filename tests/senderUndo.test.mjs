@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { appSource } from "./helpers/source.mjs";
 import {
-  SENDER_UNDO_WINDOW_MS, senderUndoState, canTakeBackHandover, formatUndoCountdown,
+  SENDER_UNDO_WINDOW_MS, SENDER_UNDO_CLOCK_TOLERANCE_MS, senderUndoState, canTakeBackHandover, formatUndoCountdown,
 } from "../src/utils/handoverLogic.js";
 
 const T0 = Date.parse("2026-11-03T10:00:00.000Z");
@@ -25,10 +25,26 @@ test("sender may undo inside 5 minutes, with the time left", () => {
   assert.equal(formatUndoCountdown(s.remainingMs), "4:32");
 });
 
-test("at and after 5 minutes Undo is refused (expired)", () => {
-  assert.deepEqual(senderUndoState(ho(), mech, T0 + 300_000), { allowed: false, remainingMs: 0, reason: "expired" });
-  assert.equal(senderUndoState(ho(), mech, T0 + 6 * 60_000).reason, "expired");
+test("no server offset: Undo is refused at and after 5 + 2 minutes (phone-clock tolerance)", () => {
+  assert.equal(SENDER_UNDO_CLOCK_TOLERANCE_MS, 120_000);
+  assert.deepEqual(senderUndoState(ho(), mech, T0 + 420_000), { allowed: false, remainingMs: 0, reason: "expired" });
+  assert.equal(senderUndoState(ho(), mech, T0 + 8 * 60_000).reason, "expired");
   assert.equal(senderUndoState(ho(), mech, T0 + 299_999).allowed, true);
+  // Inside the tolerance: still allowed, countdown reads 0:00.
+  const g = senderUndoState(ho(), mech, T0 + 6 * 60_000);
+  assert.equal(g.allowed, true); assert.equal(g.remainingMs, 0); assert.equal(g.grace, true);
+  assert.equal(senderUndoState(ho(), mech, T0 + 419_999).allowed, true);
+});
+
+test("with a server-time offset the window is exactly 5 minutes on the server clock", () => {
+  // phone runs 3 min slow: phone 10:02 = server 10:05 → expired
+  assert.equal(senderUndoState(ho(), mech, T0 + 120_000, { serverOffsetMs: 180_000 }).reason, "expired");
+  // phone runs 3 min fast: phone 10:07 = server 10:04 → 1 min left
+  const s = senderUndoState(ho(), mech, T0 + 420_000, { serverOffsetMs: -180_000 });
+  assert.equal(s.allowed, true); assert.equal(s.remainingMs, 60_000); assert.equal(s.grace, undefined);
+  assert.equal(senderUndoState(ho(), mech, T0 + 300_000, { serverOffsetMs: 0 }).reason, "expired");
+  // a non-numeric offset falls back to the tolerant phone-clock gate
+  assert.equal(senderUndoState(ho(), mech, T0 + 330_000, { serverOffsetMs: "x" }).allowed, true);
 });
 
 test("accepted hand-over is refused", () => {
@@ -57,7 +73,7 @@ test("canTakeBackHandover: admin always (pending), others only via the sender wi
   assert.equal(canTakeBackHandover(ho(), admin, T0 + 3_600_000), true);
   assert.equal(canTakeBackHandover(ho({ status: "accepted" }), admin, T0), false);
   assert.equal(canTakeBackHandover(ho(), mech, T0 + 60_000), true);
-  assert.equal(canTakeBackHandover(ho(), mech, T0 + 600_000), false);
+  assert.equal(canTakeBackHandover(ho(), mech, T0 + 600_000), false); // past 5 + 2 min
   assert.equal(canTakeBackHandover(ho(), other, T0 + 60_000), false);
 });
 
