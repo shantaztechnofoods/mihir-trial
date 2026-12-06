@@ -414,6 +414,28 @@ body .dark-panel .text-gray-400  { color: rgba(255,255,255,0.64); }
 body .dark-panel .text-slate-500,
 body .dark-panel .text-gray-500  { color: rgba(255,255,255,0.56); }
 
+/* Trial Certificate stays paper in dark mode (2026-12-06, owner "ha"). The form
+   keeps its white sheet (every dark background remap already skips
+   `.tc-form *`) because it matches the printed certificate, but the dark-mode
+   text tokens above (--text*, resolved from --p-tx1/2/3 at :root) still reached
+   inside it: #eef3f5 on #fff = 1.12:1. Re-pin the light ink here so the rules
+   above, the inherited panel colour and the table headings all resolve to dark
+   ink on the paper again. Values = the light-mode tokens (index.css :root and
+   world-ui.css light --p-*); all clear 4.5:1 on #fff and on #f6f8fb. */
+:root[data-theme="dark"] .tc-form {
+  color-scheme: light;
+  --p-tx1: #0C1B1E; --p-tx2: #34484C; --p-tx3: #56696E;
+  --p-line: #D9E2E4; --p-line2: #B8C7CA;
+  --text: #1f2937; --text-strong: #111827; --text-muted: #374151;
+  --text-dim: #45505f; --text-faint: #55606f; --text-placeholder: #6b7280; --text-disabled: #9ca3af;
+  --ink: #0C1B1E; --ink-2: #34484C; --ink-3: #56696E; --ink-4: #56696E;
+  --ink-900: #0C1B1E; --ink-700: #34484C; --ink-500: #56696E; --ink-400: #56696E;
+}
+/* The on-screen preview's sheet footer (TrialCertificateSheet's own #8b919b,
+   3.17:1 on the paper, both themes) → #6b7280, 4.83:1. Screen only: the
+   printed certificate keeps its own stylesheet untouched. */
+@media screen { .tc-form .tc-sheet .tc-foot { color: #6b7280; } }
+
 /* Placeholders — a shade lighter than --text-dim on purpose, so an empty field
    does not read as a filled one. 4.83:1, still comfortably legible. */
 body input::placeholder,
