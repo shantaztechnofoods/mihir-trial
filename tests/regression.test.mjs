@@ -345,6 +345,8 @@ const AUDIT_EVENT_TYPES = [
   "bom_checklist_changed",
   // Migration 029 — department-employees admin audit.
   "user_departments_updated",
+  // 2026-12-06 — Settings → Data & Backup full backup (Super Admin / Admin).
+  "data_backup_downloaded", "data_backup_failed",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {

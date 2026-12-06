@@ -24,6 +24,7 @@ const Pill = ({ status }) => {
   const r = RESULT[status] || { label: status, color: "#475569", bg: "rgba(17,24,39,0.06)" };
   return <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full whitespace-nowrap" style={{ color: r.color, background: r.bg }}>{r.label}</span>;
 };
+export const DRIVE_NOT_SET_UP = "Google Drive backup is not set up on this site yet. Ask the developer.";
 const btn = "inline-flex items-center justify-center text-[12px] font-semibold h-9 px-3.5 rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 const btnGhost = `${btn} border-slate-200 text-slate-700 bg-white hover:bg-slate-50`;
 const btnPrimary = `${btn} text-white`;
@@ -35,11 +36,14 @@ export function DriveBackupPanel() {
   const [msg, setMsg] = useState(null);     // { tone, text }
   const watchUntil = useRef(0);
   const [watch, setWatch] = useState(0); // bumps after "Connect" so polling starts
+  // The drive-backup function is not deployed on this site: a calm grey note, not a red error.
+  const [notDeployed, setNotDeployed] = useState(false);
 
   const load = useCallback(async () => {
     const r = await driveBackup("status");
-    if (r.success) setSt(r);
-    else setMsg({ tone: "err", text: r.notDeployed ? "Drive backup is not installed on the server yet." : r.error });
+    if (r.success) { setSt(r); setNotDeployed(false); }
+    else if (r.notDeployed) { setNotDeployed(true); setMsg(null); }
+    else setMsg({ tone: "err", text: r.error });
     return r;
   }, []);
 
@@ -71,7 +75,11 @@ export function DriveBackupPanel() {
     setBusy(action); setMsg(null);
     const r = await driveBackup(action);
     setBusy("");
-    if (!r.success) { setMsg({ tone: "err", text: r.error }); return; }
+    if (!r.success) {
+      if (r.notDeployed) { setNotDeployed(true); setMsg(null); return; }
+      setMsg({ tone: "err", text: r.error });
+      return;
+    }
     if (action === "connect" && r.url) {
       watchUntil.current = Date.now() + 3 * 60 * 1000;
       window.open(r.url, "_blank", "noopener");
@@ -131,13 +139,18 @@ export function DriveBackupPanel() {
             </>
           ) : (
             <button type="button" className={btnPrimary} style={{ background: "#2640B0", borderColor: "#2640B0" }}
-                    disabled={!!busy || (st && !st.configured)} onClick={() => act("connect")}>
+                    disabled={!!busy || notDeployed || (st && !st.configured)} onClick={() => act("connect")}>
               {busy === "connect" ? "Opening…" : "Connect Google Drive"}
             </button>
           )}
         </div>
       </div>
 
+      {notDeployed && (
+        <div data-drive-not-setup className="mt-3 text-[11px] text-slate-500">
+          {DRIVE_NOT_SET_UP}
+        </div>
+      )}
       {st && !st.configured && (
         <div className="mt-3 text-[11px] text-slate-500">Server setup is not finished (Google sign-in keys). The administrator completes this once.</div>
       )}
