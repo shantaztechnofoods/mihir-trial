@@ -4,6 +4,7 @@
 // handler into the Machine Tracker pages exactly as before.
 import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { updateMachine as machineUpdate } from "../../stores/machinesStore.js";
+import { tcStampSigned } from "./certRules.js";
 
 export function createTrialCertificateHandlers(shell) {
   const { authCanDo, currentUser, logAudit, machineLog, setMachineLog } = shell;
@@ -17,10 +18,17 @@ export function createTrialCertificateHandlers(shell) {
     const machine = machineLog.find((m) => String(m.id) === String(machineId));
     if (!machine) return { success: false, error: "Machine not found" };
     if (!cert || typeof cert !== "object") return { success: false, error: "No certificate data" };
-    const next = { ...cert, updatedAt: new Date().toISOString(), updatedBy: currentUser.id };
+    const nowIso = new Date().toISOString();
+    const prevCert = machine.trialCertificate || null;
+    // signedAt is kept from the first signing; updatedAt moves on every save.
+    const next = { ...tcStampSigned(prevCert, cert, nowIso), updatedAt: nowIso, updatedBy: currentUser.id };
     setMachineLog((prev) => prev.map((m) => (String(m.id) === String(machineId) ? { ...m, trialCertificate: next } : m)));
     const r = await machineUpdate(machineId, { trialCertificate: next });
-    if (!r.success) return r;
+    if (!r.success) {
+      // Save failed: put the old certificate back on screen (only if nothing newer replaced ours).
+      setMachineLog((prev) => prev.map((m) => (String(m.id) === String(machineId) && m.trialCertificate === next ? { ...m, trialCertificate: prevCert } : m)));
+      return r;
+    }
     logAudit({
       type: "trial_certificate_updated", module: "Machine",
       action: `Trial Certificate updated: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`,
