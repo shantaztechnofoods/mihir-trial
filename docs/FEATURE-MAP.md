@@ -239,12 +239,18 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   ("↑ ₹3 (+23%)"); nothing shown when same, cheaper or first purchase.
 * **Order column**: Confirm Order + ETA (`handleConfirm` `:131`, Confirm & Start Follow-Up `:986`, custom date `:977`) → `handleConfirmOrder` `handlers.js:371`.
 * **Follow-ups**: due / overdue list, Follow-Up Done (`handleFuDone` `:137`) → `handleFollowUpDone` `handlers.js:395`.
-* **Mark Received** (`handleReceive` `:142`) → `handleReceivePO` `handlers.js:112`: stock in, inward rows, **open Pending Stock for those
-  items filled automatically** `:133`, one DB transaction (RPC `receive_po`).
+* **Mark Received** (`handleReceive` `:148`) → `handleReceivePO` `handlers.js:116`: stock in, inward rows, **open Pending Stock for those
+  items filled automatically**, one DB transaction (RPC `receive_po`). The fill is planned **once per item code** (an item on two
+  lines of one PO is added up first; `receiveMath.js`), stock gets received − filled, and the on-screen inward rows match the DB
+  (qty after the fill, 0-qty lines skipped, `inward_ids` mapped line by line). The "Received" activity entry keeps `added` + `fills`.
+  The page waits for the receive and shows "Received" only when it worked. A PO whose ordered total is 0 can still be closed:
+  "Mark received (no quantities)" (`ReceiveGoodsSheet.jsx`).
 * **WhatsApp the PO to the vendor** (WA `:452`, `utils/whatsapp.js:78`), **PO PDF** `:686` (`utils/poTemplate.js:308`), View PO / PO detail
   (`PODetailModal.jsx`: Edit, Delete, Approve, Mark Ordered, Mark Received).
 * **PO Search Center** (`POSearchCenter.jsx`): search all POs, paged.
-* **Super Admin corrections**: **Reverse Receive** `:922` → `handleReverseReceive` `handlers.js:308` (takes the stock back out, PO back to ordered);
+* **Super Admin corrections**: **Reverse Receive** `:922` → `handleReverseReceive` `handlers.js:324` (takes back only what the receive added = received − pending filled,
+  reopens / re-creates the Pending Stock rows that receive filled, audit `po_receive_reversed` lists `stockTakenBack`,
+  `pendingReopened`, `pendingRestored`; POs received before this record existed fall back to the received qty; PO back to ordered);
   **Delete Record** (test/incorrect PO) `:883` → `handleDeletePO` `handlers.js:285`.
 * **PO template settings** (`POSettings.jsx`, shown in Settings): several companies, active company, logo, T&C, declaration, reset to default.
 * Older screens kept but not in the menu: `PurchasePage` (`PurchasePage.jsx:14`), `ApprovalsPage` (`ApprovalsPage.jsx:10`, `handleApprove` `:15`,
@@ -510,7 +516,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | Quick **Add Stock / Remove Stock** | +/− any qty, logged as Restock / Usage | `inventory.adjust` (Admin, Store Manager) | `InventoryPage.jsx:386`, `ItemDetailModal.jsx:42` |
 | **Inward** (manual receipt) | + qty with vendor/invoice note | `inward.submit` | `InwardPage.jsx:49` |
 | **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:198` |
-| **Reverse Receive** of a PO | takes received stock back out, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:308` |
+| **Reverse Receive** of a PO | takes back the stock the receive added (received − pending filled), gives the filled Pending Stock rows back, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:324` |
 | **Delete PO record** | removes a test/wrong PO and its inward rows | Super Admin only | `OrderPipelinePage.jsx:883`, `handlers.js:285` |
 | **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:94`; test `tests/stockEntryUndo.test.mjs` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |

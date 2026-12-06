@@ -23,7 +23,9 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
   if (!po) return null;
   const rows   = buildReceiveRows(lines, vals.map((v) => (v === "" ? 0 : v)));
   const totals = receiveTotals(rows);
-  const nothing = totals.received <= 0;
+  // A PO whose lines all have 0 ordered can still be closed ("Mark received (no quantities)").
+  const noQty   = totals.ordered <= 0;
+  const nothing = !noQty && totals.received <= 0;
 
   const setVal = (i, v) => setVals((prev) => prev.map((x, j) => (j === i ? v : x)));
   const step = (i, d) => setVal(i, String(clampReceived((Number(vals[i]) || 0) + d, rows[i].ordered)));
@@ -102,7 +104,7 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
             <button type="button" onClick={confirm} disabled={busy || nothing}
                     className="h-11 px-5 rounded-xl text-sm font-black text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ background: "#15803d", border: "1px solid rgba(34,197,94,0.5)" }}>
-              {busy ? "Receiving…" : `Receive ${totals.received} of ${totals.ordered}`}
+              {busy ? "Receiving…" : noQty ? "Mark received (no quantities)" : `Receive ${totals.received} of ${totals.ordered}`}
             </button>
           </div>
         </div>

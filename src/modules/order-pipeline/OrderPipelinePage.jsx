@@ -149,9 +149,12 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     const po = pos.find((p) => p.id === poId);
     if (po) setReceiveSheet(po);
   };
-  const confirmReceive = (poId, receivedLines) => {
+  // Wait for the receive; the "Received" toast shows only when it worked (a failure already shows its own error).
+  const confirmReceive = async (poId, receivedLines) => {
+    let res = null;
+    try { res = await onReceivePO(poId, receivedLines); } catch (e) { res = { success: false, error: e?.message }; }
     setReceiveSheet(null);
-    onReceivePO(poId, receivedLines);
+    if (!res || res.success !== true) return;
     setReceiveToast(poId); setTimeout(() => setReceiveToast(null), 3000);
   };
   const openCreatePO = (item, overrideQty) => {
