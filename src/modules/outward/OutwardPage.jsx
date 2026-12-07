@@ -927,13 +927,23 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                                     className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
                               <span>📤</span>Open BOM (Issue)
                             </button>
-                            {canDo("outward","editBOM") && (
+                            {/* 2026-12-07 — restored for outward.bom (950a982): Store Manager /
+                                Production open the BOM read-only to see lines and cost. Editing
+                                inside the drawer still needs outward.editBOM (BOMDrawer); Issue Stock
+                                without a serial (kit issue) works again for outward.bom. */}
+                            {(canDo("outward","editBOM") || canDo("outward","bom")) && (
                             <button onClick={() => { setActionsKey(null); setActiveSerial(""); setFillTarget(null); setOpenBOM(bomKey); }}
                                     className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
-                              <span><Glyph e="✏️" size={14} /></span>Edit BOM
+                              {canDo("outward","editBOM")
+                                ? <><span><Glyph e="✏️" size={14} /></span>Edit BOM</>
+                                : <><span><Glyph e="📄" size={14} /></span>View BOM</>}
                             </button>
                             )}
-                            {onDuplicateBOM && canDo("outward","editBOM") && (
+                            {/* 2026-12-07 (owner yes 17:29) — Duplicate / Archive are shown again to every
+                                outward.bom login, as before ce54936. The write itself still needs
+                                outward.editBOM: handleDuplicateBOM / handleDeleteBOM refuse without it,
+                                and RLS bom_insert / bom_update is the real enforcer. */}
+                            {onDuplicateBOM && (canDo("outward","editBOM") || canDo("outward","bom")) && (
                               <button onClick={() => {
                                         setActionsKey(null);
                                         const res = onDuplicateBOM(bomKey);
@@ -965,7 +975,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                                 The action is ALWAYS rendered when the operator
                                 has bom-edit permission; the destructive rules
                                 are enforced by the confirm modal that follows. */}
-                            {onDeleteBOM && computeBOMDeletionInfo && canDo("outward","editBOM") && (
+                            {onDeleteBOM && computeBOMDeletionInfo && (canDo("outward","editBOM") || canDo("outward","bom")) && (
                               <button onClick={() => {
                                         setActionsKey(null);
                                         const info = computeBOMDeletionInfo(bomKey);

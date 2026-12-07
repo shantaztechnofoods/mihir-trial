@@ -980,10 +980,12 @@ export default function App() {
       desc:  `${m.bomLabel || ""}${m.serialNo ? " · S/N: " + m.serialNo : ""} · Completed ${m.completedDate || ""}`,
     }))),
   ];
-  // 2026-12-06 (bell audit) — only notifications for pages this login may open;
-  // the badge counts the same list. Dismissed ids are kept per user (localStorage).
-  const visibleNotifs = visibleNotifications(notifications, canOpenPage);
-  const activeNotifs  = activeNotifications(notifications, canOpenPage, dismissedIds);
+  // 2026-12-07 (owner yes 17:29) — the bell shows every alert to every login again, as
+  // before 0bf46b2 (Production too: low stock, PO approval, follow-up). The badge counts
+  // the same list. Tapping still only opens a page this login may open (openPageIfAllowed).
+  // Dismissed ids are kept per user (localStorage).
+  const visibleNotifs = visibleNotifications(notifications, null);
+  const activeNotifs  = activeNotifications(notifications, null, dismissedIds);
   const bellUserId = currentUser?.id || null;
   // Off-day reminders stay dismissed per date (per user, across reloads).
   const dismissWorkDays = (ids) => {
@@ -1512,9 +1514,11 @@ export default function App() {
       {/* ── Global overlays ── */}
       {showSearch && (
         <SafeBoundary name="global-search" label="search" overlay onClose={() => setShowSearch(false)}>
+        {/* 2026-12-07 (owner yes 17:29) — every result type for every login again (no
+            canOpen filter), as before 0bf46b2; a tap still opens only a page this login may open. */}
         <GlobalSearch
           items={items} pos={pos} vendorList={vendorList} machineLog={machineLog}
-          canOpen={canOpenPage} currency={settings?.currency}
+          currency={settings?.currency}
           onClose={() => setShowSearch(false)}
           onNavigate={(page) => { openPageIfAllowed(page); setMobileNavOpen(false); }}
         />

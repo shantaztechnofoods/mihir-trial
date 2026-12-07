@@ -27,11 +27,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (`shared/components/LoginBrand3D.jsx`, `shantazLogoScene.js`). "Sign in again" banner when the session expires `app/App.jsx:858`.
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:18`), collapse/expand `Sidebar.jsx:135`,
   Search button `Sidebar.jsx:55`. On a phone, a bottom bar with "More" / "All pages" `app/App.jsx:1739`.
-* **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
-  can open its page, `app/layout/notifAccess.js`), with keyboard navigation
+* **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (every type for every login again,
+  owner yes 2026-12-07, as before 0bf46b2; a tap opens only a page the role may open), with keyboard navigation
   (`handleKeyDown` `app/layout/GlobalSearch.jsx:161`), **voice search** (mic) `:191`, Clear `:190`, Show all `:267`.
 * **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:70`, Clear all `:44`. Shows (and the bell badge counts)
-  only notifications for pages the role can open; dismissed ids are kept per user in localStorage (`app/layout/notifAccess.js`),
+  every alert to every login again, Production included: low stock, PO approval, follow-up (owner yes 2026-12-07, as before
+  0bf46b2); a tap opens only a page the role may open (`openPageIfAllowed`); dismissed ids are kept per user in localStorage (`app/layout/notifAccess.js`),
   and cleared from memory on logout / user change. A dismissed Pending Materials alert comes back when a pending row is added or its
   qty changes; a dismissed Follow-Up Due alert comes back when the follow-up is due again (`pendingAlertId`, 2026-12-07). Search and the panel trap focus (`useDialogFocus`, `aria-modal`).
   **Off-day reminder** (Super Admin / Admin only, 2026-12-06): 2 days before, 1 day before and on a Tuesday / holiday —
@@ -91,8 +92,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 * Greeting header + "+ New PO" (opens Order Pipeline) `DashboardPage.jsx:170`.
   The old "WhatsApp Alert" / "Send Report" placeholder buttons (no click action) were removed on 2026-12-06.
-  Every Dashboard link is role-aware: a link to a page this role can't open is hidden, and the PO tiles and
-  the Pending PO Approvals card show only for roles that can open Order Pipeline. Counts come from
+  Every Dashboard link is role-aware: a link to a page this role can't open is hidden. The PO tiles and
+  the Pending PO Approvals card show to every Dashboard role again (owner yes 2026-12-07 17:29, as before 0bf46b2);
+  for a role without Order Pipeline they are plain numbers with no jump. Counts come from
   `modules/dashboard/dashboardStats.js` (Delayed excludes machines on hold / waiting to accept; On Hold counts each
   machine once; Materials Blocking adds up pending qty per item code, rounded with `roundQty`).
 * **Nine KPI tiles**, each tile opens its page `DashboardPage.jsx:134-142`, `DashboardPage.jsx:186`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
@@ -135,6 +137,8 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Item table/cards** (`InventoryPage`, `InventoryPage.jsx`) with search by code, name, vendor and **location** `:591`, category filter `:881`,
   sortable columns incl. Location `:731`, Clear filters `:897`.
 * **Metric cards** `:772-790`: Total SKUs, **Critical**, **Low Stock**, Safe, **Idle stock**.
+* **ATTENTION panel** (critical + low-stock chips, tap opens the item): **expanded by default** on every screen size again
+  (owner yes 2026-12-07, as before 17b9dbe); ▲ Hide Items folds it for that visit only.
 * **Idle stock** (show-only, never blocks anything; owner approved 5 Dec 2026): an item with stock > 0 and **no inward or outward
   movement for 90+ days** (never moved → counted from its created date, `items.created_at`). Rule in `utils/idleStock.js`
   (`idleStatus`, `lastMovementByCode`, `idleSummary`; tests `tests/idleStock.test.mjs`); movement = App's `inwardLog` + `outwardLog`
@@ -162,6 +166,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:741`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
 * **Clear Demo Data** (Trial and Live, Super Admin / Admin only via `canClearDemoData={isAdminUser(currentUser)}` + `inventory.delete`) `InventoryPage.jsx:759` (typed ARCHIVE confirm `:286`), `ClearDemoDataModal` `:175`: archives (restorable, never deletes) demo items and BOMs together; BOMs box starts unticked; already-archived rows are skipped.
+  Shown on phones too again (owner yes 2026-12-07; e4a2e99 had hidden it below 640 px).
 * `handleCreateItemRow` `handlers.js:14` (create), `handleInventoryCorrection` `handlers.js:257` (Super Admin correction, see §21; wired to the **Correct stock** button in the item detail, `ItemDetailModal.jsx:793` → `handleCorrect` `ItemDetailModal.jsx:85`).
 
 **Business rules:** status is computed from stock and minimum (`shared/format.js:21` `recomputeStatus`):
@@ -205,7 +210,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 **Purpose:** take material out of the store, either by BOM for a machine or manually.
 
-* **BOM cards** `OutwardPage.jsx:884` with a ⋮ menu `:909`: Open BOM (Issue) `:926`, Edit BOM `:933`, Duplicate BOM `:937`, Archive BOM `:969`,
+* **BOM cards** `OutwardPage.jsx:884` with a ⋮ menu `:909`: Open BOM (Issue) `:926`, Edit BOM `:933`, Duplicate BOM `:937`, Archive BOM `:969`.
+  Since 2026-12-07 (owner yes 17:29, as before ce54936) the menu shows Edit BOM ("View BOM" without `outward.editBOM`), Duplicate and
+  Archive to every `outward.bom` login; editing in the drawer and the Duplicate / Archive writes still need `outward.editBOM`
+  (`noEditBOM` in `bom/handlers.js`, RLS `bom_insert` / `bom_update`). A drawer opened without a serial can **issue stock as a kit**
+  (no machine record; shortfall → Pending Stock), as before ce54936,
   "Check points for this BOM" `:753`. Create new BOM dialog `:689` (BOM key, model name, lines, durations, photo, checklist slots).
 * **BOM issue** (`handleBOMIssue` `:186`): issue a whole BOM for N units; choose destination **Rack** or **Direct Production**
   (`bom/BOMDrawer.jsx:1632`). Creates the machine first (`handleCreateMachineFirst` `OutwardPage.jsx:168` → `handleCreateMachine` `handlers.js:194`),
@@ -284,7 +293,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 * **Low Stock column** `OrderPipelinePage.jsx:324`: every critical/warning item **without an active PO** (`:107-120`), critical first,
   shortage and **recommended order qty = max(2×min − stock, min)** `:339`. An item leaves the column when a PO covers it and
-  **returns automatically when that PO is rejected** `:100`. Collapsed to 10 with "+N more" `:413`.
+  **returns automatically when that PO is rejected** `:100`. Shows **every** row (the column scrolls); the "collapsed to 10 / +N more"
+  cut of b4436f2 was removed on 2026-12-07 (owner yes).
 * **Create PO from a Low Stock card** (qty picker with Current / Min / Shortage / Recommended) `:1066`.
 * **Phone Back in the PO popup** (2026-12-07): an untouched PO just closes; with changes an in-page "Discard this entry?" asks first
   (`shared/components/BackGuard.jsx`, also used by the BOM issue screen). It never leaves the ERP.

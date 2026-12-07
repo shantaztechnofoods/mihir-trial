@@ -43,18 +43,8 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   const [qtyInput,     setQtyInput]     = useState("");
   const [waToast,      setWaToast]      = useState(null);
 
-  // Low Stock collapse — default to the collapsed view so a 400-item list
-  // doesn't push the rest of the pipeline columns off the screen. Persists in
-  // localStorage so the operator's preference survives reloads.
-  const LOW_STOCK_COLLAPSED_LIMIT = 10;
-  const LOW_STOCK_KEY = "erp_pipeline_lowstock_expanded";
-  const [lowStockExpanded, setLowStockExpanded] = useState(() => {
-    if (typeof window === "undefined") return false;
-    try { return localStorage.getItem(LOW_STOCK_KEY) === "1"; } catch { return false; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(LOW_STOCK_KEY, lowStockExpanded ? "1" : "0"); } catch {}
-  }, [lowStockExpanded]);
+  // Low Stock column — 2026-12-07 (owner yes 17:29): shows EVERY low-stock row again,
+  // as before b4436f2 (which cut it to 10 + "+N more items"). The column scrolls on its own.
 
   // Feature 6 (2026-06-01h): PO Search Center. Additive view-mode toggle —
   // "pipeline" is the existing card flow, "search" is the new ERP table that
@@ -330,10 +320,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   <div className="empty-glyph-sm mb-2"><Glyph e="✅" size={20} /></div>All stock levels healthy
                 </div>
               )}
-              {/* Collapse to first 10 items by default — a 400-item low-stock
-                  list would otherwise dominate the viewport. State persists in
-                  localStorage so the operator's preference survives reloads. */}
-              {(lowStockExpanded ? lowStock : lowStock.slice(0, LOW_STOCK_COLLAPSED_LIMIT)).map(item => {
+              {lowStock.map(item => {
                 const poPct          = item.min > 0 ? Math.min(100, Math.round((item.stock / item.min) * 100)) : 0;
                 const shortage       = Math.max(0, item.min - item.stock);
                 const recommendedQty = Math.max(item.min * 2 - item.stock, item.min);
@@ -408,16 +395,6 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   </div>
                 );
               })}
-              {/* "+N more items" toggle — only shown when there's more to reveal.
-                  Default state is collapsed so the table stays above the fold. */}
-              {lowStock.length > LOW_STOCK_COLLAPSED_LIMIT && (
-                <button onClick={() => setLowStockExpanded((v) => !v)}
-                        className="w-full text-[10px] font-bold py-2 rounded-lg text-red-300 border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 transition-all">
-                  {lowStockExpanded
-                    ? `▲ Show fewer (hide ${lowStock.length - LOW_STOCK_COLLAPSED_LIMIT})`
-                    : `▼ +${lowStock.length - LOW_STOCK_COLLAPSED_LIMIT} more items`}
-                </button>
-              )}
             </div>
           </div>
 

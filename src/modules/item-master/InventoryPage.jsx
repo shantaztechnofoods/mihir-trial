@@ -473,21 +473,11 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
     return () => window.removeEventListener("keydown", h);
   }, [deleteModal]);
 
-  // ATTENTION panel — collapsed by default so the main table stays above the
-  // fold. On desktop we honour the user's persisted preference; on mobile we
-  // ALWAYS start collapsed (narrow viewports can't afford the chip strip).
-  const ATTENTION_KEY = "erp_inventory_attention_open";
-  const [attentionOpen, setAttentionOpen] = useState(() => {
-    if (typeof window === "undefined") return false;
-    if (window.matchMedia && window.matchMedia("(max-width: 768px)").matches) return false;
-    try {
-      const v = localStorage.getItem(ATTENTION_KEY);
-      return v === "1";
-    } catch { return false; }
-  });
-  useEffect(() => {
-    try { localStorage.setItem(ATTENTION_KEY, attentionOpen ? "1" : "0"); } catch {}
-  }, [attentionOpen]);
+  // ATTENTION panel — 2026-12-07 (owner yes 17:29, "nothing hidden"): EXPANDED by
+  // default again on every screen size, as before 17b9dbe. ▲ Hide Items still folds
+  // it for this visit; it opens again the next time Item Master opens (no stored
+  // "collapsed" preference, so nobody's list stays hidden by an old tap).
+  const [attentionOpen, setAttentionOpen] = useState(true);
   // perf/inp-modal-order: the toggle's words / arrow change in the next frame; the
   // list of up to 10 items opens right after (it pushes the table down, a big restyle).
   const attentionListOpen = useDeferredValue(attentionOpen);
@@ -756,16 +746,16 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         )}
         {/* Trial AND Live, Super Admin / Admin only. Archives (restorable), never deletes;
             BOMs box starts unticked; already-archived rows are skipped.
-            Desktop/tablet only (hidden < 640px) so "+ Add Item" keeps its room on phones. */}
+            2026-12-07 (owner yes 17:29) — shown on phones again, as before e4a2e99. */}
         {canClearDemoData && canDo("inventory","delete") && (
           <button onClick={() => setShowClearDemo(true)}
                   title="Archive demo items and BOMs together (Super Admin / Admin only)"
-                  className="text-xs font-bold px-3 py-1.5 rounded-lg border transition-all hidden sm:flex items-center gap-1.5"
+                  className="text-xs font-bold px-3 py-1.5 rounded-lg border transition-all flex min-w-max whitespace-nowrap items-center gap-1.5"
                   style={{ borderColor: "rgba(217,119,6,0.35)", color: "#b45309" }}>
             <LeadIcon e="🧹" />Clear Demo Data
           </button>
         )}
-        {canDo("inventory","add") && <Btn variant="primary" size="sm" onClick={() => startTransition(() => setShowModal(true))}>+ Add Item<SuccessTick on={toast} /></Btn>}
+        {canDo("inventory","add") && <Btn variant="primary" size="sm" className="min-w-max" onClick={() => startTransition(() => setShowModal(true))}>+ Add Item<SuccessTick on={toast} /></Btn>}
       </Topbar>
 
       <div className="p-6 space-y-4">
@@ -789,10 +779,9 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           </button>
         </div>
 
-        {/* ATTENTION panel — collapsible. Default collapsed so the inventory
-            table stays visible above the fold. Summary always shows the
-            critical/warning counts; the chip list is only revealed when the
-            operator chooses to expand. State persists in localStorage. */}
+        {/* ATTENTION panel — collapsible, EXPANDED by default (owner 2026-12-07).
+            Summary always shows the critical/warning counts; ▲ Hide Items folds
+            the chip list for this visit. */}
         {alerts.length > 0 && (() => {
           const critCount = alerts.filter((i) => i.status === "critical").length;
           const warnCount = alerts.filter((i) => i.status === "warning").length;

@@ -92,7 +92,6 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // 2026-12-06 (dashboard audit) — every jump is role-aware; links to pages
   // this role can't open are hidden (see `canOpen(...) &&` below).
   const go = (id) => { if (canOpen(id)) onNavigate?.(id); };
-  const showPOs = canOpen("pipeline");
   const allItems = Object.entries(items).flatMap(([cat, list]) =>
     safeList(list).map((i) => ({ ...i, category: cat }))
   );
@@ -158,8 +157,10 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     { label: "In Follow Up",      value: followUps.length,                                       Icon: PhoneCall,    color: "#6d28d9", nav: "pipeline",   sub: "orders tracked" },
   ];
 
-  // 2026-12-06 — PO tiles only for roles that can open Order Pipeline.
-  const kpisShown = showPOs ? kpis : kpis.filter((k) => k.nav !== "pipeline");
+  // 2026-12-07 (owner yes 17:29) — every role that sees the Dashboard sees the PO tiles
+  // again, as before 0bf46b2. A tile for a page the role can't open stays a plain number
+  // (go() / aria-disabled below), it never navigates there.
+  const kpisShown = kpis;
 
   const EmptyState = ({ icon, title, sub, action, actionLabel }) => (
     <div className="empty-state py-10">
@@ -361,8 +362,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
             </div>
           </div>
 
-          {/* 2. Pending PO Approvals — only for roles that can open Order Pipeline */}
-          {showPOs && (
+          {/* 2. Pending PO Approvals — shown to every Dashboard role again (owner yes 2026-12-07,
+              as before 0bf46b2); its "Open Pipeline / Review" links stay for roles that can open it. */}
           <div className="section-card status-strip status-strip-yellow overflow-hidden">
             <div className="flex items-center justify-between px-5 pt-4 pb-3">
               <div className="flex items-center gap-2.5">
@@ -413,7 +414,6 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
             )}
             </div>
           </div>
-          )}
 
           {/* 3. Pending Materials Blocking Production */}
           <div className="section-card status-strip status-strip-yellow overflow-hidden">

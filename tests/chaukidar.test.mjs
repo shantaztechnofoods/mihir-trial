@@ -289,7 +289,6 @@ test("chaukidar 5: no chronological sort by string-comparing display date fields
 // in-memory state / store (which is Supabase-backed), or gate the localStorage
 // read behind !isSupabaseEnabled().
 const CHECK7_ALLOW = {
-  "src/modules/item-master/InventoryPage.jsx::ATTENTION_KEY": "per-device UI preference (attention filter), not business data — safe",
   "src/modules/settings/SettingsPage.jsx::k": "full backup dumps localStorage keys even in Supabase mode (stale cache); known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
   "src/modules/settings/SettingsPage.jsx::\"erp_items\"": "backup/export reads erp_items from localStorage in Supabase mode; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
 };

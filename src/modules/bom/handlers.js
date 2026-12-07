@@ -12,7 +12,13 @@ import { updateMachineBomKey } from "../../stores/machinesStore.js";
 import { createTemplate, updateTemplate } from "../../stores/checklistsStore.js";
 
 export function createBomHandlers(shell) {
-  const { bomDefs, call, logAudit, machineLog, notSaved, saveFailed, setBomDefs, setChecklistTemplates, setMachineLog, setOutwardLog, setPendingLog } = shell;
+  const { bomDefs, call, canDo, logAudit, machineLog, notSaved, saveFailed, setBomDefs, setChecklistTemplates, setMachineLog, setOutwardLog, setPendingLog } = shell;
+  // 2026-12-07 (owner yes 17:29) — the ⋮ menu shows Duplicate / Archive again to every
+  // outward.bom login (as before ce54936). The write itself still needs outward.editBOM,
+  // the same rule as RLS bom_insert / bom_update, so it is refused here before anything
+  // (a local copy, a rack-machine removal) happens.
+  const noEditBOM = (what) => (typeof canDo === "function" && !canDo("outward", "editBOM"))
+    ? { success: false, error: `${what} needs the Edit BOM permission (ask an Admin)` } : null;
   const handleRemoveRackMachine = (...args) => call("inventory.removeRackMachine", ...args);
 
   // Returns a promise of the store result, so a caller that must write again
@@ -67,6 +73,8 @@ export function createBomHandlers(shell) {
   // has copies). The new BOM gets the same items / capacity but a new color
   // (next entry in the palette) so cards stay visually distinguishable.
   const handleDuplicateBOM = (srcKey) => {
+    const denied = noEditBOM("Duplicate BOM");
+    if (denied) return denied;
     const src = bomDefs[srcKey];
     if (!src) return { success: false, error: "BOM not found" };
     let newKey = `${srcKey}-COPY`;
@@ -124,6 +132,8 @@ export function createBomHandlers(shell) {
   };
 
   const handleDeleteBOM = async (key) => {
+    const denied = noEditBOM("Archive BOM");
+    if (denied) return denied;
     if (!bomDefs[key]) return { success: false, error: "BOM not found" };
     const info = computeBOMDeletionInfo(key);
     if (!info.canDelete) {

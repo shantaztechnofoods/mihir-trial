@@ -94,7 +94,9 @@ test("UI wiring: bell, search and dashboard use the role-aware rules", () => {
   assert.match(app, /notifCount=\{activeNotifs\.length\}/);
   assert.match(app, /onNavigate=\{\(page\) => \{ openPageIfAllowed\(page\); setShowNotifs\(false\)/);
   assert.match(app, /onNavigate=\{\(page\) => \{ openPageIfAllowed\(page\); setMobileNavOpen\(false\)/);
-  assert.match(app, /canOpen=\{canOpenPage\} currency=/);
+  // 2026-12-07 (owner yes 17:29, restore PR): search lists every type again (no
+  // canOpen filter) — a tap still goes through openPageIfAllowed (above).
+  assert.doesNotMatch(app, /canOpen=\{canOpenPage\} currency=/);
   const panel = readFileSync(new URL("../src/app/layout/NotificationPanel.jsx", import.meta.url), "utf8");
   const search = readFileSync(new URL("../src/app/layout/GlobalSearch.jsx", import.meta.url), "utf8");
   for (const src of [panel, search]) { assert.match(src, /useDialogFocus\(dlgRef\)/); assert.match(src, /aria-modal="true"/); }
@@ -103,7 +105,8 @@ test("UI wiring: bell, search and dashboard use the role-aware rules", () => {
   assert.doesNotMatch(dash, />Send Report</);
   assert.doesNotMatch(dash, /onClick=\{\(\) => onNavigate/);
   assert.doesNotMatch(dash, /₹\{/);
-  assert.match(dash, /\{showPOs && \(/);
+  // 2026-12-07 restore PR: PO tiles + Pending PO Approvals card for every Dashboard role again.
+  assert.doesNotMatch(dash, /\{showPOs && \(/);
 });
 
 // 2026-12-06 (after #402) — the Dashboard Delayed / On Hold counts use the
