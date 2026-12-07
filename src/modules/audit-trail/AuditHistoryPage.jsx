@@ -154,6 +154,9 @@ export default function AuditHistoryPage() {
   // Supabase mode: DB rows read so far (newest page + any "Load older" pages).
   const remoteRef = React.useRef(null);
   const [hasOlder, setHasOlder]       = useState(false);
+  // Mirror of hasOlder for the merge inside async pulls (no stale closure).
+  const hasOlderRef = React.useRef(false);
+  const mergeLive = (remote, local) => mergeAuditRows(remote, local, { complete: !hasOlderRef.current });
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError]   = useState("");
   // Local mode: the local log is the whole record; follow it live.
@@ -173,16 +176,16 @@ export default function AuditHistoryPage() {
       if (cancelled || !newest) return;
       const prev = remoteRef.current;
       const remote = prev ? combinePages(newest, prev) : newest;
-      if (!prev) setHasOlder(newest.length === AUDIT_PAGE_SIZE);
+      if (!prev) { hasOlderRef.current = newest.length === AUDIT_PAGE_SIZE; setHasOlder(hasOlderRef.current); }
       remoteRef.current = remote;
-      setLogs(mergeAuditRows(remote, getAuditLog()));
+      setLogs(mergeLive(remote, getAuditLog()));
     };
     pull();
     // 2026-12-07 — follow the local log at once (as before #406): your own new
     // action shows immediately, even when the DB read below fails.
     const unsub = subscribeAudit((next) => {
       if (cancelled) return;
-      setLogs(mergeAuditRows(remoteRef.current || [], next));
+      setLogs(mergeLive(remoteRef.current || [], next));
       pull();
     });
     return () => { cancelled = true; unsub(); };
@@ -198,8 +201,9 @@ export default function AuditHistoryPage() {
     if (!chunk) { setOlderError("Could not load older entries. Try again."); return; }
     const remote = combinePages(have, chunk);
     remoteRef.current = remote;
-    setHasOlder(chunk.length === AUDIT_PAGE_SIZE);
-    setLogs(mergeAuditRows(remote, getAuditLog()));
+    hasOlderRef.current = chunk.length === AUDIT_PAGE_SIZE;
+    setHasOlder(hasOlderRef.current);
+    setLogs(mergeLive(remote, getAuditLog()));
   };
   const remoteCount = live ? (remoteRef.current || []).length : 0;
 

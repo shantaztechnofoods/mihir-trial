@@ -40,7 +40,7 @@ test("item 5: Supabase mode follows the local log at once, not only after the DB
   const src = page();
   // The live-mode subscription must set the rows from the local log it is handed
   // before (and independent of) the DB pull.
-  assert.match(src, /subscribeAudit\(\(next\) => \{\s*if \(cancelled\) return;\s*setLogs\(mergeAuditRows\(remoteRef\.current \|\| \[\], next\)\);\s*pull\(\);/);
+  assert.match(src, /subscribeAudit\(\(next\) => \{\s*if \(cancelled\) return;\s*setLogs\(merge(?:AuditRows|Live)\(remoteRef\.current \|\| \[\], next\)\);\s*pull\(\);/);
   assert.doesNotMatch(src, /subscribeAudit\(\(\) => \{ pull\(\); \}\)/);
 });
 
@@ -51,4 +51,17 @@ test("audit types have English labels: pending part fit, work day override, back
                    "data_backup_downloaded", "data_backup_failed"]) {
     assert.match(meta, new RegExp(`\\b${t}:\\s*\\{\\s*label: "[A-Za-z ()-]+"`), `${t} needs an English label`);
   }
+});
+
+test("item 4 + #406: with older DB pages not loaded, a local row below the loaded window is not shown", () => {
+  const remote = [
+    { id: 2, ts: "2026-12-07T10:00:00.000Z", type: "login", ref: "", action: "Login" },
+    { id: 1, ts: "2026-12-07T09:00:00.000Z", type: "login", ref: "", action: "Login" },
+  ];
+  const old = { ts: "2026-12-01T09:00:00.000Z", type: "po_approved", ref: "PO-1", action: "Approved PO-1" };
+  const failed = { ts: "2026-12-07T09:30:00.000Z", type: "po_approved", ref: "PO-7", action: "Approved PO-7" };
+  const partial = mergeAuditRows(remote, [failed, old], { complete: false });
+  assert.deepEqual(partial.map((r) => r.ts), [remote[0].ts, failed.ts, remote[1].ts]);
+  assert.equal(mergeAuditRows(remote, [failed, old]).length, 4, "all pages loaded: the old local-only row shows");
+  assert.match(page(), /complete: !hasOlderRef\.current/);
 });

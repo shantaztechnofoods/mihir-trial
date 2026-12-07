@@ -29,9 +29,19 @@ export function isSameAction(a, b, windowMs = SAME_ACTION_WINDOW_MS) {
 // 2026-12-07 — #406 also dropped every local row older than the newest DB row,
 // so a failed save vanished as soon as anyone logged a newer action. Restored:
 // a local-only row stays visible whatever its age.
-export function mergeAuditRows(remote, local) {
+// opts.complete=false (more DB pages exist, not loaded yet): a local row older
+// than the oldest loaded DB row is not shown — its DB copy may simply be on an
+// older page, and showing it would put a stale row below the loaded window.
+export function mergeAuditRows(remote, local, opts = {}) {
   const db = Array.isArray(remote) ? remote : [];
   const mine = Array.isArray(local) ? local : [];
+  let oldest = null;
+  if (opts.complete === false) {
+    for (const r of db) {
+      const t = tsMs(r.ts);
+      if (t != null && (oldest == null || t < oldest)) oldest = t;
+    }
+  }
   // Index DB rows by type|ref|action so each local row compares with a few rows only.
   const byKey = new Map();
   for (const r of db) {
@@ -41,6 +51,10 @@ export function mergeAuditRows(remote, local) {
   }
   const pending = mine.filter((l) => {
     if (!l) return false;
+    if (oldest != null) {
+      const t = tsMs(l.ts);
+      if (t == null || t < oldest - SAME_ACTION_WINDOW_MS) return false;
+    }
     const near = byKey.get(`${l.type || ""}|${l.ref || ""}|${l.action || ""}`);
     return !(near && near.some((r) => isSameAction(l, r)));
   });
