@@ -21,6 +21,7 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `bomDurations.js` | 87 |
 | `handlers.js` | 249 |
 | `index.js` | 9 |
+| `BomChecklistsPanel.jsx` | 285 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `BomChecklistSlots`, `BomChecklistsPanel`, `BOMDrawer`, `durationsFormFrom`, `durationsStoreFrom`, `validateDurationsForm`, `BomPhotoField`, `BomPhotoThumb`, `DeptDurationFields`, `RackStatusNote`, `BomLineCheckPointsModal`, `BOMPasteLines`
