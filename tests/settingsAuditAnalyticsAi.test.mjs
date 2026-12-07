@@ -222,15 +222,13 @@ test("backup: hitting the row safety cap is a named error, not a quiet success",
   assert.match(failureText(res.failed), /Backup stopped: Machine hand-overs/);
 });
 
-test("backup: Super Admin / Admin only (canDo checked) and every attempt audited", () => {
-  const yes = () => true, no = () => false;
-  assert.equal(canBackupData({ role: "super_admin" }, yes), true);
-  assert.equal(canBackupData({ role: "Admin" }, yes), true);
-  assert.equal(canBackupData({ role: "Admin" }, no), false);
-  assert.equal(canBackupData({ role: "Purchase Manager" }, yes), false);
-  assert.equal(canBackupData(null, yes), false);
+test("backup: any signed-in role with Settings access (owner, 2026-12-07) and every attempt audited", () => {
+  assert.equal(canBackupData({ role: "super_admin" }), true);
+  assert.equal(canBackupData({ role: "Admin" }), true);
+  assert.equal(canBackupData({ role: "Purchase Manager" }), true);
+  assert.equal(canBackupData(null), false);
   const src = read("src/modules/settings/SettingsPage.jsx");
-  assert.match(src, /const canBackup = canBackupData\(currentUser, canDo\)/);
+  assert.match(src, /const canBackup = canBackupData\(currentUser\)/);
   assert.match(src, /if \(!canBackup\) \{/);
   assert.match(src, /\{canBackup && \(/);
   assert.match(src, /type: "data_backup_downloaded"/);
