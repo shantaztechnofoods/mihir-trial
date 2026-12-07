@@ -9,7 +9,7 @@ import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
-import { acceptedLate, canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
+import { acceptedLate, canOpenReportTab, reportExportFileName, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
@@ -112,8 +112,8 @@ export function ReportCenterPage({
     XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
     XLSX.writeFile(wb, filename);
   };
-  const exportCSV   = (rows, filename) => downloadWorkbook(rows, filename.replace(/\.xlsx$/i, ".csv"));
-  const exportExcel = (rows, filename) => downloadWorkbook(rows, filename.endsWith(".xlsx") ? filename : filename + ".xlsx");
+  const exportCSV   = (rows, filename) => downloadWorkbook(rows, reportExportFileName(filename, "csv"));
+  const exportExcel = (rows, filename) => downloadWorkbook(rows, reportExportFileName(filename, "xlsx"));
   const printReport = () => {
     // Browser's native print dialog — operator chooses "Save as PDF" or paper.
     // Print styles come from the <style> at the top of this page. On the
@@ -438,7 +438,7 @@ export function ReportCenterPage({
               <select value={machineFilter} onChange={(e) => setMachineFilter(e.target.value)} data-filter-model
                       className="bg-slate-50 border border-slate-200 rounded px-2 py-1.5 text-[11px] text-slate-900 outline-none">
                 <option value="">All models</option>
-                {[...new Set(scopedMachineLog.map((m) => m.bomKey).filter(Boolean))].sort().map((k) => <option key={k} value={k}>{k}{bomDefs[k]?.label ? ` — ${bomDefs[k].label}` : ""}</option>)}
+                {[...new Set(scopedMachineLog.map((m) => m.bomKey).filter(Boolean))].sort().map((k) => <option key={k} value={k}>{k}{bomDefs?.[k]?.label ? ` — ${bomDefs[k].label}` : ""}</option>)}
               </select>
             </div>
             <div>
@@ -488,7 +488,7 @@ export function ReportCenterPage({
               </button>
             ))}
           </div>
-          <button onClick={() => exportExcel(activeExport.rows, activeExport.file)} data-export-excel
+          <button onClick={(e) => (e && e.shiftKey ? exportCSV : exportExcel)(activeExport.rows, activeExport.file)} data-export-excel
                   className="text-[11px] font-bold px-3 py-1.5 rounded-lg border" style={{ color: "#15803d", borderColor: "rgba(21,128,61,0.35)", background: "rgba(21,128,61,0.08)" }}
                   title="Download this report as an Excel file (CSV: hold Shift)"
                   onContextMenu={(e) => { e.preventDefault(); exportCSV(activeExport.rows, activeExport.file); }}>

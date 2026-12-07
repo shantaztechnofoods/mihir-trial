@@ -61,6 +61,17 @@ export function compareMachinesForPicker(a, b) {
   return (parseReportDate(b.createdDate) ?? -Infinity) - (parseReportDate(a.createdDate) ?? -Infinity);
 }
 
+/**
+ * File name for a Report Center download. SheetJS picks the file type from the
+ * extension, so a CSV name must end in ".csv" — the export names carry no
+ * extension, and the old `.replace(/\.xlsx$/, ".csv")` left them bare, which
+ * saved an Excel (zip) file with no extension instead of a CSV.
+ */
+export function reportExportFileName(name, type = "xlsx") {
+  const base = String(name || "shantaz-report").replace(/\.(xlsx|csv)$/i, "");
+  return `${base}.${type === "csv" ? "csv" : "xlsx"}`;
+}
+
 /** Open pending item — the old rule (status "open"), the same in every Report Center table. */
 export const isOpenPendingItem = (p) => p?.status === "open";
 
