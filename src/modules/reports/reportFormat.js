@@ -292,6 +292,20 @@ export function rptCriticalItems({ machine, outwardLog = [], auditLog = [], item
   return out.filter((r) => !(r.src === "outward" && r.status === "not_issued" && out.some((o) => o !== r && o.code === r.code)));
 }
 
+// 2026-12-07 — the lines this machine actually received, read from its own
+// outward_log issue rows (the same rows rptCriticalItems uses), never from the
+// current BOM: a BOM edited after the issue must not change an old machine's
+// report. issued = distinct item codes with issueQty > 0; other = those of
+// them that are not in the critical rows.
+export function rptIssuedLineCounts({ machine, outwardLog = [], critical = [] }) {
+  if (!machine) return { issued: 0, other: 0 };
+  const sn = String(machine.serialNo || "");
+  const outward = (outwardLog || []).filter((e) => (machine.issueId && String(e.id) === String(machine.issueId)) || (e.ref === machine.bomKey && sn && e.serialNo === sn));
+  const codes = new Set(outward.flatMap((e) => (e.items || []).filter((it) => it && it.code && (Number(it.issueQty) || 0) > 0).map((it) => it.code)));
+  const crit = new Set((critical || []).map((r) => r.code));
+  return { issued: codes.size, other: [...codes].filter((c) => !crit.has(c)).length };
+}
+
 export const rptCriticalSummary = (rows) => {
   const n = rows.length; if (!n) return "No critical items recorded for this machine.";
   const missing = rows.filter((r) => r.status !== "serial" && r.status !== "verified").length;

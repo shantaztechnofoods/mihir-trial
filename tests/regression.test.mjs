@@ -603,6 +603,12 @@ const USER_FACING_STRINGS = [
   "Search by voice",
   "Tap the mic to stop",
   "createSearchVoice(",
+  // 2026-12-07 — Company (A-to-Z) report: both part counts come from the
+  // machine's own issue rows. "plus N other parts as per BOM <key>" became
+  // "plus N other parts issued" (it no longer points at the current BOM).
+  "BOM lines issued",
+  "plus {otherLines} other part",
+  "rptIssuedLineCounts(",
 ];
 
 for (const s of USER_FACING_STRINGS) {
