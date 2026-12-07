@@ -351,3 +351,43 @@ test("delete: never yourself, never a Super Admin, already-deleted = 404 user_mi
   assert.equal(g.status, 404);
   assert.equal(g.body.code, "user_missing");
 });
+
+// ── Watcher (PR #507): "nothing may disappear" covers every record that names a login ──
+test("delete: refused when the login is named on ANY factory record (SET NULL links too), nothing changes", async () => {
+  for (const [table] of A.HISTORY_LINKS) {
+    const svc = fakeService({ users: [SA, { id: "u2", username: "sonu", role_key: "Production" }] });
+    const orig = svc.from.bind(svc);
+    svc.from = (t) => { const b = orig(t); if (t === table) { const then = b.then; b.then = (ok, err) => then((r) => ok({ ...r, data: null, count: 2, error: null }), err); } return b; };
+    const out = await A.handleDeleteUser(ctx(svc, { userId: "u2" }));
+    assert.equal(out.status, 409, table);
+    assert.equal(out.body.code, "has_history", table);
+    assert.equal(authCalls(svc, "deleteUser").length, 0, table);
+    assert.ok(svc.db.users.some((u) => u.id === "u2"), table);
+  }
+});
+
+test("delete: a history check that errors fails closed (nothing deleted); a missing table is skipped", async () => {
+  const mk = (err) => {
+    const svc = fakeService({ users: [SA, { id: "u2", username: "sonu", role_key: "Production" }] });
+    const orig = svc.from.bind(svc);
+    svc.from = (t) => { const b = orig(t); if (t === "inward_log") { const then = b.then; b.then = (ok, e) => then(() => ok({ data: null, error: err }), e); } return b; };
+    return svc;
+  };
+  const bad = mk({ code: "57014", message: "canceling statement due to statement timeout" });
+  const out = await A.handleDeleteUser(ctx(bad, { userId: "u2" }));
+  assert.equal(out.status, 500);
+  assert.equal(out.body.code, "history_lookup");
+  assert.equal(authCalls(bad, "deleteUser").length, 0);
+  const old = mk({ code: "42P01", message: 'relation "public.inward_log" does not exist' });
+  assert.equal((await A.handleDeleteUser(ctx(old, { userId: "u2" }))).status, 200);
+});
+
+test("create: an orphan sign-in record still named on factory records is not removed", async () => {
+  const svc = fakeService({ users: [SA], auth: [{ id: "sa-1", email: "boss@users.shantaz.local" }, { id: "old-9", email: "ravi@users.shantaz.local" }] });
+  const orig = svc.from.bind(svc);
+  svc.from = (t) => { const b = orig(t); if (t === "checklist_responses") { const then = b.then; b.then = (ok, err) => then((r) => ok({ ...r, count: 1 }), err); } return b; };
+  const out = await A.handleCreateUser(ctx(svc, { username: "ravi", password: "secret1", roleKey: "Admin" }));
+  assert.equal(out.status, 409);
+  assert.equal(out.body.code, "orphan_has_history");
+  assert.equal(authCalls(svc, "deleteUser").length, 0);
+});

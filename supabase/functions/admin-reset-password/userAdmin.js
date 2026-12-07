@@ -121,6 +121,55 @@ async function findAuthUserByEmail(service, email) {
   return { user: null, error: null };
 }
 
+// Every column that points at a login (auth.users / public.users). Deleting the
+// login would RESTRICT (handover sent_by / accepted_by) or silently blank the
+// name on these records (ON DELETE SET NULL), so a login named on ANY of them is
+// never deleted: Disable keeps the history linked (owner rule: nothing may
+// disappear). Checked against the Trial catalog on 2026-12-07.
+export const HISTORY_LINKS = [
+  ["handover_events", ["sent_by", "accepted_by", "main_employee_id", "released_by"]],
+  ["machine_log", ["created_by", "hold_by"]],
+  ["inward_log", ["created_by"]],
+  ["outward_log", ["created_by"]],
+  ["purchase_orders", ["created_by"]],
+  ["item_history", ["created_by"]],
+  ["bom_definitions", ["updated_by"]],
+  ["settings", ["updated_by"]],
+  ["checklist_templates", ["created_by"]],
+  ["checklist_responses", ["submitted_by"]],
+  ["pending_handover_items", ["raised_by", "received_by", "resolved_by"]],
+  ["pending_item_receipts", ["received_by"]],
+  ["pending_item_fits", ["fitted_by"]],
+  ["machine_attachments", ["uploaded_by"]],
+  ["department_ratings", ["overridden_by"]],
+];
+// A table / column that does not exist on an older database holds no history.
+const isMissingRelation = (e) =>
+  !!e && (["42P01", "42703", "PGRST205", "PGRST204"].includes(String(e.code || "")) ||
+    /does not exist|could not find the table|schema cache/i.test(errText(e)));
+
+// → { has: true, table } | { has: false } | { error } (fail closed: when a check
+// cannot be made the caller refuses the delete).
+export async function findHistory(service, userId) {
+  // The id goes into a PostgREST filter: only a plain id (uuid) is accepted.
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(String(userId || ""))) return { error: { message: "bad user id" }, table: null };
+  for (const [table, cols] of HISTORY_LINKS) {
+    let res;
+    try {
+      res = await service.from(table).select("*", { count: "exact", head: true })
+        .or(cols.map((c) => `${c}.eq.${userId}`).join(","));
+    } catch (e) {
+      res = { error: e };
+    }
+    if (res?.error) {
+      if (isMissingRelation(res.error)) continue;
+      return { error: res.error, table };
+    }
+    if (typeof res?.count === "number" && res.count > 0) return { has: true, table };
+  }
+  return { has: false };
+}
+
 // ── The common front door: CORS, method, caller = active Super Admin, JSON ──
 // deps = { userClientFor(authHeader) → supabase client with the caller's JWT,
 //          serviceClient() → supabase client with the service-role key }
@@ -203,6 +252,10 @@ export async function handleCreateUser({ body, user, caller, service }) {
     if (orphan) {
       const { row: orphanProfile } = await loadProfile(service, orphan.id, "id");
       if (orphanProfile) return fail(409, `Username "${username}" is already taken. Choose another username.`, "username_taken", { field: "username" });
+      // Never remove an old sign-in record that factory records still name.
+      const hist = await findHistory(service, orphan.id);
+      if (hist.error) return fail(500, "Could not check the old sign-in record for this username. Please try again.", "orphan_lookup");
+      if (hist.has) return fail(409, `An old login named "${username}" still has factory history and cannot be re-used. Choose a different username.`, "orphan_has_history", { field: "username" });
       const { error: delErr } = await service.auth.admin.deleteUser(orphan.id);
       if (delErr) {
         return fail(409, `An old login named "${username}" still has factory history and cannot be re-used. Choose a different username.`, "orphan_has_history", { field: "username" });
@@ -349,10 +402,10 @@ export async function handleSetStatus({ body, user, caller, service }) {
 // ── admin-delete-user ────────────────────────────────────────────────────────
 // Body: { userId }
 // Deletes the sign-in record; the profile row goes with it (FK ON DELETE
-// CASCADE). A user whose name is on machine handovers (handover_events
-// sent_by / accepted_by are ON DELETE RESTRICT) cannot be deleted: the
-// profile is NOT removed behind the database's back — the reply says to use
-// Disable instead, which keeps the history linked to their name.
+// CASCADE). A user named on any factory record (HISTORY_LINKS: handovers are
+// ON DELETE RESTRICT, the rest ON DELETE SET NULL, which would blank the name)
+// cannot be deleted: nothing is changed and the reply says to use Disable
+// instead, which keeps the history linked to their name.
 export async function handleDeleteUser({ body, user, caller, service }) {
   const userId = typeof body.userId === "string" ? body.userId : "";
   if (!userId) return fail(400, MSG.badRequest, "user_required");
@@ -363,15 +416,15 @@ export async function handleDeleteUser({ body, user, caller, service }) {
   if (!target) return fail(404, MSG.userMissing, "user_missing");
   if (target.role_key === "super_admin") return fail(403, "A Super Admin login cannot be deleted.", "super_admin");
 
-  const historyMsg = `"${target.username}" has factory history (machine handovers), so the login cannot be deleted. Use Disable instead: the login stops working and the history keeps their name.`;
+  const historyMsg = `"${target.username}" has factory history (machine, stock or purchase records), so the login cannot be deleted. Use Disable instead: the login stops working and the history keeps their name.`;
 
-  // Pre-check the RESTRICT links so the answer is clear before anything changes.
-  try {
-    const { count, error } = await service.from("handover_events")
-      .select("id", { count: "exact", head: true })
-      .or(`sent_by.eq.${userId},accepted_by.eq.${userId}`);
-    if (!error && typeof count === "number" && count > 0) return fail(409, historyMsg, "has_history");
-  } catch { /* table missing on an old database: the delete below decides */ }
+  // Pre-check every record that names this login, before anything changes.
+  const hist = await findHistory(service, userId);
+  if (hist.error) {
+    console.error("[admin-delete-user] history check failed", hist.table, errText(hist.error));
+    return fail(500, `Could not check the history of "${target.username}", so nothing was deleted. Please try again, or use Disable.`, "history_lookup");
+  }
+  if (hist.has) return fail(409, historyMsg, "has_history");
 
   const { error: authErr } = await service.auth.admin.deleteUser(userId);
   let authMissing = false;
