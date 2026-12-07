@@ -91,6 +91,9 @@ function naturalMatch(kind, entry, undoneMap) {
   for (const n of list) {
     if (n.kind !== kind || n.qty !== qty) continue;
     if (n.code && mv.code && n.code !== mv.code) continue;
+    // 2026-12-07 — an entry made at or after the undo cannot be the entry that
+    // was undone (e.g. the correct re-entry right after undoing a wrong one).
+    if (n.undoneAtMs != null && t >= n.undoneAtMs) continue;
     if (Math.abs(n.timeMs - t) <= NATURAL_MATCH_MS) return n;
   }
   return null;
@@ -159,7 +162,7 @@ export function undoneMapFromAudit(list) {
     const info = { undoneAt: d.undoneAt || a.ts || a.created_at || "", undoneBy: d.undoneBy || a.user || a.user_name || "", reason: d.reason || "" };
     map.set(a.ref, info);
     const nk = naturalKeyFromAudit(a);
-    if (nk) map.naturals.push({ ...nk, info });
+    if (nk) { const u = Date.parse(info.undoneAt); map.naturals.push({ ...nk, undoneAtMs: Number.isFinite(u) ? u : null, info }); }
   }
   return map;
 }

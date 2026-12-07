@@ -3,7 +3,7 @@ import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { hashPassword, getRoleLabel, getRoleColor, fetchAllUsers, updateUserDepartments, updateUserProfile } from "../../auth/authStore.js";
-import { passwordError, planUserEdit, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
+import { passwordError, planUserEdit, canEditStatus, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
 import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { isSupabaseEnabled } from "../../config/env.js";
@@ -117,7 +117,7 @@ export default function UserManagementPage({ canDo }) {
         // Each part is saved for real and the list changes only after the
         // database / Edge Function says yes; a failure keeps the old values.
         const username = editUser.username;
-        const plan = planUserEdit(editUser, form);
+        const plan = planUserEdit(editUser, form, { currentUserId: currentUser?.id });
         const steps = [];
         if (plan.profilePatch) {
           const res = await updateUserProfile(editUser.id, plan.profilePatch);
@@ -152,7 +152,8 @@ export default function UserManagementPage({ canDo }) {
         const username = form.username.trim().toLowerCase();
         const fullName = (form.fullName || "").trim() || username;
         const oldSnap = { mobile: editUser.mobile, username: editUser.username, role: editUser.role, status: editUser.status };
-        const newSnap = { mobile: form.mobile.trim(), username, role: form.role, status: form.status };
+        const status = canEditStatus(editUser, currentUser?.id) ? form.status : editUser.status;
+        const newSnap = { mobile: form.mobile.trim(), username, role: form.role, status };
         setUsers((prev) => prev.map((u) => u.id !== editUser.id ? u : {
           ...u, ...newSnap, fullName, departments: [...(form.departments || [])],
           ...(form.password ? { password: hashPassword(form.password) } : {}),
@@ -617,7 +618,7 @@ export default function UserManagementPage({ canDo }) {
               {/* A new login is always active. Existing users are enabled and
                   disabled with the button on their row in the list, so the
                   dropdown only duplicated it. */}
-              {editUser && (
+              {editUser && canEditStatus(editUser, currentUser?.id) && (
                 <div>
                   <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Status</label>
                   <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}

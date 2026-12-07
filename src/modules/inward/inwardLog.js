@@ -32,10 +32,26 @@ export function inwardStatusText(entry, undoneMap) {
   return `Undone by ${info.undoneBy || "admin"}${info.reason ? ` · ${info.reason}` : ""}`;
 }
 
+// 2026-12-07 — rows added locally by a PO receive carry the DB id but no
+// createdAt (order-pipeline adds them before any refetch), so they sorted by
+// their small id and sank to the bottom of the log/export. Give such a row a
+// createdAt the first time the log sees it (the moment it arrived on screen);
+// the object is kept in a WeakMap so the time stays the same on every render.
+// Only PO rows dated today; a refetch brings the real created_at.
+const firstSeenMs = new WeakMap();
+export function withInwardCreatedAt(entry, now = Date.now()) {
+  if (!entry || typeof entry !== "object" || !entry.fromPO) return entry;
+  if (entryTimeMs(entry) != null) return entry;
+  if (inwardIsoDate(entry) !== localIsoDate(new Date(now))) return entry;
+  let t = firstSeenMs.get(entry);
+  if (t == null) { t = now; firstSeenMs.set(entry, t); }
+  return { ...entry, createdAt: new Date(t).toISOString() };
+}
+
 // Newest first: creation time when known, else id.
-export function sortInwardNewestFirst(list) {
+export function sortInwardNewestFirst(list, now = Date.now()) {
   const key = (e) => entryTimeMs(e) ?? (Number(e && e.id) || 0);
-  return [...(Array.isArray(list) ? list : [])].sort((a, b) => key(b) - key(a));
+  return (Array.isArray(list) ? list : []).map((e) => withInwardCreatedAt(e, now)).sort((a, b) => key(b) - key(a));
 }
 
 export function inwardExportRows(list, undoneMap) {
