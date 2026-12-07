@@ -446,7 +446,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   (`HistoryPage.jsx:180-188`, `:920`); filters; CSV / Excel / PDF `:172-174`; Print / Save as PDF `:114`.
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:47-54`); Reset filters `:453`;
-  Excel/CSV download `:485`; Save customer PDF `:491`; department scoreboard (`utils/ratingLogic.js:100`).
+  Excel/CSV download `:485`; Save customer PDF `:491`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
+  Who sees what (`reportCenterLogic.js`, restored 2026-12-07): every role that can open Reports sees every tab (Machine journey: admins only);
+  Report Master does **not** gate tabs, only the PDF buttons. Department logins see only their departments' rows; admins, Production Head
+  and users with no department see all rows. "Open pending" = status open in every table; "Accepted late", Held handovers and the
+  scoreboard share one clock (`acceptTiming`: working minutes from the release).
 * **Machine reports** (`AtoZMachineReport.jsx` company full report BOM → Ready; `MachineReports.jsx` Customer, On hold, Pending jobs): letterhead with
   the real logo, signatures, full trial certificate, critical serials, comments. What each shows and who can open it = **Report Master** (§17).
 * Report language strings `i18n.js` (report output only).

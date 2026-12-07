@@ -455,7 +455,9 @@ jobs:
     # "e2e" = the FULL suite passed (what scripts/ship.sh merge requires);
     # "e2e (affected)" = only the suites related to this branch passed.
     name: ${{ needs.e2e-plan.outputs.mode == 'pick' && 'e2e (affected)' || 'e2e' }}
-    if: always() && github.event_name == 'push'
+    # !cancelled(): a cancelled run (superseded push) shows grey, not red; any real
+    # failure upstream still runs this job and fails it.
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     needs: [e2e-plan, e2e-build, e2e-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
