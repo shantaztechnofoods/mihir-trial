@@ -224,7 +224,9 @@ export function createMachineTrackerHandlers(shell) {
     if (tierOfSlot(slotId) !== r.tier) return { success: false, error: `${slotLabel(slotId)} takes the ${r.tier}-${r.family.label} BOM only` };
     const stockOf = (code) => { for (const list of Object.values(items || {})) { const f = (list || []).find((i) => i && i.code === code); if (f) return f; } return undefined; };
     const chk = bomFillCheck(bomKey, bomDefs, stockOf);
-    if (!chk.ok) return { success: false, error: chk.why };
+    // 2026-12-07 — short stock never refuses a fill (chk.fillable); the BOM
+    // screen issues what is in stock and records the rest as pending jobs.
+    if (!chk.fillable) return { success: false, error: chk.why };
     const awaiting = new Set((handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).map((h) => String(h.machineId)));
     if (firstFreeSlot(bomKey, rackViewLog(machineLog, handovers), awaiting, slotId) !== slotId) return { success: false, error: `${slotLabel(slotId)} already holds a machine` };
     rackSlotReservationRef.current = { slotId, bomKey };
