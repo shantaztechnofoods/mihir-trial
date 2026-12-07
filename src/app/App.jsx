@@ -1033,7 +1033,8 @@ export default function App() {
     return res;
   };
 
-  const handleUpdateStock = async (category, code, rawDelta, eventType = null) => {
+  // liveRechecked (internal): set only by the one recursive call below — at most ONE live re-check.
+  const handleUpdateStock = async (category, code, rawDelta, eventType = null, liveRechecked = false) => {
     // 2026-12-05 (bug hunt) — a string qty ("5") made `stock + delta` a string
     // concat (10 + "5" = "105"); an empty/garbage input made it NaN and the
     // NaN reached the stock column and the RPC. Coerce once, refuse non-numbers.
@@ -1064,7 +1065,7 @@ export default function App() {
     // would send LESS than asked (another device's inward not synced yet, or no stock), the
     // movement was silently shrunk (or a zero movement hit the RPC) while the outward row kept
     // the full qty. Re-read the live stock: enough → move the full qty; still short → refuse.
-    if (needsLiveCheck({ supabase: isSupabaseEnabled(), hasItem: !!before, delta, actualDelta })) {
+    if (needsLiveCheck({ supabase: isSupabaseEnabled(), hasItem: !!before, delta, beforeStock, rechecked: liveRechecked })) {
       const name = before.name || code;
       const plan = planAfterLiveRead(await fetchItemStock(code), delta);
       if (plan.action === "refuse") {
@@ -1080,7 +1081,7 @@ export default function App() {
       };
       itemsRef.current = patch(itemsRef.current || {});
       setItems((prev) => patch(prev));
-      return handleUpdateStock(category, code, rawDelta, eventType);
+      return handleUpdateStock(category, code, rawDelta, eventType, true);   // never re-checks again
     }
     if (before) {
       itemsRef.current = { ...cur, [cat]: cur[cat].map((i) => (i.code === code ? { ...i, stock: clampedStock } : i)) };

@@ -2,15 +2,27 @@
 // The screen's stock clamp would send LESS than the caller asked for (or a zero movement)
 // while the outward / pending row records the full qty. Before that happens, the handler
 // re-reads the live stock and asks this function what to do:
-//   needsLiveCheck(...)        → true when the clamp would change a stock-OUT movement
-//   planAfterLiveRead(live, delta, name)
+//   needsLiveCheck(...)        → true only when the floor at 0 really shrinks a stock-OUT
+//                                 movement (screen stock + delta < 0), at most once per call
+//   planAfterLiveRead(live, delta)
 //      → { action: "refuse", error }  read failed, or the live stock is still short
 //      → { action: "full", liveStock } the database has enough: move the FULL qty
 // Never "send less than requested".
-import { roundQty } from "../shared/format.js";
+//
+// utils/ may not import shared/ (layer rule, scripts/health-check.mjs) — same rounding as
+// shared/format.js roundQty (4 decimals), kept local.
+const roundQty = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
 
-export function needsLiveCheck({ supabase, hasItem, delta, actualDelta }) {
-  return !!supabase && !!hasItem && Number(delta) < 0 && actualDelta !== delta;
+// Watcher fix (PR #524): do NOT compare the clamped delta with the raw delta. actualDelta is
+// rounded to 4 decimals, so with a stock like 7.12345 an issue of 2 gives actualDelta -1.9999
+// ≠ -2 even though nothing was clamped — that re-read and recursed forever. The clamp is real
+// only when the screen stock cannot cover the move. `rechecked` = this call already re-read
+// the live stock once: never again (bounded to ONE live re-check per movement).
+export function needsLiveCheck({ supabase, hasItem, delta, beforeStock, rechecked = false }) {
+  if (!supabase || !hasItem || rechecked) return false;
+  const d = Number(delta);
+  if (!Number.isFinite(d) || d >= 0) return false;
+  return roundQty((Number(beforeStock) || 0) + d) < 0;
 }
 
 export function planAfterLiveRead(live, delta) {

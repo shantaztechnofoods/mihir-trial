@@ -188,10 +188,12 @@ test("[GUARD] itemsStore.fetchItemStock reads items.stock by code; a failure is 
 test("[GUARD] C-8 clamp rule: a shrunk stock-out needs a live check; full move when the DB has enough, refuse when short", async () => {
   const g = await import("../src/utils/stockClampGuard.js");
   // screen 3, issue 5 → clamp would send -3
-  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: -5, actualDelta: -3 }), true);
-  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: -5, actualDelta: -5 }), false, "normal issue: no extra read");
-  assert.equal(g.needsLiveCheck({ supabase: false, hasItem: true, delta: -5, actualDelta: -3 }), false, "local mode unchanged");
-  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: 5, actualDelta: 5 }), false, "stock-in unchanged");
+  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: -5, beforeStock: 3 }), true);
+  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: -5, beforeStock: 8 }), false, "normal issue: no extra read");
+  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: -2, beforeStock: 7.12345 }), false, "4-decimal rounding is not a clamp");
+  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: -5, beforeStock: 3, rechecked: true }), false, "one re-check per call");
+  assert.equal(g.needsLiveCheck({ supabase: false, hasItem: true, delta: -5, beforeStock: 3 }), false, "local mode unchanged");
+  assert.equal(g.needsLiveCheck({ supabase: true, hasItem: true, delta: 5, beforeStock: 3 }), false, "stock-in unchanged");
   assert.deepEqual(g.planAfterLiveRead({ ok: true, stock: 8 }, -5), { action: "full", liveStock: 8 });
   const short = g.planAfterLiveRead({ ok: true, stock: 3 }, -5);
   assert.equal(short.action, "refuse"); assert.match(short.error, /only 3 in stock, 5 requested/);
