@@ -666,7 +666,8 @@ export function DepartmentScoreboard({ rows = [], openIssues = [], waitingNow = 
 
   const issuesFor  = (dept) => openIssues.filter((p) => p.raisedInDepartment === dept).length;
   const waitingFor = (dept) => waitingNow.filter((h) => h.toDepartment === dept).length;
-  const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+  // 2026-12-07 (owner, Rule 1) — the one shared formatter (was "30h 5m" with no days).
+  const mins = formatDuration;
 
   // Colour the on-time figure rather than every cell — one signal, read in a
   // glance, instead of a wall of traffic lights.
@@ -747,6 +748,10 @@ export function ReportKPI({ label, value, color = "#2E50D6", suffix = "" }) {
   );
 }
 
+// English headings for the minute columns once they read as durations.
+const MIN_COL_LABEL = { ExpectedMin: "Target", ActualMin: "Time taken", OverrunMin: "Late by", HeldMin: "Held",
+  AcceptTimeoutMin: "Accept window", TimeToAcceptMin: "Time to accept" };
+
 // users (2026-11-04): a cell holding an ERP user id prints the person's name.
 export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
   if (!rows || rows.length === 0) {
@@ -758,9 +763,14 @@ export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
     );
   }
   const columns = Object.keys(rows[0]);
+  // 2026-12-07 (owner, Rule 1) — minute columns read like the Machine Tracker
+  // card ("1 day 6 h", "6h"), never raw "1800 / 360"; CSV / Excel keep minutes.
+  const isMinCol = (c) => /Min$/.test(c);
+  const colLabel = (c) => (isMinCol(c) && t(c) === c ? (MIN_COL_LABEL[c] || rptColLabel(c.replace(/Min$/, ""))) : rptColLabel(t(c)));
   const userById = new Map((users || []).map((u) => [String(u.id), u.fullName || u.username || ""]));
   const cellText = (v, col) => (typeof v === "string" && userById.get(v) ? userById.get(v)
     : /status$/i.test(col) && typeof v === "string" && /^[a-z]/.test(v) ? v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, " ")
+    : isMinCol(col) && v !== "" && v != null && Number.isFinite(Number(v)) ? formatDuration(Number(v))
     : rptCellText(v));
   // Very wide data tables (13+ columns) print as one labelled block per row (print CSS), so every field stays readable on A4.
   return (
@@ -771,7 +781,7 @@ export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c} className="text-left px-3 py-2 font-bold text-slate-500 bg-slate-50 whitespace-nowrap">{rptColLabel(t(c))}</th>
+                <th key={c} className="text-left px-3 py-2 font-bold text-slate-500 bg-slate-50 whitespace-nowrap">{colLabel(c)}</th>
               ))}
             </tr>
           </thead>
@@ -779,7 +789,7 @@ export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
             {rows.map((r, i) => (
               <tr key={i} className="border-t border-slate-200">
                 {columns.map((c) => (
-                  <td key={c} data-l={rptColLabel(t(c))} data-col={c} className={`px-3 py-1.5 text-slate-500 whitespace-nowrap${/^(Serial|Machine)$/.test(c) ? " rpt-nowrap" : ""}`}>{((x) => (x === "—" ? "" : x))(cellText(r[c], c))}</td>
+                  <td key={c} data-l={colLabel(c)} data-col={c} className={`px-3 py-1.5 text-slate-500 whitespace-nowrap${/^(Serial|Machine)$/.test(c) ? " rpt-nowrap" : ""}`}>{((x) => (x === "—" ? "" : x))(cellText(r[c], c))}</td>
                 ))}
               </tr>
             ))}
