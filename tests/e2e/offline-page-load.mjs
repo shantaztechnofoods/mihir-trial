@@ -44,7 +44,16 @@ await ctx.setOffline(true); await p.waitForTimeout(3000);
 ok("offline banner shows", (await p.locator("[data-offline-banner]").getAttribute("data-offline-banner", { timeout: 3000 }).catch(() => null)) === "offline");
 ok("idle offline: no reload, the ERP is still on screen", navigations === 0 && await appAlive(), p.url());
 
+// Files that fail while a page is opened offline. The CI Chromium (like older
+// Safari / Firefox) REMEMBERS a failed dynamic import: import() of the same URL
+// fails again with no request until a reload. The route in step 3 recreates that
+// on every browser: these exact URLs keep failing; only a fresh ?erp_retry= URL loads.
+const remembered = new Set(); let watchFails = false;
+const plain = (u) => u.split(/[?#]/)[0];
+p.on("requestfailed", (r) => { if (watchFails && /\/assets\//.test(r.url())) remembered.add(plain(r.url())); });
+
 // ── 2. Open a page that is not loaded yet ──
+watchFails = true;
 await navTo("User Management");
 const card = p.locator("[data-offline-page]");
 await card.waitFor({ timeout: 8000 }).catch(() => {});
@@ -59,6 +68,7 @@ await p.screenshot({ path: SHOTS + "offline-page-load-card-1200.png" });
 
 // Try again while still offline: stays in the app, says so.
 await retry.click(); await p.waitForTimeout(1200);
+watchFails = false;
 ok("Try again while offline: still in the app, 'Still no connection'", navigations === 0 && await appAlive()
   && /Still no connection/.test(await card.innerText()));
 
@@ -69,31 +79,43 @@ await p.screenshot({ path: SHOTS + "offline-page-load-card-390.png" });
 await p.setViewportSize({ width: 1200, height: 1000 }); await p.waitForTimeout(300);
 
 // ── 3. Back online → Try again → the page loads ──
-// The CI failure (PR #529): "online" fires a moment before the network carries
-// requests, and on a slow runner more than one request fails even after the
-// server check answered. Recreate that race on purpose: the first 3 asset
-// requests after going online fail (the retries with backoff must ride it out).
-let raced = 0;
-await p.route(/\/assets\/.*\.(js|css)$/, (r) => { const u = r.request().url().replace(/^https?:\/\/[^/]+/, ""); if (raced++ < 3) { note("RACE-ABORT", u); return r.abort("internetdisconnected"); } note("ASSET", u); return r.continue(); });
+// The CI failures (PR #529): (a) "online" fires a moment before the network
+// carries requests, so the first requests after it fail; (b) the browser remembers
+// the chunk that failed offline (see `remembered`). Both are recreated here: the
+// first 2 other asset requests after going online fail, and remembered URLs
+// keep failing unless they carry a fresh ?erp_retry= query.
+let raced = 0, rememberedHits = 0;
+const ASSET_RE = /\/assets\/.*\.(js|css)(\?.*)?$/;
+await p.route(ASSET_RE, (r) => {
+  const url = r.request().url(), u = url.replace(/^https?:\/\/[^/]+/, "");
+  if (remembered.has(plain(url)) && !/[?&]erp_retry=/.test(url)) { rememberedHits++; note("REMEMBERED-FAIL", u); return r.abort("internetdisconnected"); }
+  if (raced++ < 2) { note("RACE-ABORT", u); return r.abort("internetdisconnected"); }
+  note("ASSET", u); return r.continue();
+});
 note("STEP 3: going online");
 await ctx.setOffline(false); await p.waitForTimeout(300);
 if (await retry.count()) await retry.click({ timeout: 3000 }).catch(() => {});   // it may already have loaded by itself on "online"
 await p.getByText(/Add User/).first().waitFor({ timeout: 10000 }).catch(() => {});
 ok("back online: User Management loads", await p.getByText(/Add User/).count() > 0 && await card.count() === 0);
 const step3ok = await p.getByText(/Add User/).count() > 0 && await card.count() === 0 && navigations === 0 && await appAlive();
-ok("still the same page load (never reloaded), even when the first requests after 'online' failed", navigations === 0 && await appAlive(), `raced=${raced}`);
+ok("still the same page load (never reloaded), even when the first requests after 'online' failed", navigations === 0 && await appAlive(), `raced=${raced} remembered=${remembered.size}`);
+ok("a stylesheet that failed offline is loaded again (fresh copy)", await p.evaluate(() => [...document.querySelectorAll('link[rel="stylesheet"][href*="/assets/"]')]
+  .filter((l) => !l.sheet && !/erp_retry=/.test(l.href)).every((l) => [...document.querySelectorAll('link[rel="stylesheet"]')].some((n) => n.sheet && n.href.split("?")[0] === l.href.split("?")[0]))));
 if (!step3ok) await dumpTrail("step 3 failed");
-await p.unroute(/\/assets\/.*\.(js|css)$/);
 await p.screenshot({ path: SHOTS + "offline-page-load-loaded-1200.png" });
 
 // ── 4. Second unloaded page: comes back by itself on 'online' (no tap) ──
 await ctx.setOffline(true); await p.waitForTimeout(400);
+watchFails = true;
 await navTo("Audit Trail");
 await card.waitFor({ timeout: 8000 }).catch(() => {});
+watchFails = false;
 ok("Audit Trail offline: in-app card, no reload", await card.count() === 1 && navigations === 0 && await appAlive());
 await ctx.setOffline(false);
 await card.waitFor({ state: "detached", timeout: 10000 }).catch(() => {});
 ok("Audit Trail loads by itself when the connection is back", await card.count() === 0 && navigations === 0 && await appAlive());
+if (await card.count() !== 0 || navigations !== 0) await dumpTrail("step 4 failed");
+await p.unroute(ASSET_RE);
 
 // ── 5. A page left and opened again after loading shows at once ──
 await navTo("Dashboard"); await navTo("User Management");

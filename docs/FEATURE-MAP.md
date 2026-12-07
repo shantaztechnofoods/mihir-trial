@@ -49,7 +49,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   `app/App.jsx`) that retries the import on Try again and by itself when the connection is back. Online, a missing chunk still
   reloads once for the new build; in a tab that has been offline, the import is first retried with backoff
   (`RECOVER_DELAYS_MS`, ~5.6 s), each try only after the browser says online AND the server check answers, else the card stays
-  (requests right after "online" can still fail while the Wi-Fi wakes up — that used to reload the page). Tests `tests/uxAuditFixes.test.mjs`, e2e `tests/e2e/offline-page-load.mjs`.
+  (requests right after "online" can still fail while the Wi-Fi wakes up — that used to reload the page). A browser that
+  remembers a failed import (CI Chromium, older Safari / Firefox) gets the chunk named in the error with a fresh `?erp_retry=`
+  query (`chunkUrlOf`), and a stylesheet that failed offline is added again. Tests `tests/uxAuditFixes.test.mjs`, e2e `tests/e2e/offline-page-load.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"

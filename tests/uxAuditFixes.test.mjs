@@ -49,12 +49,33 @@ test("back online, imports keep failing in the Wi-Fi wake-up race: retried with 
   await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr())));   // the tab was offline
   const b = stubBrowser({ online: true, fetchOk: true });
   let calls = 0;
-  const out = await settleOrHang(lazy.importWithReload(() => (++calls <= 3 ? Promise.reject(chunkErr()) : Promise.resolve({ ok: 1 })), FAST));
+  const out = await settleOrHang(lazy.importWithReload(() => (++calls <= 3 ? Promise.reject(chunkErr()) : Promise.resolve({ ok: 1 })), { ...FAST, importUrl: () => Promise.reject(chunkErr()) }));
   assert.equal(b.reloads(), 0, "no reload: a later retry loaded the page");
   assert.equal(calls, 4, "first try + 3 retries");
   assert.deepEqual(out, "resolved");
   assert.deepEqual(lazy.RECOVER_DELAYS_MS.slice(0, 1), [0], "the first retry is immediate");
   assert.ok(lazy.RECOVER_DELAYS_MS.reduce((a, n) => a + n, 0) >= 3000, "retries span a few seconds of slow Wi-Fi");
+});
+
+test("a browser that remembers the failed import: the retry imports the chunk with a fresh URL, NO reload", async () => {
+  const b = stubBrowser({ online: true, fetchOk: true });
+  globalThis.location = { origin: "https://x" };
+  const seen = [];
+  const out = await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()),
+    { ...FAST, importUrl: async (u) => { seen.push(u); return { fresh: 1 }; } }));
+  assert.equal(b.reloads(), 0);
+  assert.deepEqual(out, "resolved");
+  assert.match(seen[0], /^https:\/\/x\/assets\/a\.js\?erp_retry=\d+$/, "same chunk, fresh query");
+  delete globalThis.location;
+});
+
+test("chunkUrlOf: same-origin .js URL from Chrome / Firefox messages, null otherwise", () => {
+  const o = "https://erp.example";
+  assert.equal(lazy.chunkUrlOf(new TypeError("Failed to fetch dynamically imported module: https://erp.example/assets/index-Dq.js"), o), "https://erp.example/assets/index-Dq.js");
+  assert.equal(lazy.chunkUrlOf(new TypeError("error loading dynamically imported module: https://erp.example/assets/a-b.js"), o), "https://erp.example/assets/a-b.js");
+  assert.equal(lazy.chunkUrlOf(new TypeError("Importing a module script failed."), o), null, "Safari names no URL");
+  assert.equal(lazy.chunkUrlOf(new TypeError("Failed to fetch dynamically imported module: https://evil.example/x.js"), o), null, "other origin");
+  assert.equal(lazy.chunkUrlOf(undefined, o), null);
 });
 
 test("back online, the server stops answering during the retries: offline card, NO reload", async () => {
@@ -68,7 +89,7 @@ test("back online, the server stops answering during the retries: offline card, 
 
 test("after an offline spell: a new build's missing chunk still reloads once, a real bug is thrown", async () => {
   const b = stubBrowser({ online: true, fetchOk: true });
-  assert.equal(await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()), FAST)), "hang");
+  assert.equal(await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()), { ...FAST, importUrl: () => Promise.reject(chunkErr()) })), "hang");
   assert.equal(b.reloads(), 1, "every retry failed while the server answered: reload once");
   const b2 = stubBrowser({ online: true, fetchOk: true });
   let calls = 0;

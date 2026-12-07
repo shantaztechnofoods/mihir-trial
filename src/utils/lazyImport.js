@@ -86,6 +86,34 @@ export async function serverReachable(fetchFn = typeof fetch !== "undefined" ? f
 export const RECOVER_DELAYS_MS = [0, 300, 800, 1500, 3000];
 let sawOffline = false;
 
+// Some browsers (the CI Chromium, older Safari / Firefox) remember a failed
+// dynamic import: import() of the same URL fails again at once, with no
+// request, until the page reloads. So each retry also imports the chunk named
+// in the error with a fresh query (a new module URL the browser does fetch).
+// Chrome: "Failed to fetch dynamically imported module: https://…/assets/x.js";
+// Firefox: "error loading dynamically imported module: https://…". Safari names
+// no URL: then only the plain retry runs (and, if it keeps failing, the reload).
+/** Pure: the same-origin .js URL named in a chunk-load error, or null. */
+export function chunkUrlOf(e, origin = typeof location !== "undefined" ? location.origin : "") {
+  const m = String((e && e.message) || "").match(/(https?:\/\/[^\s'"]+?\.js)(?=$|[\s'"?#])/);
+  if (!m) return null;
+  try { const u = new URL(m[1]); return origin && u.origin !== origin ? null : u.href; } catch { return null; }
+}
+
+/** A page's stylesheet that failed while offline is never asked for again by
+ *  Vite's preload helper: add a fresh copy of each same-origin /assets/ one. */
+function retryFailedStyles(tag) {
+  try {
+    for (const l of document.querySelectorAll('link[rel="stylesheet"][href*="/assets/"]')) {
+      if (l.sheet || l.dataset.erpRetried || new URL(l.href).origin !== location.origin) continue;
+      l.dataset.erpRetried = "1";
+      const n = l.cloneNode(); n.href = `${l.href.split("?")[0]}?erp_retry=${tag}`; l.after(n);
+    }
+  } catch { /* no DOM: nothing to do */ }
+}
+
+const importFresh = (url) => import(/* @vite-ignore */ url);
+
 function markOffline(e) {
   sawOffline = true;
   try { e.erpOffline = true; return e; } catch { /* frozen error */ }
@@ -93,7 +121,7 @@ function markOffline(e) {
   return w;
 }
 
-export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS } = {}) {
+export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS, importUrl = importFresh } = {}) {
   return load().then((m) => { try { sessionStorage.removeItem(FLAG); } catch {} return m; }).catch(async (e) => {
     let realBug = null;
     if (!isChunkLoadError(e)) throw e;                 // a real bug: straight to the error boundary
@@ -105,7 +133,13 @@ export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS } = {
           for (const ms of recoverDelays) {
             if (ms > 0) await new Promise((r) => setTimeout(r, ms));
             if (browserSaysOffline() || !(await serverReachable())) throw markOffline(e);
-            const m = await load().then((mod) => ({ mod }), (err) => ({ err }));
+            let m = await load().then((mod) => ({ mod }), (err) => ({ err }));
+            const url = m.err && isChunkLoadError(m.err) && (chunkUrlOf(m.err) || chunkUrlOf(e));
+            if (url) {                                         // the browser may remember the failure: fresh URL
+              const tag = Date.now();
+              retryFailedStyles(tag);
+              m = await importUrl(`${url}?erp_retry=${tag}`).then((mod) => ({ mod }), (err) => ({ err }));
+            }
             if (!m.err) { try { sessionStorage.removeItem(FLAG); } catch {} return m.mod; }
             if (!isChunkLoadError(m.err)) { realBug = m.err; break; }   // a real bug: to the error boundary
           }
