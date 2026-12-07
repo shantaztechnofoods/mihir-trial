@@ -19,7 +19,7 @@ function safeLocalStorage() {
   try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; }
 }
 import { appendAudit, setAuditUserCtx } from "./auditStore.js";
-import { DISABLED_LOGIN_MSG, normalizeLoginName, isBannedLoginError } from "./userRules.js";
+import { normalizeLoginName, classifyLoginError, loginFailure } from "./userRules.js";
 import { setItemHistoryUserCtx } from "../stores/itemsStore.js";
 import { setMovementUserCtx } from "../stores/stockMovementsStore.js";
 import { isSupabaseEnabled } from "../config/env.js";
@@ -320,7 +320,7 @@ export function AuthProvider({ children }) {
       try {
         ({ data, error } = await withTimeout(c.auth.signInWithPassword({ email, password }), AUTH_TIMEOUT_MS));
       } catch (thrown) {
-        if (isAuthTimeout(thrown)) return { success: false, error: SLOW_NETWORK_MSG };
+        if (isAuthTimeout(thrown)) return loginFailure("slow");
         // Supabase-js normally wraps network failures into `error`, but occasionally
         // the underlying fetch throws (e.g. AbortError, TypeError). Treat these
         // exactly like the SDK's own network-error path below.
@@ -356,21 +356,14 @@ export function AuthProvider({ children }) {
           details: { status, name, message: msg }, // no password, ever
         });
 
-        // A login disabled in User Management is banned in Supabase Auth
-        // (admin-deactivate-user): say so instead of "Invalid username or password".
-        if (isBannedLoginError(error)) {
-          return { success: false, error: DISABLED_LOGIN_MSG };
-        }
-        if (isEmailUnconfirmed) {
-          return { success: false, error: "Account email is not confirmed. Ask an administrator to confirm it in Supabase." };
-        }
-        if (isNetworkError && !isCredentialError) {
-          return {
-            success: false,
-            error: "Cannot reach the authentication service. The Supabase project URL is unreachable — it may be paused, deleted, or misconfigured. Contact your administrator to restore the Supabase project or update the Vercel environment variables (VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY) and redeploy.",
-          };
-        }
-        return { success: false, error: "Invalid username or password." };
+        // One plain reason per failure (feat/user-mgmt-world-class): a disabled
+        // login is banned in Supabase Auth (isBannedLoginError → "disabled");
+        // wrong password, no internet, server busy and the rest each get their
+        // own title + next step (LOGIN_ERRORS in userRules.js).
+        const online = typeof navigator !== "undefined" && typeof navigator.onLine === "boolean" ? navigator.onLine : undefined;
+        if (isEmailUnconfirmed) return loginFailure("unconfirmed");
+        if (isNetworkError && !isCredentialError) return loginFailure(online === false ? "offline" : "unreachable");
+        return loginFailure(classifyLoginError(error, { online }));
       }
       // Profile, roles and all users in ONE parallel round-trip (2026-11-04
       // perf/login-fast — was profile first, then roles + users).
@@ -382,15 +375,15 @@ export function AuthProvider({ children }) {
       } catch {
         try { await c.auth.signOut({ scope: "local" }); } catch {}
         clearStoredSupabaseSession(safeLocalStorage());
-        return { success: false, error: SLOW_NETWORK_MSG };
+        return loginFailure("slow");
       }
       if (!profile) {
         await c.auth.signOut();
-        return { success: false, error: "User profile missing in database." };
+        return { ...loginFailure("server"), hint: "This login has no profile. Ask your admin.", error: "Could not open your account. This login has no profile. Ask your admin." };
       }
       if (profile.status === "disabled") {
         await c.auth.signOut();
-        return { success: false, error: DISABLED_LOGIN_MSG };
+        return loginFailure("disabled");
       }
       // Roles + all users (fetched above) are needed by the rest of the app. If roles
       // failed to load for a non-super-admin user, we CANNOT let the login "succeed" —
@@ -400,7 +393,7 @@ export function AuthProvider({ children }) {
       // everywhere" state.
       if (!rolesMap && profile.role !== "super_admin") {
         try { await c.auth.signOut(); } catch {}
-        return { success: false, error: "Could not load permission data. Please retry." };
+        return loginFailure("server");
       }
       if (rolesMap) setRolesState(rolesMap);
       if (allUsers) setUsersState(allUsers);
@@ -432,7 +425,7 @@ export function AuthProvider({ children }) {
         action: `Failed login attempt for username "${username}"`,
         ref: username, user: username, userId: "",
       });
-      return { success: false, error: "Invalid username or password." };
+      return loginFailure("wrong_password");
     }
     if (!checkPassword(password, user.password)) {
       appendAudit({
@@ -440,7 +433,7 @@ export function AuthProvider({ children }) {
         action: `Failed login attempt for "${user.fullName}"`,
         ref: user.username, user: user.fullName, userId: user.id,
       });
-      return { success: false, error: "Invalid username or password." };
+      return loginFailure("wrong_password");
     }
     if (user.status === "disabled") {
       appendAudit({
@@ -448,7 +441,7 @@ export function AuthProvider({ children }) {
         action: `Failed login attempt for "${user.fullName}" (login disabled)`,
         ref: user.username, user: user.fullName, userId: user.id,
       });
-      return { success: false, error: DISABLED_LOGIN_MSG };
+      return loginFailure("disabled");
     }
     const newSession = { userId: user.id, loginTime: Date.now() };
     saveSession(newSession);

@@ -77,3 +77,56 @@ export function isBannedLoginError(err) {
   if (String(err.code || "") === "user_banned") return true;
   return /\bbanned\b/i.test(String(err.message || ""));
 }
+
+// ── Sign-in messages (feat/user-mgmt-world-class) ────────────────────────────
+// One plain title + one plain next step per reason. The reasons follow what the
+// server really says (fix/user-management-pro, #507):
+//   wrong_password  Supabase Auth 400 "invalid_credentials" / "Invalid login credentials"
+//   disabled        Supabase Auth "user_banned" (admin-deactivate-user bans the login, #428),
+//                   or the profile row says status = "disabled"
+//   offline         the request never left the device and the browser says it is offline
+//   unreachable     the request failed although the device is online (server down / blocked)
+//   busy            HTTP 429 "over_request_rate_limit" or a 5xx from the sign-in service
+//   slow            no answer within the time limit
+//   unconfirmed     Supabase Auth "email_not_confirmed"
+//   server          signed in, but the profile / permissions could not be loaded
+export const LOGIN_ERRORS = Object.freeze({
+  wrong_password: { title: "Wrong username or password", hint: "Check both and try again. Capital and small letters matter in the password.", tone: "bad" },
+  disabled:       { title: "Account disabled", hint: "This login has been turned off. Ask your admin to turn it on again.", tone: "bad" },
+  offline:        { title: "No internet", hint: "Turn on Wi-Fi or mobile data, then press Sign In again.", tone: "warn" },
+  unreachable:    { title: "Cannot reach the server", hint: "Check the internet. If other websites open, tell your admin.", tone: "warn" },
+  busy:           { title: "Server busy", hint: "Too many tries or the server is busy. Wait one minute, then try again.", tone: "warn" },
+  slow:           { title: "Network is slow", hint: "The server did not answer in time. Please try again.", tone: "warn" },
+  unconfirmed:    { title: "Login not ready", hint: "This login is not confirmed yet. Ask your admin.", tone: "bad" },
+  server:         { title: "Could not open your account", hint: "Signed in, but your details did not load. Please try again.", tone: "warn" },
+});
+
+/** { success:false, code, title, hint, error } for a sign-in failure reason. */
+export function loginFailure(code) {
+  const e = LOGIN_ERRORS[code] || LOGIN_ERRORS.wrong_password;
+  const c = LOGIN_ERRORS[code] ? code : "wrong_password";
+  return { success: false, code: c, title: e.title, hint: e.hint, tone: e.tone, error: `${e.title}. ${e.hint}` };
+}
+
+/**
+ * Which reason a Supabase Auth sign-in error is.
+ * @param {object} err   the error supabase-js returned (or threw)
+ * @param {{ online?: boolean }} [env] navigator.onLine (undefined = unknown)
+ */
+export function classifyLoginError(err, { online } = {}) {
+  if (!err) return "wrong_password";
+  if (isBannedLoginError(err)) return "disabled";
+  const msg = String(err.message || "");
+  const code = String(err.code || "");
+  const status = Number(err.status) || 0;
+  const name = String(err.name || "");
+  if (code === "email_not_confirmed" || (status === 400 && /email.*not.*confirm/i.test(msg))) return "unconfirmed";
+  if (code === "invalid_credentials" || (status === 400 && /invalid.*(login|credential|grant)/i.test(msg))) return "wrong_password";
+  if (status === 429 || /rate.?limit|too many requests/i.test(code + " " + msg)) return "busy";
+  if (status >= 500) return "busy";
+  const network = !status
+    && (/fetch|network|failed to fetch|load failed|abort|resolve|dns|ENOTFOUND|ECONNREFUSED|ECONNRESET|getaddrinfo/i.test(msg)
+        || /AuthRetryableFetchError|TypeError|NetworkError/.test(name));
+  if (network) return online === false ? "offline" : "unreachable";
+  return "wrong_password";
+}

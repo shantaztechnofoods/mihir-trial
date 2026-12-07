@@ -13,9 +13,10 @@ User Management (create users incl. Department Staff, reset password, deactivate
 | file | lines |
 |---|---|
 | `RoleManagementPage.jsx` | 463 |
-| `UserManagementPage.jsx` | 711 |
+| `UserManagementPage.jsx` | 941 |
+| `UserMgmtParts.jsx` | 164 (dialog shell, username rules, strength bar, password fields, copy button, login details card) |
 | `index.js` | 7 |
-| `usersRoles.css` | phone / touch layout (layout only) |
+| `usersRoles.css` | User Management look (light blue / petrol dark), phone cards + bottom sheets, role editor |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `RoleManagementPage`, `UserManagementPage`
@@ -35,6 +36,7 @@ Used by: `app/App.jsx (shell)`
 Store functions called (by this module directly, or by the handlers above):
 - `src/auth/AuthContext.jsx` → `useAuth`
 - `src/auth/auditStore.js` → `appendAuditWithUser`
+- `src/auth/passwordKit.js` → `usernameChecklist`, `passwordStrength`, `generatePassword`, `loginShareText`, `copyText`, `lastLoginText`, `filterUsers` (pure, no writes)
 - `src/auth/authStore.js` → `DEFAULT_ROLES`
 - `src/auth/authStore.js` → `fetchAllUsers`
 - `src/auth/authStore.js` → `getRoleColor`
@@ -61,8 +63,8 @@ The database (RLS policies) is the real enforcer; the UI gates only hide buttons
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests
-Unit / static tests that read this module: `tests/departmentRls.test.mjs`, `tests/deptStaffCreate.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
-Browser suites (`tests/e2e/`): `dept-staff-create`
+Unit / static tests that read this module: `tests/departmentRls.test.mjs`, `tests/deptStaffCreate.test.mjs`, `tests/passwordKit.test.mjs`, `tests/userMgmtClient.test.mjs`, `tests/userEditSave.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
+Browser suites (`tests/e2e/`): `dept-staff-create`, `user-lifecycle`
 
 ## How to verify it
 As Super Admin open Users: the list loads; open Add New User → Department Staff (do not create real users on production).

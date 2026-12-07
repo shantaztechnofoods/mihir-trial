@@ -392,6 +392,17 @@
   .lg-eye:hover { color: var(--ink); }
   .lg-root .lg-eye:not(:disabled):active { transform: translateY(-50%) scale(.94); }
   .lg-error { padding: 10px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 500; background: rgba(200, 40, 46, .16); color: #FECACA; border: 1px solid rgba(252, 165, 165, .35); animation: wu-rise 240ms var(--ease-enter) backwards; }
+  /* Sign-in reasons (feat/user-mgmt-world-class): icon + bold title + one plain next step.
+     Red = the typed details are wrong; amber = not the worker's fault (no internet, server busy). */
+  .lg-error { display: flex; align-items: flex-start; gap: 10px; line-height: 1.4; }
+  .lg-error-icon { flex: none; display: inline-flex; margin-top: 1px; color: #FCA5A5; }
+  .lg-error-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .lg-error-title { font-weight: 650; color: #FEE2E2; }
+  .lg-error-hint { font-size: 13px; font-weight: 450; color: #FECACA; opacity: .92; }
+  .lg-error.is-warn { background: rgba(224, 138, 30, .14); border-color: rgba(245, 177, 74, .38); color: #FDE2B8; }
+  .lg-error.is-warn .lg-error-icon { color: #F5B14A; }
+  .lg-error.is-warn .lg-error-title { color: #FEF3C7; }
+  .lg-error.is-warn .lg-error-hint { color: #FDE2B8; }
   .lg-notice { margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; font-size: 13px; line-height: 1.4; background: rgba(224, 138, 30, .14); border: 1px solid rgba(245, 177, 74, .35); color: #FDE2B8; }
   .lg-retry { margin-left: 8px; font-weight: 600; text-decoration: underline; color: inherit; }
   .lg-submit {
