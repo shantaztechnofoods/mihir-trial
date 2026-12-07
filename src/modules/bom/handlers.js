@@ -20,7 +20,7 @@ export function createBomHandlers(shell) {
   // Callers that ignore the return value behave exactly as before.
   const handleUpdateBOM  = (key, newBom) => {
     setBomDefs((prev) => ({ ...prev, [key]: newBom }));
-    logAudit({ type: "bom_updated", module: "BOM", action: `BOM Updated: ${key}`, ref: key, details: { items: (newBom.items || []).length } });
+    logAudit({ type: "bom_updated", module: "BOM", action: `BOM Updated: ${key}`, ref: key, details: { items: (newBom.items || []).length, trialCertForm: newBom.trialCertForm === "srm" ? "srm" : "standard" } });
     if (!isSupabaseEnabled()) return Promise.resolve({ success: true });
     return bomUpdate(key, newBom).then((r) => { if (!r?.success) notSaved("BOM update", r?.error); return r || { success: false }; },
                                        (e) => { notSaved("BOM update", e); return { success: false, error: e?.message || String(e) }; });
@@ -81,6 +81,7 @@ export function createBomHandlers(shell) {
       rackCapacity: Number(src.rackCapacity) || 0,
       deptDurations: src.deptDurations || null,
       photoUrl: src.photoUrl || null,
+      trialCertForm: src.trialCertForm === "srm" ? "srm" : "standard",   // 2026-12-07 same certificate form as the source
     };
     setBomDefs((prev) => ({ ...prev, [newKey]: newBom }));
     if (isSupabaseEnabled()) bomCreate(newKey, newBom).then((r) => { if (!r?.success) notSaved("BOM duplicate", r?.error); }, (e) => notSaved("BOM duplicate", e));

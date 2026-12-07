@@ -21,9 +21,12 @@ export function tcConfirmBlock({ isOverrun, editOnly, narration }) {
 // Keep the date a certificate was first signed. signedAt is set once (the first
 // save that carries a signature) and never moved by later edits; updatedAt is
 // separate and changes on every save.
+// 2026-12-07 — a certificate re-entered in another form (Standard → SRM after the
+// BOM switched) is a new signing: the old form's date stays with the old data.
 export function tcStampSigned(prevCert, nextCert, nowIso) {
   const next = { ...(nextCert || {}) };
-  const prevSigned = prevCert && prevCert.signedAt;
+  const sameForm = (prevCert && prevCert.form === "srm") === (next.form === "srm");
+  const prevSigned = prevCert && sameForm && prevCert.signedAt;
   if (prevSigned) next.signedAt = prevSigned;
   else if (!next.signedAt && (next.trialBySignature || next.checkBySignature)) next.signedAt = nowIso;
   return next;

@@ -130,3 +130,23 @@ export function RackStatusNote({ bomKey }) {
     </div>
   );
 }
+
+// 2026-12-07 — which Trial Certificate form machines of this model use. "Standard"
+// (default, e.g. M-10 / R-10) or "SRM" (semi robotic khakhra machine, e.g. SRM-20).
+// Stored on the BOM as trialCertForm; anything other than "srm" means Standard.
+export function TrialCertFormField({ value, onChange }) {
+  return (
+    <div data-bom-cert-form className="rounded-xl p-3 flex items-center gap-3 flex-wrap"
+         style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
+      <label htmlFor="bom-trial-cert-form" className="min-w-0 flex-1">
+        <span className="block text-[11px] font-bold text-slate-900">Trial certificate form</span>
+        <span className="block text-[10px] text-slate-500 mt-0.5">The form Trial fills for machines of this model.</span>
+      </label>
+      <select id="bom-trial-cert-form" value={value === "srm" ? "srm" : "standard"} onChange={(e) => onChange(e.target.value)}
+              className="min-h-[44px] sm:min-h-0 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm text-slate-900 outline-none modal-input">
+        <option value="standard">Standard</option>
+        <option value="srm">SRM</option>
+      </select>
+    </div>
+  );
+}

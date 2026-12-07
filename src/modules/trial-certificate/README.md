@@ -5,6 +5,8 @@
 ## What it does
 The Trial department's certificate: the fill-in modal (steps, speeds, timings, checkpoints, signatures), the printable A4 sheet, and the print helpers. A machine reaches Ready only through this certificate. Split out of Machine Tracker so the reports module can print the sheet without depending on Machine Tracker (keeps the module graph free of cycles); it is still part of the frozen production flow.
 
+**Two forms, chosen per BOM (2026-12-07, owner request).** BOM edit → Details → "Trial certificate form": **Standard** (default; M-10, R-10 and every other BOM — unchanged) or **SRM** (semi robotic khakhra machine, e.g. SRM-20). The modal reads the machine's BOM (`tcFormOf`); a missing or unknown value is Standard, and a saved SRM certificate always reopens as SRM. Both forms share the same modal, stepper, sign-off, preview, print, "I have checked this certificate", Confirm & Transfer to Ready / Save certificate, the save path and audit; only the fields differ. SRM fill step (`SrmCertFields.jsx`): Machine & trial details (Equipment, Model No., trial date, customer / project, trial location), Khakhra mode (frequency / thickness × Speed 1-3 + cylinder ON time / ON delay), Bhakhri mode, Trial check points and Machine setting & inspection (15 each, OK / NG + value, "Mark all OK", NG needs a reason with a jump link), electrical load, sign-off. Helpers: "Copy from last SRM machine" (parameters, cylinders, electrical only — never names, signatures or dates; disabled with a tooltip when there is none), amber "Usually ~N" hint when a number is more than 50% away from the median of at least two earlier SRM certificates of the same BOM (never blocking), draft autosave per machine in this browser (Draft restored · Discard; cleared after a successful confirm). Print / preview: 3 A4 pages (`SrmCertificateSheet.jsx`), same letterhead and seal. A machine whose saved certificate is Standard but whose BOM is now SRM opens the SRM form empty in editOnly mode; the old certificate is kept untouched under `trialCertificate.legacyStandard`.
+
 ## Screens
 - Trial Certificate modal and print modal (opened from a Trial-stage machine in Machine Tracker)
 - The certificate sheet inside the Company / Customer machine reports
@@ -12,11 +14,14 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 ## Files
 | file | lines |
 |---|---|
-| `TrialCertificateModal.jsx` | 418 |
-| `TrialCertificateSheet.jsx` | 487 |
-| `handlers.js` | 34 |
-| `index.js` | 5 |
-| `certRules.js` | 36 |
+| `TrialCertificateModal.jsx` | 515 |
+| `TrialCertificateSheet.jsx` | 498 |
+| `SrmCertFields.jsx` — SRM fill step (fields only) | 195 |
+| `SrmCertificateSheet.jsx` — SRM 3-page A4 print / preview / report sheet | 206 |
+| `srmCertRules.js` — SRM rules (pure): form choice, lists, completeness, NG reasons, copy-from-last, medians, draft | 259 |
+| `handlers.js` | 42 |
+| `index.js` | 4 |
+| `certRules.js` | 39 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `TrialCertificateModal`, `TrialCertificatePrintModal`, `TC_SHEET_CSS`, `tcSigSrc`, `TrialCertificateSheet`
@@ -42,7 +47,7 @@ Used by: `modules/machine-tracker`, `modules/reports`
 Store functions called (by this module directly, or by the handlers above):
 _none_
 
-Database tables touched through those stores: _none_
+Database tables touched through those stores: _none_ (the SRM certificate is the same `machine_log.trial_certificate` jsonb with `form: "srm"`; the BOM setting `trialCertForm` is stored by `stores/bomsStore.js` inside `bom_definitions.dept_durations` under the reserved key `_trialCertForm` — no migration)
 Database functions (RPC): _none_
 Migrations this module relies on (by file name in `supabase/migrations/`): `032_trial_certificate`, `057_accept_signature`
 Edge Functions / serverless: _none_
@@ -56,11 +61,11 @@ _none_
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests
-Unit / static tests that read this module: `tests/rackSlots.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
-Browser suites (`tests/e2e/`): `trial-signature-report`, `go-live-workflows`, `reports-pdf`
+Unit / static tests that read this module: `tests/rackSlots.test.mjs`, `tests/trialCertRules.test.mjs`, `tests/srmCertRules.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
+Browser suites (`tests/e2e/`): `trial-signature-report`, `go-live-workflows`, `reports-pdf`, `srm-trial-cert`
 
 ## How to verify it
-Take a machine at Trial, fill the certificate, sign, preview, print; then open its machine report and check the certificate page.
+Take a machine at Trial, fill the certificate, sign, preview, print; then open its machine report and check the certificate page. For the SRM form: set an SRM BOM's "Trial certificate form" to SRM, then do the same on one of its machines (3 printed pages), and check an M-10 machine still opens the Standard form.
 
 Automated: `npm test && npm run build`, then `E2E_ONLY=<suite> scripts/ship.sh check` for the suites above (full `scripts/ship.sh check` before any PR).
 
