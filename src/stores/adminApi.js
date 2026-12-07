@@ -5,6 +5,18 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 
+// Hardening (harden/stores-utils): the failure log below used to print the
+// whole request body — including the new user's / reset password — to the
+// browser console of a shared factory PC. Secrets are masked in the LOG only;
+// the request itself is unchanged.
+const SECRET_KEY_RE = /pass(word)?|secret|token|key$/i;
+export function redactForLog(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return body;
+  const out = {};
+  for (const [k, v] of Object.entries(body)) out[k] = SECRET_KEY_RE.test(k) && v != null && v !== "" ? "[redacted]" : v;
+  return out;
+}
+
 async function callFn(name, body) {
   console.info(`[adminApi:${name}] start`, body && Object.keys(body));
   if (!isSupabaseEnabled()) {
@@ -44,7 +56,7 @@ async function callFn(name, body) {
       sdkMessage: error.message,
       httpStatus,
       responseBody: bodyJson || bodyText,
-      requestBody: body,
+      requestBody: redactForLog(body),
     });
 
     const raw = String(error.message || error);

@@ -184,6 +184,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   then moves stock (`handleAddOutward` `handlers.js:18`). If a later stock move fails the machine is removed again
   (`handleAbortMachineCreate` `handlers.js:310`).
 * **Shortfall → Pending Stock**: lines without enough stock become Pending Stock rows (no stock moves for them).
+  Since 2026-12-07 (owner) this applies only to a non-serial issue. A machine issue (Rack, Fill Rack or **Direct Production**, also with a full rack)
+  is never blocked by short parts: the shortfall becomes the same "Part not issued at BOM Outward" pending job (Stores, owed;
+  `shortToPending` in `BOMDrawer.jsx`, `raiseNotIssuedJobs`) and NO Pending Stock row, so nothing is counted twice. It shows as
+  "Missing: <part> × qty" on the rack face and the production card and is received later via Part received
+  (e2e `direct-production-rack-full.mjs`, `fill-rack-pending-item.mjs`).
 * **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
   on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
   BOM rollback names any part that was NOT returned to stock.
@@ -313,7 +318,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Delay reasons card** "Why machines got delayed" (period filter; `DelayReasonsCard.jsx:40`, `utils/delayReasons.js`) `:2674`.
 * **Arrival alert sound** on/off `:1890`.
 * **Production Rack View** `:2677`: physical racks by tier/family/column with crate faces `:2768`; each crate shows whether the BOM
-  **can be filled from current stock** (`bomFillCheck`, `utils/rackSlots.js:245`, `MachinePage.jsx:2732`); **Fill Rack** on an empty unit `:2728`
+  **can be filled** — since 2026-12-07 Fill Rack is never hidden because of stock: `bomFillCheck(...).fillable`; short / unknown parts are issued as far as stock goes and the rest become "Part not issued at BOM Outward" pending jobs (Stores, owed, `raiseNotIssuedJobs`), shown as "Missing: <part> × qty" on the rack face (`data-rack-missing`) and the production card (`data-card-missing`), received later through Part received (`bomFillCheck`, `utils/rackSlots.js:245`, `MachinePage.jsx:2732`); **Fill Rack** on an empty unit `:2728`
   → `handleFillRack` `handlers.js:219` (reserve that unit, open that rack's BOM; `handleReserveRackSlot` `:212`);
   **Assign here** (pin a machine to a slot) `:4883` → `handleAssignRackSlot` `:237`; **Remove from rack (restore materials to stock)** `:4974`;
   R-crate "Issue now (received)" `:2993`; "BOM Ready · N Pending" chip `:2816`.
