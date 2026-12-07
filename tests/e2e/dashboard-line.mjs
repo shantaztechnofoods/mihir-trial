@@ -68,7 +68,7 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
     [await count("Rack"), await count("Assembly"), await count("Mechanical"), await count("Electrical"), await count("Trial"), await count("Ready")].join(",") === "2,1,1,1,2,1");
   ok("ready today line", /Ready today:\s*1/.test(await p.locator("[data-ready-today]").innerText()));
   const tone = (k) => p.locator(`[data-stage="${k}"]`).getAttribute("data-tone");
-  ok("mechanical red (late) with words", await tone("Mechanical") === "late" && /Late \d/.test(await p.locator('[data-stage="Mechanical"]').innerText()));
+  ok("mechanical red (late) with words", await tone("Mechanical") === "late" && /Late by \d/.test(await p.locator('[data-stage="Mechanical"]').innerText()));
   ok("trial red (on hold) with reason in words", await tone("Trial") === "late" && /On hold – Heater awaited/.test(await p.locator('[data-stage="Trial"]').innerText()));
   ok("trial shows the machine waiting to accept", /1 waiting to accept/.test(await p.locator('[data-stage="Trial"]').innerText()));
   ok("assembly green with words", await tone("Assembly") === "ok" && /On time/.test(await p.locator('[data-stage="Assembly"]').innerText()));
@@ -105,7 +105,7 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
     const tags = await p.locator("[data-floor-3d] .f3-tag").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ")));
     ok("3d: one tag per machine in a work department (5)", tags.length === 5, tags.join(" | "));
     ok("3d: hold tag says why, in words", tags.some((t) => /SN-106.*On hold – Heater awaited/.test(t)), tags.join(" | "));
-    ok("3d: late tag says Late in words", tags.some((t) => /SN-104.*Late \d/.test(t)), tags.join(" | "));
+    ok("3d: late tag says Late in words", tags.some((t) => /SN-104.*Late by \d/.test(t)), tags.join(" | "));
     ok("3d: six zone chips with words", await p.locator("[data-floor-3d] [data-chip]").count() === 6 && /Late/.test(await p.locator('[data-chip="Mechanical"]').innerText()));
     // v6: the header strip inside the 3D card replaced the "Today's output" pill (same counts, same words).
     ok("3d: header strip with the four counts in words", /^\d+ in production, 1 late, 1 on hold, \d+ ready today$/.test(await p.locator("[data-3d-kpis]").getAttribute("aria-label") || ""), await p.locator("[data-3d-kpis]").getAttribute("aria-label"));
