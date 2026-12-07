@@ -3,14 +3,13 @@
 import React, { useRef, useState } from "react";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, formatDuration, acceptTiming } from "../../utils/handoverLogic.js";
-import { summarizeMachineRatings, buildDepartmentScoreboard } from "../../utils/ratingLogic.js";
+import { summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { rackKeyNorm } from "../../utils/rackSlots.js";
 import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
-import { resolveReportMaster } from "./reportMaster.js";
-import { canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, viewerDepartments } from "./reportCenterLogic.js";
+import { acceptedLate, canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
@@ -31,9 +30,9 @@ export function ReportCenterPage({
   currentUser = null,
 }) {
   const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
-  // 2026-12-06 — Report Master (settings.report.master.access) decides which
-  // tabs each role may open; non-admins only see their own departments' rows.
-  const reportMaster = resolveReportMaster((settings && settings.report) || {});
+  // 2026-12-07 — every Report Center tab is open to every role that can open
+  // Reports (Report Master only guards the PDF buttons); department logins
+  // only see their own departments' rows, everyone else sees all rows.
   const myDepts = viewerDepartments(currentUser);
   const [tabPick, setTab] = useState(isAdminUser ? "machine" : "factory");
   const [dateFrom,    setDateFrom]    = useState("");
@@ -59,7 +58,7 @@ export function ReportCenterPage({
     { id: "monthly",    label: "Monthly",         hint: "month by month" },
     { id: "customer",   label: "Customer",        hint: "progress PDF to send" },
   ].filter((t) => t.id !== "machine" || isAdminUser);
-  const tabs = tabsAll.filter((t) => canOpenReportTab(reportMaster, t.id, currentUser));
+  const tabs = tabsAll.filter((t) => canOpenReportTab(t.id, currentUser));
   const tab = tabs.some((t) => t.id === tabPick) ? tabPick : (tabs[0]?.id || "");
   const [serialFilter, setSerialFilter] = useState("");
 
@@ -305,12 +304,11 @@ export function ReportCenterPage({
   // Mapping of tabId → export dataset + filename
   // ── 2026-10-31 — Department-wise, Owner summary and Monthly, computed from
   // the same filtered hand-overs / jobs / ratings as the other reports. ──
-  const minutesBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000)) : 0);
   const departmentRows = DEPARTMENT_SEQUENCE.filter((d) => d !== "BOM Issued" && d !== "Ready").filter(deptMatches).map((d) => {
     const sent = filteredHandovers.filter((h) => h.fromDepartment === d);
     const received = filteredHandovers.filter((h) => h.toDepartment === d && h.status === "accepted");
     const overrun = sent.filter((h) => (h.overrunMinutes || 0) > 0);
-    const late = received.filter((h) => h.sentAt && h.acceptedAt && minutesBetween(h.sentAt, h.acceptedAt) > (h.acceptTimeoutMinutes || 0));
+    const late = received.filter((h) => acceptedLate(h));   // same clock as Held handovers (working minutes from release)
     const jobs = filteredPending.filter((p) => p.assignedDepartment === d);
     const openJobs = jobs.filter(isOpenPendingItem);
     const rated = filteredRatings.filter((r) => r.department === d && Number.isFinite(Number(r.stars ?? r.rating)));
@@ -550,8 +548,8 @@ export function ReportCenterPage({
         {tab === "stuck" && (
           <div className="space-y-5">
             <DepartmentScoreboard
-              rows={buildDepartmentScoreboard(filteredHandovers, filteredRatings)}
-              openIssues={filteredPending.filter((p) => p.status === "open")}
+              rows={reportScoreboard(filteredHandovers, filteredRatings)}
+              openIssues={filteredPending.filter(isOpenPendingItem)}
               waitingNow={filteredHandovers.filter((h) => h.status === "pending")}
             />
             <ReportTable title={T("Took longer than allowed")} rows={delayRows} t={T} users={allUsers} />
