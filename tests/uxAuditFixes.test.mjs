@@ -37,24 +37,45 @@ test("Wi-Fi up but no internet (server unreachable): no reload, marked offline",
 
 test("online with a missing chunk (new build): still reloads once (unchanged)", async () => {
   const b = stubBrowser({ online: true, fetchOk: true });
-  const out = await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr())));
+  // recoverDelays [] = no after-offline retries, i.e. a tab that was never offline
+  const out = await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()), { recoverDelays: [] }));
   assert.equal(b.reloads(), 1, "reloaded once for the new build");
   assert.equal(out, "hang", "the import waits for the reload");
 });
 
-test("back online, the first import fails in the Wi-Fi wake-up race: one quiet retry, NO reload", async () => {
+const FAST = { recoverDelays: [0, 5, 5, 5] };
+test("back online, imports keep failing in the Wi-Fi wake-up race: retried with backoff, NO reload", async () => {
   stubBrowser({ online: false });
   await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr())));   // the tab was offline
   const b = stubBrowser({ online: true, fetchOk: true });
   let calls = 0;
-  const out = await settleOrHang(lazy.importWithReload(() => (++calls === 1 ? Promise.reject(chunkErr()) : Promise.resolve({ ok: 1 }))));
-  assert.equal(b.reloads(), 0, "no reload: the retry loaded the page");
-  assert.equal(calls, 2, "tried exactly once more");
+  const out = await settleOrHang(lazy.importWithReload(() => (++calls <= 3 ? Promise.reject(chunkErr()) : Promise.resolve({ ok: 1 })), FAST));
+  assert.equal(b.reloads(), 0, "no reload: a later retry loaded the page");
+  assert.equal(calls, 4, "first try + 3 retries");
   assert.deepEqual(out, "resolved");
-  // a new build's missing chunk after an offline spell still reloads once
+  assert.deepEqual(lazy.RECOVER_DELAYS_MS.slice(0, 1), [0], "the first retry is immediate");
+  assert.ok(lazy.RECOVER_DELAYS_MS.reduce((a, n) => a + n, 0) >= 3000, "retries span a few seconds of slow Wi-Fi");
+});
+
+test("back online, the server stops answering during the retries: offline card, NO reload", async () => {
+  const b = stubBrowser({ online: true, fetchOk: true });
+  let checks = 0;
+  globalThis.fetch = async () => { if (++checks > 1) throw new TypeError("Failed to fetch"); return { ok: true }; };
+  const out = await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()), FAST));
+  assert.equal(b.reloads(), 0);
+  assert.ok(lazy.isOfflineChunkError(out), "marked offline, so the in-app card shows");
+});
+
+test("after an offline spell: a new build's missing chunk still reloads once, a real bug is thrown", async () => {
+  const b = stubBrowser({ online: true, fetchOk: true });
+  assert.equal(await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()), FAST)), "hang");
+  assert.equal(b.reloads(), 1, "every retry failed while the server answered: reload once");
   const b2 = stubBrowser({ online: true, fetchOk: true });
-  assert.equal(await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()))), "hang");
-  assert.equal(b2.reloads(), 1);
+  let calls = 0;
+  const bug = new TypeError("x is undefined");
+  const out = await settleOrHang(lazy.importWithReload(() => (++calls === 1 ? Promise.reject(chunkErr()) : Promise.reject(bug)), FAST));
+  assert.equal(out, bug, "the real error reaches the error boundary");
+  assert.equal(b2.reloads(), 0);
 });
 
 test("a real bug (not a chunk error) is thrown as before, never marked offline", async () => {

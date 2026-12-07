@@ -75,10 +75,15 @@ export async function serverReachable(fetchFn = typeof fetch !== "undefined" ? f
 // comes back, the browser fires "online" (and the offline card retries) a moment
 // before the network really carries requests. That retry fails, navigator.onLine
 // is already true and the server check a few ms later succeeds, so the online
-// path below reloaded the page. So: once this tab has been offline, an online
-// chunk failure tries the import ONCE more before it may reload (a new build's
-// missing chunk fails again and still reloads once). A tab that was never
-// offline behaves exactly as before.
+// path below reloaded the page. On a slow machine the network can drop more
+// than one request after "online", even after the server check answered. So:
+// once this tab has been offline, an online chunk failure retries the import
+// with backoff (RECOVER_DELAYS_MS); before every try the browser must say online
+// AND the server check must answer, else it is treated as offline (the in-app
+// card, never a reload). Only when every retry failed while the server answered
+// (a new build's missing chunk) does it reload once, as before. A tab that was
+// never offline behaves exactly as before.
+export const RECOVER_DELAYS_MS = [0, 300, 800, 1500, 3000];
 let sawOffline = false;
 
 function markOffline(e) {
@@ -88,24 +93,31 @@ function markOffline(e) {
   return w;
 }
 
-export function importWithReload(load) {
+export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS } = {}) {
   return load().then((m) => { try { sessionStorage.removeItem(FLAG); } catch {} return m; }).catch(async (e) => {
+    let realBug = null;
     if (!isChunkLoadError(e)) throw e;                 // a real bug: straight to the error boundary
     if (browserSaysOffline()) throw markOffline(e);    // offline: never reload
     try {
       if (typeof window !== "undefined") {
         if (!(await serverReachable())) throw markOffline(e);   // Wi-Fi up, internet down
-        if (sawOffline) {                                      // was offline: one quiet retry first
-          const m = await load().then((mod) => ({ mod }), () => null);
-          if (m) { try { sessionStorage.removeItem(FLAG); } catch {} return m.mod; }
+        if (sawOffline) {                                      // was offline: retry with backoff first
+          for (const ms of recoverDelays) {
+            if (ms > 0) await new Promise((r) => setTimeout(r, ms));
+            if (browserSaysOffline() || !(await serverReachable())) throw markOffline(e);
+            const m = await load().then((mod) => ({ mod }), (err) => ({ err }));
+            if (!m.err) { try { sessionStorage.removeItem(FLAG); } catch {} return m.mod; }
+            if (!isChunkLoadError(m.err)) { realBug = m.err; break; }   // a real bug: to the error boundary
+          }
         }
+        if (realBug) throw realBug;
         if (shouldReloadForChunkError(e, sessionStorage)) {
           window.location.reload();
           return new Promise(() => {});
         }
       }
     } catch (err) {
-      if (isOfflineChunkError(err)) throw err;
+      if (isOfflineChunkError(err) || err === realBug) throw err;
     }
     throw e;
   });

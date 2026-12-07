@@ -57,15 +57,16 @@ await p.setViewportSize({ width: 1200, height: 1000 }); await p.waitForTimeout(3
 
 // ── 3. Back online → Try again → the page loads ──
 // The CI failure (PR #529): "online" fires a moment before the network carries
-// requests, so the first retried chunk request fails. Recreate that race on
-// purpose: the first asset request after going online fails once.
+// requests, and on a slow runner more than one request fails even after the
+// server check answered. Recreate that race on purpose: the first 3 asset
+// requests after going online fail (the retries with backoff must ride it out).
 let raced = 0;
-await p.route(/\/assets\/.*\.(js|css)$/, (r) => (raced++ === 0 ? r.abort("internetdisconnected") : r.continue()));
+await p.route(/\/assets\/.*\.(js|css)$/, (r) => (raced++ < 3 ? r.abort("internetdisconnected") : r.continue()));
 await ctx.setOffline(false); await p.waitForTimeout(300);
 if (await retry.count()) await retry.click({ timeout: 3000 }).catch(() => {});   // it may already have loaded by itself on "online"
 await p.getByText(/Add User/).first().waitFor({ timeout: 10000 }).catch(() => {});
 ok("back online: User Management loads", await p.getByText(/Add User/).count() > 0 && await card.count() === 0);
-ok("still the same page load (never reloaded), even when the first request after 'online' failed", navigations === 0 && await appAlive(), `raced=${raced}`);
+ok("still the same page load (never reloaded), even when the first requests after 'online' failed", navigations === 0 && await appAlive(), `raced=${raced}`);
 await p.unroute(/\/assets\/.*\.(js|css)$/);
 await p.screenshot({ path: SHOTS + "offline-page-load-loaded-1200.png" });
 
