@@ -5,13 +5,13 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { recomputeStatus, fmtDate } from "../../shared/format.js";
 import { deletePending as pendingDelete, bulkCreatePending } from "../../stores/pendingStore.js";
-import { createOutward, deleteOutwardByIssueId } from "../../stores/outwardStore.js";
+import { createOutward, deleteOutwardByIssueId, findOutwardRow } from "../../stores/outwardStore.js";
 import { createPendingItem } from "../../stores/pendingItemsStore.js";
 import { createMachine as machineCreate, deleteMachine as machineDelete, appendMachineHistory } from "../../stores/machinesStore.js";
 import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage } from "./abortMachine.js";
 import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from "../../utils/rackSlots.js";
 import { getSupabase } from "../../supabase/client.js";
-import { saveWithRetry } from "../../utils/handoverLogic.js";
+import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
 
 export function createOutwardHandlers(shell) {
   const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, notSaved, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog } = shell;
@@ -107,16 +107,19 @@ export function createOutwardHandlers(shell) {
   };
 
   // 2026-12-07 (guard, audit finding 1) — save one outward row, retried up to
-  // 3 times with backoff (saveWithRetry). On failure the answer carries
-  // `retry`, which runs the same save again (the drawer's Retry button); the
-  // local row, the pending rows and the audit entry are never written twice.
-  const saveOutwardRow = async (entry) => {
-    const r = await saveWithRetry(() => createOutward(entry), { attempts: 3 });
+  // 3 times with backoff (saveWithRetry). Every try after the first — and the
+  // drawer's Retry button, which reuses the same `save` — first looks for the
+  // row an earlier try may have committed (answer lost) and adopts it, so a
+  // retry never inserts a second row (idempotentSave). On failure the answer
+  // carries `retry`; the local row, the pending rows and the audit entry are
+  // never written twice.
+  const saveOutwardRow = async (entry, save = idempotentSave({ find: () => findOutwardRow(entry), create: () => createOutward(entry) })) => {
+    const r = await saveWithRetry(save, { attempts: 3 });
     if (r.success) return r;
     saveFailed("Outward", r.error);
     flashSaveError("Outward record",
       `${entry.ref}${entry.serialNo ? ` · ${entry.serialNo}` : ""}: stock was issued but the outward entry was not saved — ${r.error || "unknown error"}`);
-    return { success: false, error: r.error || "unknown error", retry: () => saveOutwardRow(entry) };
+    return { success: false, error: r.error || "unknown error", retry: () => saveOutwardRow(entry, save) };
   };
 
   // 2026-10-30 / 2026-10-31 — every critical item not issued at BOM Outward

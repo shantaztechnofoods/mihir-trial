@@ -32,9 +32,38 @@ const outwardUrl = new URL("../src/stores/outwardStore.js", import.meta.url).hre
 const machinesUrl = new URL("../src/stores/machinesStore.js", import.meta.url).href;
 const realOutward = await import(`${outwardUrl}?real`);
 const realMachines = await import(`${machinesUrl}?real`);
-const fake = { createOutward: null, lock: null };
-mock.module(outwardUrl, { namedExports: { ...realOutward, createOutward: (e) => (fake.createOutward ? fake.createOutward(e) : realOutward.createOutward(e)) } });
-mock.module(machinesUrl, { namedExports: { ...realMachines, fetchMachineLockStateWithCertificate: async (id) => (fake.lock ? fake.lock(id, { withCertificate: true }) : null) } });
+const handoverUrl = new URL("../src/stores/handoverStore.js", import.meta.url).href;
+const realHandover = await import(`${handoverUrl}?real`);
+const fake = { createOutward: null, findOutward: null, lock: null, moveLock: null, append: null, accept: null };
+mock.module(outwardUrl, { namedExports: { ...realOutward,
+  createOutward: (e) => (fake.createOutward ? fake.createOutward(e) : realOutward.createOutward(e)),
+  findOutwardRow: (e) => (fake.findOutward ? fake.findOutward(e) : realOutward.findOutwardRow(e)) } });
+mock.module(machinesUrl, { namedExports: { ...realMachines,
+  fetchMachineLockStateWithCertificate: async (id) => (fake.lock ? fake.lock(id, { withCertificate: true }) : null),
+  fetchMachineLockState: async (id) => (fake.moveLock ? fake.moveLock(id) : realMachines.fetchMachineLockState(id)),
+  appendMachineHistory: async (id, a) => (fake.append ? fake.append(id, a) : realMachines.appendMachineHistory(id, a)) } });
+mock.module(handoverUrl, { namedExports: { ...realHandover,
+  acceptHandover: async (id, a) => (fake.accept ? fake.accept(id, a) : realHandover.acceptHandover(id, a)) } });
+
+// A fake outward_log table: insert(entry, { loseReply }) commits the row; with
+// loseReply the caller gets a network error although the row IS saved.
+function fakeOutwardTable() {
+  const rows = [];
+  let loseNext = 0, refuseNext = 0;
+  return {
+    rows, inserts: () => rows.length,
+    loseReplies: (n) => { loseNext = n; }, refuse: (n) => { refuseNext = n; },
+    create: async (e) => {
+      if (refuseNext > 0) { refuseNext--; return { success: false, error: "Failed to fetch" }; }
+      rows.push({ ...e });
+      if (loseNext > 0) { loseNext--; return { success: false, error: "Failed to fetch" }; }
+      return { success: true, entry: e };
+    },
+    find: async (e) => ({ success: true, found: rows.find((r) => String(r.id) === String(e.id) && r.ref === e.ref && r.type === e.type) || null }),
+  };
+}
+const useTable = (t) => { fake.createOutward = t.create; fake.findOutward = t.find; };
+const dropTable = () => { fake.createOutward = null; fake.findOutward = null; };
 
 const { createOutwardHandlers } = await import("../src/modules/outward/handlers.js");
 const { createMachineTrackerHandlers } = await import("../src/modules/machine-tracker/handlers.js");
@@ -81,38 +110,58 @@ const bomEntry = () => ({ id: 555, type: "bom", date: "07-12-2026", ref: "SRM-20
 // ═════════════════════════════════════════════════════════════════════════
 // 1 — finding 1: the outward row of a BOM issue is awaited and retried
 // ═════════════════════════════════════════════════════════════════════════
-test("finding 1: the outward save is retried and its answer is returned (weak wifi: 2 failures, then saved)", async () => {
+test("finding 1: the outward save is retried and its answer is returned (weak wifi: 2 refusals, then saved)", async () => {
   SB = true;
-  let calls = 0;
-  fake.createOutward = async (e) => (++calls < 3 ? { success: false, error: "Failed to fetch" } : { success: true, entry: e });
+  const t = fakeOutwardTable(); t.refuse(2); useTable(t);
   try {
     const { h, state } = outwardHandlers();
     const res = await quiet(async () => await h.handleAddOutward(bomEntry(), []));
     assert.ok(res, "handleAddOutward returns the save answer (main returned nothing: fire-and-forget)");
     assert.equal(res.success, true);
-    assert.equal(calls, 3, "retried until it saved");
+    assert.equal(t.inserts(), 1, "exactly one outward row");
     assert.equal(state.outward.length, 1, "one local row, never one per try");
     assert.equal(state.audit.filter((a) => a.type === "outward_bom").length, 1, "one audit entry");
-  } finally { SB = false; fake.createOutward = null; }
+  } finally { SB = false; dropTable(); }
 });
 
-test("finding 1: when every try fails the answer says so and carries a Retry that re-sends only the row", async () => {
+test("finding 1: the first insert SAVES but its reply is lost — the retry adopts it: exactly one row", async () => {
   SB = true;
-  let calls = 0, fail = true;
-  fake.createOutward = async (e) => { calls++; return fail ? { success: false, error: "permission denied" } : { success: true, entry: e }; };
+  const t = fakeOutwardTable(); t.loseReplies(1); useTable(t);
+  try {
+    const { h } = outwardHandlers();
+    const res = await quiet(async () => await h.handleAddOutward(bomEntry(), []));
+    assert.equal(res.success, true, "the retry found the committed row");
+    assert.equal(t.inserts(), 1, "no double insert");
+  } finally { SB = false; dropTable(); }
+});
+
+test("finding 1: every try fails → 'Not saved' with a Retry; the drawer's Retry after a lost reply never double-inserts", async () => {
+  SB = true;
+  // try 1 commits but its reply is lost; the look-ups of tries 2 and 3 fail too.
+  const t = fakeOutwardTable(); t.loseReplies(1);
+  let findDown = true;
+  fake.createOutward = t.create;
+  fake.findOutward = async (e) => (findDown ? { success: false, error: "Failed to fetch" } : t.find(e));
   try {
     const { h, state } = outwardHandlers();
     const res = await quiet(async () => await h.handleAddOutward(bomEntry(), []));
     assert.equal(res && res.success, false, "a lost outward row is reported back, not only toasted");
-    assert.equal(calls, 3, "3 tries");
     assert.equal(typeof res.retry, "function");
-    fail = false;
+    assert.equal(t.inserts(), 1, "a failed look-up never inserts blindly");
+    findDown = false;
     const again = await quiet(() => res.retry());
     assert.equal(again.success, true);
-    assert.equal(calls, 4, "Retry sent the row once more");
+    assert.equal(t.inserts(), 1, "Retry adopted the committed row: exactly one row");
     assert.equal(state.outward.length, 1, "Retry adds no second local row");
     assert.equal(state.audit.filter((a) => a.type === "outward_bom").length, 1, "Retry writes no second audit entry");
-  } finally { SB = false; fake.createOutward = null; }
+    // A Retry after a plain refusal inserts the row (once).
+    const t2 = fakeOutwardTable(); t2.refuse(3); useTable(t2);
+    const r2 = await quiet(async () => await h.handleAddOutward({ ...bomEntry(), id: 556 }, []));
+    assert.equal(r2.success, false);
+    const r2b = await quiet(() => r2.retry());
+    assert.equal(r2b.success, true);
+    assert.equal(t2.inserts(), 1);
+  } finally { SB = false; dropTable(); }
 });
 
 test("finding 1: local mode answers at once (no change in timing for a valid issue)", () => {
@@ -199,6 +248,15 @@ test("finding 5: accepting a Trial → Ready hand-over is refused when the machi
 
 test("finding 5: Supabase mode re-reads the machine's certificate; missing or unreadable → refused, present → accepted", async () => {
   SB = true;
+  // Fake hand-over accept + machine row (063 compare-and-set on stage).
+  const accepts = [];
+  const db = { stage: "Trial", pendingHandoverId: 11 };
+  fake.accept = async (id, a) => { accepts.push(id); return { success: true, handover: { ...handover(), status: "accepted", acceptedBy: a.acceptedBy, acceptedByName: a.acceptedByName, acceptedAt: new Date().toISOString() } }; };
+  fake.moveLock = async () => ({ pendingHandoverId: db.pendingHandoverId, stage: db.stage, status: "active" });
+  fake.append = async (id, a) => {
+    if (a.expectedStage && a.expectedStage !== db.stage) return { success: false, stale: true, error: "stale" };
+    db.stage = a.updates.stage; db.pendingHandoverId = null; return { success: true };
+  };
   try {
     // The screen thinks the certificate is there; the database row has none.
     fake.lock = async (id, opts) => ({ pendingHandoverId: 11, stage: "Trial", status: "active", ...(opts && opts.withCertificate ? { trialCertificate: null } : {}) });
@@ -210,7 +268,17 @@ test("finding 5: Supabase mode re-reads the machine's certificate; missing or un
     const u = await quiet(() => h.handleAcceptHandover({ handoverId: 11, signatureSvg: SIG }));
     assert.equal(u.success, false);
     assert.equal(u.error, G.READY_CERT_UNREAD_MSG);
-  } finally { SB = false; fake.lock = null; }
+    assert.equal(accepts.length, 0, "nothing was written while the certificate was missing / unread");
+    // The database row HAS the certificate → accepted into Ready.
+    fake.lock = async () => ({ pendingHandoverId: 11, stage: "Trial", status: "active", trialCertificate: { result: "pass", by: "Trial" } });
+    const { h: h2, state } = mtHandlers({ machineLog: [machine({ trialCertificate: null })], handovers: [handover()] });
+    const ok = await quiet(() => h2.handleAcceptHandover({ handoverId: 11, signatureSvg: SIG }));
+    assert.equal(ok.success, true, ok.error);
+    assert.equal(accepts.length, 1, "the hand-over was accepted");
+    assert.equal(db.stage, "Ready", "the machine moved to Ready in the database");
+    assert.equal(state.machineLog[0].stage, "Ready");
+    assert.equal(state.machineLog[0].status, "completed");
+  } finally { SB = false; fake.lock = null; fake.accept = null; fake.moveLock = null; fake.append = null; }
 });
 
 test("finding 5: a machine WITH its certificate is accepted into Ready as before (local mode)", async () => {
