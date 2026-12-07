@@ -12,7 +12,7 @@ import {
   authEventAction, decideSessionLoad, quietRetryDelay,
   withTimeout, isAuthTimeout, clearStoredSupabaseSession,
   decideAccountCheck, ACCOUNT_RECHECK_MS, ACCOUNT_RECHECK_MIN_GAP_MS, profileRefresh,
-  reloadRolesAndUsers,
+  reloadRolesAndUsers, sameData,
 } from "./sessionDecisions.js";
 
 function safeLocalStorage() {
@@ -212,8 +212,10 @@ export function AuthProvider({ children }) {
           fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers, timeoutMs: AUTH_TIMEOUT_MS,
         });
         if (cancelled || loadedUserId.current !== uid) return;
-        if (rolesMap) setRolesState(rolesMap);
-        if (allUsers) setUsersState(allUsers);
+        // Same data as on screen → keep the old object, so a refocus does not
+        // re-render the whole ERP (no flicker, no needless work).
+        if (rolesMap) setRolesState((prev) => sameData(prev, rolesMap) ? prev : rolesMap);
+        if (allUsers) setUsersState((prev) => sameData(prev, allUsers) ? prev : allUsers);
         if (changed) setSupaUser(profile);
         return;
       }

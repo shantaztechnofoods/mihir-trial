@@ -46,7 +46,7 @@ serve(async (req: Request) => {
   if (!userId)                                    return json(400, { error: "userId required" });
   if (!status || !["active","disabled"].includes(status))
                                                   return json(400, { error: "status must be active|disabled" });
-  if (userId === user.id && status === "disabled") return json(400, { error: "Cannot disable yourself" });
+  if (userId === user.id && status === "disabled") return json(403, { error: "Cannot disable yourself" });
 
   const { data: target } = await service.from("users").select("full_name, username, status, role_key").eq("id", userId).single();
   if (!target) return json(404, { error: "User not found" });

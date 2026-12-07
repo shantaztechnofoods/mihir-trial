@@ -176,6 +176,14 @@ export async function reloadRolesAndUsers({ fetchRoles, fetchUsers, timeoutMs = 
   };
 }
 
+// True when two plain JSON values hold the same data (used to skip a no-op
+// setState after a refocus reload). A value that cannot be serialised counts
+// as different, so it is applied.
+export function sameData(a, b) {
+  if (a === b) return true;
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
+}
+
 /** Quiet-retry delay: 5 s, 10 s, 20 s, 40 s, then 60 s. */
 export function quietRetryDelay(attempt) {
   const n = Math.max(0, Number(attempt) || 0);

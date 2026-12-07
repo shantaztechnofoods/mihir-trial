@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { reloadRolesAndUsers, decideAccountCheck, DEACTIVATED_MSG } from "../src/auth/sessionDecisions.js";
+import { reloadRolesAndUsers, sameData, decideAccountCheck, DEACTIVATED_MSG } from "../src/auth/sessionDecisions.js";
 import { planUserEdit, canEditStatus } from "../src/auth/userEditLogic.js";
 import { canBackupData } from "../src/modules/settings/backupData.js";
 
@@ -36,8 +36,8 @@ test("#1 AuthContext reloads roles + users on every ok re-check, deactivated che
   const okBranch = auth.slice(auth.indexOf('if (decision.action === "ok") {'), auth.indexOf('if (decision.action !== "signout") return;'));
   assert.ok(okBranch.length > 0, "ok branch of checkAccount found");
   assert.match(okBranch, /reloadRolesAndUsers\(\{\s*fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers/);
-  assert.match(okBranch, /if \(rolesMap\) setRolesState\(rolesMap\);/);
-  assert.match(okBranch, /if \(allUsers\) setUsersState\(allUsers\);/);
+  assert.match(okBranch, /if \(rolesMap\) setRolesState\(\(prev\) => sameData\(prev, rolesMap\) \? prev : rolesMap\);/);
+  assert.match(okBranch, /if \(allUsers\) setUsersState\(\(prev\) => sameData\(prev, allUsers\) \? prev : allUsers\);/);
   // no early return before the reload when the user's own row did not change
   assert.doesNotMatch(okBranch, /if \(!changed\) return;/);
   // refocus + timer still drive the re-check; a disabled row still signs out
@@ -47,6 +47,18 @@ test("#1 AuthContext reloads roles + users on every ok re-check, deactivated che
     decideAccountCheck({ loadedUserId: "u1", authUserId: "u1", profile: { id: "u1", status: "disabled" } }),
     { action: "signout", message: DEACTIVATED_MSG },
   );
+});
+
+test("#1 an unchanged reload keeps the old objects (no re-render on refocus)", () => {
+  assert.equal(sameData({ a: [1] }, { a: [1] }), true);
+  assert.equal(sameData([{ id: "u1" }], [{ id: "u1" }, { id: "u2" }]), false);
+  const cyc = {}; cyc.self = cyc;
+  assert.equal(sameData(cyc, {}), false);
+});
+
+test("#2 admin-deactivate-user refuses self-disable with 403", () => {
+  assert.match(read("supabase/functions/admin-deactivate-user/index.ts"),
+    /if \(userId === user\.id && status === "disabled"\) return json\(403, \{ error: "Cannot disable yourself" \}\);/);
 });
 
 // ── #2 ─────────────────────────────────────────────────────────────────────
