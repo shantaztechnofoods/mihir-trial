@@ -1,6 +1,6 @@
 // src/modules/inventory/InwardPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import ItemSearchSelect from "../../shared/components/ItemSearchSelect.jsx";
 import VendorSearchSelect from "../../shared/components/VendorSearchSelect.jsx";
@@ -17,17 +17,32 @@ import { inwardPrefillVendor } from "./inwardVendor.js";
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 import { inwardDisplayDate, inwardExportRows, sortInwardNewestFirst } from "./inwardLog.js";
+import { readInwardDraft, writeInwardDraft, clearInwardDraft, INWARD_DRAFT_RESTORED_TEXT } from "./inwardDraft.js";
+import { useInFlightLock } from "../../shared/inFlightLock.js";
+import { qtyProblem } from "../../shared/qtyRules.js";
+import { flagField } from "../pending-jobs/index.js";
+
+const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 
-export function InwardPage({ items, handleUpdateStock, vendorList, onInwardComplete, onAddInward, appInwardLog = [], canDo = () => true, onUndoEntry = null, undoneEntryMap = null }) {
-  const [vendor,       setVendor]       = useState("");
-  const [selectedCode, setSelectedCode] = useState("");
-  const [qty,          setQty]          = useState("");
-  const [notes,        setNotes]        = useState("");
+export function InwardPage({ items, handleUpdateStock, vendorList, onInwardComplete, onAddInward, appInwardLog = [], canDo = () => true, onUndoEntry = null, undoneEntryMap = null, userKey = "" }) {
+  // 2026-12-07 (F1) — a half-filled entry survives a refresh: read once on open.
+  const [restored] = useState(() => readInwardDraft(draftStorage(), userKey));
+  const [vendor,       setVendor]       = useState(() => restored?.vendor || "");
+  const [selectedCode, setSelectedCode] = useState(() => restored?.selectedCode || "");
+  const [qty,          setQty]          = useState(() => restored?.qty || "");
+  const [notes,        setNotes]        = useState(() => restored?.notes || "");
+  const [draftNote,    setDraftNote]    = useState(() => (restored ? INWARD_DRAFT_RESTORED_TEXT : ""));
   const [toast,        setToast]        = useState(null);
   const [errors,       setErrors]       = useState({});
   const [submitting,   setSubmitting]   = useState(false);
+  // 2026-12-07 (F4) — synchronous lock: clicks fired in one task all saw
+  // submitting=false and booked the inward N times.
+  const submitLock = useInFlightLock();
+  // 2026-12-07 (F7) — vendor text typed but not picked from the list.
+  const [vendorTyped,  setVendorTyped]  = useState("");
+  useEffect(() => { writeInwardDraft(draftStorage(), userKey, { vendor, selectedCode, qty, notes }); }, [userKey, vendor, selectedCode, qty, notes]);
 
   // 2026-11-04 (fix/perf-1) — flatten once per items change, not on every keystroke.
   const allFlatItems = useMemo(() => Object.entries(items).flatMap(([cat, list]) =>
@@ -50,14 +65,22 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
   );
 
   const handleSubmit = async () => {
-    if (submitting) return;                 // duplicate-inward guard
+    if (submitting || submitLock.held) return; // duplicate-inward guard
     if (!canDo("inward", "submit")) return; // 2026-12-06 — Enter in Qty must not bypass the permission
     const n = parseStoreQty(qty);
     const e = {};
-    if (!selectedCode)             e.item = "Select an item";
+    // F7 — a vendor typed but not picked used to be saved as "—". (A typed name
+    // that exactly matches a vendor is picked as you type — onQueryChange.)
+    if (!vendor && vendorTyped.trim()) e.vendor = "Pick a vendor from the list or add a new one";
+    if (!selectedCode || !selectedItem) e.item = "Select an item";
     if (!(n > 0))                  e.qty  = "Enter a valid quantity";
+    else if (selectedItem) { const qp = qtyProblem(n, selectedItem.unit); if (qp) e.qty = qp; }   // F5
     setErrors(e);
-    if (Object.keys(e).length > 0) return;
+    if (Object.keys(e).length > 0) {
+      flagField(e.vendor ? "[data-inward-vendor]" : e.item ? "[data-inward-item]" : "[data-inward-qty]");
+      return;
+    }
+    if (!submitLock.tryAcquire()) return;
 
     setSubmitting(true);
     try {
@@ -76,9 +99,11 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
       setTimeout(() => setToast(null), 3500);
       // 2026-12-05 — keep the vendor for the next line (fewer repeated taps);
       // only the item, qty and notes clear. The Clear button still clears all.
-      setSelectedCode(""); setQty(""); setNotes(""); setErrors({});
+      setSelectedCode(""); setQty(""); setNotes(""); setErrors({}); setDraftNote("");
+      clearInwardDraft(draftStorage(), userKey);
     } finally {
       setSubmitting(false);
+      submitLock.releaseAfterRender();
     }
   };
 
@@ -116,21 +141,34 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
             <h2 className="text-[14px] font-bold" style={{ color: "var(--text-strong)" }}>New Inward Entry</h2>
             <span className="sp-pill sp-pill-green">GRN</span>
           </div>
+          {draftNote && (
+            <div data-inward-draft-restored="" className="mb-4 px-3 py-2 rounded-lg text-[11px] font-semibold"
+                 style={{ background: "rgba(46,80,214,0.08)", color: "#2640B0", border: "1px solid rgba(46,80,214,0.25)" }}>
+              {draftNote}
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {/* Vendor */}
-            <div>
+            <div data-inward-vendor="">
               <ILabel text="Vendor" />
               <VendorSearchSelect ariaLabel="Vendor"
                 vendors={vendorList}
                 value={vendor}
-                onChange={(name) => setVendor(name)}
+                onChange={(name) => { setVendor(name); setVendorTyped(""); setErrors((p) => (p.vendor ? { ...p, vendor: undefined } : p)); }}
+                unmatchedText={vendorTyped}
+                onQueryChange={(t) => {
+                  const hit = t.trim() ? (vendorList || []).find((v) => String(v?.name || "").trim().toLowerCase() === t.trim().toLowerCase()) : null;
+                  if (hit) { setVendor(hit.name); setVendorTyped(""); } else setVendorTyped(t);
+                  if (hit || !t.trim()) setErrors((p) => (p.vendor ? { ...p, vendor: undefined } : p));
+                }}
                 placeholder="Search vendor by name, phone or city…"
               />
+              {errors.vendor && <div className="text-[10px] text-red-600 mt-1" role="alert">{errors.vendor}</div>}
             </div>
 
             {/* Item */}
-            <div>
+            <div data-inward-item="">
               <ILabel text="Select Item" req />
               <ItemSearchSelect ariaLabel="Item"
                 items={allFlatItems}
@@ -140,7 +178,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                   // 2026-12-05 — vendor empty → pre-fill the item's preferred vendor.
                   if (!vendor) {
                     const it = allFlatItems.find((i) => i.code === code);
-                    const pref = inwardPrefillVendor(it, vendorList);
+                    const pref = vendorTyped.trim() ? "" : inwardPrefillVendor(it, vendorList);
                     if (pref) setVendor(pref);
                   }
                 }}
@@ -150,13 +188,13 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
             </div>
 
             {/* Qty */}
-            <div>
+            <div data-inward-qty="">
               <ILabel text="Quantity" req />
               <input type="number" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)}
                      onKeyDown={(e) => e.key === "Enter" && canDo("inward", "submit") && handleSubmit()}
                      aria-label="Quantity" placeholder="Enter quantity" className={inpCls(errors.qty)}
                      style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif" }} />
-              {errors.qty && <div className="text-[10px] text-red-600 mt-1">{errors.qty}</div>}
+              {errors.qty && <div className="text-[10px] text-red-600 mt-1" role="alert">{errors.qty}</div>}
             </div>
 
             {/* Notes */}
@@ -233,7 +271,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
           })()}
 
           <div className="mt-5 flex justify-end gap-2">
-            <Btn variant="ghost" size="sm" onClick={() => { setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setErrors({}); }}>Clear</Btn>
+            <Btn variant="ghost" size="sm" onClick={() => { setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setVendorTyped(""); setErrors({}); setDraftNote(""); clearInwardDraft(draftStorage(), userKey); }}>Clear</Btn>
             {canDo("inward","submit") && (
               <button onClick={handleSubmit} disabled={submitting}
                       className="relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-slate-900 border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"

@@ -119,12 +119,16 @@ export function workDayReminders(nowMs, calendar, worked = new Set()) {
   return rows;
 }
 
+// "holiday" only for a real (admin-added) holiday; the weekly Tuesday is a
+// "weekly off day" (regression-hunt 06 B4).
+export const offDayWord = (r) => (r && r.reason === "weekly" && !r.name ? "weekly off day" : "holiday");
+
 export function reminderText(r) {
   if (r.kind === "past") {
     return { title: `Was ${r.label} a working day?`, desc: "Machines were worked on that day. Mark it so timers are correct." };
   }
   const when = r.daysAway === 0 ? "Today" : r.daysAway === 1 ? "Tomorrow" : "In 2 days";
-  return { title: `${r.label} is a holiday — tap to make it a working day`, desc: `${when}${r.name ? ` · ${r.name}` : r.reason === "weekly" ? " · weekly off" : ""}. Timers skip this day unless it is a working day.` };
+  return { title: `${r.label} is a ${offDayWord(r)} — tap to make it a working day`, desc: `${when}${r.name ? ` · ${r.name}` : r.reason === "weekly" ? " · weekly off" : ""}. Timers skip this day unless it is a working day.` };
 }
 
 export const reminderId = (r) => `workday-${r.kind}-${r.date}`;

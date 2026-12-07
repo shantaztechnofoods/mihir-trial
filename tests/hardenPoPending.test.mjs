@@ -62,7 +62,7 @@ mock.module("../src/stores/followupsStore.js", { namedExports: {
 const { createOrderPipelineHandlers } = await import("../src/modules/order-pipeline/handlers.js");
 const { createPendingStockHandlers } = await import("../src/modules/pending-stock/handlers.js");
 const { makeInFlight } = await import("../src/utils/inFlight.js");
-const { checkPOStatusChange } = await import("../src/modules/order-pipeline/poStatus.js");
+const { checkPOStatusChange, followUpForReversedPO } = await import("../src/modules/order-pipeline/poStatus.js");
 const { planPendingRestore } = await import("../src/modules/order-pipeline/receiveMath.js");
 const { allocateStock } = await import("../src/modules/pending-stock/pendingAllocation.js");
 const { poCountsByVendorId } = await import("../src/modules/vendors/vendorMatch.js");
@@ -294,6 +294,47 @@ test("#2 reverse: PO status save fails → the stock taken back is put back", as
 test("#2 reverse: the page waits for the result (modal stays open on failure)", () => {
   const page = read("src/modules/order-pipeline/OrderPipelinePage.jsx");
   assert.match(page, /const res = await onReverseReceive\(reverseModal, reverseReason\.trim\(\)\);/);
+});
+
+// ── 2026-12-07: a reversed PO must be on the Order Pipeline board ──
+// Receive closes the follow-up; an "ordered" PO shows on the board only through its follow-up
+// (Follow Up column), so a reverse without one left the PO in none of the four columns.
+test("reversed PO: followUpForReversedPO gives an ordered PO its follow-up back (once), never a pending one", () => {
+  const po = { id: "PO-6", vendor: "V", orderedDate: "1 Dec 2026", eta: "5 Dec 2026", lineItems: [{ name: "Bolt" }] };
+  const fu = followUpForReversedPO(po, "ordered", [], { id: 7, today: "7 Dec 2026" });
+  assert.deepEqual(fu, { id: 7, poId: "PO-6", vendor: "V", itemNames: ["Bolt"], eta: "5 Dec 2026", confirmedDate: "1 Dec 2026", nextFollowUp: "7 Dec 2026", lastFollowUp: null, frequency: 1 });
+  assert.equal(followUpForReversedPO(po, "pending", []), null, "pending goes to PO Approval, no follow-up");
+  assert.equal(followUpForReversedPO(po, "ordered", [{ poId: "PO-6" }]), null, "no second follow-up");
+});
+
+test("reversed PO: Reverse Receive gives the ordered PO a follow-up, saved to the database", async () => {
+  reset();
+  const h = harness({ pos: [recvd()], items: stock10() });
+  const r = await createOrderPipelineHandlers(h.shell).handleReverseReceive("PO-6", "x");
+  assert.equal(r.success, true);
+  assert.equal(h.st.pos[0].status, "ordered");
+  assert.equal(h.st.followUps.filter((f) => f.poId === "PO-6").length, 1, "the PO is in no board column without its follow-up");
+  assert.equal(called("createFollowUp").length, 1);
+  assert.equal(called("createFollowUp")[0][1].poId, "PO-6");
+});
+
+test("reversed PO: a failed reverse makes no follow-up", async () => {
+  reset();
+  script.updatePO = [{ success: false, error: "offline" }];
+  const h = harness({ pos: [recvd()], items: stock10() });
+  await createOrderPipelineHandlers(h.shell).handleReverseReceive("PO-6", "x");
+  assert.equal(h.st.followUps.length, 0);
+  assert.equal(called("createFollowUp").length, 0);
+});
+
+test("reversed PO: a PO with no orderedDate goes back to pending (PO Approval) with no follow-up", async () => {
+  reset();
+  const { orderedDate: _o, ...po } = recvd();
+  const h = harness({ pos: [po], items: stock10() });
+  await createOrderPipelineHandlers(h.shell).handleReverseReceive("PO-6", "x");
+  assert.equal(h.st.pos[0].status, "pending");
+  assert.equal(h.st.followUps.length, 0);
+  assert.equal(called("createFollowUp").length, 0);
 });
 
 // ── regression-hunt 11 B1/B2: reverse receive and pending rows ──

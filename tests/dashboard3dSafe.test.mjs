@@ -11,8 +11,9 @@ test("3D safe: decide3d picks full / safe / off from the device", () => {
   assert.equal(decide3d({ webgl: true, deviceMemory: 8, cores: 8 }).mode, "full");
   assert.equal(decide3d({ webgl: true }).mode, "full", "unknown memory / cores → full");
   assert.equal(decide3d({ webgl: true, caveat: true, deviceMemory: 8, cores: 8 }).mode, "safe", "software GPU → safe");
-  assert.equal(decide3d({ webgl: true, deviceMemory: 4, cores: 8 }).mode, "safe");
-  assert.equal(decide3d({ webgl: true, deviceMemory: 8, cores: 2 }).mode, "safe");
+  // regression-hunt 08 #4 (owner-approved 2026-12-07): a 4 GB / 2-core device with a real GPU keeps the full scene.
+  assert.equal(decide3d({ webgl: true, deviceMemory: 4, cores: 8 }).mode, "full");
+  assert.equal(decide3d({ webgl: true, deviceMemory: 8, cores: 2 }).mode, "full");
   assert.deepEqual(decide3d({ webgl: true, deviceMemory: 1 }), { mode: "off", note: NOTE_TOO_LIGHT });
   assert.equal(decide3d({ webgl: true, cores: 1 }).mode, "off");
   assert.equal(decide3d({ webgl: true, caveat: true, deviceMemory: 2 }).mode, "off", "software GPU on a 2 GB box → Line");

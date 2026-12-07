@@ -24,6 +24,7 @@
       "PendingJobRows",
       "cleanPendingJobs",
       "emptyPendingJob",
+      "flagField",
       "normalizePendingJob"
     ]
   },
@@ -49,9 +50,12 @@
     "stores/pendingStore.js"
   ],
   "shared": [
+    "shared/components/BackGuard.jsx",
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/format.js",
+    "shared/inFlightLock.js",
+    "shared/qtyRules.js",
     "shared/ui/OrgLayout.jsx",
     "shared/ui/primitives.jsx"
   ],

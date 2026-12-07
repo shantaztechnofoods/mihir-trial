@@ -23,8 +23,10 @@ frame-budget 104
 go-live-workflows 95
 harden-stress 25
 inp-guard 43
+inward-outward-stock 30
 live-sync 37
 login-speed 93
+machine-journey-ready 55
 mobile-sweep 107
 motion3-moments 101
 mt-polish 25
@@ -38,7 +40,9 @@ page-smoke 85
 part-received-completes 43
 pending-part-or-comment 56
 perf-budget 27
+po-full-cycle 25
 po-receive-local 16
+po-reverse-receive 40
 ready-popup 55
 report-master 22
 reports-pdf 26
@@ -49,6 +53,7 @@ settings-bom-organised 22
 signature-touch 27
 staff-hold 18
 store-audit 31
+stress-fixes 40
 take-from-rack 15
 theme-petrol 41
 time-ring 22

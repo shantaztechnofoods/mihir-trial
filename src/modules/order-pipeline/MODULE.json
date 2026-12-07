@@ -30,6 +30,7 @@
     "stores/posStore.js"
   ],
   "shared": [
+    "shared/components/BackGuard.jsx",
     "shared/components/DebouncedSearchInput.jsx",
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",

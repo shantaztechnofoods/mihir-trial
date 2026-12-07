@@ -115,8 +115,11 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
   real BOM photo cut-outs, info tags, previous/next department `Line3DView.jsx:164-166`, "Open in Machine Tracker" `:384`.
   Device check before three.js loads (`gpuCheck.js`: WebGL, failIfMajorPerformanceCaveat, deviceMemory /
-  hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur) or Line with an English note; no first
-  frame in 8 s or WebGL context lost → back to Line with a note (`tests/dashboard3dSafe.test.mjs`).
+  hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur; only for a software / blocklisted GPU,
+  so 4 GB laptops and tablets keep the full scene) or Line with an English note; no first frame within 8 s
+  AFTER the photos and three.js have downloaded, or WebGL context lost → back to Line with a note
+  (`tests/dashboard3dSafe.test.mjs`, `tests/dashboard3dQuality.test.mjs`). Late words: Delayed list and
+  Production Line say "Late by 3h", same as the Machine Tracker card (`tests/lateByWording.test.mjs`).
 
 **Data flow:** reads items, POs, follow-ups, pendingLog, machineLog, handovers and stock_movements. Writes nothing.
 
@@ -173,6 +176,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Admin Undo of a wrong entry** (2026-12-05, owner approved): see §21 row "Undo entry". Inward log rows show "Undo" for
   super_admin / Admin (with `inventory.adjust`) → `handleUndoStockEntry` `inward/handlers.js:94`.
 * Permission `inward.submit`.
+* **Entry safety** (2026-12-07, stress run E): a burst of Submit clicks books once (`shared/inFlightLock.js`); max 1,000,000 per entry
+  and whole numbers for "Nos" items (`shared/qtyRules.js`); a vendor typed but not picked shows "Pick a vendor from the list or add a
+  new one" (an exact name is picked as you type); the half-filled form survives a refresh, per user, a day at most
+  (`inward/inwardDraft.js`, "Restored your unsaved entry from earlier"). Errors use the red-box + shake (`flagField`).
+  Tests `tests/stressFixes.test.mjs`, `tests/e2e/stress-fixes.mjs`.
 
 ---
 
@@ -201,6 +209,10 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Pending Stock banner** linking to Pending Stock `:1037`.
 * **Manual Outward** `:1055` (`handleManualSubmit` `OutwardPage.jsx:203`): item, qty, department/machine, notes, Issue Stock `:1130`.
   The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
+  2026-12-07: a burst of Issue Stock clicks issues once and the stock is re-checked inside the lock; max 1,000,000 and whole numbers for Nos.
+* **BOM issue safety** (2026-12-07): a burst of Rack / Direct Production clicks commits once (`BOMDrawer` sync lock) and the serial is checked
+  again right before the machine is created (`outward/issueGuards.js` via `handleCreateMachineFirst`). A negative / decimal-Nos issue
+  quantity shows an inline error under the box (it used to become 0 silently). Phone Back asks "Discard this entry?" in-page.
 * **Outward history** list `:1143`. Manual rows have an admin **Undo** (same handler as Inward, `handleUndoStockEntry`).
 * `handleRemoveRackMachine` `handlers.js:383`: Remove from rack returns that machine's issued materials to stock (only while still on the rack).
 * Permissions: `outward.bom`, `outward.manual`, `outward.editBOM`, `outward.delete`.
@@ -251,6 +263,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   shortage and **recommended order qty = max(2×min − stock, min)** `:317`. An item leaves the column when a PO covers it and
   **returns automatically when that PO is rejected** `:93`. Collapsed to 10 with "+N more" `:391`.
 * **Create PO from a Low Stock card** (qty picker with Current / Min / Shortage / Recommended) `:1032`.
+* **Phone Back in the PO popup** (2026-12-07): an untouched PO just closes; with changes an in-page "Discard this entry?" asks first
+  (`shared/components/BackGuard.jsx`, also used by the BOM issue screen). It never leaves the ERP.
 * **Create Vendor PO wizard** `:271`, `:595`: pick a vendor that has preferred low-stock items, items are pre-filled.
   This is the closest thing to "auto-PO": **no PO is ever created without a person pressing save.**
 * **PO wizard** (`POModal.jsx`, `handleSave` `:228`): vendor, lines with item search, GST purchase type (`utils/gst.js`), rate auto-fill
@@ -728,6 +742,8 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 77. Offline banner; saves blocked while offline; popup drafts kept on the device.
 78. Live updates from other users (realtime).
 79. Double-save guard ("Already saving").
+79a. One-submit lock on Submit Inward, Manual Issue Stock and BOM Rack / Direct Production (`shared/inFlightLock.js`).
+79b. Phone Back with a half-filled New PO / BOM issue asks "Discard this entry?" (in-page); Inward form draft survives a refresh.
 80. Haptic tap on phones.
 81. Sentry error reporting.
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).

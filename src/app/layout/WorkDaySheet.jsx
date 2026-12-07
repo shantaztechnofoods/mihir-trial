@@ -3,6 +3,7 @@
 // Bottom sheet on a phone, a centred card on a laptop. Logic lives in App
 // (handleSetWorkingDay) and src/utils/workDays.js.
 import React, { useEffect, useRef, useState } from "react";
+import { offDayWord } from "../../utils/workDays.js";
 
 export function WorkDaySheet({ reminder, onClose, onMakeWorking, onKeepOff }) {
   const [busy, setBusy] = useState(false);
@@ -25,7 +26,7 @@ export function WorkDaySheet({ reminder, onClose, onMakeWorking, onKeepOff }) {
            onClick={(e) => e.stopPropagation()}>
         <div className="text-[12px] font-semibold" style={{ color: "var(--text-muted, #64748b)" }}>{why}</div>
         <h2 id="wd-title" className="text-[18px] font-bold mt-0.5" style={{ color: "var(--text, #111827)" }}>
-          {past ? `Was ${reminder.label} a working day?` : `${reminder.label} is a holiday`}
+          {past ? `Was ${reminder.label} a working day?` : `${reminder.label} is a ${offDayWord(reminder)}`}
         </h2>
         <p className="text-[14px] mt-2 leading-snug" style={{ color: "var(--text-dim, #475569)" }}>
           {past
@@ -39,7 +40,7 @@ export function WorkDaySheet({ reminder, onClose, onMakeWorking, onKeepOff }) {
           </button>
           <button type="button" onClick={onKeepOff} disabled={busy} data-work-day-no
                   className="h-11 rounded-xl text-[14px] font-semibold border" style={{ borderColor: "rgba(17,24,39,0.15)", color: "var(--text, #111827)", background: "transparent" }}>
-            Keep holiday
+            {offDayWord(reminder) === "holiday" ? "Keep holiday" : "Keep weekly off"}
           </button>
         </div>
       </div>

@@ -9,11 +9,11 @@
 // no environment map, no blur behind tags) or "off" (stay on the 2D Line view
 // with a short English note). Plain JS, no three.js: it lives with Line3DView.
 
-export const LOAD_TIMEOUT_MS = 8000; // no first 3D frame by then → back to Line
+export const LOAD_TIMEOUT_MS = 8000; // no first 3D frame this long AFTER photos + three.js have loaded → back to Line
 
 export const NOTE_NO_WEBGL = "3D view needs WebGL, which this browser has turned off. Showing Line.";
 export const NOTE_TOO_LIGHT = "This device is too light for the 3D view. Showing Line.";
-export const NOTE_TIMEOUT = "3D view took too long on this device. Showing Line.";
+export const NOTE_TIMEOUT = "3D view took too long to start. Showing Line.";
 export const NOTE_LOST = "3D view stopped (graphics memory ran out). Showing Line.";
 
 const num = (v) => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null);
@@ -24,7 +24,9 @@ export function decide3d({ webgl, caveat = false, deviceMemory = null, cores = n
   if (!webgl) return { mode: "off", note: NOTE_NO_WEBGL };
   if ((mem !== null && mem <= 1) || (cpu !== null && cpu <= 1)) return { mode: "off", note: NOTE_TOO_LIGHT };
   if (caveat && mem !== null && mem <= 2) return { mode: "off", note: NOTE_TOO_LIGHT };
-  if (caveat || (mem !== null && mem <= 4) || (cpu !== null && cpu <= 2)) return { mode: "safe", note: "" };
+  // Safe scene only for a genuinely weak GPU (software / blocklisted WebGL), the #421
+  // intent. A normal 4 GB / 2-core laptop or tablet keeps the full scene (regression-hunt 08 #4).
+  if (caveat) return { mode: "safe", note: "" };
   return { mode: "full", note: "" };
 }
 

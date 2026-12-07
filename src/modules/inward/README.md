@@ -16,6 +16,7 @@ Inward: receive stock into the store (manual inward), with automatic fulfilment 
 | `index.js` | 3 |
 | `inwardLog.js` | 62 — pure Inward Log display + Excel export helpers (one date format, ISO in export, Status column for undone rows; PO-receive rows get a createdAt so they sort newest first) |
 | `inwardVendor.js` | 15 — pure vendor pre-fill (`inwardPrefillVendor`): only the Preferred vendor, blank when the item has links but none Preferred |
+| `inwardDraft.js` | 56 — pure Inward form draft (2026-12-07): kept per user for a day, restored after a refresh, cleared on Submit / Clear |
 
 `index.js` is the public surface — the app shell imports only from it: `InwardPage`.
 
