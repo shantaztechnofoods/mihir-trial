@@ -19,7 +19,20 @@ const navTo = async (label) => {
 };
 const appAlive = async () => !/^chrome-error:/.test(p.url()) && (await p.locator("aside").count()) > 0;
 let navigations = 0;
-p.on("framenavigated", (f) => { if (f === p.mainFrame()) navigations++; });
+// Diagnostic trail (printed only when step 3 fails), so a CI-only failure shows what happened.
+const T0 = Date.now(); const trail = []; const note = (...a) => { trail.push(`[${Date.now() - T0}ms] ${a.join(" ")}`); if (trail.length > 120) trail.shift(); };
+p.on("framenavigated", (f) => { if (f === p.mainFrame()) { navigations++; note("NAV", f.url()); } });
+p.on("requestfailed", (r) => note("REQFAIL", r.url().replace(/^https?:\/\/[^/]+/, ""), r.failure()?.errorText || ""));
+p.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") note("CONSOLE", m.type(), m.text().slice(0, 200)); });
+p.on("pageerror", (e) => note("PAGEERROR", String(e).slice(0, 300)));
+p.on("crash", () => note("PAGE CRASHED"));
+const dumpTrail = async (why) => {
+  console.log(`--- diagnostic trail (${why}) ---`);
+  console.log(`url=${p.url()} navigations=${navigations} aside=${await p.locator("aside").count().catch(() => "?")} card=${await p.locator("[data-offline-page]").count().catch(() => "?")}`);
+  console.log(`body: ${(await p.locator("body").innerText({ timeout: 2000 }).catch(() => "?")).slice(0, 300).replace(/\n/g, " | ")}`);
+  for (const t of trail) console.log(t);
+  console.log("--- end trail ---");
+};
 
 await loginAdmin(p);
 await p.locator("aside button.sb-item").first().waitFor({ timeout: 15000 }).catch(() => {});
@@ -61,12 +74,15 @@ await p.setViewportSize({ width: 1200, height: 1000 }); await p.waitForTimeout(3
 // server check answered. Recreate that race on purpose: the first 3 asset
 // requests after going online fail (the retries with backoff must ride it out).
 let raced = 0;
-await p.route(/\/assets\/.*\.(js|css)$/, (r) => (raced++ < 3 ? r.abort("internetdisconnected") : r.continue()));
+await p.route(/\/assets\/.*\.(js|css)$/, (r) => { const u = r.request().url().replace(/^https?:\/\/[^/]+/, ""); if (raced++ < 3) { note("RACE-ABORT", u); return r.abort("internetdisconnected"); } note("ASSET", u); return r.continue(); });
+note("STEP 3: going online");
 await ctx.setOffline(false); await p.waitForTimeout(300);
 if (await retry.count()) await retry.click({ timeout: 3000 }).catch(() => {});   // it may already have loaded by itself on "online"
 await p.getByText(/Add User/).first().waitFor({ timeout: 10000 }).catch(() => {});
 ok("back online: User Management loads", await p.getByText(/Add User/).count() > 0 && await card.count() === 0);
+const step3ok = await p.getByText(/Add User/).count() > 0 && await card.count() === 0 && navigations === 0 && await appAlive();
 ok("still the same page load (never reloaded), even when the first requests after 'online' failed", navigations === 0 && await appAlive(), `raced=${raced}`);
+if (!step3ok) await dumpTrail("step 3 failed");
 await p.unroute(/\/assets\/.*\.(js|css)$/);
 await p.screenshot({ path: SHOTS + "offline-page-load-loaded-1200.png" });
 
