@@ -53,6 +53,7 @@ settings-bom-organised 22
 signature-touch 27
 staff-hold 18
 store-audit 31
+stress-fixes 40
 take-from-rack 15
 theme-petrol 41
 time-ring 22

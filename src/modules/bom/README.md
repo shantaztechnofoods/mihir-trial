@@ -19,6 +19,7 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `BomFields.jsx` | 131 |
 | `BomLineCheckPointsModal.jsx` | 109 |
 | `bomDurations.js` | 87 |
+| `issueQtyInput.js` | 20 — BOM issue box: negative / decimal-Nos / too-large value → inline error instead of a silent 0 (2026-12-07) |
 | `handlers.js` | 249 |
 | `index.js` | 9 |
 | `BomChecklistsPanel.jsx` | 285 |

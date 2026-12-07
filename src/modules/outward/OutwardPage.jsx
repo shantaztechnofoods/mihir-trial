@@ -17,6 +17,10 @@ import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import "./outward.css";
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
+import { useInFlightLock } from "../../shared/inFlightLock.js";
+import { qtyProblem } from "../../shared/qtyRules.js";
+import { flagField } from "../pending-jobs/index.js";
+import { activeSerialClash } from "./issueGuards.js";
 import { historyQtyLabel } from "./historyQty.js";
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
@@ -69,6 +73,11 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   const [manualNotes,   setManualNotes]   = useState("");
   const [manualError,   setManualError]   = useState("");
   const [manualBusy,    setManualBusy]    = useState(false);
+  // 2026-12-07 (F3) — synchronous lock: 3 clicks in one task all passed the
+  // stale stock check and logged 15 Kg issued out of 5.
+  const manualLock = useInFlightLock();
+  // 2026-12-07 (F2) — serials whose machine is being created right now.
+  const creatingSerialsRef = useRef(new Set());
   const [toast,         setToast]         = useState(null);
   // Create BOM modal state
   const [showCreate,    setShowCreate]    = useState(false);
@@ -158,7 +167,20 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // payload so handleBOMIssue does not create it a second time.
   const handleCreateMachineFirst = async (data) => {
     if (!onCreateMachine) return { success: true, machine: null };
-    return onCreateMachine(data.bomKey, data.label, data.serialNo, data.date, data.issueId, data.destination || "rack", data.deptDurations || null, notIssuedOf(data.issued), data.rackSlot || null, data.extraPending || []);
+    // 2026-12-07 (F2) — re-check the serial at the moment of create: it was
+    // checked only when typed, so a burst of Direct Production clicks made
+    // three machines with one serial. Refused here, nothing has moved yet.
+    const clash = activeSerialClash(machineLog, data.bomKey, data.serialNo, creatingSerialsRef.current);
+    if (clash) return { success: false, error: clash };
+    const sk = `${data.bomKey}::${String(data.serialNo || "").trim().toLowerCase()}`;
+    if (data.serialNo) creatingSerialsRef.current.add(sk);
+    try {
+      return await onCreateMachine(data.bomKey, data.label, data.serialNo, data.date, data.issueId, data.destination || "rack", data.deptDurations || null, notIssuedOf(data.issued), data.rackSlot || null, data.extraPending || []);
+    } finally {
+      // Kept until the new machine is in machineLog (the next render), so a
+      // second create in the same moment still sees it.
+      setTimeout(() => creatingSerialsRef.current.delete(sk), 1500);
+    }
   };
 
   const handleBOMIssue = (data) => {
@@ -201,12 +223,16 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   };
 
   const handleManualSubmit = async () => {
-    if (manualBusy) return;                 // duplicate production-issue guard
+    if (manualBusy || manualLock.held) return; // duplicate production-issue guard
     if (!canDo("outward","manual")) return; // Enter key / any caller: same gate as the button
     const n   = parseStoreQty(manualQty);
     const inv = findItem(manualCode);
-    if (!inv || !(n > 0))     { setManualError("Select an item and enter a valid quantity."); return; }
-    if (inv.stock < n)        { setManualError(`Insufficient stock. Available: ${inv.stock} ${inv.unit}.`); return; }
+    if (!inv || !(n > 0))     { setManualError("Select an item and enter a valid quantity."); flagField(!inv ? "[data-manual-item]" : "[data-manual-qty]"); return; }
+    { const qp = qtyProblem(n, inv.unit); if (qp) { setManualError(qp); flagField("[data-manual-qty]"); return; } }   // F5
+    // F3 — the stock is checked inside the lock; the lock opens only after the
+    // previous issue has rendered, so this is the stock after that issue.
+    if (!manualLock.tryAcquire()) return;
+    if (inv.stock < n)        { setManualError(`Insufficient stock. Available: ${inv.stock} ${inv.unit}.`); flagField("[data-manual-qty]"); manualLock.release(); return; }
     setManualError("");
     setManualBusy(true);
     try {
@@ -224,6 +250,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       setManualCode(""); setManualQty(""); setManualNotes("");
     } finally {
       setManualBusy(false);
+      manualLock.releaseAfterRender();
     }
   };
 
@@ -1079,7 +1106,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">Ad-hoc Issue</span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
+            <div data-manual-item="">
               <OLabel text="Select Item" req />
               <ItemSearchSelect ariaLabel="Item"
                 items={allFlat}
@@ -1089,7 +1116,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                 placeholder="Search inventory item by name or code…"
               />
             </div>
-            <div>
+            <div data-manual-qty="">
               <OLabel text="Quantity" req />
               <input type="number" min="0" step="any" value={manualQty} onChange={(e) => setManualQty(e.target.value)}
                      onKeyDown={(e) => e.key === "Enter" && canDo("outward","manual") && handleManualSubmit()}
