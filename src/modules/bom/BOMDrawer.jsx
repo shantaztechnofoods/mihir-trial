@@ -9,7 +9,7 @@ import { BomChecklistSlots } from "./BomChecklistSlots.jsx";
 import { BomChecklistsPanel } from "./BomChecklistsPanel.jsx";
 import { BomCostPanel } from "./BomCostPanel.jsx";
 import { CHECKLIST_DEPTS, bomHasAllDurations, durationsFormFrom, durationsStoreFrom, validateDurationsForm } from "./bomDurations.js";
-import { BomPhotoField, DeptDurationFields, RackStatusNote } from "./BomFields.jsx";
+import { BomPhotoField, DeptDurationFields, RackStatusNote, TrialCertFormField } from "./BomFields.jsx";
 import { BomLineCheckPointsModal } from "./BomLineCheckPointsModal.jsx";
 import { BOMPasteLines } from "./BOMPasteLines.jsx";
 import { PendingJobRows, cleanPendingJobs, emptyPendingJob, normalizePendingJob } from "../pending-jobs/index.js";
@@ -70,7 +70,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const [editMode,     setEditMode]     = useState(false);
   const [editItems,    setEditItems]    = useState(() => bom.items.map((i) => ({ ...i })));
   const [editPhoto,    setEditPhoto]    = useState(() => bom.photoUrl || "");
-  const [editRackCap,  setEditRackCap]  = useState(() => bom.rackCapacity ?? 0);
+  const [editRackCap,  setEditRackCap]  = useState(() => bom.rackCapacity ?? 0); const [editCertForm, setEditCertForm] = useState(() => bom.trialCertForm || "standard");   // 2026-12-07 trial certificate form
   // Migration 041 — department durations live on the BOM.
   const [editDurations, setEditDurations] = useState(() => durationsFormFrom(bom.deptDurations, settings));
   const [editDurErr,    setEditDurErr]    = useState("");
@@ -742,7 +742,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       items: editItems.filter((i) => i.qty > 0),
       rackCapacity: Math.max(0, parseInt(editRackCap, 10) || 0),
       deptDurations: durationsStoreFrom(editDurations),
-      photoUrl: editPhoto || null,
+      photoUrl: editPhoto || null, trialCertForm: editCertForm === "srm" ? "srm" : "standard",
     };
     setEditSaving(true);
     try {
@@ -764,7 +764,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
     setEditItems(bom.items.map((i) => ({ ...i })));
     setEditRackCap(bom.rackCapacity ?? 0);
     setEditDurations(durationsFormFrom(bom.deptDurations, settings));
-    setEditPhoto(bom.photoUrl || "");
+    setEditPhoto(bom.photoUrl || ""); setEditCertForm(bom.trialCertForm || "standard");
     setEditDurErr("");
     setEditKey(bomKey);
     setEditLabel(bom.label || "");
@@ -901,7 +901,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             </div>
 
             {/* Production rack — fixed floor racks only (2026-10-30). */}
-            <RackStatusNote bomKey={bomKey} />
+            <RackStatusNote bomKey={bomKey} /><TrialCertFormField value={editCertForm} onChange={setEditCertForm} />
               </div>
             </OrgStep>
 

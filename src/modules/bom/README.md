@@ -16,7 +16,7 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `BOMPasteLines.jsx` | 176 |
 | `BomChecklistSlots.jsx` | 322 |
 | `BomCostPanel.jsx` | 104 |
-| `BomFields.jsx` | 131 |
+| `BomFields.jsx` — photo, durations, rack note, Trial certificate form (Standard / SRM) | 151 |
 | `BomLineCheckPointsModal.jsx` | 109 |
 | `bomDurations.js` | 87 |
 | `issueQtyInput.js` | 20 — BOM issue box: negative / decimal-Nos / too-large value → inline error instead of a silent 0 (2026-12-07) |
@@ -53,6 +53,7 @@ Store functions called (by this module directly, or by the handlers above):
 
 Database tables touched through those stores: _none_
 Database functions (RPC): _none_
+BOM field `trialCertForm` ("standard" | "srm", 2026-12-07): edited in BOM edit → Details (`TrialCertFormField`), copied by Duplicate, stored by `stores/bomsStore.js` in `bom_definitions.dept_durations` under the reserved key `_trialCertForm` (no migration); the Trial Certificate modal reads it to open the Standard or the SRM form.
 Migrations this module relies on (by file name in `supabase/migrations/`): `028_bom_checklist_scope`, `037_item_check_points`, `041_bom_dept_durations`, `046_bom_retired`, `061_bom_photo`, `2026-11-02_demo_cleanup_and_empty_boms (ops, one-off)`
 Edge Functions / serverless: _none_
 

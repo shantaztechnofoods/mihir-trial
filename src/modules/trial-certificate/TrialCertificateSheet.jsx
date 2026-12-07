@@ -6,6 +6,7 @@ import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { localIsoDate } from "../../stores/localDate.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
 import { tcSignedDate } from "./certRules.js";
+import { SrmCertificateSheet } from "./SrmCertificateSheet.jsx";
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
 // Redesigned 2026-10-27: a white A4 certificate with an explicit
@@ -192,11 +193,12 @@ export function TcReadOnly({ label, value }) {
   );
 }
 
-export function TcSectionHead({ title }) {
+export function TcSectionHead({ title, right = null }) {
   return (
-    <div className="flex items-center gap-3 mb-3">
-      <div className="text-[11px] font-black uppercase tracking-[0.12em] text-slate-700 whitespace-nowrap">{title}</div>
+    <div className={"flex items-center gap-3 mb-3" + (right ? " flex-wrap gap-y-2" : "")}>
+      <div className={"text-[11px] font-black uppercase tracking-[0.12em] text-slate-700 " + (right ? "min-w-0" : "whitespace-nowrap")}>{title}</div>
       <div className="h-px flex-1 bg-slate-200" />
+      {right}
     </div>
   );
 }
@@ -294,6 +296,11 @@ export function TcSeal() {
 // prints its three signature boxes (the owner's rule: the full certificate is
 // inside the machine reports, so no separate certificate document goes out).
 export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = false, company = null, signatures = false }) {
+  // 2026-12-07 — an SRM-form certificate (BOM setting) prints its own 3-page layout.
+  if (cert && cert.form === "srm") {
+    return <SrmCertificateSheet machine={machine} cert={cert} remarks={remarks} embedded={embedded} company={company} signatures={signatures}
+                                kit={{ Field: TcSheetField, Sig: TcSheetSig, Seal: TcSeal, sigSrc: tcSigSrc }} />;
+  }
   const c = cert || {};
   const kh = c.khakhraMode || {};
   const bh = c.bakhriMode || {};
