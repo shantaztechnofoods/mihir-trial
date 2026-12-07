@@ -6,6 +6,7 @@ import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { openVendorWhatsApp, waErrorToast } from "../../utils/whatsapp.js";
 import DebouncedSearchInput from "../../shared/components/DebouncedSearchInput.jsx";
 import { VendorImportModal } from "./VendorImportModal.jsx";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { VendorModal } from "./VendorModal.jsx";
 import { Btn, EmptyState, MetricCard, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -118,6 +119,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
       )}
 
       {showImport && (
+        <SafeBoundary name="vendor-import" overlay message="Something went wrong, close and try again" onClose={() => setShowImport(false)}>
         <VendorImportModal
           vendorList={vendorList}
           onImport={async (importRows /* , readyCount, updateCount */) => {
@@ -132,6 +134,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
           }}
           onClose={() => setShowImport(false)}
         />
+        </SafeBoundary>
       )}
 
       {confirmDelete && (() => {

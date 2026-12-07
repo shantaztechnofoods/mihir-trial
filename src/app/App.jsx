@@ -54,7 +54,7 @@ import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inve
 import { GlobalSearch } from "./layout/GlobalSearch.jsx";
 import { navItems } from "./layout/navItems.js";
 import { NotificationPanel } from "./layout/NotificationPanel.jsx";
-import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId } from "./layout/notifAccess.js";
+import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
@@ -948,12 +948,12 @@ export default function App() {
       desc:  `${p.vendor || ""} · ₹${(p.amount || 0).toLocaleString("en-IN")} · ${(p.lineItems || []).length} item(s)`,
     })),
     ...safeFollowUps.map((f) => ({
-      id: `followup-${f?.id}`, type: "followup",
+      id: followUpAlertId(f), type: "followup",
       title: `Follow-Up Due: ${f?.poId || ""}`,
       desc:  `${f?.vendor || ""} · Next: ${isoToDisplayDate(f?.nextFollowUp) || ""}`,
     })),
     ...(safePending.length > 0 ? [{
-      id: "pending_alert-all", type: "pending_alert",
+      id: pendingAlertId(safePending), type: "pending_alert",
       title: `${safePending.length} Pending Material${safePending.length > 1 ? "s" : ""} Awaiting`,
       desc:  `${[...new Set(safePending.map((p) => p?.bomKey).filter(Boolean))].slice(0, 3).join(", ")}${safePending.length > 3 ? "…" : ""}`,
     }] : []),
