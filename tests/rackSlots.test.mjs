@@ -318,16 +318,16 @@ test("App: finish Assembly returns a rack machine to its rack; admin transfers f
   assert.match(app, /const r = await onReleaseHandover\(h\.id\);\s*setRackTakeBusy\(null\);/);
   assert.match(app, /const r = await onReleaseHandover\(ho\.id\);/);
   assert.match(app, /const r = await onReleaseHandover\(faceHo\.id\);/);
-  // signature, checklist and pending-work sections stay in the popup; the
-  // worker / main-employee pickers are gone (2026-11-02: Transfer logs no names)
+  // signature, checklist and pending-work sections stay in the popup.
+  // 2026-12-07 (owner yes, 17:29) — the worker / Main Employee picker and the
+  // Main Employee signature are back (removed by be7af20 / 3ff54f7).
   assert.match(app, /Anything still pending from \{fromDepartment\}\?/);
-  // 2026-11-02 — Transfer has NO signature; the transferer is recorded from the login
-  assert.doesNotMatch(app, /data-transfer-sign|Sign to confirm this department's work|Signature required/);
-  // 2026-11-03 — the "Transferred by … recorded automatically" note box was removed
-  // (owner: fewer words); the transferer is still recorded from the login (below).
+  assert.match(app, /<FinishTeamPicker finishModal=\{finishModal\}/);
+  assert.match(app, /data-finish-sign/);
+  assert.match(app, /must sign to confirm this department's work\./);
   assert.doesNotMatch(app, /recorded automatically from your login/);
-  assert.match(app, /mainEmployeeSignatureSvg: null,   \/\/ Transfer needs no signature/);
-  assert.match(app, /mainEmployeeName: transferrerName,/);
+  assert.match(app, /mainEmployeeSignatureSvg: finishModal\.mainSigSvg,/);
+  assert.match(app, /\.\.\.team,  /);
   // Accept keeps its mandatory signature
   assert.match(app, /Draw your signature and press Save Signature before confirming\./);
   assert.match(app, /A digital signature is required to accept a handover\./);
@@ -437,14 +437,13 @@ test("App: compact team picker, non-login Main Employee, migration 050", async (
   const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
   const app = appSource();
   const store = fs.readFileSync(path.join(root, "src/stores/handoverStore.js"), "utf8");
-  // 2026-11-02 — Finish & Transfer no longer asks for / logs employee names
-  // (the picker, "Main Employee" select and acting-main block are gone from the
-  // popup). The transferer is the signed-in user, who signs; ACCEPT keeps its
-  // own employee logging untouched.
-  assert.doesNotMatch(app, /data-team-picker/);
-  assert.doesNotMatch(app, /data-main-select/);
-  assert.match(app, /mainEmployeeId: currentUser\.id,\n\s+mainEmployeeRef: currentUser\.id,/);
-  assert.match(app, /workedBy:          \[\],             \/\/ Transfer logs no employee names/);
+  // 2026-12-07 (owner yes, 17:29) — the compact picker is back at Finish &
+  // Transfer (be7af20 had removed it): one Main / Responsible Employee who signs,
+  // working employees, any Settings employee may be Main ("emp:" ref).
+  assert.match(app, /data-team-picker/);
+  assert.match(app, /data-main-select/);
+  assert.match(app, /Main \/ Responsible Employee/);
+  assert.match(app, /mainEmployeeRef: mainEmployeeId \|\| null,/);
   assert.match(app, /acceptTeamMembers = reconcileTeam\(/, "Accept still logs its team");
   assert.doesNotMatch(app, /must have ERP login/, "no login-only restriction text");
   assert.match(store, /row\.main_employee_ref\s+= h\.mainEmployeeRef \|\| null;/);
@@ -461,11 +460,12 @@ test("App: trial certificate confirmation-only gate, edit-later path, On Hold fi
   const path = await import("node:path");
   const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
   const app = appSource();
-  assert.match(app, /const incomplete = \[\];\n  if \(!String\(cert\.trialByName/);
-  assert.match(app, /const missing = \[\];\n/, "nothing is mandatory on the certificate");
+  // 2026-12-07 (owner yes, 17:29) — Trial By name + signature are REQUIRED
+  // again (f22a7f6 had made them advisory); everything else stays advisory.
+  assert.match(app, /const missing = tcSignOffMissing\(cert\);/);
   // 2026-12-06 — plus the overrun reason when Trial ran over (DB check
   // handover_narration_when_over); see tests/trialCertRules.test.mjs.
-  assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed \|\| !!reasonBlock\}/);
+  assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed \|\| !!reasonBlock \|\| missing\.length > 0\}/);
   // 2026-12-07 — plus bomDef / machineLog (SRM form per BOM, copy-from-last, median hints).
   assert.match(app, /function TrialCertificateModal\(\{ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = \[\] \}\)/);
   assert.match(app, /onSubmit=\{trialCertModal\.editOnly \? saveTrialCertificate : submitTrialCertificate\}/);

@@ -28,6 +28,8 @@ export const BCL_DEPTS = ["Mechanical", "Assembly", "Electrical", "Trial"];
 export const BCL_STAGES = [
   { key: "before_receive",  label: "Before receive",  where: "Workers see this list at Accept." },
   { key: "before_dispatch", label: "Before transfer", where: "Workers see this list at Finish & Transfer." },
+  // 2026-12-07 (owner yes) — restored third stage (removed in 4c50208).
+  { key: "during_work",     label: "During work",     where: "Workers see this list in During-Work Checks." },
 ];
 
 // Named confirmation (owner rule: "Are you sure?" with the name). Cancel has
@@ -205,7 +207,7 @@ function SlotList({ bomKey, dept, stage, templates, canEdit, onSave, otherBomKey
           )}
         </div>
       ) : (
-        <div className="bcl-empty"><b>No checklist for this step yet.</b> Add the first point below — workers tick it {stage.key === "before_receive" ? "at Accept" : "at Finish & Transfer"}.</div>
+        <div className="bcl-empty"><b>No checklist for this step yet.</b> Add the first point below — workers tick it {stage.key === "before_receive" ? "at Accept" : stage.key === "during_work" ? "in During-Work Checks" : "at Finish & Transfer"}.</div>
       )}
 
       {canEdit && (own || !(fallback && (fallback.items || []).length)) && (

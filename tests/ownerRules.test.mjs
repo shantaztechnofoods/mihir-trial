@@ -221,11 +221,33 @@ test("The assigned department, the department holding the machine (BOM Issued = 
   assert.equal(PJ.canActOnPendingJob({ job, machine: machine({ stage: "BOM Issued", currentDepartment: "BOM Issued" }), myDepartments: ["Assembly"], canFinish: true, action: "receive" }), true);
 });
 
-test("A machine with an open owed job cannot become Ready", { todo: "UNCONFIRMED, needs the owner's yes: no owner source found, and it contradicts PR #43 (2026-11-01, 'Issues are tracking, not a gate') and the shantaz-erp-workflows skill (pending jobs are TRACKING, never gates). Do not add a gate until the owner confirms." }, () => {
+// 2026-12-07 17:29 — the owner said "yes" to Ready being blocked while jobs are
+// pending (restores the 2026-10-30 gate that c118611 / PR #43 removed). Faults
+// and owed jobs alike; the message names every open job.
+test("A machine with an open pending or owed job cannot become Ready (owner yes 2026-12-07 17:29)", async () => {
+  const jobs = [
+    { id: 1, machineId: 7, status: "open", kind: "owed", itemName: "Cover plate", qty: 10, assignedDepartment: "Mechanical" },
+    { id: 2, machineId: 7, status: "open", kind: "fault", description: "Belt guard rattles", assignedDepartment: "Trial" },
+  ];
+  const trialMachine = machine({ stage: "Trial", currentDepartment: "Trial" });
+  // Finish & Transfer Trial → Ready (with a certificate) is refused
+  const { h } = mtHandlers({ machineLog: [trialMachine], pendingHandoverItems: jobs });
+  const f = await quiet(() => h.handleFinishTransfer({ machineId: 7, fromDepartment: "Trial", toDepartment: "Ready", trialCertificate: { trialByName: "Nitin", trialBySignature: SIG } }));
+  assert.equal(f.success, false);
+  assert.match(f.error, /^Cannot be Ready — 2 pending jobs still open: Cover plate × 10 \(Mechanical\); Belt guard rattles \(Trial\)\./);
+  // Accept into Ready is refused
+  const { h: h2 } = mtHandlers({ machineLog: [trialMachine], pendingHandoverItems: jobs, handovers: [handover({ fromDepartment: "Trial", toDepartment: "Ready" })] });
+  const a = await quiet(() => h2.handleAcceptHandover({ handoverId: 11, signatureSvg: SIG }));
+  assert.equal(a.success, false);
+  assert.match(a.error, /^Cannot be Ready — 2 pending jobs/);
+  // an open job never stops a transfer between departments
+  const { h: h3 } = mtHandlers({ machineLog: [machine()], pendingHandoverItems: jobs });
+  const t = await quiet(() => h3.handleFinishTransfer({ machineId: 7, fromDepartment: "Electrical", toDepartment: "Trial" }));
+  assert.doesNotMatch(String(t.error || ""), /Cannot be Ready/);
+  // closed jobs do not block
   const Hs = readSrc("src/modules/machine-tracker/handlers.js");
   const readyGate = slice(Hs, "if (toDepartment === \"Ready\") {", "transferringRef.current.add(machineId);");
-  assert.match(readyGate, /pendingHandoverItems/, "the Ready gate must look at open pending jobs");
-  assert.match(readyGate, /owed/);
+  assert.match(readyGate, /readyBlockedError\(pendingHandoverItems, machineId\)/, "the Ready gate looks at open pending jobs");
 });
 
 test("Part received means fitted: the received part is issued straight to the machine (2026-12-06)", () => {

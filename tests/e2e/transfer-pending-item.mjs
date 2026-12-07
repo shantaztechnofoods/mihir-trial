@@ -29,6 +29,7 @@ const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "nu
 const errs = [];
 const ctx = await b.newContext({ viewport: { width: 1200, height: 1000 } });
 const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(String(e).slice(0, 200)));
+const { fillFinishTeam } = await import("./lib/helpers.mjs");
 await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(seed); await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(600);
 await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
 await p.locator("#login-username").fill("admin"); await p.locator("#login-password").click(); await p.locator("#login-password").fill("admin123");
@@ -56,6 +57,7 @@ await form.locator("[data-job-qty-input]").fill("4");
 await p.locator("button", { hasText: /^Finish & Transfer → / }).click(); await p.waitForTimeout(700);
 ok("Transfer is blocked until Save is pressed on the pending item", await p.locator("[data-pending-item-problem]").count() > 0 && (await ls(p, "erp_handovers")).filter((h) => h.machineId === 1).length === 0);
 await form.locator("[data-pending-item-save]").click(); await p.waitForTimeout(300);
+await fillFinishTeam(p);   // 2026-12-07 (owner yes): Main Employee + signature again (no one in Mechanical here: admin assigns an acting one)
 ok("saved pending item shows name × qty, Critical badge and part serial", /Side cover bolt × 4/.test(await form.locator("[data-pending-item-saved]").innerText()) && /Critical/.test(await form.locator("[data-pending-item-saved]").innerText()) && /PS-77/.test(await form.locator("[data-pending-item-saved]").innerText()));
 await p.locator("button", { hasText: /^Finish & Transfer → / }).click(); await p.waitForTimeout(1400);
 let items = await ls(p, "erp_pending_handover_items");

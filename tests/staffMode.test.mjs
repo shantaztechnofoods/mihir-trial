@@ -14,7 +14,9 @@ const mp   = app.slice(app.indexOf("function MachinePage("), app.indexOf("functi
 
 test("staffMode is derived from isAdminUser, and admins keep the full tracker", () => {
   assert.match(mp, /const isAdminUser = currentUser\?\.role === "super_admin" \|\| currentUser\?\.role === "Admin";/);
-  assert.match(mp, /const staffMode\s*=\s*!isAdminUser;/);
+  // 2026-12-07 (owner yes, 17:29) — staff may switch to the full tracker (history, reports, Rack View).
+  assert.match(mp, /const staffMode\s*=\s*!isAdminUser && !staffFullView;/);
+  assert.match(mp, /\{!isAdminUser && <StaffViewSwitch full=\{staffFullView\} onChange=\{setStaffFullView\} \/>\}/);
   // the staff dashboard renders only in staffMode; the admin blocks only outside it
   // 2026-11-05 (fast tap): the board is the same block, now rendered through DeferredBoard
   assert.match(mp, /\{staffMode && <DeferredBoard stamp=\{boardStamp\} render=\{\(\) => \{/);
@@ -71,13 +73,15 @@ test("machine history and the full report are admin-only (by default — Report 
   for (const r of ["dept_staff", "Production", "Store Manager", "no_access", undefined]) assert.equal(canOpenReport(m, "company", r), false, String(r));
 });
 
-test("Report Center: Machine journey tab is admin-gated", () => {
+// 2026-12-07 (owner yes, 17:29) — 1af05ee made Machine journey admin-only; it is open to staff again.
+test("Report Center: Machine journey tab is open to staff again (rows department-scoped)", () => {
   const rc = app.slice(app.indexOf("function ReportCenterPage("), app.indexOf("function ReportCenterPage(") + 60000);
   assert.match(rc, /currentUser = null,/);
   assert.match(rc, /const isAdminUser = currentUser\?\.role === "super_admin" \|\| currentUser\?\.role === "Admin";/);
   assert.match(rc, /useState\(isAdminUser \? "machine" : "factory"\)/);
-  assert.match(rc, /\]\.filter\(\(t\) => t\.id !== "machine" \|\| isAdminUser\);/);
-  assert.match(rc, /\{tab === "machine" && isAdminUser && \(\(\) => \{/);
+  assert.doesNotMatch(rc, /\]\.filter\(\(t\) => t\.id !== "machine" \|\| isAdminUser\);/);
+  assert.match(rc, /\{tab === "machine" && \(\(\) => \{/);
+  assert.match(rc, /filteredMachines = scopedMachineLog\.filter\(\(m\) => machineVisibleTo\(myDepts, m, handovers\)\)/);
   assert.match(app, /<ReportCenterPage[\s\S]*?currentUser=\{currentUser\} \/>,/);
 });
 

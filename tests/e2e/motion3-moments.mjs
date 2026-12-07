@@ -6,7 +6,7 @@
 //   Page switch: per-frame opacity never below 0.9 (cold + warm, 1440 + 390), reduced motion instant
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
 import fs from "fs";
-import { BASE } from "./lib/helpers.mjs";
+import { BASE, fillFinishTeam } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const goLiveSeed = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/)[0].replace("const seed = ", "").replace(/;\s*$/, "");
 const b = await pw.chromium.launch({ args: ["--no-sandbox"] });
@@ -42,6 +42,7 @@ async function acceptOn(p, sn) {
   const card = p.locator(".mt-card").filter({ hasText: "SN-101" }).first();
   const before = await card.locator("[data-step-glide]").getAttribute("data-step-glide");
   await card.getByRole("button", { name: /Finish & Transfer/ }).first().click(); await p.waitForTimeout(800);
+  await fillFinishTeam(p);   // 2026-12-07 (owner yes): Main Employee + signature
   await p.locator("button", { hasText: /^Finish & Transfer → Electrical/ }).click(); await p.waitForTimeout(1500);
   const hNew = (await ls(p, "erp_handovers")).find((h) => h.machineId === 1 && h.status === "pending");
   ok("A: Finish & Transfer created the hand-over (real flow)", !!hNew);

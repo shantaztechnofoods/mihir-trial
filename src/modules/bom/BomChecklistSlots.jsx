@@ -162,7 +162,7 @@ export function BomChecklistSlots({
         <div className="text-[12px] font-black text-slate-900 uppercase tracking-wider">{dept}</div>
         <span className="text-[11px] font-semibold" style={{ color: has ? "#15803d" : "#64748b" }}>{has ? "Checklist ready" : "No checklist yet"}</span>
       </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
         {CHECKLIST_STAGES.map((s) => {
           const slot = slotFor(dept, s.key);
           const count = slot?.items?.length || 0;

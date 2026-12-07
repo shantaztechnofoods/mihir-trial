@@ -77,6 +77,12 @@ ok("critical part: Save grey until verified", await p.locator("[data-job-submit]
 await tapSave();
 ok("critical part: tapping grey Save turns the verification box red", await isRed("[data-receive-verify]"));
 await p.locator("[data-receive-check]").check(); await p.locator("[data-job-remark], input[placeholder^='e.g. received']").last().fill("all 10 checked");
+// 2026-12-07 (owner yes, 17:29) — a manual critical part needs one serial per received unit again
+await p.waitForTimeout(150);
+ok("critical part: ticked but no serials → Save still grey (serials required)", await p.locator('[data-receive-serials-manual="required"]').count() === 1 && await p.locator("[data-job-submit]").isDisabled());
+const nSerials = await p.locator("[data-receive-serial]").count();
+for (let i = 0; i < nSerials; i++) await p.locator(`[data-receive-serial="${i}"]`).fill(`PRC-${i + 1}`);
+await p.waitForTimeout(150);
 await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 const j2 = await job(2);
 ok("critical part fully received → Completed with the remark as completion note", j2.status === "resolved" && j2.resolutionNotes === "all 10 checked" && j2.receipts[0].verification?.critical === true);

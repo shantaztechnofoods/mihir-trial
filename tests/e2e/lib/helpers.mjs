@@ -65,3 +65,35 @@ export const stableBox = async (loc, max = 3000, frames = 3) => {
   return loc.boundingBox();
 };
 export const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), k);
+// 2026-12-07 (owner yes, 17:29) — Finish & Transfer asks again for the Main /
+// Responsible Employee (+ working employees) and the Main Employee's signature.
+// Picks `main` (an option value or its visible name; default: the first person),
+// or, when the department has nobody, assigns the first Acting Main Employee
+// (admin only), then draws and saves the signature. Returns the main id.
+export async function fillFinishTeam(p, { main = null } = {}) {
+  const team = p.locator("[data-finish-team]").last();
+  if (!(await team.count())) return null;
+  const acting = team.locator("[data-acting-select]");
+  if (!(await team.locator("[data-main-select]").count()) && await acting.count()) {
+    const v = await acting.locator("option").nth(1).getAttribute("value");
+    if (v) await acting.selectOption(v);
+  }
+  const sel = team.locator("[data-main-select]");
+  if (await sel.count() && !(await sel.inputValue())) {
+    const opts = await sel.locator("option").evaluateAll((os) => os.map((o) => ({ v: o.value, t: o.textContent.trim() })).filter((o) => o.v));
+    const pick = (main && opts.find((o) => o.v === main || o.t === main || o.t.startsWith(main))) || opts[0];
+    if (pick) await sel.selectOption(pick.v);
+  }
+  const sign = team.locator("[data-finish-sign]");
+  if (await sign.count() && await sign.locator("canvas").count()) {
+    const canvas = sign.locator("canvas").first();
+    await canvas.scrollIntoViewIfNeeded();
+    const box = await stableBox(canvas);
+    await p.mouse.move(box.x + 30, box.y + 60); await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(box.x + 30 + i * 25, box.y + 60 + (i % 2 ? -20 : 20));
+    await p.mouse.up();
+    await sign.getByRole("button", { name: "Save Signature" }).click();
+    await p.waitForTimeout(250);
+  }
+  return sel.count().then((n) => (n ? sel.inputValue() : null));
+}

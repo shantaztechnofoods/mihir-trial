@@ -214,7 +214,7 @@ test("duplicate transfer: Finish & Transfer reuses one send key and adopts its o
   assert.match(src, /setHandovers\(\(prev\) => \[res\.handover, \.\.\.prev\.filter\(\(h\) => h\.id !== res\.handover\.id\)\]\)/);
   const page = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(page, /const sendKey = finishModal\.sendKey \|\| newSendKey\(\);/);
-  assert.match(page, /actingMainEmployeeId: null,\n\s*sendKey,/);
+  assert.match(page, /actingMainEmployeeId: finishModal\.actingMainId \|\| null,\n\s*sendKey,/);
 });
 
 test("half-saved accept: each follow-up part is marked done only after it saved", () => {

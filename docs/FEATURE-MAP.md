@@ -238,7 +238,7 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Paste from Excel** (`BOMPasteLines.jsx:54`, `utils/bomPaste.js`).
 * **Department target durations per BOM** (`bomDurations.js`, migration 041); **BOM photo** upload (`BomFields.jsx:40`, migration 061).
 * **Per-line check points** (`BomLineCheckPointsModal.jsx`, migration 037).
-* **BOM checklists** per department × stage: make a list, add/edit/move/remove points, Copy to another slot (`BomChecklistsPanel.jsx:202-246`)
+* **BOM checklists** per department × stage (Before transfer, After acceptance / Before receive, and **During Work** again since 2026-12-07, owner yes): make a list, add/edit/move/remove points, Copy to another slot (`BomChecklistsPanel.jsx:202-246`)
   → `handleSaveBomChecklist` `handlers.js:261` (an emptied list is switched off, never deleted).
 * Create `handleCreateBOM` `:29`, edit `handleUpdateBOM` `:21`, **Duplicate** `handleDuplicateBOM` `:69` ("-COPY", new colour),
   **Rename** `handleRenameBOM` `:203`, **Safe archive** `handleDeleteBOM` `:125` with `computeBOMDeletionInfo` `:115`
@@ -374,6 +374,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   labels show part names only. A real CAD/GLB can replace `machine3dModel.js` later.
 * **Finish & Transfer** modal `MachinePage.jsx:5229` → `handleFinishTransfer` `handlers.js:297`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `MachinePage.jsx:5349`. Haptic tap on save.
+  **Restored 2026-12-07 (owner yes 17:29):** worker picker + **Main / Responsible Employee** (required, any department employee, also
+  without a login) + **Main Employee signature** (required) + remembered crew + admin **"Assign Acting Main Employee"**
+  (`FinishTeamPicker.jsx`, rules `restoredRules.js` `finishTeamProblem` / `finishTeamPayload`; audit `acting_main_assigned`).
 * **Accept** modal `MachinePage.jsx:5407` (`acceptHistoryEntry` `handlers.js:732`, `handleAcceptHandover` `:798`): **signature** (re-sign `MachinePage.jsx:5573`), optional
   password at accept, accepting team snapshot, before-accept checklist, "Verify & Accept" `MachinePage.jsx:5652`; then the department rating is computed
   (`utils/ratingLogic.js:13`).
@@ -436,7 +439,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list
   wherever the machine is (`handlers.js:633-671`, "Still owed" bucket).
 * **Pending jobs are tracking, not gates**, except: **a machine cannot be marked Ready while it has open pending jobs**
-  (Dashboard hint "Must close before Ready"; parts owed by Stores block Ready until received).
+  (faults and owed jobs; parts owed by Stores block Ready until received). Restored 2026-12-07 (owner yes 17:29, OWNER-RULES #10):
+  Finish & Transfer → Ready and Accept into Ready refuse (`readyBlockedError`, `restoredRules.js`), and the Trial → Ready button
+  shows "Cannot be Ready" with every open job and opens the jobs drawer.
+* **Staff "Full tracker" switch** (restored 2026-12-07, owner yes): department staff keep My dashboard as the default and can switch to the
+  full tracker — machine history, the machine report section, Rack View (`StaffViewSwitch.jsx`, remembered per device). Search stays admin-only.
+* **Part received — manual critical part:** a part raised as Critical = Yes with "Serial Number" or "Both" needs one serial per received
+  unit again (restored 2026-12-07, `manualCriticalNeedsSerial`); Item Master critical items keep the Item Master rule.
 * **Ready only through the Trial Certificate** (§11).
 * **Sender undo window 5 minutes** (`SENDER_UNDO_WINDOW_MS` `handoverLogic.js:353`).
 * Rack slots: one machine per slot, a slot belongs to one model family, R units go in pairs (DB guards, migrations 045, 047-049).
@@ -482,6 +491,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * Fill-in modal (`TrialCertificateModal.jsx`): steps, speeds, timings, checkpoints, draw signature `:141`, Re-draw `:134`,
   **Confirm & Transfer to Ready** / Save certificate `:397` (`handleConfirm` `:67`), Print / Save as PDF `:381`.
 * Complete or correct a saved certificate later → `handleUpdateTrialCertificate` `handlers.js:15` (no stage change; audited).
+* **Trial By name and signature are required** before Confirm, Standard and SRM (restored 2026-12-07, owner yes; `tcSignOffMissing`).
 * Rules (`certRules.js`, tests `tests/trialCertRules.test.mjs`): Trial → Ready over the target needs a typed reason (box on Edit and Preview, Confirm disabled until typed; none for a correction); outside tap never closes the form; signature date = `signedAt` (set once), `updatedAt` separate; a failed correction save restores the old certificate.
 * Printable A4 sheet (`TrialCertificateSheet.jsx:486`), also inside the Company / Customer reports. Migration 032.
 * Owner: no auto-fill of the certificate (NOT wanted).
@@ -507,7 +517,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:52-59`); Reset filters `:461`;
   Excel/CSV download `:491`; Save customer PDF `:500`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
-  Who sees what (`reportCenterLogic.js`, restored 2026-12-07): every role that can open Reports sees every tab (Machine journey: admins only);
+  Who sees what (`reportCenterLogic.js`, restored 2026-12-07): every role that can open Reports sees every tab (Machine journey too, open to staff again 2026-12-07, owner yes);
   Report Master does **not** gate tabs, only the PDF buttons. Department logins see only their departments' rows; admins, Production Head
   and users with no department see all rows. "Open pending" = status open in every table; "Accepted late", Held handovers and the
   scoreboard share one clock (`acceptTiming`: working minutes from the release).

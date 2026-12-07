@@ -4,7 +4,7 @@
 // Finish & Transfer → Electrical Accept → Finish & Transfer → Trial Accept → Finish Trial
 // (Trial Certificate, signed) → Accept into Ready. Each step is covered alone by other suites;
 // this one proves the steps still chain end to end. LOCAL TEST DATA ONLY (localStorage-mode build).
-import { launch, login, gotoMachineTracker, makeOk, ls, settle } from "./lib/helpers.mjs";
+import { launch, login, gotoMachineTracker, makeOk, ls, settle, fillFinishTeam } from "./lib/helpers.mjs";
 
 const seed = () => {
   const pw = (s) => btoa(unescape(encodeURIComponent(s)));
@@ -60,6 +60,7 @@ const acceptOnCard = async (dept) => {
 };
 const finishOnCard = async (from, to) => {
   await p.locator(`button[title="Finish ${from} → ${to}"]`).first().click(); await settle(p, 700);
+  await fillFinishTeam(p);   // 2026-12-07 (owner yes): Main Employee + signature
   await p.locator("button", { hasText: new RegExp(`^Finish & Transfer → ${to}`) }).click(); await settle(p, 1200);
   const h = await pendingHo();
   ok(`Finish & Transfer ${from} → ${to} creates the hand-over`, h && h.fromDepartment === from && h.toDepartment === to, JSON.stringify(h && [h.fromDepartment, h.toDepartment]));
@@ -84,6 +85,7 @@ m = await mach();
 ok("Assemble moves the machine into Assembly (still on its rack)", m.currentDepartment === "Assembly" && m.rackSlot === "M-10-1#1", JSON.stringify([m.currentDepartment, m.rackSlot]));
 if (!(await p.locator(".rack-panel").count())) await slot();   // the rack panel stays open after Assemble
 await p.locator('.rack-panel [data-action="assemble"]').click(); await settle(p, 800);
+await fillFinishTeam(p);   // 2026-12-07 (owner yes): Main Employee + signature (Return to Rack is the same popup)
 await p.getByRole("button", { name: /^✓ Assembled · Return to/ }).click(); await settle(p, 1200);
 let h = await pendingHo();
 ok("Mark Assembled parks it on the rack: hand-over to Mechanical waiting for release", h && h.toDepartment === "Mechanical" && h.fromDepartment === "Assembly" && !h.releasedAt, JSON.stringify(h && [h.fromDepartment, h.toDepartment, h.releasedAt]));
@@ -103,6 +105,7 @@ ok("accepted into Mechanical with the drawn signature, rack slot freed", m.curre
 
 // ── 4. Mechanical: Finish & Transfer → Electrical (staff screen) ──
 await p.locator(`[data-staff-finish="${m.id}"]`).click(); await settle(p, 800);
+await fillFinishTeam(p);   // 2026-12-07 (owner yes): Main Employee + signature
 await p.locator("button", { hasText: /^Finish & Transfer → Electrical/ }).click(); await settle(p, 1200);
 h = await pendingHo();
 ok("Mechanical → Electrical hand-over sent from the staff screen", h && h.fromDepartment === "Mechanical" && h.toDepartment === "Electrical", JSON.stringify(h && [h.fromDepartment, h.toDepartment]));

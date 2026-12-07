@@ -180,6 +180,13 @@ ok("phone 390: OK / NG buttons ≥ 44 px", phone.okH >= 44 && phone.ngH >= 44, J
 await p.setViewportSize({ width: 1280, height: 900 }); await settle(p, 400);
 
 await p.locator('input[placeholder="Name (required)"]').fill("Re-entered");
+// 2026-12-07 (owner yes, 17:29) — Trial By name + signature are required again, also for a correction.
+await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 500);
+await p.locator("[data-cert-confirm]").check();
+ok("legacy: no Trial By signature → Save certificate stays disabled", await p.locator("[data-cert-submit]").isDisabled());
+await p.getByRole("button", { name: /Back to Edit/ }).click(); await settle(p, 300);
+await p.getByRole("button", { name: /Draw signature/ }).first().click(); await settle(p, 200);
+await draw();
 await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 500);
 await p.locator("[data-cert-confirm]").check();
 ok("legacy: editOnly button says Save certificate", /Save certificate/.test(await p.locator("[data-cert-submit]").innerText()));

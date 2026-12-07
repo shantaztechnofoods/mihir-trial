@@ -2,7 +2,7 @@
 // machine back himself for 5 minutes, only while it is not yet accepted.
 // LOCAL TEST DATA ONLY (localStorage mode build, see tests/e2e/lib/helpers.mjs).
 import fs from "fs";
-import { launch, login, gotoMachineTracker, makeOk, ls } from "./lib/helpers.mjs";
+import { launch, login, gotoMachineTracker, makeOk, ls, fillFinishTeam } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/); const seed = eval("(" + m[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
 const SHOTS = process.env.SHOT_DIR || new URL("../screenshots/", import.meta.url).pathname;
@@ -19,6 +19,7 @@ const reloadIn = async () => {
 };
 const transferSN101 = async () => {
   await p.locator('[data-staff-finish="1"]').click(); await p.waitForTimeout(800);
+  await fillFinishTeam(p);   // 2026-12-07 (owner yes): Main Employee + signature
   await p.locator("button", { hasText: /^Finish & Transfer → Electrical/ }).click(); await p.waitForTimeout(1200);
 };
 

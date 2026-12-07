@@ -144,9 +144,10 @@ test("app: Add Pending Item at BOM Outward — item name, Critical Yes/No, pendi
   assert.match(app, /source: "not_issued"/);
 });
 
-test("app: Finish & Transfer logs no employee names, keeps checklist reasons and Add Pending Job; Accept unchanged", () => {
-  assert.doesNotMatch(app, /data-team-picker/);
-  assert.match(app, /workedBy: \[\], mainEmployeeId: currentUser\?\.id \|\| null,/);
+// 2026-12-07 (owner yes, 17:29) — the worker / Main Employee picker is back (be7af20 removed it).
+test("app: Finish & Transfer logs its workers + Main Employee again, keeps checklist reasons and Add Pending Job; Accept unchanged", () => {
+  assert.match(app, /data-team-picker/);
+  assert.match(app, /workedBy: recalledTeam, mainEmployeeId: pickRememberedMain\(recalledTeam, recalled\.mainId\)/);
   assert.match(app, /Anything still pending from \{fromDepartment\}\?/);
   assert.match(app, /incompleteChecklistJobs\(checklistAnswers, "Before Transfer"\)/);
   assert.match(app, /acceptTeamMembers/);

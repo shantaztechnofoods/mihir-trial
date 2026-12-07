@@ -8,6 +8,7 @@
 //   node tests/e2e/pending-part-or-comment.mjs      LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
 import fs from "node:fs";
+import { fillFinishTeam } from "./lib/helpers.mjs";
 const BASE = process.env.E2E_BASE || "http://localhost:5183/";
 const SHOTS = process.env.E2E_SHOTS || "tests/screenshots";
 const b = await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] });
@@ -77,6 +78,7 @@ for (const vp of [{ width: 1280, height: 800, tag: "1280x800" }, { width: 390, h
   await pend.locator("[data-pending-row-type='comment'] [data-pending-item-save]").click(); await p.waitForTimeout(200);
   ok(T + "both rows saved: 📦 part and 💬 comment", await pend.locator("[data-pending-saved-type='part']").count() === 1 && /Cover not painted/.test(await pend.locator("[data-pending-saved-type='comment']").innerText()));
   await pend.scrollIntoViewIfNeeded(); await shot(p, `pending-part-comment-transfer-${vp.tag}`);
+  await fillFinishTeam(p);   // 2026-12-07 (owner yes): Main Employee + signature
   await p.locator("button", { hasText: /^Finish & Transfer → / }).click(); await p.waitForTimeout(1400);
   let items = (await ls(p, "erp_pending_handover_items")).filter((i) => i.machineId === 1);
   const part = items.find((i) => i.itemName === "Side cover bolt");
