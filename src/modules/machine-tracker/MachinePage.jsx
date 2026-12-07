@@ -26,6 +26,7 @@ import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
+import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
@@ -126,17 +127,6 @@ function StaffSection({ title, count, hint, children }) {
         {hint && <span className="wu-section-hint">{hint}</span>}
       </div>
       {children}
-    </div>
-  );
-}
-// Empty state: a small line drawing + one line saying what happens next.
-function StaffEmpty({ text }) {
-  return (
-    <div className="wu-empty">
-      <svg viewBox="0 0 64 48" width="56" height="42" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-        <path d="M8 18l24-10 24 10-24 10z" /><path d="M8 18v16l24 10 24-10V18" /><path d="M32 28v16" />
-      </svg>
-      <span>{text}</span>
     </div>
   );
 }
