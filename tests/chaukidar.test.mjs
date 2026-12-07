@@ -566,3 +566,18 @@ test("chaukidar 13: admin card timer says 'Late by <dur>', never 'DELAYED'", () 
   assert.equal(card(4500, 2880, 1500), "3 days 3 h / 2 days · Late by 1 day 1 h");
   assert.equal(`Late by ${formatDuration(2940)}`, "Late by 2 days 1 h");
 });
+
+// Chaukidar 14 (2026-12-07, owner): Fill Rack is never hidden because of stock.
+test("chaukidar 14: Fill Rack is never hidden because of stock", async () => {
+  const { bomFillCheck } = await import("../src/utils/rackSlots.js");
+  const defs = { "M-10": { items: [{ code: "A", qty: 5 }, { code: "B", qty: 1 }] } };
+  for (const stock of [{}, { A: { code: "A", stock: 0 } }, { A: { code: "A", stock: 2 }, B: { code: "B", stock: 1 } }])
+    assert.equal(bomFillCheck("M-10", defs, (c) => stock[c]).fillable, true, `short stock ${JSON.stringify(stock)} must not hide Fill Rack`);
+  const face = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  const handlers = readSrc("src/modules/machine-tracker/handlers.js");
+  const drawer = readSrc("src/modules/bom/BOMDrawer.jsx");
+  assert.doesNotMatch(face, /faceFillChk\.ok && canDo/, "the rack face gates Fill Rack on fillable, never on full stock");
+  assert.doesNotMatch(face, /ownChk\.ok && perm/, "the rack panel gates Fill Rack on fillable, never on full stock");
+  assert.doesNotMatch(handlers, /if \(!chk\.ok\) return \{ success: false, error: chk\.why \}/, "handleFillRack never refuses for short stock");
+  assert.doesNotMatch(drawer, /i\.pendingQty > 0 \|\| i\.issueQty < i\.required\)\);/, "a short line never blocks a rack issue");
+});
