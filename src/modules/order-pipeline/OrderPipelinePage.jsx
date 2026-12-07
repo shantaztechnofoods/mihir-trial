@@ -952,9 +952,10 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
             </div>
             <div className="flex gap-2">
               <Btn variant="ghost" size="sm" onClick={() => { setReverseModal(null); setReverseReason(""); setReverseErr(""); }}>Cancel</Btn>
-              <button onClick={() => {
+              <button onClick={async () => {
                 if (!reverseReason.trim()) { setReverseErr("Reason is required"); return; }
-                const res = onReverseReceive(reverseModal, reverseReason.trim());
+                // Reverse Receive now waits for the database (hardening B #2), so the modal stays open with the error if it fails.
+                const res = await onReverseReceive(reverseModal, reverseReason.trim());
                 if (res?.success === false) { setReverseErr(res.error || "Reversal failed"); return; }
                 setReverseModal(null); setReverseReason(""); setReverseErr("");
               }}

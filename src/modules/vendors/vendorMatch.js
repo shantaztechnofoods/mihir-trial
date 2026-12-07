@@ -20,16 +20,21 @@ export function posForVendor(pos, vendor) {
 // PO count per vendor id, one pass over the POs.
 export function poCountsByVendorId(pos, vendors) {
   const ids = new Set((vendors || []).map((v) => v.id));
+  // name → EVERY vendor id with that name: an archived and an active vendor can share a name, and a
+  // name-matched PO counts for both (as before #413, and as poBelongsToVendor says) — it used to count
+  // only for the first of them, so the other card / archived row showed "0 POs".
   const byName = new Map();
   for (const v of vendors || []) {
     const k = normVendorName(v.name);
-    if (k && !byName.has(k)) byName.set(k, v.id);
+    if (!k) continue;
+    if (!byName.has(k)) byName.set(k, []);
+    byName.get(k).push(v.id);
   }
   const counts = {};
   for (const p of pos || []) {
     if (!p) continue;
-    const id = p.vendorId ? (ids.has(p.vendorId) ? p.vendorId : null) : byName.get(normVendorName(p.vendor));
-    if (id != null) counts[id] = (counts[id] || 0) + 1;
+    const list = p.vendorId ? (ids.has(p.vendorId) ? [p.vendorId] : []) : (byName.get(normVendorName(p.vendor)) || []);
+    for (const id of list) if (id != null) counts[id] = (counts[id] || 0) + 1;
   }
   return counts;
 }
