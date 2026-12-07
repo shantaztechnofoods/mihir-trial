@@ -122,3 +122,10 @@ export function markStaleList(a) {
   return out;
 }
 export const isStaleList = (a) => !!(a && a.stale === true);
+// Same marker for a grouped map ({ category: [item…] }, the items cache).
+// Object.keys / JSON / spreads do not see it, so first-load code is unchanged.
+export function markStaleMap(o) {
+  const out = o && typeof o === "object" && !Array.isArray(o) ? { ...o } : {};
+  try { Object.defineProperty(out, "stale", { value: true, enumerable: false }); } catch { /* ignore */ }
+  return out;
+}

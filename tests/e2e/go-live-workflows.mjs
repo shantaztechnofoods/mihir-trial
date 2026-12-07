@@ -60,7 +60,19 @@ const login = async (p, u, pass) => {
   await p.getByRole("button", { name: "Sign In" }).click(); await waitSignedIn(p);
 };
 const logout = async (p) => { await p.evaluate(() => { localStorage.removeItem("erp_session"); sessionStorage.clear(); }); };
-const gotoMT = async (p) => { const mt = p.locator("button, a").filter({ hasText: /^Machine Tracker/ }); if (await mt.count()) { await mt.first().click(); await settle(p, 1200); } };
+// Machine Tracker is a lazy page chunk (src/app/lazyPages.js): on a busy CI box the chunk can take
+// longer than settle()'s 250 ms quiet window, so settle() returned on the Suspense fallback and the
+// staff/head checks below read an empty page (CI run 47765942035). Wait for the nav button (or the
+// page itself) to exist before deciding to click, then for the page's own root (staff dashboard or
+// the admin tracker) to mount, then for the page to go quiet.
+const gotoMT = async (p) => {
+  const mt = p.locator("button, a").filter({ hasText: /^Machine Tracker/ });
+  const root = p.locator("[data-staff-dashboard], [data-mt-nav]");
+  await root.or(mt).first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+  if (!(await root.count()) && await mt.count()) await mt.first().click();
+  await root.first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+  await settle(p, 1200);
+};
 const draw = async (p, canvas) => {
   const box = await canvas.boundingBox();
   await p.mouse.move(box.x + 30, box.y + 80); await p.mouse.down();
