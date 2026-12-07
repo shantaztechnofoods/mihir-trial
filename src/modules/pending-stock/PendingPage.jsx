@@ -718,14 +718,15 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                                 {entry.avail !== "full" && <OrderChip st={pendingOrderStatus(entry.code, pos)} />}
                               </td>
                               <td className="px-4 py-3">
-                                {entry.avail !== "none" && canDo("pending","fulfill") ? (
-                                  <button onClick={() => openGiveMaterial(entry)}
+                                {(entry.ownCanIssue ?? entry.canIssue) > 0 && canDo("pending","fulfill") ? (
+                                  <button onClick={() => openGiveMaterial({ ...entry, canIssue: entry.ownCanIssue ?? entry.canIssue })}
+                                          title={entry.avail === "none" ? "This stock is first in line for an earlier machine. Issue it to this machine instead." : undefined}
                                           className="text-[10px] font-bold text-slate-900 px-3 py-1.5 rounded-lg border whitespace-nowrap transition-all flex items-center gap-1"
                                           style={{ background: entry.avail === "full" ? "#15803d" : "linear-gradient(135deg,#d97706,#b45309)", borderColor: entry.avail === "full" ? "rgba(34,197,94,0.3)" : "rgba(217,119,6,0.3)", boxShadow: entry.avail === "full" ? "0 0 10px rgba(34,197,94,0.18)" : "0 0 10px rgba(217,119,6,0.15)", color: "#ffffff" }}>
                                     {entry.isCritical && <span title="Critical item — confirmation required">🔒</span>}
-                                    {entry.avail === "full" ? "✓ Give Material" : `Issue ${entry.canIssue} ${entry.unit}`}
+                                    {entry.avail === "full" ? "✓ Give Material" : `Issue ${entry.ownCanIssue ?? entry.canIssue} ${entry.unit}`}
                                   </button>
-                                ) : entry.avail === "none" ? (
+                                ) : (entry.ownCanIssue ?? entry.canIssue) <= 0 ? (
                                   <div className="flex items-center gap-1.5 flex-wrap">
                                     <span className="text-[10px] text-slate-600 font-bold">Awaiting Inward</span>
                                     {canDo("pipeline","create") && (

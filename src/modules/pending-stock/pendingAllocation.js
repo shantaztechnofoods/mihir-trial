@@ -16,7 +16,11 @@ export function allocateStock(lines) {
     const can = roundQty(Math.max(0, Math.min(pending, left[e.code])));
     left[e.code] = roundQty(left[e.code] - can);
     const avail = can > 0 && can >= pending ? "full" : can > 0 ? "partial" : "none";
-    return { ...e, canIssue: can, avail };
+    // ownCanIssue = this line against the WHOLE live stock, ignoring earlier lines. The per-line
+    // "Give Material" button uses it so the operator can still choose which machine gets a scarce
+    // part (the behaviour before #413); the badges, the counts and "Issue All" use the shared canIssue.
+    const own = roundQty(Math.max(0, Math.min(pending, Math.max(0, Number(e.liveStock) || 0))));
+    return { ...e, canIssue: can, ownCanIssue: own, avail };
   });
 }
 

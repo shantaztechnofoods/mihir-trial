@@ -17,7 +17,8 @@ const body = (start, end) => {
 };
 
 test("Delete PO also removes that PO's follow-ups (local + Supabase)", () => {
-  const h = body("const handleDeletePO = (id) => {", "const handleReverseReceive");
+  // hardening: handleDeletePO is now locked + awaited; its body lives in deletePO
+  const h = body("const deletePO = async (id) => {", "const handleReverseReceive");
   assert.match(h, /setFollowUps\(\(prev\) => prev\.filter\(\(f\) => f\.poId !== id\)\)/);
   assert.match(h, /if \(isSupabaseEnabled\(\)\) deleteFollowUpsByPO\(id\)/);
   assert.match(h, /logAudit\(/);
