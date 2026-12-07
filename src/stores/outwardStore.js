@@ -81,8 +81,23 @@ export async function updateOutwardRef(oldRef, newRef, newLabel) {
   // on ref, not on a row id: it legitimately updates MANY rows, and ZERO when
   // the renamed BOM has never been issued. Treating that as an error would
   // make every rename of a never-issued BOM report a failure.
-  const { error } = await c.from("outward_log").update({ ref: newRef, label: newLabel }).eq("ref", oldRef);
+  const { data, error } = await c.from("outward_log").update({ ref: newRef, label: newLabel }).eq("ref", oldRef).select("id");
   if (error) { console.error("[outward:updateRef] failed", error); return { success: false, error: error.message }; }
+  // 2026-12-07 (hunt) — zero rows is still fine for a never-issued BOM, but
+  // outward_log has no UPDATE policy (006_rls.sql: SELECT + INSERT only), so an
+  // issued BOM's rows are visible yet never change: the rename "succeeded"
+  // while every outward row kept the old ref. Tell the two apart with a read:
+  // rows still visible under the old ref means the write was refused.
+  if (Array.isArray(data) && data.length === 0) {
+    try {
+      const probe = await c.from("outward_log").select("id").eq("ref", oldRef).limit(1);
+      if (!probe?.error && Array.isArray(probe?.data) && probe.data.length > 0) {
+        const msg = `outward entries for BOM ${oldRef} were not renamed — not allowed for this user (no UPDATE policy on outward_log)`;
+        console.error("[outward:updateRef] matched no rows", { oldRef, newRef });
+        return { success: false, error: msg, noRows: true };
+      }
+    } catch (e) { console.warn("[outward:updateRef] zero-row check failed", e); }
+  }
   console.info("[outward:updateRef] ok");
   return { success: true };
 }
