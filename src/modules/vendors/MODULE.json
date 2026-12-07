@@ -24,6 +24,7 @@
     "shared/components/ArchivedSection.jsx",
     "shared/components/DebouncedSearchInput.jsx",
     "shared/components/LeadIcon.jsx",
+    "shared/components/SafeBoundary.jsx",
     "shared/loadXlsx.js",
     "shared/motion/useRowMotion.js",
     "shared/ui/Topbar.jsx",

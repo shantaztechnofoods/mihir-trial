@@ -12,6 +12,7 @@
 import React from "react";
 import { pendingItemHistory, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { summarizeMachineRatings } from "../../utils/ratingLogic.js";
+import { acceptTiming } from "../../utils/handoverLogic.js";
 import { isVoiceAttachment } from "../../utils/voiceNote.js";
 import { rackCapacityFor, slotLabel } from "../../utils/rackSlots.js";
 import { RPT_STAGE_DEPTS, collectHoldEvents, rptChecksSentence, rptCommentTable, rptCompany, rptCount, rptCriticalItems, rptCriticalSummary, rptDeptRecords, rptDur, rptFindings, rptFindingsHeadline, rptJobType, rptList, rptMs, rptUserName, rptWhen } from "./reportFormat.js";
@@ -257,8 +258,10 @@ export function AtoZMachineReport({
     const inHop = r.inHop;
     if (d === "Assembly") ev.push({ at: r.inAt, order: 0, tone: "blue", el: <R4Ev tone="blue" icon="in" word="Started" sub="Assembly starts from the BOM issue, so there is no receive checklist."><R4FromTo from={machine.rackSlot ? `Rack ${slotLabel(machine.rackSlot)}` : "BOM issue"} to="Assembly" /></R4Ev> });
     else if (inHop) {
-      const wait = inHop.acceptedAt && inHop.sentAt ? Math.max(0, Math.round(((rptMs(inHop.acceptedAt) || 0) - (rptMs(inHop.sentAt) || 0)) / 60000)) : null;
-      const win = Number(inHop.acceptTimeoutMinutes) || 0; const late = wait != null && win > 0 && wait > win;
+      // 2026-12-07 — same acceptance clock as Report Center / Held handovers (acceptTiming: working minutes from release).
+      const clock = inHop.acceptedAt ? acceptTiming(inHop) : null;
+      const wait = clock ? clock.minutes : null;
+      const win = Number(inHop.acceptTimeoutMinutes) || 0; const late = wait != null && win > 0 && clock.late;
       const lateReason = (auditFor("handover_accepted", inHop.id) || { details: {} }).details.holdReason || "";
       const team = Array.isArray(inHop.acceptedByTeamSnapshot) ? inHop.acceptedByTeamSnapshot.map((x) => (x && (x.fullName || x.username || x.name)) || "").filter((n) => n && n !== (inHop.acceptedByName || userName(inHop.acceptedBy))) : [];
       ev.push({ at: inHop.acceptedAt || inHop.sentAt, order: 0, tone: late ? "warn" : "blue", el: (

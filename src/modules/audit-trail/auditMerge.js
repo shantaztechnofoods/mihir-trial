@@ -22,24 +22,41 @@ export function isSameAction(a, b, windowMs = SAME_ACTION_WINDOW_MS) {
   return Math.abs(ta - tb) <= windowMs;
 }
 
-// Supabase mode: show the DB rows, plus only those local rows that are NEWER than
-// the newest DB row and are not yet in the DB (an action that is still syncing,
-// or whose insert failed). Older local rows are already in the DB (or were
-// written by an older session) and showing them again doubled every line.
-export function mergeAuditRows(remote, local) {
+// Supabase mode: show the DB rows, plus every local row that is not in the DB
+// (an action that is still syncing, or whose DB insert failed). A local row is
+// "in the DB" when a DB row is the same action (type + ref + action, ±2 min) —
+// that match is what stops the doubled lines.
+// 2026-12-07 — #406 also dropped every local row older than the newest DB row,
+// so a failed save vanished as soon as anyone logged a newer action. Restored:
+// a local-only row stays visible whatever its age.
+// opts.complete=false (more DB pages exist, not loaded yet): a local row older
+// than the oldest loaded DB row is not shown — its DB copy may simply be on an
+// older page, and showing it would put a stale row below the loaded window.
+export function mergeAuditRows(remote, local, opts = {}) {
   const db = Array.isArray(remote) ? remote : [];
   const mine = Array.isArray(local) ? local : [];
-  let newest = null;
+  let oldest = null;
+  if (opts.complete === false) {
+    for (const r of db) {
+      const t = tsMs(r.ts);
+      if (t != null && (oldest == null || t < oldest)) oldest = t;
+    }
+  }
+  // Index DB rows by type|ref|action so each local row compares with a few rows only.
+  const byKey = new Map();
   for (const r of db) {
-    const t = tsMs(r.ts);
-    if (t != null && (newest == null || t > newest)) newest = t;
+    const k = `${r.type || ""}|${r.ref || ""}|${r.action || ""}`;
+    const list = byKey.get(k);
+    if (list) list.push(r); else byKey.set(k, [r]);
   }
   const pending = mine.filter((l) => {
-    const t = tsMs(l.ts);
-    if (t == null) return false;
-    if (newest != null && t <= newest) return false;
-    // Compare only with DB rows near this entry's time (newest rows first).
-    return !db.some((r) => isSameAction(l, r));
+    if (!l) return false;
+    if (oldest != null) {
+      const t = tsMs(l.ts);
+      if (t == null || t < oldest - SAME_ACTION_WINDOW_MS) return false;
+    }
+    const near = byKey.get(`${l.type || ""}|${l.ref || ""}|${l.action || ""}`);
+    return !(near && near.some((r) => isSameAction(l, r)));
   });
   return [...db, ...pending].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
 }

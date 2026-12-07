@@ -25,6 +25,20 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `hooks.js` | 17 |
 | `index.js` | 5 |
 | `parts.jsx` | 61 |
+| `Machine3DButton.jsx` | 49 |
+| `Machine3DSheet.jsx` | 144 |
+| `MyWork.jsx` | 144 |
+| `TimeRing.jsx` | 27 |
+| `machine3dControls.js` | 87 |
+| `machine3dModel.js` | 103 |
+| `machine3dParts.js` | 9 |
+| `machine3dScene.js` | 210 |
+| `mtDraft.js` | 124 |
+| `mtMotion.js` | 351 |
+| `mtUx.js` | 230 |
+| `mtSafety.js` (2026-12-07 regression fixes: send, retry, hold and accept helpers; pure) | 102 |
+| `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
+| `timeRing.js` | 55 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `MachinePage`, `ReadyMachinesPopup`

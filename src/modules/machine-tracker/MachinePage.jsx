@@ -43,6 +43,7 @@ import "./mtMotion.css";
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
+import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { isSupabaseEnabled } from "../../config/env.js";
@@ -87,32 +88,6 @@ function releaseSheetFocus() {
 function afterPaint(fn) {
   const run = () => { try { fn(); } catch { /* decoration must never break an action */ } };
   try { requestAnimationFrame(() => setTimeout(run, 0)); } catch { setTimeout(run, 0); }
-}
-
-// 2026-11-27 (perf/machine-tracker) — first paint shows the header, filters and
-// the machine cards; secondary panels (Production Rack View, Delay reasons,
-// My work) join on the first idle moment (at most ~250 ms later). Display only:
-// the same panels, data and buttons render, one beat later. A browser Print
-// draws them at once (beforeprint), so a PDF never misses a panel.
-function useIdleReady() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (ready) return undefined;
-    let id = null; let t = null;
-    const go = () => setReady(true);
-    try {
-      if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") id = window.requestIdleCallback(go, { timeout: 250 });
-      else t = setTimeout(go, 60);
-    } catch { go(); }
-    const before = () => flushSync(go);
-    window.addEventListener("beforeprint", before);
-    return () => {
-      window.removeEventListener("beforeprint", before);
-      try { if (id != null) window.cancelIdleCallback(id); } catch { /* ignore */ }
-      if (t) clearTimeout(t);
-    };
-  }, [ready]);
-  return ready;
 }
 
 const sameList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => Object.is(x, b[i])));

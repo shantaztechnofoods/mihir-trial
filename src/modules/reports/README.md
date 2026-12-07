@@ -23,7 +23,7 @@ Report Center (KPIs, tables, department scoreboard, exports), the four printable
 | `reportFormat.js` | 324 |
 | `reportParts.jsx` | 203 |
 | `historyDate.js` | 17 — History filters compare the row's local (IST) day with From/To (`matchDateRange`) |
-| `reportCenterLogic.js` | 98 — pure Report Center rules: tab guards from Report Master, own-department rows for non-admins, date-range filters, open pending items |
+| `reportCenterLogic.js` | 120 — pure Report Center rules: which tabs a role opens (not Report Master), own-department rows for department logins, date-range filters, open pending items, one acceptance clock (`acceptedLate`, `reportScoreboard`) |
 | `reportFlow.jsx` | 222 — visual pieces of the Company / Customer machine reports (letterhead, glance tiles, journey ribbon, From → To chips) |
 | `reportMaster.js` | 106 — Report Master: which sections each machine report prints and which roles may open it (stored in settings) |
 
