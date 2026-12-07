@@ -28,6 +28,9 @@ export function passwordError(pw, { required = false, confirm = "", needConfirm 
   const p = String(pw || "");
   if (!p) return required ? "Password is required" : null;
   if (p.length < MIN_PASSWORD_LENGTH) return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  // Same limits as the server (supabase/functions/*/userAdmin.js passwordRuleError).
+  if (p.length > 72) return "Password can be at most 72 characters";
+  if (p !== p.trim()) return "Password cannot start or end with a space";
   if (needConfirm && p !== String(confirm || "")) return "Passwords do not match";
   return null;
 }

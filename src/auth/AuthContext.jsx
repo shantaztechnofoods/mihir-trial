@@ -18,6 +18,7 @@ function safeLocalStorage() {
   try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; }
 }
 import { appendAudit, setAuditUserCtx } from "./auditStore.js";
+import { DISABLED_LOGIN_MSG, normalizeLoginName, isBannedLoginError } from "./userRules.js";
 import { setItemHistoryUserCtx } from "../stores/itemsStore.js";
 import { setMovementUserCtx } from "../stores/stockMovementsStore.js";
 import { isSupabaseEnabled } from "../config/env.js";
@@ -349,6 +350,11 @@ export function AuthProvider({ children }) {
           details: { status, name, message: msg }, // no password, ever
         });
 
+        // A login disabled in User Management is banned in Supabase Auth
+        // (admin-deactivate-user): say so instead of "Invalid username or password".
+        if (isBannedLoginError(error)) {
+          return { success: false, error: DISABLED_LOGIN_MSG };
+        }
         if (isEmailUnconfirmed) {
           return { success: false, error: "Account email is not confirmed. Ask an administrator to confirm it in Supabase." };
         }
@@ -378,7 +384,7 @@ export function AuthProvider({ children }) {
       }
       if (profile.status === "disabled") {
         await c.auth.signOut();
-        return { success: false, error: "Account disabled." };
+        return { success: false, error: DISABLED_LOGIN_MSG };
       }
       // Roles + all users (fetched above) are needed by the rest of the app. If roles
       // failed to load for a non-super-admin user, we CANNOT let the login "succeed" —
@@ -409,8 +415,11 @@ export function AuthProvider({ children }) {
     }
 
     // ── Local (localStorage) path ─ unchanged behaviour ─────────────────────
+    // Same as Supabase mode: the username is matched without case or spaces,
+    // and a disabled login is told so (after the password check, like Supabase).
     const allUsers = getUsers();
-    const user = allUsers.find((u) => u.username === username && u.status !== "disabled");
+    const wanted = normalizeLoginName(username);
+    const user = allUsers.find((u) => normalizeLoginName(u.username) === wanted);
     if (!user) {
       appendAudit({
         type: "login_failed", module: "Auth",
@@ -426,6 +435,14 @@ export function AuthProvider({ children }) {
         ref: user.username, user: user.fullName, userId: user.id,
       });
       return { success: false, error: "Invalid username or password." };
+    }
+    if (user.status === "disabled") {
+      appendAudit({
+        type: "login_failed", module: "Auth",
+        action: `Failed login attempt for "${user.fullName}" (login disabled)`,
+        ref: user.username, user: user.fullName, userId: user.id,
+      });
+      return { success: false, error: DISABLED_LOGIN_MSG };
     }
     const newSession = { userId: user.id, loginTime: Date.now() };
     saveSession(newSession);
