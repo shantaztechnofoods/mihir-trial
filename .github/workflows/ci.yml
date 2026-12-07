@@ -22,7 +22,8 @@ on:
   pull_request:
     branches: ["**"]
     # edited / labeled / unlabeled: a new title, a "No test needed:" line or the
-    # "no-test-needed" label re-runs the root-cause guard (step "Fix PR must ship a test").
+    # "no-test-needed" label re-runs the root-cause guard (step "Fix PR must ship a test");
+    # the "owner-approved-logic" label or "Owner approval:" body line re-runs the logic lock.
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 # Least privilege for the GITHUB_TOKEN; jobs that need more ask for it (e2e-shard).
@@ -41,11 +42,15 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      pull-requests: read        # root-cause guard reads the PR and its files (REST)
+      pull-requests: read        # root-cause guard + logic lock read the PR via REST (no GraphQL)
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # pull_request checks out the PR merge commit; depth 2 keeps its first parent (the
+          # base) so the logic lock can diff HEAD^1..HEAD. Push runs are unaffected.
+          fetch-depth: 2
 
       - name: Setup Node
         id: node
@@ -107,6 +112,33 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: node scripts/fix-needs-test.mjs
+
+      - name: Logic lock (owner approval for removed / changed logic)
+        # Owner rule P2 / CLAUDE.md rule 15 (2026-12-07 17:08): old logic is never removed or
+        # changed silently. Fails the PR when it removes or weakens a docs/FEATURES.json entry or a
+        # docs/OWNER-RULES.md rule, deletes a src/ line holding a FEATURES.json evidence string,
+        # removes / changes lines of src/**/*Rules.js, src/**/handlers.js, src/stores/*.js,
+        # supabase/migrations/*, or weakens the lock itself — unless the PR has the label
+        # "owner-approved-logic" AND a body line 'Owner approval: <date> <time> "<quote>"'.
+        # Pure additions pass. Pure node (no npm install), reads the PR via REST with the
+        # read-only GITHUB_TOKEN. Pull requests only; runs even when the steps above failed, so its verdict always shows.
+        # Logic + tests: scripts/logic-lock.mjs, tests/logicLock.test.mjs.
+        # The judge is the BASE copy of the script (HEAD^1 of the PR merge commit), so a PR
+        # cannot weaken the script that judges it; only when main has no copy yet (the PR
+        # that adds the lock) does the PR's own copy run.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          judge="$RUNNER_TEMP/logic-lock.mjs"
+          if git cat-file -e HEAD^1:scripts/logic-lock.mjs 2>/dev/null; then
+            git show HEAD^1:scripts/logic-lock.mjs > "$judge"
+            echo "logic-lock: judging with the base (main) copy of scripts/logic-lock.mjs"
+          else
+            cp scripts/logic-lock.mjs "$judge"
+            echo "logic-lock: main has no scripts/logic-lock.mjs yet; judging with this PR's copy"
+          fi
+          node "$RUNNER_TEMP/logic-lock.mjs"
 
   # ── Health guard: module-folder imports (resolve, no cycles, layer rules,
   # index.js-only cross-module imports), named-import ↔ export wiring, the

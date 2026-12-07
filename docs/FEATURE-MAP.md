@@ -714,6 +714,10 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 
 ## 22. Things that ALREADY EXIST — do not propose as new
 
+**Locked (2026-12-07):** every line below is an entry of `docs/FEATURES.json` (the FEATURE INVENTORY) with the UI string and
+handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing one needs the owner's recorded yes
+(`scripts/logic-lock.mjs`, CLAUDE.md rule 15). A new feature adds its entry there in the same PR.
+
 1. Low stock / critical stock status per item from stock vs minimum (`shared/format.js:21`).
 2. Minimum stock per item (Item Master form).
 3. Critical / Low Stock / Safe / Idle stock (no movement 90d+) counters in Item Master.
