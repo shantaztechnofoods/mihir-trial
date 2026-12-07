@@ -17,9 +17,8 @@ import { fmtDate, roundQty } from "../../shared/format.js";
 import { OrgStep } from "../../shared/ui/OrgLayout.jsx";
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
-import { issueQtyProblem } from "../../shared/qtyRules.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
-import { flagField } from "../pending-jobs/index.js";
+import { applyIssueQtyInput } from "./issueQtyInput.js";
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
@@ -84,15 +83,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const [showCriticalPanel,  setShowCriticalPanel]  = useState(false);
   const [renameErr,    setRenameErr]    = useState("");
   const [issuing,      setIssuing]      = useState(false);
-  // 2026-12-07 (F2) — synchronous lock: 3 "Direct Production" clicks in one
-  // task all saw issuing=false and created 3 machines. Opens again only after
-  // the commit has rendered (or the drawer closes on success).
-  const issueLock = useInFlightLock();
-  // 2026-12-07 (F6/F5) — inline error per issue box (negative, decimal Nos, too large).
-  const [issueQtyErr,  setIssueQtyErr]  = useState({});
-  // 2026-12-07 (F1) — phone Back in the BOM issue screen asks before the entry
-  // is thrown away (in-page box); it no longer leaves the ERP.
-  const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });
+  const issueLock = useInFlightLock(); const [issueQtyErr, setIssueQtyErr] = useState({});   // 2026-12-07 F2 one-commit lock · F5/F6 issue-box errors
+  const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });   // F1 phone Back asks "Discard this entry?"
   const [addCode,      setAddCode]      = useState("");
   const [addBaseQty,   setAddBaseQty]   = useState("1");
   const [addErr,       setAddErr]       = useState("");
@@ -337,25 +329,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                     scrolling scrolls and typing types. */}
                 <div data-issue-qty={item.code} className="flex flex-col items-end">
                 <input type="number" min="0" step="any" max={item.available} value={item.issueQty}
-                       onChange={(e) => {
-                         // 2026-12-07 — a negative, a decimal for a Nos item or a huge
-                         // number is refused with a message (it used to become 0
-                         // silently); blank still means 0, as before.
-                         const bad = issueQtyProblem(e.target.value, item.unit);
-                         if (bad) {
-                           setIssueQtyErr((p) => ({ ...p, [item.code]: bad }));
-                           try { flagField(`[data-issue-qty="${(window.CSS && CSS.escape) ? CSS.escape(item.code) : item.code}"]`); } catch { /* ignore */ }
-                           return;
-                         }
-                         setIssueQtyErr((p) => (p[item.code] ? { ...p, [item.code]: "" } : p));
-                         setIssueQtys((p) => ({ ...p, [item.code]: Math.min(item.available, Math.max(0, roundQty(parseFloat(e.target.value)||0))) }));
-                       }}
+                       onChange={(e) => applyIssueQtyInput(e.target.value, item, setIssueQtys, setIssueQtyErr)}
                        onWheel={(e) => e.currentTarget.blur()}
                        disabled={!rowChecked}
                        className="w-full max-w-[58px] bg-slate-50 border rounded-lg px-2 py-1 text-xs text-slate-900 outline-none text-right modal-input disabled:opacity-30 transition-colors"
                        style={{ fontFamily:"'Inter',system-ui,sans-serif", borderColor: rowChecked && item.overQty > 0 ? "rgba(251,191,36,0.55)" : rowChecked && item.issueQty < item.required ? "rgba(217, 119, 6,0.45)" : "rgba(17,24,39,0.10)" }} />
-                {issueQtyErr[item.code] && <div role="alert" className="text-[9px] font-semibold text-red-600 mt-0.5 text-right leading-tight max-w-[140px]">{issueQtyErr[item.code]}</div>}
-                </div>
+                {issueQtyErr[item.code] && <div role="alert" className="text-[9px] font-semibold text-red-600 mt-0.5 text-right leading-tight max-w-[140px]">{issueQtyErr[item.code]}</div>}</div>
               </div>
               <div className="text-right pr-4">
                 {item.overQty > 0

@@ -107,7 +107,8 @@ test("BOM issue: sync lock before the commit, inline issue-box errors, Back guar
   assert.match(s, /if \(issuing \|\| issueLock\.held\) return;/);
   assert.ok(s.indexOf("if (!issueLock.tryAcquire()) return;") < s.indexOf("setIssuing(true);"), "lock taken before the commit");
   assert.equal((s.match(/setIssuing\(false\); issueLock\.releaseAfterRender\(\);/g) || []).length, 2, "both abort paths release");
-  assert.match(s, /issueQtyProblem\(e\.target\.value, item\.unit\)/);
+  assert.match(s, /applyIssueQtyInput\(e\.target\.value, item, setIssueQtys, setIssueQtyErr\)/);
+  assert.match(src("src/modules/bom/issueQtyInput.js"), /issueQtyProblem\(raw, item\.unit\)/);
   assert.match(s, /useBackGuard\(\{ active: canIssueStock/);
   assert.match(s, /<DiscardEntryConfirm guard=\{backGuard\}/);
   assert.doesNotMatch(s, /have \$\{i\.available\}\)/, "rack/short message never quotes stock instead of the edited quantity");
