@@ -606,6 +606,23 @@ export function setItemHistoryUserCtx(userId, userName) {
   _currentUserCtx = userId ? { id: userId, name: userName || "Unknown" } : null;
 }
 
+// 2026-12-07 (data-safety C-2 / C-8) — the item's stock as the database holds it NOW
+// (items.code is UNIQUE). Guards call it right before a stock decision, because the
+// screen's stock can be behind another device. { ok: true, stock } or { ok: false, error }.
+// Local mode: { ok: true, stock: null } — one device, the screen is the record.
+export async function fetchItemStock(code) {
+  if (!isSupabaseEnabled()) return { ok: true, stock: null };
+  const c = getSupabase(); if (!c) return { ok: false, error: "no database connection" };
+  try {
+    const { data, error } = await c.from("items").select("stock").eq("code", code).maybeSingle();
+    if (error) { console.warn("[items:stockNow] failed", error.message); return { ok: false, error: error.message }; }
+    if (!data) return { ok: false, error: `item ${code} not found` };
+    const stock = Number(data.stock);
+    if (!Number.isFinite(stock)) return { ok: false, error: `item ${code} has no readable stock` };
+    return { ok: true, stock };
+  } catch (e) { console.warn("[items:stockNow] threw", e); return { ok: false, error: (e && e.message) || String(e) }; }
+}
+
 // Update stock atomically via the record_stock_movement RPC (the canonical engine).
 // The RPC locks the row, blocks negative stock, updates items, and inserts BOTH
 // stock_movements AND item_history in one transaction.

@@ -57,6 +57,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 * `handleUpdateStock` `app/App.jsx:1023`: the single stock engine call (+/− qty with an event label → `itemsStore.updateStockAndHistory`
   → RPC `record_stock_movement`). Every stock change in the ERP goes through it.
+  **Cross-device guard** (2026-12-07, data safety C-8 / R-F1): when the screen's stock would shrink a stock-out (or clamp it to 0),
+  it re-reads the live stock first (`itemsStore.fetchItemStock`, rule `utils/stockClampGuard.js`): enough → the FULL qty moves;
+  still short → refused with "only N in stock, M requested — nothing was changed". Never sends less than asked. Supabase mode only.
 * `handleSaveSettings` `app/App.jsx:394`: saves org settings (Settings, WhatsApp, Department Workflow).
 * `handleRegisterSignature` `app/App.jsx:1197`: saves a user's drawn signature (used at Accept and in Settings).
 * `logAudit` `app/App.jsx:993`: appends to the audit log (append-only).
@@ -189,6 +192,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   When an issue's last shortfall is filled the machine gets "All materials issued".
 * **Admin Undo of a wrong entry** (2026-12-05, owner approved): see §21 row "Undo entry". Inward log rows show "Undo" for
   super_admin / Admin (with `inventory.adjust`) → `handleUndoStockEntry` `inward/handlers.js:102`.
+  **Cross-device guard** (2026-12-07, data safety C-1): right before moving stock the undo markers are read fresh from
+  `audit_log` (`fetchRecentAuditByTypeChecked`); undone on another device → "Already undone by X at T", a failed read → refused.
 * Permission `inward.submit`.
 * **Entry safety** (2026-12-07, stress run E): a burst of Submit clicks books once (`shared/inFlightLock.js`); max 1,000,000 per entry
   and whole numbers for "Nos" items (`shared/qtyRules.js`); a vendor typed but not picked shows "Pick a vendor from the list or add a
@@ -275,6 +280,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * Permissions `pending.fulfill`, `pending.clear`.
 * **Give one line** reduces that line's own row (by id) when a machine has two lines with the same item code (2026-12-07 bug hunt;
   before, the first line was saved and both were reduced on screen). Tests `tests/inwardPendingHunt.test.mjs`.
+* **Two devices, one line** (2026-12-07, data safety C-6): Give one line / Give All save the pending row only while its qty is still
+  the qty the screen read (`updatePending` / `deletePending` with `expectedPendingQty`, no migration). Zero rows → the stock goes
+  back and "Already given on another device". Tests `tests/dataSafetyHandlers.test.mjs`, `tests/dataSafetyStores.test.mjs`.
 
 ---
 
@@ -577,6 +585,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   page size and paging `:485-506`. Audit rows are stamped with the user's name by the DB (migration 074).
   With Supabase the page shows the DB rows (read by `auditFetch.js`) plus every local row that is not yet in the DB (still syncing or a
   failed save), matched as the same action by type + ref + action within ±2 min (`mergeAuditRows` in `auditMerge.js`, 2026-12-07).
+* **Audit save safety** (2026-12-07, data safety C-4, `auth/auditStore.js`): an audit row the database refuses (or a full device
+  that cannot store it) is the red "Not saved" toast ("Audit", via `setAuditFailListener` in `app/App.jsx`), no longer a console line.
+  With Supabase the device copy keeps the newest 2,000 rows (the database is the record); a row not yet confirmed by the database
+  (`syncPending`) is never dropped. Local mode is not capped.
 
 ---
 
@@ -703,7 +715,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:102`; test `tests/stockEntryUndo.test.mjs` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:5122`, `outward/handlers.js:383` |
 | Abort machine create | if a BOM issue fails half way, nothing stays issued | automatic | `outward/handlers.js:310` |
-| `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:257` — called by **Correct stock** (`ItemDetailModal.jsx:793`, `handleCorrect` `:85`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1344`) |
+| `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:257` — called by **Correct stock** (`ItemDetailModal.jsx:793`, `handleCorrect` `:85`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1344`). Since 2026-12-07 (data safety C-2) the delta starts from the stock the database holds now (re-read), the screen is reconciled after, already-equal = "nothing was changed" |
 | Edit item | **cannot** change stock (metadata only) | — | `stores/itemsStore.js:358` |
 
 Database rules (migration 074): stock changes only through `record_stock_movement` (trigger `items_stock_guard`), and each movement type is
