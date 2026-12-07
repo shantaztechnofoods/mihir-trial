@@ -7,7 +7,7 @@
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
-import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, appendMachineHistory as machineAppendHistory, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
+import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
 import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration } from "../../utils/handoverLogic.js";
@@ -21,6 +21,8 @@ import { rackOfBom, firstFreeSlot, canAssignSlot, slotLabel, rackViewLog, bomFil
 import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
 import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb, createLostReplyTracker } from "./mtSafety.js";
+import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink } from "./mtGuards.js";
+export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
 
@@ -808,6 +810,10 @@ export function createMachineTrackerHandlers(shell) {
     // otherwise stuck until the accepter's own device came back.
     const resumeAccept = canResumeAccept(handover, machineLog.find((m) => String(m.id) === String(handover.machineId)), currentUser, authCanDo);
     if (handover.status !== "pending" && !resumeAccept) return { success: false, error: "This handover is no longer pending." };
+    // 2026-12-07 (guard, audit finding 8) — someone ELSE already accepted it:
+    // this press only finishes moving the machine (no second rating,
+    // checklist or jobs, and the history keeps the real acceptor's name).
+    const otherAcceptor = isOtherAcceptorResume(resumeAccept, handover, currentUser);
     if ((machineLog.find((m) => String(m.id) === String(handover.machineId)) || {}).holdActive) return { success: false, error: "This machine is ON HOLD — release the hold before accepting it." };
     // Migration 036 — a machine parked on the rack is not anyone's to accept
     // until a production head releases it. The Accept button is no longer
@@ -824,6 +830,15 @@ export function createMachineTrackerHandlers(shell) {
     // Permission check (receiving dept role; auto-mapped from updateStage).
     if (!canAcceptHandover(authCanDo, handover.toDepartment)) {
       return { success: false, error: "You don't have permission to accept into this department." };
+    }
+    // 2026-12-07 (guard, audit finding 5) — READY needs the Trial Certificate
+    // on the machine itself: re-read it (the link step after the Trial → Ready
+    // send can be lost) and refuse before anything is written.
+    if (handover.toDepartment === "Ready") {
+      const sb = isSupabaseEnabled();
+      const cert = readyCertificateCheck({ supabase: sb, lock: sb ? await fetchMachineLockStateWithCertificate(handover.machineId) : null,
+        localMachine: machineLog.find((m) => String(m.id) === String(handover.machineId)) || null });
+      if (!cert.ok) return { success: false, error: cert.error };
     }
 
     // Step 1: re-authenticate — ONLY when the admin has opted into the
@@ -877,8 +892,8 @@ export function createMachineTrackerHandlers(shell) {
       ? acceptTeamMembers.map((name) => ({ name }))
       : null;
     // Who received the machine: the selected employees, else the logged-in user.
-    const acceptedByName = (acceptedByTeamSnapshot ? acceptedByTeamSnapshot.map((t) => t.name).join(", ") : "")
-      || currentUser.fullName || currentUser.username || "";
+    const acceptedByName = otherAcceptor ? (handover.acceptedByName || "another user") : ((acceptedByTeamSnapshot ? acceptedByTeamSnapshot.map((t) => t.name).join(", ") : "")
+      || currentUser.fullName || currentUser.username || "");
     const accRes = resumeAccept
       ? { success: true, handover }
       : await handoverAccept(handoverId, {
@@ -905,7 +920,7 @@ export function createMachineTrackerHandlers(shell) {
     const historyEntry = { stage: newStage, date: dateStr,
       // 2026-11-02 — name, department, time and a link to the signed hand-over.
       by: acceptedByName, department: newStage, at: nowIso, handoverId, signed: true,
-      note: `Accepted into ${newStage} by ${acceptedByName}${lateNow ? ` (ON HOLD — accepted late${holdReason ? `: ${holdReason}` : ""})` : ""}` };
+      note: `Accepted into ${newStage} by ${acceptedByName}${lateNow ? ` (ON HOLD — accepted late${holdReason ? `: ${holdReason}` : ""})` : ""}${otherAcceptor ? ` (machine moved by ${currentUser.fullName || currentUser.username || "another user"} after an earlier save failed)` : ""}` };
     const promote = await promoteAcceptedMachine(handover, machine, { historyEntry, dateStr, nowIso });
     // 2026-12-06 (review #4) — the same working-minutes clock as the late
     // check above (closed days do not count), not the wall clock.
@@ -1090,7 +1105,9 @@ export function createMachineTrackerHandlers(shell) {
     // 2026-12-06 (weak-wifi safety) — the receiver's pending jobs, checklist
     // and rating are saved even when the machine move failed (the hand-over
     // is accepted either way). Parts already saved are skipped on a resume.
-    await saveAcceptExtras();
+    // 2026-12-07 (finding 8) — never for a second acceptor: they were saved
+    // (or are retried) by the user who really accepted it.
+    if (!otherAcceptor) await saveAcceptExtras();
     if (!promote.success) {
       saveFailed("Accept", promote.error);
       // The hand-over row is accepted and the database refuses to change an
@@ -1103,6 +1120,7 @@ export function createMachineTrackerHandlers(shell) {
       return { success: false, halfAccepted: true, handover: accRes.handover, error: "The acceptance was saved but the machine did not move — press Accept again to finish." };
     }
 
+    if (otherAcceptor) return { success: true, raisedJobs: 0, alreadyAcceptedBy: handover.acceptedByName || "", message: alreadyAcceptedText(handover) };
     return { success: true, raisedJobs };
   };
 
@@ -1231,6 +1249,48 @@ export function createMachineTrackerHandlers(shell) {
                  ...(senderUndo ? { senderUndo: true, sentAt: h.sentAt || null } : {}) },
     });
     return res;
+  };
+
+  // 2026-12-07 (guard, audit finding 3) — the automatic repair (App.jsx, next
+  // to the stuck-accept repair) for a machine left pointing at a CANCELLED
+  // hand-over by a half-failed pull-back: Finish, stage change and a second
+  // pull-back were all refused for it. Only after a fresh read confirms the
+  // hand-over is cancelled and the machine still points at it; the link is
+  // cleared with the same compare-and-set write the pull-back uses. At most
+  // once per hand-over until a failure re-arms it.
+  const repairCancelledHandoverLink = async ({ machine, handover }) => {
+    if (!isSupabaseEnabled() || !machine || !handover) return { skipped: "off" };
+    if (!mayRepairCancelledLink(currentUser, handover, authCanDo)) return { skipped: "no-right" };
+    const key = `cancel-link:${handover.id}`;
+    const done = stuckRepairDoneRef.current;
+    if (done.has(key)) return { skipped: "done" };
+    done.add(key);
+    let r;
+    try {
+      r = await repairCancelledLink({
+        machine, handover, readLock: fetchMachineLockState, readHandover: fetchHandoverById, write: machineAppendHistory,
+        note: { date: fmtDate(new Date()), text: `Unlinked from cancelled hand-over ${handover.fromDepartment} → ${handover.toDepartment} (the pull-back's machine update had failed)` },
+      });
+    } catch (e) { r = { success: false, error: (e && e.message) || String(e) }; }
+    if (r.skipped) {   // only the screen was stale — or the read failed: look again later
+      if (r.skipped === "unread") setTimeout(() => done.delete(key), 120000);
+      rtMach(); return r;
+    }
+    if (!r.success) {
+      saveFailed("Pull back (repair)", r.error);
+      setTimeout(() => done.delete(key), 120000);
+      if (r.stale) rtMach();
+      return r;
+    }
+    setMachineLog((prev) => prev.map((m) => String(m.id) === String(machine.id) && String(m.pendingHandoverId) === String(handover.id)
+      ? { ...m, pendingHandoverId: null, history: [...(m.history || []), r.entry] } : m));
+    logAudit({
+      type: "handover_cancel_unlinked", module: "Machine",
+      action: `Machine unlinked from a cancelled hand-over (repair): ${machine.bomKey || handover.bomKey || ""}${(machine.serialNo || handover.serialNo) ? ` [${machine.serialNo || handover.serialNo}]` : ""} — ${handover.fromDepartment} → ${handover.toDepartment}`,
+      ref: machine.bomKey || handover.bomKey || "", serialNo: machine.serialNo || handover.serialNo || "",
+      details: { handoverId: handover.id, machineId: machine.id, from: handover.fromDepartment, to: handover.toDepartment, repaired: true },
+    });
+    return r;
   };
 
   // 2026-11-02 — manual ON HOLD / Release from the machine card. Local state
@@ -1414,5 +1474,5 @@ export function createMachineTrackerHandlers(shell) {
     return res;
   };
 
-  return { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating };
+  return { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink };
 }

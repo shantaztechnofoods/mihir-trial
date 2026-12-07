@@ -196,7 +196,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       serialNo: data.serialNo,
       ...(data.rackSet && data.rackSet.mode === "crate" ? { rackCrate: { slotId: data.rackSet.slotId, setId: data.rackSet.setId, machineId: data.rackSet.machineId } } : {}),
     };
-    onAddOutward(entry, data.pending);
+    // 2026-12-07 (guard, audit finding 1) — the outward save's answer goes back
+    // to BOMDrawer, which stays open with "Not saved — retry" until it is saved.
+    const outwardSaved = onAddOutward(entry, data.pending);
     if (data.rackSet && data.rackSet.mode === "crate" && onRaiseNotIssued) {
       const notIssuedCrate = notIssuedOf(data.issued);
       const extraCrate = data.extraPending || [];
@@ -220,6 +222,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     showToast(data.rackSet ? `${data.rackSet.unit} filled · ${data.bomKey}` : `${data.bomKey} × ${data.units} issued${destSuffix}`, data.serialNo ? `S/N: ${data.serialNo}` : data.label);
     setActiveSerial("");
     setFillTarget(null);
+    return outwardSaved;
   };
 
   const handleManualSubmit = async () => {

@@ -112,6 +112,24 @@ export async function createOutward(entry) {
   return { success: true, entry: fromRow(data) };
 }
 
+// 2026-12-07 (guard, hunt finding 1) — has this outward row already been
+// saved? Used before every RETRY of createOutward (a try whose insert
+// committed but whose answer was lost must not be inserted twice). Matches
+// issue_id + ref + type. { success, found } — found is the entry or null.
+export async function findOutwardRow(entry) {
+  const issueId = entry && (entry.id || entry.issueId);
+  if (!isSupabaseEnabled()) {
+    const hit = getLocal().find((e) => String(e.id) === String(issueId) && (e.ref || "") === (entry.ref || "") && e.type === entry.type);
+    return { success: true, found: hit || null };
+  }
+  if (issueId == null) return { success: false, error: "no issue id to look the outward row up by" };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.from("outward_log").select("*")
+    .eq("issue_id", issueId).eq("ref", entry.ref || "").eq("type", entry.type).limit(1);
+  if (error) return { success: false, error: error.message };
+  return { success: true, found: Array.isArray(data) && data.length ? fromRow(data[0]) : null };
+}
+
 // Feature 3: delete an outward entry by its issue_id. Used when cancelling a
 // rack build — the App layer reverses stock first, then deletes the outward
 // row so reports don't double-count the issued qty.

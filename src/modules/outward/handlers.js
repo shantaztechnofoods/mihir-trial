@@ -5,12 +5,13 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { recomputeStatus, fmtDate } from "../../shared/format.js";
 import { deletePending as pendingDelete, bulkCreatePending } from "../../stores/pendingStore.js";
-import { createOutward, deleteOutwardByIssueId } from "../../stores/outwardStore.js";
+import { createOutward, deleteOutwardByIssueId, findOutwardRow } from "../../stores/outwardStore.js";
 import { createPendingItem } from "../../stores/pendingItemsStore.js";
 import { createMachine as machineCreate, deleteMachine as machineDelete, appendMachineHistory } from "../../stores/machinesStore.js";
 import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage } from "./abortMachine.js";
 import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from "../../utils/rackSlots.js";
 import { getSupabase } from "../../supabase/client.js";
+import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
 
 export function createOutwardHandlers(shell) {
   const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, notSaved, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog } = shell;
@@ -28,13 +29,11 @@ export function createOutwardHandlers(shell) {
     // The stock has already left by the time we get here, and this row is the
     // only record of where it went. Lose it and inventory shows an unexplained
     // drop that nothing in the ERP can account for.
-    if (isSupabaseEnabled()) createOutward(entry).then((r) => {
-      if (!r.success) {
-        saveFailed("Outward", r.error);
-        flashSaveError("Outward record",
-          `${entry.ref}${entry.serialNo ? ` · ${entry.serialNo}` : ""}: stock was issued but the outward entry was not saved — ${r.error || "unknown error"}`);
-      }
-    });
+    // 2026-12-07 (guard, audit finding 1) — the save is retried (3 tries with
+    // backoff) and its answer is RETURNED, so the BOM drawer can wait for it
+    // and stay open with "Not saved — retry" until it succeeds. Local mode
+    // returns a plain { success: true } at once (no change in timing).
+    const outwardSaved = isSupabaseEnabled() ? saveOutwardRow(entry) : { success: true };
     if (pending && pending.length > 0) {
       const issueId = entry.id;
       const rows = pending.map((p) => ({ ...p, bomKey: entry.ref, bomLabel: entry.label, date: entry.date, issueId, serialNo: entry.serialNo || "" }));
@@ -104,6 +103,23 @@ export function createOutwardHandlers(shell) {
       const it = (entry.items || [])[0] || {};
       logAudit({ type: "outward_manual", module: "Outward", action: `Manual Outward: ${it.name || ""} × ${it.issueQty || 0}`, ref: it.code || "", itemCode: it.code || "", itemName: it.name || "", qty: it.issueQty || 0, details: { dept: entry.dept } });
     }
+    return outwardSaved;
+  };
+
+  // 2026-12-07 (guard, audit finding 1) — save one outward row, retried up to
+  // 3 times with backoff (saveWithRetry). Every try after the first — and the
+  // drawer's Retry button, which reuses the same `save` — first looks for the
+  // row an earlier try may have committed (answer lost) and adopts it, so a
+  // retry never inserts a second row (idempotentSave). On failure the answer
+  // carries `retry`; the local row, the pending rows and the audit entry are
+  // never written twice.
+  const saveOutwardRow = async (entry, save = idempotentSave({ find: () => findOutwardRow(entry), create: () => createOutward(entry) })) => {
+    const r = await saveWithRetry(save, { attempts: 3 });
+    if (r.success) return r;
+    saveFailed("Outward", r.error);
+    flashSaveError("Outward record",
+      `${entry.ref}${entry.serialNo ? ` · ${entry.serialNo}` : ""}: stock was issued but the outward entry was not saved — ${r.error || "unknown error"}`);
+    return { success: false, error: r.error || "unknown error", retry: () => saveOutwardRow(entry, save) };
   };
 
   // 2026-10-30 / 2026-10-31 — every critical item not issued at BOM Outward
@@ -223,6 +239,12 @@ export function createOutwardHandlers(shell) {
       // The rack the operator picked (BOM Outward) wins; else a Fill reservation.
       const preferred = preferredSlot || (reserved && (!reserved.bomKey || rackKeyNorm(reserved.bomKey) === rackKeyNorm(bomKey)) ? reserved.slotId : null);
       rackSlot = firstFreeSlot(bomKey, rackViewLog(machineLog, handovers), awaiting, preferred);
+      // 2026-12-07 (guard, audit finding 9) — the rack unit the operator picked
+      // is the one he physically loads: never swap it for another unit or for
+      // none. Refused before the insert, so nothing has moved yet.
+      if (preferredSlot && rackSlot !== preferredSlot) {
+        return { success: false, error: `This rack unit was just taken — pick another (${slotLabel(preferredSlot)}).` };
+      }
       if (rackSlot) rackSlotReservationRef.current = null;
     }
     const newMachine = {
