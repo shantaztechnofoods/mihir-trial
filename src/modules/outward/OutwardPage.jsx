@@ -151,7 +151,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     .map((it) => ({ code: it.code, name: it.name, unit: it.unit,
                     qty: Number(it.criticalInput.requiredQty) || Number(it.required) || 0,
                     remark: it.criticalInput.remark || "",
-                    critical: it.criticalInput.unselected ? !!it.criticalInput.critical : true }));
+                    critical: (it.criticalInput.unselected || it.criticalInput.short) ? !!it.criticalInput.critical : true }));
   // 2026-11-02 — BOMDrawer calls this BEFORE it moves any stock (Supabase
   // mode: the row is awaited; a refused insert aborts the issue with nothing
   // deducted). The drawer then passes the created machine's id in the issue
