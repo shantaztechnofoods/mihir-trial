@@ -125,5 +125,22 @@ ok("New PO + Back → in-page 'Discard this entry?', PO still open", p.url() ===
 await p.locator("[data-discard-yes]").click(); await settle(p, 500);
 ok("Discard → PO closed, still in the ERP", await p.locator('[role="dialog"][aria-label="Create purchase order"]').count() === 0 && p.url() === url && await p.locator("#login-username").count() === 0);
 
+// No trap: Back twice (no tap on the box) leaves the screen, still in the ERP.
+await go("Outward");
+await openIssue("SN-BACK-2");
+await p.goBack(); await settle(p, 600);
+ok("BOM issue: first Back asks", await p.locator("[data-discard-confirm]").count() === 1);
+await p.goBack(); await settle(p, 700);
+ok("BOM issue: second Back leaves the screen (no trap), still in the ERP", await p.locator(".bom-drawer").count() === 0
+  && await p.locator("[data-discard-confirm]").count() === 0 && p.url() === url && await p.locator("#login-username").count() === 0);
+
+// Desktop: the guard is off (no history entry, no "Discard this entry?").
+await p.setViewportSize({ width: 1300, height: 900 }); await settle(p, 600);
+await go("Order Pipeline");
+const hBefore = await p.evaluate(() => history.length);
+await p.getByRole("button", { name: /\+ New PO/ }).first().click(); await settle(p, 700);
+ok("Desktop: opening New PO adds no history entry", (await p.evaluate(() => history.length)) === hBefore);
+await p.keyboard.press("Escape"); await settle(p, 400);
+
 ok("no page errors and no native confirm/alert", errs.length === 0, errs.join(" | "));
 await done(b);

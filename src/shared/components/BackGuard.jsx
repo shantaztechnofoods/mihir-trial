@@ -9,6 +9,8 @@
 //   * something typed  → an in-page "Discard this entry?" box (never
 //     window.confirm). "Keep editing" keeps everything; "Discard" closes it.
 // While the screen is saving, Back is ignored (the entry is pushed again).
+// No trap: a second Back while "Discard this entry?" is showing leaves the screen.
+// Phone / touch only: on a desktop (fine pointer, wide screen) the hook does nothing.
 //
 // The listener runs in the CAPTURE phase and stops the event, so a screen
 // opened inside a Machine Tracker popup (Fill Rack → BOM issue) answers Back
@@ -17,13 +19,17 @@ import React, { useEffect, useRef, useState } from "react";
 
 export const DISCARD_TITLE = "Discard this entry?";
 
+const isPhoneLike = () => {
+  try { return !!(window.matchMedia && window.matchMedia("(max-width: 767px), (pointer: coarse)").matches); } catch { return false; }
+};
+
 export function useBackGuard({ active, dirty, busy = false, onLeave }) {
   const [asking, setAsking] = useState(false);
-  const state = useRef({ dirty, busy, onLeave, armed: false });
-  state.current.dirty = dirty; state.current.busy = busy; state.current.onLeave = onLeave;
+  const state = useRef({ dirty, busy, onLeave, armed: false, asking: false });
+  state.current.dirty = dirty; state.current.busy = busy; state.current.onLeave = onLeave; state.current.asking = asking;
 
   useEffect(() => {
-    if (!active) { setAsking(false); return undefined; }
+    if (!active || !isPhoneLike()) { setAsking(false); return undefined; }
     const arm = () => {
       try { window.history.pushState({ erpEntryGuard: 1 }, ""); state.current.armed = true; } catch { /* ignore */ }
     };
@@ -34,7 +40,9 @@ export function useBackGuard({ active, dirty, busy = false, onLeave }) {
       try { e.stopImmediatePropagation(); } catch { /* ignore */ }
       const s = state.current;
       if (s.busy) { arm(); return; }
-      if (s.dirty) { arm(); setAsking(true); return; }
+      if (s.dirty && !s.asking) { arm(); s.asking = true; setAsking(true); return; }
+      // Second Back while asking (or nothing typed): leave the screen — never a trap.
+      if (s.asking) { s.asking = false; setAsking(false); }
       if (s.onLeave) s.onLeave();
     };
     window.addEventListener("popstate", onPop, true);
