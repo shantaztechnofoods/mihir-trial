@@ -5,7 +5,7 @@ import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { getAuditLog, subscribeAudit } from "../../auth/auditStore.js";
 import { fetchAuditFromSupabase, AUDIT_PAGE_SIZE } from "./auditFetch.js";
-import { mergeAuditRows, combinePages, auditRowDate } from "./auditMerge.js";
+import { mergeAuditRows, combinePages, auditRowDate, escapeHtml, singleFlight } from "./auditMerge.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { localIsoDate } from "../../stores/localDate.js";
 
@@ -123,7 +123,10 @@ function exportCSV(rows) {
   URL.revokeObjectURL(url);
 }
 
-function exportExcel(rows) {
+// The .xls file's HTML (pure; exported for tests/dashAnalyticsAuditHarden.test.mjs).
+// 2026-12-07 (hardening) — every cell is HTML-escaped (escapeHtml): a "<" in one row
+// used to hide text, and "<!--" or "</table>" dropped all the rows after it.
+export function auditExcelHtml(rows) {
   const cols = [
     { key: "ts", label: "Timestamp" }, { key: "user", label: "User" }, { key: "role", label: "Role" },
     { key: "module", label: "Module" }, { key: "typeLabel", label: "Action Type" },
@@ -134,12 +137,16 @@ function exportExcel(rows) {
   ];
   const th = `style="background:#0f172a;color:#fff;padding:8px 12px;border:1px solid #1e293b;font-size:12px;text-align:left"`;
   const td = `style="padding:7px 12px;border:1px solid #e2e8f0;font-size:11px;vertical-align:top"`;
-  const head = `<tr>${cols.map((c) => `<th ${th}>${c.label}</th>`).join("")}</tr>`;
+  const head = `<tr>${cols.map((c) => `<th ${th}>${escapeHtml(c.label)}</th>`).join("")}</tr>`;
   const body = rows.map((r) => {
     const enriched = { ...r, typeLabel: TYPE_META[r.type]?.label || r.type, oldShort: shortVal(r.oldValue), newShort: shortVal(r.newValue) };
-    return `<tr>${cols.map((c) => `<td ${td}>${enriched[c.key] ?? ""}</td>`).join("")}</tr>`;
+    return `<tr>${cols.map((c) => `<td ${td}>${escapeHtml(enriched[c.key] ?? "")}</td>`).join("")}</tr>`;
   }).join("");
-  const html = `<html><head><meta charset="utf-8"/></head><body><table border="1">${head}${body}</table></body></html>`;
+  return `<html><head><meta charset="utf-8"/></head><body><table border="1">${head}${body}</table></body></html>`;
+}
+
+function exportExcel(rows) {
+  const html = auditExcelHtml(rows);
   const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url;
@@ -171,7 +178,8 @@ export default function AuditHistoryPage() {
   React.useEffect(() => {
     if (!live) return undefined;
     let cancelled = false;
-    const pull = async () => {
+    // singleFlight: a burst of local writes → one read now + one after it (2026-12-07).
+    const pull = singleFlight(async () => {
       const newest = await fetchAuditFromSupabase({ limit: AUDIT_PAGE_SIZE, offset: 0 });
       if (cancelled || !newest) return;
       const prev = remoteRef.current;
@@ -179,7 +187,7 @@ export default function AuditHistoryPage() {
       if (!prev) { hasOlderRef.current = newest.length === AUDIT_PAGE_SIZE; setHasOlder(hasOlderRef.current); }
       remoteRef.current = remote;
       setLogs(mergeLive(remote, getAuditLog()));
-    };
+    });
     pull();
     // 2026-12-07 — follow the local log at once (as before #406): your own new
     // action shows immediately, even when the DB read below fails.
@@ -199,7 +207,9 @@ export default function AuditHistoryPage() {
     const chunk = await fetchAuditFromSupabase({ limit: AUDIT_PAGE_SIZE, offset: have.length });
     setLoadingOlder(false);
     if (!chunk) { setOlderError("Could not load older entries. Try again."); return; }
-    const remote = combinePages(have, chunk);
+    // 2026-12-07 (hardening) — join with the rows read SO FAR, not the copy taken before
+    // the await: a newest-page read that finished meanwhile is kept, not overwritten.
+    const remote = combinePages(remoteRef.current || have, chunk);
     remoteRef.current = remote;
     hasOlderRef.current = chunk.length === AUDIT_PAGE_SIZE;
     setHasOlder(hasOlderRef.current);
