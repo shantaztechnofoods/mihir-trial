@@ -71,6 +71,7 @@ import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
+import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
 import { useMachineTrackerHooks } from "../modules/machine-tracker/hooks.js";
 import { makeShellCall } from "./shellCall.js";
 import { APP_BUILD } from "../shared/buildInfo.js";
@@ -514,6 +515,7 @@ export default function App() {
   // ref keeps this hook above the early returns without touching handlers
   // that are declared below them.
   const repairStuckAcceptRef = useRef(null);
+  const repairStuckCancelRef = useRef(null);   // 2026-12-07 — same, for a machine linked to a CANCELLED hand-over
   const stuckRepairDoneRef = useRef(new Set());
   const [stuckAcceptTick, setStuckAcceptTick] = useState(0);
   useEffect(() => {
@@ -521,9 +523,13 @@ export default function App() {
     const now = Date.now();
     const ready = findStuckAccepts(machineLog, handovers, now);
     if (ready.length && typeof repairStuckAcceptRef.current === "function") ready.forEach((s) => repairStuckAcceptRef.current(s));
+    // 2026-12-07 (guard, audit finding 3) — a machine still linked to a
+    // CANCELLED hand-over (half-failed pull-back) is unlinked the same way.
+    const unlink = findStuckCancelled(machineLog, handovers, now);
+    if (unlink.length && typeof repairStuckCancelRef.current === "function") unlink.forEach((s) => repairStuckCancelRef.current(s));
     // One accepted moments ago may just be a realtime update still on its way;
     // look again once it is old enough to count.
-    const young = findStuckAccepts(machineLog, handovers, now, 0).length > ready.length;
+    const young = findStuckAccepts(machineLog, handovers, now, 0).length > ready.length || findStuckCancelled(machineLog, handovers, now, 0).length > unlink.length;
     if (!young) return undefined;
     const t = setTimeout(() => setStuckAcceptTick((n) => n + 1), 65000);
     return () => clearTimeout(t);
@@ -1261,7 +1267,8 @@ export default function App() {
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
   const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
-  const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating } = createMachineTrackerHandlers(shell);
+  const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
+  repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
   Object.assign(shellRegistry, { "inventory.removeRackMachine": handleRemoveRackMachine, "inventory.addOutward": handleAddOutward });
 
   // One set of props for BOM Outward, used by the Outward page and by the BOM
