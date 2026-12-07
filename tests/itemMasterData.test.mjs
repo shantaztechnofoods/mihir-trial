@@ -26,9 +26,9 @@ test("itemsStore.fromRow derives vendor from vendor_links (no hard-coded empty v
   assert.doesNotMatch(s, /vendor:\s+"",\s+\/\/ derived at render time/);
 });
 
-test("InventoryPage falls back to the vendor list for links without a name", () => {
+test("InventoryPage names the vendor through itemVendorName (vendor list first, stored name as fallback)", () => {
   const s = src("src/modules/item-master/InventoryPage.jsx");
-  assert.match(s, /vendor: item\.vendor \|\| vendorNameFromList\(item\.vendorLinks, vendorList\)/);
+  assert.match(s, /vendor: itemVendorName\(item, vendorList\)/);
 });
 
 test("parseItemDate — ISO, timestamp and display formats", () => {
