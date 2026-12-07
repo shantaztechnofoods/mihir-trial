@@ -12,6 +12,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { RateHint, RateDeltaChip, PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
+import { poLineAmount } from "./poMath.js";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 
@@ -227,7 +228,9 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // Auto GST — driven by the chosen Purchase Type (single-rate / multi-rate /
   // exempt) and per-line gstRate copied from the item master at add-time. Local
   // POs split into CGST + SGST; interstate / import produce a single IGST line.
-  const subtotal = form.lineItems.reduce((s, l) => s + l.amount, 0);
+  // Hunt (po-vendors): a line with no numeric amount (older / hand-made rows) made the subtotal NaN, so the
+  // saved PO amount fell to ₹0. Such a line now counts as qty × rate; a normal line counts its amount as before.
+  const subtotal = form.lineItems.reduce((s, l) => s + poLineAmount(l), 0);
   const taxBreakdown = calculateGSTBreakdown(subtotal, form.purchaseType, form.lineItems);
   const { cgst, sgst, igst, gst, total } = taxBreakdown;
   const purchaseTypeMeta = getPurchaseType(form.purchaseType);
@@ -626,9 +629,9 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           <div className="text-[9px] text-slate-500 font-mono">{li.code} · {li.unit}</div>
                         </td>
                         <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.qty}</td>
-                        <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.rate.toLocaleString("en-IN")}
+                        <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{(Number(li.rate) || 0).toLocaleString("en-IN")}
                           <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: initialPO?.id })} rate={li.rate} /></td>
-                        <td className="px-3 py-2 text-xs font-bold font-mono text-green-700 text-right">₹{li.amount.toLocaleString("en-IN")}</td>
+                        <td className="px-3 py-2 text-xs font-bold font-mono text-green-700 text-right">₹{poLineAmount(li).toLocaleString("en-IN")}</td>
                         {/* Phase 3 — per-line "Attach Design" checkbox. Enabled only when the
                             item has a design file; disabled+tooltip otherwise. Unchecked = no
                             extra PDF page produced for this line, preserving today's PDF. */}
