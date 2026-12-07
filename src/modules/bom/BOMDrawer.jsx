@@ -19,6 +19,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { applyIssueQtyInput } from "./issueQtyInput.js";
+import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx";   // 2026-12-07 guard (finding 1): wait for the outward row
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
@@ -82,7 +83,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const [showChecklistPanel, setShowChecklistPanel] = useState(false);
   const [showCriticalPanel,  setShowCriticalPanel]  = useState(false);
   const [renameErr,    setRenameErr]    = useState("");
-  const [issuing,      setIssuing]      = useState(false);
+  const [issuing,      setIssuing]      = useState(false); const outwardSave = useOutwardSaveGuard(onClose);   // stays open "Not saved — retry"
   const issueLock = useInFlightLock(); const [issueQtyErr, setIssueQtyErr] = useState({});   // 2026-12-07 F2 one-commit lock · F5/F6 issue-box errors
   const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });   // F1 phone Back asks "Discard this entry?"
   const [addCode,      setAddCode]      = useState("");
@@ -676,9 +677,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       return;
     }
 
-    onIssue({ bomKey, label: bom.label, units, issued, pending, note: issueNote, date: fmtDate(new Date()), serialNo, destination: finalDest, deptDurations, rackSet: rackSet || null, rackSlot: finalDest === "rack" ? (rackSet ? rackSet.slotId : slot) : null,
-              extraPending: extraJobs, issueId, machineId: createdMachine ? createdMachine.id : null });
-    onClose();
+    outwardSave.track(onIssue({ bomKey, label: bom.label, units, issued, pending, note: issueNote, date: fmtDate(new Date()), serialNo, destination: finalDest, deptDurations, rackSet: rackSet || null, rackSlot: finalDest === "rack" ? (rackSet ? rackSet.slotId : slot) : null,
+              extraPending: extraJobs, issueId, machineId: createdMachine ? createdMachine.id : null }));   // issuing stays true: no second issue
   };
 
   const addItemToBOM = () => {
@@ -773,7 +773,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
 
   return (
     <div className="bom-drawer fixed inset-0 z-[70] flex flex-col" style={{ background: "var(--surface-page)" }}>
-
+      {outwardSave.alert}
       {/* ── Header ── wraps on a phone: title first, then units / cost /
              edit / close on their own row (they used to run off-screen). */}
       <div className="flex-shrink-0" style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>

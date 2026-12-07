@@ -38,6 +38,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtMotion.js` | 351 |
 | `mtUx.js` | 230 |
 | `mtSafety.js` (2026-12-07 regression fixes: send, retry, hold and accept helpers; pure) | 102 |
+| `mtGuards.js` (2026-12-07 guards, hunt findings 3/5/8: cancelled-link repair, Ready needs the certificate, second acceptor; pure, DB injected) | 91 |
 | `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
 | `timeRing.js` | 55 |
 
@@ -163,7 +164,7 @@ Edge Functions / serverless:
 The database (RLS policies) is the real enforcer; the UI gates only hide buttons.
 
 ## Audit event types (written by this module or its handlers)
-`acting_main_assigned`, `attachment_deleted`, `attachment_uploaded`, `bom_created`, `bom_deleted`, `bom_duplicated`, `bom_renamed`, `bom_updated`, `checklist_submitted_accept`, `checklist_submitted_finish`, `checklist_template_created`, `checklist_template_deleted`, `checklist_template_updated`, `department_rated`, `handover_overrun_narrated`, `handover_pulled_back`, `handover_released`, `handover_sent`, `inventory_edit`, `machine_created`, `machine_deleted`, `machine_issue_aborted`, `machine_rack_removed`, `outward_bom`, `outward_manual`, `pending_cleared`, `pending_item_completed_on_receipt`, `pending_item_issued`, `pending_item_raised`, `pending_item_received`, `pending_item_resolved`, `production_started`, `rack_crate_filled`, `rack_slot_assigned`, `rack_slot_released`, `signature_registered`, `stock_adjust`, `trial_certificate_updated`
+`acting_main_assigned`, `attachment_deleted`, `attachment_uploaded`, `bom_created`, `bom_deleted`, `bom_duplicated`, `bom_renamed`, `bom_updated`, `checklist_submitted_accept`, `checklist_submitted_finish`, `checklist_template_created`, `checklist_template_deleted`, `checklist_template_updated`, `department_rated`, `handover_cancel_unlinked`, `handover_overrun_narrated`, `handover_pulled_back`, `handover_released`, `handover_sent`, `inventory_edit`, `machine_created`, `machine_deleted`, `machine_issue_aborted`, `machine_rack_removed`, `outward_bom`, `outward_manual`, `pending_cleared`, `pending_item_completed_on_receipt`, `pending_item_issued`, `pending_item_raised`, `pending_item_received`, `pending_item_resolved`, `production_started`, `rack_crate_filled`, `rack_slot_assigned`, `rack_slot_released`, `signature_registered`, `stock_adjust`, `trial_certificate_updated`
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests

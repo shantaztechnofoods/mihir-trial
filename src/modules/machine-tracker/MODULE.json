@@ -70,7 +70,8 @@
     "handleSubmitDuringWorkChecklist",
     "handleUpdateMachineStage",
     "handleUploadAttachment",
-    "promoteAcceptedMachine"
+    "promoteAcceptedMachine",
+    "repairCancelledHandoverLink"
   ],
   "ownHooks": [
     "markReadySeen"
@@ -126,6 +127,7 @@
       "utils/rackSlots.js",
       "utils/ratingLogic.js",
       "utils/readyPopup.js",
+      "utils/stockEntryUndo.js",
       "utils/teamMemory.js",
       "utils/voiceNote.js"
     ]

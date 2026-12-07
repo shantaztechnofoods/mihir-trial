@@ -20,6 +20,7 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `BomLineCheckPointsModal.jsx` | 109 |
 | `bomDurations.js` | 87 |
 | `issueQtyInput.js` | 20 — BOM issue box: negative / decimal-Nos / too-large value → inline error instead of a silent 0 (2026-12-07) |
+| `OutwardSaveGuard.jsx` | 74 — 2026-12-07 guard (hunt finding 1): BOMDrawer waits for the outward_log save and stays open with a red "Not saved — retry" until it is saved |
 | `handlers.js` | 249 |
 | `index.js` | 9 |
 | `BomChecklistsPanel.jsx` | 285 |
