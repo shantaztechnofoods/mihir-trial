@@ -1085,6 +1085,8 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
                                 <div key={ai} className="wa-att">
                                   {a.kind === "image" && (got?.url
                                     ? <img src={got.url} alt={a.caption || "Photo"} className="wa-att-img"
+                                           role="button" tabIndex={0}
+                                           onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }}
                                            onClick={() => window.open(got.url, "_blank")} />
                                     : placeholder(ImageIcon, "Load photo"))}
                                   {(a.kind === "audio") && (got?.url
