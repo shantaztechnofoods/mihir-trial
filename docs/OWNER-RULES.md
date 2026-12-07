@@ -1,0 +1,64 @@
+# Owner rules (LOGIC LOCK)
+
+The business rules the owner decided, one line each. Every rule is pinned by a test of the
+same name in `tests/ownerRules.test.mjs` (runs in `npm test`). The test name IS the rule, with the date
+the owner decided it when known.
+
+**Changing a rule in this file needs the owner's yes in chat; update the test in the same PR.**
+Never loosen a test to make it pass. A rule marked TODO is the owner's decision but main does not
+follow it yet: its test runs as `todo` (reported, not failing). The PR that makes main follow the
+rule removes the `todo` and changes the status here to "locked" in the same PR.
+
+Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the owner decisions of
+2026-12-06 (local copies of the project docs), and the code comments that record owner decisions.
+
+| # | Rule = test name | Status |
+|---|---|---|
+| 1 | BOM issue offers the destination popup: Save to Rack or Direct Production (rack BOMs only) | locked |
+| 2 | Fill Rack on an empty rack unit reserves that exact slot and opens that rack's own BOM | locked |
+| 3 | A rack slot holds one machine, of its own model only | locked |
+| 4 | Fill Rack is never hidden because of stock (2026-12-07) | TODO: not on main yet (main still refuses Fill Rack when a part is short: bomFillCheck has no `fillable` flag and handleFillRack gates on chk.ok (fix/fill-rack-shortage not merged)) |
+| 5 | Short parts at BOM issue go to the Stores owed pending list and never block the rack fill (2026-12-07) | TODO: not on main yet (main blocks a rack fill with short parts ('every component must be issued in full'); short lines do not become Stores owed jobs yet (fix/fill-rack-shortage not merged)) |
+| 6 | Direct Production is allowed with short parts; the short parts go to Stores pending (2026-12-07) | TODO: not on main yet (main disables Direct Production while any part is short (fix/direct-production not merged)) |
+| 7 | A part not issued at BOM Outward becomes a job owed by Stores on that machine (no stock moves) | locked |
+| 8 | Owed work stays on the raising department's list after the machine is transferred | locked |
+| 9 | Only the assigned department (or an admin) can close a pending job; Stores parts may be received by inward users | locked |
+| 10 | A machine with an open owed job cannot become Ready | TODO: not on main yet (no client or database check: handleFinishTransfer / handleAcceptHandover never look at open owed jobs for Trial → Ready (the card even says 'Tracking only: nothing is blocked')) |
+| 11 | Part received means fitted: the received part is issued straight to the machine (2026-12-06) | locked |
+| 12 | READY is reached only through the Trial Certificate: Change stage to Ready is refused (2026-10-30) | locked |
+| 13 | Finish & Transfer to Ready without a Trial Certificate is refused (2026-10-30) | locked |
+| 14 | READY is final: a Ready machine never changes stage again (2026-10-30) | locked |
+| 15 | Ready accept is admin-only | TODO: not on main yet (canAcceptHandover ignores the department and handleAcceptHandover only checks 'from Trial': any login with Machines → Accept (Production, Department Staff, Store Manager) can accept a machine into Ready) |
+| 16 | A signature is required on every Accept (2026-11-02) | locked |
+| 17 | A machine ON HOLD cannot be accepted or transferred until the hold is released | locked |
+| 18 | Trial → Ready over the target needs a typed reason (a correction never asks) | locked |
+| 19 | The Assembly head starts the build himself; a production head without Finish & Transfer cannot (2026-11-04) | locked |
+| 20 | Only a Super Admin can delete a machine (2026-11-03) | locked |
+| 21 | The sender can take a machine back within 5 minutes, before accept; after that only an admin (2026-11-03) | locked |
+| 22 | Hold reasons are quick buttons plus 'Other' with the worker's own text (2026-11-06) | locked |
+| 23 | Time ON HOLD does not count toward the department timer (2026-12-06) | locked |
+| 24 | The reason box and mic show only when a checklist point is marked ✗ Not done | locked |
+| 25 | Every unticked checklist point needs a reason and becomes a pending job (2026-10-30) | locked |
+| 26 | Timers count only working days: Tuesday (weekly off) is skipped (2026-12-06) | locked |
+| 27 | Timers skip holidays too (2026-12-06) | locked |
+| 28 | An admin can make any off day a working day, and that override wins (2026-12-06) | locked |
+| 29 | A working day counts its full 24 hours: there is no factory-hours setting (2026-12-06) | locked |
+| 30 | The working calendar is IST, whatever time zone the phone is set to (2026-12-06) | locked |
+| 31 | Times show as 'Xh Ym' under 1 day and 'N days H h' at 1 day or more (2026-12-06) | locked |
+| 32 | The bell reminds admins 2 days before, 1 day before and on an off day; only Super Admin / Admin change it (2026-12-06) | locked |
+| 33 | A machine not accepted within 2 hours shows ON HOLD (overdue); a rack machine's clock starts at its release (2026-12-06) | locked |
+| 34 | Near-limit warning at 80% of department time: once, dismissible, never for a machine on hold (2026-11-06) | locked |
+| 35 | Delete = Archive with Restore: an archived item comes back, nothing is hard-deleted (2026-11-05) | locked |
+| 36 | Clear Demo Data: Super Admin / Admin only, typed ARCHIVE, BOMs unticked by default, archives never deletes (2026-12-06) | locked |
+| 37 | An admin can undo a wrong manual Inward / Outward entry from the last 24 hours only (2026-12-05) | locked |
+| 38 | The inward row of a PO receive is the qty that actually arrived (2026-12-05, migration 075) | locked |
+| 39 | Editing an item never changes its stock (stock moves only through the stock engine) | locked |
+| 40 | Item status: stock ≤ 0 or below 15% of minimum is Critical, at or below minimum is Low, else Safe | locked |
+| 41 | Idle stock = stock > 0 and no movement for 90 days; show-only (2026-12-05) | locked |
+| 42 | Only a Super Admin can Reverse Receive or delete a PO record | locked |
+| 43 | Only Super Admin manages logins (Add, Edit, Reset PW, Disable, Delete) (2026-12-06) | locked |
+| 44 | The store keeper does not see Machine Tracker (2026-11-04) | locked |
+| 45 | The Ready popup and the Data health check are for Super Admin / Admin only (2026-12-05) | locked |
+| 46 | ERP screens are English only: the Hindi guard stays in place and is not widened (2026-12-05) | locked |
+| 47 | The Dashboard always opens on the Line view; 3D only when tapped and never remembered (2026-11-06) | locked |
+| 48 | The tap vibration is very light (10 ms) and on unless switched off (2026-11-06) | locked |
