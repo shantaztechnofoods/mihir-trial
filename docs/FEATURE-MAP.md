@@ -295,6 +295,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * Older screens kept but not in the menu: `PurchasePage` (`PurchasePage.jsx:14`), `ApprovalsPage` (`ApprovalsPage.jsx:10`, `handleApprove` `:15`,
   `handleReject` `:16`, `handleApproveAll` `:17`).
 * Permissions `pipeline.create/approve/reject/ordered/receive/delete`.
+* **Handler guards** (hunt 2026-12-07, `tests/huntPoVendors.test.mjs`): `handleReceivePO` refuses a PO that is not approved / ordered /
+  overdue (`checkPOReceive`, `poStatus.js`) and checks `pipeline.receive` itself; an approved / ordered PO cannot be sent back to draft /
+  pending / review by an update; PO line amounts are summed with `poLineAmount` (`poMath.js`, never NaN).
 
 ---
 
@@ -309,6 +312,7 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Import from Excel** `:196` (`VendorImportModal.jsx`, `handleImport` `:49`) → `handleBulkAddVendors` `handlers.js:64`.
 * WhatsApp the vendor (WA) `:282`. A vendor marked *preferred* on an item drives the Vendor PO wizard.
 * Permissions `vendors.add/edit/delete`.
+* The handlers check `vendors.add/edit/delete` themselves too, and Add / Edit hold an in-flight lock (a double tap adds one vendor).
 
 ---
 

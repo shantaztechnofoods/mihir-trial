@@ -26,7 +26,8 @@ The Order Pipeline (create / edit / receive / delete POs, GST lines, follow-ups,
 | `MODULE.json` | manifest (derived fields kept in step by `node scripts/module-manifest.mjs --write`) |
 | `ReceiveGoodsSheet.jsx` | "Receive goods" sheet opened by every Mark Received: received qty per PO line (clamped 0..ordered), Short / Full note |
 | `receiveMath.js` | pure receive / Reverse Receive maths: per-item Pending Stock fill, net to stock, inward rows |
-| `poStatus.js` | pure PO status rules: which status changes are allowed (a received PO never goes back) and which `canDo("pipeline", …)` action each needs |
+| `poStatus.js` | pure PO status rules: which status changes are allowed (a received PO never goes back) and which `canDo("pipeline", …)` action each needs; which statuses can be received (`checkPOReceive`) |
+| `poMath.js` | pure PO line arithmetic: `poLineAmount` (a line without a numeric amount counts as qty × rate, never NaN) |
 
 ## How it plugs into the app
 | component | prop | handler |
