@@ -31,6 +31,11 @@ SMOKE = ["go-live-workflows", "mobile-sweep", "overlap-guard", "visible-ui-guard
 # motion and folder moves have all turned buttons invisible without touching their module (2026-11-27).
 UI_FILE = re.compile(r"^(src/.*\.(jsx|css)$|src/shared/|index\.html$|tailwind\.config|postcss\.config)")
 UI_GUARD = "visible-ui-guard"
+# 2026-12-07 — role visibility snapshot: what each default role can SEE (key buttons, menus, tiles, bell
+# alert types, form sections) at 1366 and 390 must not silently disappear. Any UI change, any role /
+# permission code and any change to its snapshot (tests/snapshots/role-visibility.json) runs it.
+ROLE_GUARD = ["role-visibility"]
+ROLE_FILE = re.compile(r"^(tests/snapshots/role-visibility\.json$|src/auth/|src/modules/users-roles/|src/app/layout/(notifAccess|navItems|Sidebar))")
 # Frame-time / INP budget suites (p95 frame time, max frame, input-to-paint at 4x CPU throttle). On shared
 # GitHub runners they are timing-noisy (frame-budget "1280 page Machine Tracker" p95 33 ms vs 25 ms failed 4 of
 # the 20 full runs before 2026-12-05, every time on a re-run-and-pass commit), so CI runs them in their own
@@ -200,6 +205,10 @@ def changed(base):
         if m:
             add([m.group(1)], f)
             continue
+        if ROLE_FILE.match(f):
+            add(ROLE_GUARD, f)
+            if not f.startswith("src/"):
+                continue
         if f == "tests/e2e/timings.txt" or NO_E2E.match(f):
             why.append(f"{f} -> no browser suite (unit tests / CI cover it)")
             continue
@@ -231,6 +240,8 @@ def changed(base):
     ui = sorted(f for f in files if UI_FILE.match(f))
     if ui and UI_GUARD not in picked:
         add([UI_GUARD], f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''})")
+    if ui and ROLE_GUARD[0] not in picked:
+        add(ROLE_GUARD, f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''}): role visibility")
     return picked, why
 
 
