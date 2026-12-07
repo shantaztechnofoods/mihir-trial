@@ -3,7 +3,7 @@ import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { hashPassword, getRoleLabel, getRoleColor, fetchAllUsers, updateUserDepartments, updateUserProfile, mapSupabaseUser } from "../../auth/authStore.js";
-import { passwordError, planUserEdit, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
+import { passwordError, planUserEdit, canEditStatus, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
 import { normalizeUsername, cleanUsernameInput, usernameRuleError, departmentRuleError, errorField, roleChoices } from "../../auth/userRules.js";
 import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
 import { makeInFlight, makeLatest } from "../../utils/inFlight.js";
@@ -165,9 +165,8 @@ export default function UserManagementPage({ canDo }) {
         // database / Edge Function says yes; a failure keeps the old values.
         const username = editUser.username;
         // Your own login and a Super Admin login are never enabled / disabled
-        // from here (the server refuses it too).
-        const plan = planUserEdit(editUser, form);
-        if (!statusEditable) plan.statusChange = null;
+        // from here (canEditStatus inside planUserEdit; the server refuses it too).
+        const plan = planUserEdit(editUser, form, { currentUserId: currentUser?.id });
         const steps = [];
         if (plan.profilePatch) {
           const res = await updateUserProfile(editUser.id, plan.profilePatch);
@@ -204,7 +203,8 @@ export default function UserManagementPage({ canDo }) {
         const username = form.username.trim().toLowerCase();
         const fullName = (form.fullName || "").trim() || username;
         const oldSnap = { mobile: editUser.mobile, username: editUser.username, role: editUser.role, status: editUser.status };
-        const newSnap = { mobile: form.mobile.trim(), username, role: form.role, status: statusEditable ? form.status : editUser.status };
+        const status = canEditStatus(editUser, currentUser?.id) ? form.status : editUser.status;
+        const newSnap = { mobile: form.mobile.trim(), username, role: form.role, status };
         setUsers((prev) => prev.map((u) => u.id !== editUser.id ? u : {
           ...u, ...newSnap, fullName, departments: [...(form.departments || [])],
           ...(form.password ? { password: hashPassword(form.password) } : {}),
@@ -402,9 +402,8 @@ export default function UserManagementPage({ canDo }) {
 
   // Super Admin once (the roles table also has a super_admin row).
   const roleOptions = roleChoices(roles);
-  // Your own login and a Super Admin login keep their status in the Edit form.
+  // You cannot change the role of your own login (status: canEditStatus).
   const isEditingSelf = !!editUser && editUser.id === currentUser?.id;
-  const statusEditable = !!editUser && editUser.role !== "super_admin" && !isEditingSelf;
 
   // A department only means something for a role that can work a machine
   // through the handover chain. Read it off the role itself rather than
@@ -700,7 +699,7 @@ export default function UserManagementPage({ canDo }) {
               {/* A new login is always active. Existing users are enabled and
                   disabled with the button on their row in the list, so the
                   dropdown only duplicated it. */}
-              {editUser && statusEditable && (
+              {editUser && canEditStatus(editUser, currentUser?.id) && (
                 <div>
                   <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Status</label>
                   <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}

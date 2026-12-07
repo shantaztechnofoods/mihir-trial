@@ -12,6 +12,7 @@ import {
   authEventAction, decideSessionLoad, quietRetryDelay,
   withTimeout, isAuthTimeout, clearStoredSupabaseSession,
   decideAccountCheck, ACCOUNT_RECHECK_MS, ACCOUNT_RECHECK_MIN_GAP_MS, profileRefresh,
+  reloadRolesAndUsers, sameData,
 } from "./sessionDecisions.js";
 
 function safeLocalStorage() {
@@ -170,6 +171,7 @@ export function AuthProvider({ children }) {
     // ── Account re-check (fix/deactivated-session) ──────────────────────────
     // Tab refocus no longer reloads the account (authEventAction ignores it), so
     // a user the Super Admin deactivated would stay signed in on an open tab.
+    // An ok re-check also reloads roles + users (reloadRolesAndUsers).
     // Re-check the user's own row on refocus and every ~5 min while the tab is
     // visible. decideAccountCheck() signs out ONLY on a definitive answer (row
     // inactive / deleted, confirmed 401 / invalid session) — a network error,
@@ -201,17 +203,21 @@ export function AuthProvider({ children }) {
       if (cancelled || loadedUserId.current !== uid) return;
       const decision = decideAccountCheck({ loadedUserId: uid, failed, authError, authUserId, profile, profileError });
       if (decision.action === "ok") {
-        // Review #3 — apply an admin's edit (departments / role / name) to the
-        // open tab. Never signs anyone out; a failed roles read keeps the old map.
-        const { changed, roleChanged } = profileRefresh(supaUserRef.current, profile);
-        if (!changed) return;
-        if (roleChanged) {
-          let rolesMap = null;
-          try { rolesMap = await withTimeout(fetchAllRoles(), AUTH_TIMEOUT_MS); } catch { rolesMap = null; }
-          if (cancelled || loadedUserId.current !== uid) return;
-          if (rolesMap && Object.keys(rolesMap).length) setRolesState(rolesMap);
-        }
-        setSupaUser(profile);
+        // Regression-hunt 13 #1 — reload the roles map and the user list on
+        // every ok re-check (refocus / 5 min), as the refocus reload did before
+        // #401, so Roles-page edits and new users reach an open tab. Review #3 —
+        // also apply an admin's edit (departments / role / name) to this user.
+        // Never signs anyone out; a failed read keeps what is on screen.
+        const { changed } = profileRefresh(supaUserRef.current, profile);
+        const { rolesMap, users: allUsers } = await reloadRolesAndUsers({
+          fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers, timeoutMs: AUTH_TIMEOUT_MS,
+        });
+        if (cancelled || loadedUserId.current !== uid) return;
+        // Same data as on screen → keep the old object, so a refocus does not
+        // re-render the whole ERP (no flicker, no needless work).
+        if (rolesMap) setRolesState((prev) => sameData(prev, rolesMap) ? prev : rolesMap);
+        if (allUsers) setUsersState((prev) => sameData(prev, allUsers) ? prev : allUsers);
+        if (changed) setSupaUser(profile);
         return;
       }
       if (decision.action !== "signout") return;

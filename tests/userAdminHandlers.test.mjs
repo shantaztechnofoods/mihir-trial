@@ -294,8 +294,13 @@ test("disable: bans after the row is disabled; enable lifts the ban before the r
 
 test("disable: never yourself, never a Super Admin (server guard)", async () => {
   const svc = fakeService({ users: [SA, { id: "sa-2", username: "boss2", role_key: "super_admin", status: "active" }] });
-  assert.equal((await A.handleSetStatus(ctx(svc, { userId: SA.id, status: "disabled" }))).status, 403);
-  assert.equal((await A.handleSetStatus(ctx(svc, { userId: "sa-2", status: "disabled" }))).status, 403);
+  const self = await A.handleSetStatus(ctx(svc, { userId: SA.id, status: "disabled" }));
+  assert.equal(self.status, 403); assert.equal(self.body.code, "self");
+  const other = await A.handleSetStatus(ctx(svc, { userId: "sa-2", status: "disabled" }));
+  assert.equal(other.status, 403); assert.equal(other.body.code, "super_admin");
+  assert.equal(svc.calls.filter((c) => c.auth === "updateUserById").length, 0, "no ban / unban before the guards");
+  // enabling a Super Admin (or yourself) stays allowed — only disabling is refused
+  assert.equal((await A.handleSetStatus(ctx(svc, { userId: "sa-2", status: "active" }))).status, 200);
   assert.equal(svc.db.users.find((u) => u.id === "sa-2").status, "active");
 });
 

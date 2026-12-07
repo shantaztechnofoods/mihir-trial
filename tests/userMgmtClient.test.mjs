@@ -189,7 +189,7 @@ test("form checks the same rules as the server before sending; errors are visibl
 
 test("you cannot change your own role, and status stays for Super Admin rows / yourself", () => {
   assert.match(page, /disabled=\{isEditingSelf\}/);
-  assert.match(page, /const statusEditable = !!editUser && editUser\.role !== "super_admin" && !isEditingSelf;/);
-  assert.match(page, /if \(!statusEditable\) plan\.statusChange = null;/);
-  assert.match(page, /\{editUser && statusEditable && \(/);
+  // status: one implementation, canEditStatus (#498) — pinned in tests/settingsUsersRegressions.test.mjs
+  assert.doesNotMatch(page, /statusEditable/, "no second status rule next to canEditStatus");
+  assert.match(page, /planUserEdit\(editUser, form, \{ currentUserId: currentUser\?\.id \}\)/);
 });
