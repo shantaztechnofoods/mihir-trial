@@ -442,10 +442,10 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       // A set fill has one destination: the selected set. No popup.
       return doIssue("rack", { durationConfirmed: true });
     }
-    if (serialNo && !chosenDest && checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code))) {
-      // Short → same gate as below, before any destination is offered.
-      return doIssue(rackTracked ? "rack" : "direct", { durationConfirmed: true });
-    }
+    // 2026-12-07 (owner): short components no longer skip the popup — the
+    // operator picks Rack or Direct Production as usual. For BOTH the shortfall
+    // goes to the same not-issued → Stores owed pending job (shortToPending
+    // below), never to Pending Stock, so nothing is tracked twice.
     if (serialNo && !chosenDest) {
       if (!rackTracked) {
         // Capacity blank → auto-route. Skip the popup entirely and commit

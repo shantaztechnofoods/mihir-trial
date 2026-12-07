@@ -187,6 +187,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   then moves stock (`handleAddOutward` `handlers.js:18`). If a later stock move fails the machine is removed again
   (`handleAbortMachineCreate` `handlers.js:310`).
 * **Shortfall → Pending Stock**: lines without enough stock become Pending Stock rows (no stock moves for them).
+  Since 2026-12-07 (owner) this applies only to a non-serial issue. A machine issue (Rack, Fill Rack or **Direct Production**, also with a full rack)
+  is never blocked by short parts: the shortfall becomes the same "Part not issued at BOM Outward" pending job (Stores, owed;
+  `shortToPending` in `BOMDrawer.jsx`, `raiseNotIssuedJobs`) and NO Pending Stock row, so nothing is counted twice. It shows as
+  "Missing: <part> × qty" on the rack face and the production card and is received later via Part received
+  (e2e `direct-production-rack-full.mjs`, `fill-rack-pending-item.mjs`).
 * **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
   on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
   BOM rollback names any part that was NOT returned to stock.
