@@ -4,6 +4,10 @@
 //   → Disable → sign-in refused ("Account disabled") → Enable → Delete → refused.
 // Plus: the form refuses what the server would refuse, and a double click on
 // "Create User" makes ONE login.
+// feat/user-mgmt-world-class: username rules tick live, Generate + strength bar +
+// show/hide, "Copy username + password" (read back from the clipboard), the
+// login details shown once, Reset = enter → confirm naming the user → done,
+// Disable / Enable / Delete each ask first and name the person.
 //   VITE_USE_SUPABASE=false npx vite build --outDir /tmp/dist-e2e && npx vite preview --outDir /tmp/dist-e2e --port 5183 --strictPort &
 //   node tests/e2e/user-lifecycle.mjs        LOCAL TEST DATA ONLY
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
@@ -33,7 +37,9 @@ async function tryLogin(adminPage, u, pass) {
   return result;
 }
 
-const p = await (await b.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+const adminCtx = await b.newContext({ viewport: { width: 1400, height: 900 }, permissions: ["clipboard-read", "clipboard-write"] });
+const p = await adminCtx.newPage();
+const clip = () => p.evaluate(() => navigator.clipboard.readText()).catch((e) => "ERR " + e);
 const pageErrors = []; p.on("pageerror", (e) => pageErrors.push(String(e)));
 await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(seed); await p.reload({ waitUntil: "networkidle" });
 await login(p, "admin", "admin123");
@@ -44,6 +50,25 @@ const fillPw = async (f, a, c = a) => { const ins = await f.locator("input[type=
 
 // ── 1. The form refuses what the server would refuse ────────────────────────
 let f = await openAdd();
+const rule = (id) => f.locator(`[data-rule=${id}]`).getAttribute("data-ok");
+await f.locator("input").first().fill("k");
+ok("username rules tick live: 'k' is too short", (await rule("length")) === "0" && (await rule("start")) === "1");
+await f.locator("input").first().fill("admin");
+ok("username rules: 'admin' is already used", (await rule("free")) === "0" && (await rule("length")) === "1");
+await f.locator("input").first().fill("kiran");
+ok("username rules: 'kiran' ticks all five", (await f.locator("[data-rule][data-ok='1']").count()) === 5);
+// Generate strong password: fills both boxes, shows it, bar says Strong
+await f.getByRole("button", { name: "Generate strong password" }).click(); await p.waitForTimeout(150);
+const g1 = await f.locator("#um-pw-1").inputValue(), g2 = await f.locator("#um-pw-2").inputValue();
+ok("Generate fills password + confirm with the same strong password", /^[A-Z][a-z]+-[A-Z][a-z]+-\d{4}$/.test(g1) && g1 === g2, g1);
+ok("generated password is shown (type=text) and the bar says Strong", (await f.locator("#um-pw-1").getAttribute("type")) === "text" && /Strong/.test(await f.locator(".um-strength").innerText()));
+await f.getByRole("button", { name: "Hide password" }).click();
+ok("show / hide toggles the password boxes", (await f.locator("#um-pw-1").getAttribute("type")) === "password");
+await f.getByRole("button", { name: "Copy username + password" }).click(); await p.waitForTimeout(200);
+const c1 = await clip();
+ok("'Copy username + password' copies both", c1.includes("Username: kiran") && c1.includes(`Password: ${g1}`), c1.replace(/\n/g, " | "));
+await f.locator("#um-pw-1").fill("abc");
+ok("strength bar: 'abc' is Too short", /Too short/.test(await f.locator(".um-strength").innerText()));
 await f.locator("input").first().fill("k"); await fillPw(f, "first-pass1");
 await f.locator("[role=radio]", { hasText: /^Assembly$/ }).click();
 await f.getByRole("button", { name: "Create User" }).click(); await p.waitForTimeout(300);
@@ -66,6 +91,13 @@ ok("double click on Create User makes ONE login", saved.filter((u) => u.username
 const k = saved.find((u) => u.username === "kiran");
 ok("saved as Department Staff, Active, Assembly", k && k.role === "dept_staff" && k.status === "active" && k.departments?.[0] === "Assembly");
 ok("the new login shows in the list at once", (await row("kiran").count()) === 1);
+const card = p.getByRole("dialog", { name: "Login ready" });
+ok("success card shows the login details once", (await card.locator("[data-cred=username]").innerText()) === "kiran" && (await card.locator("[data-cred=password]").innerText()) === "first-pass1");
+await card.getByRole("button", { name: "Copy username + password" }).click(); await p.waitForTimeout(200);
+ok("success card copies username + password", (await clip()).includes("Password: first-pass1"));
+ok("copy button says Copied", /Copied/.test(await card.locator("[data-copy-login]").innerText()));
+await card.getByRole("button", { name: "Done" }).click(); await p.waitForTimeout(200);
+ok("Done closes the card (password no longer on screen)", (await p.getByText("first-pass1").count()) === 0);
 f = await openAdd();
 await f.locator("input").first().fill("kiran"); await fillPw(f, "other-pass1");
 await f.locator("[role=radio]", { hasText: /^Trial$/ }).click();
@@ -78,31 +110,62 @@ let r = await tryLogin(p, " Kiran ", "first-pass1");
 ok("new login signs in (typed ' Kiran ')", r.in, r.error);
 
 // ── 4. Reset password ────────────────────────────────────────────────────────
-await row("kiran").getByRole("button", { name: "Reset PW" }).click(); await p.waitForTimeout(300);
+await row("kiran").getByRole("button", { name: "Reset password" }).click(); await p.waitForTimeout(300);
 const dlg = p.getByRole("dialog", { name: "Reset password" });
-const rp = await dlg.locator("input[type=password]").all();
-await rp[0].fill("second-pass2"); await rp[1].fill("second-pass2");
-await dlg.getByRole("button", { name: "Reset Password" }).click(); await p.waitForTimeout(500);
-ok("Reset Password popup closes after saving", (await p.getByRole("dialog", { name: "Reset password" }).count()) === 0);
+ok("Reset names the user", /New password for kiran/.test(await dlg.innerText()));
+await dlg.getByRole("button", { name: "Generate strong password" }).click(); await p.waitForTimeout(100);
+const rg = await dlg.locator("#um-rpw-1").inputValue();
+ok("Reset: Generate fills both boxes", /^[A-Z][a-z]+-[A-Z][a-z]+-\d{4}$/.test(rg) && rg === await dlg.locator("#um-rpw-2").inputValue(), rg);
+await dlg.getByRole("button", { name: "Hide password" }).click();
+let rp = await dlg.locator("input[type=password]").all();
+await rp[0].fill("second-pass2"); await rp[1].fill("second-passX");
+await dlg.getByRole("button", { name: "Continue" }).click(); await p.waitForTimeout(200);
+ok("Reset: mismatch stops at step 1", (await dlg.getByText("Passwords do not match").count()) === 1);
+await rp[1].fill("second-pass2");
+await dlg.getByRole("button", { name: "Continue" }).click(); await p.waitForTimeout(200);
+ok("Reset confirm step names the user and changes nothing yet", /Change kiran's password\?/.test(await dlg.innerText()) && (await tryLogin(p, "kiran", "first-pass1")).in);
+await dlg.getByRole("button", { name: "Back" }).click(); await p.waitForTimeout(150);
+ok("Back returns to the password step with the password kept", (await dlg.locator("#um-rpw-1").inputValue()) === "second-pass2");
+await dlg.getByRole("button", { name: "Continue" }).click(); await p.waitForTimeout(150);
+await dlg.getByRole("button", { name: "Yes, change password" }).dblclick(); await p.waitForTimeout(500);
+ok("Reset done: new login details shown once", /Password changed/.test(await dlg.innerText()) && (await dlg.locator("[data-cred=password]").innerText()) === "second-pass2");
+await dlg.getByRole("button", { name: "Copy username + password" }).click(); await p.waitForTimeout(200);
+ok("Reset done: copy gives username + new password", (await clip()).includes("Username: kiran\nPassword: second-pass2"));
+await dlg.getByRole("button", { name: "Done" }).click(); await p.waitForTimeout(300);
+ok("Reset Password popup closes after Done", (await p.getByRole("dialog", { name: "Reset password" }).count()) === 0);
 r = await tryLogin(p, "kiran", "first-pass1");
-ok("old password refused after reset", !r.in && /Invalid username or password/.test(r.error), r.error);
+ok("old password refused after reset: 'Wrong username or password'", !r.in && /Wrong username or password/.test(r.error), r.error);
 r = await tryLogin(p, "kiran", "second-pass2");
 ok("new password works after reset", r.in, r.error);
 
 // ── 5. Disable → refused with a clear reason; Enable → works again ──────────
-await row("kiran").getByRole("button", { name: "Disable" }).click(); await p.waitForTimeout(400);
+await row("kiran").getByRole("button", { name: "Disable" }).click(); await p.waitForTimeout(300);
+let sc = p.locator("[data-status-confirm]");
+ok("Disable asks first, naming the user and what happens", /Disable kiran\?/.test(await sc.innerText()) && /signed out on all devices and cannot log in/.test(await sc.innerText()));
+await sc.getByRole("button", { name: "Cancel" }).click(); await p.waitForTimeout(200);
+ok("Cancel: still Active", (await sc.count()) === 0 && (await row("kiran").getByText("Active").count()) === 1);
+await row("kiran").getByRole("button", { name: "Disable" }).click(); await p.waitForTimeout(200);
+await p.keyboard.press("Escape"); await p.waitForTimeout(150);
+ok("Esc: still Active", (await sc.count()) === 0 && (await row("kiran").getByText("Active").count()) === 1);
+await row("kiran").getByRole("button", { name: "Disable" }).click(); await p.waitForTimeout(200);
+await sc.getByRole("button", { name: "Disable login" }).dblclick(); await p.waitForTimeout(400);
 ok("row shows Disabled", (await row("kiran").getByText("Disabled").count()) === 1);
+ok("one status change for a double click (one user_disabled audit entry)", await p.evaluate(() => JSON.parse(localStorage.getItem("erp_audit_log") || localStorage.getItem("erp_audit") || "[]").filter((a) => a.type === "user_disabled").length) === 1);
 r = await tryLogin(p, "kiran", "second-pass2");
 ok("disabled login refused: 'Account disabled'", !r.in && /Account disabled/.test(r.error), r.error);
 r = await tryLogin(p, "kiran", "wrong-pass9");
-ok("disabled login + wrong password says only 'Invalid username or password'", !r.in && /Invalid username or password/.test(r.error), r.error);
-await row("kiran").getByRole("button", { name: "Enable" }).click(); await p.waitForTimeout(400);
+ok("disabled login + wrong password says only 'Wrong username or password'", !r.in && /Wrong username or password/.test(r.error) && !/disabled/i.test(r.error), r.error);
+await row("kiran").getByRole("button", { name: "Enable" }).click(); await p.waitForTimeout(300);
+ok("Enable asks first, naming the user", /Enable kiran\?/.test(await sc.innerText()) && /can log in again/.test(await sc.innerText()));
+await sc.getByRole("button", { name: "Enable login" }).click(); await p.waitForTimeout(400);
 r = await tryLogin(p, "kiran", "second-pass2");
 ok("enabled again: signs in", r.in, r.error);
 
 // ── 6. Delete → gone, sign-in refused ───────────────────────────────────────
 await row("kiran").getByRole("button", { name: "Delete" }).click(); await p.waitForTimeout(300);
-await p.getByRole("alertdialog").getByRole("button", { name: "Delete" }).dblclick(); await p.waitForTimeout(500);
+const dd = p.getByRole("alertdialog", { name: "Delete user?" });
+ok("Delete asks first, naming the user and pointing to Disable", /Delete kiran\?/.test(await dd.innerText()) && /cannot be undone/.test(await dd.innerText()) && /Use Disable/.test(await dd.innerText()));
+await dd.getByRole("button", { name: "Delete", exact: true }).dblclick(); await p.waitForTimeout(500);
 ok("deleted login leaves the list", (await row("kiran").count()) === 0);
 r = await tryLogin(p, "kiran", "second-pass2");
 ok("deleted login refused", !r.in, r.error);

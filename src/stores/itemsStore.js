@@ -4,10 +4,10 @@
 
 import { isSupabaseEnabled, IS_PROD } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleMap } from "../utils/fetchAll.js";
 import { recordMovement, inferMovementType } from "./stockMovementsStore.js";
 import { localIsoDate } from "./localDate.js";
-import { archivedItemsFromGrouped, withoutArchivedItems, archiveItemRow, restoreItemRow } from "../utils/archive.js";
+import { archivedItemsFromGrouped, withoutArchivedItems, archiveItemRow, restoreItemRow, isItemArchived } from "../utils/archive.js";
 
 const LOCAL_KEY = "erp_items";
 
@@ -149,6 +149,19 @@ function setLocalArchived(list) { try { localStorage.setItem(LOCAL_ARCHIVED_KEY,
 function setLocal(grouped) {
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(grouped)); } catch {}
 }
+// Local mode: is `code` held by any stored row (active, flagged archived, or
+// under the archived key)? Exact match, like the database's unique index.
+function localCodeTaken(grouped, code, { exceptCategory = null, exceptCode = null } = {}) {
+  if (code == null || code === "") return false;
+  for (const [cat, list] of Object.entries(grouped || {})) {
+    for (const i of Array.isArray(list) ? list : []) {
+      if (!i || i.code !== code) continue;
+      if (exceptCode != null && cat === exceptCategory && i.code === exceptCode) continue;
+      return true;
+    }
+  }
+  return getLocalArchived().some((x) => x?.item?.code === code);
+}
 
 // ─── PUBLIC API ────────────────────────────────────────────────────────────
 
@@ -171,7 +184,11 @@ export async function fetchItems() {
     const retry = await fetchAllRows(() => c.from("items").select("*").order("code", { ascending: true }).order("id", { ascending: true }), { tag: "items:load" });
     data = retry.data; error = retry.error;
   }
-  if (error) { console.error("[items:load] supabase error", error); return getLocal(); }
+  // 2026-12-07 (hunt) — the cache is the LAST successful load, older than any
+  // stock movement made since. Flagged `stale` (non-enumerable) so a realtime
+  // refetch that fails on weak Wi-Fi keeps the live stock instead of rolling
+  // the screen back to it (same rule as machinesStore / handoverStore).
+  if (error) { console.error("[items:load] supabase error", error); return markStaleMap(getLocal()); }
   const grouped = {};
   for (const row of (data || [])) {
     const item = fromRow(row);
@@ -200,7 +217,14 @@ export async function createItem(category, item) {
         history: [{ date: fmtDate(new Date()), event: "Opening", change: 0, qty: item.stock || 0 }],
       };
       const g = getLocal();
-      if (!g[category]) g[category] = [];
+      // 2026-12-07 (hunt) — same rule as the database's items_code_key: one
+      // row per code, archived rows included (an archived item still owns its
+      // code, so Restore can never collide with a newer twin).
+      if (localCodeTaken(g, item.code)) {
+        console.warn(`[${traceId}] local create refused — code already used`, item.code);
+        return { success: false, error: `Item code "${item.code}" is already used by another item.` };
+      }
+      if (!Array.isArray(g[category])) g[category] = [];
       g[category].push(enriched);
       setLocal(g);
       console.log(`[${traceId}] step 3 — local saved`);
@@ -329,16 +353,29 @@ export async function updateItem(originalCode, originalCategory, updatedItem, ne
   console.info("[items:update] start", { originalCode, newCode: updatedItem.code, newCategory, id: updatedItem.id });
   if (!isSupabaseEnabled()) {
     const g = getLocal();
+    // 2026-12-07 (hunt) — read the stored row BEFORE removing it. It used to be
+    // looked up after the filter, so it was always undefined and a local edit
+    // without item.history wiped the item's history.
+    const existing = (Array.isArray(g[originalCategory]) ? g[originalCategory] : []).find((i) => i && i.code === originalCode);
+    // Same unique-code rule as the database (and the Supabase path below).
+    if (updatedItem.code && updatedItem.code !== originalCode
+        && localCodeTaken(g, updatedItem.code, { exceptCategory: originalCategory, exceptCode: originalCode })) {
+      return { success: false, error: `Item code "${updatedItem.code}" is already used by another item.` };
+    }
     // Remove from original category
-    if (g[originalCategory]) g[originalCategory] = g[originalCategory].filter((i) => i.code !== originalCode);
+    if (Array.isArray(g[originalCategory])) g[originalCategory] = g[originalCategory].filter((i) => i.code !== originalCode);
     // Insert into new category, preserving history
     const targetCat = newCategory || originalCategory;
-    if (!g[targetCat]) g[targetCat] = [];
-    const existing = (g[originalCategory] || []).find((i) => i.code === originalCode);
-    g[targetCat].push({ ...updatedItem, history: updatedItem.history || existing?.history || [] });
+    if (!Array.isArray(g[targetCat])) g[targetCat] = [];
+    // Owner rule 39: editing never changes stock. Stock / status / trend are
+    // engine-managed, exactly as the Supabase path's metadata-only UPDATE.
+    const engine = {};
+    for (const k of ["stock", "status", "trend"]) if (existing && existing[k] !== undefined) engine[k] = existing[k];
+    const saved = { ...updatedItem, ...engine, history: updatedItem.history || existing?.history || [] };
+    g[targetCat].push(saved);
     setLocal(g);
     console.info("[items:update] local ok");
-    return { success: true, item: updatedItem };
+    return { success: true, item: existing ? saved : updatedItem };
   }
   const c = getSupabase();
   if (!c) return { success: false, error: "Supabase not configured" };
@@ -429,6 +466,14 @@ export async function updateItem(originalCode, originalCategory, updatedItem, ne
       console.error("[items:update] code conflict at DB", error);
       return { success: false, error: `Item code "${updatedItem.code}" is already used by another item.` };
     }
+    // 2026-12-07 (hunt) — .single() on an UPDATE that matched no row (gone, or
+    // RLS items_update refused: no inventory.edit / inventory.adjust) answers
+    // PGRST116 "Cannot coerce the result to a single JSON object". Still a
+    // failure; now it says why, in the same words as the other stores.
+    if (error.code === "PGRST116") {
+      console.error("[items:update] matched no rows", { originalCode, id: updatedItem.id });
+      return { success: false, error: `Item ${originalCode} was not updated — no such row, or it is not visible to this user`, noRows: true };
+    }
     console.error("[items:update] supabase failed", error);
     return { success: false, error: error.message };
   }
@@ -451,7 +496,7 @@ export async function deleteItem(category, code) {
     // Local mode: the App persists its visible `items` state over erp_items,
     // so the archived row is MOVED to its own key (never dropped).
     const g = getLocal();
-    const row = (g[category] || []).find((i) => i.code === code);
+    const row = (Array.isArray(g[category]) ? g[category] : []).find((i) => i && i.code === code);
     if (!row) return { success: false, error: `Item ${code} not found` };
     g[category] = g[category].filter((i) => i.code !== code);
     setLocal(g);
@@ -520,11 +565,16 @@ export async function restoreItem(category, code) {
     const g = getLocal();
     let restored = null;
     if (hit) {
+      // 2026-12-07 (hunt) — an ACTIVE item that took this code while the old
+      // one was archived used to be silently replaced (filtered out) here, so
+      // Restore made a live item vanish. Refuse instead; nothing is moved.
+      const twin = Object.values(g).some((list) => (Array.isArray(list) ? list : []).some((i) => i && i.code === code && !isItemArchived(i)));
+      if (twin) return { success: false, error: `Item ${code} cannot be restored — another active item already uses this code` };
       restored = restoreItemRow(hit.item);
       const cat = hit.category || category;
-      g[cat] = [...(g[cat] || []).filter((i) => i.code !== code), restored];
+      g[cat] = [...(Array.isArray(g[cat]) ? g[cat] : []).filter((i) => i.code !== code), restored];
       setLocalArchived(arch.filter((x) => x !== hit));
-    } else if (g[category]) {
+    } else if (Array.isArray(g[category])) {
       g[category] = g[category].map((i) => { if (i.code !== code) return i; restored = restoreItemRow(i); return restored; });
     }
     if (!restored) return { success: false, error: `Item ${code} not found` };

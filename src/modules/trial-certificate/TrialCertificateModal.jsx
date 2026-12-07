@@ -1,17 +1,24 @@
 // src/modules/trial-certificate/TrialCertificateModal.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, useEffect, useMemo } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcNeedsReason, tcStampSigned } from "./certRules.js";
+import { SrmCertFields } from "./SrmCertFields.jsx";
+import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
-export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null }) {
+export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [] }) {
   // 2026-10-31 — editOnly: complete / correct a certificate already saved
   // with the Trial → Ready transfer, from the Machine Tracker. Same form,
   // same preview and print; onSubmit then only saves, no transfer.
-  const [cert, setCert] = useState(() => ({ ...mkTrialCert(), ...(initialCert || {}) }));
+  // 2026-12-07 — the BOM chooses the form (Standard or SRM). Only the fields
+  // differ; stepper, sign-off, preview, print, confirm and editOnly are shared.
+  const [isSrm] = useState(() => tcFormOf(bomDef, initialCert) === TC_FORM_SRM);
+  const [srmDraft] = useState(() => (isSrm ? readSrmDraft(machine.id) : null));
+  const [cert, setCert] = useState(() => (isSrm ? (srmDraft ? srmDraft.cert : srmInitialCert(initialCert))
+                                                : { ...mkTrialCert(), ...(initialCert || {}) }));
   const [narration, setNarration] = useState("");
   const [trialSigOpen, setTrialSigOpen] = useState(false);
   const [checkSigOpen, setCheckSigOpen] = useState(false);
@@ -20,8 +27,37 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [confirmed, setConfirmed] = useState(false);
   const bodyRef = useRef(null);
   const reasonRef = useRef(null);
+  // SRM helpers: draft autosave, copy from the last SRM machine, median hints, NG reasons.
+  const dirtyRef = useRef(false);
+  const submittedRef = useRef(false);
+  const [draftBar, setDraftBar] = useState(() => !!srmDraft);
+  const [copiedFrom, setCopiedFrom] = useState("");
+  const [jumpTo, setJumpTo] = useState(null);
+  const peers = useMemo(() => (isSrm ? srmPeerCerts(machineLog, machine.bomKey, machine.id) : []), [isSrm, machineLog, machine.bomKey, machine.id]);
+  const medians = useMemo(() => srmMedians(peers), [peers]);
+  const ngMissing = isSrm ? srmNgMissing(cert) : [];
+  useEffect(() => { if (isSrm && dirtyRef.current) writeSrmDraft(machine.id, cert); }, [isSrm, cert, machine.id]);
+  // Draft cleared only after a successful confirm: the modal closes while busy.
+  // A failed save keeps the modal open, so busy goes back to false here.
+  useEffect(() => { if (!busy) submittedRef.current = false; }, [busy]);
+  useEffect(() => () => { if (isSrm && submittedRef.current) clearSrmDraft(machine.id); }, [isSrm, machine.id]);
+  useEffect(() => {
+    if (stage !== "edit" || !jumpTo || !bodyRef.current) return;
+    const el = bodyRef.current.querySelector(`[data-srm-remark="${jumpTo}"]`);
+    if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
+    setJumpTo(null);
+  }, [stage, jumpTo]);
+  const srmUpdate = (fn) => { dirtyRef.current = true; setCert(fn); };
+  const discardDraft = () => { clearSrmDraft(machine.id); dirtyRef.current = false; setCert(srmInitialCert(initialCert)); setDraftBar(false); setCopiedFrom(""); };
+  const copyLast = () => {
+    const p = peers[0];
+    if (!p) return;
+    srmUpdate((prev) => srmCopyFromLast(prev, p.cert));
+    setCopiedFrom(p.machine.serialNo ? `S/N ${p.machine.serialNo}` : p.machine.bomKey);
+  };
 
   const upd = (path, val) => {
+    dirtyRef.current = true;
     setCert((prev) => {
       const next = { ...prev };
       const keys = path.split(".");
@@ -50,6 +86,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const incomplete = [];
   if (!String(cert.trialByName || "").trim()) incomplete.push("Trial By name");
   if (!cert.trialBySignature) incomplete.push("Trial By signature");
+  if (isSrm) incomplete.splice(0, incomplete.length, ...srmIncomplete(cert));
   // Trial → Ready over the limit needs a typed reason (same as Finish &
   // Transfer; the DB rejects an empty one). A correction (editOnly) has none.
   const needReason = tcNeedsReason({ isOverrun, editOnly });
@@ -76,7 +113,12 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       if (reasonRef.current) { reasonRef.current.scrollIntoView({ block: "center" }); reasonRef.current.focus(); }
       return;
     }
+    if (ngMissing.length > 0) {
+      setFormError(SRM_NG_TEXT);
+      return;
+    }
     if (!confirmed) return;
+    submittedRef.current = isSrm;
     onSubmit({ cert: tcStampSigned(initialCert, cert, new Date().toISOString()), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
   };
 
@@ -155,8 +197,35 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     </section>
   );
 
+  // NG points still without a reason, each with a link back to its row.
+  const renderNgMissing = () => ngMissing.length > 0 && (
+    <div data-srm-ng-missing className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] text-red-700">
+      <div className="font-semibold"><LeadIcon e="⚠" />{SRM_NG_TEXT}</div>
+      <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+        {ngMissing.map((x) => (
+          <button key={x.list + x.key} type="button" data-srm-jump={`${x.list}-${x.key}`}
+                  onClick={() => { showStage("edit"); setJumpTo(`${x.list}-${x.key}`); }}
+                  className="text-[11px] font-semibold underline underline-offset-2 hover:text-red-900">
+            {x.list === "checks" ? "Check point" : "Inspection"} {x.no}: {x.label} →
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   const renderEdit = () => (
     <>
+      {isSrm && draftBar && (
+        <div data-srm-draft className="rounded-lg border border-slate-200 bg-white px-4 py-2 flex items-center gap-3 text-[12px] text-slate-700">
+          <span className="flex-1 min-w-0">Draft restored · your unsaved entries are back.</span>
+          <button type="button" onClick={discardDraft} className={TC_BTN_GHOST + " !px-3 !py-1"} data-srm-draft-discard>Discard</button>
+        </div>
+      )}
+      {isSrm && (
+        <SrmCertFields machine={machine} cert={cert} upd={upd} medians={medians} last={peers[0] || null}
+                       copiedFrom={copiedFrom} onCopy={copyLast} onMarkAllOk={(id) => srmUpdate((prev) => srmMarkAllOk(prev, id))} />
+      )}
+      {!isSrm && (<>
       <section className={TC_CARD}>
         <TcSectionHead title="Machine & Trial Details" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -280,6 +349,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           ))}
         </div>
       </section>
+      </>)}
 
       {renderReason()}
 
@@ -300,18 +370,19 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           </div>
         </div>
         <div className="mt-4">
-          <TcLabel>Note (optional)</TcLabel>
+          <TcLabel>{isSrm ? "Note / trial observations (optional)" : "Note (optional)"}</TcLabel>
           <textarea value={cert.note} onChange={(e) => upd("note", e.target.value)} rows={2}
                     placeholder="Any additional remarks…"
                     className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-slate-700 resize-none" />
         </div>
       </section>
 
-      {formError && (
+      {formError && !(isSrm && formError === SRM_NG_TEXT) && (
         <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] font-semibold text-red-700">
           <LeadIcon e="⚠" />{formError}
         </div>
       )}
+      {isSrm && formError === SRM_NG_TEXT && renderNgMissing()}
     </>
   );
 
@@ -323,7 +394,8 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         </div>
       )}
       {renderReason()}
-      {formError && (
+      {renderNgMissing()}
+      {formError && formError !== SRM_NG_TEXT && (
         <div className="rounded-lg border border-red-300 bg-red-50 px-4 py-2.5 text-[12px] font-semibold text-red-700">
           <LeadIcon e="⚠" />{formError}
         </div>
@@ -348,7 +420,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           <div className="min-w-0 flex-1">
             <div className="text-[15px] font-black text-slate-900">Machine Trial Certificate</div>
             <div className="text-[11px] text-slate-500 mt-0.5 truncate">
-              {machine.bomKey}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · Trial → Ready
+              {machine.bomKey}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · Trial → Ready{isSrm ? " · SRM form" : ""}
             </div>
           </div>
           <TcStepper active={stage === "edit" ? 0 : 1} />

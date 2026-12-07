@@ -71,7 +71,7 @@ _none_
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests
-Unit / static tests that read this module: `tests/purchaseAudit2.test.mjs`, `tests/dashboardLine.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
+Unit / static tests that read this module: `tests/purchaseAudit2.test.mjs`, `tests/dashboardLine.test.mjs`, `tests/dashAnalyticsAuditHarden.test.mjs` (null / partial / very large data renders, On Hold once per machine, pending hand-over lookup); plus `tests/regression.test.mjs` (inventory + size floor for this folder).
 Browser suites (`tests/e2e/`): `mobile-sweep`, `dashboard-line`
 
 ## How to verify it

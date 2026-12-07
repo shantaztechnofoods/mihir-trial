@@ -21,6 +21,7 @@
       "auth/AuthContext.jsx",
       "auth/auditStore.js",
       "auth/authStore.js",
+      "auth/passwordKit.js",
       "auth/userEditLogic.js",
       "auth/userRules.js"
     ],

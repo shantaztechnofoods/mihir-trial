@@ -444,12 +444,17 @@ export default function App() {
   // back-to-back) coalesces into a single refetch. This is also the rollback path: any failed
   // movement calls reconcileItems() to discard the optimistic UI and pull DB truth.
   const reconcileTimer = useRef(null);
-  const reconcileItems = useCallback(() => {
+  const reconcileItems = useCallback((opts) => {
+    // 2026-12-07 (hunt) — realtime passes keepLiveOnFail: a refetch that failed
+    // (weak Wi-Fi) returns the older local cache flagged `stale`; adopting it
+    // rolled on-screen stock back to the last good load. Keep the live list.
+    const keepLive = !!(opts && opts.keepLiveOnFail === true);
     if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
     reconcileTimer.current = setTimeout(() => {
-      latestRef.current.items(fetchItems(), (i) => { if (i) setItems(i); });
+      latestRef.current.items(fetchItems(), (i) => { if (i && !(keepLive && isStaleList(i))) setItems(i); });
     }, 150);
   }, []);
+  const rtItems = useCallback(() => reconcileItems({ keepLiveOnFail: true }), [reconcileItems]);
   // Surfaced when a stock movement is rejected (e.g. insufficient stock / concurrent edit).
   // The optimistic UI is reverted by reconcileItems(); this tells the operator why.
   const [stockError, setStockError] = useState(null);
@@ -584,8 +589,8 @@ export default function App() {
   const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x) setDeptRatings(x); }); }, []);
   const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x) setAttachments(x); }); }, []);
   useRealtimeTables({
-    onItemsChange:     reconcileItems,
-    onMovementsChange: reconcileItems,   // a ledger movement means stock changed → reconcile
+    onItemsChange:     rtItems,
+    onMovementsChange: rtItems,          // a ledger movement means stock changed → reconcile
     onPosChange:       rtPos,
     onInwardChange:    rtInward,
     onOutwardChange:   rtOutward,
@@ -1122,8 +1127,8 @@ export default function App() {
     );
     setMachineLog((prev) => prev.map((m) => {
       if (String(m.issueId) !== String(issueId)) return m;
-      if (m.history.some((h) => h.note === "All materials issued")) return m;
-      return { ...m, history: [...m.history, { stage: m.stage, date: dateStr, note: "All materials issued" }] };
+      if ((m.history || []).some((h) => h.note === "All materials issued")) return m;
+      return { ...m, history: [...(m.history || []), { stage: m.stage, date: dateStr, note: "All materials issued" }] };
     }));
     if (isSupabaseEnabled() && targets.length) {
       Promise.all(targets.map((m) => {
@@ -1132,7 +1137,7 @@ export default function App() {
       })).then((results) => {
         const failed = results.filter((r) => !r.success);
         if (failed.length) notSaved(`Machine history ("All materials issued", ${failed.length} machine${failed.length === 1 ? "" : "s"})`, failed.map((r) => r.error).filter(Boolean).join("; "));
-      });
+      }).catch((e) => notSaved('Machine history ("All materials issued")', e?.message || String(e)));
     }
   };
 

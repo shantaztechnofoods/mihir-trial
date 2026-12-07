@@ -466,7 +466,8 @@ test("App: trial certificate confirmation-only gate, edit-later path, On Hold fi
   // 2026-12-06 — plus the overrun reason when Trial ran over (DB check
   // handover_narration_when_over); see tests/trialCertRules.test.mjs.
   assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed \|\| !!reasonBlock\}/);
-  assert.match(app, /function TrialCertificateModal\(\{ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null \}\)/);
+  // 2026-12-07 — plus bomDef / machineLog (SRM form per BOM, copy-from-last, median hints).
+  assert.match(app, /function TrialCertificateModal\(\{ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = \[\] \}\)/);
   assert.match(app, /onSubmit=\{trialCertModal\.editOnly \? saveTrialCertificate : submitTrialCertificate\}/);
   assert.match(app, /const handleUpdateTrialCertificate = async \(machineId, cert\) => \{/);
   assert.match(app, /data-cert-edit onClick=\{\(\) => setTrialCertModal\(\{ machine, editOnly: true \}\)\}/);

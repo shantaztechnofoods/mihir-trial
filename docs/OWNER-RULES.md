@@ -63,3 +63,13 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 46 | ERP screens are English only: the Hindi guard stays in place and is not widened (2026-12-05) | locked |
 | 47 | The Dashboard always opens on the Line view; 3D only when tapped and never remembered (2026-11-06) | locked |
 | 48 | The tap vibration is very light (10 ms) and on unless switched off (2026-11-06) | locked |
+
+## Process rules
+
+How work reaches main, not how the ERP behaves. These are pinned by their own test file and a CI
+step, not by `tests/ownerRules.test.mjs`.
+
+| # | Rule | Pinned by | Status |
+|---|---|---|---|
+| P1 | Fix the root cause, and every bug fix gets a test, so the same bug can never come back (owner's yes in chat, 2026-12-07 16:39). A PR whose title starts with `fix` or whose branch starts with `fix/` must add or modify a file under `tests/`; escape hatch: label `no-test-needed` or a PR-body line `No test needed: <reason>` | `scripts/fix-needs-test.mjs` (step "Fix PR must ship a test" in the `ci` job), `tests/fixNeedsTest.test.mjs`, CLAUDE.md rule 14 | locked |
+| P2 | Old logic is never removed or changed silently: only ADD and GUARD (owner's yes in chat, 2026-12-07 17:08: "logic kabhi na badle uske liye kya karna chahiye vo bhi kar dena"). A PR that removes or weakens an entry of `docs/FEATURES.json` or a rule here, deletes a line holding a FEATURES.json evidence string from `src/`, or removes / changes a line of `src/**/*Rules.js`, `src/**/handlers.js`, `src/stores/*.js` or `supabase/migrations/*` needs the label `owner-approved-logic` AND a PR-body line `Owner approval: <date> <time> "<the owner's words>"` | `scripts/logic-lock.mjs` (step "Logic lock" in the `ci` job), `tests/logicLock.test.mjs`, `tests/featureInventory.test.mjs`, CLAUDE.md top block + rule 15 | locked |
