@@ -258,6 +258,12 @@ export function createItemMasterHandlers(shell) {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only Super Admin can perform inventory corrections" };
     const item = items[category]?.find((i) => i.code === code);
     if (!item) return { success: false, error: "Item not found" };
+    // 2026-12-07 (hunt) — the form (stockCorrectionPreview) already refuses
+    // these; this guards any other caller: a negative / non-number target sent
+    // a bogus delta to the RPC and showed a stock the database never had.
+    if (typeof newStock !== "number" || !Number.isFinite(newStock) || newStock < 0) {
+      return { success: false, error: "New stock must be a number of 0 or more" };
+    }
     const oldStock = item.stock;
     const delta    = roundQty(newStock - oldStock);
     const dateStr  = fmtDate(new Date());
@@ -267,11 +273,13 @@ export function createItemMasterHandlers(shell) {
     }
     setItems((prev) => ({
       ...prev,
-      [category]: prev[category].map((it) => it.code !== code ? it : {
+      // (prev[category] || []) / (it.trend || []): a realtime reload can drop
+      // the category, and local-mode rows may have no trend — both crashed here.
+      [category]: (prev[category] || []).map((it) => it.code !== code ? it : {
         ...it,
         stock:  Math.max(0, newStock),
         status: recomputeStatus(Math.max(0, newStock), it.min),
-        trend:  [...it.trend.slice(1), Math.max(0, newStock)],
+        trend:  [...(it.trend || []).slice(1), Math.max(0, newStock)],
         history: [{ date: dateStr, event: `Correction: ${reason || "Super Admin adjustment"}`, change: delta, qty: Math.max(0, newStock) }, ...(it.history || [])],
       }),
     }));

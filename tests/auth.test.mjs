@@ -20,6 +20,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { classifyLoginError } from "../src/auth/userRules.js";
 import {
   DEFAULT_ROLES,
   resolveCanView,
@@ -261,7 +262,9 @@ function categoriseSupabaseAuthError(error) {
         || /AuthRetryableFetchError|TypeError|NetworkError/.test(name));
   if (isEmailUnconfirmed) return "email-unconfirmed";
   if (isNetworkError && !isCredentialError) return "network-unreachable";
-  return "invalid-credentials";
+  // feat/user-mgmt-world-class: the rest goes through classifyLoginError
+  // (src/auth/userRules.js), which now names "server busy" (429 / 5xx).
+  return classifyLoginError(error) === "busy" ? "server-busy" : "invalid-credentials";
 }
 
 test("Auth error: real wrong-credentials → 'invalid-credentials'", () => {
@@ -285,14 +288,14 @@ test("REGRESSION: DNS NXDOMAIN / network failure MUST NOT be mislabelled as bad 
   assert.equal(categoriseSupabaseAuthError({ status: 0, message: "fetch failed" }),                             "network-unreachable");
 });
 
-test("Auth error: unknown / server error stays in the safe default bucket (not mislabelled as network)", () => {
-  // 500-series server errors from Supabase are genuine server-side failures —
-  // showing "Invalid username or password" is still misleading but it's better
-  // to keep the safe default here than to promise unreachability that isn't true.
-  // The important assertion is that they don't leak as network errors and
-  // suggest env-var changes when the URL is actually reachable.
-  assert.equal(categoriseSupabaseAuthError({ status: 500, message: "Internal server error" }), "invalid-credentials");
-  assert.equal(categoriseSupabaseAuthError({ status: 429, message: "Too many requests" }),     "invalid-credentials");
+test("Auth error: server error / rate limit = 'server busy' (not wrong password, not network)", () => {
+  // 500-series errors and 429 rate limits are the server's problem, not the
+  // worker's: since feat/user-mgmt-world-class they say "Server busy" instead
+  // of the old misleading "Invalid username or password". They still never
+  // leak as network errors.
+  assert.equal(categoriseSupabaseAuthError({ status: 500, message: "Internal server error" }), "server-busy");
+  assert.equal(categoriseSupabaseAuthError({ status: 429, message: "Too many requests" }),     "server-busy");
+  assert.equal(categoriseSupabaseAuthError({ status: 400, message: "Some other 400" }),        "invalid-credentials");
 });
 
 // 2026-12-05 — owner decision (2026-11-04): store keepers must NOT see Machine

@@ -34,6 +34,10 @@ for (const d of ["Assembly", "Mechanical", "Electrical", "Trial"]) {
   await f.locator("input").first().fill(u); for (const pw of await f.locator('input[type=password]').all()) await pw.fill("pw-" + d);
   await f.locator('[role=radio]', { hasText: new RegExp("^" + d + "$") }).click();
   await f.getByRole("button", { name: "Create User" }).click(); await p.waitForTimeout(500);
+  // feat/user-mgmt-world-class: the login details are shown once; Done closes them.
+  const card = p.locator("[data-created-card]");
+  ok(`${d}: login details shown once after Create`, (await card.count()) === 1 && (await card.innerText()).includes(u));
+  await p.getByRole("button", { name: "Done" }).click(); await p.waitForTimeout(200);
 }
 const users = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_users")));
 for (const d of ["Assembly", "Mechanical", "Electrical", "Trial"]) {

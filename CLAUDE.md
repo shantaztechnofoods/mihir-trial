@@ -114,6 +114,14 @@ offline dev.
 13. **Changing a rule in docs/OWNER-RULES.md needs the owner's yes in chat; update the test in the same PR.**
     `tests/ownerRules.test.mjs` pins each rule (the LOGIC LOCK).
 
+14. **Fix the root cause, and every bug fix gets a test, so the same bug can
+    never come back** (owner, 2026-12-07). A PR whose title starts with `fix`
+    or whose branch starts with `fix/` must add or modify a file under `tests/`
+    that fails without the fix. The `ci` job enforces it on pull requests
+    (`scripts/fix-needs-test.mjs`, tested by `tests/fixNeedsTest.test.mjs`).
+    Escape hatch only when a test is truly impossible: the label
+    `no-test-needed` or a PR-body line `No test needed: <reason>`. Fill every
+    section of `.github/pull_request_template.md`.
 15. **LOGIC LOCK — old logic is never removed or changed silently; only ADD and GUARD**
     (owner's yes in chat, 2026-12-07 17:08: "logic kabhi na badle uske liye kya karna chahiye vo
     bhi kar dena"; owner rule P2). `docs/FEATURES.json` lists every user-facing capability with
