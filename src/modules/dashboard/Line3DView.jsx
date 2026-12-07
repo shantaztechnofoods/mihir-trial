@@ -203,13 +203,6 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
   const [firstDone, setFirstDone] = useState(false); // the first real 3D frame is on screen
   const firstRef = useRef(false); firstRef.current = firstDone;
   useEffect(() => { if (gpu?.mode === "off") failRef.current?.(gpu.note); }, [gpu]);
-  // No first 3D frame within ~8 s (software WebGL, a stuck shader compile) → back to Line.
-  useEffect(() => {
-    if (!gpu || gpu.mode === "off") return undefined;
-    const ms = (typeof window !== "undefined" && Number(window.__dash3dTimeoutMs)) || LOAD_TIMEOUT_MS; // e2e hook
-    const t = setTimeout(() => { if (!firstRef.current) { console.warn("[dashboard-3d] no first frame in", ms, "ms"); failRef.current?.(NOTE_TIMEOUT); } }, ms);
-    return () => clearTimeout(t);
-  }, [gpu]);
   const [posterGone, setPosterGone] = useState(false);
   useEffect(() => { if (!firstDone) return undefined; const t = setTimeout(() => setPosterGone(true), 320); return () => clearTimeout(t); }, [firstDone]);
   const [mountN, setMountN] = useState(0);
@@ -266,11 +259,19 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
   // 2. Scene: mounted when the photos are ready; disposed on unmount / remount.
   useEffect(() => {
     if (!photos || !glRef.current || !gpu || gpu.mode === "off") return undefined;
-    let alive = true, cleanup = null;
-    loadLine3d().then((mod) => { if (alive) cleanup = start(mod) || null; }, (e) => {
+    let alive = true, cleanup = null, timer = 0;
+    // No first 3D frame within ~8 s (software WebGL, a stuck shader compile) → back to Line.
+    // The clock starts only once the photos and the three.js chunk are here, so slow
+    // factory Wi-Fi never counts against the device (regression-hunt 08 #3).
+    const armTimeout = () => {
+      if (firstRef.current) return;
+      const ms = (typeof window !== "undefined" && Number(window.__dash3dTimeoutMs)) || LOAD_TIMEOUT_MS; // e2e hook
+      timer = setTimeout(() => { if (alive && !firstRef.current) { console.warn("[dashboard-3d] no first frame in", ms, "ms after load"); failRef.current?.(NOTE_TIMEOUT); } }, ms);
+    };
+    loadLine3d().then((mod) => { if (alive) { armTimeout(); cleanup = start(mod) || null; } }, (e) => {
       if (!alive) return; console.warn("[dashboard-3d] failed to load", e); failRef.current?.("3D view could not load. Showing Line.");
     });
-    return () => { alive = false; if (cleanup) cleanup(); };
+    return () => { alive = false; clearTimeout(timer); if (cleanup) cleanup(); };
   function start({ mountLine }) {
     if (!glRef.current) return undefined;
     const cur = latest.current, ph = (m) => ({ ...m, photo: m.url ? photos[m.url] || null : null });
