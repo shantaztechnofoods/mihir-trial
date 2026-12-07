@@ -141,6 +141,11 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Add Item** (`AddItemModal.jsx`, `handleSave` `:186`; page `handleAddItem` `InventoryPage.jsx:650`): code, name, category, unit,
   opening stock, **minimum stock**, **Storage Location** (e.g. "Rack M-2, Bin 4") `AddItemModal.jsx:335`, purchase rate, GST rate,
   vendor, **critical item flag** + how it is checked at outward (checkbox or serial numbers; migration 026), check points, photo/drawing upload `:642`.
+* **Item media** (photo + drawing; migrations 016/017, bucket `item-media`): in Add/Edit item, tap **Purchase / Vendor / Media
+  details ▼ Show** (collapsed by default since 6053f14, `AddItemModal.jsx:440`) → **Item Media (optional)** `:645`: **Item Photo** upload
+  (`onPickPhoto` `:95`, images, shrunk to ≤ 2000 px) and a separate **Design / Drawing** upload (`onPickDesign` `:106`, image or PDF),
+  both via `uploadItemMedia` (`utils/storage.js`; local mode stores a data URL). Item detail shows the photo (tap opens it) and a
+  **View Design** link (`ItemDetailModal.jsx:120`, `:135`). Guarded by `tests/itemMedia.test.mjs` + `tests/e2e/item-media.mjs`.
 * **Edit item** (`handleSaveEdit` `InventoryPage.jsx:702` → `handleUpdateItemRow` `handlers.js:44`): rename, change category, min, vendor, rates.
   Editing **never changes stock** (`stores/itemsStore.js:359`; DB trigger `items_stock_guard`, migration 074).
 * **Item detail** (`ItemDetailModal.jsx`): stock bar, value, history of every movement, **price history** (`shared/components/PriceHistory.jsx`),
@@ -268,7 +273,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Create Vendor PO wizard** `:271`, `:595`: pick a vendor that has preferred low-stock items, items are pre-filled.
   This is the closest thing to "auto-PO": **no PO is ever created without a person pressing save.**
 * **PO wizard** (`POModal.jsx`, `handleSave` `:228`): vendor, lines with item search, GST purchase type (`utils/gst.js`), rate auto-fill
-  from default/last rate, price history beside each line, vendor's low-stock items "add all" `:499`, attachments `:625`,
+  from default/last rate, price history beside each line, vendor's low-stock items "add all" `:499`, per-line **📎 Design → Attach**
+  `:636` (only when the item has a drawing; off by default; ticked lines add one "Attached Design" page each to the PO PDF,
+  image inline / PDF as a link — `utils/poTemplate.js:162`). The item photo is not shown on PO lines and nothing is attached automatically.
   Save Draft `:708`, Submit for Approval `:712` → `handleCreatePO` `handlers.js:28` / `handleUpdatePO` `:71` (PO number from the DB, migration 074).
 * **Approval column**: Approve `:441` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:133`, Confirm Reject `:953`).
   **Costlier-than-last-time flag** `:430`: one amber line on the approval card when any line's rate is above the last price paid
