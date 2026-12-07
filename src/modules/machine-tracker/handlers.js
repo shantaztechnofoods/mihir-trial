@@ -10,7 +10,7 @@ import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, appendMachineHistory as machineAppendHistory, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration } from "../../utils/handoverLogic.js";
 import { createResponse, fetchResponsesForHandover } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
 import { uploadAttachment, deleteAttachment } from "../../stores/attachmentsStore.js";
@@ -572,12 +572,12 @@ export function createMachineTrackerHandlers(shell) {
     // ── WhatsApp trigger: transfer complete ──
     if (settings.waNotifyTransfer) {
       const overrun = actualDurationMinutes > expectedDurationMinutes;
-      const msg = `${overrun ? "🟡" : "🟢"} Transfer Complete\nMachine: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}\n${fromDepartment} → ${toDepartment}\nTime: ${actualDurationMinutes}min${overrun ? ` (expected ${expectedDurationMinutes}min)` : ""}`;
+      const msg = `${overrun ? "🟡" : "🟢"} Transfer Complete\nMachine: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}\n${fromDepartment} → ${toDepartment}\nTime: ${formatDuration(actualDurationMinutes)}${overrun ? ` (target ${formatDuration(expectedDurationMinutes)})` : ""}`;
       const params = [
         "Transfer Complete",
         `${machine.bomKey}${machine.serialNo ? ` (${machine.serialNo})` : ""}`,
         `${fromDepartment} to ${toDepartment}`,
-        `Took ${actualDurationMinutes} min${overrun ? `, expected ${expectedDurationMinutes} min` : ""}`,
+        `Took ${formatDuration(actualDurationMinutes)}${overrun ? `, target ${formatDuration(expectedDurationMinutes)}` : ""}`,
         waAlertTime(),
       ];
       if (settings.waOwnerPhone) sendWhatsApp(settings.waOwnerPhone, msg, params);

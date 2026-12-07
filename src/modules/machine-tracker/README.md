@@ -18,6 +18,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `DelayReasonsCard.jsx` | 126 |
 | `MachinePage.jsx` | 5263 |
 | `ReadyMachinesPopup.jsx` | 61 |
+| `StaffEmpty.jsx` | 14 |
 | `StaffMyDashboard.jsx` | 110 |
 | `checklists.jsx` | 142 |
 | `constants.js` | 22 |

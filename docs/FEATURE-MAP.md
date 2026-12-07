@@ -387,8 +387,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   only accepts `report.master` / `departmentHeads` and Admin must be able to change it without a new migration.
   Change → `handleSetWorkingDay` (`app/App.jsx`, Super Admin / Admin with `canDo("machines","configDept")`, audit
   `work_day_override_set`). Helpers: `utils/workDays.js` (`upcomingOffDays`, `setWorkingDay`, `keepWorkCalendar`, `workDayReminders`).
-* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h" (the same words as
-  the printed reports, `rptDur`); under a day it keeps the short form "1h 40m", "45m". Phone strips keep "2d 5h" (`shortLeft`).
+* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h"; under a day it
+  keeps the short form "1h 40m", "45m".
+* **One time format everywhere — Rule 1** (owner, 2026-12-07): the same machine's time reads the SAME on every screen.
+  `formatDuration` (`utils/handoverLogic.js`) is the only minutes → text helper: MT card, phone strip (`shortLeft`), time ring,
+  Dashboard Delayed ("Late by …", never "DELAYED"), Production Line, Report Center (minute columns read "1 day 6 h", not "1800";
+  CSV / Excel keep minutes), scoreboard, A-to-Z / printed reports (the old `rptDur` is gone) and the bell / WhatsApp texts.
+  All durations are WORKING minutes (work calendar), as MT. MT "Why machines got delayed" → "Late right now" counts the same
+  late machines as the Today line (on hold, accept overdue or over target). Guard: `tests/oneTimeFormat.test.mjs`.
 * **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
   (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list

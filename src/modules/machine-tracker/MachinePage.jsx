@@ -26,6 +26,7 @@ import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
+import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
@@ -103,17 +104,6 @@ function StaffSection({ title, count, hint, children }) {
         {hint && <span className="wu-section-hint">{hint}</span>}
       </div>
       {children}
-    </div>
-  );
-}
-// Empty state: a small line drawing + one line saying what happens next.
-function StaffEmpty({ text }) {
-  return (
-    <div className="wu-empty">
-      <svg viewBox="0 0 64 48" width="56" height="42" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round">
-        <path d="M8 18l24-10 24 10-24 10z" /><path d="M8 18v16l24 10 24-10V18" /><path d="M32 28v16" />
-      </svg>
-      <span>{text}</span>
     </div>
   );
 }
@@ -401,13 +391,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       try {
         for (const h of newOverdue) {
           const machine = machineLog.find((m) => String(m.id) === String(h.machineId));
-          const waited = Math.round((Date.now() - new Date(h.sentAt).getTime()) / 60000);
-          const msg = `🔴 Deadline Exceeded\nMachine: ${machine?.bomKey || "?"}${machine?.serialNo ? ` [${machine.serialNo}]` : ""}\n${h.fromDepartment} → ${h.toDepartment}\nWaiting: ${waited} min (limit ${h.acceptTimeoutMinutes || "?"} min)`;
+          const waited = formatDuration(acceptTiming(h).minutes);   // 2026-12-07 (Rule 1) — working minutes, one formatter
+          const msg = `🔴 Deadline Exceeded\nMachine: ${machine?.bomKey || "?"}${machine?.serialNo ? ` [${machine.serialNo}]` : ""}\n${h.fromDepartment} → ${h.toDepartment}\nWaiting: ${waited} (limit ${h.acceptTimeoutMinutes ? formatDuration(h.acceptTimeoutMinutes) : "?"})`;
           const params = [
             "Deadline Exceeded",
             `${machine?.bomKey || "?"}${machine?.serialNo ? ` (${machine.serialNo})` : ""}`,
             `${h.fromDepartment} to ${h.toDepartment}`,
-            `Waiting ${waited} min, limit ${h.acceptTimeoutMinutes || "?"} min`,
+            `Waiting ${waited}, limit ${h.acceptTimeoutMinutes ? formatDuration(h.acceptTimeoutMinutes) : "?"}`,
             waAlertTime(),
           ];
           const phones = [settings.waOwnerPhone, settings.waGroupNumbers].filter(Boolean).join(",");
@@ -1201,6 +1191,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const t = deptTimerOf(m).t;
     return !!(t && t.isOverrun);
   };
+  // 2026-12-07 (Rule 1) — "Late right now" in "Why machines got delayed" is the
+  // same live rule as the Today line (and the card's "Late by"): on hold, accept
+  // overdue, or over the department target. It used to count the On HOLD list
+  // only, so it said 0 while a card said "Late by 6h 1m".
+  const lateNowCount = started.filter((m) => m.status !== "completed" && (m.holdActive || todayLate(m))).length;
   const todayStats = todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate });
   // Merged into "My work today" when that panel shows (never two lines):
   // the panel's summary already says "late", a head's footer says "sent forward".
@@ -2383,7 +2378,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <span className="font-bold text-amber-700">{h.toDepartment}</span>
                         <span className="text-slate-500 ml-2">· sent {formatDuration(sentMin)} ago</span>
                         {overdue && <span className="text-red-400 font-bold ml-2">· HOLD for {formatDuration(heldMin)}</span>}
-                        {approaching && <span className="text-yellow-300 font-bold ml-2">· {minsLeft} min to deadline</span>}
+                        {approaching && <span className="text-yellow-300 font-bold ml-2">· {formatDuration(minsLeft)} to deadline</span>}
                         {h.overrunMinutes > 0 && <span className="text-yellow-300 ml-2">· work overrun {formatDuration(h.overrunMinutes)}</span>}
                       </div>
                       {h.overrunNarration && (
@@ -2789,7 +2784,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
         {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}
         {isAdminUser && !staffMode && idleReady && (
-          <DelayReasonsCard machines={machineLog} handovers={handovers} pendingItems={pendingHandoverItems} lateNow={onHold.length} />
+          <DelayReasonsCard machines={machineLog} handovers={handovers} pendingItems={pendingHandoverItems} lateNow={lateNowCount} />
         )}
 
         {/* ── Production Rack View ──
@@ -3869,9 +3864,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             // How long the receiving department left it sitting
                             // before accepting. Measured to the accept, not to
                             // now, so a finished machine reports what happened.
-                            const waited   = (h.sentAt && h.acceptedAt)
-                              ? Math.max(0, Math.floor((Date.parse(h.acceptedAt) - Date.parse(h.sentAt)) / 60000))
-                              : null;
+                            // 2026-12-07 (Rule 1) — working minutes from the release, as the reports.
+                            const waited   = (h.sentAt && h.acceptedAt) ? acceptTiming(h).minutes : null;
                             const held     = (waited != null)
                               ? Math.max(0, waited - (Number(h.acceptTimeoutMinutes) || 0))
                               : 0;

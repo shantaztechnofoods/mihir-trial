@@ -4,6 +4,8 @@
 // colour tone. No new time maths — ringTimerInput() is the one place to change
 // if the timer shape ever changes.
 
+import { formatDuration } from "../../utils/handoverLogic.js";
+
 // The one place that reads the timer shape. { target, t, level } is what
 // deptTimerOf returns; t = machineDeptTimer(...) → { actualMinutes, isOverrun },
 // level = the chip's own threshold (0 normal, 80 near limit, 100 late). The
@@ -32,13 +34,8 @@ export function ringTone(level, { late = false, held = false } = {}) {
   return "ok";
 }
 
-const fmt = (min) => {
-  const m = Math.max(0, Math.round(min));
-  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), r = m % 60;
-  if (d) return `${d}d ${h}h`;
-  if (h) return r ? `${h}h ${r}m` : `${h}h`;
-  return `${r}m`;
-};
+// 2026-12-07 (owner, Rule 1) — durations read with the one shared formatDuration
+// (same text as the card); the ring's own "2d 5h" copy is gone.
 
 export function ringState(input) {
   if (!input) return null;
@@ -49,7 +46,7 @@ export function ringState(input) {
   const label = held
     ? `Time ring: on hold, ${rounded}% of the department target time used`
     : late
-      ? `Time ring: late by ${fmt(usedMinutes - target)}, target ${fmt(target)}`
-      : `Time ring: ${rounded}% of the department target time used, ${fmt(target - usedMinutes)} left`;
+      ? `Time ring: late by ${formatDuration(usedMinutes - target)}, target ${formatDuration(target)}`
+      : `Time ring: ${rounded}% of the department target time used, ${formatDuration(target - usedMinutes)} left`;
   return { percent: late ? 100 : percent, tone, label };
 }

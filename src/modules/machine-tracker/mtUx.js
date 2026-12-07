@@ -16,6 +16,7 @@
 // pass what the user may do (canDo) in.
 
 import { localIsoDate } from "../../stores/localDate.js";
+import { formatDuration } from "../../utils/handoverLogic.js";
 
 // ── 1. Next step ──────────────────────────────────────────────────────────
 // state: { held, canResume, toAccept, canAccept, acceptDept, checklistLeft,
@@ -121,11 +122,11 @@ export function writeDismissed(storage, userId, set, keys) {
   return next;
 }
 
-// "5h left" / "40m left" / "late by 1h 10m" — compact, for the strip.
+// "5h left" / "40m left" / "late by 1h 10m" — for the strip.
+// 2026-12-07 (owner, Rule 1) — the same words as the Machine Tracker card:
+// the one shared formatDuration, never a phone-only "2d 5h".
 export function shortLeft(minutes, late) {
-  const m = Math.max(0, Math.round(Number(minutes) || 0));
-  const h = Math.floor(m / 60), r = m % 60;
-  const d = h >= 24 ? `${Math.floor(h / 24)}d${h % 24 ? ` ${h % 24}h` : ""}` : h ? `${h}h${r && h < 10 ? ` ${r}m` : ""}` : `${r}m`;
+  const d = formatDuration(minutes);
   return late ? `late by ${d}` : `${d} left`;
 }
 export function nearLimitText(row) {

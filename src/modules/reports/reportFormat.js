@@ -1,6 +1,6 @@
 // src/modules/reports/reportFormat.js — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import { heldMinutes, handoverClockStart, workerIdsOf } from "../../utils/handoverLogic.js";
+import { heldMinutes, handoverClockStart, workerIdsOf, formatDuration, computeElapsedMinutes } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { getActiveCompany } from "../../utils/poTemplate.js";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
@@ -60,13 +60,9 @@ export function printWithTitle(title, { bodyClass = "" } = {}) {
 
 export const machineReportRef = (m) => (m ? `MR-${m.bomKey}-${m.serialNo || m.id}` : "");
 
-export const rptDur = (min) => {
-  const m = Math.max(0, Math.round(Number(min) || 0));
-  if (m < 60) return `${m} min`;
-  if (m < 1440) { const h = Math.floor(m / 60), r = m % 60; return r ? `${h} h ${r} min` : `${h} h`; }
-  const d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60);
-  return `${d} day${d === 1 ? "" : "s"}${h ? ` ${h} h` : ""}`;
-};
+// 2026-12-07 (owner, Rule 1) — the report-only "1 h 40 min" formatter (rptDur)
+// is gone: printed reports read durations with the one shared formatDuration,
+// the same text as the Machine Tracker card.
 
 // 2026-11-04 (reports v3) — the old brand-style names ("Shantaz Technofoods",
 // "... Pvt Ltd") are not the legal name: they print as the registered name.
@@ -127,7 +123,7 @@ export function collectHoldEvents({ machineLog = [], handovers = [], auditLog = 
     const start = rptMs(s.ts); const end = rel ? rptMs(rel.ts) : (m.holdActive ? nowMs : null);
     rows.push({ key: `set-${s.id}`, kind: "manual", label: "Manual ON HOLD", machineId: mid, bomKey: m.bomKey || s.ref, serialNo: m.serialNo || s.serialNo,
       from: s.details.department || m.currentDepartment || "", to: "", startAt: start, endAt: rel ? end : null, open: !rel && !!m.holdActive,
-      minutes: start != null && end != null ? Math.max(0, Math.round((end - start) / 60000)) : null,
+      minutes: start != null && end != null ? computeElapsedMinutes(start, end) : null,   // working minutes (closed days do not count), as Machine Tracker
       reason: s.details.reason || "", by: s.user || "", releasedBy: rel ? rel.user || "" : "" });
   });
   (machineLog || []).forEach((m) => {
@@ -136,7 +132,7 @@ export function collectHoldEvents({ machineLog = [], handovers = [], auditLog = 
     const start = rptMs(m.holdAt);
     rows.push({ key: `active-${m.id}`, kind: "manual", label: "Manual ON HOLD", machineId: String(m.id), bomKey: m.bomKey, serialNo: m.serialNo,
       from: m.currentDepartment || m.stage || "", to: "", startAt: start, endAt: null, open: true,
-      minutes: start != null ? Math.max(0, Math.round((nowMs - start) / 60000)) : null,
+      minutes: start != null ? computeElapsedMinutes(start, nowMs) : null,
       reason: m.holdReason || "", by: rptUserName(allUsers, m.holdBy), releasedBy: "" });
   });
   (handovers || []).forEach((h) => {
@@ -429,7 +425,7 @@ export function rptFindings({ machine, handovers = [], checklistResponses = [], 
       const over = Number(h.overrunMinutes) || 0; const target = Number(h.expectedDurationMinutes) || 0;
       const reason = String(h.overrunNarration || "").trim();
       return { k: `d-${h.id}`, sev: target && over >= target / 2 ? RPT_SEV.high : RPT_SEV.medium, owner: h.fromDepartment, when: h.sentAt,
-        what: `${h.fromDepartment} took ${rptDur(h.actualDurationMinutes)} against a target of ${rptDur(target)} — ${rptDur(over)} over target.`,
+        what: `${h.fromDepartment} took ${formatDuration(h.actualDurationMinutes)} against a target of ${formatDuration(target)} — ${formatDuration(over)} over target.`,
         detail: reason ? `Reason given: ${reason}` : "No reason was recorded.",
         status: h.status === "accepted" ? `Handed over to ${h.toDepartment}` : h.status === "pending" ? `Waiting for ${h.toDepartment} to accept` : "" };
     }));
@@ -438,7 +434,7 @@ export function rptFindings({ machine, handovers = [], checklistResponses = [], 
   const holds = collectHoldEvents({ machineLog: [machine], handovers: hops, auditLog, allUsers, nowMs }).filter((r) => String(r.machineId) === id);
   add("holds", "Holds and waiting time", "Manual holds, and hand-overs accepted after (or still waiting past) the accept window.",
     holds.map((r) => {
-      const len = r.minutes != null ? rptDur(r.minutes) : "an unknown time";
+      const len = r.minutes != null ? formatDuration(r.minutes) : "an unknown time";
       const what = r.kind === "manual"
         ? (r.open ? `Machine on hold in ${r.from || "its department"} since ${rptWhen(r.startAt)} — ${len} so far.` : `Machine was put on hold in ${r.from || "its department"} for ${len}.`)
         : r.kind === "late" ? `${r.to} accepted the machine from ${r.from} ${len} after the accept window closed.`
