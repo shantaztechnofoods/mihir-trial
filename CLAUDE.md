@@ -103,6 +103,9 @@ offline dev.
     before proposing ideas.** `tests/featureMap.test.mjs` fails when a page
     component or `handle*` handler in `src/` is not named in the map.
 
+13. **Changing a rule in docs/OWNER-RULES.md needs the owner's yes in chat; update the test in the same PR.**
+    `tests/ownerRules.test.mjs` pins each rule (the LOGIC LOCK).
+
 ## 3. Post-mortem: the 2b71bbc regression (why these rules exist)
 
 On 2026-07-19, commit `2b71bbc` ("Fix critical stock/pending bugs; add

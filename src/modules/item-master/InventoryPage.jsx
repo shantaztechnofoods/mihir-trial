@@ -8,6 +8,7 @@ import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { AddItemModal } from "./AddItemModal.jsx";
 import { ItemDetailModal } from "./ItemDetailModal.jsx";
 import { ItemImportModal } from "./ItemImportModal.jsx";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { fmtDate, parseStoreQty, recomputeStatus, roundQty } from "../../shared/format.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { Btn, MetricCard, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
@@ -991,6 +992,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
       )}
 
       {showImport && (
+        <SafeBoundary name="item-import" overlay message="Something went wrong, close and try again" onClose={() => setShowImport(false)}>
         <ItemImportModal
           items={items}
           onImport={async (importRows /* , readyCount, updateCount */) => {
@@ -1010,6 +1012,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           }}
           onClose={() => setShowImport(false)}
         />
+        </SafeBoundary>
       )}
       {showPriceChanges && canDo("pipeline","approve") && (
         <PriceChangesSheet pos={pos} onClose={() => setShowPriceChanges(false)}
