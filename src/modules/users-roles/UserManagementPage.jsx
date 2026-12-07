@@ -87,6 +87,13 @@ export default function UserManagementPage({ canDo }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [showModal, showResetModal, deleteConfirm, deleteSubmitting, resetSubmitting, statusConfirm, statusBusyId]);
 
+  // The generated / typed reset password must not linger in React state once
+  // the Reset popup closes (✕, Cancel, Done, Esc, or a refused reset).
+  useEffect(() => {
+    if (showResetModal) return;
+    setResetPw((r) => (r.pw || r.confirm ? { ...r, pw: "", confirm: "" } : r));
+  }, [showResetModal]);
+
   const isSuperAdmin = currentUser?.role === "super_admin";
   // With Supabase on, the admin-* Edge Functions and the users_update policy
   // refuse everyone but a Super Admin, so only a Super Admin sees the login buttons.

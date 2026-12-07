@@ -46,7 +46,7 @@ export function UmDialog({ label, title, subtitle, onClose, busy = false, tone =
             <h3 className="um-dlg-title">{title}</h3>
             {subtitle && <p className="um-dlg-sub">{subtitle}</p>}
           </div>
-          <button type="button" onClick={() => !busy && onClose?.()} aria-label="Close" className="um-x" disabled={busy}><X size={18} aria-hidden="true" /></button>
+          <button type="button" onClick={() => !busy && onClose?.()} aria-label="Close" className="um-x leading-none" disabled={busy}><X size={18} aria-hidden="true" /></button>
         </div>
         {bare ? children : <div className="um-dlg-body">{children}</div>}
         {footer && <div className="um-dlg-foot">{footer}</div>}

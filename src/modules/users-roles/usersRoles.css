@@ -79,6 +79,10 @@
 .um-mob { font-variant-numeric: tabular-nums; }
 .um-role-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
   color: color-mix(in srgb, var(--chip, #2640B0) 82%, var(--um-tx1)); background: color-mix(in srgb, var(--chip, #2640B0) 11%, var(--um-s1)); white-space: nowrap; }
+/* Dark: the light-mode 82% mix left deep role colours (indigo, blue, violet)
+   at ~2.8-3.3:1 on the dark chip. 40% chip + light ink keeps the hue and
+   lifts every built-in role colour (and even #000) above 4.5:1 (PR #509 review). */
+:root[data-theme="dark"] .um-role-chip { color: color-mix(in srgb, var(--chip, #2640B0) 40%, var(--um-tx1)); }
 .um-status { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .um-status.is-on { color: var(--um-okTx); background: var(--um-okBg); }
 .um-status.is-off { color: var(--um-tx2); background: var(--um-s3); }
