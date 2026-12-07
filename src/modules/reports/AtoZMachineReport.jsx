@@ -15,7 +15,7 @@ import { summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { acceptTiming } from "../../utils/handoverLogic.js";
 import { isVoiceAttachment } from "../../utils/voiceNote.js";
 import { rackCapacityFor, slotLabel } from "../../utils/rackSlots.js";
-import { RPT_STAGE_DEPTS, collectHoldEvents, rptChecksSentence, rptCommentTable, rptCompany, rptCount, rptCriticalItems, rptCriticalSummary, rptDeptRecords, rptFindings, rptFindingsHeadline, rptJobType, rptList, rptMs, rptUserName, rptWhen } from "./reportFormat.js";
+import { RPT_STAGE_DEPTS, collectHoldEvents, rptChecksSentence, rptCommentTable, rptCompany, rptCount, rptCriticalItems, rptCriticalSummary, rptDeptRecords, rptIssuedLineCounts, rptFindings, rptFindingsHeadline, rptJobType, rptList, rptMs, rptUserName, rptWhen } from "./reportFormat.js";
 import { computeElapsedMinutes, formatDuration } from "../../utils/handoverLogic.js";
 import { RptPageStyle, RptSignatureRegister, trialCertSignatureRows } from "./reportParts.jsx";
 import { R4Bar, R4Checklist, R4Ev, R4FromTo, R4Glance, R4Header, R4Icon, R4JobTrace, R4Pill, R4Ribbon, R4Sec, R4SigChip, R4Step, r4Day, r4Range, r4Time } from "./reportFlow.jsx";
@@ -89,6 +89,7 @@ export function AtoZMachineReport({
   // ── the facts every part of the report shares ──
   const criticalRows = rptCriticalItems({ machine, outwardLog, auditLog, items, pendingItems: machinePending, allUsers });
   const critSummary = rptCriticalSummary(criticalRows);
+  const issuedLines = rptIssuedLineCounts({ machine, outwardLog, critical: criticalRows });
   const critOk = criticalRows.filter((c) => c.status === "serial" || c.status === "verified").length;
   const findings = rptFindings({ machine, handovers: machineHandovers, checklistResponses: machineResponses, pendingItems: machinePending, auditLog, critical: criticalRows, allUsers });
   const records = rptDeptRecords(machine, machineHandovers, machineResponses, machineRatings);
@@ -325,7 +326,7 @@ export function AtoZMachineReport({
       <div className="r4-journey">
         <R4Step first head date={r4Day(startAt)} time={r4Time(startAt)} node={{ kind: "dept", mark: "R" }}>
           <div className="r4-dept"><span className="r4-dept-name">Rack · BOM issued</span><R4Pill tone="ok" icon="check">Done</R4Pill>{issueAudit && issueAudit.user ? <span className="r4-who">Issued by <b>{issueAudit.user}</b>, Store</span> : null}</div>
-          <div className="r4-dept-sum">{(bom.items || []).length ? `${(bom.items || []).length} BOM lines issued` : "BOM issued"}{machine.issueId ? ` against ${machine.issueId}` : ""}. {machine.rackSlot ? `Placed in rack ${slotLabel(machine.rackSlot)}.` : rackCapacityFor(machine.bomKey, bom) > 0 ? "It has left the rack." : "Sent for direct production."}</div>
+          <div className="r4-dept-sum">{issuedLines.issued ? `${issuedLines.issued} BOM lines issued` : "BOM issued"}{machine.issueId ? ` against ${machine.issueId}` : ""}. {machine.rackSlot ? `Placed in rack ${slotLabel(machine.rackSlot)}.` : rackCapacityFor(machine.bomKey, bom) > 0 ? "It has left the rack." : "Sent for direct production."}</div>
         </R4Step>
         {rackEvents.map((e, i) => <R4Step key={e.key || `r-${i}`} date={r4Day(e.at)} time={r4Time(e.at)} node={{ mark: i + 1, tone: e.tone }}>{e.el}</R4Step>)}
         {records.map((r, idx) => {
@@ -429,10 +430,10 @@ export function AtoZMachineReport({
   };
 
   // ── 4 Critical parts fitted ──
-  const otherLines = Math.max(0, (bom.items || []).length - new Set(criticalRows.map((r) => r.code)).size);
+  const otherLines = issuedLines.other;
   const CriticalParts = () => (
     <R4Sec n={secNo("critical")} title="Critical parts fitted"
-           extra={<>{criticalRows.length > 0 && <span className={`r4-pill ${/not yet|missing/.test(critSummary) ? "r4-p-warn" : "r4-p-ok"}`} data-report-critical-summary><R4Icon name={/not yet|missing/.test(critSummary) ? "warn" : "check"} />{critSummary}</span>}{otherLines > 0 ? <span className="r4-mute">plus {otherLines} other part{otherLines === 1 ? "" : "s"} as per BOM {machine.bomKey}</span> : null}</>}>
+           extra={<>{criticalRows.length > 0 && <span className={`r4-pill ${/not yet|missing/.test(critSummary) ? "r4-p-warn" : "r4-p-ok"}`} data-report-critical-summary><R4Icon name={/not yet|missing/.test(critSummary) ? "warn" : "check"} />{critSummary}</span>}{otherLines > 0 ? <span className="r4-mute">plus {otherLines} other part{otherLines === 1 ? "" : "s"} issued</span> : null}</>}>
       <div data-report-critical>
         {criticalRows.length === 0 ? <p className="mr-empty">No critical parts recorded for this machine.</p> : (
           <table className="r4-t">
