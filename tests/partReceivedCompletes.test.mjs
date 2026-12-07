@@ -24,7 +24,7 @@ test("full receipt of a part job also completes it (resolve after the receive RP
   assert.ok(handler.indexOf("receivePendingPart(") < handler.indexOf("resolvePendingItem("), "receive first, then complete");
   // the same roles the resolve RLS policy allows (Finish & Transfer, or admin)
   // 2026-12-06 — and only the department the job is assigned to (or admin).
-  assert.match(handler, /const mayComplete = isAdminUser\(\) \|\| canActOnPendingJob\(\{ job: p, machine, myDepartments: myDepts\(\), canFinish: canFinishTransfer\(authCanDo\), action: "complete" \}\);/);
+  assert.match(handler, /const mayComplete = isAdminUser\(\) \|\| canActOnPendingJob\(\{ job: p, machine, myDepartments: myDepts\(\), canFinish: canFinishTransfer\(authCanDo\), action: "complete", dbScoped: isSupabaseEnabled\(\), unscoped: dbUnscopedBy\(authCanDo\) \}\);/);
 });
 
 test("part jobs have no Work completed button anywhere; work jobs keep it", () => {

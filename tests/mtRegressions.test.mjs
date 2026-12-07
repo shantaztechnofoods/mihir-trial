@@ -238,3 +238,20 @@ test("14#6 Part received is hidden when the database would refuse it (non-admin,
   assert.match(P, /action: "receive", dbScoped: isSupabaseEnabled\(\) \}\);/);
   assert.match(PJ, /&& \(!supa \|\| fitAllowedByDb\(\{ job: p, machine,/);
 });
+
+// ── watcher review (7 Dec): permission function for the auto-repair; Work completed where the DB refuses ──
+test("watcher: App.jsx auto-repair passes the permission function (updateStage / release users are unscoped)", () => {
+  const can = (allowed) => (mod, act) => mod === "machines" && allowed.includes(act);
+  const h = halfAccepted("Electrical");
+  assert.equal(shouldAutoRepairStuckAccept({ id: "u-head", role: "Production Head", departments: ["Assembly"] }, h, can(["release"])), true);
+  assert.equal(shouldAutoRepairStuckAccept({ id: "u-head", role: "Production Head", departments: ["Assembly"] }, h, can([])), false);
+  assert.match(read("src/app/App.jsx"), /if \(!shouldAutoRepairStuckAccept\(currentUser, handover, authCanDo\)\) return;/);
+});
+test("watcher: Work completed / Close job hidden where the database refuses it (no departments, not unscoped)", () => {
+  const job = { assignedDepartment: "Electrical" };
+  assert.equal(canActOnPendingJob({ job, myDepartments: [], canFinish: true, action: "complete", dbScoped: true }), false);
+  assert.equal(canActOnPendingJob({ job, myDepartments: [], canFinish: true, action: "complete", dbScoped: true, unscoped: true }), true, "dept_unscoped");
+  assert.equal(canActOnPendingJob({ job, myDepartments: [], canFinish: true, action: "complete", dbScoped: false }), true, "local mode unchanged");
+  assert.match(P, /action: "complete", dbScoped: isSupabaseEnabled\(\), unscoped: dbUnscopedBy\(canDo\) \}\);/);
+  assert.match(PJ, /action: "complete", dbScoped: isSupabaseEnabled\(\), unscoped: dbUnscopedBy\(authCanDo\) \}\)\) \{/);
+});

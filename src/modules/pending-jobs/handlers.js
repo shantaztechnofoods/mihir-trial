@@ -8,7 +8,7 @@ import { fmtDate } from "../../shared/format.js";
 import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { slotLabel } from "../../utils/rackSlots.js";
 import { createPendingItem, resolvePendingItem, receivePendingItem, receivePendingPart, fitPendingPart, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
-import { canActOnPendingJob, pendingJobActorDepartment, planFitOnReceipt, fitCanIssue, fitRpcErrorMessage, fitAllowedByDb } from "./pendingJobs.js";
+import { canActOnPendingJob, pendingJobActorDepartment, planFitOnReceipt, fitCanIssue, fitRpcErrorMessage, fitAllowedByDb, dbUnscopedBy } from "./pendingJobs.js";
 import { waAlertTime } from "../whatsapp/index.js";
 
 export function createPendingJobsHandlers(shell) {
@@ -78,7 +78,7 @@ export function createPendingJobsHandlers(shell) {
     const machine = job ? (machineLog.find((m) => String(m.id) === String(job.machineId)) || null) : null;
     // 2026-12-06 — only the department that owes the work (or an admin) may
     // close it; the machine's current department alone is not enough.
-    if (job && !fromIssue && !canActOnPendingJob({ job, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete" })) {
+    if (job && !fromIssue && !canActOnPendingJob({ job, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete", dbScoped: isSupabaseEnabled(), unscoped: dbUnscopedBy(authCanDo) })) {
       return { success: false, error: `Only ${job.assignedDepartment || "the assigned department"} or an admin can complete this job.` };
     }
     // Record the actor's real department, not the machine's.
@@ -250,7 +250,7 @@ export function createPendingJobsHandlers(shell) {
       // The database resolve policy needs Finish & Transfer, so a Stores-only
       // receiver leaves the job received and a department user closes it.
       let completed = false, completeError = "";
-      const mayComplete = isAdminUser() || canActOnPendingJob({ job: p, machine, myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete" });
+      const mayComplete = isAdminUser() || canActOnPendingJob({ job: p, machine, myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete", dbScoped: isSupabaseEnabled(), unscoped: dbUnscopedBy(authCanDo) });
       if (res.fullyReceived && pendingItemIsPart(p) && mayComplete) {
         const completionNote = String(notes || "").trim() || "Part received";
         const resolvedInDepartment = receivedInDepartment;

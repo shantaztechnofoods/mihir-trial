@@ -74,7 +74,7 @@ test("auto-repair runs only on the receiving department's devices (or the accept
   // 2026-12-07 (fix/mt-regressions): a user without departments (unscoped, e.g. an admin) repairs again, as before #403.
   assert.equal(shouldAutoRepairStuckAccept({ id: "u3", departments: [] }, h), true);
   assert.equal(shouldAutoRepairStuckAccept({ id: "u9", departments: [] }, h), true);
-  assert.match(read("src/app/App.jsx"), /if \(!shouldAutoRepairStuckAccept\(currentUser, handover\)\) return;/);
+  assert.match(read("src/app/App.jsx"), /if \(!shouldAutoRepairStuckAccept\(currentUser, handover, authCanDo\)\) return;/);
 });
 
 test("runPendingSaves keeps the failed tasks for retry; partialSaveText words it", async () => {

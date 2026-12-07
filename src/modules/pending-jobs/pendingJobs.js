@@ -115,13 +115,16 @@ export const fitAllowedByDb = ({ job, machine = null, isAdmin = false, myDepartm
   return !!canFinish && !!owner && depts.includes(effDept(owner));
 };
 
-export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, action = "complete", dbScoped = false } = {}) => {
+export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, action = "complete", dbScoped = false, unscoped = false } = {}) => {
   if (!job) return false;
   if (isAdmin) return true;
   if (action === "receive" && job.assignedDepartment === "Stores" && canInward) return true;
   // 2026-12-07 — with the database, a non-admin without departments cannot
   // receive (pending_can_act / fit_pending_part refuse): hide "Part received".
-  if (action === "receive" && dbScoped && !(Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean).length) return false;
+  // Work completed / Close job likewise, unless the database treats the user
+  // as unscoped (Machines → updateStage / configDept / release: dept_unscoped).
+  const noDepts = !(Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean).length;
+  if (dbScoped && noDepts && (action === "receive" || !unscoped)) return false;
   return !!canFinish && pendingJobOwnedBy(job, machine, myDepartments);
 };
 
@@ -131,6 +134,9 @@ export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDep
 // 2026-12-07 — an admin without a department is recorded with the machine's
 // CURRENT department (as before #408), never a made-up "Admin" department that
 // reports grouped separately and the Report Center filter dropped.
+// dept_unscoped() (migration 058) for a non-admin: these permissions see every department.
+export const dbUnscopedBy = (canDoFn) => typeof canDoFn === "function" && ["updateStage", "configDept", "release"].some((a) => !!canDoFn("machines", a));
+
 export const pendingJobActorDepartment = ({ currentUser, job, machine = null } = {}) => {
   const depts = Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : [];
   const assigned = String(job?.assignedDepartment || "").trim();

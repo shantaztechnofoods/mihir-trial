@@ -26,7 +26,7 @@ import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
-import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
+import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -888,7 +888,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-12-07 — restored: the department holding the machine may act too;
   // with the database a non-admin without departments sees no "Part received".
   const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), action: "receive", dbScoped: isSupabaseEnabled() });
-  const canCompleteJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), action: "complete" });
+  // 2026-12-07 — Work completed / Close job hidden where the database refuses it (no departments, not unscoped).
+  const canCompleteJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), action: "complete", dbScoped: isSupabaseEnabled(), unscoped: dbUnscopedBy(canDo) });
   // A floor login is one that works machines through the handover chain and is
   // not an admin. It is LOCKED to its own departments: no "All machines"
   // switch, and no machines at all when no department has been assigned.
