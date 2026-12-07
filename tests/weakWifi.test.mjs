@@ -71,9 +71,10 @@ test("auto-repair runs only on the receiving department's devices (or the accept
   const h = { id: "h1", toDepartment: "Electrical", acceptedBy: "u9" };
   assert.equal(shouldAutoRepairStuckAccept({ id: "u1", departments: ["Electrical"] }, h), true);
   assert.equal(shouldAutoRepairStuckAccept({ id: "u2", departments: ["Mechanical"] }, h), false);
-  assert.equal(shouldAutoRepairStuckAccept({ id: "u3", departments: [] }, h), false);
+  // 2026-12-07 (fix/mt-regressions): a user without departments (unscoped, e.g. an admin) repairs again, as before #403.
+  assert.equal(shouldAutoRepairStuckAccept({ id: "u3", departments: [] }, h), true);
   assert.equal(shouldAutoRepairStuckAccept({ id: "u9", departments: [] }, h), true);
-  assert.match(read("src/app/App.jsx"), /if \(!shouldAutoRepairStuckAccept\(currentUser, handover\)\) return;/);
+  assert.match(read("src/app/App.jsx"), /if \(!shouldAutoRepairStuckAccept\(currentUser, handover, authCanDo\)\) return;/);
 });
 
 test("runPendingSaves keeps the failed tasks for retry; partialSaveText words it", async () => {
@@ -118,7 +119,7 @@ test("accept: receiver's follow-up writes run even when the machine move fails, 
 
 test("accept sheet: stays open on a half-saved accept and busy always resets", () => {
   const page = read("src/modules/machine-tracker/MachinePage.jsx");
-  assert.match(page, /live\.status !== "pending" && !canResumeAccept\(live, liveMachine, currentUser\?\.id\)/);
+  assert.match(page, /live\.status !== "pending" && !canResumeAccept\(live, liveMachine, currentUser, canDo\)/);
   assert.match(page, /res && res\.halfAccepted && res\.handover \? \{ handover: res\.handover \}/);
   assert.match(page, /\} catch \(e\) \{\n\s*res = \{ success: false, error: \(e && e\.message\) \|\| "Accept failed\." \};/);
 });
@@ -206,7 +207,8 @@ test("duplicate transfer: Finish & Transfer reuses one send key and adopts its o
   // retry of an attempted send: fresh DB look-up first; read error refuses
   assert.match(src, /if \(retryOfSend && !adopt\) \{\n\s*const found = await fetchPendingHandoverForMachine\(machineId\);\n\s*if \(!found\.success\) return \{ success: false/);
   // a failed create (timeout after commit / one-pending index) adopts its own row
-  assert.match(src, /let res = adopt \? \{ success: true, handover: adopt, adopted: true \} : await handoverCreate\(payload\);\n\s*if \(!res\.success\) \{\n\s*const found = await fetchPendingHandoverForMachine\(machineId\);\n\s*if \(found\.success && isAdoptableHandover\(found\.handover, adoptMatch\)\)/);
+  // 2026-12-07 (fix/mt-regressions): a FIRST-try "already in progress" is refused before the look-up (02 #3).
+  assert.match(src, /let res = adopt \? \{ success: true, handover: adopt, adopted: true \} : await handoverCreate\(payload\);\n\s*if \(!res\.success\) \{\n[\s\S]{0,600}if \(!mayAdoptAfterCreateFailure\(\{ retryOfSend, error: res\.error \}\)\) return \{ success: false, error: SENT_ELSEWHERE_MSG \};\n\s*const found = await fetchPendingHandoverForMachine\(machineId\);\n\s*if \(found\.success && isAdoptableHandover\(found\.handover, adoptMatch\)\)/);
   // the job saves are idempotent (Retry never inserts a second job)
   assert.match(src, /const saveJob = idempotentSave\(\{\n\s*checkFirst: !!res\.adopted,/);
   assert.match(src, /setHandovers\(\(prev\) => \[res\.handover, \.\.\.prev\.filter\(\(h\) => h\.id !== res\.handover\.id\)\]\)/);

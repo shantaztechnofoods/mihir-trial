@@ -12,7 +12,7 @@ import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
-import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, incompleteChecklistJobs, hasChecklistResponse } from "../../utils/checklistLogic.js";
+import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, hasChecklistResponse } from "../../utils/checklistLogic.js";
 import { reconcileTeam, readTeamMemory, writeTeamMemory } from "../../utils/teamMemory.js";
 import { reconcileOpenRecord } from "../../realtime/liveRecord.js";
 import { useOnline } from "../../shared/components/OfflineBanner.jsx";
@@ -27,7 +27,7 @@ import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
-import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
+import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -44,8 +44,11 @@ import "./mtMotion.css";
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
+import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
+import { isSupabaseEnabled } from "../../config/env.js";
+import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js";
 
@@ -86,32 +89,6 @@ function releaseSheetFocus() {
 function afterPaint(fn) {
   const run = () => { try { fn(); } catch { /* decoration must never break an action */ } };
   try { requestAnimationFrame(() => setTimeout(run, 0)); } catch { setTimeout(run, 0); }
-}
-
-// 2026-11-27 (perf/machine-tracker) — first paint shows the header, filters and
-// the machine cards; secondary panels (Production Rack View, Delay reasons,
-// My work) join on the first idle moment (at most ~250 ms later). Display only:
-// the same panels, data and buttons render, one beat later. A browser Print
-// draws them at once (beforeprint), so a PDF never misses a panel.
-function useIdleReady() {
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    if (ready) return undefined;
-    let id = null; let t = null;
-    const go = () => setReady(true);
-    try {
-      if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") id = window.requestIdleCallback(go, { timeout: 250 });
-      else t = setTimeout(go, 60);
-    } catch { go(); }
-    const before = () => flushSync(go);
-    window.addEventListener("beforeprint", before);
-    return () => {
-      window.removeEventListener("beforeprint", before);
-      try { if (id != null) window.cancelIdleCallback(id); } catch { /* ignore */ }
-      if (t) clearTimeout(t);
-    };
-  }, [ready]);
-  return ready;
 }
 
 const sameList = (a, b) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => Object.is(x, b[i])));
@@ -340,7 +317,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const draftOutcomeRef = useRef({ accept: { saved: false, failed: false }, finish: { saved: false, failed: false } });
   useEffect(() => {
     if (!acceptModal || !acceptModal.handover) return;
-    const d = pickDraft("accept", acceptModal, acceptModal.handover.id);
+    const d = pickDraft("accept", acceptModal, acceptModal.handover.id, currentUser?.id);
     if (draftHasInput(d, draftFreshRef.current.accept)) writeDraft(draftStorage(), "accept", acceptModal.handover.machineId, d);
   }, [acceptModal]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -354,19 +331,42 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   useEffect(() => { if (finishDraftId == null) return undefined; const id = finishDraftId; draftOutcomeRef.current.finish = { saved: false, failed: false }; return () => { if (!draftUnmountRef.current && shouldClearDraftOnClose(draftOutcomeRef.current.finish)) clearDraft(draftStorage(), "finish", id); }; }, [finishDraftId]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Sent, but 2 jobs not saved — tap to retry": the failed follow-up saves
   // (with their data) stay in the toast until retried successfully.
-  const offerFollowUpRetry = (res, verb) => {
+  // 2026-12-07 — ONE message (the failed items and the reason are in this
+  // toast; no second red toast per item), one toast per hand-over (stable id),
+  // and it goes away by itself when the hand-over is taken back (Undo /
+  // pull-back); a Retry after that saves nothing (the handler re-reads it).
+  const retryToastsRef = useRef({});
+  const offerFollowUpRetry = (res, verb, handoverId) => {
     if (!res || !Array.isArray(res.failedSaves) || !res.failedSaves.length || typeof res.retryFailedSaves !== "function") return false;
+    const toastId = `mt-retry-${handoverId ?? verb}`;
+    if (handoverId != null) retryToastsRef.current[String(handoverId)] = toastId;
     sonnerToast.warning(partialSaveText(res.failedSaves, verb), {
+      id: toastId,
       duration: Infinity,
-      description: res.failedSaves.map((t) => t.label).filter(Boolean).slice(0, 3).join(" · "),
+      description: followUpRetryDescription(res.failedSaves),
       action: { label: "Retry", onClick: async () => {
         let again;
         try { again = await res.retryFailedSaves(); } catch (e) { again = { success: true, failedSaves: res.failedSaves, retryFailedSaves: res.retryFailedSaves }; }
-        if (!offerFollowUpRetry(again, verb)) sonnerToast.success("All saved");
+        if (again && again.cancelled) {
+          if (handoverId != null) delete retryToastsRef.current[String(handoverId)];
+          sonnerToast.dismiss(toastId);
+          showToast("Nothing saved", again.error || "The transfer was taken back.", "warning");
+          return;
+        }
+        if (!offerFollowUpRetry(again, verb, handoverId)) {
+          if (handoverId != null) delete retryToastsRef.current[String(handoverId)];
+          sonnerToast.success("All saved");
+        }
       } },
     });
     return true;
   };
+  useEffect(() => {
+    for (const id of retryToastsToClear(retryToastsRef.current, handovers)) {
+      sonnerToast.dismiss(retryToastsRef.current[id]);
+      delete retryToastsRef.current[id];
+    }
+  }, [handovers]);
   const [transferBusy, setTransferBusy] = useState(false);
 
   // Pending handovers filtered to those awaiting acceptance.
@@ -482,25 +482,24 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!template) return;
     setDuringWorkModal({ machine, template, answers: startChecklistResponse(template), busy: false, error: "" });
   };
-  // 2026-12-06 — a ✗ During-Work point (with its reason) is raised as a
-  // pending job on this machine for this department, through the same
-  // Pending Jobs path as "Report an issue" (onRaisePendingItem, audited). A
-  // worker who cannot raise jobs is told the reason stays with the checklist.
-  const duringRaisesJobs = !!onRaisePendingItem && canDo("machines", "accept");
+  // 2026-12-07 (owner, restore 950a982) — During-Work Checks only SAVE the
+  // checklist again: an unticked point (with its reason) stays with this
+  // machine's checklist and no longer raises a pending job (or a WhatsApp
+  // "Issue Raised"), so sending the checks again cannot repeat jobs either.
+  // Problems that need a job go through "Report an issue".
   const submitDuringWork = async () => {
     if (!duringWorkModal || duringWorkModal.busy) return;
     const { machine, template, answers } = duringWorkModal;
     const chk = validateChecklistAnswers(answers);
     if (!chk.ok) {
-      setDuringWorkModal((prev) => prev ? { ...prev, error: checklistProblemText(chk, { raisesJob: duringRaisesJobs }) } : prev);
+      setDuringWorkModal((prev) => prev ? { ...prev, error: checklistProblemText(chk, { raisesJob: false }) } : prev);
       flagChecklist("[data-during-checklist]");
       return;
     }
     tapHaptic();   // worker-ease: Save tap registered
     setDuringWorkModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
     // Review of #407: nothing below may leave the popup stuck on "busy". A
-    // throw from the save or from any job raise is caught; busy is always
-    // cleared, and the points whose job did not save are named.
+    // throw from the save is caught; busy is always cleared.
     try {
       let r;
       try { r = await onSubmitDuringWorkChecklist?.({ machine, template, answers }); }
@@ -509,25 +508,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         setDuringWorkModal((prev) => prev ? { ...prev, error: r.error || "Save failed" } : prev);
         return;
       }
-      const dwDept = machine.currentDepartment || machine.stage;
-      let jobsRaised = 0;
-      const failedPoints = [];
-      if (duringRaisesJobs) {
-        for (const job of incompleteChecklistJobs(answers, "During Work")) {
-          let pr;
-          try {
-            pr = await onRaisePendingItem({
-              machineId: machine.id, description: job.description,
-              assignedDepartment: dwDept, raisedInDepartment: dwDept, reason: job.reason,
-            });
-          } catch (e) { pr = { success: false, error: (e && e.message) || "error" }; }
-          if (pr && pr.success === false) failedPoints.push(job.description.replace(/^Checklist not completed \(During Work\): /, ""));
-          else jobsRaised += 1;
-        }
-      }
       setDuringWorkModal(null);
-      showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${dwDept}${jobsRaised ? ` · ${jobsRaised} pending job${jobsRaised === 1 ? "" : "s"} raised` : ""}`);
-      if (failedPoints.length) showToast("Pending job not saved", `Not raised: ${failedPoints.join("; ")}. Raise ${failedPoints.length === 1 ? "it" : "them"} again with Report an issue.`, "urgent");
+      showToast("During-Work checks saved", `${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""} · ${machine.currentDepartment || machine.stage}`);
     } finally {
       setDuringWorkModal((prev) => prev ? { ...prev, busy: false } : prev);
     }
@@ -694,8 +676,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       if (partial) draftOutcomeRef.current.finish.failed = true;
       else { draftOutcomeRef.current.finish.saved = true; clearDraft(draftStorage(), "finish", machine.id); }
       setFinishModal(null);
-      if (partial) { offerFollowUpRetry(res, `${machine.bomKey} sent to ${toDepartment}`); return; }
       const backToRack = !!machine.rackSlot && fromDepartment === "Assembly" && isRackReleaseHop(fromDepartment, toDepartment);
+      // 2026-12-07 — a rack machine goes back on its rack, not "sent to Mechanical".
+      if (partial) { offerFollowUpRetry(res, finishVerb({ bomKey: machine.bomKey, toDepartment, backToRack, rackLabel: backToRack ? slotLabel(machine.rackSlot) : "" }), res.handover?.id); return; }
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
         appreciate(res, { kind: backToRack ? "rack" : "transfer", user: currentUser, toDepartment, onTime: expectedDurationMinutes > 0 && !isOverrun });   // appreciation moment: only after a successful save (visual only)
         sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · Ready` : `${machine.bomKey} sent to ${toDepartment}`,
@@ -741,7 +724,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                      checklistTemplate, checklistAnswers, acceptTeamMembers: acceptTeamFinal };
     // 2026-11-06 (worker-ease) — restore an entry kept while offline.
     const acceptDraft = readDraft(draftStorage(), "accept", handover.machineId, handover.id);
-    const { state: acceptState, restored: acceptRestored } = applyDraft("accept", freshAccept, acceptDraft);
+    // 2026-12-07 — a signature in the draft is restored only for the same signed-in user.
+    const { state: acceptState, restored: acceptRestored } = applyDraft("accept", freshAccept, acceptDraft, currentUser?.id);
     draftFreshRef.current.accept = freshAccept;
     setAcceptModal({ ...acceptState, draftRestored: acceptRestored });
   };
@@ -754,7 +738,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // 2026-12-06 — except a half-saved accept by this user (accepted, machine
     // not moved yet): pressing Accept again finishes it.
     const liveMachine = live ? (machineLog || []).find((m) => String(m.id) === String(live.machineId)) : null;
-    if (!live || (live.status !== "pending" && !canResumeAccept(live, liveMachine, currentUser?.id))) { setAcceptModal(null); showToast("Already accepted", "This machine was accepted already — the list has been refreshed.", "warning"); return; }
+    if (!live || (live.status !== "pending" && !canResumeAccept(live, liveMachine, currentUser, canDo))) { setAcceptModal(null); showToast("Already accepted", "This machine was accepted already — the list has been refreshed.", "warning"); return; }
     const { handover, password, sigSvg, checklistTemplate, checklistAnswers,
             acceptTeamMembers = [], holdReason = "" } = acceptModal;
     // 2026-10-30 — a machine accepted after its acceptance window (ON HOLD)
@@ -866,8 +850,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // department alone no longer qualifies (it let one department close work
   // another department owed).
   const jobMachineOf = (p) => (machineLog || []).find((x) => String(x.id) === String(p?.machineId)) || null;
-  const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), action: "receive" });
-  const canCompleteJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), action: "complete" });
+  // 2026-12-07 — restored: the department holding the machine may act too;
+  // with the database a non-admin without departments sees no "Part received".
+  const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), unscoped: dbUnscopedBy(canDo), action: "receive", dbScoped: isSupabaseEnabled() });
+  // 2026-12-07 — Work completed / Close job hidden where the database refuses it (no departments, not unscoped).
+  const canCompleteJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), action: "complete", dbScoped: isSupabaseEnabled(), unscoped: dbUnscopedBy(canDo) });
   // A floor login is one that works machines through the handover chain and is
   // not an admin. It is LOCKED to its own departments: no "All machines"
   // switch, and no machines at all when no department has been assigned.
@@ -1138,11 +1125,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-12-06 — Hold / Release only for a machine in one of the user's own
   // departments (admins, and users with no department assignment, as before),
   // so nobody gets a database refusal after typing the reason.
-  // Also the RECEIVING department while a hand-over (Accept, or Take from
-  // Rack) addressed to it is waiting, so it can Resume a held machine.
-  const holdDeptOk = (m) => assignedDepartments.includes(m.currentDepartment || m.stage)
-    || (handovers || []).some((h) => h && h.status === "pending" && String(h.machineId) === String(m.id) && assignedDepartments.includes(h.toDepartment));
-  const canHoldMachine = (m) => canHoldAny && !!m && (isAdminUser || !assignedDepartments.length || holdDeptOk(m));
+  // 2026-12-07 — the same rule as the database (058 + 063, holdAllowedByDb):
+  // unscoped users (admin, updateStage / configDept / release) or the
+  // machine's CURRENT department. The receiving department of a waiting
+  // hand-over no longer sees Resume: the database refused it after the
+  // reason was typed.
+  const canHoldMachine = (m) => canHoldAny && holdAllowedByDb({ isAdmin: isAdminUser, canDo, departments: assignedDepartments, machine: m });
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
   const stepForWorking = (m) => nextStepFor({

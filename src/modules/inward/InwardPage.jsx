@@ -13,7 +13,7 @@ import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import "./inward.css";
 import { localIsoDate } from "../../stores/localDate.js";
-import { preferredVendorName } from "../../utils/preferredVendor.js";
+import { inwardPrefillVendor } from "./inwardVendor.js";
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 import { inwardDisplayDate, inwardExportRows, sortInwardNewestFirst } from "./inwardLog.js";
@@ -140,7 +140,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                   // 2026-12-05 — vendor empty → pre-fill the item's preferred vendor.
                   if (!vendor) {
                     const it = allFlatItems.find((i) => i.code === code);
-                    const pref = preferredVendorName(it, vendorList);
+                    const pref = inwardPrefillVendor(it, vendorList);
                     if (pref) setVendor(pref);
                   }
                 }}

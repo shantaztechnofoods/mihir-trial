@@ -46,10 +46,14 @@ serve(async (req: Request) => {
   if (!userId)                                    return json(400, { error: "userId required" });
   if (!status || !["active","disabled"].includes(status))
                                                   return json(400, { error: "status must be active|disabled" });
-  if (userId === user.id && status === "disabled") return json(400, { error: "Cannot disable yourself" });
+  if (userId === user.id && status === "disabled") return json(403, { error: "Cannot disable yourself" });
 
-  const { data: target } = await service.from("users").select("full_name, username, status").eq("id", userId).single();
+  const { data: target } = await service.from("users").select("full_name, username, status, role_key").eq("id", userId).single();
   if (!target) return json(404, { error: "User not found" });
+  // A Super Admin can never be disabled by another Super Admin (regression-hunt
+  // 13 #2): the ERP hides the controls, and this is the server-side guard.
+  if (status === "disabled" && target.role_key === "super_admin")
+    return json(403, { error: "Cannot disable a Super Admin" });
 
   if (status === "active") {
     // Lift the ban first: an "active" row whose auth user is still banned could
