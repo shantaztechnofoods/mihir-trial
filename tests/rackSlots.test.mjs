@@ -168,7 +168,7 @@ test("App: retired BOMs are not issuable; Fill opens only the rack's own BOM; ma
   assert.match(app, /const boms = Object\.entries\(bomDefs \|\| \{\}\)\.filter\(\(\[, b\]\) => !\(b && b\.retiredAt\)\)/);
   assert.match(app, /onFillRack\(sl\.id, rack\.bom\.primary\)/, "Fill passes the rack's own BOM");
   assert.match(app, /const chk = bomFillCheck\(bomKey, bomDefs, stockOf\);\n    if \(!chk\.ok\) return \{ success: false/, "Fill refuses unless that rack's BOM is complete and in stock");
-  assert.match(app, /if \(serialNo && shortLines\.length > 0\)/, "no machine (rack or direct) while any component is short");
+  assert.match(app, /if \(serialNo && shortLines\.length > 0 && finalDest === "rack"\)/, "no rack machine while any component is short (Direct Production: shortfall → Pending Stock, 2026-12-07)");
   assert.match(app, /no assembly while BOM components are still pending/);
   assert.match(app, /if \(bomOpenRequest\.n <= __lastFillRequestN\) return;/, "a Fill request opens the BOM once");
 });

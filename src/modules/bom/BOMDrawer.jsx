@@ -438,10 +438,9 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       // A set fill has one destination: the selected set. No popup.
       return doIssue("rack", { durationConfirmed: true });
     }
-    if (serialNo && !chosenDest && checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code))) {
-      // Short → same gate as below, before any destination is offered.
-      return doIssue(rackTracked ? "rack" : "direct", { durationConfirmed: true });
-    }
+    // 2026-12-07 (owner): short components no longer skip the popup — the
+    // operator can still pick Direct Production (shortfall → Stores Pending
+    // Stock); the Empty Rack choice keeps its full-stock gate below.
     if (serialNo && !chosenDest) {
       if (!rackTracked) {
         // Capacity blank → auto-route. Skip the popup entirely and commit
@@ -465,7 +464,10 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
     // BOM stock, and Direct Production needs it too — so no machine is created
     // while any component is short (rack or direct). Critical items
     // deliberately not issued keep their existing pending-job rule.
-    if (serialNo && shortLines.length > 0) {
+    // 2026-12-07 (owner): Direct Production may start with parts short — the
+    // shortfall lines go to Stores Pending Stock (onIssue `pending`). Only a
+    // rack still needs the complete BOM stock.
+    if (serialNo && shortLines.length > 0 && finalDest === "rack") {
       setDestError(`Materials short: ${shortLines.map((i) => `${i.name} (need ${i.required}, have ${i.available})`).join(", ")}. ${rackTracked ? "A rack is filled only with the complete BOM stock." : "R&D builds go to Direct Production only, with every component."} Receive the stock first.`);
       setShowDestChoice(false); setMaterialBlock(true);
       return;
@@ -1620,8 +1622,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                   ))}
                 </div>
               </div>
-              <button data-dest="direct" onClick={() => doIssue("direct", { durationConfirmed: true })} disabled={issuing || checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code))}
-                      title={checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code)) ? "Components are short — Direct Production needs every component issued in full" : undefined}
+              <button data-dest="direct" onClick={() => doIssue("direct", { durationConfirmed: true })} disabled={issuing}
+                      title={checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code)) ? "Components are short — the short parts go to Stores Pending Stock" : undefined}
                       className="text-left rounded-xl p-4 transition-all border disabled:opacity-50 disabled:cursor-not-allowed"
                       style={{ background: "rgba(139,92,246,0.08)", borderColor: "rgba(139,92,246,0.4)" }}>
                 <div className="text-2xl mb-1.5">▶</div>
