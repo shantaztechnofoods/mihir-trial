@@ -19,7 +19,11 @@ const dayNum = (h) => {
   return Math.round(Date.UTC(y, m - 1, dd) / DAY_MS);
 };
 
-export function mergeItemHistory(sessionRows, dbRows, code = "") {
+// freshCount: how many of the newest session rows were added AFTER the DB
+// fetch returned (item.history is newest first). Those cannot be in the fetch,
+// so they are always kept — otherwise a second "+5 today" made in the open
+// popup would be hidden behind this morning's "+5" DB row.
+export function mergeItemHistory(sessionRows, dbRows, code = "", { freshCount = 0 } = {}) {
   const db = Array.isArray(dbRows) ? dbRows : [];
   const seenIds = new Set();
   const dbFallback = new Map();               // key → days of DB rows still unmatched
@@ -36,8 +40,12 @@ export function mergeItemHistory(sessionRows, dbRows, code = "") {
     dbFallback.get(k).push(dayNum(r));
   }
   const fresh = [];
-  for (const r of Array.isArray(sessionRows) ? sessionRows : []) {
+  const session = Array.isArray(sessionRows) ? sessionRows : [];
+  const keep = Math.max(0, Math.min(session.length, Number(freshCount) || 0));
+  for (const [i, r] of session.entries()) {
     if (!r) continue;
+    if (i < keep && r.id == null) { fresh.push(r); continue; }   // added after the fetch
+
     if (r.id != null) {
       if (seenIds.has(r.id)) continue;        // same DB row → keep the DB copy
       seenIds.add(r.id);

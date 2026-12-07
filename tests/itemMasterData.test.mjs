@@ -135,7 +135,7 @@ test("mergeItemHistory — rows without id fall back to code + qty + timestamp",
 });
 
 test("ItemDetailModal merges history through mergeItemHistory; store exposes DB id", () => {
-  assert.match(src("src/modules/item-master/ItemDetailModal.jsx"), /mergeItemHistory\(item\.history, loadedHistory, item\.code\)/);
+  assert.match(src("src/modules/item-master/ItemDetailModal.jsx"), /mergeItemHistory\(item\.history, loadedHistory, item\.code[,)]/);
   assert.doesNotMatch(src("src/modules/item-master/ItemDetailModal.jsx"), /\[\.\.\.\(item\.history \|\| \[\]\), \.\.\.\(loadedHistory/);
   assert.match(src("src/stores/itemsStore.js"), /id:\s+r\.id \?\? null/);
 });

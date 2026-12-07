@@ -21,7 +21,7 @@ Item Master: the item list, quick stock change, item detail with history, add / 
 | `item-master.css` | 18 |
 | `PriceChangesSheet.jsx` | 103 — read-only "Price changes" sheet: items whose purchase rate changed in a period, biggest rise first |
 | `itemDates.js` | 47 — pure date helpers for item history (display strings and ISO dates in one month bucket / sort order) |
-| `itemHistory.js` | 54 — pure merge of this-session and DB item history rows without duplicates (`mergeItemHistory`; fallback key = code + change on a nearby day) |
+| `itemHistory.js` | 62 — pure merge of this-session and DB item history rows without duplicates (`mergeItemHistory`; fallback key = code + change on a nearby day; rows added after the fetch always kept) |
 | `itemVendor.js` | 17 — pure Vendor-column name (`itemVendorName`): current vendor-list name first, so a renamed vendor shows its new name |
 | `stockCorrection.js` | 24 — pure helpers for the Super Admin "Correct stock" form (`canCorrectStock`, `stockCorrectionPreview`); the write stays `handleInventoryCorrection` |
 

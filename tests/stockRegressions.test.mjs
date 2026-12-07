@@ -97,3 +97,11 @@ test("09C2: session row and DB row merge across the midnight day boundary (non-I
   // A same-change movement days apart is still a different movement.
   assert.equal(mergeItemHistory([{ date: "01 Dec 2026", change: -2, qty: 8 }], db, "B1").length, 2);
 });
+
+test("09C2: a same-change movement made in the open popup after the fetch is not hidden", () => {
+  const db = [{ id: 9, ts: "2026-12-07T03:00:00Z", date: "07 Dec 2026", event: "Manual", change: 5, qty: 15 }];
+  const later = { date: "07 Dec 2026", event: "Manual", change: 5, qty: 20 };
+  assert.equal(mergeItemHistory([later], db, "B1", { freshCount: 1 }).length, 2);
+  // Without freshCount (row older than the fetch) it is the same movement.
+  assert.equal(mergeItemHistory([later], db, "B1").length, 1);
+});
