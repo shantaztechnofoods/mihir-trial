@@ -104,7 +104,7 @@ test("bell: 2 days before, 1 day before and on the day; gone once marked working
   assert.deepEqual(at("2026-12-05"), []);
   assert.deepEqual(W.workDayReminders(ist("2026-12-06T10:00:00"), calTueWorked), []);
   const t = W.reminderText({ kind: "upcoming", date: "2026-12-08", label: "Tue 8 Dec", daysAway: 2, reason: "weekly", name: "" });
-  assert.equal(t.title, "Tue 8 Dec is a holiday — tap to make it a working day");
+  assert.equal(t.title, "Tue 8 Dec is a weekly off day — tap to make it a working day");
   assert.match(t.desc, /^In 2 days · weekly off/);
 });
 

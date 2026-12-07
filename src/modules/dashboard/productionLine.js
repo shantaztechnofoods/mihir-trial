@@ -176,7 +176,7 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
       st.late += 1;
       st.worstLateMinutes = Math.max(st.worstLateMinutes, t.overrunMinutes);
       attention.push(attnRow(m, here, "late", t.actualMinutes, target, "", "active", t.overrunMinutes));
-      placed(m, here, "late", `Late ${formatDuration(t.overrunMinutes)}`, t.actualMinutes, target);
+      placed(m, here, "late", `Late by ${formatDuration(t.overrunMinutes)}`, t.actualMinutes, target);
     } else if (level === "near") {
       st.near += 1;
       const left = Math.max(0, target - t.actualMinutes);
@@ -216,7 +216,7 @@ export function stageStatusLines(stage) {
   }
   if (stage.late > 0) {
     const t = formatDuration(stage.worstLateMinutes);
-    out.push({ tone: "late", icon: "late", text: stage.late === 1 ? `Late ${t}` : `${stage.late} late · up to ${t}` });
+    out.push({ tone: "late", icon: "late", text: stage.late === 1 ? `Late by ${t}` : `${stage.late} late · up to ${t}` });
   } else if (stage.near > 0) {
     const left = stage.nearLeftMinutes != null ? ` · ${formatDuration(stage.nearLeftMinutes)} left` : "";
     out.push({ tone: "near", icon: "near", text: stage.near === 1 ? `Near limit${left}` : `${stage.near} near limit` });

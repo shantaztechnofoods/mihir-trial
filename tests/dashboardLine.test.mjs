@@ -93,7 +93,7 @@ test("dashboard line: maps machines + hand-overs to stages, colours and attentio
   assert.equal(stage(r, "Ready").tone, "ok");
 
   // Words on every coloured state — never colour alone.
-  assert.deepEqual(stageStatusLines(stage(r, "Mechanical")).map((l) => l.text), ["Late 6h"]);
+  assert.deepEqual(stageStatusLines(stage(r, "Mechanical")).map((l) => l.text), ["Late by 6h"]);
   assert.deepEqual(stageStatusLines(stage(r, "Trial")).map((l) => l.text), ["On hold – Heater awaited", "1 waiting to accept"]);
   assert.deepEqual(stageStatusLines(stage(r, "Electrical")).map((l) => l.text), ["On hold – Not accepted in time", "Near limit · 5h left", "1 waiting to accept"]);
   assert.deepEqual(stageStatusLines(stage(r, "Assembly")).map((l) => l.text), ["Empty"]);
@@ -234,8 +234,8 @@ test("dashboard 3D: tag time bar data + ready-today list come from the same rule
 test("dashboard 3D: tag words + bar share", async () => {
   const { tagStatus } = await import("../src/modules/dashboard/productionLine.js");
   assert.deepEqual(tagStatus({ kind: "ok", text: "On time · 2h in dept", minutesInDept: 120, targetMinutes: 1440 }), { words: "2h of 1 day", share: 120 / 1440 });
-  assert.equal(tagStatus({ kind: "late", text: "Late 3h", minutesInDept: 1620, targetMinutes: 1440 }).share, 1);
-  assert.equal(tagStatus({ kind: "late", text: "Late 3h", minutesInDept: 1620, targetMinutes: 1440 }).words, "Late 3h");
+  assert.equal(tagStatus({ kind: "late", text: "Late by 3h", minutesInDept: 1620, targetMinutes: 1440 }).share, 1);
+  assert.equal(tagStatus({ kind: "late", text: "Late by 3h", minutesInDept: 1620, targetMinutes: 1440 }).words, "Late by 3h");
   assert.deepEqual(tagStatus({ kind: "hold", text: "On hold – Motor", minutesInDept: null, targetMinutes: null }), { words: "On hold – Motor", share: null });
   assert.equal(tagStatus({ kind: "ok", text: "On time", minutesInDept: null, targetMinutes: 1440 }).words, "On time");
 });

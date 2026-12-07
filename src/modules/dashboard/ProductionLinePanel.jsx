@@ -224,7 +224,7 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
                     <span className="dash-line-row-why">
                       {a.kind === "hold"
                         ? <StatusLine line={{ tone: "late", icon: "hold", text: `On hold${a.reason ? ` – ${a.reason}` : ""}` }} />
-                        : <StatusLine line={{ tone: "late", icon: "late", text: `Late ${formatDuration(a.overMinutes)}` }} />}
+                        : <StatusLine line={{ tone: "late", icon: "late", text: `Late by ${formatDuration(a.overMinutes)}` }} />}
                     </span>
                     <ChevronRight size={16} className="dash-line-row-go" aria-hidden="true" />
                   </button>
