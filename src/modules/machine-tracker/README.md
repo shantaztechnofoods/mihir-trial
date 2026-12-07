@@ -36,6 +36,8 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtDraft.js` | 124 |
 | `mtMotion.js` | 351 |
 | `mtUx.js` | 230 |
+| `mtSafety.js` (2026-12-07 regression fixes: send, retry, hold and accept helpers; pure) | 102 |
+| `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
 | `timeRing.js` | 55 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:

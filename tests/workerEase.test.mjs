@@ -132,14 +132,14 @@ test("draft: save → restore → clear (accept)", () => {
   const st = mem();
   const filled = { ...freshAccept, acceptTeamMembers: ["Ravi", "Sonu"], sigSvg: "<svg/>", password: "secret", busy: true,
     checklistAnswers: [{ id: "a", label: "Bolts", checked: true, remark: "" }, { id: "b", label: "Oil", checked: false, remark: "low" }], holdReason: "Parts missing" };
-  const d = pickDraft("accept", filled, 7);
+  const d = pickDraft("accept", filled, 7, "u1");   // 2026-12-07: the signer's user id goes with the draft
   assert.equal(d.data.password, undefined, "password is never stored");
   assert.equal(d.data.busy, undefined);
   assert.ok(draftHasInput(d, freshAccept));
   assert.ok(writeDraft(st, "accept", 99, d, 1000));
   assert.ok(st.d[draftKey("accept", 99)]);
   const back = readDraft(st, "accept", 99, 7, 2000);
-  const { state, restored } = applyDraft("accept", freshAccept, back);
+  const { state, restored } = applyDraft("accept", freshAccept, back, "u1");   // same user → signature restored
   assert.equal(restored, true);
   assert.deepEqual(state.acceptTeamMembers, ["Ravi", "Sonu"]);
   assert.equal(state.sigSvg, "<svg/>");

@@ -29,14 +29,14 @@ test("Hold and Change stage run under the shared in-flight lock (own mt- keys, s
 
 test("Hold handler refuses a machine outside the user's departments (admins and unassigned users unscoped)", () => {
   const body = slice(H, "const handleSetMachineHold = async", "const handleDeleteMachine = async");
-  assert.match(body, /const waitingTo = pendingHandoverForMachine\(handovers, m\.id\)\?\.toDepartment;/);
-  assert.match(body, /if \(!isAdmin && myDepts\.length && !myDepts\.includes\(m\.currentDepartment \|\| m\.stage\) && !\(waitingTo && myDepts\.includes\(waitingTo\)\)\) return \{ success: false, error: "This machine is not in your department\." \};/, "receiving department of a waiting hand-over may Resume");
-  assert.ok(body.indexOf("myDepts.includes") < body.indexOf("setMachineLog((prev)"), "checked before the optimistic write");
+  // 2026-12-07 (fix/mt-regressions, 03 #1) — the database rule (holdAllowedByDb): the receiving
+  // department of a waiting hand-over may NOT Resume (the database refused it). Behaviour: tests/mtRegressions.test.mjs.
+  assert.match(body, /if \(!holdAllowedByDb\(\{ isAdmin, canDo: authCanDo, departments: currentUser\?\.departments, machine: m \}\)\) return \{ success: false, error: "This machine is not in your department\." \};/);
+  assert.ok(body.indexOf("holdAllowedByDb(") < body.indexOf("setMachineLog((prev)"), "checked before the optimistic write");
 });
 
 test("Hold / Release button is shown only for a machine in the user's department", () => {
-  assert.match(P, /const canHoldMachine = \(m\) => canHoldAny && !!m && \(isAdminUser \|\| !assignedDepartments\.length \|\| holdDeptOk\(m\)\);/);
-  assert.match(P, /const holdDeptOk = \(m\) => assignedDepartments\.includes\(m\.currentDepartment \|\| m\.stage\)\s*\|\| \(handovers \|\| \[\]\)\.some\(\(h\) => h && h\.status === "pending" && String\(h\.machineId\) === String\(m\.id\) && assignedDepartments\.includes\(h\.toDepartment\)\);/, "receiving department of a waiting hand-over sees Resume");
+  assert.match(P, /const canHoldMachine = \(m\) => canHoldAny && holdAllowedByDb\(\{ isAdmin: isAdminUser, canDo, departments: assignedDepartments, machine: m \}\);/, "same rule as the database (2026-12-07)");
   assert.match(P, /\{!isComplete && canHoldMachine\(machine\) && \(/, "admin card");
   assert.match(P, /const holdBtn = \(m\) => \(canHoldM && canHoldMachine\(m\)\) \?/, "staff card");
   assert.match(P, /held: !!m\.holdActive, canResume: canHoldMachine\(m\),/, "next-step Resume");
