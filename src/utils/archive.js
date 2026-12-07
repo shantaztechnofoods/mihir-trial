@@ -51,13 +51,15 @@ export function restoreItemRow(item) {
 export function archivedItemsFromGrouped(grouped) {
   const out = [];
   for (const [category, list] of Object.entries(grouped || {}))
-    for (const item of list || []) if (isItemArchived(item)) out.push({ category, item });
+    for (const item of Array.isArray(list) ? list : []) if (isItemArchived(item)) out.push({ category, item });
   return out;
 }
 // grouped → the same shape without archived rows (what normal lists see).
+// A category whose value is not a list (corrupt local cache) becomes [] — it
+// used to throw "filter is not a function" and Item Master never loaded.
 export function withoutArchivedItems(grouped) {
   const out = {};
-  for (const [category, list] of Object.entries(grouped || {})) out[category] = (list || []).filter((i) => !isItemArchived(i));
+  for (const [category, list] of Object.entries(grouped || {})) out[category] = (Array.isArray(list) ? list : []).filter((i) => !isItemArchived(i));
   return out;
 }
 
