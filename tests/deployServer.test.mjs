@@ -41,7 +41,8 @@ test("api: Vercel-style handler answers through the wrapper", async () => {
     let r = await fetch(`${b}/api/whatsapp-send`, { method: "GET" });
     assert.equal(r.status, 405); assert.deepEqual(await r.json(), { error: "POST only" });
     r = await fetch(`${b}/api/whatsapp-send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    assert.equal(r.status, 400); assert.match((await r.json()).error, /Missing 'to'/);
+    // harden/whatsapp-api-auth: an unsigned POST is refused before any work.
+    assert.equal(r.status, 401); assert.match((await r.json()).error, /Sign in required/);
     r = await fetch(`${b}/api/nope`, { method: "POST" }); assert.equal(r.status, 404);
   });
 });

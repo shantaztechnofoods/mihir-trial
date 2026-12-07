@@ -18,9 +18,12 @@
 // settings and is used server-side only — it is never committed here and never
 // becomes a third-party request from the browser.
 
+import { requireActiveUser } from "./_requireUser.js";
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Sign-in gate: only a signed-in, active ERP user may use this relay.
+  if (!(await requireActiveUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});

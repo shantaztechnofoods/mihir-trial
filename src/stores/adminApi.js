@@ -95,12 +95,26 @@ async function callFn(name, body) {
 // callFn(), so the WhatsApp call sites switch over by name only. The endpoint
 // is same-origin (/api/...), so no CORS and the API key never leaves our server
 // as a third-party browser request.
+//
+// Sign-in (harden/whatsapp-api-auth): the relay refuses callers without a
+// signed-in, active ERP session, so the user's Supabase access token goes in
+// `Authorization: Bearer …`. In localStorage/offline mode there is no session
+// and no server to check it, so the call is skipped — no request is made.
 export async function callWhatsAppFn(name, body) {
   console.info(`[whatsappFn:${name}] start`, body && Object.keys(body));
+  if (!isSupabaseEnabled()) {
+    return { success: false, skipped: true, error: "WhatsApp needs the online (Supabase) mode — skipped in offline mode" };
+  }
+  let token = "";
+  try {
+    const { data } = (await getSupabase()?.auth.getSession()) || {};
+    token = data?.session?.access_token || "";
+  } catch { /* handled below as "not signed in" */ }
+  if (!token) return { success: false, error: "Sign in again to use WhatsApp", httpStatus: 401 };
   try {
     const resp = await fetch(`/api/${name}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(body || {}),
     });
     let data = {};

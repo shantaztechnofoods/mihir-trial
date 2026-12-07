@@ -12,6 +12,8 @@
 // normal chat; Chakra's ordering is not guaranteed, so we sort here rather
 // than trusting the upstream order.
 
+import { requireActiveUser } from "./_requireUser.js";
+
 // Finds every attachment in a message, wherever Chakra put it, and flattens it
 // to { kind, mediaId, url, mimeType, caption, filename }.
 //
@@ -73,6 +75,8 @@ export function normaliseAttachments(m) {
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Sign-in gate: only a signed-in, active ERP user may use this relay.
+  if (!(await requireActiveUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
