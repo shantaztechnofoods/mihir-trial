@@ -5,7 +5,8 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
 import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
-import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor, entryTimeMs } from "../../utils/stockEntryUndo.js";
+import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor, entryTimeMs, isEntryUndone, undoneInfo, undoneMapFromAudit, UNDO_AUDIT_TYPE } from "../../utils/stockEntryUndo.js";
+import { fetchRecentAuditByTypeChecked } from "../../auth/auditStore.js";
 
 export function createInwardHandlers(shell) {
   const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog,
@@ -113,6 +114,21 @@ export function createInwardHandlers(shell) {
     if (kind === "inward") {
       const guard = checkInwardUndoStock(item.stock, -mv.delta);
       if (!guard.ok) return { success: false, error: guard.error };
+    }
+    // 2026-12-07 (data-safety C-1) — the undo markers on screen were fetched once at login, so a
+    // second admin device still offered Undo after the first had undone the entry and moved the
+    // stock back a second time. Read the markers fresh from the database right before moving stock.
+    if (isSupabaseEnabled()) {
+      const t = entryTimeMs(entry);
+      const since = new Date((t != null ? t : Date.now() - 2 * 24 * 60 * 60 * 1000) - 5 * 60 * 1000).toISOString();
+      const fresh = await fetchRecentAuditByTypeChecked(UNDO_AUDIT_TYPE, since);
+      if (!fresh || !fresh.ok) return { success: false, error: `Could not check whether this entry was already undone on another device (${(fresh && fresh.error) || "no answer"}) — nothing was changed. Try again.` };
+      const freshMap = undoneMapFromAudit(fresh.rows);
+      if (isEntryUndone(kind, entry, freshMap)) {
+        const info = undoneInfo(kind, entry, freshMap) || {};
+        const when = info.undoneAt ? new Date(info.undoneAt).toLocaleString("en-IN") : "";
+        return { success: false, alreadyUndone: true, error: `Already undone${info.undoneBy ? ` by ${info.undoneBy}` : ""}${when ? ` at ${when}` : ""} on another device — nothing was changed. Refresh the page.` };
+      }
     }
     const label = kind === "inward" ? "Inward" : "Manual Outward";
     const res = await handleUpdateStock(cat, mv.code, mv.delta, `Undo ${label} entry (stock adjust)`);

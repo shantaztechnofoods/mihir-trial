@@ -17,7 +17,7 @@ import { makeInFlight, makeLatest } from "../utils/inFlight.js";
 import { readLocalJson, isStaleList } from "../utils/fetchAll.js";
 import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
-import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType } from "../auth/auditStore.js";
+import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType, setAuditFailListener } from "../auth/auditStore.js";
 import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE, applySavedInwardRow } from "../utils/stockEntryUndo.js";
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
@@ -25,7 +25,8 @@ import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settings
 import { adminSettingsPatch } from "../utils/adminSettingsKeys.js";
 import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel, withLiveWorkCalendar } from "../utils/workDays.js";
 import { listVendors } from "../stores/vendorsStore.js";
-import { fetchItems, fetchArchivedItems, updateStockAndHistory } from "../stores/itemsStore.js";
+import { fetchItems, fetchArchivedItems, updateStockAndHistory, fetchItemStock } from "../stores/itemsStore.js";
+import { needsLiveCheck, planAfterLiveRead } from "../utils/stockClampGuard.js";
 import { fetchBOMs } from "../stores/bomsStore.js";
 import { fetchPOs } from "../stores/posStore.js";
 import { fetchInward, createInward } from "../stores/inwardStore.js";
@@ -507,6 +508,13 @@ export default function App() {
   const dismissSaveError = useCallback((id) => {
     setSaveErrors((prev) => prev.filter((e) => e.id !== id));
   }, []);
+  // 2026-12-07 (data-safety C-4) — an audit row the database refused (or the device could not
+  // store) was only a console line; it is now the same red "Not saved" toast as any other save.
+  useEffect(() => setAuditFailListener(({ entry, message }) => {
+    // One "Audit" toast per distinct error (notSaved collapses identical repeats).
+    console.warn("[audit] not saved", entry && entry.action, message);
+    notSaved("Audit", message);
+  }), [notSaved]);
   // In-flight PO-receive guard — blocks duplicate movement writes from rapid double-clicks
   // before the optimistic status flip to "received" has rendered.
   const receivingRef = useRef(new Set());
@@ -1031,7 +1039,8 @@ export default function App() {
     return res;
   };
 
-  const handleUpdateStock = async (category, code, rawDelta, eventType = null) => {
+  // liveRechecked (internal): set only by the one recursive call below — at most ONE live re-check.
+  const handleUpdateStock = async (category, code, rawDelta, eventType = null, liveRechecked = false) => {
     // 2026-12-05 (bug hunt) — a string qty ("5") made `stock + delta` a string
     // concat (10 + "5" = "105"); an empty/garbage input made it NaN and the
     // NaN reached the stock column and the RPC. Coerce once, refuse non-numbers.
@@ -1058,6 +1067,28 @@ export default function App() {
     const beforeStock  = before ? (Number(before.stock) || 0) : 0;
     const clampedStock = before ? roundQty(Math.max(0, beforeStock + delta)) : null;
     const actualDelta  = before ? roundQty(clampedStock - beforeStock) : delta;
+    // 2026-12-07 (data-safety C-8 / R-F1) — the clamp above uses the screen's stock. When it
+    // would send LESS than asked (another device's inward not synced yet, or no stock), the
+    // movement was silently shrunk (or a zero movement hit the RPC) while the outward row kept
+    // the full qty. Re-read the live stock: enough → move the full qty; still short → refuse.
+    if (needsLiveCheck({ supabase: isSupabaseEnabled(), hasItem: !!before, delta, beforeStock, rechecked: liveRechecked })) {
+      const name = before.name || code;
+      const plan = planAfterLiveRead(await fetchItemStock(code), delta);
+      if (plan.action === "refuse") {
+        flashStockError(`${name}: ${plan.error}`);
+        if (plan.shortage) reconcileItems();   // show the database stock
+        return { success: false, error: plan.error, shortage: !!plan.shortage, liveStock: plan.liveStock };
+      }
+      const live = { stock: plan.liveStock };
+      // The database has enough: adopt its stock, then run the normal path for the FULL qty.
+      const patch = (src) => {
+        const c = catOf(src);
+        return Array.isArray(src[c]) ? { ...src, [c]: src[c].map((i) => (i.code === code ? { ...i, stock: live.stock } : i)) } : src;
+      };
+      itemsRef.current = patch(itemsRef.current || {});
+      setItems((prev) => patch(prev));
+      return handleUpdateStock(category, code, rawDelta, eventType, true);   // never re-checks again
+    }
     if (before) {
       itemsRef.current = { ...cur, [cat]: cur[cat].map((i) => (i.code === code ? { ...i, stock: clampedStock } : i)) };
     }
