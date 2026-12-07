@@ -115,16 +115,17 @@ export const fitAllowedByDb = ({ job, machine = null, isAdmin = false, myDepartm
   return !!canFinish && !!owner && depts.includes(effDept(owner));
 };
 
-export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, action = "complete", dbScoped = false, unscoped = false } = {}) => {
+export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, unscoped = false, action = "complete", dbScoped = false } = {}) => {
   if (!job) return false;
   if (isAdmin) return true;
   if (action === "receive" && job.assignedDepartment === "Stores" && canInward) return true;
   // 2026-12-07 — with the database, a non-admin without departments cannot
   // receive (pending_can_act / fit_pending_part refuse): hide "Part received".
-  // Work completed / Close job likewise, unless the database treats the user
-  // as unscoped (Machines → updateStage / configDept / release: dept_unscoped).
+  // Work completed / Close job likewise. A permission-unscoped user (Machines →
+  // updateStage / configDept / release, the database's dept_unscoped) may still
+  // receive and complete (receive_pending_part / pending_can_act, 058).
   const noDepts = !(Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean).length;
-  if (dbScoped && noDepts && (action === "receive" || !unscoped)) return false;
+  if (dbScoped && noDepts && !unscoped) return false;
   return !!canFinish && pendingJobOwnedBy(job, machine, myDepartments);
 };
 

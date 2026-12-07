@@ -114,7 +114,7 @@ export function createPendingJobsHandlers(shell) {
       // the one holding the machine (2026-12-07, restored as before 6 Dec).
       // The database function stays the real enforcer (055/058).
       const mach = machineLog.find((x) => String(x.id) === String(p.machineId));
-      const okR = canActOnPendingJob({ job: p, machine: mach, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), canInward: !!authCanDo("inward", "submit"), action: "receive", dbScoped: isSupabaseEnabled() });
+      const okR = canActOnPendingJob({ job: p, machine: mach, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), canInward: !!authCanDo("inward", "submit"), unscoped: dbUnscopedBy(authCanDo), action: "receive", dbScoped: isSupabaseEnabled() });
       if (!okR) return { success: false, error: "You can only record received parts for your own department's jobs." };
     }
     // 2026-11-02 — receive the quantity that actually arrived. One receipt per
@@ -131,7 +131,9 @@ export function createPendingJobsHandlers(shell) {
       const machine = machineLog.find((m) => String(m.id) === String(p.machineId)) || null;
       // 2026-12-06 — the receipt records the ACTOR's real department; falls
       // back to the job's department, then where the machine is now.
-      const receivedInDepartment = pendingJobActorDepartment({ currentUser, job: p, machine }) || p.assignedDepartment || machine?.currentDepartment || machine?.stage || "";
+      // 2026-12-07 (watcher) — a user without departments (e.g. an admin) is
+      // recorded with the job's department, as in 950a982 (not "Admin").
+      const receivedInDepartment = (myDepts().length ? pendingJobActorDepartment({ currentUser, job: p, machine }) : "") || p.assignedDepartment || machine?.currentDepartment || machine?.stage || "";
       const byName = currentUser.fullName || currentUser.username || "";
       const res = await receivePendingPart(id, { qty: recvQty, notes: String(notes || "").trim(), verification, department: receivedInDepartment, receivedBy: currentUser.id, receivedByName: byName });
       if (!res.success) return res;

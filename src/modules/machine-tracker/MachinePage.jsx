@@ -887,7 +887,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const jobMachineOf = (p) => (machineLog || []).find((x) => String(x.id) === String(p?.machineId)) || null;
   // 2026-12-07 — restored: the department holding the machine may act too;
   // with the database a non-admin without departments sees no "Part received".
-  const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), action: "receive", dbScoped: isSupabaseEnabled() });
+  const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), unscoped: dbUnscopedBy(canDo), action: "receive", dbScoped: isSupabaseEnabled() });
   // 2026-12-07 — Work completed / Close job hidden where the database refuses it (no departments, not unscoped).
   const canCompleteJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), action: "complete", dbScoped: isSupabaseEnabled(), unscoped: dbUnscopedBy(canDo) });
   // A floor login is one that works machines through the handover chain and is

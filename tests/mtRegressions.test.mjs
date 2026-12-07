@@ -180,6 +180,8 @@ test("05#2 an admin without a department records the machine's current departmen
   assert.equal(pendingJobActorDepartment({ currentUser: { role: "Admin", departments: [] }, job, machine: { currentDepartment: "Trial" } }), "Trial");
   assert.equal(pendingJobActorDepartment({ currentUser: { role: "super_admin" }, job, machine: { stage: "Mechanical" } }), "Mechanical");
   assert.notEqual(pendingJobActorDepartment({ currentUser: { role: "Admin" }, job, machine: null }), "Admin");
+  // receipt by a user without departments: the job's department first, as in 950a982
+  assert.match(PJ, /const receivedInDepartment = \(myDepts\(\)\.length \? pendingJobActorDepartment\(\{ currentUser, job: p, machine \}\) : ""\) \|\| p\.assignedDepartment \|\|/);
 });
 
 // ── 05 #3 / #4 — During-Work Checks save only (no jobs, so no repeat jobs) ──
@@ -230,6 +232,7 @@ test("14#6 Part received is hidden when the database would refuse it (non-admin,
   assert.equal(canActOnPendingJob({ job, machine: null, myDepartments: [], canFinish: true, action: "receive", dbScoped: true }), false);
   assert.equal(canActOnPendingJob({ job, machine: null, myDepartments: [], canFinish: true, action: "receive", dbScoped: false }), true, "local mode unchanged");
   assert.equal(canActOnPendingJob({ job: { assignedDepartment: "Stores" }, myDepartments: [], canInward: true, action: "receive", dbScoped: true }), true, "Stores + inward still");
+  assert.equal(canActOnPendingJob({ job, machine: null, myDepartments: [], canFinish: true, unscoped: true, action: "receive", dbScoped: true }), true, "dept_unscoped (updateStage / configDept / release) may still receive (058)");
   // fit_pending_part (078) rule: the job's department (or the machine's when unassigned), admin, or Stores + inward
   assert.equal(fitAllowedByDb({ job, myDepartments: ["Electrical"], canFinish: true }), true);
   assert.equal(fitAllowedByDb({ job, machine: { currentDepartment: "Trial" }, myDepartments: ["Trial"], canFinish: true }), false, "holding dept: receipt only, no fit call");
