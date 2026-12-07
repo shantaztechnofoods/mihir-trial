@@ -83,6 +83,9 @@ const TYPE_META = {
   checklist_template_restored: { label: "Checklist Restored",     color: "#15803d" },
   data_backup_downloaded: { label: "Backup Downloaded",   color: "#2E50D6" },
   data_backup_failed:     { label: "Backup Failed",       color: "#b91c1c" },
+  pending_item_fitted:    { label: "Pending Part Fitted", color: "#15803d" },
+  pending_item_fit_failed: { label: "Pending Part Fit Failed", color: "#b91c1c" },
+  work_day_override_set:  { label: "Work Day Changed",    color: "#6d28d9" },
 };
 
 function fmtTs(iso) {
@@ -175,7 +178,13 @@ export default function AuditHistoryPage() {
       setLogs(mergeAuditRows(remote, getAuditLog()));
     };
     pull();
-    const unsub = subscribeAudit(() => { pull(); });
+    // 2026-12-07 — follow the local log at once (as before #406): your own new
+    // action shows immediately, even when the DB read below fails.
+    const unsub = subscribeAudit((next) => {
+      if (cancelled) return;
+      setLogs(mergeAuditRows(remoteRef.current || [], next));
+      pull();
+    });
     return () => { cancelled = true; unsub(); };
   }, [live]);
 
