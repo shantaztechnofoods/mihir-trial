@@ -25,6 +25,9 @@ Company and app settings, report language, PO template (from modules/order-pipel
 | `settingsUi.jsx` | 42 |
 | `settings.css` | 44 — Settings-only styles (`.settings-tabs`, `.st-save` / `.st-x` / `[data-save-modules]` touch sizes, `.dept-head-*`, `[data-report-master] .rm-tick`), moved verbatim from `src/index.css` (modules/fold-settings-css, 2026-11-27); imported by `SettingsPage.jsx`. The `.org-group*` rules stay in index.css (BOM Edit uses them too), and so does world-ui.css's Petrol `--st-save*` theme tokens. |
 | `backupData.js` | 152 — fresh read-only data for Data & Backup: in Supabase mode Backup Now / Export Excel read every table from the database (SELECT only, paged) |
+| `settingsMerge.js` | 30 — `mergeFormOntoLive`: a Settings save sends the live settings with only the keys this form changed on top, so a dirty form never puts back a key another admin saved meanwhile (2026-12-07) |
+| `imageUpload.js` | 15 — `imageFileProblem`: the report signature / stamp (and the unused `handleLogoUpload`) refuse non-image files and keep the size limit (2026-12-07) |
+| `driveBackupPoll.js` | 11 — `shouldStopPolling`: the Drive backup panel stops polling only after a successful status read (2026-12-07) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `SettingsPage`

@@ -30,6 +30,8 @@ import { localIsoDate } from "../../stores/localDate.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText, canBackupData } from "./backupData.js";
+import { mergeFormOntoLive, parseBase } from "./settingsMerge.js";
+import { imageFileProblem } from "./imageUpload.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 
 export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, onSave, isSuperAdmin = false, canDo = () => true, onRegisterSignature, currentUser = null,
@@ -70,9 +72,11 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
     lastSavedSnapshotRef.current = JSON.stringify(initialSettings);
     setSettings(incoming);
   }, [initialSettings]);
-  const [tab,      setTab]      = useState(initialTab);  // Settings tab: company | po | inventory | notifications | data
+  // tabPick = the tab the user chose; `tab` (below) = the one actually shown, which is
+  // always a visible tab (a module switched OFF elsewhere hides its tab and its content).
+  const [tabPick,  setTab]      = useState(initialTab);  // Settings tab: company | po | inventory | notifications | data
   const tabBarRef = useRef(null);
-  useTabIndicator(tabBarRef, tab, { variant: "line" });   // motion3: underline slides
+  useTabIndicator(tabBarRef, tabPick, { variant: "line" });   // motion3: underline slides
   const [saved,    setSaved]    = useState(false);
   const [backupOk, setBackupOk] = useState(false);
   // Data & Backup: progress while the database is read, and a red line when a table fails.
@@ -87,9 +91,22 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   const handleLogoUpload = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    const problem = imageFileProblem(file, 600 * 1024);   // same 600 KB limit as the Company tab logo
+    if (problem) { alert(problem); e.target.value = ""; return; }
     const reader = new FileReader();
     reader.onload = (ev) => upd("logo", ev.target.result);
     reader.readAsDataURL(file);
+  };
+
+  // 2026-12-07 (hunt: reports/settings) — a save sends the live settings with only the
+  // keys this form changed on top (settingsMerge.js), so a dirty form can no longer put
+  // back a key another admin saved meanwhile. Nothing saved elsewhere → exactly the form.
+  const onTopOfLive = (form) => {
+    const base = parseBase(formBaseRef.current);
+    if (!base) return form;
+    const live = { ...SETTINGS_DEFAULTS, ...initialSettings };
+    if (JSON.stringify(live) === formBaseRef.current) return form;
+    return mergeFormOntoLive(form, base, live);
   };
 
   // Save now AWAITS the result. Success → green "✅ Saved!" + snapshot updates.
@@ -98,8 +115,9 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // current edits even before React has flushed the local state update.
   const handleSave = async (latestPo) => {
     setSaveError("");
-    const next = latestPo ? { ...settings, po: latestPo } : settings;
-    if (latestPo) setSettings(next);  // commit any pending po edits before persistence
+    const form = latestPo ? { ...settings, po: latestPo } : settings;
+    const next = onTopOfLive(form);   // only the keys this form changed; others stay as saved elsewhere
+    if (latestPo || next !== form) setSettings(next);  // commit any pending po edits before persistence
     const res = await onSave?.(next);
     if (res && res.success === false) {
       setSaveError(res.error || "Save failed. Please retry.");
@@ -122,7 +140,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // forgotten draft, so those panels persist per row and say so.
   const persistPatch = async (key, value) => {
     setSaveError("");
-    const next = { ...settings, [key]: value };
+    const next = onTopOfLive({ ...settings, [key]: value });
     setSettings(next);
     const res = await onSave?.(next);
     if (res && res.success === false) {
@@ -257,7 +275,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // Tabs of a switched-OFF module (Purchase Order, Inventory, WhatsApp alerts) hide with it.
   const moduleTabs = typeof moduleOn === "function" ? SETTINGS_TABS.filter((t) => !SETTINGS_TAB_MODULE[t.id] || moduleOn(SETTINGS_TAB_MODULE[t.id])) : SETTINGS_TABS;
   const visibleTabs = restrictTabs ? moduleTabs.filter((t) => restrictTabs.includes(t.id)) : moduleTabs;
-  const activeTab = visibleTabs.find((t) => t.id === tab) || visibleTabs[0];
+  const activeTab = visibleTabs.find((t) => t.id === tabPick) || visibleTabs[0] || { id: "", label: "", desc: "" };
+  const tab = activeTab.id;
 
   return (
     <div className="flex-1 overflow-y-auto">
@@ -405,7 +424,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                     <label className="text-[11px] font-bold px-3 py-1.5 rounded-lg border cursor-pointer" style={{ borderColor: "rgba(17,24,39,0.15)", opacity: canEdit ? 1 : 0.6 }}>
                       Upload image
                       <input type="file" accept="image/*" disabled={!canEdit} className="hidden"
-                             onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; if (f.size > 300 * 1024) { alert("Please use an image under 300 KB."); return; } const r = new FileReader(); r.onload = () => setRc({ signatureImage: String(r.result || "") }); r.readAsDataURL(f); e.target.value = ""; }} />
+                             onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const bad = imageFileProblem(f, 300 * 1024); if (bad) { alert(bad); e.target.value = ""; return; } const r = new FileReader(); r.onload = () => setRc({ signatureImage: String(r.result || "") }); r.readAsDataURL(f); e.target.value = ""; }} />
                     </label>
                     {rc.signatureImage && canEdit && <button type="button" onClick={() => setRc({ signatureImage: "" })} className="text-[11px] font-bold text-red-600 underline">Remove</button>}
                     <input value={rc.signatureLabel || ""} disabled={!canEdit} onChange={(e) => setRc({ signatureLabel: e.target.value })} placeholder="Label under the signature (e.g. Authorised Signatory)"

@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { driveBackup } from "../../stores/adminApi.js";
+import { shouldStopPolling } from "./driveBackupPoll.js";
 
 const fmt = (iso) => {
   if (!iso) return "";
@@ -43,7 +44,7 @@ export function DriveBackupPanel() {
     const r = await driveBackup("status");
     if (r.success) { setSt(r); setNotDeployed(false); }
     else if (r.notDeployed) { setNotDeployed(true); setMsg(null); }
-    else setMsg({ tone: "err", text: r.error });
+    else setMsg({ tone: "err", text: r.error || "Could not reach the backup service. Check the internet and try again." });
     return r;
   }, []);
 
@@ -56,8 +57,7 @@ export function DriveBackupPanel() {
     if (!running && Date.now() > watchUntil.current) return undefined;
     const t = setInterval(async () => {
       const r = await load();
-      const stillRunning = (r?.runs || []).some((x) => x.status === "queued" || x.status === "running");
-      if (!stillRunning && Date.now() > watchUntil.current) clearInterval(t);
+      if (shouldStopPolling(r, Date.now(), watchUntil.current)) clearInterval(t);
     }, 8000);
     return () => clearInterval(t);
   }, [live, running, watch, load]);
@@ -77,7 +77,7 @@ export function DriveBackupPanel() {
     setBusy("");
     if (!r.success) {
       if (r.notDeployed) { setNotDeployed(true); setMsg(null); return; }
-      setMsg({ tone: "err", text: r.error });
+      setMsg({ tone: "err", text: r.error || "Could not reach the backup service. Check the internet and try again." });
       return;
     }
     if (action === "connect" && r.url) {

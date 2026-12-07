@@ -472,10 +472,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 
 * **History & Reports** (`HistoryPage`, nav `history`): tabs Activity Log, Purchase History, Machine History, Inventory Movement,
   Current Stock, **Low Stock report**, Vendor History, Pending History, Reports Dashboard with an auto monthly report
-  (`HistoryPage.jsx:180-188`, `:920`); filters; CSV / Excel / PDF `:172-174`; Print / Save as PDF `:114`.
+  (`HistoryPage.jsx:180-188`, `:920`); filters; CSV / Excel / PDF `:172-174` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:114`.
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:47-54`); Reset filters `:453`;
-  Excel/CSV download `:485`; Save customer PDF `:491`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
+  Excel/CSV download `:485` (click = Excel, Shift-click or right-click = a real `.csv`; `reportExportFileName`); Save customer PDF `:491`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
   Who sees what (`reportCenterLogic.js`, restored 2026-12-07): every role that can open Reports sees every tab (Machine journey: admins only);
   Report Master does **not** gate tabs, only the PDF buttons. Department logins see only their departments' rows; admins, Production Head
   and users with no department see all rows. "Open pending" = status open in every table; "Accepted late", Held handovers and the
@@ -552,6 +552,10 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 * **Notifications** `:689`: WhatsApp keys, owner/heads numbers, which alerts (issue raised, transfer complete, deadline exceeded, daily summary), email alerts.
 * **Data & Backup** `:802`: Export Excel (`handleExportExcel` `SettingsPage.jsx:200`), backup download (`handleBackup` `SettingsPage.jsx:169`), **Google Drive backup**
   (Back up now, Download latest ZIP, Connect Google Drive; `DriveBackupPanel.jsx:123-133`, migration 071, `supabase/functions/drive-backup`, runs 1 PM and 9 PM IST).
+* **Saving** (2026-12-07): Save Changes and the per-row saves send the live settings with only the keys this form changed
+  on top (`settingsMerge.js`), so a form left open never puts back a key another admin saved. The report signature / stamp
+  upload accepts images only (`imageUpload.js`). The Drive backup panel keeps polling after a failed status read (`driveBackupPoll.js`).
+  A tab of a switched-off module hides with its content.
 * **Modules** (super admin) `:797` → `handleSaveModules` `handlers.js:25`.
 * Admin cleanup panel (disabled) → `handleAdminCleanupDone` `handlers.js:58`; signature registration; build badge.
 * Permission `machines.configDept` gates workflow and checklist edits.
