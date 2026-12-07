@@ -66,6 +66,12 @@ function fromRow(r) {
 export async function recordMovement(itemCode, movementType, signedQty, opts = {}) {
   console.info("[stock_movement] record", { itemCode, movementType, signedQty, ref: opts.referenceId });
   if (!isSupabaseEnabled()) return { success: true, localOnly: true };
+  // 2026-12-07 (hunt) — NaN / Infinity / "abc" became JSON null in the RPC
+  // body. Refuse before the call; every caller already handles success:false.
+  if (typeof signedQty !== "number" || !Number.isFinite(signedQty)) {
+    console.error("[stock_movement] refused — quantity is not a number", { itemCode, signedQty });
+    return { success: false, error: `invalid quantity "${signedQty}" — nothing was changed` };
+  }
   const c = getSupabase();
   if (!c) return { success: false, error: "Supabase not configured" };
   const { data, error } = await c.rpc("record_stock_movement", {
