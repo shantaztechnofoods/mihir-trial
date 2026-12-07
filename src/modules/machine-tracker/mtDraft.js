@@ -25,12 +25,16 @@ export const DRAFT_FIELDS = Object.freeze({
 
 // `match` pins the draft to the same hand-over / department so a draft never
 // leaks onto a later, different hop of the same machine.
-export function pickDraft(action, modal, match) {
+// 2026-12-07 — `by` (the signed-in user id) is kept with the draft: a drawn
+// signature is restored only for that same user (applyDraft), never into the
+// next person's popup on a shared phone.
+export const DRAFT_PERSONAL_FIELDS = Object.freeze(["sigSvg"]);
+export function pickDraft(action, modal, match, by = null) {
   const fields = DRAFT_FIELDS[action];
   if (!fields || !modal) return null;
   const data = {};
   for (const f of fields) if (modal[f] !== undefined) data[f] = modal[f];
-  return { v: 1, action, match: match == null ? "" : String(match), data };
+  return { v: 1, action, match: match == null ? "" : String(match), by: by == null ? "" : String(by), data };
 }
 
 // True when the draft holds something the worker actually entered (compared
@@ -78,12 +82,14 @@ export function mergeDraftAnswers(fresh, draft) {
 
 // The popup state to open with: the fresh state, with the draft's fields laid
 // over it. Returns { state, restored }.
-export function applyDraft(action, fresh, draft) {
+export function applyDraft(action, fresh, draft, userId = null) {
   if (!fresh || !draft || !draft.data) return { state: fresh, restored: false };
   const out = { ...fresh };
   let restored = false;
+  const sameUser = !!draft.by && userId != null && String(draft.by) === String(userId);
   for (const f of DRAFT_FIELDS[action] || []) {
     if (!(f in draft.data)) continue;
+    if (DRAFT_PERSONAL_FIELDS.includes(f) && !sameUser) continue;
     let v = draft.data[f];
     if (f === "checklistAnswers" || f === "answers") { if (!sameChecklist(fresh[f], v)) continue; v = mergeDraftAnswers(fresh[f], v); }
     if (JSON.stringify(v) === JSON.stringify(fresh[f])) continue;
