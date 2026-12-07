@@ -110,6 +110,10 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
   const readyList = [];
   const todayKey = localDateKey(now);
   let readyToday = 0, readyTotal = 0, inProduction = 0;
+  // 2026-12-07 (hardening) — only pending hand-overs can match, so search those (same
+  // order, same first match). Scanning every hand-over for every machine was
+  // machines × hand-overs per minute tick (3,000 × 9,000 ≈ 0.65 s; 10,000 × 30,000 ≈ 2 s).
+  const pendingHos = (Array.isArray(handovers) ? handovers : []).filter((h) => h && h.status === "pending");
 
   for (const m of Array.isArray(machines) ? machines : []) {
     if (!m) continue;
@@ -119,7 +123,7 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
       if (at != null && localDateKey(at) === todayKey) { readyToday += 1; readyList.push({ id: m.id, serial: m.serialNo || "", name: m.bomLabel || m.label || m.bomKey || "Machine", bomKey: m.bomKey || "" }); }
       continue;
     }
-    const h = pendingHandoverOf(m, handovers);
+    const h = pendingHandoverOf(m, pendingHos);
     // On the rack: BOM issued, or assembled and parked until a head releases it.
     if (m.stage === "BOM Issued" || awaitingRelease(h)) {
       stages.Rack.count += 1;
