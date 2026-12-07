@@ -21,6 +21,9 @@ on:
     branches: ["**"]
   pull_request:
     branches: ["**"]
+    # edited / labeled / unlabeled: adding the "owner-approved-logic" label or the
+    # "Owner approval:" body line re-runs the logic lock (step "Logic lock" in job ci).
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 # Least privilege for the GITHUB_TOKEN; jobs that need more ask for it (e2e-shard).
 permissions:
@@ -36,10 +39,17 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read        # logic lock reads the PR's labels + body (REST, no GraphQL)
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # pull_request checks out the PR merge commit; depth 2 keeps its first parent (the
+          # base) so the logic lock can diff HEAD^1..HEAD. Push runs are unaffected.
+          fetch-depth: 2
 
       - name: Setup Node
         id: node
@@ -87,6 +97,21 @@ jobs:
         # Main chunk / first-download size limits from scripts/health-check.mjs,
         # measured on the dist/ the step above just built.
         run: node scripts/health-check.mjs --only bundle --require-dist
+
+      - name: Logic lock (owner approval for removed / changed logic)
+        # Owner rule P2 / CLAUDE.md rule 15 (2026-12-07 17:08): old logic is never removed or
+        # changed silently. Fails the PR when it removes or weakens a docs/FEATURES.json entry or a
+        # docs/OWNER-RULES.md rule, deletes a src/ line holding a FEATURES.json evidence string,
+        # removes / changes lines of src/**/*Rules.js, src/**/handlers.js, src/stores/*.js,
+        # supabase/migrations/*, or weakens the lock itself — unless the PR has the label
+        # "owner-approved-logic" AND a body line 'Owner approval: <date> <time> "<quote>"'.
+        # Pure additions pass. Pure node (no npm install), reads the PR via REST with the
+        # read-only GITHUB_TOKEN. Pull requests only; runs even when the steps above failed, so its verdict always shows.
+        # Logic + tests: scripts/logic-lock.mjs, tests/logicLock.test.mjs.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: node scripts/logic-lock.mjs
 
   # ── Health guard: module-folder imports (resolve, no cycles, layer rules,
   # index.js-only cross-module imports), named-import ↔ export wiring, the

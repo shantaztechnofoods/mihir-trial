@@ -10,6 +10,14 @@ Vercel project: **`mihir-trial`** · Supabase project display name: **MIHIR TRIA
 Production branch: **`main`** (auto-deploys to Vercel)
 Rollback tag: **`erp-pre-restore-32e3ffe`**
 
+> ### ⛔ HIGHEST RULE — READ FIRST, BEFORE ANY EDIT (owner, 2026-12-07 17:10)
+>
+> **READ FIRST, BEFORE ANY EDIT: `docs/OWNER-RULES.md`, `docs/FEATURES.json`, `docs/FEATURE-MAP.md`.
+> Never remove, hide, replace or rewrite existing logic or features without the owner's explicit
+> yes, quoted with date and time in the PR body plus the `owner-approved-logic` label. Only ADD and GUARD.**
+>
+> Enforced by the `ci` step "Logic lock" (`scripts/logic-lock.mjs`) — see rule 15.
+
 ## 1. What this repo is
 
 A single-tenant purchase-and-inventory ERP for Shantaz Technofoods. One
@@ -105,6 +113,20 @@ offline dev.
 
 13. **Changing a rule in docs/OWNER-RULES.md needs the owner's yes in chat; update the test in the same PR.**
     `tests/ownerRules.test.mjs` pins each rule (the LOGIC LOCK).
+
+15. **LOGIC LOCK — old logic is never removed or changed silently; only ADD and GUARD**
+    (owner's yes in chat, 2026-12-07 17:08: "logic kabhi na badle uske liye kya karna chahiye vo
+    bhi kar dena"; owner rule P2). `docs/FEATURES.json` lists every user-facing capability with
+    evidence (UI string + handler); `tests/featureInventory.test.mjs` fails when any evidence leaves
+    `src/`. On every pull request the `ci` step "Logic lock" (`scripts/logic-lock.mjs`, tested by
+    `tests/logicLock.test.mjs`) fails when the PR (a) removes or weakens a FEATURES.json entry or an
+    OWNER-RULES.md rule, (b) deletes a `src/` line holding a FEATURES.json evidence string without
+    adding it back, (c) removes or changes a line of `src/**/*Rules.js`, `src/**/handlers.js`,
+    `src/stores/*.js` or `supabase/migrations/*`, or (d) weakens the lock itself — unless the PR has
+    the label `owner-approved-logic` AND a body line `Owner approval: <date> <time> "<owner's words>"`.
+    Pure additions always pass. Never add that label or line without the owner's real yes in chat.
+    A new feature adds its entry to `docs/FEATURES.json` in the same PR. Check locally with
+    `node scripts/logic-lock.mjs --base origin/main`.
 
 ## 3. Post-mortem: the 2b71bbc regression (why these rules exist)
 
