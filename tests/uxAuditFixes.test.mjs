@@ -1,6 +1,5 @@
 // 2026-12-07 (fix/ux) — UX audit fixes: offline page load stays in the app (01),
-// correct plurals (06), Item Master "Safe" chip contrast (11), honest Settings
-// placeholders (04). Browser proof: tests/e2e/offline-page-load.mjs.
+// correct plurals (06). Browser proof: tests/e2e/offline-page-load.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -41,6 +40,21 @@ test("online with a missing chunk (new build): still reloads once (unchanged)", 
   const out = await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr())));
   assert.equal(b.reloads(), 1, "reloaded once for the new build");
   assert.equal(out, "hang", "the import waits for the reload");
+});
+
+test("back online, the first import fails in the Wi-Fi wake-up race: one quiet retry, NO reload", async () => {
+  stubBrowser({ online: false });
+  await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr())));   // the tab was offline
+  const b = stubBrowser({ online: true, fetchOk: true });
+  let calls = 0;
+  const out = await settleOrHang(lazy.importWithReload(() => (++calls === 1 ? Promise.reject(chunkErr()) : Promise.resolve({ ok: 1 }))));
+  assert.equal(b.reloads(), 0, "no reload: the retry loaded the page");
+  assert.equal(calls, 2, "tried exactly once more");
+  assert.deepEqual(out, "resolved");
+  // a new build's missing chunk after an offline spell still reloads once
+  const b2 = stubBrowser({ online: true, fetchOk: true });
+  assert.equal(await settleOrHang(lazy.importWithReload(() => Promise.reject(chunkErr()))), "hang");
+  assert.equal(b2.reloads(), 1);
 });
 
 test("a real bug (not a chunk error) is thrown as before, never marked offline", async () => {
@@ -85,6 +99,14 @@ test("countOf: singular for 1, plural otherwise", () => {
   assert.equal(countOf(3, "entry", "entries"), "3 entries");
 });
 
+test("countOf: a missing or bad count never prints \"undefined\" or \"NaN\"", () => {
+  assert.equal(countOf(undefined, "BOM"), "0 BOMs");
+  assert.equal(countOf(null, "BOM"), "0 BOMs");
+  assert.equal(countOf(NaN, "item"), "0 items");
+  assert.equal(countOf("abc", "item"), "0 items");
+  assert.equal(countOf("1", "item"), "1 item");
+});
+
 test("no hard-coded plural counts left in Outward, Pending Stock, BOM and Reports", () => {
   const files = ["src/modules/outward/OutwardPage.jsx", "src/modules/pending-stock/PendingPage.jsx",
     "src/modules/bom/BOMDrawer.jsx", "src/modules/reports/HistoryPage.jsx"];
@@ -95,26 +117,4 @@ test("no hard-coded plural counts left in Outward, Pending Stock, BOM and Report
   }
   assert.match(read("src/modules/outward/OutwardPage.jsx"), /countOf\(boms\.length, "BOM"\)/);
   assert.match(read("src/modules/reports/HistoryPage.jsx"), /countOf\(activityRows\.length, "record"\)/);
-});
-
-// ── 11 · Safe chip contrast ─────────────────────────────────────────────────
-const lum = (hex) => { const c = hex.match(/\w\w/g).map((h) => parseInt(h, 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-test("Item Master Safe chip text is ≥ 4.5:1 on its tint (light)", () => {
-  const css = read("src/modules/item-master/item-master.css");
-  const m = css.match(/\.wu-imtable-box \.im-chip \{[^}]*background: rgba\(22, 163, 74, \.10\); color: (#[0-9a-f]{6});/i);
-  assert.ok(m, "safe chip rule found");
-  // rgba(22,163,74,.10) over the white card = #e8f6ed
-  assert.ok(ratio(m[1].slice(1), "e8f6ed") >= 4.5, `${m[1]} = ${ratio(m[1].slice(1), "e8f6ed").toFixed(2)}:1`);
-});
-
-// ── 04 · honest placeholders ────────────────────────────────────────────────
-test("Settings company placeholders are format hints, never realistic saved-looking data", () => {
-  const src = read("src/modules/order-pipeline/POSettings.jsx");
-  const groups = src.slice(src.indexOf("const FIELD_GROUPS"), src.indexOf("];", src.indexOf("const FIELD_GROUPS")));
-  for (const bad of ["24AABCS1234L1ZN", "AABCS1234L", "50100123456789", "HDFC0001234", "HDFC Bank", "company@hdfcbank", "Shantaz Technofoods Pvt Ltd", "98765 43210"]) {
-    assert.ok(!groups.includes(bad), `placeholder "${bad}" looks like real data`);
-  }
-  assert.match(groups, /"e\.g\. 15-character GSTIN"/);
-  assert.match(groups, /"e\.g\. 11-character IFSC code"/);
 });

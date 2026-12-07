@@ -21,7 +21,11 @@ export const roundQty = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
 // 2026-12-07 (fix/ux-plurals, UX audit 06) — "1 BOM", "2 BOMs"; never "1 BOMs".
 // countOf(1, "component") → "1 component"; countOf(3, "component") → "3 components";
 // an irregular plural goes in the third argument: countOf(2, "entry", "entries").
-export const countOf = (n, one, many = `${one}s`) => `${n} ${Number(n) === 1 ? one : many}`;
+// A missing or bad count (undefined, null, NaN) reads "0 BOMs", never "undefined BOMs".
+export const countOf = (n, one, many = `${one}s`) => {
+  const c = Number.isFinite(Number(n)) && n !== null ? Number(n) : 0;
+  return `${c} ${c === 1 ? one : many}`;
+};
 
 export const recomputeStatus = (stock, min) =>
   stock <= 0                            ? "critical"

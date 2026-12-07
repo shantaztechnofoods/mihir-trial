@@ -65,12 +65,27 @@ function TileStatus({ bad }) {
 
 // ─── DASHBOARD PAGE ───────────────────────────────────────────────────────────
 
+// Hardening (2026-12-07): a list prop as an array without empty rows. The same
+// array comes back when it is already clean.
+const NO_ROWS = Object.freeze([]);
+export function safeList(v) {
+  if (!Array.isArray(v)) return NO_ROWS;
+  return v.some((x) => !x) ? v.filter(Boolean) : v;
+}
+
 export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLog = [], pendingLog = [], followUps = [], handovers = [], pendingHandoverItems = [], onNavigate, settings = SETTINGS_DEFAULTS, canView = null,
   // 2026-11-05 — opens Machine Tracker on one of its filters ("active",
   // "onRack", "completed", "hold"); falls back to plain navigation.
   onOpenMachines = null, bomDefs = null,
   // 2026-12-05 — data health self-check; App passes null to non-admins.
   dataHealth = null }) {
+  // 2026-12-07 (hardening) — a null prop, a null category list or a null row used to
+  // throw here and blank the first page everyone opens. Valid lists are passed on
+  // unchanged (same array), so memoised children do not re-run.
+  items = items && typeof items === "object" ? items : {};
+  pos = safeList(pos); machineLog = safeList(machineLog); pendingLog = safeList(pendingLog);
+  followUps = safeList(followUps); handovers = safeList(handovers); pendingHandoverItems = safeList(pendingHandoverItems);
+  settings = settings || SETTINGS_DEFAULTS;
   // 2026-11-04 — a login that may not open a page (e.g. a Production Head and
   // Order Pipeline) used to get buttons that silently did nothing.
   const canOpen = (id) => typeof canView !== "function" || canView(id);
@@ -79,7 +94,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   const go = (id) => { if (canOpen(id)) onNavigate?.(id); };
   const showPOs = canOpen("pipeline");
   const allItems = Object.entries(items).flatMap(([cat, list]) =>
-    list.map((i) => ({ ...i, category: cat }))
+    safeList(list).map((i) => ({ ...i, category: cat }))
   );
   const criticalItems = allItems.filter((i) => i.status === "critical");
   const warningItems  = allItems.filter((i) => i.status === "warning");
@@ -94,7 +109,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   const moveSignal = allItems.reduce((s, i) => s + (i.stock || 0), 0) + ":" + allItems.length;
   useEffect(() => {
     let cancelled = false;
-    fetchRecentMovements({ limit: 8 }).then((rows) => { if (!cancelled) setRecentMoves(rows || []); });
+    fetchRecentMovements({ limit: 8 }).then((rows) => { if (!cancelled) setRecentMoves(rows || []); })
+      .catch((e) => console.warn("[dashboard] recent movements failed", e)); // a network throw kept the last feed; now it is not an unhandled rejection either
     return () => { cancelled = true; };
   }, [moveSignal]);
 

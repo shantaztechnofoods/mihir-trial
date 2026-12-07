@@ -77,7 +77,11 @@ test("a disabled (banned) login is told 'Account disabled', not 'Invalid usernam
   assert.equal(R.isBannedLoginError({ status: 400, message: "User is banned" }), true);
   assert.equal(R.isBannedLoginError({ status: 400, message: "Invalid login credentials" }), false);
   const auth = readFileSync("src/auth/AuthContext.jsx", "utf8");
-  assert.ok(auth.indexOf("isBannedLoginError(error)") > 0 && auth.indexOf("isBannedLoginError(error)") < auth.indexOf('return { success: false, error: "Invalid username or password." };'));
+  // feat/user-mgmt-world-class: the banned check lives in classifyLoginError
+  // (first rule), and the Supabase path returns its reason.
+  assert.equal(R.classifyLoginError({ status: 400, code: "user_banned", message: "User is banned" }), "disabled");
+  assert.match(auth, /return loginFailure\(classifyLoginError\(error, \{ online \}\)\);/);
+  assert.match(R.loginFailure("disabled").error, /^Account disabled\./);
   // local mode: case/space-insensitive username, disabled told after the password check
   assert.match(auth, /normalizeLoginName\(u\.username\) === wanted/);
   assert.ok(auth.indexOf("if (!checkPassword(password, user.password))") < auth.indexOf('if (user.status === "disabled") {'));

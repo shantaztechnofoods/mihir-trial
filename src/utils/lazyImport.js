@@ -71,7 +71,18 @@ export async function serverReachable(fetchFn = typeof fetch !== "undefined" ? f
   }
 }
 
+// 2026-12-07 (PR #529 watcher) — the race behind the CI failure: when the Wi-Fi
+// comes back, the browser fires "online" (and the offline card retries) a moment
+// before the network really carries requests. That retry fails, navigator.onLine
+// is already true and the server check a few ms later succeeds, so the online
+// path below reloaded the page. So: once this tab has been offline, an online
+// chunk failure tries the import ONCE more before it may reload (a new build's
+// missing chunk fails again and still reloads once). A tab that was never
+// offline behaves exactly as before.
+let sawOffline = false;
+
 function markOffline(e) {
+  sawOffline = true;
   try { e.erpOffline = true; return e; } catch { /* frozen error */ }
   const w = new Error(String((e && e.message) || e)); w.name = "ChunkLoadError"; w.erpOffline = true; w.cause = e;
   return w;
@@ -84,6 +95,10 @@ export function importWithReload(load) {
     try {
       if (typeof window !== "undefined") {
         if (!(await serverReachable())) throw markOffline(e);   // Wi-Fi up, internet down
+        if (sawOffline) {                                      // was offline: one quiet retry first
+          const m = await load().then((mod) => ({ mod }), () => null);
+          if (m) { try { sessionStorage.removeItem(FLAG); } catch {} return m.mod; }
+        }
         if (shouldReloadForChunkError(e, sessionStorage)) {
           window.location.reload();
           return new Promise(() => {});

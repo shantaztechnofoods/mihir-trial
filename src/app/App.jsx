@@ -445,12 +445,17 @@ export default function App() {
   // back-to-back) coalesces into a single refetch. This is also the rollback path: any failed
   // movement calls reconcileItems() to discard the optimistic UI and pull DB truth.
   const reconcileTimer = useRef(null);
-  const reconcileItems = useCallback(() => {
+  const reconcileItems = useCallback((opts) => {
+    // 2026-12-07 (hunt) — realtime passes keepLiveOnFail: a refetch that failed
+    // (weak Wi-Fi) returns the older local cache flagged `stale`; adopting it
+    // rolled on-screen stock back to the last good load. Keep the live list.
+    const keepLive = !!(opts && opts.keepLiveOnFail === true);
     if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
     reconcileTimer.current = setTimeout(() => {
-      latestRef.current.items(fetchItems(), (i) => { if (i) setItems(i); });
+      latestRef.current.items(fetchItems(), (i) => { if (i && !(keepLive && isStaleList(i))) setItems(i); });
     }, 150);
   }, []);
+  const rtItems = useCallback(() => reconcileItems({ keepLiveOnFail: true }), [reconcileItems]);
   // Surfaced when a stock movement is rejected (e.g. insufficient stock / concurrent edit).
   // The optimistic UI is reverted by reconcileItems(); this tells the operator why.
   const [stockError, setStockError] = useState(null);
@@ -585,8 +590,8 @@ export default function App() {
   const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x) setDeptRatings(x); }); }, []);
   const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x) setAttachments(x); }); }, []);
   useRealtimeTables({
-    onItemsChange:     reconcileItems,
-    onMovementsChange: reconcileItems,   // a ledger movement means stock changed → reconcile
+    onItemsChange:     rtItems,
+    onMovementsChange: rtItems,          // a ledger movement means stock changed → reconcile
     onPosChange:       rtPos,
     onInwardChange:    rtInward,
     onOutwardChange:   rtOutward,

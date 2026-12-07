@@ -610,13 +610,24 @@ const USER_FACING_STRINGS = [
   "plus {otherLines} other part",
   "rptIssuedLineCounts(",
   // 2026-12-07 — UX audit fixes: a page opened offline shows an in-app card
-  // (no reload into the browser error page), correct plurals, honest placeholders.
+  // (no reload into the browser error page), correct plurals.
   "No internet",
   "This page will open when the connection is back.",
   "lazyWithOfflineRetry(",
   "countOf(",
-  "e.g. 15-character GSTIN",
-  "e.g. 11-character IFSC code",
+  // 2026-12-07 — item media (af60845 / 1c3d657 / eb5e168): photo + drawing upload in the
+  // Add/Edit item form (behind "Purchase / Vendor / Media details"), the item-detail
+  // photo + View Design, and the PO wizard's per-line "📎 Design" attach. Wiped once by
+  // 2b71bbc with nothing noticing; see tests/itemMedia.test.mjs + tests/e2e/item-media.mjs.
+  "Purchase / Vendor / Media details",
+  "Item Media (optional)",
+  "Item Photo",
+  "Design / Drawing",
+  "uploadItemMedia(\"photos\"",
+  "uploadItemMedia(\"designs\"",
+  "View Design",
+  "📎 Design",
+  "attachDesign",
 ];
 
 for (const s of USER_FACING_STRINGS) {

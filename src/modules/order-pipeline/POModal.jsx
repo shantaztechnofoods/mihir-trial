@@ -12,6 +12,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { RateHint, RateDeltaChip, PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
+import { poLineAmount } from "./poMath.js";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 
@@ -227,7 +228,9 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // Auto GST — driven by the chosen Purchase Type (single-rate / multi-rate /
   // exempt) and per-line gstRate copied from the item master at add-time. Local
   // POs split into CGST + SGST; interstate / import produce a single IGST line.
-  const subtotal = form.lineItems.reduce((s, l) => s + l.amount, 0);
+  // Hunt (po-vendors): a line with no numeric amount (older / hand-made rows) made the subtotal NaN, so the
+  // saved PO amount fell to ₹0. Such a line now counts as qty × rate; a normal line counts its amount as before.
+  const subtotal = form.lineItems.reduce((s, l) => s + poLineAmount(l), 0);
   const taxBreakdown = calculateGSTBreakdown(subtotal, form.purchaseType, form.lineItems);
   const { cgst, sgst, igst, gst, total } = taxBreakdown;
   const purchaseTypeMeta = getPurchaseType(form.purchaseType);
@@ -609,7 +612,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
             {addErr && <div className="text-[10px] text-red-600 mb-2"><LeadIcon e="⚠" />{addErr}</div>}
 
             {form.lineItems.length > 0 ? (
-              <div className="rounded-xl overflow-hidden border border-slate-200">
+              <div className="rounded-xl overflow-hidden border border-slate-200" data-po-lines>
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
@@ -626,9 +629,9 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           <div className="text-[9px] text-slate-500 font-mono">{li.code} · {li.unit}</div>
                         </td>
                         <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.qty}</td>
-                        <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.rate.toLocaleString("en-IN")}
+                        <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{(Number(li.rate) || 0).toLocaleString("en-IN")}
                           <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: initialPO?.id })} rate={li.rate} /></td>
-                        <td className="px-3 py-2 text-xs font-bold font-mono text-green-700 text-right">₹{li.amount.toLocaleString("en-IN")}</td>
+                        <td className="px-3 py-2 text-xs font-bold font-mono text-green-700 text-right">₹{poLineAmount(li).toLocaleString("en-IN")}</td>
                         {/* Phase 3 — per-line "Attach Design" checkbox. Enabled only when the
                             item has a design file; disabled+tooltip otherwise. Unchecked = no
                             extra PDF page produced for this line, preserving today's PDF. */}
@@ -637,10 +640,10 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                             <button
                               onClick={() => setForm((f) => ({ ...f, lineItems: f.lineItems.map((x, i) => i === idx ? { ...x, attachDesign: !x.attachDesign } : x) }))}
                               title={li.attachDesign ? `Will attach: ${li.designName || "design"}` : `Click to attach ${li.designName || "design"} as an extra PDF page`}
-                              className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-md transition-all"
+                              className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-md transition-all${li.attachDesign ? " po-attach-on" : ""}`}
                               style={{
                                 background:  li.attachDesign ? "rgba(139,92,246,0.18)" : "rgba(17,24,39,0.04)",
-                                color:       li.attachDesign ? "#c4b5fd" : "#6b7280",
+                                color:       li.attachDesign ? undefined : "#6b7280",
                                 border:      `1px solid ${li.attachDesign ? "rgba(139,92,246,0.45)" : "rgba(17,24,39,0.10)"}`,
                               }}>
                               <span className="w-3 h-3 rounded-sm flex items-center justify-center"
