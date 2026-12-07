@@ -74,7 +74,9 @@ test("every Mark Received path opens the Receive goods sheet", () => {
 test("handleReceivePO uses the received qty everywhere stock moves (planned once per item code)", () => {
   const h = read("src/modules/order-pipeline/handlers.js");
   assert.match(h, /const handleReceivePO = async \(id, receivedLines\) =>/);
-  assert.match(h, /const lineDeductions = planPendingFill\(po\.lineItems \|\| \[\], rcvQty, pendingLog\);/); // pending auto-fulfil
+  // hardening B #3: with Supabase only saved rows (with an id) are filled; local mode fills every row as before
+  assert.match(h, /const fillable = isSupabaseEnabled\(\) \? pendingLog\.filter\(\(p\) => p\.id != null\) : pendingLog;/);
+  assert.match(h, /const lineDeductions = planPendingFill\(po\.lineItems \|\| \[\], rcvQty, fillable\);/); // pending auto-fulfil
   assert.match(h, /const netAdded = netByCode\(po\.lineItems \|\| \[\], rcvQty, lineDeductions\);/);
   assert.match(h, /const arrivedByCode = receivedByCode\(po\.lineItems \|\| \[\], rcvQty\);/);
   assert.match(h, /Object\.entries\(netAdded\)\.map\(\(\[code, qty\]\) => \(\{ code, qty: roundQty\(qty\), received: roundQty\(arrivedByCode\[code\] \?\? qty\) \}\)\)/); // receive_po lines: stock = net, inward = arrived (079)

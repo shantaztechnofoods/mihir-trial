@@ -34,6 +34,7 @@
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/components/PriceHistory.jsx",
+    "shared/components/SafeBoundary.jsx",
     "shared/format.js",
     "shared/motion/useRowMotion.js",
     "shared/ui/EmptyArt.jsx",
@@ -47,6 +48,7 @@
     ],
     "utils": [
       "utils/gst.js",
+      "utils/inFlight.js",
       "utils/parseDate.js",
       "utils/poReceive.js",
       "utils/poTemplate.js",

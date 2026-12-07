@@ -8,6 +8,7 @@ import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { AddItemModal } from "./AddItemModal.jsx";
 import { ItemDetailModal } from "./ItemDetailModal.jsx";
 import { ItemImportModal } from "./ItemImportModal.jsx";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { fmtDate, parseStoreQty, recomputeStatus, roundQty } from "../../shared/format.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { Btn, MetricCard, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
@@ -22,6 +23,7 @@ import { PriceChangesSheet } from "./PriceChangesSheet.jsx";
 import { LineChart } from "lucide-react";
 import { localIsoDate } from "../../stores/localDate.js";
 import { IDLE_DAYS, idleStatus, idleSummary, lastMovementByCode } from "../../utils/idleStock.js";
+import { itemVendorName } from "./itemVendor.js";
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -428,15 +430,6 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
   );
 });
 
-// Old vendor_links rows hold only {vendorId, role}; name the Preferred (else first)
-// vendor from the vendor list so the Vendor column / sort / search / export work.
-function vendorNameFromList(links, vendorList) {
-  if (!Array.isArray(links) || !links.length) return "";
-  const l = links.find((x) => x && x.role === "Preferred") || links[0];
-  if (!l?.vendorId) return "";
-  return (vendorList || []).find((v) => v.id === l.vendorId)?.name || "";
-}
-
 export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null, canClearDemoData = false }) {
   const [search,        setSearch]        = useState("");
   // Search input ref so we can auto-focus on page mount (Tally-style: land
@@ -511,7 +504,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   // version reflowed all four downstream metric calcs and the sort/filter on
   // every render.
   const allItems = useMemo(
-    () => Object.entries(items).flatMap(([cat, arr]) => arr.map((item) => ({ ...item, category: cat, vendor: item.vendor || vendorNameFromList(item.vendorLinks, vendorList) }))).filter((i) => !i.archived),
+    () => Object.entries(items).flatMap(([cat, arr]) => arr.map((item) => ({ ...item, category: cat, vendor: itemVendorName(item, vendorList) }))).filter((i) => !i.archived),
     [items, vendorList]
   );
 
@@ -991,6 +984,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
       )}
 
       {showImport && (
+        <SafeBoundary name="item-import" overlay message="Something went wrong, close and try again" onClose={() => setShowImport(false)}>
         <ItemImportModal
           items={items}
           onImport={async (importRows /* , readyCount, updateCount */) => {
@@ -1010,6 +1004,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           }}
           onClose={() => setShowImport(false)}
         />
+        </SafeBoundary>
       )}
       {showPriceChanges && canDo("pipeline","approve") && (
         <PriceChangesSheet pos={pos} onClose={() => setShowPriceChanges(false)}

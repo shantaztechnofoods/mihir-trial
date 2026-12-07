@@ -3,14 +3,13 @@
 import React, { useRef, useState } from "react";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, formatDuration, acceptTiming } from "../../utils/handoverLogic.js";
-import { summarizeMachineRatings, buildDepartmentScoreboard } from "../../utils/ratingLogic.js";
+import { summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { rackKeyNorm } from "../../utils/rackSlots.js";
 import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
-import { resolveReportMaster } from "./reportMaster.js";
-import { canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, viewerDepartments } from "./reportCenterLogic.js";
+import { acceptedLate, canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
@@ -31,9 +30,9 @@ export function ReportCenterPage({
   currentUser = null,
 }) {
   const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
-  // 2026-12-06 — Report Master (settings.report.master.access) decides which
-  // tabs each role may open; non-admins only see their own departments' rows.
-  const reportMaster = resolveReportMaster((settings && settings.report) || {});
+  // 2026-12-07 — every Report Center tab is open to every role that can open
+  // Reports (Report Master only guards the PDF buttons); department logins
+  // only see their own departments' rows, everyone else sees all rows.
   const myDepts = viewerDepartments(currentUser);
   const [tabPick, setTab] = useState(isAdminUser ? "machine" : "factory");
   const [dateFrom,    setDateFrom]    = useState("");
@@ -59,7 +58,7 @@ export function ReportCenterPage({
     { id: "monthly",    label: "Monthly",         hint: "month by month" },
     { id: "customer",   label: "Customer",        hint: "progress PDF to send" },
   ].filter((t) => t.id !== "machine" || isAdminUser);
-  const tabs = tabsAll.filter((t) => canOpenReportTab(reportMaster, t.id, currentUser));
+  const tabs = tabsAll.filter((t) => canOpenReportTab(t.id, currentUser));
   const tab = tabs.some((t) => t.id === tabPick) ? tabPick : (tabs[0]?.id || "");
   const [serialFilter, setSerialFilter] = useState("");
 
@@ -305,12 +304,11 @@ export function ReportCenterPage({
   // Mapping of tabId → export dataset + filename
   // ── 2026-10-31 — Department-wise, Owner summary and Monthly, computed from
   // the same filtered hand-overs / jobs / ratings as the other reports. ──
-  const minutesBetween = (a, b) => (a && b ? Math.max(0, Math.round((Date.parse(b) - Date.parse(a)) / 60000)) : 0);
   const departmentRows = DEPARTMENT_SEQUENCE.filter((d) => d !== "BOM Issued" && d !== "Ready").filter(deptMatches).map((d) => {
     const sent = filteredHandovers.filter((h) => h.fromDepartment === d);
     const received = filteredHandovers.filter((h) => h.toDepartment === d && h.status === "accepted");
     const overrun = sent.filter((h) => (h.overrunMinutes || 0) > 0);
-    const late = received.filter((h) => h.sentAt && h.acceptedAt && minutesBetween(h.sentAt, h.acceptedAt) > (h.acceptTimeoutMinutes || 0));
+    const late = received.filter((h) => acceptedLate(h));   // same clock as Held handovers (working minutes from release)
     const jobs = filteredPending.filter((p) => p.assignedDepartment === d);
     const openJobs = jobs.filter(isOpenPendingItem);
     const rated = filteredRatings.filter((r) => r.department === d && Number.isFinite(Number(r.stars ?? r.rating)));
@@ -550,8 +548,8 @@ export function ReportCenterPage({
         {tab === "stuck" && (
           <div className="space-y-5">
             <DepartmentScoreboard
-              rows={buildDepartmentScoreboard(filteredHandovers, filteredRatings)}
-              openIssues={filteredPending.filter((p) => p.status === "open")}
+              rows={reportScoreboard(filteredHandovers, filteredRatings)}
+              openIssues={filteredPending.filter(isOpenPendingItem)}
               waitingNow={filteredHandovers.filter((h) => h.status === "pending")}
             />
             <ReportTable title={T("Took longer than allowed")} rows={delayRows} t={T} users={allUsers} />
@@ -666,7 +664,8 @@ export function DepartmentScoreboard({ rows = [], openIssues = [], waitingNow = 
 
   const issuesFor  = (dept) => openIssues.filter((p) => p.raisedInDepartment === dept).length;
   const waitingFor = (dept) => waitingNow.filter((h) => h.toDepartment === dept).length;
-  const mins = (m) => (m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`);
+  // 2026-12-07 (owner, Rule 1) — the one shared formatter (was "30h 5m" with no days).
+  const mins = formatDuration;
 
   // Colour the on-time figure rather than every cell — one signal, read in a
   // glance, instead of a wall of traffic lights.
@@ -747,6 +746,10 @@ export function ReportKPI({ label, value, color = "#2E50D6", suffix = "" }) {
   );
 }
 
+// English headings for the minute columns once they read as durations.
+const MIN_COL_LABEL = { ExpectedMin: "Target", ActualMin: "Time taken", OverrunMin: "Late by", HeldMin: "Held",
+  AcceptTimeoutMin: "Accept window", TimeToAcceptMin: "Time to accept" };
+
 // users (2026-11-04): a cell holding an ERP user id prints the person's name.
 export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
   if (!rows || rows.length === 0) {
@@ -758,9 +761,14 @@ export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
     );
   }
   const columns = Object.keys(rows[0]);
+  // 2026-12-07 (owner, Rule 1) — minute columns read like the Machine Tracker
+  // card ("1 day 6 h", "6h"), never raw "1800 / 360"; CSV / Excel keep minutes.
+  const isMinCol = (c) => /Min$/.test(c);
+  const colLabel = (c) => (isMinCol(c) && t(c) === c ? (MIN_COL_LABEL[c] || rptColLabel(c.replace(/Min$/, ""))) : rptColLabel(t(c)));
   const userById = new Map((users || []).map((u) => [String(u.id), u.fullName || u.username || ""]));
   const cellText = (v, col) => (typeof v === "string" && userById.get(v) ? userById.get(v)
     : /status$/i.test(col) && typeof v === "string" && /^[a-z]/.test(v) ? v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, " ")
+    : isMinCol(col) && v !== "" && v != null && Number.isFinite(Number(v)) ? formatDuration(Number(v))
     : rptCellText(v));
   // Very wide data tables (13+ columns) print as one labelled block per row (print CSS), so every field stays readable on A4.
   return (
@@ -771,7 +779,7 @@ export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
           <thead>
             <tr>
               {columns.map((c) => (
-                <th key={c} className="text-left px-3 py-2 font-bold text-slate-500 bg-slate-50 whitespace-nowrap">{rptColLabel(t(c))}</th>
+                <th key={c} className="text-left px-3 py-2 font-bold text-slate-500 bg-slate-50 whitespace-nowrap">{colLabel(c)}</th>
               ))}
             </tr>
           </thead>
@@ -779,7 +787,7 @@ export function ReportTable({ title, rows, t = (k) => k, users = [] }) {
             {rows.map((r, i) => (
               <tr key={i} className="border-t border-slate-200">
                 {columns.map((c) => (
-                  <td key={c} data-l={rptColLabel(t(c))} data-col={c} className={`px-3 py-1.5 text-slate-500 whitespace-nowrap${/^(Serial|Machine)$/.test(c) ? " rpt-nowrap" : ""}`}>{((x) => (x === "—" ? "" : x))(cellText(r[c], c))}</td>
+                  <td key={c} data-l={colLabel(c)} data-col={c} className={`px-3 py-1.5 text-slate-500 whitespace-nowrap${/^(Serial|Machine)$/.test(c) ? " rpt-nowrap" : ""}`}>{((x) => (x === "—" ? "" : x))(cellText(r[c], c))}</td>
                 ))}
               </tr>
             ))}

@@ -93,10 +93,12 @@ export function lastReceiveRecord(activityLog = []) {
  * Reverse plan for the pending rows a receive filled.
  * reopen:  rows still open → give the qty back ({ row, pendingQty, issueQty, qty }).
  * restore: rows the receive closed (gone now) → recreate them as they were ({ row, qty }).
+ * skipped: rows the receive left open that are gone now (issued / cleared by hand later) → not brought back.
  */
 export function planPendingRestore(fills = [], pendingLog = []) {
   const reopen = [];
   const restore = [];
+  const skipped = [];
   const used = new Set();
   for (const f of fills || []) {
     const qty = num(f.qty);
@@ -105,9 +107,14 @@ export function planPendingRestore(fills = [], pendingLog = []) {
     if (cur) {
       used.add(cur);
       reopen.push({ row: cur, qty, pendingQty: round3(num(cur.pendingQty) + qty), issueQty: round3(Math.max(0, num(cur.issueQty) - qty)) });
-    } else if (f.row) {
+    } else if (f.row && num(f.row.pendingQty) <= qty) {
+      // The receive itself closed this row (it filled all of it), so it is made again.
       restore.push({ row: { ...f.row, pendingQty: qty, issueQty: round3(Math.max(0, num(f.row.issueQty))) }, qty });
+    } else if (f.row) {
+      // The receive left this row open, and it is gone now: someone issued or cleared it by hand
+      // after the receive. Bringing it back would re-open a shortfall that was already dealt with.
+      skipped.push({ row: f.row, qty });
     }
   }
-  return { reopen, restore };
+  return { reopen, restore, skipped };
 }

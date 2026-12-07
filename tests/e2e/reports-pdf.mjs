@@ -166,7 +166,7 @@ await openFromMenu("pending");
 doc = await p.locator(".mr-doc").innerText();
 ok("pending jobs report opens", await p.locator('[data-report-kind="pending"]').count() === 1);
 ok("grouped by department", await p.locator('[data-report-pending-dept="Mechanical"]').count() === 1 && await p.locator('[data-report-pending-dept="Electrical"]').count() === 1);
-ok("part names, quantities, critical flag, status and age", doc.includes("Gearbox") && doc.includes("100") && doc.includes("Critical") && doc.includes("Awaiting") && /\d+ (min|h|day)/.test(doc));
+ok("part names, quantities, critical flag, status and age", doc.includes("Gearbox") && doc.includes("100") && doc.includes("Critical") && doc.includes("Awaiting") && /\d+(m|h)\b|\d+ days?/.test(doc));
 ok("completed jobs hidden by default", !doc.includes("Touch-up paint"));
 await p.locator("[data-report-include-done]").check(); await p.waitForTimeout(300);
 ok("include completed shows work done", (await p.locator(".mr-doc").innerText()).includes("Touch-up paint") && await p.locator('[data-report-pending-row="completed"]').count() === 1);

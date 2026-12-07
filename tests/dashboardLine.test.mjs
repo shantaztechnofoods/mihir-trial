@@ -47,9 +47,9 @@ test("dashboard line: stage tone — late/hold beat near beat ok; empty is idle"
 test("dashboard line: legend uses the real shared target in words", () => {
   assert.equal(humanTarget(1440), "1 day");
   assert.equal(humanTarget(2880), "2 days");
-  assert.equal(humanTarget(1080), "18 h");
+  assert.equal(humanTarget(1080), "18h");   // 2026-12-07 Rule 1: the one formatDuration
   const lg = lineLegend({ Assembly: 1440, Mechanical: 1440, Electrical: 1440, Trial: 1440 });
-  assert.deepEqual([lg.onTime, lg.near, lg.late, lg.target], ["under 1 day", "over 18 h", "over 1 day", "1 day"]);
+  assert.deepEqual([lg.onTime, lg.near, lg.late, lg.target], ["under 1 day", "over 18h", "over 1 day", "1 day"]);
   const mixed = lineLegend({ Assembly: 2880, Trial: 480 });
   assert.equal(mixed.same, false);
   assert.equal(mixed.late, "over target");

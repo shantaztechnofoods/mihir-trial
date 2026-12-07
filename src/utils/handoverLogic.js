@@ -381,10 +381,15 @@ export function formatUndoCountdown(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-// Under a day the existing short form stays: "45m", "1h", "1h 40m".
-// 2026-12-06 (owner) — a day or more reads as days AND hours of working time:
-// "1 day", "2 days 5 h" (minutes dropped), the same words as the printed
-// reports (reportFormat rptDur). Phone strips keep "2d 5h" (mtUx shortLeft).
+// THE one minutes → text formatter of the ERP. Under a day: "45m", "1h",
+// "1h 40m". 2026-12-06 (owner) — a day or more reads as days AND hours of
+// working time: "1 day", "2 days 5 h" (minutes dropped).
+// 2026-12-07 (owner, Rule 1) — the same machine's time reads the SAME on every
+// screen: Machine Tracker card, phone strip, time ring, Dashboard, Production
+// Line, Report Center, scoreboard, A-to-Z / printed reports and the bell all
+// call this, always with WORKING minutes (computeElapsedMinutes / machineDeptTimer).
+// Late reads "Late by <formatDuration>". tests/oneTimeFormat.test.mjs fails
+// when any other file formats a duration by hand.
 export function formatDuration(minutes) {
   const m = Math.max(0, Math.floor(Number(minutes) || 0));
   if (m < 60) return `${m}m`;
@@ -496,24 +501,42 @@ export function findStuckAccepts(machines, handovers, nowMs = Date.now(), minAge
 }
 
 // ── 2026-12-06 (weak-wifi safety) ─────────────────────────────────────────
-// A half-saved Accept: the hand-over row is accepted (final) by THIS user but
-// the machine still points at it (the move failed). Accept may be pressed
-// again to finish it — the sheet must not close as "Already accepted".
-export function canResumeAccept(handover, machine, userId) {
-  if (!handover || !machine || !userId) return false;
-  return handover.status === "accepted"
-    && String(handover.acceptedBy || "") === String(userId)
-    && String(machine.pendingHandoverId || "") === String(handover.id);
+// A half-saved Accept: the hand-over row is accepted (final) but the machine
+// still points at it (the move failed). Accept may be pressed again to finish
+// it — the sheet must not close as "Already accepted".
+// 2026-12-07 (fix/mt-regressions) — as before #403, ANY user allowed to accept
+// into that department may finish it (not only the user who accepted it):
+// admins / Super Admins, users with Machines → updateStage / configDept /
+// release (the database's dept_unscoped), users with no department list, and
+// users of the receiving department. Called with only a user id (old callers)
+// it still allows only the accepter.
+export function acceptScopeOk(user, toDepartment, canDoFn) {
+  if (!user || typeof user !== "object" || !user.id) return false;
+  if (user.role === "super_admin" || user.role === "Admin") return true;
+  if (typeof canDoFn === "function" && ["updateStage", "configDept", "release"].some((a) => canDoFn("machines", a))) return true;
+  const depts = Array.isArray(user.departments) ? user.departments.filter(Boolean) : [];
+  if (!depts.length) return true;
+  return !!toDepartment && depts.includes(toDepartment);
+}
+export function canResumeAccept(handover, machine, user, canDoFn) {
+  if (!handover || !machine || !user) return false;
+  const userId = typeof user === "object" ? user.id : user;
+  if (!userId) return false;
+  if (handover.status !== "accepted" || String(machine.pendingHandoverId || "") !== String(handover.id)) return false;
+  if (String(handover.acceptedBy || "") === String(userId)) return true;
+  return typeof user === "object" && acceptScopeOk(user, handover.toDepartment, canDoFn);
 }
 
-// The automatic repair of a half-saved Accept (App.jsx) runs only on the
-// receiving department's devices — or on the device of the user who accepted
-// it — so other departments' screens do not all race to fix (and flicker) it.
-export function shouldAutoRepairStuckAccept(user, handover) {
+// The automatic repair of a half-saved Accept (App.jsx). 2026-12-07 — runs
+// again on every device allowed to accept into that department (admins and
+// users without a department list included, as before #403), so a half-saved
+// Accept into Ready — a department nobody can be given — is repaired on any
+// admin's screen. The move is a compare-and-set (moveAcceptedMachineOnce), so
+// only one device moves and logs it.
+export function shouldAutoRepairStuckAccept(user, handover, canDoFn) {
   if (!user || !user.id || !handover) return false;
   if (handover.acceptedBy && String(handover.acceptedBy) === String(user.id)) return true;
-  const depts = Array.isArray(user.departments) ? user.departments.filter(Boolean) : [];
-  return !!handover.toDepartment && depts.includes(handover.toDepartment);
+  return acceptScopeOk(user, handover.toDepartment, canDoFn);
 }
 
 // Runs follow-up saves (pending jobs, checklist) one by one and returns the
@@ -606,15 +629,19 @@ const jobSignature = (j) => JSON.stringify([
   !!(j && j.critical), normText(j && j.partSerialNo),
   j && j.criticalChecks ? j.criticalChecks : null,
 ]);
-export function keyedPendingJobs(jobs, prefix = "job") {
-  const seen = new Set();
+// 2026-12-07 (fix/mt-regressions) — `keepDuplicates`: two identical rows
+// typed at Accept are two jobs again (as before #477); the second copy gets
+// its own key ("…#2") so a resume still saves each exactly once.
+export function keyedPendingJobs(jobs, prefix = "job", { keepDuplicates = false } = {}) {
+  const seen = new Map();
   const out = [];
   for (const j of Array.isArray(jobs) ? jobs : []) {
     if (!j) continue;
     const sig = jobSignature(j);
-    if (seen.has(sig)) continue;
-    seen.add(sig);
-    out.push({ key: `${prefix}:${sig}`, job: j });
+    const n = (seen.get(sig) || 0) + 1;
+    seen.set(sig, n);
+    if (n > 1 && !keepDuplicates) continue;
+    out.push({ key: n > 1 ? `${prefix}:${sig}#${n}` : `${prefix}:${sig}`, job: j });
   }
   return out;
 }

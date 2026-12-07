@@ -1,9 +1,9 @@
 // src/modules/reports/MachineReports.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React from "react";
-import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, computeElapsedMinutes, formatDuration } from "../../utils/handoverLogic.js";
 import { pendingItemIsOpen, pendingItemStage } from "../../stores/pendingItemsStore.js";
-import { RPT_PERIODS, RPT_STAGE_DEPTS, collectHoldEvents, rptCommentGroups, rptCompany, rptCount, rptCriticalItems, rptCriticalSummary, rptCustomerReview, rptDeptRecords, rptDur, rptList, rptMs, rptPeriodRange, rptPointFixed, rptUserName } from "./reportFormat.js";
+import { RPT_PERIODS, RPT_STAGE_DEPTS, collectHoldEvents, rptCommentGroups, rptCompany, rptCount, rptCriticalItems, rptCriticalSummary, rptCustomerReview, rptDeptRecords, rptList, rptMs, rptPeriodRange, rptPointFixed, rptUserName } from "./reportFormat.js";
 import { ReportSheet, RptDeptRecord, RptSec, RptSignatureRegister, trialCertSignatureRows } from "./reportParts.jsx";
 import { R4Glance, R4Header, R4Icon, R4Pill, R4Ribbon, R4Sec, r4Day, r4Range } from "./reportFlow.jsx";
 import { TC_SHEET_CSS, TrialCertificateSheet } from "../trial-certificate/index.js";
@@ -221,7 +221,7 @@ export function OnHoldReport({ period = "this_month", machineLog = [], handovers
   return (
     <ReportSheet kind="hold" settings={settings} title="On hold report" subtitle={periodText} refText={`HOLD-${localIsoDate(new Date(now)).slice(0, 7)}`} generatedBy={generatedBy}>
       <div className="mr-summary rpt-summary-4" data-report-glance>
-        {[{ k: "Machines held", v: machines.size }, { k: "Hold events", v: rows.length }, { k: "Still on hold", v: rows.filter((r) => r.open).length, red: rows.some((r) => r.open) }, { k: "Total time held", v: rows.length ? rptDur(totalMin) : "None" }]
+        {[{ k: "Machines held", v: machines.size }, { k: "Hold events", v: rows.length }, { k: "Still on hold", v: rows.filter((r) => r.open).length, red: rows.some((r) => r.open) }, { k: "Total time held", v: rows.length ? formatDuration(totalMin) : "None" }]
           .map((g) => <div key={g.k} className={`mr-sum ${g.red ? "is-red" : ""}`}><div className="mr-sum-v">{g.v}</div><div className="mr-label">{g.k}</div></div>)}
       </div>
       <RptSec n="01" title="Holds in this period" count={rows.length} attr={{ "data-report-hold-list": "" }}>
@@ -233,7 +233,7 @@ export function OnHoldReport({ period = "this_month", machineLog = [], handovers
                 <div className="mr-td" data-l="Machine"><div><div className="font-semibold">{r.bomKey}</div><div className="mr-label mr-mono">{r.serialNo || ""}</div></div></div>
                 <div className="mr-td" data-l="Where"><div><div>{r.to ? `${r.from} → ${r.to}` : r.from || ""}</div><div className={`mr-label ${r.open ? "mr-red" : ""}`}>{r.label}{r.open ? " · open" : ""}</div></div></div>
                 <div className="mr-td" data-l="Since"><div><div className="rpt-nowrap">{rptFmtDT(r.startAt) || ""}</div>{r.endAt ? <div className="mr-label rpt-nowrap">to {rptFmtDT(r.endAt)}</div> : null}</div></div>
-                <div className={`mr-td md:text-right ${r.open ? "mr-red font-semibold" : ""}`} data-l="How long">{r.minutes != null ? rptDur(r.minutes) : ""}</div>
+                <div className={`mr-td md:text-right ${r.open ? "mr-red font-semibold" : ""}`} data-l="How long">{r.minutes != null ? formatDuration(r.minutes) : ""}</div>
                 <div className="mr-td" data-l="Reason">{r.reason || <span className="mr-muted">{r.kind === "overdue" ? "Waiting for the next department" : "No reason given"}</span>}</div>
                 <div className="mr-td" data-l="Who"><div><div>{r.by || ""}</div>{r.releasedBy ? <div className="mr-label">released by {r.releasedBy}</div> : null}</div></div>
               </div>
@@ -250,7 +250,7 @@ export function OnHoldReport({ period = "this_month", machineLog = [], handovers
                 {list.map((g) => (
                   <div key={g.k} className="mr-tr" style={{ gridTemplateColumns: "2fr 0.7fr 0.8fr 1.1fr" }}>
                     <div className="mr-td" data-l={col}>{g.k}</div><div className="mr-td md:text-right mr-mono" data-l="Holds">{g.n}</div>
-                    <div className="mr-td md:text-right mr-mono" data-l="Machines">{g.machines.size}</div><div className="mr-td md:text-right" data-l="Time held">{rptDur(g.min)}</div>
+                    <div className="mr-td md:text-right mr-mono" data-l="Machines">{g.machines.size}</div><div className="mr-td md:text-right" data-l="Time held">{formatDuration(g.min)}</div>
                   </div>
                 ))}
               </div>
@@ -275,7 +275,7 @@ export function PendingJobsReport({ includeDone = false, dept = "", machineLog =
   const order = (d) => { const i = DEPARTMENT_SEQUENCE.indexOf(d); return i < 0 ? 99 : i; };
   const depts = [...new Set(list.map((p) => p.assignedDepartment || "Unassigned"))].sort((a, b) => order(a) - order(b) || a.localeCompare(b));
   const counts = list.reduce((c, p) => { const s = pendingItemStage(p); c[s] = (c[s] || 0) + 1; return c; }, {});
-  const age = (p) => { const t = rptMs(p.raisedAt); if (t == null) return ""; const end = p.status === "resolved" ? (rptMs(p.resolvedAt) || now) : now; return rptDur(Math.max(0, (end - t) / 60000)); };
+  const age = (p) => { const t = rptMs(p.raisedAt); if (t == null) return ""; const end = p.status === "resolved" ? (rptMs(p.resolvedAt) || now) : now; return formatDuration(computeElapsedMinutes(t, end)); };   // working minutes, as Machine Tracker
   const critOpen = list.filter((p) => p.critical && pendingItemIsOpen(p)).length;
   return (
     <ReportSheet kind="pending" settings={settings} title="Pending jobs report" subtitle={`${includeDone ? "Open and completed" : "Open"} jobs${dept ? ` · ${dept}` : " · all departments"}`} refText={`PJ-${localIsoDate(new Date(now))}`} generatedBy={generatedBy}>

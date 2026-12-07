@@ -74,7 +74,7 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   ok("assembly green with words", await tone("Assembly") === "ok" && /On time/.test(await p.locator('[data-stage="Assembly"]').innerText()));
   const coloured = await p.locator('[data-production-line] .dash-line-flag:not([data-tone="idle"])').evaluateAll((els) => els.every((e) => e.querySelector("svg") && e.textContent.trim().length > 0));
   ok("every coloured state has an icon + words", coloured);
-  ok("legend line under the strip", /On time \(under 1 day\).*Near limit \(over 18 h\).*Late \(over 1 day\).*On hold/s.test(await p.locator(".dash-line-legend").innerText()));
+  ok("legend line under the strip", /On time \(under 1 day\).*Near limit \(over 18h\).*Late \(over 1 day\).*On hold/s.test(await p.locator(".dash-line-legend").innerText()));
   const rows = await p.locator("[data-needs-attention] .dash-line-row").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ")));
   ok("needs attention: on-hold SN-106 then late SN-104", rows.length === 2 && /SN-106.*On hold – Heater awaited/.test(rows[0]) && /SN-104.*Mechanical.*Late/.test(rows[1]), rows.join(" | "));
   ok("no sideways scroll at 1440", await noOverflow(p));

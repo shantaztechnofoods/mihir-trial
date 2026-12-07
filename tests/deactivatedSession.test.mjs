@@ -13,7 +13,10 @@ import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../src/utils/fai
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const auth = read("src/auth/AuthContext.jsx");
 const app = read("src/app/App.jsx");
-const fn = read("supabase/functions/admin-deactivate-user/index.ts");
+// fix/user-management-pro: the handler moved to userAdmin.js; index.ts must still use it.
+const fnIndex = read("supabase/functions/admin-deactivate-user/index.ts");
+const fnAll = read("supabase/functions/admin-deactivate-user/userAdmin.js");
+const fn = fnAll.slice(fnAll.indexOf("export async function handleSetStatus"), fnAll.indexOf("export async function handleDeleteUser"));
 
 const U = "u1";
 const ok = { loadedUserId: U, authUserId: U };
@@ -109,6 +112,8 @@ test("a write refused by RLS / permission says 'Not saved' plainly and re-checks
 });
 
 test("admin-deactivate-user ends the user's sessions (ban) and lifts it on enable", () => {
+  assert.match(fnIndex, /serveAdmin, handleSetStatus \} from "\.\/userAdmin\.js"/);
+  assert.ok(fn.length > 500, "handleSetStatus found in userAdmin.js");
   assert.match(fn, /auth\.admin\.updateUserById\(userId, \{ ban_duration: BAN_FOREVER \}\)/);
   assert.match(fn, /auth\.admin\.updateUserById\(userId, \{ ban_duration: "none" \}\)/);
   // unban happens before the row turns active; ban after the row is disabled

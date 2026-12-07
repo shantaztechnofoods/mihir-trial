@@ -511,7 +511,9 @@ test("chaukidar 12: the full run (7 shards + perf job) covers every browser suit
 // ═══ 13. Visible timer text does not drift ════════════════════════════════
 // Workers read these words on the Machine Tracker strip, the dashboard line, the
 // time ring and printed reports. 2026-12-06 the owner set them: under a day
-// "1h 40m", a day or more "2 days 5 h"; phone strips "2d 5h left"; "Late by 20m".
+// "1h 40m", a day or more "2 days 5 h"; "Late by 20m". 2026-12-07 (owner, Rule 1):
+// ONE format everywhere — the phone strip, ring, legend and printed reports now
+// read exactly like formatDuration (no "2d 5h", "8 h" or "1 h 40 min" copies).
 // A refactor that changes any output here changes what the floor sees — update
 // this snapshot only with the owner's OK.
 test("chaukidar 13: timer formatter outputs are snapshotted", () => {
@@ -522,12 +524,12 @@ test("chaukidar 13: timer formatter outputs are snapshotted", () => {
     1440: "1 day", 1500: "1 day 1 h", 2880: "2 days", 3180: "2 days 5 h", 4650: "3 days 5 h",
   });
   assert.deepEqual(map((m) => shortLeft(m)), {
-    0: "0m left", 20: "20m left", 45: "45m left", 59: "59m left", 60: "1h left", 100: "1h 40m left", 1439: "23h left",
-    1440: "1d left", 1500: "1d 1h left", 2880: "2d left", 3180: "2d 5h left", 4650: "3d 5h left",
+    0: "0m left", 20: "20m left", 45: "45m left", 59: "59m left", 60: "1h left", 100: "1h 40m left", 1439: "23h 59m left",
+    1440: "1 day left", 1500: "1 day 1 h left", 2880: "2 days left", 3180: "2 days 5 h left", 4650: "3 days 5 h left",
   });
   assert.equal(shortLeft(20, true), "late by 20m");
   assert.equal(shortLeft(70, true), "late by 1h 10m");
-  assert.deepEqual([60, 90, 480, 1440, 2880].map(humanTarget), ["1 h", "1h 30m", "8 h", "1 day", "2 days"]);
+  assert.deepEqual([60, 90, 480, 1440, 2880].map(humanTarget), ["1h", "1h 30m", "8h", "1 day", "2 days"]);
   assert.deepEqual([
     ringState({ usedMinutes: 380, target: 480, late: false, level: 80, held: false }).label,
     ringState({ usedMinutes: 500, target: 480, late: true, level: 100, held: false }).label,
@@ -537,12 +539,9 @@ test("chaukidar 13: timer formatter outputs are snapshotted", () => {
     "Time ring: late by 20m, target 8h",
     "Time ring: on hold, 21% of the department target time used",
   ]);
-  // printed reports (reportFormat.js imports an .svg, so rptDur is read from source)
+  // printed reports: the report-only rptDur ("1 h 40 min") is gone; they call formatDuration.
   const rf = readSrc("src/modules/reports/reportFormat.js");
-  const body = rf.match(/export const rptDur = (\(min\) => \{[\s\S]*?\n\});/);
-  assert.ok(body, "rptDur still defined in reportFormat.js");
-  const rptDur = new Function(`return ${body[1]}`)();
-  assert.deepEqual([20, 100, 1440, 3180].map(rptDur), ["20 min", "1 h 40 min", "1 day", "2 days 5 h"]);
+  assert.doesNotMatch(rf, /export const rptDur\b/, "printed reports use the one formatDuration");
 });
 test("chaukidar 13: Machine Tracker strip words stay 'Late by <dur>' / '<dur> left'", () => {
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
@@ -565,4 +564,49 @@ test("chaukidar 13: admin card timer says 'Late by <dur>', never 'DELAYED'", () 
   assert.equal(card(3180, 3000, 180), "2 days 5 h / 2 days 2 h · Late by 3h");
   assert.equal(card(4500, 2880, 1500), "3 days 3 h / 2 days · Late by 1 day 1 h");
   assert.equal(`Late by ${formatDuration(2940)}`, "Late by 2 days 1 h");
+});
+
+// Chaukidar 14 (2026-12-07, owner): Fill Rack is never hidden because of stock.
+test("chaukidar 14: Fill Rack is never hidden because of stock", async () => {
+  const { bomFillCheck } = await import("../src/utils/rackSlots.js");
+  const defs = { "M-10": { items: [{ code: "A", qty: 5 }, { code: "B", qty: 1 }] } };
+  for (const stock of [{}, { A: { code: "A", stock: 0 } }, { A: { code: "A", stock: 2 }, B: { code: "B", stock: 1 } }])
+    assert.equal(bomFillCheck("M-10", defs, (c) => stock[c]).fillable, true, `short stock ${JSON.stringify(stock)} must not hide Fill Rack`);
+  const face = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  const handlers = readSrc("src/modules/machine-tracker/handlers.js");
+  const drawer = readSrc("src/modules/bom/BOMDrawer.jsx");
+  assert.doesNotMatch(face, /faceFillChk\.ok && canDo/, "the rack face gates Fill Rack on fillable, never on full stock");
+  assert.doesNotMatch(face, /ownChk\.ok && perm/, "the rack panel gates Fill Rack on fillable, never on full stock");
+  assert.doesNotMatch(handlers, /if \(!chk\.ok\) return \{ success: false, error: chk\.why \}/, "handleFillRack never refuses for short stock");
+  assert.doesNotMatch(drawer, /i\.pendingQty > 0 \|\| i\.issueQty < i\.required\)\);/, "a short line never blocks a rack issue");
+});
+
+// ═══ 14 (second half). Fill Rack gates carry no stock condition ═══════════
+// 2026-12-07 (owner) — Fill Rack vanished (disabled) when ONE BOM part was short,
+// so the machine could not go on the rack. Rule: Fill Rack is ALWAYS offered on an
+// empty rack whose BOM exists; what is in stock is issued and the short quantity
+// becomes a "Part not issued at BOM Outward" pending job (Stores, owed). Only "no
+// BOM / no components / no permission / slot taken" may turn it off — never stock.
+// Browser proof: tests/e2e/fill-rack-shortage.mjs.
+test("chaukidar 14: the Fill Rack gate expressions (rack face, rack panel, handler, BOM screen) name no stock check", () => {
+  const mp = code("src/modules/machine-tracker/MachinePage.jsx");
+  const STOCK = /\b(faceFillChk|ownChk|chk)\.ok\b|\.short\b|pendingQty|\.have\b|\.stock\b|available/;
+  const face = mp.match(/const faceCanFill\s*=\s*([^;]+);/);
+  assert.ok(face, "MachinePage.jsx: `const faceCanFill = …` (rack-face Fill Rack gate) not found — update chaukidar 14 if it was renamed");
+  assert.doesNotMatch(face[1], STOCK, `rack-face Fill Rack is gated on stock: faceCanFill = ${face[1].trim()}`);
+  assert.match(mp, /data-rack-fill=\{sl\.id\}[^>]*disabled=\{!faceCanFill\}/, "rack-face ＋ Fill Rack button must stay rendered for an empty slot, disabled only by faceCanFill");
+  const panel = mp.match(/const canFill\s*=\s*([^;]+);/);
+  assert.ok(panel, "MachinePage.jsx: `const canFill = …` (rack-panel Fill Rack gate) not found — update chaukidar 14 if it was renamed");
+  assert.doesNotMatch(panel[1], STOCK, `rack-panel Fill Rack is gated on stock: canFill = ${panel[1].trim()}`);
+  assert.match(mp, /\{\s*key:\s*"fill",[^\n]*?\bok:\s*canFill\b/, "rack-panel ＋ Fill Rack entry must use ok: canFill");
+  // the handler both buttons call must not refuse a short BOM either
+  const h = code("src/modules/machine-tracker/handlers.js");
+  const fill = h.match(/const handleFillRack\s*=[\s\S]*?\n {2}\};/);
+  assert.ok(fill, "handlers.js: handleFillRack not found");
+  assert.doesNotMatch(fill[0], /!\s*chk\.ok\b/, "handleFillRack refuses a fill because stock is short (`!chk.ok`) — short parts go to pending, not a refusal");
+  // and the BOM screen it opens must not block a rack set on a short line
+  const drawer = code("src/modules/bom/BOMDrawer.jsx");
+  const inc = drawer.match(/const rackIncomplete\s*=\s*([^;]+);/);
+  assert.ok(inc, "BOMDrawer.jsx: rackIncomplete not found");
+  assert.doesNotMatch(inc[1], /pendingQty|issueQty\s*<\s*i\.required/, `BOMDrawer rackIncomplete blocks a rack fill on a short line: ${inc[1].trim()}`);
 });

@@ -139,7 +139,7 @@ ok("company: comment groups are titled by the department that raised them", (awa
 ok("company: Exceptions and findings is the first section", await p.evaluate(() => { const s = [...document.querySelectorAll(".mr-doc .mr-sec")]; return s.length > 1 && !!s[0].querySelector("[data-report-findings]"); }));
 const fd = await p.locator("[data-report-findings]").innerText();
 ok("company: findings name the open comment, the point not done and the delay, with severity and owner",
-  fd.includes("Warning label to be stuck") && fd.includes("“Guard fitted” was not ticked") && fd.includes("Mechanical took 9 h 35 min against a target of 8 h") && /High/.test(fd) && fd.includes("Not followed up"), fd.replace(/\n/g, " | ").slice(0, 500));
+  fd.includes("Warning label to be stuck") && fd.includes("“Guard fitted” was not ticked") && fd.includes("Mechanical took 9h 35m against a target of 8h") && /High/.test(fd) && fd.includes("Not followed up"), fd.replace(/\n/g, " | ").slice(0, 500));
 ok("company: action list for high findings", await p.locator("[data-report-action-list] li").count() >= 2);
 ok("company: per-department timeline, five rows", await p.locator("[data-report-timeline-dept]").count() === 5);
 ok("company: timeline uses sentences for checks", (await p.locator('[data-report-timeline-dept="Assembly"]').innerText()).includes("2 of 3 checks done — 1 not done: Guard fitted."));
