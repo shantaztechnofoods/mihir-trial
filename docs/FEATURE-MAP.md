@@ -145,10 +145,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   opening stock, **minimum stock**, **Storage Location** (e.g. "Rack M-2, Bin 4") `AddItemModal.jsx:335`, purchase rate, GST rate,
   vendor, **critical item flag** + how it is checked at outward (checkbox or serial numbers; migration 026), check points, photo/drawing upload `:642`.
 * **Item media** (photo + drawing; migrations 016/017, bucket `item-media`): in Add/Edit item, tap **Purchase / Vendor / Media
-  details ▼ Show** (collapsed by default since 6053f14, `AddItemModal.jsx:440`) → **Item Media (optional)** `:645`: **Item Photo** upload
+  details ▼ Show** (`AddItemModal.jsx:440`) → **Item Media (optional)** `:645`: **Item Photo** upload
   (`onPickPhoto` `:95`, images, shrunk to ≤ 2000 px) and a separate **Design / Drawing** upload (`onPickDesign` `:106`, image or PDF),
   both via `uploadItemMedia` (`utils/storage.js`; local mode stores a data URL). Item detail shows the photo (tap opens it) and a
   **View Design** link (`ItemDetailModal.jsx:120`, `:135`). Guarded by `tests/itemMedia.test.mjs` + `tests/e2e/item-media.mjs`.
+  The "Purchase / Vendor / Media details" section is **open by default** in Add and Edit (▲ Hide folds it); on a phone the
+  two media cards stack so Upload / Remove stay inside them (e2e `ui-polish-phone.mjs`).
 * **Edit item** (`handleSaveEdit` `InventoryPage.jsx:694` → `handleUpdateItemRow` `handlers.js:44`): rename, change category, min, vendor, rates.
   Editing **never changes stock** (`stores/itemsStore.js:359`; DB trigger `items_stock_guard`, migration 074).
 * **Item detail** (`ItemDetailModal.jsx`): stock bar, value, history of every movement, **price history** (`shared/components/PriceHistory.jsx`),
@@ -292,6 +294,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   from default/last rate, price history beside each line, vendor's low-stock items "add all" `POModal.jsx:511`, per-line **📎 Design → Attach**
   `POModal.jsx:637` (only when the item has a drawing; off by default; ticked lines add one "Attached Design" page each to the PO PDF,
   image inline / PDF as a link — `utils/poTemplate.js:162`). The item photo is not shown on PO lines and nothing is attached automatically.
+  Ticked "Attach" is ≥ 4.5:1 in light + dark (`.po-attach-on`); on a phone the ✕ remove-line column stays pinned at the right edge of
+  the swipeable lines table, 44px — e2e `ui-polish-phone.mjs`.
   Save Draft `POModal.jsx:720`, Submit for Approval `POModal.jsx:724` → `handleCreatePO` `handlers.js:41` / `handleUpdatePO` `:89` (PO number from the DB, migration 074).
 * **Approval column**: Approve `OrderPipelinePage.jsx:447` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:133`, Confirm Reject `:987`).
   **Costlier-than-last-time flag** `:437`: one amber line on the approval card when any line's rate is above the last price paid
