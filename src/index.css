@@ -4151,3 +4151,16 @@ canvas[data-signature-canvas]{touch-action:none;-ms-touch-action:none;user-selec
 /* Bell off-day sheet: "Keep holiday" border was invisible on dark. */
 html[data-theme="dark"] [data-work-day-no] { border-color: rgba(255, 255, 255, .24) !important; }
 @media (prefers-color-scheme: dark) { html:not([data-theme="light"]) [data-work-day-no] { border-color: rgba(255, 255, 255, .24) !important; } }
+/* PO lines: ticked "Attach" (design) text. #c4b5fd was ~1.6:1 on the light theme; violet-800 on light,
+   the light violet stays on dark (both >= 4.5:1 on the violet-tinted chip). */
+.po-attach-on { color: #5b21b6; }
+html[data-theme="dark"] .po-attach-on { color: #c4b5fd; }
+@media (prefers-color-scheme: dark) { html:not([data-theme="light"]) .po-attach-on { color: #c4b5fd; } }
+/* PO lines on a phone: the lines table already swipes sideways in its own box (.rounded-xl > table),
+   but the ✕ (remove line) column started off-screen with no hint. Pin it to the right edge of that
+   box and give it a 44px target, so it is always on screen. Desktop (>= 768px) is unchanged. */
+@media (max-width: 767.98px) {
+  [data-po-lines] > table th:last-child,
+  [data-po-lines] > table td:last-child { position: sticky; right: 0; z-index: 1; background: var(--surface-elevated, #fff); box-shadow: -8px 0 8px -8px rgba(17,24,39,.25); padding-left: 4px; padding-right: 4px; }
+  [data-po-lines] > table td:last-child > button { width: 44px; height: 44px; font-size: 14px; }
+}
