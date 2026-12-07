@@ -240,7 +240,9 @@ const E = [
 ];
 
 // Pop-ups: how to open one (a button name inside the page), and the elements' search root.
-const SHOW_MORE = [/^Purchase \/ Vendor \/ Media details/, "button", "[role=dialog]"];
+// A fold toggle (4th field "toggle"): tapped only while the section is folded. Since #523 the
+// Purchase / Vendor / Media section opens by default, and a blind tap would fold it again.
+const SHOW_MORE = [/^Purchase \/ Vendor \/ Media details/, "button", "[role=dialog]", "toggle"];
 const GROUPS = {
   bell:           { open: [[/^Notifications/, "button"]], root: "[role=dialog][aria-label=Notifications]", inNav: true },
   addItem:        { open: [[/^\+ Add Item$/, CTL]], root: "[role=dialog]" },
@@ -403,9 +405,12 @@ const runOne = async (role, user, pass, W) => {
       if (mobile && G.inNav) await openNav();
       // the opener: one or more taps (each must be visible), e.g. ⋮ → Edit BOM → ✏️ Edit BOM
       let blocked = "";
-      for (const [rx, css, root] of G.open) {
+      for (const [rx, css, root, kind] of G.open) {
         const w = await check(css, rx, root || null);
         if (w) { blocked = w; break; }
+        // a fold toggle that is already open (aria-expanded="true", or its "▲ Hide" label) is left open
+        if (kind === "toggle" && await p.locator('[data-rv-hit="0"]').first().evaluate((el) =>
+          el.getAttribute("aria-expanded") === "true" || /▲\s*Hide/.test(el.innerText || "")).catch(() => false)) continue;
         await p.locator('[data-rv-hit="0"]').first().click({ timeout: 4000 }).catch(() => {});
         await settle(p, 1000, 150);
       }
