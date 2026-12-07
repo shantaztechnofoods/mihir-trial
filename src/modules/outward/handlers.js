@@ -8,7 +8,7 @@ import { deletePending as pendingDelete, bulkCreatePending } from "../../stores/
 import { createOutward, deleteOutwardByIssueId } from "../../stores/outwardStore.js";
 import { createPendingItem } from "../../stores/pendingItemsStore.js";
 import { createMachine as machineCreate, deleteMachine as machineDelete, appendMachineHistory } from "../../stores/machinesStore.js";
-import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage } from "./abortMachine.js";
+import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage, ABORT_CREATE_RPC, abortRpcArgs, isMissingRpcError } from "./abortMachine.js";
 import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from "../../utils/rackSlots.js";
 import { getSupabase } from "../../supabase/client.js";
 
@@ -320,7 +320,25 @@ export function createOutwardHandlers(shell) {
       machineDelete(machineId);
       persisted = true; how = "local_delete";
     } else {
-      const path = abortPathFor(machine);
+      // 2026-12-07 — first the creator's own undo (abort_machine_create,
+      // migration 080): audited, snapshot first, refused by the database
+      // unless this user created this machine in this issue and nothing was
+      // recorded against it. Missing RPC / refused → the paths below.
+      const rpcArgs = abortRpcArgs(machine, machineId, why);
+      if (rpcArgs) {
+        const c = getSupabase();
+        let abortErr = null;
+        if (c) {
+          try { ({ error: abortErr } = await c.rpc(ABORT_CREATE_RPC, rpcArgs)); } catch (e) { abortErr = e; }
+          if (!abortErr) {
+            dropLocal();
+            persisted = true; how = "abort_rpc";
+          } else if (!isMissingRpcError(abortErr)) {
+            saveFailed("Abort machine create: abort_machine_create", abortErr.message || String(abortErr));
+          }
+        }
+      }
+      const path = persisted ? "done" : abortPathFor(machine);
       if (path === "rack") {
         const c = getSupabase();
         let data = null, rpcErr = null;
@@ -368,7 +386,7 @@ export function createOutwardHandlers(shell) {
     }
     logAudit({
       type: "machine_issue_aborted", module: "Machine",
-      action: `BOM issue aborted: ${machine?.bomKey || ""}${machine?.serialNo ? ` [${machine.serialNo}]` : ""} — ${why || "stock movement refused"}${how === "hold" ? " (machine put on hold — ask Super Admin to delete)" : how === "ask_super_admin" ? " (machine NOT removed — ask Super Admin to delete)" : ""}`,
+      action: `BOM issue aborted: ${machine?.bomKey || ""}${machine?.serialNo ? ` [${machine.serialNo}]` : ""} — ${why || "stock movement refused"}${how === "abort_rpc" ? " (machine removed — serial free to re-use)" : how === "hold" ? " (machine put on hold — ask Super Admin to delete)" : how === "ask_super_admin" ? " (machine NOT removed — ask Super Admin to delete)" : ""}`,
       ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
       details: { machineId, why: why || "", issueId: machine?.issueId || null, persisted, how, error: error || undefined },
     });

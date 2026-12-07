@@ -16,8 +16,11 @@ test("#1 manual outward: Enter key and handleManualSubmit need outward.manual", 
 });
 
 // ── 2. Edit BOM menu + BOMDrawer gates ──
-test("#2 Edit BOM menu item needs outward.editBOM; drawer gets canDo", () => {
-  assert.match(outward, /\{canDo\("outward","editBOM"\) && \(\s*<button onClick=\{\(\) => \{ setActionsKey\(null\); setActiveSerial\(""\); setFillTarget\(null\); setOpenBOM\(bomKey\); \}\}/);
+// 2026-12-07 (owner-approved, regression-hunt 04 B2): the menu entry is back for
+// outward.bom too, as "View BOM" (read-only — the drawer's Edit stays on editBOM).
+test("#2 Edit/View BOM menu item: editBOM or bom opens it, label Edit only with editBOM; drawer gets canDo", () => {
+  assert.match(outward, /\{\(canDo\("outward","editBOM"\) \|\| canDo\("outward","bom"\)\) && \(\s*<button onClick=\{\(\) => \{ setActionsKey\(null\); setActiveSerial\(""\); setFillTarget\(null\); setOpenBOM\(bomKey\); \}\}/);
+  assert.match(outward, /\{canDo\("outward","editBOM"\)\s*\? <><span><Glyph e="✏️" size=\{14\} \/><\/span>Edit BOM<\/>\s*: <><span><Glyph e="📄" size=\{14\} \/><\/span>View BOM<\/>\}/);
   assert.match(outward, /canDo=\{canDo\}\s*\/>/);
 });
 test("#2 BOMDrawer: Edit needs editBOM, Issue needs outward.bom AND a serial", () => {
