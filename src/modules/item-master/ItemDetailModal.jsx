@@ -1,6 +1,6 @@
 // src/modules/inventory/ItemDetailModal.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
@@ -50,18 +50,22 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
   // the popup opens. Rows added in this session (item.history) come first.
   const [loadedHistory, setLoadedHistory] = useState(null);
   const [histLoading,   setHistLoading]   = useState(false);
+  // item.history length when the fetch returned; newer session rows are not in it.
+  const [sessionAtFetch, setSessionAtFetch] = useState(0);
+  const sessionLenRef = useRef(0);
+  sessionLenRef.current = (item?.history || []).length;
   useEffect(() => {
     if (!isSupabaseEnabled() || !item?.id) return undefined;
     let alive = true;
     setHistLoading(true);
     fetchItemHistory(item.id, { limit: HISTORY_LIMIT })
-      .then((rows) => { if (alive) setLoadedHistory(Array.isArray(rows) ? rows : []); })
+      .then((rows) => { if (alive) { setSessionAtFetch(sessionLenRef.current); setLoadedHistory(Array.isArray(rows) ? rows : []); } })
       .catch((e) => { console.warn("[item_history:fetch] failed", e); if (alive) setLoadedHistory([]); })
       .finally(() => { if (alive) setHistLoading(false); });
     return () => { alive = false; };
   }, [item?.id]);
   // Session rows are also in the DB fetch — merge without showing them twice.
-  const history     = mergeItemHistory(item.history, loadedHistory, item.code);
+  const history     = mergeItemHistory(item.history, loadedHistory, item.code, { freshCount: (item.history || []).length - sessionAtFetch });
   const historyCapped = (loadedHistory || []).length >= HISTORY_LIMIT;
   const lastUpdated = history.length > 0 ? history[0].date : (histLoading ? "Loading…" : "—");
   const invValue    = item.lastPurchaseRate ? (item.stock * item.lastPurchaseRate) : 0;
