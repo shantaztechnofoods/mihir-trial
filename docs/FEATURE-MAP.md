@@ -169,13 +169,16 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 * Entry form: item, quantity, vendor, notes / invoice number (`InwardPage`, `InwardPage.jsx:29`, `handleSubmit` `:67`), Clear `:274`.
 * **Remembers the vendor** (2026-12-05): after a save only item, qty and notes clear; the vendor stays for the next line until changed
-  (Clear still clears all). Choosing an item while the vendor is empty pre-fills its **Preferred** vendor only (`inwardPrefillVendor`,
-  `inward/inwardVendor.js`: an item that has vendor links but no Preferred link pre-fills nothing; built on `utils/preferredVendor.js`:
+  (Clear still clears all). Choosing an item while the vendor is empty pre-fills a vendor (`inwardPrefillVendor`, `inward/inwardVendor.js`):
+  the item's **Preferred** vendor link, OR the item's own `vendorId`; an item that has vendor links but neither a Preferred link nor a
+  `vendorId` pre-fills nothing; a legacy item with no links keeps its typed `item.vendor` (order in `utils/preferredVendor.js`:
   `vendorLinks` Preferred → `vendorId` → `item.vendor`). Test `tests/rememberLastChoice.test.mjs`.
 * Inward log list `InwardPage.jsx:286` and **Export Log** `InwardPage.jsx:125`.
 * Saves the stock (`handleUpdateStock`) and the log row (inline `onAddInward`, `app/App.jsx:1345`).
 * **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:14`: open shortfalls for that item are
-  filled from the new stock, oldest first; with Supabase this is one transaction (RPC `fulfil_pending_on_inward`, migration 074).
+  filled from the new stock in `pendingLog` order, i.e. **newest issue first** (`handleInwardComplete` walks `pendingLog`, which is
+  newest first, see §6); with Supabase this is one transaction (RPC `fulfil_pending_on_inward`, migration 074; the RPC applies the
+  client's list in id order but does not choose which rows are filled).
   When an issue's last shortfall is filled the machine gets "All materials issued".
 * **Admin Undo of a wrong entry** (2026-12-05, owner approved): see §21 row "Undo entry". Inward log rows show "Undo" for
   super_admin / Admin (with `inventory.adjust`) → `handleUndoStockEntry` `inward/handlers.js:94`.
@@ -246,7 +249,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 **Purpose:** material shortfalls left when a BOM was issued without enough stock.
 
 * List grouped by BOM issue with three summary tiles (`PendingPage`, `PendingPage.jsx:31`, tiles `:570`), live stock beside each line `:69`.
-  Each item's live stock is shared across its lines oldest first (`pendingAllocation.js`).
+  Each item's live stock is shared across its lines in display order, **newest issue first** (`pendingAllocation.js`): `pendingLog`
+  is loaded `created_at` descending (`stores/pendingStore.js:55`) and new rows are put in front (`outward/handlers.js:41`).
 * **Give one line** → `handleFulfillPending` `handlers.js:63`; **Give All (n)** for an issue `PendingPage.jsx:673` → `handleFulfillGroup` `handlers.js:142`.
 * **Critical item confirmation** (tick or serials) before giving a critical item `PendingPage.jsx:374`.
 * View BOM `PendingPage.jsx:676`; **Clear All** `PendingPage.jsx:610` → `handleClearPending` `handlers.js:25` (`pending.clear`).
@@ -302,8 +306,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * Older screens kept but not in the menu: `PurchasePage` (`PurchasePage.jsx:15`), `ApprovalsPage` (`ApprovalsPage.jsx:10`, `handleApprove` `:15`,
   `handleReject` `:16`, `handleApproveAll` `:17`).
 * **PO status rules** (`poStatus.js`, `checkPOStatusChange` / `permissionForStatus`, 2026-12-07): a received PO never goes back to
-  ordered/approved through an edit or confirm (only Reverse Receive); "received" is set only by Receive goods; ordered only from approved.
-  The database enforces the same (migration 080).
+  ordered/approved through an edit or confirm (only Reverse Receive); "received" is set only by Receive goods; ordered only from approved
+  (`ALLOWED_FROM`). The database (migration 080, trigger `purchase_orders_status_guard`) enforces only two of these: no direct set to
+  "received" (only `receive_po`), and no moving a received PO back unless Super Admin. "Ordered only from approved" is client-only.
 * Permissions `pipeline.create/approve/reject/ordered/receive/delete`.
 
 ---
@@ -515,7 +520,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   `supabase/functions/ai-assistant` (Gemini). Opening message lists critical items, warning items and POs awaiting approval `:17-25`.
 * Quick prompts `:148` (each sends its question) and Send `:159`. The header "Reset" / "Generate Report" buttons and the Quick Actions card
   ("WA alert to vendors", "Email daily report", "Generate analytics PDF") had no click action and are **hidden** since 2026-12-06
-  (`AIPage.jsx:108`, `:186`), like "Auto-create all POs". No placeholder buttons remain on the page.
+  (`AIPage.jsx:108`, `:186`), like "Auto-create all POs". No placeholder buttons remain on this page.
 
 ---
 
@@ -747,9 +752,11 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 81. Sentry error reporting.
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
 
-**No placeholder buttons remain** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
+**No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
-"WhatsApp Alert" / "Send Report" had no click action and are hidden or removed (`tests/deadButtons.test.mjs`). They are NOT features.
+"WhatsApp Alert" / "Send Report" had no click action and are hidden or removed. They are NOT features. `PurchasePage` (not in the menu,
+§7) still has two buttons with no click action: "WA Reminder" (`PurchasePage.jsx:110`) and "⚡" (`:181`). `tests/deadButtons.test.mjs`
+still allow-lists the old AI and Dashboard labels (`tests/deadButtons.test.mjs:66-72`), although those buttons are gone.
 There is **no automatic PO creation**, no physical stock-count screen, and `handleOverrideRating` has no button (`handleInventoryCorrection` now has **Correct stock**, §21).
 
 ---
