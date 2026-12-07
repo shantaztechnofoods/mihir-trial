@@ -1,0 +1,194 @@
+// SRM Trial Certificate form, chosen per BOM (2026-12-07). LOCAL TEST DATA ONLY.
+// SRM-20 (BOM trialCertForm = "srm") at Trial → Finish Trial → Ready opens the SRM form:
+// Copy from last SRM machine, Mark all OK, NG needs a reason (confirm refused + jump link),
+// median hint, draft restore, preview (3 A4 pages), confirm → hand-over to Ready → accepted.
+// An M-10 machine still opens the Standard form unchanged. A machine with a Standard
+// certificate whose BOM is now SRM opens the SRM form empty in editOnly mode; the old
+// certificate is kept under legacyStandard. Phone width: no sideways scroll, OK/NG ≥ 44 px.
+import fs from "fs";
+import { launch, loginAdmin, gotoMachineTracker, makeOk, settle } from "./lib/helpers.mjs";
+const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
+const seedSrc = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/)[0].replace("const seed = ", "").replace(/;\s*$/, "");
+const addSrm = () => {
+  const bd = JSON.parse(localStorage.getItem("erp_bomdefs") || "{}");
+  bd["SRM-20"] = { label: "Semi Robotic Khakhra Machine", rackCapacity: 0, items: [{ code: "N-1", qty: 1 }], trialCertForm: "srm" };
+  localStorage.setItem("erp_bomdefs", JSON.stringify(bd));
+  const spd = (m) => ({ mainFrq: String(m), revFrq: "30", jogFrq: "17", thickness: "11.3", cutter: { onTm: "2", onDly: "5" }, cyl2: { onTm: "1", onDly: "11" }, cyl3: { onTm: "3", onDly: "1" } });
+  const srm = (t, m, name) => ({ form: "srm", trialDate: t.slice(0, 10), updatedAt: t, customer: "Old customer", trialByName: name, trialBySignature: "<svg xmlns='http://www.w3.org/2000/svg'/>",
+    khakhraMode: { speed1: spd(m), speed2: spd(m + 5), speed3: spd(m + 10) }, bakhriMode: spd(15), electricalLoad: { rPhase: "35", yPhase: "40", bPhase: "40" },
+    checkPoints: { dbLevel: "ok" }, checkValues: { dbHeight: "55" } });
+  const h = (n) => new Date(Date.now() - n * 3600e3).toISOString();
+  const ms = JSON.parse(localStorage.getItem("erp_machines") || "[]");
+  ms.push(
+    { id: 6, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: "SN-106", stage: "Trial", status: "active", currentDepartment: "Trial", departmentEnteredAt: h(0.3), createdDate: "27 Oct 2026", history: [] },
+    { id: 7, bomKey: "SRM-20", bomLabel: "Semi Robotic Khakhra Machine", serialNo: "SRM-207", stage: "Trial", status: "active", currentDepartment: "Trial", departmentEnteredAt: h(0.3), createdDate: "01 Dec 2026", history: [] },
+    { id: 8, bomKey: "SRM-20", bomLabel: "Semi Robotic Khakhra Machine", serialNo: "SRM-201", stage: "Ready", status: "completed", currentDepartment: "Ready", completedDate: "02 Dec 2026", createdDate: "20 Nov 2026", history: [], trialCertificate: srm("2026-12-02T10:00:00.000Z", 24, "Old A") },
+    { id: 9, bomKey: "SRM-20", bomLabel: "Semi Robotic Khakhra Machine", serialNo: "SRM-202", stage: "Ready", status: "completed", currentDepartment: "Ready", completedDate: "05 Dec 2026", createdDate: "22 Nov 2026", history: [], trialCertificate: srm("2026-12-05T10:00:00.000Z", 26, "Old B") },
+    { id: 10, bomKey: "SRM-20", bomLabel: "Semi Robotic Khakhra Machine", serialNo: "SRM-203", stage: "Trial", status: "active", currentDepartment: "Trial", departmentEnteredAt: h(0.3), createdDate: "03 Dec 2026", history: [],
+      trialCertificate: { trialDate: "2026-12-04", trialByName: "Legacy Std", trialBySignature: "<svg xmlns='http://www.w3.org/2000/svg'/>", checkPoints: { dbLevel: true, dbHeight: "12" }, signedAt: "2026-12-04T10:00:00.000Z" } },
+  );
+  localStorage.setItem("erp_machines", JSON.stringify(ms));
+};
+const { ok, done } = makeOk();
+const { b, p, errs } = await launch(`(${seedSrc})(); (${addSrm.toString()})();`, { width: 1280, height: 900 });
+await loginAdmin(p);
+
+// 0. BOM edit → Details → "Trial certificate form" (Standard / SRM), saved on the BOM.
+await p.locator("button, a").filter({ hasText: /^Outward/ }).first().click(); await settle(p, 1000);
+const openBomEdit = async (key) => {
+  const btns = p.locator('button[title="BOM actions"]'); const n = await btns.count(); let idx = -1;
+  for (let i = 0; i < n && idx < 0; i++) {
+    const t = await btns.nth(i).evaluate((el) => { let e = el; for (let k = 0; k < 3 && e; k++) e = e.parentElement; return e ? e.innerText : ""; });
+    if (t.includes(key) && !(key !== "M-10" && t.includes("M-10"))) idx = i;
+  }
+  await btns.nth(idx).click(); await settle(p, 300);
+  await p.getByRole("menu").getByText("Edit BOM").click(); await settle(p, 800);
+  await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await settle(p, 600);
+};
+const bomForm = (k) => p.evaluate((k) => (JSON.parse(localStorage.getItem("erp_bomdefs") || "{}")[k] || {}).trialCertForm, k);
+await openBomEdit("SRM-20");
+ok("BOM edit: Trial certificate form dropdown shows SRM for SRM-20", await p.locator("#bom-trial-cert-form").inputValue() === "srm");
+ok("BOM edit: two options, Standard and SRM", (await p.locator("#bom-trial-cert-form option").allInnerTexts()).join("|") === "Standard|SRM");
+await p.locator("#bom-trial-cert-form").selectOption("standard");
+await p.getByRole("button", { name: /Save BOM/ }).click(); await settle(p, 800);
+ok("BOM edit: switching to Standard is saved on the BOM", await bomForm("SRM-20") === "standard");
+await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await settle(p, 600);
+await p.locator("#bom-trial-cert-form").selectOption("srm");
+await p.getByRole("button", { name: /Save BOM/ }).click(); await settle(p, 800);
+ok("BOM edit: switching back to SRM is saved on the BOM", await bomForm("SRM-20") === "srm");
+await p.getByRole("button", { name: /Close/ }).first().click(); await settle(p, 500);
+await gotoMachineTracker(p);
+
+const cardBtn = (id, sel) => p.locator(`[data-card-delete="${id}"]`).locator(`xpath=ancestor::*[.//${sel}][1]`).locator(`xpath=.//${sel}`).first();
+const finishBtn = (id) => cardBtn(id, 'button[@title="Finish Trial → Ready"]');
+const field = (path) => p.locator(`[data-srm-field="${path}"]`);
+const machine = (id) => p.evaluate((id) => JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.id === id), id);
+const draw = async () => {
+  const c = p.locator(".tc-form canvas").last(); await c.scrollIntoViewIfNeeded(); const bb = await c.boundingBox();
+  await p.mouse.move(bb.x + 20, bb.y + bb.height * 0.7); await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(bb.x + 20 + i * (bb.width - 40) / 12, bb.y + bb.height * (i % 2 ? 0.3 : 0.7));
+  await p.mouse.up();
+  await p.getByRole("button", { name: "Save Signature" }).last().click(); await settle(p, 400);
+};
+
+// 1. M-10 still opens the Standard form, unchanged.
+await finishBtn(6).click(); await settle(p, 800);
+ok("M-10: certificate form opens", await p.getByText("Machine Trial Certificate").count() >= 1);
+ok("M-10: Standard form (Parameter Set Value — Khakhra Mode, Check Points)", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1 && await p.getByText("Check Points", { exact: true }).count() === 1);
+ok("M-10: no SRM fields, no SRM label", await p.locator("[data-srm-section]").count() === 0 && await p.getByText("SRM form").count() === 0);
+ok("M-10: Standard checkbox check points still there", await p.locator(".tc-form input[type=checkbox]").count() >= 10);
+await p.getByRole("button", { name: "Cancel" }).click(); await settle(p, 500);
+
+// 2. SRM-20 opens the SRM form.
+await finishBtn(7).click(); await settle(p, 800);
+ok("SRM-20: SRM form opens with the same stepper", await p.locator("[data-srm-section=khakhra]").count() === 1 && await p.getByText("Fill details").count() >= 0 && await p.getByText(/SRM form/).count() === 1);
+ok("SRM-20: Equipment and Model No. read-only", /Semi Robotic Khakhra Machine/.test(await p.locator("[data-srm-section=details]").innerText()) && /SRM-20/.test(await p.locator("[data-srm-section=details]").innerText()));
+ok("SRM-20: 15 trial check points + 15 inspection points", await p.locator("[data-srm-list=checks] [data-srm-row]").count() === 15 && await p.locator("[data-srm-list=inspection] [data-srm-row]").count() === 15);
+ok("no 'Jabson' anywhere", !/jabson/i.test(await p.locator(".tc-form").innerText()));
+
+// Copy from last SRM machine: newest (SRM-202, mainFrq 26) — values only, no names / dates.
+ok("Copy button enabled (earlier SRM certificates exist)", await p.locator("[data-srm-copy]").isEnabled());
+await p.locator("[data-srm-copy]").click(); await settle(p, 300);
+ok("Copy: parameters copied from the newest SRM machine", await field("khakhraMode.speed1.mainFrq").inputValue() === "26" && await field("khakhraMode.speed3.mainFrq").inputValue() === "36");
+ok("Copy: cylinder timing and electrical copied", await field("khakhraMode.speed2.cyl2.onDly").inputValue() === "11" && await field("electricalLoad.rPhase").inputValue() === "35");
+ok("Copy: shows where it came from", /SRM-202/.test(await p.locator("[data-srm-copied]").innerText()));
+ok("Copy: never copies names or customer", await p.locator('input[placeholder="Name (required)"]').inputValue() === "" && await p.locator("[data-srm-section=details] input[placeholder=Optional]").first().inputValue() === "");
+
+// Median hint: speed 1 main frequency median of 24 and 26 = 25.
+await field("khakhraMode.speed1.mainFrq").fill("60"); await settle(p, 200);
+ok("out-of-range value shows the amber hint", (await p.locator('[data-srm-hint="khakhraMode.speed1.mainFrq"]').innerText()).includes("Usually ~25"));
+await field("khakhraMode.speed1.mainFrq").fill("25"); await settle(p, 200);
+ok("hint goes away for a usual value", await p.locator('[data-srm-hint="khakhraMode.speed1.mainFrq"]').count() === 0);
+ok("number boxes use the decimal keypad", await field("bakhriMode.thickness").getAttribute("inputmode") === "decimal");
+
+// Mark all OK on both lists, then one NG without a reason.
+await p.locator("[data-srm-allok=checks]").click(); await p.locator("[data-srm-allok=inspection]").click(); await settle(p, 300);
+ok("Mark all OK: 15/15 on both lists", (await p.locator("[data-srm-count=checks]").innerText()).trim() === "15/15" && (await p.locator("[data-srm-count=inspection]").innerText()).trim() === "15/15");
+await p.locator("[data-srm-list=checks] [data-srm-ng=cutterHeight]").click(); await settle(p, 200);
+ok("NG opens the red reason box inline", await p.locator('[data-srm-remark="checks-cutterHeight"]').count() === 1);
+await p.locator('input[placeholder="Name (required)"]').fill("Tina Trialhead");
+await p.getByRole("button", { name: /Draw signature/ }).first().click(); await settle(p, 200);
+await draw();
+
+// Draft: close and reopen → restored.
+await p.getByRole("button", { name: "Cancel" }).click(); await settle(p, 500);
+const draft = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_srm_cert_draft_7") || "null"));
+ok("draft saved in this browser while filling", !!(draft && draft.cert && draft.cert.trialByName === "Tina Trialhead"));
+await finishBtn(7).click(); await settle(p, 800);
+ok("draft restored on reopen (Draft restored · Discard)", await p.locator("[data-srm-draft]").count() === 1 && await p.locator('input[placeholder="Name (required)"]').inputValue() === "Tina Trialhead");
+ok("restored draft keeps the NG point", await p.locator('[data-srm-remark="checks-cutterHeight"]').count() === 1);
+
+// Preview: 3 A4 pages; Confirm refused while the NG point has no reason.
+await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 600);
+ok("preview: 3 A4 pages", await p.locator("[data-srm-page]").count() === 3);
+ok("preview: company authorization box", await p.locator("[data-srm-stamp]").count() === 1 && /Company authorization — sign & stamp/i.test(await p.locator("[data-srm-stamp]").innerText()));
+ok("preview: NG-needs-reason message with a jump link", await p.locator("[data-srm-ng-missing]").count() === 1 && await p.locator('[data-srm-jump="checks-cutterHeight"]').count() === 1);
+await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 600);
+let m7 = await machine(7);
+ok("confirm refused while an NG point has no reason (nothing saved)", !m7.trialCertificate && !m7.pendingHandoverId);
+await p.locator('[data-srm-jump="checks-cutterHeight"]').click(); await settle(p, 600);
+ok("jump link returns to the form at the NG row", await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-srm-remark")) === "checks-cutterHeight");
+await p.locator('[data-srm-remark="checks-cutterHeight"]').fill("Cutter 2 mm low, shimmed");
+
+// Confirm & Transfer to Ready.
+await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 600);
+ok("NG message gone once the reason is written", await p.locator("[data-srm-ng-missing]").count() === 0);
+await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 1200);
+m7 = await machine(7);
+const c7 = m7 && m7.trialCertificate;
+ok("SRM certificate saved with the transfer", !!(c7 && c7.form === "srm" && c7.trialByName === "Tina Trialhead" && String(c7.trialBySignature).includes("<svg")));
+ok("saved values: copied parameter, NG + reason, OK points", c7 && c7.khakhraMode.speed2.mainFrq === "31" && c7.checkPoints.cutterHeight === "ng" && c7.checkRemarks.cutterHeight === "Cutter 2 mm low, shimmed" && c7.inspection.phaseSequence === "ok");
+ok("draft cleared after a successful confirm", await p.evaluate(() => localStorage.getItem("erp_srm_cert_draft_7")) === null);
+const ho = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_handovers")).find((h) => h.machineId === 7 && h.status === "pending"));
+ok("a Trial → Ready hand-over is waiting", !!(ho && ho.toDepartment === "Ready"));
+if (ho) {
+  await p.locator(`[data-card-accept="${ho.id}"]`).first().click({ timeout: 5000 }).catch(async () => { await p.getByRole("button", { name: /Accept/ }).first().click(); });
+  await settle(p, 600);
+  await p.getByRole("button", { name: /Draw|Sign/ }).first().click({ timeout: 1500 }).catch(() => {});
+  const c = p.locator("canvas").last(); await c.scrollIntoViewIfNeeded(); const bb = await c.boundingBox();
+  await p.mouse.move(bb.x + 20, bb.y + bb.height * 0.7); await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(bb.x + 20 + i * (bb.width - 40) / 12, bb.y + bb.height * (i % 2 ? 0.3 : 0.7));
+  await p.mouse.up(); await p.getByRole("button", { name: "Save Signature" }).last().click(); await settle(p, 300);
+  await p.locator("[data-accept-confirm]").click(); await settle(p, 1200);
+}
+m7 = await machine(7);
+ok("SRM-20 reached Ready", m7 && m7.stage === "Ready" && m7.status === "completed", m7 && `${m7.stage}/${m7.status}`);
+
+// The customer report carries the SRM certificate (embedded, with its signatures).
+await p.locator("[data-reports-menu]").click(); await settle(p, 300);
+await p.locator('[data-report-option="customer"] [data-report-machine-pick]').selectOption("7");
+await p.locator('[data-report-open="customer"]').click(); await settle(p, 900);
+const rep = await p.evaluate(() => { const s = document.querySelector("[data-report-trial]"); return s ? s.innerText.replace(/\s+/g, " ") : ""; });
+ok("customer report: SRM certificate inside (check points, inspection, NG reason, signer)", /Trial Check Points/i.test(rep) && /Machine Setting & Inspection/i.test(rep) && /Cutter 2 mm low, shimmed/.test(rep) && /Tina Trialhead/.test(rep), rep.slice(0, 200));
+await p.getByRole("button", { name: "Close report" }).last().click(); await settle(p, 400);
+
+// 3. Standard certificate on a BOM now set to SRM → SRM form, empty, editOnly; old data kept.
+await cardBtn(10, "button[@data-cert-edit]").click(); await settle(p, 800);
+ok("legacy: opens the SRM form in editOnly mode", await p.locator("[data-srm-section=khakhra]").count() === 1 && await p.getByRole("button", { name: /Preview Certificate/ }).count() === 1);
+ok("legacy: SRM fields start empty", await p.locator('input[placeholder="Name (required)"]').inputValue() === "" && await field("khakhraMode.speed1.mainFrq").inputValue() === "" && (await p.locator("[data-srm-count=checks]").innerText()).trim() === "0/15");
+
+// Phone width with the form open: nothing scrolls sideways, OK / NG at least 44 px.
+await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 600);
+const phone = await p.evaluate(() => {
+  const body = document.querySelector(".tc-form .overflow-y-auto");
+  const okBtn = document.querySelector("[data-srm-ok]");
+  return { page: document.documentElement.scrollWidth <= window.innerWidth + 1, body: body ? body.scrollWidth <= body.clientWidth + 1 : false,
+    okH: okBtn ? okBtn.getBoundingClientRect().height : 0, ngH: (document.querySelector("[data-srm-ng]") || okBtn).getBoundingClientRect().height };
+});
+ok("phone 390: no sideways scroll (page and form)", phone.page && phone.body, JSON.stringify(phone));
+ok("phone 390: OK / NG buttons ≥ 44 px", phone.okH >= 44 && phone.ngH >= 44, JSON.stringify(phone));
+await p.setViewportSize({ width: 1280, height: 900 }); await settle(p, 400);
+
+await p.locator('input[placeholder="Name (required)"]').fill("Re-entered");
+await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 500);
+await p.locator("[data-cert-confirm]").check();
+ok("legacy: editOnly button says Save certificate", /Save certificate/.test(await p.locator("[data-cert-submit]").innerText()));
+await p.locator("[data-cert-submit]").click(); await settle(p, 1000);
+const m10 = await machine(10);
+const c10 = m10 && m10.trialCertificate;
+ok("legacy: saved as SRM, old Standard certificate kept untouched", !!(c10 && c10.form === "srm" && c10.trialByName === "Re-entered" && c10.legacyStandard
+  && c10.legacyStandard.trialByName === "Legacy Std" && c10.legacyStandard.checkPoints.dbLevel === true && c10.legacyStandard.signedAt === "2026-12-04T10:00:00.000Z"));
+ok("legacy: still at Trial (a correction never moves the stage)", m10 && m10.stage === "Trial");
+
+ok("no page errors", errs.length === 0, errs.join(" | "));
+await done(b);

@@ -51,6 +51,7 @@ reset-roles-confirm 13
 sender-undo 29
 settings-bom-organised 22
 signature-touch 27
+srm-trial-cert 40
 staff-hold 18
 store-audit 31
 stress-fixes 40
