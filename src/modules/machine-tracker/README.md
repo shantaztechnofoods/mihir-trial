@@ -40,6 +40,9 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtSafety.js` (2026-12-07 regression fixes: send, retry, hold and accept helpers; pure) | 102 |
 | `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
 | `timeRing.js` | 55 |
+| `restoredRules.js` (2026-12-07, owner yes 17:29: features restored from history — no READY while a job is open, Finish & Transfer workers / Main Employee / signature, required serial of a manual critical part; pure) | 103 |
+| `FinishTeamPicker.jsx` (2026-12-07, owner yes: Finish & Transfer worker picker, Main / Responsible Employee, "Assign Acting Main Employee", Main Employee signature — the original be7af20^ code) | 148 |
+| `StaffViewSwitch.jsx` (2026-12-07, owner yes: "Full tracker" switch for staff — machine history, reports, Rack View again; dashboard stays the default) | 38 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `MachinePage`, `ReadyMachinesPopup`

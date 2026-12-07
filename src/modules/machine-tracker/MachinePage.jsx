@@ -13,7 +13,10 @@ import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartm
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, hasChecklistResponse } from "../../utils/checklistLogic.js";
-import { reconcileTeam, readTeamMemory, writeTeamMemory } from "../../utils/teamMemory.js";
+import { reconcileTeam, readTeamMemory, writeTeamMemory, pickRememberedMain } from "../../utils/teamMemory.js";
+import { readyBlockedError, finishTeamProblem, finishTeamPayload, finishCrewToRemember, manualCriticalNeedsSerial } from "./restoredRules.js";
+import { FinishTeamPicker } from "./FinishTeamPicker.jsx";
+import { StaffViewSwitch, useStaffFullView } from "./StaffViewSwitch.jsx";
 import { reconcileOpenRecord } from "../../realtime/liveRecord.js";
 import { useOnline } from "../../shared/components/OfflineBanner.jsx";
 import { pulseOffline } from "../../utils/online.js";
@@ -449,6 +452,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const fromDepartment = machine.currentDepartment || machine.stage;
     // Migration 032 — Trial → Ready uses the full Trial Certificate form instead of the normal finish modal.
     if (fromDepartment === "Trial" && toDepartment === "Ready") {
+      // 2026-12-07 (owner yes) — no READY while a job is open: say which, open the jobs.
+      const readyBlock = readyBlockedError(pendingHandoverItems, machine.id);
+      if (readyBlock) { showToast("Cannot be Ready", readyBlock, "urgent"); setJobsDrawer(machine.id); return; }
       setTrialCertModal({ machine });
       return;
     }
@@ -457,12 +463,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // slot yet. See src/utils/checklistLogic.js:pickTemplate for the cascade.
     const template = pickTemplate(checklistTemplates, machine.bomKey, fromDepartment, "before_dispatch");
     const answers  = template ? startChecklistResponse(template) : [];
-    // 2026-11-02 — Transfer does not ask for or log employee names. The
-    // transfer is recorded under the logged-in user (sentBy) and their own
-    // signature; the department that is handing over is the responsibility
-    // record. (Accept keeps its employee logging exactly as before.)
+    // 2026-12-07 (owner yes, restores be7af20^) — remembered crew: reconcileTeam
+    // drops anyone no longer eligible; the signature is never remembered.
+    const recalled = readTeamMemory("finish", fromDepartment);
+    const recalledTeam = reconcileTeam(recalled.members, eligibleWorkerIds(fromDepartment));
     const freshFinish = { machine, toDepartment, narration: "", template, answers,
-                     workedBy: [], mainEmployeeId: currentUser?.id || null,
+                     workedBy: recalledTeam, mainEmployeeId: pickRememberedMain(recalledTeam, recalled.mainId), mainSigSvg: null, actingMainId: null,
                      // Phase 1 — jobs this department still owes after handing over.
                      owedItems: [] };
     // 2026-11-06 (worker-ease) — an entry kept while offline comes back
@@ -630,10 +636,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       }
     }
     { const pp = pendingItemsProblem(owedItems); if (pp) { flagField("[data-transfer-pending]"); return; } }
-    // 2026-11-02 — no signature and no worker / main-employee names are
-    // collected at Transfer; the signed-in user is recorded as the transferer.
     if (!currentUser?.id) { showToast("Not signed in", "Sign in again to transfer.", "warning"); return; }
-    const transferrerName = currentUser.fullName || currentUser.username || null;
+    // 2026-12-07 (owner yes) — workers, Main Employee and signature again (be7af20^ / 3ff54f7^).
+    const teamProblem = finishTeamProblem({ ...finishModal, isAdmin: isAdminUser, fromDepartment });
+    if (teamProblem) { flagField(teamProblem.field); return; }
+    const team = finishTeamPayload({ ...finishModal, allUsers, employeeMembers: settings?.employeeMembers, currentUser });
     // 2026-12-06 (weak-wifi safety) — one key per send, kept on the open popup
     // and reused by every retry, so a retry never creates a second hand-over.
     const sendKey = finishModal.sendKey || newSendKey();
@@ -651,17 +658,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         overrunNarration: narration.trim() || null,
         checklistTemplate: template || null,
         checklistAnswers:  Array.isArray(answers) ? answers : [],
-        workedBy:          [],             // Transfer logs no employee names
-        workedBySnapshot:  null,
+        ...team,                           // workers, Main Employee (login id / ref / name)
         // Phase 1 — jobs this department still owes on the machine it is
         // handing over. Recorded against fromDepartment, not the receiver.
         owedItems:         cleanPendingJobs(owedItems),
-        // The signer is the logged-in user who is transferring (not a picked employee).
-        mainEmployeeId: currentUser.id,
-        mainEmployeeRef: currentUser.id,
-        mainEmployeeName: transferrerName,
-        mainEmployeeSignatureSvg: null,   // Transfer needs no signature (Accept still does)
-        actingMainEmployeeId: null,
+        mainEmployeeSignatureSvg: finishModal.mainSigSvg,
+        actingMainEmployeeId: finishModal.actingMainId || null,
         sendKey,
       });
       if (!res || res.success === false) {
@@ -675,6 +677,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       const partial = Array.isArray(res.failedSaves) && res.failedSaves.length > 0;
       if (partial) draftOutcomeRef.current.finish.failed = true;
       else { draftOutcomeRef.current.finish.saved = true; clearDraft(draftStorage(), "finish", machine.id); }
+      { const crew = finishCrewToRemember(finishModal); writeTeamMemory("finish", fromDepartment, crew.members, crew.mainId); }
       setFinishModal(null);
       const backToRack = !!machine.rackSlot && fromDepartment === "Assembly" && isRackReleaseHop(fromDepartment, toDepartment);
       // 2026-12-07 — a rack machine goes back on its rack, not "sent to Mechanical".
@@ -871,7 +874,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // has no department: they get the rack view plus the machines awaiting
   // release, nothing else. Every button in that layout opens the SAME modal
   // and calls the SAME handler as the admin tracker — nothing is duplicated.
-  const staffMode  = !isAdminUser;
+  const [staffFullView, setStaffFullView] = useStaffFullView();   // 2026-12-07 (owner yes): full tracker for staff again
+  const staffMode  = !isAdminUser && !staffFullView;
   const isProdHead = staffMode && (currentUser?.role === "Production Head" || (canDo("machines", "release") && !isFloorLogin));
   // 2026-11-04 (owner) — the Assembly head presses "Assemble" himself, so an
   // Assembly floor login also gets the Production Rack View (Fill / Send /
@@ -1715,6 +1719,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       </div>
 
       <Topbar title="Machine Tracker" subtitle="Mechanical → Electrical → Trial → Ready">
+        {!isAdminUser && <StaffViewSwitch full={staffFullView} onChange={setStaffFullView} />}
         {/* 2026-10-31 — the Report Center opens from here (no sidebar entry). */}
         {/* 2026-11-03 — one Reports menu: the four PDF reports, plus the full
             Report Center link inside it. */}
@@ -1782,8 +1787,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
 
-        {/* Search: type a machine name or serial number, the list shows it. */}
-        {!staffMode && (
+        {/* Search: type a machine name or serial number, the list shows it. (Not on staff screens: owner.) */}
+        {!staffMode && isAdminUser && (
           <div className="relative" data-mt-search>
             <span className="absolute left-4 top-1/2 -translate-y-1/2 text-[18px] pointer-events-none"><Glyph e="🔍" size={18} /></span>
             <input type="search" value={searchQ} data-mt-search-input
@@ -4657,6 +4662,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         const critical = !!(inv && inv.isCritical) || !!p.critical;
         const inputType = inv && inv.isCritical && inv.outwardInputType === "serial" ? "serial" : "checkbox";
         const checkPoints = inv && Array.isArray(inv.checkPoints) ? inv.checkPoints : [];
+        const manualSerial = manualCriticalNeedsSerial(p, inv);   // 2026-12-07 (owner yes): required again
         const serialCount = qtyProblem || !Number.isInteger(recvQty) ? 0 : Math.min(500, recvQty);
         const serials = (jobAction.serials || []).map((x) => String(x || "").trim());
         // Serials already recorded on ANY receipt or issued on any machine.
@@ -4670,10 +4676,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           if (new Set(lower).size !== lower.length) return "Each unit needs a different serial number.";
           const used = lower.find((x) => priorSerials.has(x));
           if (used) return `Serial "${used}" has already been recorded.`;
-          if (critical && inputType === "serial") {
+          if ((critical && inputType === "serial") || manualSerial) {
             if (qtyProblem) return "";
             if (!Number.isInteger(recvQty)) return "A serial-numbered item is received in whole units.";
-            if (filled.length < serialCount) return `Enter all ${serialCount} serial number${serialCount === 1 ? "" : "s"} for ${inv.name || p.itemCode}.`;
+            if (filled.length < serialCount) return `Enter all ${serialCount} serial number${serialCount === 1 ? "" : "s"} for ${(inv && inv.name) || p.itemName || p.itemCode}.`;
           }
           return "";
         })();
@@ -4798,9 +4804,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {/* A critical item with no serial rule in the Item Master
                           (a manually named part): serials can still be typed
                           in, one per unit — optional, not required. */}
-                      {critical && serialCount > 0 && serialCount <= 50 && (
-                        <div data-receive-serials-manual>
-                          <div className="text-[10.5px] text-slate-500 mb-1">Serial numbers (optional — one per unit, if the part has them)</div>
+                      {critical && serialCount > 0 && (serialCount <= 50 || manualSerial) && (
+                        <div data-receive-serials-manual={manualSerial ? "required" : "optional"}>
+                          <div className="text-[10.5px] text-slate-500 mb-1">{manualSerial ? <>Serial numbers <span className="text-red-500">*</span> (required — one per unit)</> : "Serial numbers (optional — one per unit, if the part has them)"}</div>
                           <div className="grid grid-cols-2 gap-1.5">
                             {Array.from({ length: serialCount }).map((_, idx) => (
                               <input key={idx} value={serials[idx] || ""} disabled={jobAction.busy} data-receive-serial={idx}
@@ -5256,6 +5262,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     ...(isOverrun ? [!!narration.trim()] : []),
                     ...(finishModal.template && Array.isArray(finishModal.answers) && finishModal.answers.length ? [validateChecklistAnswers(finishModal.answers).ok] : []),
                     !pendingItemsProblem(finishModal.owedItems),
+                    !finishTeamProblem({ ...finishModal, isAdmin: isAdminUser, fromDepartment }),
                   ];
                   const done = steps.filter(Boolean).length;
                   return (
@@ -5321,10 +5328,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </div>
                 )}
 
-                {/* 2026-11-02 — no signature and no employee names at Transfer: the
-                    logged-in user and department are recorded automatically.
-                    2026-11-03 — the "Transferred by …" note box was removed
-                    (owner: fewer words); the recording itself is unchanged. */}
+                <FinishTeamPicker finishModal={finishModal} setFinishModal={setFinishModal} fromDepartment={fromDepartment}
+                                  allUsers={allUsers} settings={settings} currentUser={currentUser} isAdminUser={isAdminUser} disabled={transferBusy} />
 
                 {/* Phase B — Department checklist (if a template exists for this dept) */}
                 {finishModal.template && Array.isArray(finishModal.answers) && finishModal.answers.length > 0 && (

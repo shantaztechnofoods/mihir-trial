@@ -53,7 +53,8 @@ test("printed signature date uses signedAt, never updatedAt", () => {
 
 test("modal: reason box on both steps, Confirm disabled, no outside-tap close, no window.confirm", () => {
   const src = rd("src/modules/trial-certificate/TrialCertificateModal.jsx");
-  assert.ok(/disabled=\{busy \|\| !confirmed \|\| !!reasonBlock\}/.test(src), "Confirm disabled while the reason is missing");
+  // 2026-12-07 (owner yes) — and while the Trial By name / signature is missing.
+  assert.ok(/disabled=\{busy \|\| !confirmed \|\| !!reasonBlock \|\| missing\.length > 0\}/.test(src), "Confirm disabled while the reason (or Trial By sign-off) is missing");
   const preview = src.slice(src.indexOf("const renderPreview"), src.indexOf("return (", src.indexOf("const renderPreview") + 30));
   assert.ok(preview.includes("renderReason()"), "reason box shown on the Preview step");
   const edit = src.slice(src.indexOf("const renderEdit"), src.indexOf("const renderPreview"));

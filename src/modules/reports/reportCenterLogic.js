@@ -12,7 +12,7 @@ import { buildDepartmentScoreboard } from "../../utils/ratingLogic.js";
 // (settings.report.master.access) only decides who may print the Company /
 // Customer / On hold / Pending jobs PDFs (Machine Tracker buttons); the owner
 // never asked for it to hide Report Center tabs. Everyone who can open Reports
-// sees every tab, as before 950a982; Machine journey stays admin-only.
+// sees every tab, as before 950a982 (Machine journey too, since 2026-12-07).
 export const RC_TABS = ["factory", "owner", "department", "stuck", "comments", "machine", "monthly", "customer"];
 
 export const isReportAdmin = (user) => user?.role === "super_admin" || user?.role === "Admin";
@@ -22,7 +22,8 @@ export function canOpenReportTab(tabId, user) {
   if (!RC_TABS.includes(tabId)) return false;
   const role = user?.role || null;
   if (!role || role === "no_access") return false;
-  if (tabId === "machine") return isReportAdmin(user);
+  // 2026-12-07 (owner yes, 17:29) — Machine journey is open to staff again (1af05ee made it
+  // admin-only); a department login still sees only its own departments' machines.
   return true;
 }
 

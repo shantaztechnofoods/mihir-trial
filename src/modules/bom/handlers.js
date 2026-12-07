@@ -262,7 +262,7 @@ export function createBomHandlers(shell) {
   const handleSaveBomChecklist = async ({ bomKey, department, stage, templateId = null, items = [], active = true, name = "", change = "" }) => {
     if (!bomKey || !department || !stage) return { success: false, error: "Missing BOM, department or stage." };
     const clean = (items || []).map((it) => ({ id: it.id, label: String(it.label || "").trim(), required: !!it.required })).filter((it) => it.label);
-    const stageLabel = stage === "before_receive" ? "Before receive" : stage === "before_dispatch" ? "Before transfer" : stage;
+    const stageLabel = stage === "before_receive" ? "Before receive" : stage === "before_dispatch" ? "Before transfer" : stage === "during_work" ? "During work" : stage;
     let res;
     if (templateId) {
       res = await updateTemplate(templateId, { items: clean, active: !!active });

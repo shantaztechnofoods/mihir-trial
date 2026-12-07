@@ -32,6 +32,10 @@ export const CHECKLIST_STAGES = [
     hint: "Checks the sending department must complete before Finish & Transfer to the next department." },
   { key: "before_receive",  short: "After Acceptance", long: "After Acceptance (receiving department)",
     hint: "Checks the receiving department completes when it accepts the machine." },
+  // 2026-12-07 (owner yes, 17:29) — "During Work" is back in the builder (4c50208
+  // removed it on 2026-10-23); the Machine Tracker During-Work Checks button uses it.
+  { key: "during_work",     short: "During Work",      long: "During Work (optional)",
+    hint: "Checkpoints to verify while the department is working." },
 ];
 
 export const CHECKLIST_DEPTS = ["Assembly", "Mechanical", "Electrical", "Trial"];

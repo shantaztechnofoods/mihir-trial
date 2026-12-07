@@ -25,8 +25,8 @@ export function ReportCenterPage({
   // handleFulfillPending moves stock and writes an audit row, nothing else. The
   // A-to-Z report needs those rows or a machine's critical parts come out short.
   auditLog = [],
-  // 2026-11-01 — the full per-machine history (Machine journey) is admin-only.
-  // Staff never see another department's timings or ratings here.
+  // 2026-12-07 (owner yes) — Machine journey is open to staff again; a department
+  // login's machine list is scoped to its own departments (viewerDepartments).
   currentUser = null,
 }) {
   const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
@@ -57,7 +57,7 @@ export function ReportCenterPage({
     { id: "machine",    label: "Machine journey", hint: "BOM to Ready, one machine" },
     { id: "monthly",    label: "Monthly",         hint: "month by month" },
     { id: "customer",   label: "Customer",        hint: "progress PDF to send" },
-  ].filter((t) => t.id !== "machine" || isAdminUser);
+  ];
   const tabs = tabsAll.filter((t) => canOpenReportTab(t.id, currentUser));
   const tab = tabs.some((t) => t.id === tabPick) ? tabPick : (tabs[0]?.id || "");
   const [serialFilter, setSerialFilter] = useState("");
@@ -573,7 +573,7 @@ export function ReportCenterPage({
           );
         })()}
 
-        {tab === "machine" && isAdminUser && (() => {
+        {tab === "machine" && (() => {
           // Picker candidates: honour the shared Machine / dept / date filters
           // (filteredMachines already applies them). Operator picks one.
           // Active first, then by started date (parsed, newest first).

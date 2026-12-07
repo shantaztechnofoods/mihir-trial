@@ -24,7 +24,7 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 7 | A part not issued at BOM Outward becomes a job owed by Stores on that machine (no stock moves) | locked |
 | 8 | Owed work stays on the raising department's list after the machine is transferred; the department holding the machine may also close it (restored to pre-6-Dec behaviour, owner 7 Dec 11:01) | locked |
 | 9 | The assigned department, the department holding the machine (BOM Issued = Assembly) or an admin can close a pending job; Stores parts may be received by inward users (restored to pre-6-Dec behaviour, owner 7 Dec 11:01) | locked |
-| 10 | A machine with an open owed job cannot become Ready | UNCONFIRMED: no owner source; contradicts PR #43 (2026-11-01, 'Issues are tracking, not a gate') and the shantaz-erp-workflows skill. Ask the owner before any code change. (The FEATURE-MAP lines saying owed parts block Ready are stale vs PR #43.) |
+| 10 | A machine with an open pending or owed job cannot become Ready (owner yes 2026-12-07 17:29) | locked (confirmed by the owner in chat 2026-12-07 17:29, "yes" to Ready being blocked while jobs are pending; restores the 2026-10-30 gate that PR #43 / c118611 removed. Finish & Transfer → Ready, Accept into Ready and the card's Trial → Ready button refuse and list the open jobs) |
 | 11 | Part received means fitted: the received part is issued straight to the machine (2026-12-06) | locked |
 | 12 | READY is reached only through the Trial Certificate: Change stage to Ready is refused (2026-10-30) | locked |
 | 13 | Finish & Transfer to Ready without a Trial Certificate is refused (2026-10-30) | locked |

@@ -16,7 +16,8 @@ test("1 — Production Head, Purchase Manager and Store Manager see all 7 Report
   assert.deepEqual(resolveReportMaster({}).access.company, ["Admin"]);
   for (const role of ["Production Head", "Purchase Manager", "Store Manager", "Production"]) {
     for (const t of TABS) assert.equal(RC.canOpenReportTab(t, { role }), true, `${role} opens ${t}`);
-    assert.equal(RC.canOpenReportTab("machine", { role }), false, `${role}: Machine journey stays admin-only`);
+    // 2026-12-07 (owner yes, 17:29) — Machine journey is open to staff again (rows stay department-scoped).
+    assert.equal(RC.canOpenReportTab("machine", { role }), true, `${role}: Machine journey is open again`);
   }
   for (const role of ["Admin", "super_admin"]) for (const t of [...TABS, "machine"]) assert.equal(RC.canOpenReportTab(t, { role }), true);
   assert.equal(RC.canOpenReportTab("factory", { role: "no_access" }), false);

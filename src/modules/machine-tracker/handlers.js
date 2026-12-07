@@ -22,6 +22,7 @@ import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
 import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb, createLostReplyTracker } from "./mtSafety.js";
 import { waAlertTime } from "../whatsapp/index.js";
+import { readyBlockedError } from "./restoredRules.js";
 import { fmtDate } from "../../shared/format.js";
 
 // 2026-12-06 (weak-wifi safety) — Finish & Transfer send keys already tried
@@ -360,6 +361,9 @@ export function createMachineTrackerHandlers(shell) {
       if (fromDepartment !== "Trial" || !trialCertificate) {
         return { success: false, error: "READY needs the Trial Certificate — finish Trial first." };
       }
+      // 2026-12-07 (owner yes, 17:29) — restored c118611 gate: no READY while a job is open.
+      const blocked = readyBlockedError(pendingHandoverItems, machineId);
+      if (blocked) return { success: false, error: blocked };
     }
     // Race guard: a second click within the same tick still sees
     // pendingHandoverId as null. The ref flips synchronously, so the duplicate
@@ -819,6 +823,10 @@ export function createMachineTrackerHandlers(shell) {
       if (handover.fromDepartment !== "Trial") {
         return { success: false, error: "READY can only be accepted from Trial." };
       }
+      // 2026-12-07 (owner yes, 17:29) — restored c118611 gate: no READY while a job is open.
+      // (A half-saved accept the database already committed is only finished, never refused.)
+      const blockedAccept = handover.status === "pending" ? readyBlockedError(pendingHandoverItems, handover.machineId) : null;
+      if (blockedAccept) return { success: false, error: blockedAccept };
     }
 
     // Permission check (receiving dept role; auto-mapped from updateStage).

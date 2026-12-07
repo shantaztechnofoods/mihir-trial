@@ -5,7 +5,7 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
-import { TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcNeedsReason, tcStampSigned } from "./certRules.js";
+import { TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcNeedsReason, tcStampSigned, tcSignOffMissing } from "./certRules.js";
 import { SrmCertFields } from "./SrmCertFields.jsx";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
@@ -79,19 +79,16 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     machine, expectedDurationMinutes, nowTick
   );
 
-  // 2026-10-31 — nothing on the certificate is mandatory any more: an
-  // incomplete certificate is saved with the transfer and can be completed
-  // later from the Machine Tracker. "I have checked this certificate" is the
-  // only required confirmation. (The list is kept for the advisory note.)
-  const incomplete = [];
-  if (!String(cert.trialByName || "").trim()) incomplete.push("Trial By name");
-  if (!cert.trialBySignature) incomplete.push("Trial By signature");
-  if (isSrm) incomplete.splice(0, incomplete.length, ...srmIncomplete(cert));
+  // 2026-10-31 — the other fields are advisory: an incomplete certificate is
+  // saved and can be completed later from the Machine Tracker.
+  // 2026-12-07 (owner yes) — but the Trial By name + signature are REQUIRED
+  // again (both forms): they are `missing`, not just `incomplete`.
+  const missing = tcSignOffMissing(cert);
+  const incomplete = isSrm ? srmIncomplete(cert).filter((x) => !(x === "Sign-off" && missing.length)) : [];
   // Trial → Ready over the limit needs a typed reason (same as Finish &
   // Transfer; the DB rejects an empty one). A correction (editOnly) has none.
   const needReason = tcNeedsReason({ isOverrun, editOnly });
   const reasonBlock = tcConfirmBlock({ isOverrun, editOnly, narration });
-  const missing = [];
 
   const showStage = (next) => {
     setFormError("");
@@ -465,10 +462,10 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                        className="h-4 w-4 accent-slate-900" />
                 I have checked this certificate
               </label>
-              <span onClick={() => { if (!busy && reasonBlock) handleConfirm(); }}>
+              <span onClick={() => { if (!busy && (reasonBlock || missing.length > 0)) handleConfirm(); }}>
               <button type="button" onClick={handleConfirm} data-cert-submit
-                      disabled={busy || !confirmed || !!reasonBlock}
-                      style={{ color: "#fff", pointerEvents: (!busy && reasonBlock) ? "none" : undefined }}
+                      disabled={busy || !confirmed || !!reasonBlock || missing.length > 0}
+                      style={{ color: "#fff", pointerEvents: (!busy && (reasonBlock || missing.length > 0)) ? "none" : undefined }}
                       className={TC_BTN_PRIMARY}>
                 {busy ? "Saving…" : editOnly ? "Save certificate" : "Confirm & Transfer to Ready"}
               </button>

@@ -86,11 +86,14 @@ test("the signature is visible in the machine report and the machine history", (
   assert.match(app, /svgDataUri\(ho\.acceptedSignatureSvg\)/);
 });
 
-test("Finish & Transfer stays signature-free", () => {
+// 2026-12-07 (owner yes, 17:29) — the Main Employee signs Finish & Transfer again
+// (3ff54f7 / PR #58 had removed it); a send without a signature is stopped.
+test("Finish & Transfer needs the Main Employee's signature again", () => {
   const fin = slice("const submitFinishTransfer = async", "const openAcceptModal = async");
-  assert.doesNotMatch(fin, /SignaturePad|sigSvg|Save Signature/);
-  assert.doesNotMatch(app, /data-transfer-sign/);
-  assert.match(app, /mainEmployeeSignatureSvg: null,   \/\/ Transfer needs no signature/);
+  assert.match(fin, /const teamProblem = finishTeamProblem\(/);
+  assert.match(fin, /if \(teamProblem\) \{ flagField\(teamProblem\.field\); return; \}/);
+  assert.match(fin, /mainEmployeeSignatureSvg: finishModal\.mainSigSvg,/);
+  assert.match(app, /data-finish-sign/);
 });
 
 test("build tags match", () => {

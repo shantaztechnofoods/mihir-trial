@@ -37,3 +37,14 @@ export function tcSignedDate(cert) {
   const c = cert || {};
   return c.signedAt || c.trialDate || "";
 }
+
+// 2026-12-07 (owner yes, 17:29) — restored b17c8b2 rule that f22a7f6 (PR #35) made
+// advisory: the "Trial By" name and signature are REQUIRED before Confirm, on the
+// Standard form and the SRM form alike (also when a saved certificate is corrected).
+export function tcSignOffMissing(cert) {
+  const c = cert || {};
+  const out = [];
+  if (!String(c.trialByName || "").trim()) out.push("Trial By name");
+  if (!String(c.trialBySignature || "").trim()) out.push("Trial By signature");
+  return out;
+}

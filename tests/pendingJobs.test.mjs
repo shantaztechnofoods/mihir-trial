@@ -95,13 +95,13 @@ test("READY is final and reached only through Trial", () => {
   assert.match(app, /MACHINE_STAGES\.filter\(\(s, i\) => i > curIdx && s !== "Ready"\)/);
 });
 
-// 2026-11-01 — the gate is gone on purpose: issues and pending jobs are
-// tracking, never a block. No path to Ready consults an open-item count, and
-// no card renders a disabled "Blocked" / "Cannot be Ready" button. What is
-// outstanding stays visible and resolvable; the Trial Certificate rule and
-// every permission check are untouched.
-test("open jobs and issues never gate Ready, transfer, accept or a stage change", () => {
-  assert.equal((app.match(/readyBlockedError\(/g) || []).length, 0, "no Ready gate left");
+// 2026-11-01 (PR #43) removed the Ready gate; the owner restored it on 2026-12-07
+// 17:29 ("yes" to Ready being blocked while jobs are pending). Open jobs still
+// never gate a transfer between departments, an Accept (other than into Ready)
+// or a stage change. The Ready gate: Finish & Transfer → Ready, Accept into
+// Ready, and the card's Trial → Ready button (which lists the open jobs).
+test("open jobs gate only READY: never a transfer, an accept or a stage change", () => {
+  assert.equal((app.match(/readyBlockedError\(pendingHandoverItems, /g) || []).length, 3, "Ready gate: Finish → Ready, Accept into Ready, card → certificate");
   assert.doesNotMatch(app, /Cannot mark Ready — \$\{open\.length\}/);
   assert.doesNotMatch(app, /Blocked · \{machineOpenItems\.length\}/);
   assert.doesNotMatch(app, /Cannot be Ready · \{machineOpenAll\.length\}/);
