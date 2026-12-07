@@ -174,13 +174,16 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   filled from the new stock, oldest first; with Supabase this is one transaction (RPC `fulfil_pending_on_inward`, migration 074).
   When an issue's last shortfall is filled the machine gets "All materials issued".
 * **Admin Undo of a wrong entry** (2026-12-05, owner approved): see §21 row "Undo entry". Inward log rows show "Undo" for
-  super_admin / Admin (with `inventory.adjust`) → `handleUndoStockEntry` `inward/handlers.js:94`.
+  super_admin / Admin (with `inventory.adjust`) → `handleUndoStockEntry` `inward/handlers.js:102`.
 * Permission `inward.submit`.
 * **Entry safety** (2026-12-07, stress run E): a burst of Submit clicks books once (`shared/inFlightLock.js`); max 1,000,000 per entry
   and whole numbers for "Nos" items (`shared/qtyRules.js`); a vendor typed but not picked shows "Pick a vendor from the list or add a
   new one" (an exact name is picked as you type); the half-filled form survives a refresh, per user, a day at most
   (`inward/inwardDraft.js`, "Restored your unsaved entry from earlier"). Errors use the red-box + shake (`flagField`).
   Tests `tests/stressFixes.test.mjs`, `tests/e2e/stress-fixes.mjs`.
+* **Auto-fill safety** (2026-12-07, bug hunt; same rules, no new behaviour): decimal fills are rounded (0.7 into 0.4 + 0.3 closes
+  both lines, no ghost 0.00000000000000006 left); two lines of one machine with the same item code each reduce only their own row;
+  a network error from `fulfil_pending_on_inward` is the red "Not saved" toast. Tests `tests/inwardPendingHunt.test.mjs`.
 
 ---
 
@@ -244,9 +247,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 **Purpose:** material shortfalls left when a BOM was issued without enough stock.
 
 * List grouped by BOM issue with three summary tiles (`PendingPage`, `PendingPage.jsx:495`), live stock beside each line `:47`.
-* **Give one line** → `handleFulfillPending` `handlers.js:33`; **Give All (n)** for an issue `:600` → `handleFulfillGroup` `handlers.js:96`.
+* **Give one line** → `handleFulfillPending` `handlers.js:63`; **Give All (n)** for an issue `:600` → `handleFulfillGroup` `handlers.js:146`.
 * **Critical item confirmation** (tick or serials) before giving a critical item `:651`.
-* View BOM `:606`; **Clear All** `:540` → `handleClearPending` `handlers.js:12` (`pending.clear`).
+* View BOM `:606`; **Clear All** `:540` → `handleClearPending` `handlers.js:25` (`pending.clear`).
 * Automatic fill on Inward and on PO receive (see §3, §7). When the last shortfall is filled the machine gets "All materials issued".
 * **Order status chip** on every short line (read-only, never blocks; owner 5 Dec 2026): "On PO-123 · due 12 Dec",
   "PO-123 · 2 days late" (red), "In draft PO-123" (amber), "Not ordered yet" (red), or "On PO-123 · no date".
@@ -254,6 +257,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `pos` passed in read-only from `app/App.jsx` (`OrderChip` in `PendingPage.jsx`). Tests: `tests/pendingOrderStatus.test.mjs`.
   Not shown in Machine Tracker yet.
 * Permissions `pending.fulfill`, `pending.clear`.
+* **Give one line** reduces that line's own row (by id) when a machine has two lines with the same item code (2026-12-07 bug hunt;
+  before, the first line was saved and both were reduced on screen). Tests `tests/inwardPendingHunt.test.mjs`.
 
 ---
 
@@ -642,7 +647,7 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 | **Manual Outward** | − qty to a department/machine | `outward.manual` | `OutwardPage.jsx:198` |
 | **Reverse Receive** of a PO | takes back the stock the receive added (received − pending filled), gives the filled Pending Stock rows back, PO back to ordered | Super Admin only | `OrderPipelinePage.jsx:922`, `handlers.js:324` |
 | **Delete PO record** | removes a test/wrong PO and its inward rows | Super Admin only | `OrderPipelinePage.jsx:883`, `handlers.js:285` |
-| **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:94`; test `tests/stockEntryUndo.test.mjs` |
+| **Undo entry** (Inward / Manual Outward) | reverses one wrong manual entry from the last 24 h (IST) with a required reason (inline confirm); the row shows struck-through "Undone by X · reason". Refused if undoing an inward would make stock negative. Skips PO-receive rows (use Reverse Receive) and BOM / machine-linked outward. Stock moves as `manual_adjustment`; marker = audit event `stock_entry_undone` (ref `inward:<id>` / `outward:<id>`), because the log tables have no UPDATE policy | super_admin / Admin with `inventory.adjust` | `shared/components/UndoEntryControl.jsx`, `utils/stockEntryUndo.js`, `inward/handlers.js:102`; test `tests/stockEntryUndo.test.mjs` |
 | **Remove from rack** | returns a rack machine's materials to stock | `outward.delete` | `MachinePage.jsx:4974`, `outward/handlers.js:333` |
 | Abort machine create | if a BOM issue fails half way, nothing stays issued | automatic | `outward/handlers.js:303` |
 | `handleInventoryCorrection` | set stock to an exact number with a reason (`inventory_correction` audit) | Super Admin | `item-master/handlers.js:257` — called by **Correct stock** (`ItemDetailModal.jsx:789`, `handleCorrect` `:81`; shown only to Super Admin with `inventory.adjust`, `App.jsx:1318`) |
@@ -839,7 +844,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleBOMIssue` | `src/modules/outward/OutwardPage.jsx:164` |
 | `handleBulkAddItems` | `src/modules/item-master/handlers.js:158` |
 | `handleBulkAddVendors` | `src/modules/vendors/handlers.js:64` |
-| `handleClearPending` | `src/modules/pending-stock/handlers.js:12` |
+| `handleClearPending` | `src/modules/pending-stock/handlers.js:25` |
 | `handleConfirm` | `src/modules/order-pipeline/OrderPipelinePage.jsx:138` |
 | `handleConfirmDelete` | `src/modules/item-master/InventoryPage.jsx:682` |
 | `handleConfirmOrder` | `src/modules/order-pipeline/handlers.js:439` |
@@ -865,13 +870,13 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleFinishTransfer` | `src/modules/machine-tracker/handlers.js:291` |
 | `handleFollowUpDone` | `src/modules/order-pipeline/handlers.js:463` |
 | `handleFuDone` | `src/modules/order-pipeline/OrderPipelinePage.jsx:144` |
-| `handleFulfillGroup` | `src/modules/pending-stock/handlers.js:96` |
-| `handleFulfillPending` | `src/modules/pending-stock/handlers.js:33` |
+| `handleFulfillGroup` | `src/modules/pending-stock/handlers.js:146` |
+| `handleFulfillPending` | `src/modules/pending-stock/handlers.js:63` |
 | `handleImport` | `src/modules/item-master/ItemImportModal.jsx:68` |
 | `handleInventoryCorrection` | `src/modules/item-master/handlers.js:257` |
 | `handleCorrect` | `src/modules/item-master/ItemDetailModal.jsx:81` (Correct stock → `handleInventoryCorrection`) |
 | `handleInwardComplete` | `src/modules/inward/handlers.js:14` |
-| `handleUndoStockEntry` | `src/modules/inward/handlers.js:94` |
+| `handleUndoStockEntry` | `src/modules/inward/handlers.js:102` |
 | `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:286` |
 | `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:161` |
 | `handleLogoUpload` | `src/modules/settings/SettingsPage.jsx:87` |

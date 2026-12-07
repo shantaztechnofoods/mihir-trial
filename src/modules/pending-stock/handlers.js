@@ -61,10 +61,14 @@ export function createPendingStockHandlers(shell) {
   // outward and for the system auto-fulfill paths (inward / receive-PO,
   // which call their own reducer inline and never route through here).
   const handleFulfillPending = async (entry, issuedQty, criticalInput = null) => {
-    const matched = (p) => entry.issueId
+    const sameLine = (p) => entry.issueId
       ? (p.issueId === entry.issueId && p.code === entry.code)
       : (p.code === entry.code && p.bomKey === entry.bomKey && p.date === entry.date);
-    const matchedRow = pendingLog.find(matched);
+    // Bug hunt 2026-12-07 — the line's OWN row first (by id), like handleFulfillGroup: two lines of
+    // one machine with the same item code matched the first one, which was saved instead, and both
+    // were reduced on screen. A saved row is then matched by its id only.
+    const matchedRow = (entry.id != null && pendingLog.find((p) => p.id === entry.id)) || pendingLog.find(sameLine);
+    const matched = (p) => (matchedRow && matchedRow.id != null ? p.id === matchedRow.id : sameLine(p));
     // Hardening B #4: with Supabase a row that is not saved yet (no id) cannot be reduced in the
     // database — issuing against it took the stock while the shortfall stayed open there.
     if (isSupabaseEnabled() && matchedRow && matchedRow.id == null) {
