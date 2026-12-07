@@ -40,7 +40,19 @@ export const seedFor = (n, theme) => `(() => {
 })();`;
 
 const noOverflow = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
-const openDashboard = async (p) => { await p.locator("button, a").filter({ hasText: /^Dashboard/ }).first().click(); await settle(p, 1200); };
+// Dashboard is the landing page: wait for its line first (a slow CI box can still be rendering
+// after login). Only if it never shows, go there through the phone nav drawer — on a phone the
+// sidebar is off-screen until "All pages" opens it, so clicking it directly can never land.
+const openDashboard = async (p) => {
+  const line = p.locator("[data-production-line]");
+  if (await line.first().waitFor({ state: "attached", timeout: 10000 }).then(() => true, () => false)) return;
+  const menu = p.locator('[aria-label="All pages"]:visible');
+  if (await menu.count()) { await menu.first().click(); await p.locator("aside button.sb-item:visible").first().waitFor({ timeout: 5000 }).catch(() => {}); }
+  const item = p.locator("aside button.sb-item:visible, button:visible, a:visible").filter({ hasText: /^Dashboard/ }).first();
+  await item.scrollIntoViewIfNeeded(); await item.click(); await settle(p, 1200);
+  if (await p.locator(".nav-backdrop:visible").count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(250); }
+  await line.first().waitFor({ state: "attached", timeout: 15000 });
+};
 const open3d = async (p) => {
   // Tap via the DOM (a shared CI box can be slow to build the scene; the wait below is the real check).
   const t0 = Date.now();

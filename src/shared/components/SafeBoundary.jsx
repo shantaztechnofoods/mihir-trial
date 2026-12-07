@@ -10,6 +10,8 @@
 // Two ways to use it:
 //   <SafeBoundary name="global-search">{children}</SafeBoundary>
 //   <SafeBoundary name="machine-card" render={() => …JSX…} />
+// Optional `message` replaces the headline text (used by the big popups:
+// "Something went wrong, close and try again").
 // The render-prop form runs the callback INSIDE the boundary, so throws in
 // the per-card calculations of a .map() are caught too (a boundary only
 // catches errors thrown while rendering its own children).
@@ -65,7 +67,7 @@ export default class SafeBoundary extends Component {
              boxShadow: this.props.overlay ? "0 16px 40px rgba(15,20,28,0.18)" : "none",
            }}>
         <div style={{ fontWeight: 800, fontSize: 13, color: "#b91c1c" }}>
-          ⚠️ Something went wrong{this.props.label ? ` — ${this.props.label}` : ""}
+          {this.props.message ? `⚠️ ${this.props.message}` : <>⚠️ Something went wrong{this.props.label ? ` — ${this.props.label}` : ""}</>}
         </div>
         <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2, wordBreak: "break-word" }}>{msg}</div>
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>

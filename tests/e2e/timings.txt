@@ -18,6 +18,7 @@ delete-machine 25
 dept-heads 104
 dept-staff-create 38
 fill-rack-pending-item 27
+fill-rack-shortage 40
 frame-budget 104
 go-live-workflows 95
 harden-stress 25
