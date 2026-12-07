@@ -24,7 +24,9 @@ export function createInwardHandlers(shell) {
         for (const p of pendingForCode) {
           if (remaining <= 0) break;
           const canFulfill = Math.min(p.pendingQty, remaining);
-          remaining -= canFulfill;
+          // Bug hunt 2026-12-07 — rounded: 0.7 - 0.4 is 0.29999999999999993 in JS, which left a
+          // ghost 5e-17 shortfall on the next row (on screen and in pending_log via the RPC).
+          remaining = roundQty(remaining - canFulfill);
           totalToDeduct += canFulfill;
           fulfillments.push({ entry: p, canFulfill });
         }
@@ -35,7 +37,13 @@ export function createInwardHandlers(shell) {
             // 074 — stock out + pending rows in ONE database transaction
             // (fulfil_pending_on_inward): before, the stock left first and the
             // pending update could then be refused, leaving the shortfall open.
-            const fr = await fulfilPendingOnInward(code, fulfillments.map(({ entry, canFulfill }) => ({ id: entry.id, qty: canFulfill })));
+            // Bug hunt 2026-12-07 — a network throw becomes the same red toast (InwardPage does not
+            // await this handler, so a throw was an unhandled rejection with no message).
+            let fr;
+            try {
+              fr = await fulfilPendingOnInward(code, fulfillments.map(({ entry, canFulfill }) => ({ id: entry.id, qty: canFulfill })));
+            } catch (e) { fr = { success: false, error: e?.message || String(e) }; }
+            fr = fr || { success: false, error: "no result" };
             if (!fr.success) {
               // Nothing moved (one transaction): stock stays in the store, the
               // shortfall stays open — say so (red "Not saved" toast, #347).
@@ -48,14 +56,14 @@ export function createInwardHandlers(shell) {
             if (mv && mv.success === false) return;
           }
           // Batch all fulfillments in one setPendingLog to avoid stale-closure overwrites
-          const fulfillMap = new Map(fulfillments.map(({ entry, canFulfill }) => {
-            const key = entry.issueId ? `${entry.issueId}::${entry.code}` : `${entry.code}::${entry.bomKey}::${entry.date}`;
-            return [key, canFulfill];
-          }));
+          // Bug hunt 2026-12-07 — a saved row is keyed by its own id: two lines of one machine with
+          // the same item code shared the issueId::code key, so one line's qty came off both.
+          const fulfilKey = (p) => (p.id != null ? `id:${p.id}` : p.issueId ? `${p.issueId}::${p.code}` : `${p.code}::${p.bomKey}::${p.date}`);
+          const fulfillMap = new Map(fulfillments.map(({ entry, canFulfill }) => [fulfilKey(entry), canFulfill]));
           // 2b71bbc — functional-form setPendingLog + hoisted reducer so this call
           // stacks correctly when queued alongside other pending-fulfillment updates.
           const applyFulfill = (list) => list.reduce((acc, p) => {
-            const key = p.issueId ? `${p.issueId}::${p.code}` : `${p.code}::${p.bomKey}::${p.date}`;
+            const key = fulfilKey(p);
             const can = fulfillMap.get(key);
             if (can) {
               const rem = p.pendingQty - can;
