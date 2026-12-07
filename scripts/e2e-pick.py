@@ -78,7 +78,7 @@ PATH_MAP = [
     (r"^src/realtime/|liveSync", ["live-sync"]),
     (r"online|offline", ["offline", "offline-draft"]),
     (r"voice|GlobalSearch", ["voice-note", "voice-transcribe", "voice-search"]),
-    (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create"]),
+    (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create", "user-lifecycle"]),
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),
     (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + TIMER + ["bom-unselected", "assembly-start-checklist", "fill-rack-shortage"]),
     (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2", "inward-outward-stock"]),

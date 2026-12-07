@@ -64,13 +64,9 @@ export function targetMinutesFor(machine, dept, workflow) {
   return m > 0 ? m : DEFAULT_LINE_TARGET_MINUTES;
 }
 
-// "1 day", "2 days", "18 h", "1h 30m" — for the legend.
-export function humanTarget(minutes) {
-  const m = Math.max(0, Math.round(Number(minutes) || 0));
-  if (m > 0 && m % 1440 === 0) { const d = m / 1440; return `${d} day${d === 1 ? "" : "s"}`; }
-  if (m > 0 && m % 60 === 0) return `${m / 60} h`;
-  return formatDuration(m);
-}
+// "1 day", "2 days", "18h", "1h 30m" — for the legend.
+// 2026-12-07 (owner, Rule 1) — the one shared formatDuration (was "18 h").
+export const humanTarget = formatDuration;
 
 // Legend words. One shared target → real numbers; mixed targets → "target".
 export function lineLegend(targets) {
@@ -176,7 +172,7 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
       st.late += 1;
       st.worstLateMinutes = Math.max(st.worstLateMinutes, t.overrunMinutes);
       attention.push(attnRow(m, here, "late", t.actualMinutes, target, "", "active", t.overrunMinutes));
-      placed(m, here, "late", `Late ${formatDuration(t.overrunMinutes)}`, t.actualMinutes, target);
+      placed(m, here, "late", `Late by ${formatDuration(t.overrunMinutes)}`, t.actualMinutes, target);
     } else if (level === "near") {
       st.near += 1;
       const left = Math.max(0, target - t.actualMinutes);
@@ -216,7 +212,7 @@ export function stageStatusLines(stage) {
   }
   if (stage.late > 0) {
     const t = formatDuration(stage.worstLateMinutes);
-    out.push({ tone: "late", icon: "late", text: stage.late === 1 ? `Late ${t}` : `${stage.late} late · up to ${t}` });
+    out.push({ tone: "late", icon: "late", text: stage.late === 1 ? `Late by ${t}` : `${stage.late} late · up to ${t}` });
   } else if (stage.near > 0) {
     const left = stage.nearLeftMinutes != null ? ` · ${formatDuration(stage.nearLeftMinutes)} left` : "";
     out.push({ tone: "near", icon: "near", text: stage.near === 1 ? `Near limit${left}` : `${stage.near} near limit` });

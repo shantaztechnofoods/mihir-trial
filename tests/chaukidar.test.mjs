@@ -511,7 +511,9 @@ test("chaukidar 12: the full run (7 shards + perf job) covers every browser suit
 // ═══ 13. Visible timer text does not drift ════════════════════════════════
 // Workers read these words on the Machine Tracker strip, the dashboard line, the
 // time ring and printed reports. 2026-12-06 the owner set them: under a day
-// "1h 40m", a day or more "2 days 5 h"; phone strips "2d 5h left"; "Late by 20m".
+// "1h 40m", a day or more "2 days 5 h"; "Late by 20m". 2026-12-07 (owner, Rule 1):
+// ONE format everywhere — the phone strip, ring, legend and printed reports now
+// read exactly like formatDuration (no "2d 5h", "8 h" or "1 h 40 min" copies).
 // A refactor that changes any output here changes what the floor sees — update
 // this snapshot only with the owner's OK.
 test("chaukidar 13: timer formatter outputs are snapshotted", () => {
@@ -522,12 +524,12 @@ test("chaukidar 13: timer formatter outputs are snapshotted", () => {
     1440: "1 day", 1500: "1 day 1 h", 2880: "2 days", 3180: "2 days 5 h", 4650: "3 days 5 h",
   });
   assert.deepEqual(map((m) => shortLeft(m)), {
-    0: "0m left", 20: "20m left", 45: "45m left", 59: "59m left", 60: "1h left", 100: "1h 40m left", 1439: "23h left",
-    1440: "1d left", 1500: "1d 1h left", 2880: "2d left", 3180: "2d 5h left", 4650: "3d 5h left",
+    0: "0m left", 20: "20m left", 45: "45m left", 59: "59m left", 60: "1h left", 100: "1h 40m left", 1439: "23h 59m left",
+    1440: "1 day left", 1500: "1 day 1 h left", 2880: "2 days left", 3180: "2 days 5 h left", 4650: "3 days 5 h left",
   });
   assert.equal(shortLeft(20, true), "late by 20m");
   assert.equal(shortLeft(70, true), "late by 1h 10m");
-  assert.deepEqual([60, 90, 480, 1440, 2880].map(humanTarget), ["1 h", "1h 30m", "8 h", "1 day", "2 days"]);
+  assert.deepEqual([60, 90, 480, 1440, 2880].map(humanTarget), ["1h", "1h 30m", "8h", "1 day", "2 days"]);
   assert.deepEqual([
     ringState({ usedMinutes: 380, target: 480, late: false, level: 80, held: false }).label,
     ringState({ usedMinutes: 500, target: 480, late: true, level: 100, held: false }).label,
@@ -537,12 +539,9 @@ test("chaukidar 13: timer formatter outputs are snapshotted", () => {
     "Time ring: late by 20m, target 8h",
     "Time ring: on hold, 21% of the department target time used",
   ]);
-  // printed reports (reportFormat.js imports an .svg, so rptDur is read from source)
+  // printed reports: the report-only rptDur ("1 h 40 min") is gone; they call formatDuration.
   const rf = readSrc("src/modules/reports/reportFormat.js");
-  const body = rf.match(/export const rptDur = (\(min\) => \{[\s\S]*?\n\});/);
-  assert.ok(body, "rptDur still defined in reportFormat.js");
-  const rptDur = new Function(`return ${body[1]}`)();
-  assert.deepEqual([20, 100, 1440, 3180].map(rptDur), ["20 min", "1 h 40 min", "1 day", "2 days 5 h"]);
+  assert.doesNotMatch(rf, /export const rptDur\b/, "printed reports use the one formatDuration");
 });
 test("chaukidar 13: Machine Tracker strip words stay 'Late by <dur>' / '<dur> left'", () => {
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");

@@ -387,8 +387,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   only accepts `report.master` / `departmentHeads` and Admin must be able to change it without a new migration.
   Change → `handleSetWorkingDay` (`app/App.jsx`, Super Admin / Admin with `canDo("machines","configDept")`, audit
   `work_day_override_set`). Helpers: `utils/workDays.js` (`upcomingOffDays`, `setWorkingDay`, `keepWorkCalendar`, `workDayReminders`).
-* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h" (the same words as
-  the printed reports, `rptDur`); under a day it keeps the short form "1h 40m", "45m". Phone strips keep "2d 5h" (`shortLeft`).
+* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h"; under a day it
+  keeps the short form "1h 40m", "45m".
+* **One time format everywhere — Rule 1** (owner, 2026-12-07): the same machine's time reads the SAME on every screen.
+  `formatDuration` (`utils/handoverLogic.js`) is the only minutes → text helper: MT card, phone strip (`shortLeft`), time ring,
+  Dashboard Delayed ("Late by …", never "DELAYED"), Production Line, Report Center (minute columns read "1 day 6 h", not "1800";
+  CSV / Excel keep minutes), scoreboard, A-to-Z / printed reports (the old `rptDur` is gone) and the bell / WhatsApp texts.
+  All durations are WORKING minutes (work calendar), as MT. MT "Why machines got delayed" → "Late right now" counts the same
+  late machines as the Today line (on hold, accept overdue or over target). Guard: `tests/oneTimeFormat.test.mjs`.
 * **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
   (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list
@@ -542,9 +548,16 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 **Purpose:** who can log in and what each role may see and do.
 
-* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:111`),
-  Edit `:437`, **Reset PW** `:444` (`handleResetPassword` `:302`), **Disable/Enable** (`handleToggleStatus` `:266`), Delete
-  (`handleDelete` `:227`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:155`),
+  Edit, **Reset PW** (`handleResetPassword` `:369`), **Disable/Enable** (`handleToggleStatus` `:327`), Delete
+  (`handleDelete` `:282`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management made robust** (2026-12-07, fix/user-management-pro): the form checks the same login rules as the server
+  (`src/auth/userRules.js` ↔ `supabase/functions/*/userAdmin.js`: username 2–30 chars `a-z 0-9 . - _`, password 6–72 chars,
+  no leading/trailing space, Department Staff = exactly one department); every action has a one-submit lock and re-reads the
+  user list; errors show under the right field / inside the popup in plain English (no raw JSON, no false "not deployed");
+  admin calls time out after 30 s. Server: create is all-or-nothing (auth user rolled back if the profile fails; a left-over
+  sign-in record without a profile is cleaned up), delete refuses a user with machine-handover history (use Disable),
+  a disabled login is told "Account disabled" at sign-in.
 * **Edit really saves** (2026-12-06): Full Name, Mobile, Role, Departments → `public.users` via `updateUserProfile` (`auth/authStore.js`,
   0 updated rows = failure); Status → `admin-deactivate-user`; New Password (only if filled) → `admin-reset-password`. Success toast only
   after every part succeeds; a failure shows the real error and keeps the old values. Rules in `auth/userEditLogic.js`
@@ -849,7 +862,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleRenameBOM` | `src/modules/bom/handlers.js:203` |
 | `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:212` |
 | `handleReset` | `src/modules/users-roles/RoleManagementPage.jsx:144` |
-| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:302` |
+| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:369` |
 | `handleResolvePendingItem` | `src/modules/pending-jobs/handlers.js:103` |
 | `handleRestoreBOM` | `src/modules/bom/handlers.js:182` |
 | `handleRestoreItemRow` | `src/modules/item-master/handlers.js:94` |
@@ -868,7 +881,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleSubmit` | `src/app/LoginPage.jsx:134` |
 | `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:1078` |
 | `handleTest` | `src/modules/whatsapp/WhatsAppPage.jsx:236` |
-| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:266` |
+| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:327` |
 | `handleUpdateBOM` | `src/modules/bom/handlers.js:21` |
 | `handleUpdateChecklistTemplate` | `src/modules/settings/handlers.js:99` |
 | `handleUpdateItemRow` | `src/modules/item-master/handlers.js:44` |

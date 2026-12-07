@@ -12,7 +12,7 @@ import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty } from 
 import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPendingFill, planPendingRestore, receivedByCode } from "./receiveMath.js";
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
-import { checkPOStatusChange, permissionForStatus } from "./poStatus.js";
+import { checkPOStatusChange, followUpForReversedPO, permissionForStatus } from "./poStatus.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
@@ -485,6 +485,16 @@ export function createOrderPipelineHandlers(shell) {
     // (Supabase: the stock movements were saved and awaited above.)
     setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, ...poPatch }));
     setInwardLog((prev) => prev.filter((e) => e.fromPO !== id));
+    // The receive closed this PO's follow-up; an "ordered" PO is waiting for goods again and the
+    // board shows it only through a follow-up (Follow Up column) — give it one back, due today.
+    const fu = followUpForReversedPO(po, revertStatus, followUps, { today: dateStr });
+    if (fu) {
+      setFollowUps((prev) => (prev.some((f) => f.poId === id) ? prev : [...prev, fu]));
+      if (isSupabaseEnabled()) {
+        const r = await settle(followupCreate(fu));
+        if (!r.success) notSaved("FollowUp create", r.error);
+      }
+    }
 
     // Give the pending shortfalls back what the receive filled: still-open rows get the qty back,
     // rows the receive closed are created again as they were.
@@ -540,6 +550,7 @@ export function createOrderPipelineHandlers(shell) {
       details: {
         reason, lineItems: (po.lineItems || []).length,
         stockTakenBack: takeBack,
+        ...(fu ? { followUpRestored: fu.nextFollowUp } : {}),
         ...(rec ? {} : { legacy: "no receive record — took back the received qty" }),
         pendingReopened: reopen.map((r) => ({ id: r.row.id ?? null, code: r.row.code, issueId: r.row.issueId || null, qty: r.qty })),
         pendingRestored: restore.map((r) => ({ code: r.row.code, issueId: r.row.issueId || null, bomKey: r.row.bomKey || null, qty: r.qty })),

@@ -15,7 +15,8 @@ import { summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { acceptTiming } from "../../utils/handoverLogic.js";
 import { isVoiceAttachment } from "../../utils/voiceNote.js";
 import { rackCapacityFor, slotLabel } from "../../utils/rackSlots.js";
-import { RPT_STAGE_DEPTS, collectHoldEvents, rptChecksSentence, rptCommentTable, rptCompany, rptCount, rptCriticalItems, rptCriticalSummary, rptDeptRecords, rptDur, rptFindings, rptFindingsHeadline, rptJobType, rptList, rptMs, rptUserName, rptWhen } from "./reportFormat.js";
+import { RPT_STAGE_DEPTS, collectHoldEvents, rptChecksSentence, rptCommentTable, rptCompany, rptCount, rptCriticalItems, rptCriticalSummary, rptDeptRecords, rptFindings, rptFindingsHeadline, rptJobType, rptList, rptMs, rptUserName, rptWhen } from "./reportFormat.js";
+import { computeElapsedMinutes, formatDuration } from "../../utils/handoverLogic.js";
 import { RptPageStyle, RptSignatureRegister, trialCertSignatureRows } from "./reportParts.jsx";
 import { R4Bar, R4Checklist, R4Ev, R4FromTo, R4Glance, R4Header, R4Icon, R4JobTrace, R4Pill, R4Ribbon, R4Sec, R4SigChip, R4Step, r4Day, r4Range, r4Time } from "./reportFlow.jsx";
 import { TC_SHEET_CSS, TrialCertificateSheet } from "../trial-certificate/index.js";
@@ -106,7 +107,8 @@ export function AtoZMachineReport({
   const workT = liveHops.reduce((s, h) => s + (Number(h.expectedDurationMinutes) || 0), 0);
   const overDepts = records.filter((r) => r.over > 0);
   const startAt = machine.createdDate || machine.createdAt || machine.startedAt || "";
-  const buildMin = (() => { const a = rptMs(startAt); const b = machine.completedDate ? rptMs(machine.completedDate) : Date.now(); return a != null && b != null && b >= a ? (b - a) / 60000 : null; })();
+  // 2026-12-07 (Rule 1) — working minutes (closed days do not count), the same clock as Machine Tracker.
+  const buildMin = (() => { const a = rptMs(startAt); const b = machine.completedDate ? rptMs(machine.completedDate) : Date.now(); return a != null && b != null && b >= a ? computeElapsedMinutes(a, b) : null; })();
   const curDept = isReady ? "Ready" : (machine.currentDepartment || machine.stage);
   const auditFor = (type, hopId) => (auditLog || []).find((a) => a && a.type === type && a.details && String(a.details.handoverId) === String(hopId)) || null;
   const issueAudit = (auditLog || []).find((a) => a && a.type === "outward_bom" && a.ref === machine.bomKey && String(a.serialNo || "") === String(machine.serialNo || "")) || null;
@@ -145,20 +147,20 @@ export function AtoZMachineReport({
 
   const lead = (() => {
     const s = [];
-    if (isReady) s.push(<>Built in <b>{buildMin != null ? rptDur(buildMin) : "—"}</b>, from {fmtD(startAt) || "the BOM issue"} to {fmtD(machine.completedDate)}.</>);
+    if (isReady) s.push(<>Built in <b>{buildMin != null ? formatDuration(buildMin) : "—"}</b>, from {fmtD(startAt) || "the BOM issue"} to {fmtD(machine.completedDate)}.</>);
     else s.push(<>In production since <b>{fmtD(startAt) || "the BOM issue"}</b>; it is now in <b>{curDept}</b>.</>);
-    if (workT && on("times")) s.push(<> Working time was <b>{rptDur(workA)} against {rptDur(workT)} target</b>{workA > workT ? `, ${rptDur(workA - workT)} over${overDepts.length ? `, in ${rptList(overDepts.map((r) => r.dept))}` : ""}` : ", within target"}.</>);
-    if (on("holds") && (manualHolds.length || lateAccepts.length)) s.push(<> {[manualHolds.length ? `${rptCount(manualHolds.length, "hold")} (${rptList(manualHolds.map((h) => `${h.from || "a department"}, ${h.minutes != null ? rptDur(h.minutes) : "time not recorded"}`))})` : "", lateAccepts.length ? `${rptCount(lateAccepts.length, "late acceptance")}` : ""].filter(Boolean).join(" and ").replace(/^./, (c) => c.toUpperCase())}.</>);
+    if (workT && on("times")) s.push(<> Working time was <b>{formatDuration(workA)} against {formatDuration(workT)} target</b>{workA > workT ? `, ${formatDuration(workA - workT)} over${overDepts.length ? `, in ${rptList(overDepts.map((r) => r.dept))}` : ""}` : ", within target"}.</>);
+    if (on("holds") && (manualHolds.length || lateAccepts.length)) s.push(<> {[manualHolds.length ? `${rptCount(manualHolds.length, "hold")} (${rptList(manualHolds.map((h) => `${h.from || "a department"}, ${h.minutes != null ? formatDuration(h.minutes) : "time not recorded"}`))})` : "", lateAccepts.length ? `${rptCount(lateAccepts.length, "late acceptance")}` : ""].filter(Boolean).join(" and ").replace(/^./, (c) => c.toUpperCase())}.</>);
     if (on("pending") && machinePending.length) s.push(<> {openJobs.length ? <><b>{openJobs.length} of {machinePending.length} pending jobs are still open</b></> : <>All <b>{machinePending.length} pending {machinePending.length === 1 ? "job is" : "jobs are"} closed</b></>}.</>);
     if (on("critical") && criticalRows.length) s.push(<> Critical parts: {critSummary}.</>);
     return s;
   })();
 
   const tiles = [
-    { k: "Build time, start to release", v: buildMin != null ? rptDur(buildMin) : "—", tone: "mute", icon: "clock", s: `${r4Day(startAt) || "—"} → ${isReady ? r4Day(machine.completedDate) : "now"}` },
-    { sec: "times", k: "Working time", v: workT || workA ? rptDur(workA) : "Not recorded", small: workT ? `· target ${rptDur(workT)}` : "", tone: workA > workT && workT ? "warn" : workT ? "ok" : "mute", icon: workA > workT && workT ? "warn" : "check", s: workT ? (workA > workT ? `${rptDur(workA - workT)} over target` : "Within target") : "No target set" },
-    { sec: "times", k: "Delays against target", v: overDepts.length, tone: overDepts.length ? "warn" : "ok", icon: overDepts.length ? "warn" : "check", s: overDepts.length ? overDepts.map((r) => `${r.dept}, ${rptDur(r.over)}`).join(" · ") : "None" },
-    { sec: "holds", k: "Holds", v: manualHolds.length, small: lateAccepts.length ? `· ${lateAccepts.length} late accept${lateAccepts.length === 1 ? "" : "s"}` : "", tone: manualHolds.some((h) => h.open) ? "bad" : manualHolds.length ? "ok" : "ok", icon: manualHolds.some((h) => h.open) ? "hold" : "check", s: manualHolds.some((h) => h.open) ? "Still on hold" : manualHolds.length ? `Released, ${rptDur(manualHolds.reduce((x, h) => x + (h.minutes || 0), 0))}` : "None" },
+    { k: "Build time, start to release", v: buildMin != null ? formatDuration(buildMin) : "—", tone: "mute", icon: "clock", s: `${r4Day(startAt) || "—"} → ${isReady ? r4Day(machine.completedDate) : "now"}` },
+    { sec: "times", k: "Working time", v: workT || workA ? formatDuration(workA) : "Not recorded", small: workT ? `· target ${formatDuration(workT)}` : "", tone: workA > workT && workT ? "warn" : workT ? "ok" : "mute", icon: workA > workT && workT ? "warn" : "check", s: workT ? (workA > workT ? `${formatDuration(workA - workT)} over target` : "Within target") : "No target set" },
+    { sec: "times", k: "Delays against target", v: overDepts.length, tone: overDepts.length ? "warn" : "ok", icon: overDepts.length ? "warn" : "check", s: overDepts.length ? overDepts.map((r) => `${r.dept}, ${formatDuration(r.over)}`).join(" · ") : "None" },
+    { sec: "holds", k: "Holds", v: manualHolds.length, small: lateAccepts.length ? `· ${lateAccepts.length} late accept${lateAccepts.length === 1 ? "" : "s"}` : "", tone: manualHolds.some((h) => h.open) ? "bad" : manualHolds.length ? "ok" : "ok", icon: manualHolds.some((h) => h.open) ? "hold" : "check", s: manualHolds.some((h) => h.open) ? "Still on hold" : manualHolds.length ? `Released, ${formatDuration(manualHolds.reduce((x, h) => x + (h.minutes || 0), 0))}` : "None" },
     { sec: "pending", k: "Pending jobs", v: resolvedJobs.length, small: `of ${machinePending.length} closed`, tone: openJobs.length ? "bad" : "ok", icon: openJobs.length ? "clock" : "check", s: openJobs.length ? `${openJobs.length} open` : "None open" },
     { sec: "checklists", k: "Checklist points ticked", v: pointsDone, small: `of ${allPoints.length}`, tone: allPoints.length - pointsDone ? "warn" : "ok", icon: allPoints.length - pointsDone ? "warn" : "check", s: allPoints.length ? (allPoints.length - pointsDone ? `${allPoints.length - pointsDone} not ticked` : "All ticked") : "None recorded" },
     { sec: "critical", k: "Critical parts recorded", v: critOk, small: `of ${criticalRows.length}`, tone: critOk < criticalRows.length ? "warn" : "ok", icon: critOk < criticalRows.length ? "warn" : "check", s: criticalRows.length ? (critOk < criticalRows.length ? "Serials missing" : "Serials on file") : "None listed" },
@@ -182,7 +184,7 @@ export function AtoZMachineReport({
           <div className="r4-rb-name">{r.dept}</div>
           <R4Bar actual={r.actual} target={r.target} scale={scale} />
           <div className={`r4-rb-t ${r.over > 0 ? "r4-t-warn" : r.actual || r.target ? "r4-t-ok" : "r4-t-mute"}`}>
-            {r.actual || r.target ? <><R4Icon name={r.over > 0 ? "warn" : "check"} />{rptDur(r.actual)}{r.target ? ` of ${rptDur(r.target)}` : ""} · {r.over > 0 ? "over" : r.target ? "on time" : "no target"}</>
+            {r.actual || r.target ? <><R4Icon name={r.over > 0 ? "warn" : "check"} />{formatDuration(r.actual)}{r.target ? ` of ${formatDuration(r.target)}` : ""} · {r.over > 0 ? "over" : r.target ? "on time" : "no target"}</>
               : <span className="r4-t-mute">{r.state === "pending" ? "Not started" : r.state === "current" ? "In progress" : "Not recorded"}</span>}
           </div>
         </div>
@@ -269,7 +271,7 @@ export function AtoZMachineReport({
           <div className="r4-ev-t">
             <R4Pill tone={inHop.status === "accepted" ? (late ? "warn" : "blue") : "warn"} icon="in">{inHop.status === "accepted" ? (late ? "Accepted late" : "Received") : "Waiting to be accepted"}</R4Pill>
             <R4FromTo from={inHop.fromDepartment} to={inHop.toDepartment} />
-            {wait != null ? <span className={late ? "r4-t-warn" : "r4-t-ok"}>waited {rptDur(wait)}{win ? ` · window ${rptDur(win)}` : ""}</span> : null}
+            {wait != null ? <span className={late ? "r4-t-warn" : "r4-t-ok"}>waited {formatDuration(wait)}{win ? ` · window ${formatDuration(win)}` : ""}</span> : null}
           </div>
           {late && lateReason ? <div className="r4-quote">Reason for the late accept: “{lateReason}”</div> : null}
           {on("people") && (inHop.acceptedByName || userName(inHop.acceptedBy)) ? <div className="r4-ev-sub"><span data-report-accepted-by>Accepted by <b>{inHop.acceptedByName || userName(inHop.acceptedBy)}</b>{inHop.acceptedInDepartment && inHop.acceptedInDepartment !== inHop.toDepartment ? ` into ${inHop.acceptedInDepartment}` : ""}</span>
@@ -288,7 +290,7 @@ export function AtoZMachineReport({
     }
     if (on("holds")) manualHolds.filter((h) => (h.from || "") === d).forEach((h) => ev.push({ at: h.startAt, order: 2, tone: h.open ? "bad" : "warn", el: (
       <div className="r4-ev">
-        <div className="r4-ev-t"><R4Pill tone={h.open ? "bad" : "warn"} icon="hold">On hold</R4Pill><strong>{h.minutes != null ? rptDur(h.minutes) : ""}</strong><span className="r4-mute">{r4Time(h.startAt)}{h.endAt ? ` to ${r4Time(h.endAt)}` : " · still on hold"}</span></div>
+        <div className="r4-ev-t"><R4Pill tone={h.open ? "bad" : "warn"} icon="hold">On hold</R4Pill><strong>{h.minutes != null ? formatDuration(h.minutes) : ""}</strong><span className="r4-mute">{r4Time(h.startAt)}{h.endAt ? ` to ${r4Time(h.endAt)}` : " · still on hold"}</span></div>
         <div className="r4-quote">Reason{h.by ? `, by ${h.by}` : ""}: “{h.reason || "no reason given"}”</div>
         {h.endAt ? <div className="r4-ev-sub">Released {fmtDT(h.endAt)}{h.releasedBy ? ` by ${h.releasedBy}` : ""}.</div> : null}
       </div>) }));
@@ -299,7 +301,7 @@ export function AtoZMachineReport({
         <div className="r4-ev">
           <div className="r4-ev-t"><R4Pill tone="ok" icon="arrow">Handed over</R4Pill><R4FromTo from={h.fromDepartment} to={h.toDepartment} />{userName(h.sentBy) ? <span className="r4-mute">by {userName(h.sentBy)}</span> : null}</div>
           {on("times") && h.overrunNarration ? <div className="r4-quote">Delay note at transfer: “{h.overrunNarration}”</div> : null}
-          {on("times") && (Number(h.overrunMinutes) || 0) > 0 && !h.overrunNarration ? <div className="r4-ev-sub r4-t-warn">Over by {rptDur(h.overrunMinutes)}; no reason was recorded.</div> : null}
+          {on("times") && (Number(h.overrunMinutes) || 0) > 0 && !h.overrunNarration ? <div className="r4-ev-sub r4-t-warn">Over by {formatDuration(h.overrunMinutes)}; no reason was recorded.</div> : null}
           {on("ratings") && r.rating ? <div className="r4-ev-sub">Rating {Number(r.rating.rating).toFixed(1)} / 5 from {h.toDepartment}</div> : null}
           {on("signatures") && <R4SigChip src={h.mainEmployeeSignatureSvg ? svgDataUri(h.mainEmployeeSignatureSvg) : ""} name={leadName} line={`${h.fromDepartment} lead · ${fmtDT(h.sentAt)}`} />}
         </div>) });
@@ -345,7 +347,7 @@ export function AtoZMachineReport({
                 {on("times") && r.dept !== "Ready" && (r.actual || r.target) ? (
                   <div className="r4-tvt">
                     <R4Bar actual={r.actual} target={r.target} />
-                    <span className={`r4-tvt-txt ${r.over > 0 ? "r4-t-warn" : "r4-t-ok"}`}><R4Icon name={r.over > 0 ? "warn" : "check"} />{rptDur(r.actual)}{r.target ? ` of ${rptDur(r.target)}` : ""} · {r.over > 0 ? `${rptDur(r.over)} over` : r.target ? "within target" : "no target set"}</span>
+                    <span className={`r4-tvt-txt ${r.over > 0 ? "r4-t-warn" : "r4-t-ok"}`}><R4Icon name={r.over > 0 ? "warn" : "check"} />{formatDuration(r.actual)}{r.target ? ` of ${formatDuration(r.target)}` : ""} · {r.over > 0 ? `${formatDuration(r.over)} over` : r.target ? "within target" : "no target set"}</span>
                   </div>) : null}
                 <div className="r4-dept-sum"><span className={notDone.length ? "is-bad" : ""}>{r.points ? rptChecksSentence(r.passed, r.points, notDone) : r.state === "pending" ? "Not started yet." : "No checklist was recorded."}</span>{raised.length ? <span className={openRaised ? "is-bad" : ""}> {rptCount(raised.length, "job")} raised here — {openRaised ? `${openRaised} still open` : "all closed"}.</span> : null}</div>
               </R4Step>

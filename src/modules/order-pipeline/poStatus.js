@@ -30,3 +30,26 @@ export function checkPOStatusChange(from, to) {
 export function permissionForStatus(to) {
   return PERMISSION_FOR[to] || null;
 }
+
+/**
+ * The follow-up row a reversed PO gets back (2026-12-07). Receive closes the PO's follow-up; when
+ * Reverse Receive puts the PO back to "ordered" it is waiting for goods again, and the Order Pipeline
+ * board shows ordered POs only through their follow-up (🔔 Follow Up column) — without one the PO was
+ * in none of the columns. Returns null when the PO is not going back to "ordered" (no orderedDate →
+ * "pending", shown under PO Approval) or when it already has a follow-up.
+ */
+export function followUpForReversedPO(po, revertStatus, followUps = [], { id = Date.now(), today } = {}) {
+  if (!po || revertStatus !== "ordered") return null;
+  if ((followUps || []).some((f) => f && f.poId === po.id)) return null;
+  return {
+    id,
+    poId:          po.id,
+    vendor:        po.vendor,
+    itemNames:     (po.lineItems || []).map((li) => li.name),
+    eta:           po.eta || "",
+    confirmedDate: po.orderedDate,
+    nextFollowUp:  today,
+    lastFollowUp:  null,
+    frequency:     1,
+  };
+}

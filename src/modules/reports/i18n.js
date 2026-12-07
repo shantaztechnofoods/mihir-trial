@@ -24,7 +24,7 @@ export const REPORT_T = {
     "Prepared by": "Taiyar kiya", "CurrentStage": "Abhi ka charan", "CompletedOn": "Poora hone ki tarikh", "StagesCompleted": "Poore charan",
     "Description": "Vivaran", "ReportedReason": "Darj kaaran", "ReceiveRemark": "Milne par tippani", "ResolutionNotes": "Poora hone ki tippani",
     "ResponsibleDepartment": "Zimmedar vibhag", "RaisedInDepartment": "Kis vibhag me uthaya", "RaisedAt": "Kab uthaya",
-    "HeldMin": "Hold minute", "OverrunMin": "Deri minute", "ExpectedMin": "Lakshya minute", "ActualMin": "Vastavik minute",
+    "HeldMin": "Hold samay", "OverrunMin": "Deri", "ExpectedMin": "Lakshya samay", "ActualMin": "Vastavik samay",
   },
   gujlish: {
     "Report": "Report", "Date": "Tarikh", "Machine": "Machine", "Serial": "Serial No.", "Model": "Model",
@@ -40,7 +40,7 @@ export const REPORT_T = {
     "Prepared by": "Taiyar karnar", "CurrentStage": "Atyarno tabakko", "CompletedOn": "Pura thavani tarikh", "StagesCompleted": "Pura thayela tabakka",
     "Description": "Vigat", "ReportedReason": "Nondhelu karan", "ReceiveRemark": "Malya parni nondh", "ResolutionNotes": "Pura thaya parni nondh",
     "ResponsibleDepartment": "Javabdar vibhag", "RaisedInDepartment": "Kya vibhag ma uthavyu", "RaisedAt": "Kyare uthavyu",
-    "HeldMin": "Hold minute", "OverrunMin": "Modu minute", "ExpectedMin": "Lakshya minute", "ActualMin": "Kharekhar minute",
+    "HeldMin": "Hold samay", "OverrunMin": "Modu", "ExpectedMin": "Lakshya samay", "ActualMin": "Kharekhar samay",
   },
 };
 
