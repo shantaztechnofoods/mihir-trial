@@ -3,6 +3,7 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
+import { parseDisplayDate } from "../utils/parseDate.js";
 
 const LOCAL_KEY = "erp_followups";
 
@@ -34,6 +35,10 @@ function fromRow(r) {
 function toIsoDate(s) {
   if (!s) return null;
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  // "05 Sept 2026" (what fmtDate writes) is read by our own parser first, so
+  // the result never depends on the browser's Date parser (Safari is stricter).
+  const shown = parseDisplayDate(s);
+  if (shown && !isNaN(shown.getTime())) return localIsoDate(shown);
   const d = new Date(s); if (isNaN(d.getTime())) return null;
   return localIsoDate(d);
 }
@@ -69,9 +74,17 @@ export async function updateFollowUp(id, updates) {
   if (!isSupabaseEnabled()) { setLocal(getLocal().map((f) => f.id === id ? { ...f, ...updates } : f)); return { success: true }; }
   const c = getSupabase(); if (!c) return { success: false, error: "no client" };
   const row = {};
-  if (updates.nextFollowUp != null) row.next_follow_up = toIsoDate(updates.nextFollowUp);
-  if (updates.lastFollowUp != null) row.last_follow_up = toIsoDate(updates.lastFollowUp);
-  if (updates.frequency    != null) row.frequency      = Number(updates.frequency);
+  // Hardening: an unreadable date or a non-number frequency used to be sent as
+  // NULL (toIsoDate → null, NaN → JSON null) and WIPED the saved value. Only a
+  // valid value is written; an invalid one is refused before any write.
+  const bad = [];
+  if (updates.nextFollowUp != null) { const d = toIsoDate(updates.nextFollowUp); if (d) row.next_follow_up = d; else bad.push("next follow-up date"); }
+  if (updates.lastFollowUp != null) { const d = toIsoDate(updates.lastFollowUp); if (d) row.last_follow_up = d; else bad.push("last follow-up date"); }
+  if (updates.frequency    != null) { const n = Number(updates.frequency); if (Number.isFinite(n) && n > 0) row.frequency = n; else bad.push("frequency"); }
+  if (bad.length) {
+    console.error("[followups:update] invalid value(s)", { id, bad });
+    return { success: false, error: `Follow-up not saved — invalid ${bad.join(", ")}.` };
+  }
   // `.select("id")` is load-bearing: without it PostgREST answers an UPDATE
   // that matched ZERO rows with no error and no data, and this function
   // reported success for a write that never happened. Zero rows means either
