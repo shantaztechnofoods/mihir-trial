@@ -49,7 +49,10 @@ function TurnoverEmptyNote({ width, height }) {
 // ─── ANALYTICS PAGE ───────────────────────────────────────────────────────────
 
 export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFAULTS }) {
-  const allItems   = Object.values(items).flat();
+  // 2026-12-07 (hardening) — null items / settings, a null category list or a null
+  // row no longer throw (the page used to go blank). Valid data gives the same figures.
+  settings = settings || SETTINGS_DEFAULTS;
+  const allItems   = Object.values(items && typeof items === "object" ? items : {}).flat().filter(Boolean);
   const totalItems = allItems.length;
 
   // Live stock distribution
@@ -73,7 +76,8 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
 
   // Spend by category from PO line items
   const catSpend = {};
-  activePOs.forEach((p) => (p.lineItems || []).forEach((li) => {
+  activePOs.forEach((p) => (Array.isArray(p.lineItems) ? p.lineItems : []).forEach((li) => {
+    if (!li) return;
     const cat = li.category || "Other";
     catSpend[cat] = (catSpend[cat] || 0) + (Number(li.amount) || 0);
   }));

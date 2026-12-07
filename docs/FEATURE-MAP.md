@@ -148,6 +148,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Add Item** (`AddItemModal.jsx`, `handleSave` `:186`; page `handleAddItem` `InventoryPage.jsx:642`): code, name, category, unit,
   opening stock, **minimum stock**, **Storage Location** (e.g. "Rack M-2, Bin 4") `AddItemModal.jsx:335`, purchase rate, GST rate,
   vendor, **critical item flag** + how it is checked at outward (checkbox or serial numbers; migration 026), check points, photo/drawing upload `:642`.
+* **Item media** (photo + drawing; migrations 016/017, bucket `item-media`): in Add/Edit item, tap **Purchase / Vendor / Media
+  details ▼ Show** (`AddItemModal.jsx:440`) → **Item Media (optional)** `:645`: **Item Photo** upload
+  (`onPickPhoto` `:95`, images, shrunk to ≤ 2000 px) and a separate **Design / Drawing** upload (`onPickDesign` `:106`, image or PDF),
+  both via `uploadItemMedia` (`utils/storage.js`; local mode stores a data URL). Item detail shows the photo (tap opens it) and a
+  **View Design** link (`ItemDetailModal.jsx:120`, `:135`). Guarded by `tests/itemMedia.test.mjs` + `tests/e2e/item-media.mjs`.
+  The "Purchase / Vendor / Media details" section is **open by default** in Add and Edit (▲ Hide folds it); on a phone the
+  two media cards stack so Upload / Remove stay inside them (e2e `ui-polish-phone.mjs`).
 * **Edit item** (`handleSaveEdit` `InventoryPage.jsx:694` → `handleUpdateItemRow` `handlers.js:44`): rename, change category, min, vendor, rates.
   Editing **never changes stock** (`stores/itemsStore.js:359`; DB trigger `items_stock_guard`, migration 074).
 * **Item detail** (`ItemDetailModal.jsx`): stock bar, value, history of every movement, **price history** (`shared/components/PriceHistory.jsx`),
@@ -294,7 +301,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Create Vendor PO wizard** `OrderPipelinePage.jsx:293`, `OrderPipelinePage.jsx:624`: pick a vendor that has preferred low-stock items, items are pre-filled.
   This is the closest thing to "auto-PO": **no PO is ever created without a person pressing save.**
 * **PO wizard** (`POModal.jsx`, `handleSave` `:235`): vendor, lines with item search, GST purchase type (`utils/gst.js`), rate auto-fill
-  from default/last rate, price history beside each line, vendor's low-stock items "add all" `POModal.jsx:511`, attachments `POModal.jsx:637`,
+  from default/last rate, price history beside each line, vendor's low-stock items "add all" `POModal.jsx:511`, per-line **📎 Design → Attach**
+  `POModal.jsx:637` (only when the item has a drawing; off by default; ticked lines add one "Attached Design" page each to the PO PDF,
+  image inline / PDF as a link — `utils/poTemplate.js:162`). The item photo is not shown on PO lines and nothing is attached automatically.
+  Ticked "Attach" is ≥ 4.5:1 in light + dark (`.po-attach-on`); on a phone the ✕ remove-line column stays pinned at the right edge of
+  the swipeable lines table, 44px — e2e `ui-polish-phone.mjs`.
   Save Draft `POModal.jsx:720`, Submit for Approval `POModal.jsx:724` → `handleCreatePO` `handlers.js:41` / `handleUpdatePO` `:89` (PO number from the DB, migration 074).
 * **Approval column**: Approve `OrderPipelinePage.jsx:447` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:133`, Confirm Reject `:987`).
   **Costlier-than-last-time flag** `:437`: one amber line on the approval card when any line's rate is above the last price paid
@@ -327,6 +338,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   (`ALLOWED_FROM`). The database (migration 080, trigger `purchase_orders_status_guard`) enforces only two of these: no direct set to
   "received" (only `receive_po`), and no moving a received PO back unless Super Admin. "Ordered only from approved" is client-only.
 * Permissions `pipeline.create/approve/reject/ordered/receive/delete`.
+* **Handler guards** (hunt 2026-12-07, `tests/huntPoVendors.test.mjs`): `handleReceivePO` refuses a PO that is not approved / ordered /
+  overdue (`checkPOReceive`, `poStatus.js`) and checks `pipeline.receive` itself; an approved / ordered PO cannot be sent back to draft /
+  pending / review by an update; PO line amounts are summed with `poLineAmount` (`poMath.js`, never NaN).
 
 ---
 
@@ -341,6 +355,7 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Import from Excel** `VendorsPage.jsx:220` (`VendorImportModal.jsx`, `handleImport` `:49`) → `handleBulkAddVendors` `handlers.js:64`.
 * WhatsApp the vendor (WA) `VendorsPage.jsx:306`. A vendor marked *preferred* on an item drives the Vendor PO wizard.
 * Permissions `vendors.add/edit/delete`.
+* The handlers check `vendors.add/edit/delete` themselves too, and Add / Edit hold an in-flight lock (a double tap adds one vendor).
 
 ---
 
@@ -708,6 +723,10 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 ---
 
 ## 22. Things that ALREADY EXIST — do not propose as new
+
+**Locked (2026-12-07):** every line below is an entry of `docs/FEATURES.json` (the FEATURE INVENTORY) with the UI string and
+handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing one needs the owner's recorded yes
+(`scripts/logic-lock.mjs`, CLAUDE.md rule 15). A new feature adds its entry there in the same PR.
 
 1. Low stock / critical stock status per item from stock vs minimum (`shared/format.js:21`).
 2. Minimum stock per item (Item Master form).
