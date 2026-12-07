@@ -115,6 +115,13 @@ offline dev.
     `no-test-needed` or a PR-body line `No test needed: <reason>`. Fill every
     section of `.github/pull_request_template.md`.
 
+15. **Nothing may silently disappear for any role.** `tests/e2e/role-visibility.mjs`
+    records which key buttons, menus, tiles, bell alert types and form sections
+    each default role can SEE at 1366 and 390, and fails when one that was visible
+    is hidden or missing. **Changing `tests/snapshots/role-visibility.json` needs
+    the owner's yes, quoted in the PR body.** Never hide a button or alert from a
+    role, collapse a section or refresh the snapshot "to make CI green" without it.
+
 ## 3. Post-mortem: the 2b71bbc regression (why these rules exist)
 
 On 2026-07-19, commit `2b71bbc` ("Fix critical stock/pending bugs; add
