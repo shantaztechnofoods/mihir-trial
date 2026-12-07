@@ -61,6 +61,7 @@ time-ring 22
 transfer-pending-item 24
 trial-signature-report 28
 ui-p0 13
+vendor-preference 40
 visible-ui-guard 204
 voice-note 70
 voice-search 28

@@ -53,7 +53,8 @@
       "utils/idleStock.js",
       "utils/parseDate.js",
       "utils/priceHistory.js",
-      "utils/storage.js"
+      "utils/storage.js",
+      "utils/vendorPreference.js"
     ]
   },
   "npm": [

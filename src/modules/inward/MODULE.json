@@ -47,7 +47,8 @@
     ],
     "utils": [
       "utils/preferredVendor.js",
-      "utils/stockEntryUndo.js"
+      "utils/stockEntryUndo.js",
+      "utils/vendorPreference.js"
     ]
   },
   "npm": [

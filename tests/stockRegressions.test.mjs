@@ -2,7 +2,8 @@
 //  10 #1 PO-receive inward rows sort newest first (they get a createdAt).
 //  10 #2 old (pre-#414) undo events do not strike out a later re-entry.
 //  09 C1 a renamed vendor shows its NEW name in the Item Master Vendor column / search / export.
-//  09 B1 Inward does not pre-fill a non-Preferred vendor.
+//  09 B1 Inward never pre-fills a lower preference over a higher one (saved order / item.vendor never decide).
+//        2026-12-07: with no 1st preference it now takes the 2nd, then the 3rd (was: blank) — tests/vendorPreference.test.mjs.
 //  09 C2 the item popup does not show one movement twice.
 process.env.TZ = "Asia/Kolkata";
 import test from "node:test";
@@ -69,11 +70,11 @@ test("09C1: renamed vendor shows its current name, not the name stored in the li
 });
 
 // ── 09 B1 ────────────────────────────────────────────────────────────────
-test("09B1: Inward pre-fills only the Preferred vendor; blank when the links have none", () => {
-  const vendors = [{ id: 1, name: "Acme" }, { id: 2, name: "Bharat" }];
-  // fromRow fills item.vendor from the FIRST link even when it is only Approved.
-  const approvedOnly = { code: "A", vendor: "Acme", vendorLinks: [{ vendorId: 1, vendorName: "Acme", role: "Approved" }] };
-  assert.equal(inwardPrefillVendor(approvedOnly, vendors), "");
+test("09B1: Inward pre-fills by preference (1st, then 2nd, then 3rd), never by saved order or item.vendor", () => {
+  const vendors = [{ id: 1, name: "Acme" }, { id: 2, name: "Bharat" }, { id: 3, name: "Cosmo" }];
+  // fromRow fills item.vendor from the FIRST saved link even when it is only Backup.
+  const backupFirst = { code: "A", vendor: "Cosmo", vendorLinks: [{ vendorId: 3, vendorName: "Cosmo", role: "Backup" }, { vendorId: 1, vendorName: "Acme", role: "Approved" }] };
+  assert.equal(inwardPrefillVendor(backupFirst, vendors), "Acme");
   const preferred = { code: "B", vendor: "Bharat", vendorLinks: [{ vendorId: 1, role: "Approved" }, { vendorId: 2, role: "Preferred" }] };
   assert.equal(inwardPrefillVendor(preferred, vendors), "Bharat");
   assert.equal(inwardPrefillVendor({ vendor: "Legacy Ltd" }, vendors), "Legacy Ltd");   // legacy item, no links

@@ -14,6 +14,7 @@ import { RateHint, RateDeltaChip, PriceHistoryPanel } from "../../shared/compone
 import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
+import { vendorRankShort } from "../../utils/vendorPreference.js";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
 
@@ -327,7 +328,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                     const pColor = v.linkRole === "Preferred" ? "#b45309" : v.linkRole === "Approved" ? "#047857" : v.linkRole === "Backup" ? "#6b7280" : "#64748b";
                     const pIcon  = v.linkRole === "Preferred" ? "⭐" : v.linkRole === "Approved" ? "✅" : v.linkRole === "Backup" ? "🔘" : "🏭";
                     return (
-                      <button key={v.id} onClick={() => selectVendor(v.name, v.lastRate)}
+                      <button key={v.id} onClick={() => selectVendor(v.name, v.lastRate)} data-po-vendor-card={v.name} data-po-vendor-rank={v.linkRole || ""}
                               className="flex-shrink-0 text-left rounded-xl border transition-all duration-150"
                               style={{
                                 minWidth: 148, padding: "10px 12px",
@@ -340,7 +341,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           {v.linkRole && (
                             <span className="text-[8px] font-black px-1 py-0.5 rounded-full"
                                   style={{ color: pColor, background: `${pColor}18`, border: `1px solid ${pColor}33` }}>
-                              {v.linkRole}
+                              {vendorRankShort(v.linkRole) ? `${vendorRankShort(v.linkRole)} · ${v.linkRole}` : v.linkRole}
                             </span>
                           )}
                           {isSelected && <span className="ml-auto text-[8px] font-black text-blue-700">✓ SELECTED</span>}
@@ -414,7 +415,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           const icon = v.itemLinkRole === "Preferred" ? "⭐" : v.itemLinkRole === "Approved" ? "✅" : v.itemLinkRole === "Backup" ? "🔘" : "🏭";
                           return (
                             <option key={v.id} value={v.name}>
-                              {icon} {v.name}{v.itemLinkRole ? ` — ${v.itemLinkRole}` : ""}
+                              {icon} {v.name}{v.itemLinkRole ? ` — ${vendorRankShort(v.itemLinkRole) ? `${vendorRankShort(v.itemLinkRole)} · ` : ""}${v.itemLinkRole}` : ""}
                             </option>
                           );
                         });
