@@ -74,3 +74,9 @@ test("4 — 'Accepted late' and the scoreboard use the Held handovers clock (acc
   assert.match(src, /rows=\{reportScoreboard\(filteredHandovers, filteredRatings\)\}/);
   assert.doesNotMatch(src, /minutesBetween\(h\.sentAt, h\.acceptedAt\)/);
 });
+
+test("4b — the Company machine report's 'Accepted late' uses the same acceptance clock (acceptTiming)", () => {
+  const src = read("src/modules/reports/AtoZMachineReport.jsx");
+  assert.match(src, /const clock = inHop\.acceptedAt \? acceptTiming\(inHop\) : null;/);
+  assert.doesNotMatch(src, /rptMs\(inHop\.acceptedAt\) \|\| 0\) - \(rptMs\(inHop\.sentAt\)/);
+});
