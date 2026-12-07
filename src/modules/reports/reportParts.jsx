@@ -2,7 +2,8 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React from "react";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
-import { RPT_CL_STAGES, RPT_DEPT_SCOPE, RPT_DEPT_SCOPE_TODO, rptChecksSentence, rptCompany, rptCssStr, rptDur, rptPointFixed, rptPointJob, rptUserName, rptWhen } from "./reportFormat.js";
+import { RPT_CL_STAGES, RPT_DEPT_SCOPE, RPT_DEPT_SCOPE_TODO, rptChecksSentence, rptCompany, rptCssStr, rptPointFixed, rptPointJob, rptUserName, rptWhen } from "./reportFormat.js";
+import { formatDuration } from "../../utils/handoverLogic.js";
 import { tcSigSrc } from "../trial-certificate/index.js";
 import { svgDataUri } from "../../shared/format.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
@@ -111,7 +112,7 @@ export function trialCertSignatureRows(machine, handovers = []) {
 // people / checks (2026-11-24, Report Master): hide names + signatures / the checklist block.
 export function RptDeptRecord({ r, customer = false, comments = [], users = [], certNo = "", jobs = [], ready = false, hasCert = false, people = true, checks = true }) {
   const stateText = r.state === "done" ? "Completed" : r.state === "current" ? "In progress" : "Not started";
-  const timeText = r.actual || r.target ? `${rptDur(r.actual)}${r.target ? ` · target ${rptDur(r.target)}` : ""}` : "";
+  const timeText = r.actual || r.target ? `${formatDuration(r.actual)}${r.target ? ` · target ${formatDuration(r.target)}` : ""}` : "";
   // 2026-11-04 (content v4) — no empty cells: a fact without a value is left
   // out (the customer copy says in a sentence what is not recorded), and a
   // bare date never prints a made-up "00:00".

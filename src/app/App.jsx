@@ -1148,7 +1148,9 @@ export default function App() {
     // 2026-12-06 (weak-wifi safety) — only the receiving department's devices
     // (or the user who accepted it) repair it; every other screen racing to do
     // the same caused the flicker.
-    if (!shouldAutoRepairStuckAccept(currentUser, handover)) return;
+    // 2026-12-07 — with the permission function, users the database treats as
+    // unscoped (updateStage / configDept / release) repair too.
+    if (!shouldAutoRepairStuckAccept(currentUser, handover, authCanDo)) return;
     const done = stuckRepairDoneRef.current;
     if (done.has(handover.id)) return;
     // 2026-12-06 (review #2) — never while this device is itself saving the

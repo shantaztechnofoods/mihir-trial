@@ -381,8 +381,9 @@ test("App: Accept Machine on the card reuses the accept modal and refuses duplic
   assert.doesNotMatch(app, /const cardCanAccept = mtTab/);
   assert.match(app, /machineOverdue \? "✓ Accept · release from hold" : "✓ Accept Machine"/);
   assert.match(app, /data-card-accept=\{h\.id\}\n\s+onClick=\{\(\) => \{ if \(!acceptModal\) openAcceptModal\(h\); \}\}/);
-  // 2026-12-06 (weak-wifi) — still refused unless it is THIS user's own half-saved accept (canResumeAccept).
-  assert.match(app, /if \(!live \|\| \(live\.status !== "pending" && !canResumeAccept\(live, liveMachine, currentUser\?\.id\)\)\) \{ setAcceptModal\(null\); showToast\("Already accepted"/);
+  // 2026-12-06 (weak-wifi) — still refused unless it is a half-saved accept this user may finish (canResumeAccept;
+  // 2026-12-07: any user allowed to accept into that department, as before #403).
+  assert.match(app, /if \(!live \|\| \(live\.status !== "pending" && !canResumeAccept\(live, liveMachine, currentUser, canDo\)\)\) \{ setAcceptModal\(null\); showToast\("Already accepted"/);
   // the Transfer & Accept section still offers its own button
   assert.match(app, /<button onClick=\{\(\) => openAcceptModal\(h\)\}/);
 });
@@ -909,7 +910,7 @@ test("Machine report: every recorded field is still printed, and the A4 rules ho
   // 2026-11-04 — one shared style for every report: "04 Nov 2026, 09:32" (24 h).
   assert.match(rep, /const fmtDT = rptFmtDT;/);
   assert.match(rep, /const rptFmtDT = .*\$\{rpt2\(d\.getHours\(\)\)\}:\$\{rpt2\(d\.getMinutes\(\)\)\}/);
-  assert.match(rep, /\{rptDur\(r\.actual\)\}\{r\.target \? ` of \$\{rptDur\(r\.target\)\}` : ""\}/);
+  assert.match(rep, /\{formatDuration\(r\.actual\)\}\{r\.target \? ` of \$\{formatDuration\(r\.target\)\}` : ""\}/);   // 2026-12-07 Rule 1: one formatter
   assert.match(rep, /Rating \{Number\(r\.rating\.rating\)\.toFixed\(1\)\} \/ 5/);
   assert.doesNotMatch(rep, /formatRatingBadge\(/, "no star badges");
   // D7: every captured signature at one size

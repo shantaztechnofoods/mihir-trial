@@ -18,6 +18,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `DelayReasonsCard.jsx` | 126 |
 | `MachinePage.jsx` | 5263 |
 | `ReadyMachinesPopup.jsx` | 61 |
+| `StaffEmpty.jsx` | 14 |
 | `StaffMyDashboard.jsx` | 110 |
 | `checklists.jsx` | 142 |
 | `constants.js` | 22 |
@@ -36,6 +37,8 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtDraft.js` | 124 |
 | `mtMotion.js` | 351 |
 | `mtUx.js` | 230 |
+| `mtSafety.js` (2026-12-07 regression fixes: send, retry, hold and accept helpers; pure) | 102 |
+| `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
 | `timeRing.js` | 55 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:

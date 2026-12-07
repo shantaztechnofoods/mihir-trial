@@ -5,21 +5,51 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete, clearAllPending } from "../../stores/pendingStore.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
+// A store call that throws (network) counts as a failed save, never an unhandled rejection.
+const settle = (p) => Promise.resolve(p).then((r) => r || { success: false, error: "no result" }, (e) => ({ success: false, error: e?.message || String(e) }));
+// One key per pending row: its database id, or (not saved yet) the fields that name it.
+const rowKey = (p) => (p.id != null ? `id:${p.id}` : `k:${p.issueId ?? ""}::${p.code}::${p.bomKey ?? ""}::${p.date ?? ""}`);
 
 export function createPendingStockHandlers(shell) {
-  const { flashStockError, handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, setPendingLog } = shell;
+  const { canDo, flashStockError, handleUpdateStock, inFlightRef, items, logAudit, notSaved, notifyMachineComplete, pendingLog, setPendingLog } = shell;
+  // Hardening B #4/#9 — in-flight locks freed when the call finishes (never on a timer).
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
 
-  const handleClearPending  = () => {
+  // Hardening B #9: the permission is checked here as well as on the button, one clear at a time,
+  // and the delete is awaited — if the database refuses, every line comes back on screen with the
+  // red "Not saved" toast, and the audit row is written only after the database said yes.
+  const handleClearPending = () => locked("pending-clear", clearPending);
+  const clearPending = async () => {
+    if (typeof canDo !== "function" || !canDo("pending", "clear")) {
+      flashStockError("You do not have permission to clear pending stock.");
+      return { success: false, error: "not allowed" };
+    }
     // One tap wiped every machine's shortfall with no way back — and on the
     // Outward page the button just says "Clear", which reads like "hide this
     // banner". Both entry points now ask first.
     const n = pendingLog.length;
-    if (n === 0) return;
-    if (!window.confirm(`Delete ALL ${n} pending stock line${n === 1 ? "" : "s"} for every machine?\n\nThis cannot be undone. The shortfalls will no longer be tracked.`)) return;
+    if (n === 0) return { success: false, error: "nothing to clear" };
+    if (!window.confirm(`Delete ALL ${n} pending stock line${n === 1 ? "" : "s"} for every machine?\n\nThis cannot be undone. The shortfalls will no longer be tracked.`)) return { success: false, cancelled: true };
+    const snapshot = pendingLog;
     setPendingLog([]);
-    if (isSupabaseEnabled()) clearAllPending().then((r) => { if (!r?.success) notSaved("Pending clear", r?.error); }, (e) => notSaved("Pending clear", e));
+    if (isSupabaseEnabled()) {
+      const r = await settle(clearAllPending());
+      if (!r.success) {
+        setPendingLog((prev) => {
+          const have = new Set(prev.map(rowKey));
+          return [...snapshot.filter((p) => !have.has(rowKey(p))), ...prev];
+        });
+        notSaved("Pending clear", r.error);
+        return { success: false, error: r.error };
+      }
+    }
     logAudit({ type: "pending_cleared", module: "Pending", action: `All pending stock cleared (${n} line${n === 1 ? "" : "s"})`, ref: "",
-               details: { lines: pendingLog.map((p) => `${p.bomKey || ""}${p.serialNo ? ` [${p.serialNo}]` : ""} ${p.code}×${p.pendingQty}`) } });
+               details: { lines: snapshot.map((p) => `${p.bomKey || ""}${p.serialNo ? ` [${p.serialNo}]` : ""} ${p.code}×${p.pendingQty}`) } });
+    return { success: true };
   };
 
   // handleFulfillPending is the single-row Pending-Stock fulfillment handler.
@@ -31,16 +61,28 @@ export function createPendingStockHandlers(shell) {
   // outward and for the system auto-fulfill paths (inward / receive-PO,
   // which call their own reducer inline and never route through here).
   const handleFulfillPending = async (entry, issuedQty, criticalInput = null) => {
-    // Clamp to what is actually on hand. Without this, issuing more than the
-    // stock available reduces the pending row by the full amount while
-    // handleUpdateStock only moves what exists — the shortfall silently
-    // disappears. qty === issuedQty whenever stock is sufficient (the normal
-    // case), so this only changes the over-issue edge.
+    const matched = (p) => entry.issueId
+      ? (p.issueId === entry.issueId && p.code === entry.code)
+      : (p.code === entry.code && p.bomKey === entry.bomKey && p.date === entry.date);
+    const matchedRow = pendingLog.find(matched);
+    // Hardening B #4: with Supabase a row that is not saved yet (no id) cannot be reduced in the
+    // database — issuing against it took the stock while the shortfall stayed open there.
+    if (isSupabaseEnabled() && matchedRow && matchedRow.id == null) {
+      flashStockError(`${entry.name || entry.code}: this pending line is still being saved — try again in a moment`);
+      return { success: false, issuedQty: 0, error: "Pending line not saved yet" };
+    }
+    // Clamp to what is actually on hand AND to what is still short (hardening B #4: never issue
+    // more than the shortfall needs). Without the stock clamp, issuing more than the stock available
+    // reduces the pending row by the full amount while handleUpdateStock only moves what exists —
+    // the shortfall silently disappears. qty === issuedQty whenever stock and shortfall are
+    // sufficient (the normal case), so this only changes the over-issue edges.
     const onHand = items[entry.category]?.find((i) => i.code === entry.code)?.stock ?? 0;
-    const qty = roundQty(Math.max(0, Math.min(Number(issuedQty) || 0, onHand)));
+    const short  = matchedRow ? Math.max(0, Number(matchedRow.pendingQty) || 0) : 0;
+    const qty = roundQty(Math.max(0, Math.min(Number(issuedQty) || 0, onHand, short)));
     if (qty <= 0) {
-      flashStockError(`${entry.name || entry.code}: no stock on hand to issue`);
-      return { success: false, issuedQty: 0, error: "No stock on hand to issue" };
+      const error = !matchedRow || short <= 0 ? "Nothing is pending on this line any more" : "No stock on hand to issue";
+      flashStockError(`${entry.name || entry.code}: ${error.toLowerCase()}`);
+      return { success: false, issuedQty: 0, error };
     }
     // Move stock first and WAIT. On a Supabase failure handleUpdateStock reverts
     // the optimistic UI to DB truth, so we must not touch pending_log — otherwise
@@ -50,9 +92,20 @@ export function createPendingStockHandlers(shell) {
     if (moveRes && moveRes.success === false) return { success: false, issuedQty: 0, error: moveRes.error || "Stock move failed" };
 
     const issuedQtyApplied = qty;
-    const matched = (p) => entry.issueId
-      ? (p.issueId === entry.issueId && p.code === entry.code)
-      : (p.code === entry.code && p.bomKey === entry.bomKey && p.date === entry.date);
+    // Hardening B #4: save the pending row and WAIT. If it fails, the stock goes back (the shortfall
+    // is still open in the database, so the material must not leave the store) and the screen keeps
+    // the line as it was, with the red "Not saved" toast.
+    if (isSupabaseEnabled() && matchedRow && matchedRow.id != null) {
+      const rem = roundQty(matchedRow.pendingQty - issuedQtyApplied);
+      const r = rem > 0
+        ? await settle(pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: roundQty((matchedRow.issueQty || 0) + issuedQtyApplied) }))
+        : await settle(pendingDelete(matchedRow.id));
+      if (!r.success) {
+        await handleUpdateStock(entry.category, entry.code, qty, `Fulfill undone (not saved): ${entry.bomKey}`);
+        notSaved(rem > 0 ? "Pending update" : "Pending delete", r.error);
+        return { success: false, issuedQty: 0, error: r.error || "Pending line not saved" };
+      }
+    }
     // 2b71bbc — functional-form setPendingLog + hoisted reducer so successive
     // Give Material clicks on different rows stack correctly even inside the
     // same React batch.
@@ -65,14 +118,6 @@ export function createPendingStockHandlers(shell) {
     }, []);
     const newLog = applyFulfill(pendingLog);
     setPendingLog((prev) => applyFulfill(prev));
-    if (isSupabaseEnabled()) {
-      const matchedRow = pendingLog.find(matched);
-      if (matchedRow && matchedRow.id) {
-        const rem = roundQty(matchedRow.pendingQty - issuedQtyApplied);
-        if (rem > 0) pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: roundQty((matchedRow.issueQty || 0) + issuedQtyApplied) }).then((r) => { if (!r?.success) notSaved("Pending update", r?.error); }, (e) => notSaved("Pending update", e));
-        else pendingDelete(matchedRow.id).then((r) => { if (!r?.success) notSaved("Pending delete", r?.error); }, (e) => notSaved("Pending delete", e));
-      }
-    }
     notifyMachineComplete(entry.issueId, newLog);
     logAudit({
       type: "pending_fulfilled", module: "Pending",
@@ -85,25 +130,35 @@ export function createPendingStockHandlers(shell) {
         criticalInput: criticalInput || undefined,
       },
     });
-    const row = pendingLog.find(matched);
-    return { success: true, issuedQty: issuedQtyApplied, remaining: row ? Math.max(0, roundQty(row.pendingQty - issuedQtyApplied)) : undefined };
+    return { success: true, issuedQty: issuedQtyApplied, remaining: matchedRow ? Math.max(0, roundQty(matchedRow.pendingQty - issuedQtyApplied)) : undefined };
   };
 
   // Atomic batch fulfillment for "Give All" — avoids stale-closure issues.
   // itemsToFulfill may carry a per-line `criticalInput` from the PendingPage
   // confirmation modal (migration 026); it's forwarded into the audit payload
   // so compliance queries can see which serials / checkboxes closed the row.
-  const handleFulfillGroup = async (issueId, itemsToFulfill) => {
-    // Same two guards as handleFulfillPending: never take more than is on
-    // hand (an over-issue floored stock at 0 while the pending row dropped by
-    // the full amount — the shortfall just disappeared), and only reduce the
-    // pending rows whose stock move actually went through.
+  // Hardening B #4: one "Issue All Available" per machine at a time (App.jsx wires this prop without
+  // a guard, so a double tap issued everything twice).
+  const handleFulfillGroup = (issueId, itemsToFulfill) => locked(`fulfill-group:${issueId}`, () => fulfillGroup(issueId, itemsToFulfill));
+  const fulfillGroup = async (issueId, itemsToFulfill) => {
+    // Same guards as handleFulfillPending: never take more than is on hand (an over-issue floored
+    // stock at 0 while the pending row dropped by the full amount — the shortfall just disappeared),
+    // never more than the row is still short (hardening B #4), and only reduce the pending rows whose
+    // stock move actually went through. Lines are matched to their OWN pending row (by id), so two
+    // lines with the same item code are no longer both reduced by one line's qty.
+    const findRow = (e) => pendingLog.find((p) => p.issueId === issueId && (e.id != null ? p.id === e.id : rowKey(p) === rowKey({ ...e, issueId })));
     const onHandLeft = {};
+    const shortLeft = {};
     const clamped = (itemsToFulfill || []).map((e) => {
+      const row = findRow(e);
+      if (!row || (isSupabaseEnabled() && row.id == null)) return { ...e, canIssue: 0 };
+      const k = rowKey(row);
+      if (!(k in shortLeft)) shortLeft[k] = Math.max(0, Number(row.pendingQty) || 0);
       if (!(e.code in onHandLeft)) onHandLeft[e.code] = items[e.category]?.find((i) => i.code === e.code)?.stock ?? 0;
-      const can = roundQty(Math.max(0, Math.min(Number(e.canIssue) || 0, onHandLeft[e.code])));
+      const can = roundQty(Math.max(0, Math.min(Number(e.canIssue) || 0, onHandLeft[e.code], shortLeft[k])));
       onHandLeft[e.code] = roundQty(onHandLeft[e.code] - can);
-      return { ...e, canIssue: can };
+      shortLeft[k] = roundQty(shortLeft[k] - can);
+      return { ...e, canIssue: can, row };
     }).filter((e) => e.canIssue > 0);
     const requested = (itemsToFulfill || []).length;
     if (clamped.length === 0) { flashStockError("No stock on hand to issue"); return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "No stock on hand to issue" }; }
@@ -111,14 +166,39 @@ export function createPendingStockHandlers(shell) {
       Promise.resolve(handleUpdateStock(e.category, e.code, -e.canIssue, `Fulfill: ${e.bomKey}`))
         .then((r) => ({ e, ok: !(r && r.success === false) }), () => ({ e, ok: false }))
     ));
-    itemsToFulfill = moves.filter((m) => m.ok).map((m) => m.e);
-    if (itemsToFulfill.length === 0) return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "Stock move failed" };
-    const canMap = Object.fromEntries(itemsToFulfill.map((e) => [e.code, e.canIssue]));
+    let issued = moves.filter((m) => m.ok).map((m) => m.e);
+    if (issued.length === 0) return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "Stock move failed" };
+    // qty per pending row (a row can only appear once per call, but add up to be safe).
+    const sumByRow = (list) => list.reduce((m, e) => { const k = rowKey(e.row); m[k] = roundQty((m[k] || 0) + e.canIssue); return m; }, {});
+    if (isSupabaseEnabled()) {
+      // Save each affected row and WAIT. A row whose save failed gets its stock back and stays as it
+      // was on screen (red "Not saved" toast) — the shortfall is still open in the database.
+      const byRow = sumByRow(issued);
+      const rows = Object.keys(byRow).map((k) => issued.find((e) => rowKey(e.row) === k).row);
+      const saved = await Promise.all(rows.map(async (p) => {
+        const can = byRow[rowKey(p)];
+        const rem = roundQty(p.pendingQty - can);
+        const r = rem > 0
+          ? await settle(pendingUpdate(p.id, { pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) }))
+          : await settle(pendingDelete(p.id));
+        if (!r.success) notSaved(rem > 0 ? "Pending group-update" : "Pending group-delete", r.error);
+        return { k: rowKey(p), ok: r.success };
+      }));
+      const failedRows = new Set(saved.filter((x) => !x.ok).map((x) => x.k));
+      if (failedRows.size) {
+        const undo = issued.filter((e) => failedRows.has(rowKey(e.row)));
+        await Promise.all(undo.map((e) => Promise.resolve(handleUpdateStock(e.category, e.code, e.canIssue, `Fulfill undone (not saved): ${e.bomKey}`)).catch(() => null)));
+        issued = issued.filter((e) => !failedRows.has(rowKey(e.row)));
+        if (issued.length === 0) return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "Pending lines not saved" };
+      }
+    }
+    itemsToFulfill = issued.map(({ row: _row, ...e }) => e);
+    const canByRow = sumByRow(issued);
     // 2b71bbc — functional-form setPendingLog + hoisted reducer so Fulfill All
     // on multiple groups stacks instead of overwriting earlier updates.
     const applyFulfill = (list) => list.reduce((acc, p) => {
       if (p.issueId !== issueId) { acc.push(p); return acc; }
-      const can = canMap[p.code];
+      const can = canByRow[rowKey(p)];
       if (!can) { acc.push(p); return acc; }
       const rem = roundQty(p.pendingQty - can);
       if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) });
@@ -126,17 +206,6 @@ export function createPendingStockHandlers(shell) {
     }, []);
     const newLog = applyFulfill(pendingLog);
     setPendingLog((prev) => applyFulfill(prev));
-    if (isSupabaseEnabled()) {
-      // Per affected row: update or delete in Supabase
-      pendingLog.filter((p) => p.issueId === issueId && canMap[p.code]).forEach((p) => {
-        const can = canMap[p.code];
-        const rem = roundQty(p.pendingQty - can);
-        if (p.id) {
-          if (rem > 0) pendingUpdate(p.id, { pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) }).then((r) => { if (!r?.success) notSaved("Pending group-update", r?.error); }, (e) => notSaved("Pending group-update", e));
-          else pendingDelete(p.id).then((r) => { if (!r?.success) notSaved("Pending group-delete", r?.error); }, (e) => notSaved("Pending group-delete", e));
-        }
-      });
-    }
     notifyMachineComplete(issueId, newLog);
     const criticalConfirmations = itemsToFulfill
       .filter((e) => e && e.criticalInput)

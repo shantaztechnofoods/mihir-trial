@@ -49,13 +49,13 @@ export const BACKUP_TABLES = [
 // Tables that must never be in a downloaded file.
 export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings"];
 
-// Only Super Admin and Admin may download a full copy of the company data.
-// Role check plus canDo("users", "view") — the admin-level permission only
-// those two roles hold by default, so a per-user override can still remove it.
-export function canBackupData(user, canDo) {
-  const role = user?.role;
-  if (role !== "super_admin" && role !== "Admin") return false;
-  return typeof canDo === "function" ? !!canDo("users", "view") : false;
+// Backup Now is open to every role that can open Settings (the Data & Backup
+// tab is only reachable from the Settings page), as it was before #406. The
+// owner restored this on 2026-12-07 (regression-hunt 13 #3). In Supabase mode
+// the rows read are still limited by each table's RLS, and every attempt is
+// still written to the audit log. Only a signed-in user may run it.
+export function canBackupData(user) {
+  return !!user;
 }
 
 const errText = (e) => String(e?.message || e?.details || e || "read failed");

@@ -42,12 +42,15 @@ test("handleReceivePendingItem issues the received qty out through the outward p
   assert.ok(body.indexOf("if (!res.success) return res;") < body.indexOf("planFitOnReceipt("));
 });
 
-// ── 2. Only the owing department (or admin) acts ─────────────────────────────
+// ── 2. The owing department, the department holding the machine, or admin ────
+// 2026-12-07 (owner, restore 950a982 — fix/mt-regressions): the department that
+// HOLDS the machine may close / receive again (database pending_can_act).
 const job = { id: 1, machineId: 7, assignedDepartment: "Electrical", status: "open" };
 const mach = { id: 7, currentDepartment: "Testing" };
-test("current department cannot close work owed by another department", () => {
-  assert.equal(canActOnPendingJob({ job, machine: mach, myDepartments: ["Testing"], canFinish: true }), false);
-  assert.equal(canActOnPendingJob({ job, machine: mach, myDepartments: ["Testing"], canFinish: true, action: "receive" }), false);
+test("the department holding the machine can close / receive work owed by another department (restored)", () => {
+  assert.equal(canActOnPendingJob({ job, machine: mach, myDepartments: ["Testing"], canFinish: true }), true);
+  assert.equal(canActOnPendingJob({ job, machine: mach, myDepartments: ["Testing"], canFinish: true, action: "receive" }), true);
+  assert.equal(canActOnPendingJob({ job, machine: mach, myDepartments: ["Assembly"], canFinish: true }), false, "a third department still cannot");
 });
 test("assigned department and admin can act", () => {
   assert.equal(canActOnPendingJob({ job, machine: mach, myDepartments: ["Electrical"], canFinish: true }), true);
@@ -63,7 +66,8 @@ test("unassigned job falls back to the machine's department; Stores parts to inw
 test("actor's real department is recorded", () => {
   assert.equal(pendingJobActorDepartment({ currentUser: { departments: ["Electrical"] }, job, machine: mach }), "Electrical");
   assert.equal(pendingJobActorDepartment({ currentUser: { departments: ["Testing"] }, job, machine: mach }), "Testing");
-  assert.equal(pendingJobActorDepartment({ currentUser: { role: "Admin", departments: [] }, job, machine: mach }), "Admin");
+  // 2026-12-07 (fix/mt-regressions) — an admin without a department records the machine's current department, never "Admin".
+  assert.equal(pendingJobActorDepartment({ currentUser: { role: "Admin", departments: [] }, job, machine: mach }), mach.currentDepartment || mach.stage);
   const src = read("src/modules/pending-jobs/handlers.js");
   assert.doesNotMatch(src, /const receivedInDepartment = p\.assignedDepartment \|\|/);
 });
@@ -79,10 +83,11 @@ test("pendingJobNeedsClose: received in full but still open", () => {
 });
 
 // ── 4. raisedInDepartment at Accept ──────────────────────────────────────────
-test("Accept-time pending items are raised in the receiving department", () => {
+// 2026-12-07 (owner, restore 950a982 — fix/mt-regressions): back to the SENDING department.
+test("Accept-time pending items are raised in the sending department (restored)", () => {
   const src = read("src/modules/machine-tracker/handlers.js");
-  assert.doesNotMatch(src, /raisedInHandoverId: handoverId,[\s\S]{0,200}raisedInDepartment: handover\.fromDepartment/);
-  assert.doesNotMatch(src, /details: \{ handoverId, machineId: handover\.machineId, raisedInDepartment: handover\.fromDepartment/);
+  assert.match(src, /raisedInHandoverId: handoverId,[\s\S]{0,300}raisedInDepartment: handover\.fromDepartment/);
+  assert.match(src, /details: \{ handoverId, machineId: handover\.machineId, raisedInDepartment: handover\.fromDepartment/);
 });
 
 // ── 6. Abort uses sanctioned paths ───────────────────────────────────────────

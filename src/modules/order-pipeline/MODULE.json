@@ -49,6 +49,7 @@
     ],
     "utils": [
       "utils/gst.js",
+      "utils/inFlight.js",
       "utils/parseDate.js",
       "utils/poReceive.js",
       "utils/poTemplate.js",

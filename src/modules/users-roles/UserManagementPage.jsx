@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
-import { hashPassword, getRoleLabel, getRoleColor, fetchAllUsers, updateUserDepartments, updateUserProfile } from "../../auth/authStore.js";
-import { passwordError, planUserEdit, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
+import { hashPassword, getRoleLabel, getRoleColor, fetchAllUsers, updateUserDepartments, updateUserProfile, mapSupabaseUser } from "../../auth/authStore.js";
+import { passwordError, planUserEdit, canEditStatus, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
+import { normalizeUsername, cleanUsernameInput, usernameRuleError, departmentRuleError, errorField, roleChoices } from "../../auth/userRules.js";
 import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
+import { makeInFlight, makeLatest } from "../../utils/inFlight.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { adminCreateUser, adminDeactivateUser, adminDeleteUser, adminResetPassword } from "../../stores/adminApi.js";
@@ -41,6 +43,17 @@ export default function UserManagementPage({ canDo }) {
   const [deleteConfirm, setDeleteConfirm]   = useState(null);
   const [search, setSearch]         = useState("");
   const [toast,  setToast]          = useState(null);   // { text, type: 'success' | 'error' }
+  const [resetError, setResetError] = useState("");     // shown inside the Reset Password popup
+  const [deleteError, setDeleteError] = useState("");   // shown inside the Delete popup
+  // One-submit lock (fix/user-management-pro): a double click / double Enter
+  // reaches the handler before React re-renders the disabled button, so the
+  // lock is a ref, not state. Keys: "form", "reset", "delete:<id>", "status:<id>".
+  const lockRef = useRef(null);
+  if (!lockRef.current) lockRef.current = makeInFlight();
+  const lock = lockRef.current;
+  const latestRef = useRef(null);
+  if (!latestRef.current) latestRef.current = makeLatest();
+  const toastTimer = useRef(null);
 
   // Esc closes the top popup (same as its ✕ / Cancel), never while it is saving.
   useEffect(() => {
@@ -60,10 +73,21 @@ export default function UserManagementPage({ canDo }) {
   // refuse everyone but a Super Admin, so only a Super Admin sees the login buttons.
   const canManage = canManageLogins({ supabase: isSupabaseEnabled(), isSuperAdmin });
 
+  // Errors stay on screen long enough to read (8 s); successes for 3 s.
   const showToast = (text, type = "success") => {
     setToast({ text, type });
-    setTimeout(() => setToast(null), 3000);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), type === "error" ? 8000 : 3000);
   };
+  useEffect(() => () => { if (toastTimer.current) clearTimeout(toastTimer.current); }, []);
+
+  // Re-read the user list from the database after every login action (success
+  // or failure), so the screen always shows what is really saved. The newest
+  // read wins when two overlap. Local mode: the list is already the store.
+  const refreshUsers = useCallback(() => {
+    if (!isSupabaseEnabled()) return Promise.resolve(null);
+    return latestRef.current(fetchAllUsers(), (list) => { if (Array.isArray(list) && list.length) setUsers(list); });
+  }, [setUsers]);
 
   const openAdd = () => {
     setEditUser(null);
@@ -74,7 +98,7 @@ export default function UserManagementPage({ canDo }) {
 
   const openEdit = (user) => {
     setEditUser(user);
-    setForm({ mobile: user.mobile || "", fullName: user.fullName || user.username, username: user.username, password: "", confirm: "",
+    setForm({ kind: "other", mobile: user.mobile || "", fullName: user.fullName || user.username, username: user.username, password: "", confirm: "",
               role: user.role, status: user.status,
               departments: Array.isArray(user.departments) ? user.departments : [] });
     setErrors({});
@@ -83,16 +107,36 @@ export default function UserManagementPage({ canDo }) {
 
   // Minimal validation — only what we can't recover from on the server.
   // Duplicate-username check is the one inline check we keep so the user gets immediate feedback.
+  // The same rules the server applies (src/auth/userRules.js ↔ userAdmin.js),
+  // checked here first so nothing is sent that the server would refuse.
   const validate = () => {
     const e = {};
-    const u = form.username.trim().toLowerCase();
-    if (!u) e.username = "Required";
+    const u = normalizeUsername(form.username);
+    if (!editUser) {
+      const uErr = usernameRuleError(u);
+      if (uErr) e.username = uErr;
+    }
     const pwErr = passwordError(form.password, { required: !editUser, confirm: form.confirm, needConfirm: true });
     if (pwErr) e.password = pwErr;
-    const dup = users.find((x) => x.username === u && x.id !== editUser?.id);
-    if (dup) e.username = `Username "${u}" is already taken`;
+    const dup = users.find((x) => String(x.username || "").toLowerCase() === u && x.id !== editUser?.id);
+    if (dup) e.username = `Username "${u}" is already taken. Choose another username.`;
     if (!editUser && form.kind === "department" && (form.departments || []).length !== 1) e.department = "Pick a department";
+    if (editUser || form.kind === "other") {
+      if (!roleOptions.some((r) => r.value === form.role)) e.role = "Pick a role from the list";
+      else {
+        const deps = (form.role === "super_admin" || !roleWorksOnFloor) ? [] : (form.departments || []);
+        const dErr = departmentRuleError(form.role, deps, WORK_DEPARTMENTS);
+        if (dErr) e.department = dErr;
+      }
+    }
     return e;
+  };
+
+  // Put a failed admin call's message under the field it belongs to.
+  const showFieldError = (res, fallback) => {
+    const field = errorField(res);
+    const msg = res?.error || fallback;
+    setErrors(field === "form" ? { form: msg } : { [field]: msg });
   };
 
   // A department login is the department head's login. Saved to
@@ -108,22 +152,28 @@ export default function UserManagementPage({ canDo }) {
     return true;
   };
 
-  const handleSave = async () => {
+  const handleSave = () => lock.run("form", saveForm);
+
+  const saveForm = async () => {
     const e = validate();
     if (Object.keys(e).length) { setErrors(e); return; }
+    setErrors({});
     setSubmitting(true);
     try {
       if (editUser && isSupabaseEnabled()) {
         // Each part is saved for real and the list changes only after the
         // database / Edge Function says yes; a failure keeps the old values.
         const username = editUser.username;
-        const plan = planUserEdit(editUser, form);
+        // Your own login and a Super Admin login are never enabled / disabled
+        // from here (canEditStatus inside planUserEdit; the server refuses it too).
+        const plan = planUserEdit(editUser, form, { currentUserId: currentUser?.id });
         const steps = [];
         if (plan.profilePatch) {
           const res = await updateUserProfile(editUser.id, plan.profilePatch);
           if (!res.success) {
             setErrors({ form: res.error || "Could not save the user" });
             showToast(`Not saved: ${res.error || "unknown error"}`, "error");
+            refreshUsers();
             return;
           }
           setUsers((prev) => prev.map((u) => u.id === editUser.id ? { ...u, ...plan.localPatch } : u));
@@ -147,12 +197,14 @@ export default function UserManagementPage({ canDo }) {
         const sum = summariseEdit(username, steps);
         if (!steps.length) { showToast(`No changes for ${username}`); setShowModal(false); return; }
         showToast(sum.text, sum.type);
-        if (sum.type === "error") return;   // keep the form open so the owner sees what failed
+        refreshUsers();
+        if (sum.type === "error") { setErrors((prev) => ({ ...prev, form: sum.text })); return; }   // keep the form open so the owner sees what failed
       } else if (editUser) {
         const username = form.username.trim().toLowerCase();
         const fullName = (form.fullName || "").trim() || username;
         const oldSnap = { mobile: editUser.mobile, username: editUser.username, role: editUser.role, status: editUser.status };
-        const newSnap = { mobile: form.mobile.trim(), username, role: form.role, status: form.status };
+        const status = canEditStatus(editUser, currentUser?.id) ? form.status : editUser.status;
+        const newSnap = { mobile: form.mobile.trim(), username, role: form.role, status };
         setUsers((prev) => prev.map((u) => u.id !== editUser.id ? u : {
           ...u, ...newSnap, fullName, departments: [...(form.departments || [])],
           ...(form.password ? { password: hashPassword(form.password) } : {}),
@@ -165,7 +217,7 @@ export default function UserManagementPage({ canDo }) {
         });
         showToast(`Updated ${username}`);
       } else if (isSupabaseEnabled()) {
-        const username = form.username.trim().toLowerCase();
+        const username = normalizeUsername(form.username);
         const staff = form.kind === "department";
         const res = await adminCreateUser({
           username, password: form.password,
@@ -176,23 +228,26 @@ export default function UserManagementPage({ canDo }) {
         });
         if (!res.success) {
           console.error("[UserManagement] create-user failed:", res);
-          // Deployment / network errors → toast (long text doesn't fit inline)
-          // Field-shaped errors (validation, duplicate) → inline under username
-          if (res.notDeployed) {
-            showToast("Edge Function not deployed — run: supabase functions deploy admin-create-user", "error");
-          } else if (/password/i.test(res.error || "")) {
-            setErrors({ password: res.error });
-          } else if ((res.error || "").length > 80) {
-            showToast(res.error, "error");
-          } else {
-            setErrors({ username: res.error || "Failed to create user" });
-          }
+          // The message goes under the field it is about (server `field`, else
+          // the text: /password/i.test(res.error) → Password, …); anything
+          // else (network, time-out, not deployed) shows above the buttons.
+          showFieldError(res, "Could not create the user. Please try again.");
+          showToast(`Not created: ${res.error || "please try again"}`, "error");
+          refreshUsers();   // a time-out may still have created it — show the truth
           return;
         }
-        const list = await fetchAllUsers(); if (list) setUsers(list);
-        // Newer Edge Function saves departments at creation; this second step is an idempotent fallback for older deployments.
-        const created = (list || []).find((u) => u.username === username);
-        if (created && form.departments.length && (form.kind === "department" || roleWorksOnFloor)) {
+        // Show the new login at once (the server returns the saved row), then
+        // re-read the whole list.
+        if (res.user) {
+          const row = mapSupabaseUser(res.user);
+          setUsers((prev) => prev.some((u) => u.id === row.id) ? prev.map((u) => u.id === row.id ? row : u) : [...prev, row]);
+        }
+        const list = await fetchAllUsers(); if (Array.isArray(list) && list.length) setUsers(list);
+        // Older admin-create-user deployments did not save departments; only
+        // then is this second write needed (it is skipped when they match).
+        const created = (list || []).find((u) => u.username === username) || (res.user ? mapSupabaseUser(res.user) : null);
+        const savedDepts = [...(created?.departments || [])].sort().join("|");
+        if (created && form.departments.length && (form.kind === "department" || roleWorksOnFloor) && savedDepts !== [...form.departments].sort().join("|")) {
           await persistDepartments(created.id, form.departments);
           appendAuditWithUser({
             type: "user_create", module: "User Mgmt",
@@ -202,7 +257,7 @@ export default function UserManagementPage({ canDo }) {
         }
         showToast(`Created ${username}`);
       } else {
-        const username = form.username.trim().toLowerCase();
+        const username = normalizeUsername(form.username);
         const staff = form.kind === "department";
         const newUser = {
           id: genId(), username, fullName: username,
@@ -224,11 +279,14 @@ export default function UserManagementPage({ canDo }) {
     }
   };
 
-  const handleDelete = async (user) => {
+  const handleDelete = (user) => lock.run(`delete:${user?.id}`, () => deleteUser(user));
+
+  const deleteUser = async (user) => {
     // GUARD: prevent duplicate concurrent invocations (idempotency)
     if (deleteSubmitting) return;
     if (user.role === "super_admin") return;
     setDeleteSubmitting(true);
+    setDeleteError("");
     try {
       if (isSupabaseEnabled()) {
         console.log("[UserManagement] delete user", { id: user.id, username: user.username });
@@ -237,13 +295,16 @@ export default function UserManagementPage({ canDo }) {
         if (!res.success) {
           // Do NOT touch local state on failure — operator sees the row stayed = the delete didn't happen
           showToast(`Delete failed: ${res.error}`, "error");
+          setDeleteError(res.error || "Could not delete. Please try again.");
+          refreshUsers();
+          if (res.code === "user_missing") setDeleteConfirm(null);
           return;
         }
         // SUCCESS — remove from local list IMMEDIATELY (don't wait for a refetch)
         // This guarantees the row disappears the moment the API confirms.
         setUsers((prev) => prev.filter((u) => u.id !== user.id));
         // Background sync to catch any other concurrent changes (best-effort, non-blocking)
-        fetchAllUsers().then((list) => { if (list) setUsers(list); }).catch(() => {});
+        refreshUsers();
         if (res.note && res.note !== "User fully deleted") {
           console.warn("[UserManagement] delete note:", res.note);
         }
@@ -263,7 +324,9 @@ export default function UserManagementPage({ canDo }) {
     }
   };
 
-  const handleToggleStatus = async (user) => {
+  const handleToggleStatus = (user) => lock.run(`status:${user?.id}`, () => toggleStatus(user));
+
+  const toggleStatus = async (user) => {
     // Idempotency: same user can't toggle twice while in flight
     if (statusBusyId === user.id) return;
     if (user.role === "super_admin") return;
@@ -277,8 +340,11 @@ export default function UserManagementPage({ canDo }) {
         if (!res.success) {
           setUsers((prev) => prev.map((u) => u.id !== user.id ? u : { ...u, status: user.status }));
           showToast(`Status change failed: ${res.error}`, "error");
+          refreshUsers();
           return;
         }
+        refreshUsers();
+        if (res.warning) { showToast(res.warning, "error"); return; }
       } else {
         appendAuditWithUser({
           type: newStatus === "disabled" ? "user_disabled" : "user_enabled",
@@ -287,7 +353,7 @@ export default function UserManagementPage({ canDo }) {
           ref: user.id, oldValue: { status: user.status }, newValue: { status: newStatus },
         });
       }
-      showToast(`${user.username} → ${newStatus}`);
+      showToast(newStatus === "disabled" ? `${user.username} is disabled — this login cannot sign in now` : `${user.username} is enabled — this login can sign in again`);
     } finally {
       setStatusBusyId(null);
     }
@@ -296,19 +362,29 @@ export default function UserManagementPage({ canDo }) {
   const openReset = (user) => {
     setResetPw({ userId: user.id, pw: "", confirm: "" });
     setResetSubmitting(false);
+    setResetError("");
     setShowResetModal(true);
   };
 
-  const handleResetPassword = async () => {
+  const handleResetPassword = () => lock.run("reset", resetPassword);
+
+  const resetPassword = async () => {
     // GUARD: prevent duplicate concurrent invocations (the #1 cause of multi-click symptom)
     if (resetSubmitting) return;
     if (passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })) return;
     setResetSubmitting(true);                          // disable button immediately
+    setResetError("");
     try {
       const user = users.find((u) => u.id === resetPw.userId);
       if (isSupabaseEnabled()) {
         const res = await adminResetPassword({ userId: resetPw.userId, newPassword: resetPw.pw });
-        if (!res.success) { showToast(`Reset failed: ${res.error}`, "error"); return; }
+        if (!res.success) {
+          showToast(`Reset failed: ${res.error}`, "error");
+          setResetError(res.error || "Password not changed. Please try again.");
+          refreshUsers();
+          if (res.code === "user_missing") setShowResetModal(false);
+          return;
+        }
       } else {
         setUsers((prev) => prev.map((u) => u.id !== resetPw.userId ? u : { ...u, password: hashPassword(resetPw.pw) }));
         appendAuditWithUser({
@@ -317,17 +393,17 @@ export default function UserManagementPage({ canDo }) {
           ref: resetPw.userId,
         });
       }
-      showToast(`Password reset for ${user?.username || ""}`);
+      showToast(`New password saved for ${user?.username || ""} — they sign in with it from now on`);
       setShowResetModal(false);
     } finally {
       setResetSubmitting(false);
     }
   };
 
-  const roleOptions = [
-    { value: "super_admin", label: "Super Admin" },
-    ...Object.entries(roles).map(([k, v]) => ({ value: k, label: v.label })),
-  ];
+  // Super Admin once (the roles table also has a super_admin row).
+  const roleOptions = roleChoices(roles);
+  // You cannot change the role of your own login (status: canEditStatus).
+  const isEditingSelf = !!editUser && editUser.id === currentUser?.id;
 
   // A department only means something for a role that can work a machine
   // through the handover chain. Read it off the role itself rather than
@@ -462,7 +538,7 @@ export default function UserManagementPage({ canDo }) {
                           </button>
                         )}
                         {!isSelf && !isSA && canManage && (isSuperAdmin || canDo?.("users", "delete")) && (
-                          <button onClick={() => setDeleteConfirm(user)}
+                          <button onClick={() => { setDeleteError(""); setDeleteConfirm(user); }}
                             className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-red-700 hover:text-red-900 transition-all"
                             style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>
                             Delete
@@ -509,10 +585,12 @@ export default function UserManagementPage({ canDo }) {
               <div>
                 <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Username *</label>
                 <input value={form.username} autoFocus
-                  onChange={(e) => setForm((f) => ({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9_.\-]/g, "") }))}
+                  onChange={(e) => setForm((f) => ({ ...f, username: cleanUsernameInput(e.target.value) }))}
                   placeholder="e.g. mihir or john_doe" className={inputCls + " font-mono"} style={inputStyle}
+                  aria-invalid={!!errors.username} autoComplete="off" spellCheck={false}
                   disabled={!!editUser} />
                 {editUser && <div className="text-[10px] text-slate-600 mt-1">Username cannot be changed after creation</div>}
+                {!editUser && !errors.username && <div className="text-[10px] text-slate-500 mt-1">2–30 characters: small letters, numbers, dot, dash or underscore. This is what the person types to sign in.</div>}
                 {errors.username && <div className="text-red-600 text-[10px] mt-1">{errors.username}</div>}
               </div>
               {/* Optional, and never needed to create a login — kept on the edit
@@ -545,16 +623,19 @@ export default function UserManagementPage({ canDo }) {
                     placeholder="Repeat password" className={inputCls} style={inputStyle} />
                 </div>
               )}
-              {errors.password && <div className="text-red-600 text-[10px] -mt-2">{errors.password}</div>}
+              {errors.password && <div role="alert" className="text-red-600 text-[10px] -mt-2">{errors.password}</div>}
               {(editUser || form.kind === "other") && (
               <div>
                 <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Role *</label>
                 <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                  className={inputCls} style={inputStyle}>
+                  className={inputCls} style={inputStyle} disabled={isEditingSelf} aria-invalid={!!errors.role}>
+                  {!roleOptions.some((r) => r.value === form.role) && <option value={form.role} disabled>Pick a role…</option>}
                   {roleOptions.map((r) => (
                     <option key={r.value} value={r.value} style={{ background: "#ffffff" }}>{r.label}</option>
                   ))}
                 </select>
+                {isEditingSelf && <div className="text-[10px] text-slate-500 mt-1">You cannot change the role of your own login.</div>}
+                {errors.role && <div role="alert" className="text-red-600 text-[10px] mt-1">{errors.role}</div>}
               </div>
               )}
               {/* Department(s) this login belongs to. Only meaningful for a role
@@ -611,13 +692,14 @@ export default function UserManagementPage({ canDo }) {
                     ? "Pick one — without it this login sees every machine, not just its own."
                     : `This login opens on ${form.departments.join(" and ")} work only.`}
                 </div>
+                {errors.department && <div role="alert" className="text-red-600 text-[10px] mt-1">{errors.department}</div>}
               </div>
               )}
 
               {/* A new login is always active. Existing users are enabled and
                   disabled with the button on their row in the list, so the
                   dropdown only duplicated it. */}
-              {editUser && (
+              {editUser && canEditStatus(editUser, currentUser?.id) && (
                 <div>
                   <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Status</label>
                   <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
@@ -678,6 +760,7 @@ export default function UserManagementPage({ canDo }) {
                   <div className="text-red-600 text-[10px] mt-1">{passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: !!resetPw.confirm })}</div>
                 )}
               </div>
+              {resetError && <div role="alert" className="text-red-600 text-[11px] font-semibold">{resetError}</div>}
               <div className="flex gap-2.5 pt-2">
                 <button type="button" onClick={() => !resetSubmitting && setShowResetModal(false)} disabled={resetSubmitting}
                   className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
@@ -693,7 +776,7 @@ export default function UserManagementPage({ canDo }) {
                     // the form-submit event is intercepted by something else in the React tree.
                     ev.preventDefault();
                     ev.stopPropagation();
-                    if (!resetSubmitting && resetPw.pw && resetPw.pw === resetPw.confirm) {
+                    if (!resetSubmitting && !passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })) {
                       handleResetPassword();
                     }
                   }}
@@ -725,6 +808,7 @@ export default function UserManagementPage({ canDo }) {
               <div className="text-3xl mb-3">⚠️</div>
               <h3 className="font-bold text-sm mb-2" style={{ color: "var(--text-strong)" }}>Delete User?</h3>
               <p className="text-xs text-slate-600">Delete <span className="font-mono font-semibold" style={{ color: "var(--text-strong)" }}>{deleteConfirm.username}</span>? This cannot be undone.</p>
+              {deleteError && <p role="alert" className="text-[11px] font-semibold text-red-600 mt-3">{deleteError}</p>}
             </div>
             <div className="flex gap-2.5 mt-6">
               <button

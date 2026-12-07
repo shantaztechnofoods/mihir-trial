@@ -11,9 +11,22 @@ import { updatePending as pendingUpdate, deletePending as pendingDelete, bulkCre
 import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty } from "../../utils/poReceive.js";
 import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPendingFill, planPendingRestore, receivedByCode } from "./receiveMath.js";
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+import { checkPOStatusChange, followUpForReversedPO, permissionForStatus } from "./poStatus.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
+// A store call that throws (network) counts as a failed save, never an unhandled rejection.
+const settle = (p) => Promise.resolve(p).then((r) => r || { success: false, error: "no result" }, (e) => ({ success: false, error: e?.message || String(e) }));
 
 export function createOrderPipelineHandlers(shell) {
-  const { currentUser, flashStockError, followUps, items, logAudit, notSaved, saveFailed, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;
+  const { canDo, currentUser, flashStockError, followUps, inFlightRef, items, logAudit, notSaved, saveFailed, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;
+  // Hardening B #2/#7/#8 — in-flight locks keyed by the record. A second tap while the first write
+  // is still running gets { success:false, busy:true } instead of a second write; the key is freed
+  // when the first call finishes (success, failure or throw) — never on a timer.
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
+  const allowed = (action) => typeof canDo === "function" && canDo("pipeline", action);
+  const refuse = (error) => { flashStockError(error); return { success: false, error }; };
 
   // ── PO handlers ──
   // dev-audit #4 — the PO number comes from the database (migration 074:
@@ -25,7 +38,8 @@ export function createOrderPipelineHandlers(shell) {
   // PO stays on screen either way — never dropped silently. Local mode awaits
   // nothing before the PO is added.
   const PO_CREATE_RETRIES = 3;
-  const handleCreatePO = async (data) => {
+  const handleCreatePO = (data) => locked("po-create", () => createPO(data));
+  const createPO = async (data) => {
     const maxNum = pos.reduce((mx, p) => {
       const n = parseInt(p.id.replace("PO-", ""), 10);
       return isNaN(n) ? mx : Math.max(mx, n);
@@ -68,22 +82,36 @@ export function createOrderPipelineHandlers(shell) {
     return { success: true, id: po.id };
   };
 
-  const handleUpdatePO = (id, updates) => {
+  // Hardening B #7: status changes are checked (a received PO never goes back), the permission for an
+  // approve / reject / ordered is checked here as well as on the button, the activity entry is built
+  // from the PO before setPos (it used to be filled inside the updater, which React may run after
+  // poUpdate was already called), and the save is awaited — on failure the PO is put back + red toast.
+  const handleUpdatePO = (id, updates) => locked(`po-update:${id}`, () => updatePO(id, updates || {}));
+  const updatePO = async (id, updates) => {
     const dateStr = fmtDate(new Date());
     const po = pos.find((p) => p.id === id);
-    let supabaseUpdates = { ...updates };
-    setPos((prev) => prev.map((p) => {
-      if (p.id !== id) return p;
-      const log    = p.activityLog || [];
-      const newLog = [...log];
-      if (updates.status === "approved" && p.status !== "approved")
-        newLog.push({ action: "Approved", date: dateStr });
-      if (updates.status === "rejected" && p.status !== "rejected")
-        newLog.push({ action: "Rejected", date: dateStr, note: updates.rejectReason || "No reason given" });
-      supabaseUpdates.activityLog = newLog;
-      return { ...p, ...updates, activityLog: newLog };
-    }));
-    if (isSupabaseEnabled()) poUpdate(id, supabaseUpdates).then((r) => { if (!r?.success) notSaved("PO update", r?.error); }, (e) => notSaved("PO update", e));
+    if (po && updates.status !== undefined && updates.status !== po.status) {
+      const chk = checkPOStatusChange(po.status, updates.status);
+      if (!chk.ok) return refuse(`${id}: ${chk.error}`);
+      const need = permissionForStatus(updates.status);
+      if (need && !allowed(need)) return refuse(`${id}: you do not have permission to mark this PO ${updates.status}.`);
+    }
+    const newLog = [...(po?.activityLog || [])];
+    if (updates.status === "approved" && po?.status !== "approved")
+      newLog.push({ action: "Approved", date: dateStr });
+    if (updates.status === "rejected" && po?.status !== "rejected")
+      newLog.push({ action: "Rejected", date: dateStr, note: updates.rejectReason || "No reason given" });
+    const supabaseUpdates = { ...updates, activityLog: newLog };
+    const before = po ? Object.fromEntries(Object.keys(supabaseUpdates).map((k) => [k, po[k]])) : null;
+    setPos((prev) => prev.map((p) => (p.id !== id ? p : { ...p, ...updates, activityLog: newLog })));
+    if (isSupabaseEnabled()) {
+      const r = await settle(poUpdate(id, supabaseUpdates));
+      if (!r.success) {
+        if (before) setPos((prev) => prev.map((p) => (p.id !== id ? p : { ...p, ...before })));
+        notSaved("PO update", r.error);
+        return { success: false, error: r.error };
+      }
+    }
     if (updates.status === "approved" && po?.status !== "approved")
       logAudit({ type: "po_approved", module: "Purchase", action: `PO Approved: ${id}`, ref: id, vendor: po?.vendor, amount: po?.amount || 0 });
     else if (updates.status === "rejected" && po?.status !== "rejected")
@@ -109,6 +137,7 @@ export function createOrderPipelineHandlers(shell) {
         });
       }
     }
+    return { success: true };
   };
 
   // receivedLines (optional, owner 5 Dec "Receive only what actually arrived"): one qty per PO line,
@@ -116,21 +145,29 @@ export function createOrderPipelineHandlers(shell) {
   const handleReceivePO = async (id, receivedLines) => {
     const po = pos.find((p) => p.id === id);
     if (!po) return { success: false, error: "PO not found" };
-    const rcvRows = Array.isArray(receivedLines) ? buildReceiveRows(po.lineItems || [], receivedLines) : null;
-    const rcvQty  = (li, i) => (rcvRows ? rcvRows[i].received : li.qty);
-    const shortRows = rcvRows ? rcvRows.filter((r) => r.short > 0) : [];
     // Duplicate-write guard: already received, or a receive for this PO is already in flight.
     if (po.status === "received") { console.warn("[App] handleReceivePO: PO already received, ignoring", id); return { success: false, error: "already received" }; }
     if (receivingRef.current.has(id)) { console.warn("[App] handleReceivePO: receive already in flight, ignoring", id); return { success: false, error: "already in flight" }; }
     receivingRef.current.add(id);
-    setTimeout(() => receivingRef.current.delete(id), 2000);  // self-heal so a later reverse→re-receive works
+    // Hardening B #11 (PO part): the lock is freed when this receive FINISHES, not after 2 s — on slow
+    // Wi-Fi the timer freed it while the first receive was still writing. A later reverse → re-receive
+    // still works because by then this call has finished.
+    try {
+      return await receivePO(id, po, receivedLines);
+    } finally {
+      receivingRef.current.delete(id);
+    }
+  };
+  const receivePO = async (id, po, receivedLines) => {
+    const rcvRows = Array.isArray(receivedLines) ? buildReceiveRows(po.lineItems || [], receivedLines) : null;
+    const rcvQty  = (li, i) => (rcvRows ? rcvRows[i].received : li.qty);
+    const shortRows = rcvRows ? rcvRows.filter((r) => r.short > 0) : [];
     // Cross-user race guard: another operator may have received this PO moments
     // ago on another device — the DB already shows "received" while our copy is
     // stale. A fresh status read stops a double receive (which would double the
     // stock). Null (local mode / read error) falls through to the check above.
     const freshStatus = await fetchPOStatus(id);
     if (freshStatus === "received") {
-      receivingRef.current.delete(id);
       flashStockError(`${id}: already received by another operator. Refresh to see current status.`);
       return { success: false, error: "already received" };
     }
@@ -140,7 +177,11 @@ export function createOrderPipelineHandlers(shell) {
 
     // Pending auto-fill, planned ONCE PER ITEM CODE (receiveMath.js): an item on two lines of the
     // same PO is added up first, so the fill is neither overwritten nor subtracted once per line.
-    const lineDeductions = planPendingFill(po.lineItems || [], rcvQty, pendingLog); // code -> { received, deduct, fMap, fills }
+    // Hardening B #3: with Supabase, only rows that are already saved (have an id) are filled — a row
+    // without an id could not be updated in the database, so its shortfall stayed open there while the
+    // stock it took was never added (the material disappeared and the shortfall could be issued again).
+    const fillable = isSupabaseEnabled() ? pendingLog.filter((p) => p.id != null) : pendingLog;
+    const lineDeductions = planPendingFill(po.lineItems || [], rcvQty, fillable); // code -> { received, deduct, fMap, fills }
     const netAdded = netByCode(po.lineItems || [], rcvQty, lineDeductions);          // code -> qty that goes into stock
     const arrivedByCode = receivedByCode(po.lineItems || [], rcvQty);                // code -> qty that actually arrived
     const fills = Object.values(lineDeductions).flatMap((d) => d.fills.map(({ id: pid, key, code, qty, row }) => ({ id: pid, key, code, qty, row })));
@@ -163,7 +204,6 @@ export function createOrderPipelineHandlers(shell) {
       const lines = Object.entries(netAdded).map(([code, qty]) => ({ code, qty: roundQty(qty), received: roundQty(arrivedByCode[code] ?? qty) }));
       rpcRes = await poReceive(id, { lines, receivedDate: dateStr, activityLog: newLog });
       if (!rpcRes.success) {
-        receivingRef.current.delete(id);
         if (rpcRes.alreadyReceived) {
           setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received" }));
           flashStockError(`${id} was already received — stock was NOT added again. Refresh to see the current status.`);
@@ -175,6 +215,44 @@ export function createOrderPipelineHandlers(shell) {
       if ((rpcRes.skipped || []).length) {
         flashStockError(`${id}: received, but ${rpcRes.skipped.map((x) => x.code).join(", ")} ${rpcRes.skipped.length === 1 ? "is" : "are"} not in the Item Master — no stock added for ${rpcRes.skipped.length === 1 ? "it" : "them"}.`);
         reconcileItems();
+      }
+    }
+
+    // Hardening B #3: save the pending rows the fill closed and WAIT for each answer. A row whose save
+    // failed keeps its shortfall open, so the qty it would have taken goes back into stock (database
+    // and screen) instead of disappearing, and the "Received" record is corrected to match.
+    if (isSupabaseEnabled() && Object.keys(lineDeductions).length > 0) {
+      const writes = await Promise.all(fills.map(async (f) => {
+        const p = pendingLog.find((x) => x.id === f.id);
+        if (!p) return { f, ok: true };
+        const can = lineDeductions[f.code]?.fMap.get(f.key) || 0;
+        const rem = p.pendingQty - can;
+        const r = rem > 0
+          ? await settle(pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can }))
+          : await settle(pendingDelete(p.id));
+        if (!r.success) notSaved(rem > 0 ? "PO receive: pending update" : "PO receive: pending delete", r.error);
+        return { f, ok: r.success };
+      }));
+      const failedFills = writes.filter((w) => !w.ok).map((w) => w.f);
+      if (failedFills.length) {
+        const catOf = (code) => (po.lineItems || []).find((l) => l.code === code)?.category;
+        for (const f of failedFills) {
+          const ld = lineDeductions[f.code];
+          ld.fMap.delete(f.key);
+          ld.deduct = roundQty(ld.deduct - f.qty);
+          ld.fills = ld.fills.filter((x) => x !== f && x.key !== f.key);
+          netAdded[f.code] = roundQty((netAdded[f.code] || 0) + f.qty);
+          if (!ld.fMap.size) delete lineDeductions[f.code];
+          const back = await settle(updateStockAndHistory(catOf(f.code), f.code, f.qty, `PO: ${id} (pending fill not saved)`));
+          if (!back.success) { notSaved(`PO receive: stock for ${f.code}`, back.error); reconcileItems(); }
+        }
+        const failedSet = new Set(failedFills);
+        const recIdx = newLog.findIndex((e) => e && e.action === "Received" && e.fills === fills);
+        const keptFills = fills.filter((f) => !failedSet.has(f));
+        fills.length = 0; fills.push(...keptFills);
+        if (recIdx >= 0) newLog[recIdx] = { ...newLog[recIdx], added: { ...netAdded }, fills: keptFills };
+        const fix = await settle(poUpdate(id, { activityLog: newLog }));
+        if (!fix.success) notSaved("PO receive: receive record", fix.error);
       }
     }
 
@@ -228,22 +306,7 @@ export function createOrderPipelineHandlers(shell) {
       }, []);
       const newPendingLog = applyFulfill(pendingLog);
       setPendingLog((prev) => applyFulfill(prev));
-      // Mirror to Supabase: for each pending row touched, decide update vs delete
-      if (isSupabaseEnabled()) {
-        pendingLog.forEach((p) => {
-          const ld = lineDeductions[p.code];
-          if (!ld) return;
-          const can = ld.fMap.get(pendingKey(p)) || 0;
-          if (!can || !p.id) return;
-          const rem = p.pendingQty - can;
-          if (rem > 0) {
-            pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can })
-              .then((r) => { if (!r?.success) notSaved("PO receive: pending update", r?.error); }, (e) => notSaved("PO receive: pending update", e));
-          } else {
-            pendingDelete(p.id).then((r) => { if (!r?.success) notSaved("PO receive: pending delete", r?.error); }, (e) => notSaved("PO receive: pending delete", e));
-          }
-        });
-      }
+      // (Hardening B #3: the Supabase pending writes were saved and awaited above, before the screen.)
       // Notify Machine Tracker for any issueIds that are now fully cleared
       const affectedIds = [...new Set(
         [...Object.values(lineDeductions)].flatMap(({ fMap }) =>
@@ -304,12 +367,23 @@ export function createOrderPipelineHandlers(shell) {
     return { success: true };
   };
 
-  const handleDeletePO = (id) => {
+  const handleDeletePO = (id) => locked(`po-delete:${id}`, () => deletePO(id));
+  const deletePO = async (id) => {
+    // Hardening: the permission is checked here as well as on the button, and the delete is awaited —
+    // if the database refuses, the PO is put back on screen with the red "Not saved" toast.
+    if (!allowed("delete")) return refuse(`${id}: you do not have permission to delete POs.`);
     const po = pos.find((p) => p.id === id);
     const isSuperAdmin = currentUser?.role === "super_admin";
     const wasReceived  = po?.status === "received";
     setPos((prev) => prev.filter((p) => p.id !== id));
-    if (isSupabaseEnabled()) poDelete(id).then((r) => { if (!r?.success) notSaved("PO delete", r?.error); }, (e) => notSaved("PO delete", e));
+    if (isSupabaseEnabled()) {
+      const r = await settle(poDelete(id));
+      if (!r.success) {
+        if (po) setPos((prev) => (prev.some((p) => p.id === id) ? prev : [po, ...prev]));
+        notSaved("PO delete", r.error);
+        return { success: false, error: r.error };
+      }
+    }
     // Its follow-ups go too (same as Receive): left behind they kept showing
     // on Order Pipeline and in notifications for a PO that no longer exists.
     setFollowUps((prev) => prev.filter((f) => f.poId !== id));
@@ -324,13 +398,25 @@ export function createOrderPipelineHandlers(shell) {
       oldValue: po ? { status: po.status, amount: po.amount, items: (po.lineItems||[]).length } : null,
       newValue: null,
     });
+    return { success: true };
   };
 
   // ── Super Admin corrections ──
-  const handleReverseReceive = (id, reason = "") => {
+  // Hardening B #2: one reverse per PO at a time (a double tap used to take the stock back twice),
+  // a fresh status read stops a reverse another device already did, and with Supabase every step is
+  // awaited in order: stock take-back → PO status. If either fails, the stock already taken back is
+  // put back and nothing changes on screen (red toast), so the PO can never be "ordered" again while
+  // its stock is still in (a re-receive would add it twice). Inward rows and pending rows follow,
+  // awaited, each with the red toast if it fails. TODO (DB, separate PR): one reverse_po_receive RPC.
+  const handleReverseReceive = (id, reason = "") => locked(`po-reverse:${id}`, () => reverseReceive(id, reason));
+  const reverseReceive = async (id, reason = "") => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only Super Admin can reverse received POs" };
     const po = pos.find((p) => p.id === id);
     if (!po || po.status !== "received") return { success: false, error: "PO is not in 'received' state" };
+    if (isSupabaseEnabled()) {
+      const fresh = await fetchPOStatus(id);
+      if (fresh && fresh !== "received") return refuse(`${id} was already reversed on another device — refresh to see its status.`);
+    }
 
     const dateStr = fmtDate(new Date());
     // Partial receive (5 Dec): take back only what came in (li.receivedQty), not the ordered qty.
@@ -344,6 +430,37 @@ export function createOrderPipelineHandlers(shell) {
     const takeBack = rec ? Object.fromEntries(Object.entries(rec.added).map(([c, q]) => [c, Number(q) || 0])) : receivedByCode(po.lineItems || [], gotQty);
     const codeCat = {};
     (po.lineItems || []).forEach((li) => { if (li && li.code && !codeCat[li.code]) codeCat[li.code] = li.category; });
+
+    // Revert PO status to "ordered" (or "pending" if no orderedDate)
+    const revertStatus = po.orderedDate ? "ordered" : "pending";
+    const newLog = [...(po.activityLog || []), { action: "Receive Reversed", date: dateStr, note: reason || "Reversed by Super Admin" }];
+    const poPatch = { status: revertStatus, receivedDate: null, activityLog: newLog, ...(hadReceivedQty ? { lineItems: clearedLines } : {}) };
+
+    if (isSupabaseEnabled()) {
+      // 1. Stock take-back, each code's movement awaited (with item_history rows).
+      const moves = await Promise.all(Object.entries(takeBack).filter(([code, qty]) => qty !== 0 && codeCat[code]).map(([code, qty]) =>
+        settle(updateStockAndHistory(codeCat[code], code, -qty, `PO Receive Reversed: ${id}`)).then((r) => ({ code, qty, r }))
+      ));
+      const done = moves.filter((m) => m.r.success);
+      const putBack = () => Promise.all(done.map((m) => settle(updateStockAndHistory(codeCat[m.code], m.code, m.qty, `PO Receive Reverse undone: ${id}`))
+        .then((x) => { if (!x.success) notSaved(`PO reverse: stock put back for ${m.code}`, x.error); })));
+      const failed = moves.filter((m) => !m.r.success);
+      if (failed.length) {
+        await putBack();
+        saveFailed("PO reverse stock", failed.map((m) => m.r));
+        flashStockError(`Reverse ${id}: not saved — ${failed[0].r.error || "movement rejected"}. Nothing was changed; try again.`);
+        reconcileItems();
+        return { success: false, error: failed[0].r.error || "Stock movement failed" };
+      }
+      // 2. PO status back to ordered / pending.
+      const pr = await settle(poUpdate(id, poPatch));
+      if (!pr.success) {
+        await putBack();
+        notSaved("PO reverse", pr.error);
+        reconcileItems();
+        return { success: false, error: pr.error };
+      }
+    }
 
     setItems((prev) => {
       const next = { ...prev };
@@ -365,58 +482,64 @@ export function createOrderPipelineHandlers(shell) {
       return next;
     });
 
-    // Persist each code's reversal to Supabase (with item_history rows)
-    if (isSupabaseEnabled()) {
-      Promise.all(Object.entries(takeBack).filter(([code, qty]) => qty !== 0 && codeCat[code]).map(([code, qty]) =>
-        updateStockAndHistory(codeCat[code], code, -qty, `PO Receive Reversed: ${id}`)
-      )).then((results) => {
-        const failed = results.filter((r) => !r.success);
-        if (failed.length) {
-          saveFailed("PO reverse stock", failed);
-          flashStockError(`Reverse ${id}: ${failed.length} line item(s) failed — ${failed[0]?.error || "movement rejected"}`);
-          reconcileItems();
-        }
-      });
+    // (Supabase: the stock movements were saved and awaited above.)
+    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, ...poPatch }));
+    setInwardLog((prev) => prev.filter((e) => e.fromPO !== id));
+    // The receive closed this PO's follow-up; an "ordered" PO is waiting for goods again and the
+    // board shows it only through a follow-up (Follow Up column) — give it one back, due today.
+    const fu = followUpForReversedPO(po, revertStatus, followUps, { today: dateStr });
+    if (fu) {
+      setFollowUps((prev) => (prev.some((f) => f.poId === id) ? prev : [...prev, fu]));
+      if (isSupabaseEnabled()) {
+        const r = await settle(followupCreate(fu));
+        if (!r.success) notSaved("FollowUp create", r.error);
+      }
     }
 
     // Give the pending shortfalls back what the receive filled: still-open rows get the qty back,
     // rows the receive closed are created again as they were.
-    const { reopen, restore } = planPendingRestore(rec?.fills || [], pendingLog);
-    const restoredRows = restore.map(({ row }, n) => ({ ...row, id: `rr-${Date.now()}-${n}` }));
-    if (reopen.length || restoredRows.length) {
+    // Regression-hunt 11 B1/B2: a row the receive only PART-filled that is gone now was issued or
+    // cleared by hand after the receive — it is NOT brought back (`skipped`, in the audit row). Rows
+    // are re-made with their real id: the database answers first (no temporary "rr-" id that stayed
+    // forever when the insert failed); a failed insert adds nothing on screen and shows the red toast.
+    const { reopen, restore, skipped = [] } = planPendingRestore(rec?.fills || [], pendingLog);
+    let reopenOk = reopen;
+    if (isSupabaseEnabled() && reopen.length) {
+      const res = await Promise.all(reopen.map((r) => (r.row.id != null
+        ? settle(pendingUpdate(r.row.id, { pendingQty: r.pendingQty, issueQty: r.issueQty }))
+        : Promise.resolve({ success: true }))));
+      res.filter((x) => !x.success).forEach((x) => notSaved("PO reverse: pending reopen", x.error));
+      reopenOk = reopen.filter((_, n) => res[n].success);
+    }
+    let restoredRows = [];
+    if (restore.length) {
+      if (isSupabaseEnabled()) {
+        const x = await settle(bulkCreatePending(restore.map(({ row: { id: _old, ...row } }) => row)));
+        if (!x.success) notSaved("PO reverse: pending restore", x.error);
+        else if (Array.isArray(x.entries) && x.entries.length === restore.length) restoredRows = x.entries.map((e, n) => ({ ...restore[n].row, id: e.id }));
+        else notSaved("PO reverse: pending restore", "the database did not return the new rows — refresh to see them");
+      } else {
+        const base = Date.now();
+        restoredRows = restore.map(({ row }, n) => ({ ...row, id: base + n }));
+        const x = await settle(bulkCreatePending(restoredRows));
+        if (!x.success) { notSaved("PO reverse: pending restore", x.error); restoredRows = []; }
+      }
+    }
+    if (reopenOk.length || restoredRows.length) {
       setPendingLog((prev) => [
         ...restoredRows,
         ...prev.map((p) => {
-          const hit = reopen.find((r) => (r.row.id != null ? r.row.id === p.id : pendingKey(r.row) === pendingKey(p)));
+          const hit = reopenOk.find((r) => (r.row.id != null ? r.row.id === p.id : pendingKey(r.row) === pendingKey(p)));
           return hit ? { ...p, pendingQty: hit.pendingQty, issueQty: hit.issueQty } : p;
         }),
       ]);
-      if (isSupabaseEnabled()) {
-        reopen.filter((r) => r.row.id != null).forEach((r) => {
-          pendingUpdate(r.row.id, { pendingQty: r.pendingQty, issueQty: r.issueQty })
-            .then((x) => { if (!x?.success) notSaved("PO reverse: pending reopen", x?.error); }, (e) => notSaved("PO reverse: pending reopen", e));
-        });
-      }
-      if (restoredRows.length) {
-        bulkCreatePending(restoredRows.map(({ id: _tmp, ...row }) => row)).then((x) => {
-          if (!x?.success) { notSaved("PO reverse: pending restore", x?.error); return; }
-          if (Array.isArray(x.entries) && x.entries.length === restoredRows.length) {
-            const idMap = new Map(restoredRows.map((r, n) => [r.id, x.entries[n].id]));
-            setPendingLog((prev) => prev.map((p) => (idMap.has(p.id) ? { ...p, id: idMap.get(p.id) } : p)));
-          }
-        }, (e) => notSaved("PO reverse: pending restore", e));
-      }
     }
 
-    // Revert PO status to "ordered" (or "pending" if no orderedDate)
-    const revertStatus = po.orderedDate ? "ordered" : "pending";
-    const newLog = [...(po.activityLog || []), { action: "Receive Reversed", date: dateStr, note: reason || "Reversed by Super Admin" }];
-    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: revertStatus, receivedDate: null, activityLog: newLog, ...(hadReceivedQty ? { lineItems: clearedLines } : {}) }));
-    if (isSupabaseEnabled()) poUpdate(id, { status: revertStatus, receivedDate: null, activityLog: newLog, ...(hadReceivedQty ? { lineItems: clearedLines } : {}) }).then((r) => { if (!r?.success) notSaved("PO reverse", r?.error); }, (e) => notSaved("PO reverse", e));
-
-    // Remove inward entries linked to this PO
-    setInwardLog((prev) => prev.filter((e) => e.fromPO !== id));
-    if (isSupabaseEnabled()) deleteInwardByPO(id).then((r) => { if (!r?.success) notSaved("Inward delete", r?.error); }, (e) => notSaved("Inward delete", e));
+    // Remove inward entries linked to this PO (screen updated above).
+    if (isSupabaseEnabled()) {
+      const r = await settle(deleteInwardByPO(id));
+      if (!r.success) notSaved("Inward delete", r.error);
+    }
 
     logAudit({
       type: "po_receive_reversed", module: "Purchase",
@@ -427,23 +550,41 @@ export function createOrderPipelineHandlers(shell) {
       details: {
         reason, lineItems: (po.lineItems || []).length,
         stockTakenBack: takeBack,
+        ...(fu ? { followUpRestored: fu.nextFollowUp } : {}),
         ...(rec ? {} : { legacy: "no receive record — took back the received qty" }),
         pendingReopened: reopen.map((r) => ({ id: r.row.id ?? null, code: r.row.code, issueId: r.row.issueId || null, qty: r.qty })),
         pendingRestored: restore.map((r) => ({ code: r.row.code, issueId: r.row.issueId || null, bomKey: r.row.bomKey || null, qty: r.qty })),
+        ...(skipped.length ? { pendingNotRestored: skipped.map((r) => ({ code: r.row.code, issueId: r.row.issueId || null, qty: r.qty, why: "issued or cleared by hand after the receive" })) } : {}),
       },
     });
     return { success: true };
   };
 
   // ── Pipeline / follow-up handlers ──
-  const handleConfirmOrder = (poId, etaStr) => {
+  // Hardening B #7/#8: only an approved PO can be confirmed (a received PO going back to "ordered" let
+  // receive_po add its stock a second time), the "ordered" permission is checked here too, one confirm
+  // per PO at a time (a double tap made two follow-ups), and the save is awaited — on failure the PO is
+  // put back as it was, no follow-up is made, and the red "Not saved" toast shows.
+  const handleConfirmOrder = (poId, etaStr) => locked(`po-confirm:${poId}`, () => confirmOrder(poId, etaStr));
+  const confirmOrder = async (poId, etaStr) => {
     const po = pos.find((p) => p.id === poId);
-    if (!po) return;
+    if (!po) return { success: false, error: "PO not found" };
+    const chk = checkPOStatusChange(po.status, "ordered");
+    if (!chk.ok || po.status === "ordered") return refuse(`${poId}: ${chk.ok ? "this PO is already ordered." : chk.error}`);
+    if (!allowed("ordered")) return refuse(`${poId}: you do not have permission to mark this PO ordered.`);
     const dateStr  = fmtDate(new Date());
     const nextDate = new Date(); nextDate.setDate(nextDate.getDate() + 1);
     const newLog   = [...(po.activityLog || []), { action: "Order Placed", date: dateStr, note: `ETA: ${etaStr}` }];
+    const before   = { status: po.status, orderedDate: po.orderedDate, eta: po.eta, activityLog: po.activityLog };
     setPos((prev) => prev.map((p) => p.id !== poId ? p : { ...p, status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }));
-    if (isSupabaseEnabled()) poUpdate(poId, { status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }).then((r) => { if (!r?.success) notSaved("PO confirm", r?.error); }, (e) => notSaved("PO confirm", e));
+    if (isSupabaseEnabled()) {
+      const r = await settle(poUpdate(poId, { status: "ordered", orderedDate: dateStr, eta: etaStr, activityLog: newLog }));
+      if (!r.success) {
+        setPos((prev) => prev.map((p) => p.id !== poId ? p : { ...p, ...before }));
+        notSaved("PO confirm", r.error);
+        return { success: false, error: r.error };
+      }
+    }
     logAudit({ type: "po_ordered", module: "Purchase", action: `Order Placed: ${poId}`, ref: poId, vendor: po.vendor, amount: po.amount || 0, details: { eta: etaStr } });
     const newFU = {
       id: Date.now(),
@@ -457,7 +598,11 @@ export function createOrderPipelineHandlers(shell) {
       frequency:     1,
     };
     setFollowUps((prev) => [...prev, newFU]);
-    if (isSupabaseEnabled()) followupCreate(newFU).then((r) => { if (!r?.success) notSaved("FollowUp create", r?.error); }, (e) => notSaved("FollowUp create", e));
+    if (isSupabaseEnabled()) {
+      const r = await settle(followupCreate(newFU));
+      if (!r.success) notSaved("FollowUp create", r.error);
+    }
+    return { success: true };
   };
 
   const handleFollowUpDone = (id, freq, nextDateStr) => {

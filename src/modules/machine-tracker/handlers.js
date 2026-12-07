@@ -10,7 +10,7 @@ import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, appendMachineHistory as machineAppendHistory, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration } from "../../utils/handoverLogic.js";
 import { createResponse, fetchResponsesForHandover } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
 import { uploadAttachment, deleteAttachment } from "../../stores/attachmentsStore.js";
@@ -20,12 +20,16 @@ import { incompleteChecklistJobs, snapshotResponse } from "../../utils/checklist
 import { rackOfBom, firstFreeSlot, canAssignSlot, slotLabel, rackViewLog, bomFillCheck, tierOfSlot } from "../../utils/rackSlots.js";
 import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
+import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb, createLostReplyTracker } from "./mtSafety.js";
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
 
 // 2026-12-06 (weak-wifi safety) — Finish & Transfer send keys already tried
 // on this device (module scope: survives re-renders of the handlers).
 const attemptedSends = new Set();
+// 2026-12-07 — Accept machine moves sent from this device whose answer was
+// lost: a later "already moved" is then this device's move, and is audited.
+const acceptMoveReplies = createLostReplyTracker();
 
 export function createMachineTrackerHandlers(shell) {
   // 2026-12-06 — Hold / Change stage double tap: the same inFlight lock as
@@ -460,9 +464,25 @@ export function createMachineTrackerHandlers(shell) {
     if (sendKey) attemptedSends.add(sendKey);
     let res = adopt ? { success: true, handover: adopt, adopted: true } : await handoverCreate(payload);
     if (!res.success) {
+      // 2026-12-07 — on a FIRST try, "already in progress" means another phone
+      // (same login too) sent it first: never adopt its row (no second history
+      // line, audit or WhatsApp). Only a timeout-like failure, or a retry of
+      // this same send, may adopt.
+      if (!mayAdoptAfterCreateFailure({ retryOfSend, error: res.error })) return { success: false, error: SENT_ELSEWHERE_MSG };
       const found = await fetchPendingHandoverForMachine(machineId);
       if (found.success && isAdoptableHandover(found.handover, adoptMatch)) res = { success: true, handover: found.handover, adopted: true };
       else return res;
+    }
+    // 2026-12-07 — an adopted row the machine already links to was finished by
+    // the device that created it (this send's own earlier link is caught by the
+    // lock read above): stop here, no duplicate history / audit / WhatsApp.
+    if (res.adopted && isSupabaseEnabled()) {
+      const linked = await fetchMachineLockState(machineId);
+      if (adoptedAlreadyLinked(linked, res.handover.id)) {
+        setHandovers((prev) => [res.handover, ...prev.filter((h) => h.id !== res.handover.id)]);
+        rtMach();
+        return { success: false, error: SENT_ELSEWHERE_MSG };
+      }
     }
 
     // Attach pending_handover_id to the machine, append a history annotation.
@@ -552,12 +572,12 @@ export function createMachineTrackerHandlers(shell) {
     // ── WhatsApp trigger: transfer complete ──
     if (settings.waNotifyTransfer) {
       const overrun = actualDurationMinutes > expectedDurationMinutes;
-      const msg = `${overrun ? "🟡" : "🟢"} Transfer Complete\nMachine: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}\n${fromDepartment} → ${toDepartment}\nTime: ${actualDurationMinutes}min${overrun ? ` (expected ${expectedDurationMinutes}min)` : ""}`;
+      const msg = `${overrun ? "🟡" : "🟢"} Transfer Complete\nMachine: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}\n${fromDepartment} → ${toDepartment}\nTime: ${formatDuration(actualDurationMinutes)}${overrun ? ` (target ${formatDuration(expectedDurationMinutes)})` : ""}`;
       const params = [
         "Transfer Complete",
         `${machine.bomKey}${machine.serialNo ? ` (${machine.serialNo})` : ""}`,
         `${fromDepartment} to ${toDepartment}`,
-        `Took ${actualDurationMinutes} min${overrun ? `, expected ${expectedDurationMinutes} min` : ""}`,
+        `Took ${formatDuration(actualDurationMinutes)}${overrun ? `, target ${formatDuration(expectedDurationMinutes)}` : ""}`,
         waAlertTime(),
       ];
       if (settings.waOwnerPhone) sendWhatsApp(settings.waOwnerPhone, msg, params);
@@ -601,8 +621,9 @@ export function createMachineTrackerHandlers(shell) {
           details: { handoverId: res.handover.id, templateId: checklistTemplate.id, items: checklistAnswers.length, unchecked: checklistAnswers.filter((a) => !a.checked).length, stage: "before_dispatch" },
         });
       } else {
+        // 2026-12-07 — one message: the "tap to retry" toast names it (no
+        // second red toast for the same item).
         saveFailed("Transfer checklist", cr.error);
-        flashSaveError("Checklist not saved", `${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: the Before Dispatch checklist (${checklistTemplate.name || ""}) was not recorded — ${cr.error || "unknown error"}`);
       }
       return cr;
       } });
@@ -654,10 +675,10 @@ export function createMachineTrackerHandlers(shell) {
         // 2026-11-05 — saving a pending job needs Machines → Accept (database
         // rule, migration 058). A sender with only Finish & Transfer used to get
         // a raw database error; tell them plainly who can fix it.
+        // 2026-12-07 — one message: the reason goes into the "tap to retry"
+        // toast instead of a second red toast per job.
         const noAccept = !authCanDo("machines", "accept");
-        flashSaveError("Pending job not saved", noAccept
-          ? `${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: "${text}" was NOT saved — your role cannot save pending jobs (it needs the Machines → Accept permission). The machine was transferred. Ask your admin to add that permission, or to raise this job from the machine card.`
-          : `${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: "${text}" — ${pr.error || "unknown error"}. Raise it again from the machine card.`);
+        if (noAccept) return { ...pr, error: "your role cannot save pending jobs (it needs the Machines → Accept permission) — ask your admin" };
       }
       return pr;
       } });
@@ -666,6 +687,12 @@ export function createMachineTrackerHandlers(shell) {
     const saved = await runPendingSaves(followUps);
     if (!saved.ok) {
       const retry = async (tasks) => {
+        // 2026-12-07 — read the hand-over again first: after an Undo / pull-back
+        // nothing is saved against the cancelled hand-over; when it cannot be
+        // read, the same items stay offered.
+        const gate = followUpRetryGate(await fetchHandoverById(res.handover.id));
+        if (gate === "cancelled") return { success: false, cancelled: true, error: RETRY_CANCELLED_TEXT };
+        if (gate === "unknown") return { success: true, failedSaves: tasks.map((t) => ({ ...t, error: "could not check the transfer — check the connection" })), retryFailedSaves: () => retry(tasks) };
         const again = await runPendingSaves(tasks);
         return again.ok ? { success: true } : { success: true, failedSaves: again.failed, retryFailedSaves: () => retry(again.failed) };
       };
@@ -729,10 +756,14 @@ export function createMachineTrackerHandlers(shell) {
     // the machine and skips when it no longer points at this hand-over (another
     // device, the repair or "Accept again" already moved it); the 063 append is
     // a compare-and-set on the stage just read, so two devices cannot both move it.
-    const r = await moveAcceptedMachineOnce({
+    // 2026-12-07 — a move this device sent whose answer was lost, seen as
+    // "already moved" by the next attempt or by "Accept again", is this
+    // device's move: settle() turns it back into a normal success so the
+    // acceptance audit entry is still written.
+    const r = acceptMoveReplies.settle(handoverId, await moveAcceptedMachineOnce({
       handoverId, toDepartment: newStage,
       readLock: () => fetchMachineLockState(handover.machineId),
-      write: (expectedStage) => machineAppendHistory(handover.machineId, {
+      write: acceptMoveReplies.wrap(handoverId, (expectedStage) => machineAppendHistory(handover.machineId, {
         entries: [historyEntry],
         fullHistory: [...(machine.history || []), historyEntry],
         expectedStage: expectedStage || machine.stage || null,
@@ -744,8 +775,8 @@ export function createMachineTrackerHandlers(shell) {
           departmentEnteredAt: nowIso,
           pendingHandoverId:   null,
         },
-      }),
-    });
+      })),
+    }));
     if (r.success && r.alreadyMoved) {
       // Our optimistic line was never written — show the database truth.
       setMachineLog((prev) => prev.map((m) => String(m.id) === String(handover.machineId) ? machine : m));
@@ -772,7 +803,10 @@ export function createMachineTrackerHandlers(shell) {
     // already accepted (the database never lets that row change again) but the
     // machine still points at it. Skip the accept write and finish the rest.
     // 2026-12-06 — only the user who accepted it may finish it this way.
-    const resumeAccept = canResumeAccept(handover, machineLog.find((m) => String(m.id) === String(handover.machineId)), currentUser.id);
+    // 2026-12-07 — again anyone allowed to accept into that department (or an
+    // admin) may finish it, as before: a half-saved Accept into Ready was
+    // otherwise stuck until the accepter's own device came back.
+    const resumeAccept = canResumeAccept(handover, machineLog.find((m) => String(m.id) === String(handover.machineId)), currentUser, authCanDo);
     if (handover.status !== "pending" && !resumeAccept) return { success: false, error: "This handover is no longer pending." };
     if ((machineLog.find((m) => String(m.id) === String(handover.machineId)) || {}).holdActive) return { success: false, error: "This machine is ON HOLD — release the hold before accepting it." };
     // Migration 036 — a machine parked on the rack is not anyone's to accept
@@ -922,7 +956,9 @@ export function createMachineTrackerHandlers(shell) {
     // description: two "Bearing × 1" rows with different serials or notes are
     // two jobs. Only exact duplicates collapse. `raisedJobs` counts what is
     // really saved, for the success toast.
-    const faultRows = keyedPendingJobs(cleanPendingJobs(pendingItemsToRaise), "fault");
+    // 2026-12-07 (owner, restore 950a982) — identical rows are saved as typed
+    // (two rows → two jobs); each still has its own key for a resume.
+    const faultRows = keyedPendingJobs(cleanPendingJobs(pendingItemsToRaise), "fault", { keepDuplicates: true });
     let raisedJobs = 0;
     const saveAcceptExtras = async () => {
       // Phase B — raise any pending items the receiver flagged.
@@ -932,9 +968,9 @@ export function createMachineTrackerHandlers(shell) {
         const pi = await createJobOnce(jobKey, {
           machineId: handover.machineId,
           raisedInHandoverId: handoverId,
-          // Raised BY the receiving department at Accept (2026-12-06); owed by
-          // the sending department (assignedDepartment below).
-          raisedInDepartment: handover.toDepartment,
+          // 2026-12-07 (owner, restore 950a982) — "raised in" the SENDING
+          // department again (reports, "from X" chip, scoreboard as before).
+          raisedInDepartment: handover.fromDepartment,
           // The Accept modal asks "any work from <fromDepartment> still
           // pending?", so that department owns the fix. Without this the item
           // was saved Unassigned: it showed under "Unassigned" in Departments
@@ -953,7 +989,7 @@ export function createMachineTrackerHandlers(shell) {
             type: "pending_item_raised", module: "Machine",
             action: `Pending item raised: ${desc}  (${handover.bomKey}${handover.serialNo ? ` [${handover.serialNo}]` : ""})`,
             ref: handover.bomKey, serialNo: handover.serialNo || "",
-            details: { handoverId, machineId: handover.machineId, raisedInDepartment: handover.toDepartment, itemCode: job.itemCode || undefined, qty: job.qty ?? undefined, reason: job.reason || undefined },
+            details: { handoverId, machineId: handover.machineId, raisedInDepartment: handover.fromDepartment, itemCode: job.itemCode || undefined, qty: job.qty ?? undefined, reason: job.reason || undefined },
           });
         } else {
           saveFailed("Pending item", pi.error);
@@ -1209,10 +1245,11 @@ export function createMachineTrackerHandlers(shell) {
     if (!isAdmin && !authCanDo("machines", "finishTransfer") && !authCanDo("machines", "updateStage")) return { success: false, error: "You do not have permission to put a machine on hold or release it." };
     // 2026-12-06 — same department rule as the Hold button: a user tied to
     // departments may hold / release only a machine that is in one of them.
-    const myDepts = Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : [];
-    // The receiving department of a waiting hand-over (Accept / Take from Rack) counts too.
-    const waitingTo = pendingHandoverForMachine(handovers, m.id)?.toDepartment;
-    if (!isAdmin && myDepts.length && !myDepts.includes(m.currentDepartment || m.stage) && !(waitingTo && myDepts.includes(waitingTo))) return { success: false, error: "This machine is not in your department." };
+    // 2026-12-07 — the database rule (058 + 063): unscoped users, or the
+    // machine's CURRENT department. The receiving department of a waiting
+    // hand-over does not own the machine until it accepts it (the database
+    // refused its Resume after the reason was typed).
+    if (!holdAllowedByDb({ isAdmin, canDo: authCanDo, departments: currentUser?.departments, machine: m })) return { success: false, error: "This machine is not in your department." };
     const why = String(reason || "").trim();
     if (hold && !why) return { success: false, error: "Write why the machine is being put on hold." };
     if (hold && m.holdActive) return { success: false, error: "This machine is already on hold." };

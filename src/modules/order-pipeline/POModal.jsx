@@ -238,6 +238,10 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
     setVendorErr(false);
     onSave({
       ...form,
+      // The PO keeps the vendor's id (purchase_orders.vendor_id), so a renamed vendor keeps its POs
+      // (vendorMatch.js matches by vendorId first). An edit that keeps the vendor keeps the stored id
+      // as it was, so no false "vendorId" change lands in the po_edited audit row.
+      vendorId: isEdit && form.vendor === initialPO.vendor ? initialPO.vendorId : (selectedVendorObj?.id || null),
       subtotal,
       gst, cgst, sgst, igst,
       amount: total,

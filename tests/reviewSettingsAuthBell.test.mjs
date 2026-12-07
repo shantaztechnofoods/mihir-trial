@@ -88,7 +88,7 @@ test("#3 wiring: checkAccount applies the fresh profile on 'ok' without signing 
   const block = src.slice(i, src.indexOf('if (decision.action !== "signout") return;', i));
   assert.match(block, /profileRefresh\(supaUserRef\.current, profile\)/);
   assert.match(block, /setSupaUser\(profile\)/);
-  assert.match(block, /fetchAllRoles\(\)/);
+  assert.match(block, /fetchRoles: fetchAllRoles/);   // roles re-read on every ok re-check (regression-hunt 13 #1)
   assert.doesNotMatch(block, /signOut|setSupaUser\(null\)/);
   assert.match(src, /supaUserRef\.current = supaUser;/);
 });

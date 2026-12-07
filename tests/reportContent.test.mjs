@@ -67,11 +67,11 @@ test("findings: every category, with severity, owner, reason and status", () => 
   assert.equal(g.delays.length, 1);
   assert.equal(g.delays[0].sev, "High");
   assert.equal(g.delays[0].owner, "Mechanical");
-  assert.match(g.delays[0].what, /^Mechanical took 13 h against a target of 8 h — 5 h over target\.$/);
+  assert.match(g.delays[0].what, /^Mechanical took 13h against a target of 8h — 5h over target\.$/);   // 2026-12-07 Rule 1: one formatDuration
   assert.equal(g.delays[0].detail, "No reason was recorded.");
   // late accept: Trial accepted 3 h after the 2 h window, owner = receiver
   const late = g.holds.find((r) => /accept window/.test(r.what));
-  assert.ok(late && late.owner === "Trial" && /3 h after the accept window closed/.test(late.what), JSON.stringify(g.holds));
+  assert.ok(late && late.owner === "Trial" && /3h after the accept window closed/.test(late.what), JSON.stringify(g.holds));
   // open jobs only (closed ones are in section 04); critical part open → High
   assert.deepEqual(g.issues.map((r) => r.k).sort(), ["j-1", "j-3"]);
   assert.ok(g.issues.every((r) => r.sev === "High"), "open on a Ready machine is High");

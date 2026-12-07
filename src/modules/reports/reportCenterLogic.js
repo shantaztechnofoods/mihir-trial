@@ -1,27 +1,29 @@
 // src/modules/reports/reportCenterLogic.js — Report Center rules (2026-12-06).
 // Pure (no React, no store) so tests can import it.
-//   * which Report Master kind guards each Report Center tab
-//   * what a non-admin may see (only their own department's rows)
+//   * which Report Center tabs a role may open (the 950a982 rule, restored 2026-12-07)
+//   * what a department login may see (only their own department's rows)
 //   * date-range filtering on real parsed dates ("5 Dec 2026" and ISO)
-//   * "open" pending items exclude parts already fully received
+//   * one "open pending" rule and one acceptance clock for every Report Center table
 import { parseDisplayDate } from "../../utils/parseDate.js";
-import { canOpenReport } from "./reportMaster.js";
+import { acceptTiming } from "../../utils/handoverLogic.js";
+import { buildDepartmentScoreboard } from "../../utils/ratingLogic.js";
 
-// Report Center tab → Report Master kind (settings.report.master.access).
-export const RC_TAB_KIND = {
-  factory: "company", owner: "company", department: "company", monthly: "company", machine: "company",
-  customer: "customer",
-  stuck: "hold",
-  comments: "pending",
-};
+// 2026-12-07 — Report Center tabs are NOT gated by Report Master. Report Master
+// (settings.report.master.access) only decides who may print the Company /
+// Customer / On hold / Pending jobs PDFs (Machine Tracker buttons); the owner
+// never asked for it to hide Report Center tabs. Everyone who can open Reports
+// sees every tab, as before 950a982; Machine journey stays admin-only.
+export const RC_TABS = ["factory", "owner", "department", "stuck", "comments", "machine", "monthly", "customer"];
 
 export const isReportAdmin = (user) => user?.role === "super_admin" || user?.role === "Admin";
 
 /** May this user open this Report Center tab? Unknown tabs are closed. */
-export function canOpenReportTab(master, tabId, user) {
-  const kind = RC_TAB_KIND[tabId];
-  if (!kind) return false;
-  return canOpenReport(master, kind, user?.role || null);
+export function canOpenReportTab(tabId, user) {
+  if (!RC_TABS.includes(tabId)) return false;
+  const role = user?.role || null;
+  if (!role || role === "no_access") return false;
+  if (tabId === "machine") return isReportAdmin(user);
+  return true;
 }
 
 /** A date value → epoch ms, or null. Reads "5 Dec 2026", "2026-12-05" (local day) and full ISO. */
@@ -59,25 +61,45 @@ export function compareMachinesForPicker(a, b) {
   return (parseReportDate(b.createdDate) ?? -Infinity) - (parseReportDate(a.createdDate) ?? -Infinity);
 }
 
-/** A part job whose whole quantity has arrived. */
-export function isPartFullyReceived(p) {
-  if (!p) return false;
-  if (p.receivedAt) return true;
-  if (p.qty == null || p.qty === "") return false;
-  const q = Number(p.qty), r = Number(p.receivedQty) || 0;
-  return Number.isFinite(q) && q > 0 && r >= q;
-}
+/** Open pending item — the old rule (status "open"), the same in every Report Center table. */
+export const isOpenPendingItem = (p) => p?.status === "open";
 
-/** Open pending item that still needs something (fully received parts are not counted). */
-export const isOpenPendingItem = (p) => p?.status === "open" && !isPartFullyReceived(p);
+/** A received handover accepted after its window — the same working-minute clock as Held handovers. */
+export const acceptedLate = (h, nowMs = Date.now()) => !!h?.acceptedAt && acceptTiming(h, nowMs).late;
 
 /**
- * Departments the viewer may see. null = everything (Super Admin / Admin).
- * Anyone else: only their own departments (users.departments); none → nothing.
+ * Department scoreboard for the Report Center: buildDepartmentScoreboard's
+ * rows, with held minutes / held count / avg held taken from acceptTiming
+ * (working minutes from the release), so they agree with Held handovers.
+ */
+export function reportScoreboard(handovers = [], ratings = [], nowMs = Date.now()) {
+  const held = new Map();
+  for (const h of handovers || []) {
+    if (!h || !h.fromDepartment || !h.toDepartment) continue;
+    const t = acceptTiming(h, nowMs);
+    if (t.heldMinutes > 0) {
+      const cur = held.get(h.toDepartment) || { minutes: 0, count: 0 };
+      cur.minutes += t.heldMinutes; cur.count += 1;
+      held.set(h.toDepartment, cur);
+    }
+  }
+  return buildDepartmentScoreboard(handovers, ratings).map((r) => {
+    const x = held.get(r.department) || { minutes: 0, count: 0 };
+    return { ...r, heldMinutes: x.minutes, heldCount: x.count, avgHeld: x.count ? Math.round(x.minutes / x.count) : 0 };
+  });
+}
+
+/**
+ * Departments the viewer may see. null = everything: Super Admin, Admin,
+ * Production Head (sees every department by role) and any user with no
+ * department (Purchase Manager, Store Manager …) — as before 950a982.
+ * A department login: only their own departments (users.departments).
  */
 export function viewerDepartments(user) {
-  if (isReportAdmin(user)) return null;
-  return new Set((Array.isArray(user?.departments) ? user.departments : []).filter(Boolean).map(String));
+  if (isReportAdmin(user) || user?.role === "Production Head") return null;
+  const depts = (Array.isArray(user?.departments) ? user.departments : []).filter(Boolean);
+  if (depts.length === 0) return null;
+  return new Set(depts.map(String));
 }
 
 const has = (set, d) => !!d && set.has(String(d));

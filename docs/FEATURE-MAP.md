@@ -115,8 +115,11 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
   real BOM photo cut-outs, info tags, previous/next department `Line3DView.jsx:164-166`, "Open in Machine Tracker" `:384`.
   Device check before three.js loads (`gpuCheck.js`: WebGL, failIfMajorPerformanceCaveat, deviceMemory /
-  hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur) or Line with an English note; no first
-  frame in 8 s or WebGL context lost → back to Line with a note (`tests/dashboard3dSafe.test.mjs`).
+  hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur; only for a software / blocklisted GPU,
+  so 4 GB laptops and tablets keep the full scene) or Line with an English note; no first frame within 8 s
+  AFTER the photos and three.js have downloaded, or WebGL context lost → back to Line with a note
+  (`tests/dashboard3dSafe.test.mjs`, `tests/dashboard3dQuality.test.mjs`). Late words: Delayed list and
+  Production Line say "Late by 3h", same as the Machine Tracker card (`tests/lateByWording.test.mjs`).
 
 **Data flow:** reads items, POs, follow-ups, pendingLog, machineLog, handovers and stock_movements. Writes nothing.
 
@@ -352,7 +355,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Accept** modal `:5261` (`acceptHistoryEntry` `handlers.js:703`, `handleAcceptHandover` `:765`): **signature** (re-sign `:5425`), optional
   password at accept, accepting team snapshot, before-accept checklist, "Verify & Accept" `:5505`; then the department rating is computed
   (`utils/ratingLogic.js:13`).
-* **During-Work Checks** `:2083`, `:5519` → `handleSubmitDuringWorkChecklist` `handlers.js:1078` (a ✗ point needs a reason and becomes a job owed by that department).
+* **During-Work Checks** `:2083`, `:5519` → `handleSubmitDuringWorkChecklist` `handlers.js:1116` (a ✗ point needs a reason, saved with the checklist; since 2026-12-07 it no longer raises a pending job — restored as before 6 Dec, owner).
 * **Report Issue** (call a department back to a machine) `:3491`, modal `:4717` → `handleRaisePendingItem` (§10).
 * **Pending job actions**: Part received / Work completed `:1205`, `:4465`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `:3520-3527`, `:4304` (`mtUx.js:48`) → `handleSetMachineHold` `handlers.js:1201`.
@@ -368,7 +371,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   / "Accepted into Trial ✓" / "Machine is Ready ✓", and "On time" when the department / acceptance timer was met. Never on a failed save,
   taps pass through, reduced motion = static badge (`shared/motion/appreciation.js` `appreciate`, `appreciation.css`; confetti shared with
   `utils/worldMotion.js` `addConfetti`; test `tests/appreciation.test.mjs`).
-* **Offline draft** of an open Accept / Finish popup is kept on the device so a reload loses nothing (`mtDraft.js`, `MachinePage.jsx:332`).
+* **Offline draft** of an open Accept / Finish popup is kept on the device so a reload loses nothing (`mtDraft.js`, `MachinePage.jsx:332`);
+  a drawn signature comes back only for the same signed-in user (2026-12-07).
+* **Regression fixes 2026-12-07** (`mtSafety.js`, test `tests/mtRegressions.test.mjs`): two phones pressing Finish at once → the
+  second is refused, no duplicate history / audit / WhatsApp; the "tap to retry" toast re-reads the hand-over (nothing saved after an
+  Undo / pull-back), closes itself then, and is the only message; a rack return says "back on R-x"; Hold / Resume follows the database
+  rule (receiving department no Resume); a half-saved Accept (also into Ready) can be finished / auto-repaired by anyone allowed to
+  accept there; the acceptance audit is kept after a lost reply; Accept-time jobs are "raised in" the sender and identical rows kept.
 
 **Business rules:**
 
@@ -392,8 +401,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   only accepts `report.master` / `departmentHeads` and Admin must be able to change it without a new migration.
   Change → `handleSetWorkingDay` (`app/App.jsx`, Super Admin / Admin with `canDo("machines","configDept")`, audit
   `work_day_override_set`). Helpers: `utils/workDays.js` (`upcomingOffDays`, `setWorkingDay`, `keepWorkCalendar`, `workDayReminders`).
-* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h" (the same words as
-  the printed reports, `rptDur`); under a day it keeps the short form "1h 40m", "45m". Phone strips keep "2d 5h" (`shortLeft`).
+* **Time shows as days and hours** (2026-12-06): from 1 day up `formatDuration` reads "1 day", "2 days 5 h"; under a day it
+  keeps the short form "1h 40m", "45m".
+* **One time format everywhere — Rule 1** (owner, 2026-12-07): the same machine's time reads the SAME on every screen.
+  `formatDuration` (`utils/handoverLogic.js`) is the only minutes → text helper: MT card, phone strip (`shortLeft`), time ring,
+  Dashboard Delayed ("Late by …", never "DELAYED"), Production Line, Report Center (minute columns read "1 day 6 h", not "1800";
+  CSV / Excel keep minutes), scoreboard, A-to-Z / printed reports (the old `rptDur` is gone) and the bell / WhatsApp texts.
+  All durations are WORKING minutes (work calendar), as MT. MT "Why machines got delayed" → "Late right now" counts the same
+  late machines as the Today line (on hold, accept overdue or over target). Guard: `tests/oneTimeFormat.test.mjs`.
 * **Calendar is fixed to IST** (Asia/Kolkata): Tuesday, holidays and midnight use `istWeekday` / `istIsoDate` / `istNextMidnight`
   (`stores/localDate.js`), so a phone set to another time zone gives the same timers.
 * **Owed work stays with the raising department.** Jobs a department still owes after transfer are kind *owed* and stay on that department's list
@@ -429,8 +444,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   check, so a Finish & Transfer-only user on their own department's job no longer has to "ask Stores". A retry
   of the same receipt returns `already_fitted` (success, nothing moves). A refusal shows the database's reason
   (`fitRpcErrorMessage`). Local mode still does the client-side stock-out (`fitCanIssue`).
-* **Only the assigned department (or an admin)** sees Part received / Work completed / Close job (`canActOnPendingJob`);
-  the actor's own department is recorded (`pendingJobActorDepartment`). **Close job** for a fully received part job still
+* **The assigned department, the department holding the machine ("BOM Issued" = Assembly), or an admin** sees Part received /
+  Work completed / Close job (`canActOnPendingJob`, restored 2026-12-07 = database `pending_can_act`); with the database a
+  non-admin without departments sees no Part received, and a receiver `fit_pending_part` would refuse (`fitAllowedByDb`)
+  keeps the part in stock with a plain message instead of calling it. The actor's own department is recorded
+  (`pendingJobActorDepartment`; an admin without one records the machine's department, never "Admin"). **Close job** for a fully received part job still
   open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
 
 ---
@@ -457,7 +475,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   (`HistoryPage.jsx:180-188`, `:920`); filters; CSV / Excel / PDF `:172-174`; Print / Save as PDF `:114`.
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:47-54`); Reset filters `:453`;
-  Excel/CSV download `:485`; Save customer PDF `:491`; department scoreboard (`utils/ratingLogic.js:100`).
+  Excel/CSV download `:485`; Save customer PDF `:491`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
+  Who sees what (`reportCenterLogic.js`, restored 2026-12-07): every role that can open Reports sees every tab (Machine journey: admins only);
+  Report Master does **not** gate tabs, only the PDF buttons. Department logins see only their departments' rows; admins, Production Head
+  and users with no department see all rows. "Open pending" = status open in every table; "Accepted late", Held handovers and the
+  scoreboard share one clock (`acceptTiming`: working minutes from the release).
 * **Machine reports** (`AtoZMachineReport.jsx` company full report BOM → Ready; `MachineReports.jsx` Customer, On hold, Pending jobs): letterhead with
   the real logo, signatures, full trial certificate, critical serials, comments. What each shows and who can open it = **Report Master** (§17).
 * Report language strings `i18n.js` (report output only).
@@ -540,9 +562,16 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 **Purpose:** who can log in and what each role may see and do.
 
-* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:111`),
-  Edit `:437`, **Reset PW** `:444` (`handleResetPassword` `:302`), **Disable/Enable** (`handleToggleStatus` `:266`), Delete
-  (`handleDelete` `:227`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:155`),
+  Edit, **Reset PW** (`handleResetPassword` `:369`), **Disable/Enable** (`handleToggleStatus` `:327`), Delete
+  (`handleDelete` `:282`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management made robust** (2026-12-07, fix/user-management-pro): the form checks the same login rules as the server
+  (`src/auth/userRules.js` ↔ `supabase/functions/*/userAdmin.js`: username 2–30 chars `a-z 0-9 . - _`, password 6–72 chars,
+  no leading/trailing space, Department Staff = exactly one department); every action has a one-submit lock and re-reads the
+  user list; errors show under the right field / inside the popup in plain English (no raw JSON, no false "not deployed");
+  admin calls time out after 30 s. Server: create is all-or-nothing (auth user rolled back if the profile fails; a left-over
+  sign-in record without a profile is cleaned up), delete refuses a user with machine-handover history (use Disable),
+  a disabled login is told "Account disabled" at sign-in.
 * **Edit really saves** (2026-12-06): Full Name, Mobile, Role, Departments → `public.users` via `updateUserProfile` (`auth/authStore.js`,
   0 updated rows = failure); Status → `admin-deactivate-user`; New Password (only if filled) → `admin-reset-password`. Success toast only
   after every part succeeds; a failure shows the real error and keeps the old values. Rules in `auth/userEditLogic.js`
@@ -649,7 +678,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 30. Finish & Transfer with checklist, team and late narration.
 31. Accept with signature, team snapshot and optional password.
 32. Department rating after each accept; scoreboard in reports.
-33. During-Work checks; a ✗ point becomes an owed job.
+33. During-Work checks; a ✗ point keeps its reason with the checklist (no job since 2026-12-07).
 34. Report Issue (call a department back).
 35. Part received / Work completed / Issue missing part from stock on a pending job.
 36. Owed work stays with the raising department after transfer ("Still owed").
@@ -849,7 +878,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleRenameBOM` | `src/modules/bom/handlers.js:203` |
 | `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:212` |
 | `handleReset` | `src/modules/users-roles/RoleManagementPage.jsx:144` |
-| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:302` |
+| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:369` |
 | `handleResolvePendingItem` | `src/modules/pending-jobs/handlers.js:103` |
 | `handleRestoreBOM` | `src/modules/bom/handlers.js:182` |
 | `handleRestoreItemRow` | `src/modules/item-master/handlers.js:94` |
@@ -868,7 +897,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleSubmit` | `src/app/LoginPage.jsx:134` |
 | `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:1078` |
 | `handleTest` | `src/modules/whatsapp/WhatsAppPage.jsx:236` |
-| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:266` |
+| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:327` |
 | `handleUpdateBOM` | `src/modules/bom/handlers.js:21` |
 | `handleUpdateChecklistTemplate` | `src/modules/settings/handlers.js:99` |
 | `handleUpdateItemRow` | `src/modules/item-master/handlers.js:44` |

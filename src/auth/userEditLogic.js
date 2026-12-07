@@ -28,6 +28,9 @@ export function passwordError(pw, { required = false, confirm = "", needConfirm 
   const p = String(pw || "");
   if (!p) return required ? "Password is required" : null;
   if (p.length < MIN_PASSWORD_LENGTH) return `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  // Same limits as the server (supabase/functions/*/userAdmin.js passwordRuleError).
+  if (p.length > 72) return "Password can be at most 72 characters";
+  if (p !== p.trim()) return "Password cannot start or end with a space";
   if (needConfirm && p !== String(confirm || "")) return "Passwords do not match";
   return null;
 }
@@ -44,7 +47,7 @@ const sameList = (a, b) => [...normDepts(a)].sort().join("|") === [...normDepts(
  *   profilePatch uses public.users column names and holds only changed columns
  *   (null when nothing changed); localPatch is the same change in client shape.
  */
-export function planUserEdit(oldUser, form) {
+export function planUserEdit(oldUser, form, { currentUserId = null } = {}) {
   const o = oldUser || {};
   const f = form || {};
   const patch = {};
@@ -59,13 +62,28 @@ export function planUserEdit(oldUser, form) {
     patch.departments = normDepts(f.departments);
     local.departments = [...patch.departments];
   }
-  const statusChange = f.status && f.status !== o.status ? f.status : null;
+  // A Super Admin (or yourself) is never enabled / disabled from the Edit form
+  // (regression-hunt 13 #2); admin-deactivate-user refuses it too.
+  const statusChange = canEditStatus(o, currentUserId) && f.status && f.status !== o.status ? f.status : null;
   return {
     profilePatch: Object.keys(patch).length ? patch : null,
     localPatch: local,
     statusChange,
     passwordChange: !!f.password,
   };
+}
+
+/**
+ * May the Edit form change this user's status (Active / Disabled)?
+ * Never for a Super Admin row and never for your own login — the same rule
+ * as the row's Enable / Disable button (`!isSelf && !isSA`). The Edge Function
+ * admin-deactivate-user enforces it on the server.
+ */
+export function canEditStatus(target, currentUserId = null) {
+  if (!target) return false;
+  if (target.role === "super_admin") return false;
+  if (currentUserId && target.id === currentUserId) return false;
+  return true;
 }
 
 /**

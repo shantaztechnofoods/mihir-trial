@@ -12,12 +12,14 @@ import {
   authEventAction, decideSessionLoad, quietRetryDelay,
   withTimeout, isAuthTimeout, clearStoredSupabaseSession,
   decideAccountCheck, ACCOUNT_RECHECK_MS, ACCOUNT_RECHECK_MIN_GAP_MS, profileRefresh,
+  reloadRolesAndUsers, sameData,
 } from "./sessionDecisions.js";
 
 function safeLocalStorage() {
   try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; }
 }
 import { appendAudit, setAuditUserCtx } from "./auditStore.js";
+import { DISABLED_LOGIN_MSG, normalizeLoginName, isBannedLoginError } from "./userRules.js";
 import { setItemHistoryUserCtx } from "../stores/itemsStore.js";
 import { setMovementUserCtx } from "../stores/stockMovementsStore.js";
 import { isSupabaseEnabled } from "../config/env.js";
@@ -169,6 +171,7 @@ export function AuthProvider({ children }) {
     // ── Account re-check (fix/deactivated-session) ──────────────────────────
     // Tab refocus no longer reloads the account (authEventAction ignores it), so
     // a user the Super Admin deactivated would stay signed in on an open tab.
+    // An ok re-check also reloads roles + users (reloadRolesAndUsers).
     // Re-check the user's own row on refocus and every ~5 min while the tab is
     // visible. decideAccountCheck() signs out ONLY on a definitive answer (row
     // inactive / deleted, confirmed 401 / invalid session) — a network error,
@@ -200,17 +203,21 @@ export function AuthProvider({ children }) {
       if (cancelled || loadedUserId.current !== uid) return;
       const decision = decideAccountCheck({ loadedUserId: uid, failed, authError, authUserId, profile, profileError });
       if (decision.action === "ok") {
-        // Review #3 — apply an admin's edit (departments / role / name) to the
-        // open tab. Never signs anyone out; a failed roles read keeps the old map.
-        const { changed, roleChanged } = profileRefresh(supaUserRef.current, profile);
-        if (!changed) return;
-        if (roleChanged) {
-          let rolesMap = null;
-          try { rolesMap = await withTimeout(fetchAllRoles(), AUTH_TIMEOUT_MS); } catch { rolesMap = null; }
-          if (cancelled || loadedUserId.current !== uid) return;
-          if (rolesMap && Object.keys(rolesMap).length) setRolesState(rolesMap);
-        }
-        setSupaUser(profile);
+        // Regression-hunt 13 #1 — reload the roles map and the user list on
+        // every ok re-check (refocus / 5 min), as the refocus reload did before
+        // #401, so Roles-page edits and new users reach an open tab. Review #3 —
+        // also apply an admin's edit (departments / role / name) to this user.
+        // Never signs anyone out; a failed read keeps what is on screen.
+        const { changed } = profileRefresh(supaUserRef.current, profile);
+        const { rolesMap, users: allUsers } = await reloadRolesAndUsers({
+          fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers, timeoutMs: AUTH_TIMEOUT_MS,
+        });
+        if (cancelled || loadedUserId.current !== uid) return;
+        // Same data as on screen → keep the old object, so a refocus does not
+        // re-render the whole ERP (no flicker, no needless work).
+        if (rolesMap) setRolesState((prev) => sameData(prev, rolesMap) ? prev : rolesMap);
+        if (allUsers) setUsersState((prev) => sameData(prev, allUsers) ? prev : allUsers);
+        if (changed) setSupaUser(profile);
         return;
       }
       if (decision.action !== "signout") return;
@@ -349,6 +356,11 @@ export function AuthProvider({ children }) {
           details: { status, name, message: msg }, // no password, ever
         });
 
+        // A login disabled in User Management is banned in Supabase Auth
+        // (admin-deactivate-user): say so instead of "Invalid username or password".
+        if (isBannedLoginError(error)) {
+          return { success: false, error: DISABLED_LOGIN_MSG };
+        }
         if (isEmailUnconfirmed) {
           return { success: false, error: "Account email is not confirmed. Ask an administrator to confirm it in Supabase." };
         }
@@ -378,7 +390,7 @@ export function AuthProvider({ children }) {
       }
       if (profile.status === "disabled") {
         await c.auth.signOut();
-        return { success: false, error: "Account disabled." };
+        return { success: false, error: DISABLED_LOGIN_MSG };
       }
       // Roles + all users (fetched above) are needed by the rest of the app. If roles
       // failed to load for a non-super-admin user, we CANNOT let the login "succeed" —
@@ -409,8 +421,11 @@ export function AuthProvider({ children }) {
     }
 
     // ── Local (localStorage) path ─ unchanged behaviour ─────────────────────
+    // Same as Supabase mode: the username is matched without case or spaces,
+    // and a disabled login is told so (after the password check, like Supabase).
     const allUsers = getUsers();
-    const user = allUsers.find((u) => u.username === username && u.status !== "disabled");
+    const wanted = normalizeLoginName(username);
+    const user = allUsers.find((u) => normalizeLoginName(u.username) === wanted);
     if (!user) {
       appendAudit({
         type: "login_failed", module: "Auth",
@@ -426,6 +441,14 @@ export function AuthProvider({ children }) {
         ref: user.username, user: user.fullName, userId: user.id,
       });
       return { success: false, error: "Invalid username or password." };
+    }
+    if (user.status === "disabled") {
+      appendAudit({
+        type: "login_failed", module: "Auth",
+        action: `Failed login attempt for "${user.fullName}" (login disabled)`,
+        ref: user.username, user: user.fullName, userId: user.id,
+      });
+      return { success: false, error: DISABLED_LOGIN_MSG };
     }
     const newSession = { userId: user.id, loginTime: Date.now() };
     saveSession(newSession);

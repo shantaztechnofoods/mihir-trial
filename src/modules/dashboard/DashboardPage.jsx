@@ -274,7 +274,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                         {m.serialNo && <span className="text-[9px] font-mono ml-2 px-1.5 py-0.5 rounded" style={{ background: "rgba(17,24,39,0.05)", color: "var(--text-muted)" }}>{m.serialNo}</span>}
                         <div className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>{dept} · ⏱ {formatDuration(t.actualMinutes)} / {formatDuration(t.expectedMinutes)}</div>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(239,68,68,0.1)", color: "#b91c1c" }}>DELAYED {formatDuration(t.overrunMinutes)}</span>
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(239,68,68,0.1)", color: "#b91c1c" }}>Late by {formatDuration(t.overrunMinutes)}</span>
                     </div>
                   );
                 })}
