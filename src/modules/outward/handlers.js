@@ -321,7 +321,7 @@ export function createOutwardHandlers(shell) {
       persisted = true; how = "local_delete";
     } else {
       // 2026-12-07 — first the creator's own undo (abort_machine_create,
-      // migration 080): audited, snapshot first, refused by the database
+      // migration 081): audited, snapshot first, refused by the database
       // unless this user created this machine in this issue and nothing was
       // recorded against it. Missing RPC / refused → the paths below.
       const rpcArgs = abortRpcArgs(machine, machineId, why);

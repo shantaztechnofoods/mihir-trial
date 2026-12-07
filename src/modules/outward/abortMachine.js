@@ -21,7 +21,7 @@ export const abortAskAdminMessage = (label) => `Ask Super Admin to delete ${labe
 // 2026-12-07 (fix/outward-abort-cleanup) — the paths above need Super Admin or
 // outward.delete, which no default role has, so for Store Manager / Production
 // an aborted issue always ended in an ON-HOLD empty machine that blocked the
-// serial. `abort_machine_create` (proposed migration 080, see the PR) lets the
+// serial. `abort_machine_create` (migration 081_abort_machine_create.sql) lets the
 // user who created the machine in THIS issue take it back out: the database
 // checks the issue id, the creator, that no stock was recorded against it and
 // that nothing else happened to it, writes an audit snapshot and only then
