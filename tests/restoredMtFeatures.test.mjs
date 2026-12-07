@@ -37,6 +37,21 @@ test("item 1: every path to Ready asks the gate (Finish → Ready, Accept into R
   assert.match(page, /const readyBlock = readyBlockedError\(pendingHandoverItems, machine\.id\);\n\s*if \(readyBlock\) \{ showToast\("Cannot be Ready", readyBlock, "urgent"\); setJobsDrawer\(machine\.id\); return; \}/);
 });
 
+// Watcher fix (2026-12-07): a part received in full by a Stores-only user keeps
+// status "open" (the resolve step needs Finish & Transfer), but it is done —
+// pendingItemIsOpen says so — and must never keep the machine from Ready.
+test("item 1: a fully received part whose status is still 'open' does not block READY", () => {
+  const received = { id: 5, machineId: 7, status: "open", kind: "owed", itemName: "Gearbox", qty: 2, receivedQty: 2, receivedAt: "2026-12-07T10:00:00Z", assignedDepartment: "Stores" };
+  assert.equal(R.readyBlockedError([received], 7), null);
+  assert.deepEqual(R.openJobsBlockingReady([received], 7), []);
+  // a partly received part (no receivedAt yet) still blocks
+  const partial = { ...received, id: 6, receivedQty: 1, receivedAt: null };
+  assert.match(R.readyBlockedError([received, partial], 7), /^Cannot be Ready — 1 pending job still open: Gearbox × 2 \(Stores\)/);
+  // a WORK job with status open still blocks even if it carries a receivedAt (only parts are done on receipt)
+  const work = { id: 8, machineId: 7, status: "open", kind: "fault", description: "Fix guard", receivedAt: "2026-12-07T10:00:00Z", assignedDepartment: "Trial" };
+  assert.match(R.readyBlockedError([work], 7), /Fix guard \(Trial\)/);
+});
+
 // ── Items 2 + 3 — 3ff54f7 / PR #58 and be7af20 / PR #52 ──────────────────────
 test("items 2 + 3: Finish & Transfer needs workers, a Main Employee among them, and the Main Employee's signature", () => {
   const base = { workedBy: ["u1", "emp:e1"], mainEmployeeId: "u1", mainSigSvg: "<svg/>", fromDepartment: "Mechanical" };

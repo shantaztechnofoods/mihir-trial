@@ -1,7 +1,7 @@
 // SHANTAZ ERP — Machine Tracker rules restored on the owner's yes (2026-12-07 17:29:
 // "the features that were removed to make it look nice should be brought back, in
 // Trial and Live"; and "yes" to Ready being blocked while jobs are pending).
-// Pure helpers (no React, no store), unit-tested in tests/restoredMtFeatures.test.mjs.
+// Pure helpers (no React; only the store's pure pendingItemIsOpen), unit-tested in tests/restoredMtFeatures.test.mjs.
 // Each one is the ORIGINAL logic, taken back from git history:
 //   * readyBlockedError        — c118611 / PR #43 removed it (App.jsx, 2026-10-30 gate)
 //   * finishTeamProblem /
@@ -10,13 +10,17 @@
 //   * manualCriticalNeedsSerial — be7af20 / 95abbc2 made the serial of a manually raised
 //                                critical part optional
 
+import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
+
 // ── Item 1: no READY while a pending / owed job is open ─────────────────────
 // A machine is never Ready while a pending job on it is open (a part still to
 // be received, work still to be completed). Every path to Ready — Finish &
 // Transfer (Trial → Ready) and Accept into Ready — asks this. Faults and owed
-// jobs alike: an open job is one whose status is "open".
+// jobs alike, judged by the store's own pendingItemIsOpen: a PART that is fully
+// received is done even while its status is still "open" (a Stores-only
+// receiver cannot resolve it — pending-jobs/handlers.js), so it never blocks.
 export const openJobsBlockingReady = (pendingItems, machineId) =>
-  (pendingItems || []).filter((p) => p && String(p.machineId) === String(machineId) && p.status === "open");
+  (pendingItems || []).filter((p) => p && String(p.machineId) === String(machineId) && pendingItemIsOpen(p));
 
 const jobLabel = (p) => {
   const what = String(p.itemName || p.itemCode || p.description || "Pending job").trim();
