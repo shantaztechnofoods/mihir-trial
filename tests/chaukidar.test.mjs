@@ -566,3 +566,48 @@ test("chaukidar 13: admin card timer says 'Late by <dur>', never 'DELAYED'", () 
   assert.equal(card(4500, 2880, 1500), "3 days 3 h / 2 days · Late by 1 day 1 h");
   assert.equal(`Late by ${formatDuration(2940)}`, "Late by 2 days 1 h");
 });
+
+// Chaukidar 14 (2026-12-07, owner): Fill Rack is never hidden because of stock.
+test("chaukidar 14: Fill Rack is never hidden because of stock", async () => {
+  const { bomFillCheck } = await import("../src/utils/rackSlots.js");
+  const defs = { "M-10": { items: [{ code: "A", qty: 5 }, { code: "B", qty: 1 }] } };
+  for (const stock of [{}, { A: { code: "A", stock: 0 } }, { A: { code: "A", stock: 2 }, B: { code: "B", stock: 1 } }])
+    assert.equal(bomFillCheck("M-10", defs, (c) => stock[c]).fillable, true, `short stock ${JSON.stringify(stock)} must not hide Fill Rack`);
+  const face = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  const handlers = readSrc("src/modules/machine-tracker/handlers.js");
+  const drawer = readSrc("src/modules/bom/BOMDrawer.jsx");
+  assert.doesNotMatch(face, /faceFillChk\.ok && canDo/, "the rack face gates Fill Rack on fillable, never on full stock");
+  assert.doesNotMatch(face, /ownChk\.ok && perm/, "the rack panel gates Fill Rack on fillable, never on full stock");
+  assert.doesNotMatch(handlers, /if \(!chk\.ok\) return \{ success: false, error: chk\.why \}/, "handleFillRack never refuses for short stock");
+  assert.doesNotMatch(drawer, /i\.pendingQty > 0 \|\| i\.issueQty < i\.required\)\);/, "a short line never blocks a rack issue");
+});
+
+// ═══ 14 (second half). Fill Rack gates carry no stock condition ═══════════
+// 2026-12-07 (owner) — Fill Rack vanished (disabled) when ONE BOM part was short,
+// so the machine could not go on the rack. Rule: Fill Rack is ALWAYS offered on an
+// empty rack whose BOM exists; what is in stock is issued and the short quantity
+// becomes a "Part not issued at BOM Outward" pending job (Stores, owed). Only "no
+// BOM / no components / no permission / slot taken" may turn it off — never stock.
+// Browser proof: tests/e2e/fill-rack-shortage.mjs.
+test("chaukidar 14: the Fill Rack gate expressions (rack face, rack panel, handler, BOM screen) name no stock check", () => {
+  const mp = code("src/modules/machine-tracker/MachinePage.jsx");
+  const STOCK = /\b(faceFillChk|ownChk|chk)\.ok\b|\.short\b|pendingQty|\.have\b|\.stock\b|available/;
+  const face = mp.match(/const faceCanFill\s*=\s*([^;]+);/);
+  assert.ok(face, "MachinePage.jsx: `const faceCanFill = …` (rack-face Fill Rack gate) not found — update chaukidar 14 if it was renamed");
+  assert.doesNotMatch(face[1], STOCK, `rack-face Fill Rack is gated on stock: faceCanFill = ${face[1].trim()}`);
+  assert.match(mp, /data-rack-fill=\{sl\.id\}[^>]*disabled=\{!faceCanFill\}/, "rack-face ＋ Fill Rack button must stay rendered for an empty slot, disabled only by faceCanFill");
+  const panel = mp.match(/const canFill\s*=\s*([^;]+);/);
+  assert.ok(panel, "MachinePage.jsx: `const canFill = …` (rack-panel Fill Rack gate) not found — update chaukidar 14 if it was renamed");
+  assert.doesNotMatch(panel[1], STOCK, `rack-panel Fill Rack is gated on stock: canFill = ${panel[1].trim()}`);
+  assert.match(mp, /\{\s*key:\s*"fill",[^\n]*?\bok:\s*canFill\b/, "rack-panel ＋ Fill Rack entry must use ok: canFill");
+  // the handler both buttons call must not refuse a short BOM either
+  const h = code("src/modules/machine-tracker/handlers.js");
+  const fill = h.match(/const handleFillRack\s*=[\s\S]*?\n {2}\};/);
+  assert.ok(fill, "handlers.js: handleFillRack not found");
+  assert.doesNotMatch(fill[0], /!\s*chk\.ok\b/, "handleFillRack refuses a fill because stock is short (`!chk.ok`) — short parts go to pending, not a refusal");
+  // and the BOM screen it opens must not block a rack set on a short line
+  const drawer = code("src/modules/bom/BOMDrawer.jsx");
+  const inc = drawer.match(/const rackIncomplete\s*=\s*([^;]+);/);
+  assert.ok(inc, "BOMDrawer.jsx: rackIncomplete not found");
+  assert.doesNotMatch(inc[1], /pendingQty|issueQty\s*<\s*i\.required/, `BOMDrawer rackIncomplete blocks a rack fill on a short line: ${inc[1].trim()}`);
+});
