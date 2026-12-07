@@ -7,11 +7,30 @@
 
 // target status → statuses it may come from (a status not listed here as a target is allowed from
 // anything except "received"; the same status as now is never a change).
+// Hunt (po-vendors, 2026-12-07): the "back to approval" targets (draft / pending / review) are reached only
+// by saving the PO wizard, and the wizard's Edit is offered only on draft / pending / review POs. An
+// approved or ordered PO going back to pending through an update left its follow-up behind and skipped the
+// order step; it is refused here (a rejected PO may still be re-submitted, as before).
+const BACK_TO_APPROVAL = ["pending", "review", "draft", "rejected"];
 const ALLOWED_FROM = {
   approved: ["pending", "review", "draft", "rejected"],
   rejected: ["pending", "review", "draft", "approved"],
   ordered:  ["approved"],
+  pending:  BACK_TO_APPROVAL,
+  review:   BACK_TO_APPROVAL,
+  draft:    BACK_TO_APPROVAL,
 };
+
+// Statuses a PO can be received from: every Mark Received button is shown only on these
+// (Order Pipeline: ordered / overdue; the older Purchase page: approved / ordered).
+export const RECEIVABLE_STATUSES = Object.freeze(["approved", "ordered", "overdue"]);
+
+/** { ok: true } or { ok: false, error } for receiving a PO that is now in `status`. */
+export function checkPOReceive(status) {
+  if (status === "received") return { ok: false, error: "already received" };
+  if (!RECEIVABLE_STATUSES.includes(status)) return { ok: false, error: `A ${status || "new"} PO cannot be received — approve and order it first.` };
+  return { ok: true };
+}
 
 // target status → canDo("pipeline", action)
 const PERMISSION_FOR = { approved: "approve", rejected: "reject", ordered: "ordered" };

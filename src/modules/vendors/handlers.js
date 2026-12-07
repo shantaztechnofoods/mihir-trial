@@ -4,12 +4,27 @@
 // returned handlers into the pages exactly as before.
 import { createVendor, updateVendor, archiveVendor, restoreVendor } from "../../stores/vendorsStore.js";
 import { posForVendor } from "./vendorMatch.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createVendorsHandlers(shell) {
-  const { items, logAudit, notSaved, pos, saveFailed, setVendorList, vendorList } = shell;
+  const { canDo, inFlightRef, items, logAudit, notSaved, pos, saveFailed, setVendorList, vendorList } = shell;
+  // Hunt (po-vendors, 2026-12-07): the vendors.* permission is checked inside the handler as well as on the
+  // button (same as the PO handlers), and Add / Edit hold an in-flight lock so a double tap cannot create
+  // the vendor twice. Archive / Restore are already locked by App.jsx (`guarded.deleteVendor` / `restoreVendor`).
+  // Without a canDo function (unit-test harnesses) nothing is refused, as before.
+  const denied = (action) => typeof canDo === "function" && !canDo("vendors", action);
+  const refuse = (what, error) => { notSaved(what, error); return { success: false, error }; };
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
 
   // ── Vendor handlers ── (routed through vendorsStore: Supabase when enabled, localStorage otherwise)
-  const handleAddVendor = async (v) => {
+  const handleAddVendor = (v) => {
+    if (denied("add")) return Promise.resolve(refuse("Vendor add", "you do not have permission to add vendors."));
+    return locked("vendor-add", () => addVendor(v));
+  };
+  const addVendor = async (v) => {
     const res = await createVendor(v);
     if (!res.success) { notSaved("Vendor add", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => [...prev, res.vendor]);
@@ -17,7 +32,11 @@ export function createVendorsHandlers(shell) {
     return { success: true, vendor: res.vendor };
   };
 
-  const handleEditVendor = async (upd) => {
+  const handleEditVendor = (upd) => {
+    if (denied("edit")) return Promise.resolve(refuse("Vendor edit", "you do not have permission to edit vendors."));
+    return locked(`vendor-edit:${upd?.id ?? ""}`, () => editVendor(upd));
+  };
+  const editVendor = async (upd) => {
     const res = await updateVendor(upd);
     if (!res.success) { notSaved("Vendor edit", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((v) => v.id === res.vendor.id ? res.vendor : v));
@@ -30,6 +49,7 @@ export function createVendorsHandlers(shell) {
   // ARCHIVED (hidden from lists and selectors, kept for PO / item history)
   // and comes back from Vendors → Archived (N).
   const handleDeleteVendor = async (id) => {
+    if (denied("delete")) return refuse("Vendor archive", "you do not have permission to archive vendors.");
     const v = vendorList.find((x) => x.id === id);
     if (!v) return { success: false, error: "vendor not found" };
     const hasPOs           = posForVendor(pos, v).length > 0;
@@ -49,6 +69,7 @@ export function createVendorsHandlers(shell) {
 
   const handleRestoreVendor = async (v) => {
     if (!v) return { success: false, error: "vendor not found" };
+    if (denied("delete")) return refuse("Vendor restore", "you do not have permission to restore vendors.");
     const res = await restoreVendor(v);
     if (!res.success) { saveFailed("Vendor restore", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((x) => x.id === v.id ? (res.vendor || { ...v, archived: false }) : x));
@@ -66,6 +87,10 @@ export function createVendorsHandlers(shell) {
     const failures = [];
     if (!Array.isArray(importRows) || importRows.length === 0) {
       return { imported, updated, failed, failures };
+    }
+    if (denied("add")) {
+      notSaved("Vendor import", "you do not have permission to add vendors.");
+      return { imported, updated, failed: importRows.length, failures: importRows.map((r) => ({ name: r?.name, error: "no permission" })) };
     }
     const buildNewVendor = (r) => ({
       id:            r._localId || `V${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`,
