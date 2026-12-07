@@ -163,12 +163,12 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // (read-only, paged; backupData.js). The file downloads only when every table
   // was read; otherwise a red line names the tables that failed. Local mode keeps
   // the localStorage file, as before.
-  // A full copy of the company data: Super Admin / Admin only (canBackupData:
-  // role + canDo("users","view")), and every attempt is written to the audit log.
-  const canBackup = canBackupData(currentUser, canDo);
+  // A full copy of the company data: any role that can open Settings (as before
+  // #406; canBackupData), and every attempt is written to the audit log.
+  const canBackup = canBackupData(currentUser);
   const handleBackup = async () => {
     if (backupBusy) return;
-    if (!canBackup) { setBackupError("Only Super Admin or Admin can download a full backup."); return; }
+    if (!canBackup) { setBackupError("Sign in to download a backup."); return; }
     setBackupError(""); setBackupOk(false);
     if (isSupabaseEnabled()) {
       setBackupBusy("backup");
