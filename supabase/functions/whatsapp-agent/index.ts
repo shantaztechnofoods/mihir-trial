@@ -8,6 +8,7 @@
 // always remembers what the user taught it.
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin":  "*",
@@ -16,6 +17,31 @@ const corsHeaders = {
 };
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+// 080 hardening: only a signed-in, ACTIVE ERP user may use this relay. Before,
+// any POST with the public anon key was accepted (an open relay). The caller's
+// JWT is checked with auth.getUser(), then public.users.status via the
+// is_active_user() RPC run AS THE CALLER (RLS / SECURITY DEFINER as usual).
+// Deploy with the Supabase CLI (supabase functions deploy whatsapp-agent), not Vercel.
+async function requireActiveUser(req: Request): Promise<Response | null> {
+  const authHeader = req.headers.get("Authorization") || "";
+  if (!/^Bearer\s+\S+/i.test(authHeader)) return json(401, { error: "Sign in to use WhatsApp" });
+  const url = Deno.env.get("SUPABASE_URL");
+  const anon = Deno.env.get("SUPABASE_ANON_KEY");
+  if (!url || !anon) return json(500, { error: "Server not configured (SUPABASE_URL / SUPABASE_ANON_KEY missing)" });
+  const userClient = createClient(url, anon, { global: { headers: { Authorization: authHeader } } });
+  try {
+    const { data, error } = await userClient.auth.getUser();
+    if (error || !data?.user) return json(401, { error: "Invalid session — sign in again" });
+    const { data: active, error: rpcErr } = await userClient.rpc("is_active_user");
+    if (rpcErr) { console.error("[whatsapp-agent] is_active_user failed:", rpcErr.message); return json(403, { error: "Could not verify your account" }); }
+    if (active !== true) return json(403, { error: "Account disabled or not an ERP user" });
+  } catch (e) {
+    console.error("[whatsapp-agent] auth check threw:", (e as Error).message);
+    return json(401, { error: "Could not verify session" });
+  }
+  return null;
+}
 
 const SYSTEM_PROMPT = `You are a WhatsApp configuration assistant for Shantaz Technofoods ERP.
 Your job is to TRAIN yourself by asking the user smart questions about their business.
@@ -49,6 +75,9 @@ TRAINING DATA (previously saved):
 
 serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST")    return json(405, { error: "POST only" });
+  const denied = await requireActiveUser(req);
+  if (denied) return denied;
 
   try {
     const { messages, trainingData, anthropicKey } = await req.json();
