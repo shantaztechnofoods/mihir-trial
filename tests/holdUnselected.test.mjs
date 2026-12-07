@@ -50,7 +50,7 @@ test("App: every unselected BOM line (critical or not) becomes a not-issued pend
   assert.match(app, /EVERY BOM line the operator left unselected/);
   assert.match(app, /isItemChecked\(item\.code\) \|\| handledCodes\.has\(item\.code\)/);
   assert.match(app, /remark: criticalRemark\(item\) \|\| "Not selected at BOM Outward"/);
-  assert.match(app, /critical: it\.criticalInput\.unselected \? !!it\.criticalInput\.critical : true/);
+  assert.match(app, /critical: \(it\.criticalInput\.unselected \|\| it\.criticalInput\.short\) \? !!it\.criticalInput\.critical : true/);
   assert.match(app, /critical: it\.critical !== false && !\(it\.criticalInput && it\.criticalInput\.unselected && !it\.criticalInput\.critical\)/);
   // crate path shares the same builder
   assert.match(app, /const notIssuedCrate = notIssuedOf\(data\.issued\);/);
