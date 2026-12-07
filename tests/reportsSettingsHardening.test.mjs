@@ -153,6 +153,25 @@ test("Settings save: nobody else saved → exactly the form (same as before); re
   assert.match(src, /if \(JSON\.stringify\(live\) === formBaseRef\.current\) return form;/);
 });
 
+test("bug: a clear / change back after a save in the same visit was dropped once the holiday box was used", () => {
+  // The save drops the form-only holiday keys, so the form never equalled the saved settings
+  // and its starting copy stayed at page-open. A clear back to that value then looked untouched.
+  const pageOpen = { footer: "" };                    // starting copy, never refreshed (old)
+  const savedEarlier = { footer: "TEMP NOTE" };       // this form's own earlier save = live
+  const form = { footer: "", __newHolidayDate: "" };  // user clears it again
+  assert.equal(mergeFormOntoLive(form, pageOpen, savedEarlier).footer, "TEMP NOTE", "old: the stale starting copy loses the clear");
+  // Fix: after a successful save the starting copy becomes what was saved.
+  const refreshed = { ...savedEarlier, __newHolidayDate: "" };
+  assert.equal(mergeFormOntoLive(form, refreshed, savedEarlier).footer, "", "the clear is saved");
+  const src = read("src/modules/settings/SettingsPage.jsx");
+  const fnBody = (name) => { const i = src.indexOf(`const ${name} = async`); assert.ok(i > 0, name); return src.slice(i, src.indexOf("\n  };", i)); };
+  for (const name of ["handleSave", "persistPatch"]) {
+    const body = fnBody(name);
+    assert.match(body, /formBaseRef\.current = JSON\.stringify\(next\);/, `${name} refreshes the form's starting copy after a successful save`);
+    assert.ok(body.indexOf("formBaseRef.current = JSON.stringify(next)") > body.indexOf("res.success === false"), `${name}: only after the failure check`);
+  }
+});
+
 // ── 5. Logo / signature upload checks ───────────────────────────────────────
 test("bug: Report signature / stamp upload took any file (a PDF printed as a broken image); images unchanged", () => {
   const f = (name, type, size = 1000) => ({ name, type, size });

@@ -124,6 +124,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       return;
     }
     lastSavedSnapshotRef.current = JSON.stringify(next);
+    formBaseRef.current = JSON.stringify(next);   // the form's starting copy = what was just saved (a later clear / change back is a real edit)
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
   };
@@ -148,6 +149,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       return { success: false, error: res.error };
     }
     lastSavedSnapshotRef.current = JSON.stringify(next);
+    formBaseRef.current = JSON.stringify(next);   // the form's starting copy = what was just saved (a later clear / change back is a real edit)
     setSaved(true);
     setTimeout(() => setSaved(false), 2500);
     return { success: true };

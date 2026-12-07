@@ -55,7 +55,7 @@ COMPONENT_MAP = [
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media"]),
     (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "my-dashboard", "go-live-workflows"]),
-    (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create"]),
+    (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search"]),
@@ -94,7 +94,7 @@ PATH_MAP = [
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^src/modules/(order-pipeline|vendors|analytics)/", ["ui-polish-phone", "perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media"]),
-    (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create"]),
+    (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^src/modules/dashboard/", ["dashboard-line", "my-dashboard", "go-live-workflows"]),
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),
     (r"^(src/|index\.html|vite\.config|package(-lock)?\.json|public/)", SMOKE),   # shared shell, styles, deps
