@@ -7,7 +7,7 @@ import { useProgressiveCount } from "../../shared/components/useProgressiveCount
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms } from "../../utils/rackSlots.js";
 import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal, BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm } from "../bom/index.js";
-import { fmtDate, parseStoreQty, roundQty } from "../../shared/format.js";
+import { fmtDate, parseStoreQty, roundQty, countOf } from "../../shared/format.js";
 import { Btn, SectionHeader, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
@@ -885,7 +885,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
         <div>
           <div className="flex items-center gap-2 mb-4">
             <h2 className="text-sm font-extrabold text-slate-900"><LeadIcon e="📤" />BOM Outward</h2>
-            <span className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">{boms.length} BOMs</span>
+            <span className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">{countOf(boms.length, "BOM")}</span>
             <div className="flex-1" />
             {canDo("outward","editBOM") && onCreateBOM && (
               <button ref={createOpenerRef} onClick={openCreateBOM}
@@ -1045,7 +1045,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                       {bom.items.length > 4 && <span className="text-[9px] text-slate-600">+{bom.items.length - 4} more</span>}
                     </div>
                     <div className="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-slate-600">{bom.items.length} components</span>
+                      <span className="text-[10px] text-slate-600">{countOf(bom.items.length, "component")}</span>
                       {/* Capacity-blank BOMs skip the rack entirely. Surface
                           that on the card so operators know the destination
                           popup won't appear and the issue lands directly in
@@ -1070,7 +1070,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           {!embedded && (
             <ArchivedSection kind="BOM" testId="boms" rows={archivedBomEntries(bomDefs)}
                              getKey={([k]) => k} getName={([k, b]) => `${k}${b?.label && b.label !== k ? ` · ${b.label}` : ""}`}
-                             getMeta={([, b]) => `${b?.replacedBy ? `Replaced by ${b.replacedBy} · ` : ""}Archived ${b?.retiredAt ? fmtDate(new Date(b.retiredAt)) : ""} · ${(b?.items || []).length} components`}
+                             getMeta={([, b]) => `${b?.replacedBy ? `Replaced by ${b.replacedBy} · ` : ""}Archived ${b?.retiredAt ? fmtDate(new Date(b.retiredAt)) : ""} · ${countOf((b?.items || []).length, "component")}`}
                              canRestore={!!onRestoreBOM && canDo("outward","bom")} canRestoreRow={([, b]) => !b?.replacedBy}
                              onRestore={async ([k]) => {
                                const res = await onRestoreBOM(k);

@@ -20,23 +20,25 @@ const SAMPLE_VENDOR = {
   address: "SKF House, Pune 411001", paymentTerms: "45 days",
 };
 
+// 2026-12-07 (UX audit 04): placeholders are format hints only. Realistic sample
+// numbers ("24AABCS1234L1ZN", "HDFC0001234") looked like data that was already saved.
 const FIELD_GROUPS = [
   { title: "Identity", fields: [
-    ["name", "Company Name", "Shantaz Technofoods Pvt Ltd"],
-    ["gst",  "GST Number",   "24AABCS1234L1ZN"],
-    ["pan",  "PAN Number",   "AABCS1234L"],
+    ["name", "Company Name", "Registered name, as on the GST certificate"],
+    ["gst",  "GST Number",   "e.g. 15-character GSTIN"],
+    ["pan",  "PAN Number",   "e.g. 10-character PAN"],
     ["website", "Website",   "www.company.com"],
   ]},
   { title: "Contact", fields: [
-    ["phone",   "Phone",   "+91 98765 43210"],
+    ["phone",   "Phone",   "e.g. +91 and a 10-digit number"],
     ["email",   "Email",   "purchase@company.com"],
     ["address", "Address", "Factory / office address", true],
   ]},
   { title: "Bank & Payment", fields: [
-    ["bankName",      "Bank Name",      "HDFC Bank"],
-    ["accountNumber", "Account Number", "50100123456789"],
-    ["ifsc",          "IFSC Code",      "HDFC0001234"],
-    ["upi",           "UPI ID",         "company@hdfcbank"],
+    ["bankName",      "Bank Name",      "Name of your bank"],
+    ["accountNumber", "Account Number", "Your bank account number"],
+    ["ifsc",          "IFSC Code",      "e.g. 11-character IFSC code"],
+    ["upi",           "UPI ID",         "e.g. name@bank"],
   ]},
   { title: "Authorized Signatory", fields: [
     ["signatoryName", "Signatory Name", "Director / Proprietor"],

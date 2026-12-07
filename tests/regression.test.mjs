@@ -609,6 +609,14 @@ const USER_FACING_STRINGS = [
   "BOM lines issued",
   "plus {otherLines} other part",
   "rptIssuedLineCounts(",
+  // 2026-12-07 — UX audit fixes: a page opened offline shows an in-app card
+  // (no reload into the browser error page), correct plurals, honest placeholders.
+  "No internet",
+  "This page will open when the connection is back.",
+  "lazyWithOfflineRetry(",
+  "countOf(",
+  "e.g. 15-character GSTIN",
+  "e.g. 11-character IFSC code",
 ];
 
 for (const s of USER_FACING_STRINGS) {

@@ -36,14 +36,62 @@ export function shouldReloadForChunkError(e, storage, now = Date.now()) {
   }
 }
 
+// 2026-12-07 (fix/ux-offline) — UX audit finding 01 (Critical): a chunk that
+// failed to load because the Wi-Fi dropped also reloaded the page, and the
+// reload had no network, so the worker landed on Chrome's "No internet" page
+// and lost the ERP (a background prefetch could even do this with no tap).
+// Now: offline = never reload. The error is marked `erpOffline` and thrown, and
+// the page wrapper (shared/components/OfflineRetry.jsx) shows an in-app
+// "No internet — Try again" card that retries the import. Online, a missing
+// chunk still reloads ONCE to pick up the new build (unchanged).
+
+/** True for a chunk-load error that happened while there was no internet. */
+export function isOfflineChunkError(e) {
+  return !!(e && e.erpOffline === true);
+}
+
+/** Pure: is the browser offline? navigator.onLine === false only (no navigator = online). */
+export function browserSaysOffline(nav = typeof navigator !== "undefined" ? navigator : undefined) {
+  return !!nav && nav.onLine === false;
+}
+
+/** The browser can say "online" while the Wi-Fi has no internet. Before a
+ *  reload, ask the server for the page itself (no cache): if even that fails,
+ *  we are offline and must not reload. Resolves true when the server answered. */
+export async function serverReachable(fetchFn = typeof fetch !== "undefined" ? fetch : undefined, href = typeof window !== "undefined" ? window.location.href : "") {
+  if (!fetchFn || !href) return true;   // cannot tell: keep the old reload behaviour
+  try {
+    const url = new URL(href);
+    url.hash = "";
+    url.searchParams.set("_erp_net_check", String(Date.now()));
+    await fetchFn(url.toString(), { method: "HEAD", cache: "no-store" });
+    return true;                          // any HTTP answer = the network is up
+  } catch {
+    return false;
+  }
+}
+
+function markOffline(e) {
+  try { e.erpOffline = true; return e; } catch { /* frozen error */ }
+  const w = new Error(String((e && e.message) || e)); w.name = "ChunkLoadError"; w.erpOffline = true; w.cause = e;
+  return w;
+}
+
 export function importWithReload(load) {
-  return load().then((m) => { try { sessionStorage.removeItem(FLAG); } catch {} return m; }).catch((e) => {
+  return load().then((m) => { try { sessionStorage.removeItem(FLAG); } catch {} return m; }).catch(async (e) => {
+    if (!isChunkLoadError(e)) throw e;                 // a real bug: straight to the error boundary
+    if (browserSaysOffline()) throw markOffline(e);    // offline: never reload
     try {
-      if (typeof window !== "undefined" && shouldReloadForChunkError(e, sessionStorage)) {
-        window.location.reload();
-        return new Promise(() => {});
+      if (typeof window !== "undefined") {
+        if (!(await serverReachable())) throw markOffline(e);   // Wi-Fi up, internet down
+        if (shouldReloadForChunkError(e, sessionStorage)) {
+          window.location.reload();
+          return new Promise(() => {});
+        }
       }
-    } catch {}
+    } catch (err) {
+      if (isOfflineChunkError(err)) throw err;
+    }
     throw e;
   });
 }

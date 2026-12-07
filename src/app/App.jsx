@@ -50,6 +50,7 @@ import { firstFreeSlot, rackViewLog, freeSlotsFor } from "../utils/rackSlots.js"
 // 2026-11-04 (fix/perf-1) — recharts loads on demand (Analytics / History & Reports only).
 import { loadCharts } from "../shared/components/LazyCharts.jsx";
 import { importWithReload } from "../utils/lazyImport.js";
+import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
 import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inventoryData, vendors } from "./demoData.js";
 import { GlobalSearch } from "./layout/GlobalSearch.jsx";
 import { navItems } from "./layout/navItems.js";
@@ -82,9 +83,9 @@ import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
 
 // 2026-11-04 (fix/perf-1) — admin-only pages load on first open (smaller first bundle).
-export const UserManagementPage = React.lazy(() => importWithReload(() => import("../modules/users-roles/index.js").then((m) => ({ default: m.UserManagementPage }))));
+export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.UserManagementPage));
 
-export const RoleManagementPage = React.lazy(() => importWithReload(() => import("../modules/users-roles/index.js").then((m) => ({ default: m.RoleManagementPage }))));
+export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.RoleManagementPage));
 
 // 2026-11-04 (fix/harden-2) — sentinels: "no usable local cache" for the
 // local-mode useState initialisers below (corrupt JSON / wrong shape).
@@ -92,7 +93,7 @@ export const NO_LOCAL_LIST = Object.freeze([]);
 
 export const NO_LOCAL_MAP = Object.freeze({});
 
-export const AuditHistoryPage = React.lazy(() => importWithReload(() => import("../modules/audit-trail/index.js").then((m) => ({ default: m.AuditHistoryPage }))));
+export const AuditHistoryPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/audit-trail/index.js")).then((m) => m.AuditHistoryPage));
 
 // A save that did not reach the server: log it AND tell the user in plain words.
 export const saveFailed = (where, err) => {

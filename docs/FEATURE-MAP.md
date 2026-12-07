@@ -41,6 +41,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Access denied page** (`AccessDeniedPage`, `shared/components/AccessDeniedPage.jsx:3`): "Go to Home" when a role may not open a page.
 * **Crash safety**: error boundaries with Reload / "Sign out and reload" (`shared/components/AppErrorBoundary.jsx:65`),
   automatic reload when a new build's files are missing (`utils/lazyImport.js:39`).
+  **Offline page open** (2026-12-07, UX audit 01): when the internet is down (`navigator.onLine` false, or the server cannot be
+  reached) a page whose code is not downloaded yet is **never** reloaded; it shows an in-app "No internet — Try again" card
+  (`shared/components/OfflineRetry.jsx`, `lazyWithOfflineRetry`, used by `app/lazyPages.js` and the User / Role / Audit pages in
+  `app/App.jsx`) that retries the import on Try again and by itself when the connection is back. Online, a missing chunk still
+  reloads once for the new build. Tests `tests/uxAuditFixes.test.mjs`, e2e `tests/e2e/offline-page-load.mjs`.
+  Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
   with a Close button instead of a blank page.
@@ -555,6 +561,8 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 * **Data health** row under the header (Super Admin / Admin only, `SettingsPage.jsx:210`): same summary and sheet as the Dashboard card (§1).
 * **Company**: several companies + active one, logo (`handleLogoUpload` `:87`), Save (`handleSave` `:99`).
+  Empty fields show format hints ("e.g. 15-character GSTIN", "e.g. 11-character IFSC code"), never realistic sample numbers that look saved
+  (`order-pipeline/POSettings.jsx` `FIELD_GROUPS`, 2026-12-07).
 * **Purchase Order**: the PO template panel (§7).
 * **Inventory**: currency only (`:395`). Minimum stock is set per item in Item Master.
 * **Department Workflow** `:415`: per-department **work-duration limits** `:443`, **acceptance timeout** `:488`, department-wise employees

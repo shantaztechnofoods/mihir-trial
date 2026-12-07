@@ -72,7 +72,7 @@ html[data-theme="dark"] .im-idle { background: rgba(148, 163, 184, .12); color: 
   .wu-imtable-box .im-c-rate, .wu-imtable-box .im-c-vendor, .wu-imtable-box .im-c-loc { display: none !important; }
   .wu-imtable-box .im-c-status { grid-area: status; padding-top: 8px !important; }
   .wu-imtable-box .im-c-status .wu-status { display: none !important; }
-  .wu-imtable-box .im-chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px; font-size: 14px; font-weight: 600; background: rgba(22, 163, 74, .10); color: #15803d; }
+  .wu-imtable-box .im-chip { display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 12px 0 10px; border-radius: 999px; font-size: 14px; font-weight: 600; background: rgba(22, 163, 74, .10); color: #147337; } /* 2026-12-07 UX audit 11: #15803d was 4.49:1 here; #147337 = 5.3:1 */
   .wu-imtable-box .im-chip[data-im-chip="warning"] { background: rgba(217, 119, 6, .12); color: #b45309; }
   .wu-imtable-box .im-chip[data-im-chip="critical"] { background: rgba(220, 38, 38, .10); color: #b91c1c; }
   .wu-imtable-box .im-c-act { grid-area: act; justify-self: end; padding-top: 8px !important; }
