@@ -244,6 +244,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   **Rename** `handleRenameBOM` `:203`, **Safe archive** `handleDeleteBOM` `:125` with `computeBOMDeletionInfo` `:115`
   (shows what uses it; rack machines are cleared through `handleRemoveRackMachine` `:16`), **Restore** `handleRestoreBOM` `:182`.
 * Physical rack layout per BOM family (M/R tiers, slots, pairs; `utils/rackSlots.js:27`).
+* **Trial certificate form** per BOM (2026-12-07): Details → dropdown Standard (default) / SRM (`TrialCertFormField`, `BomFields.jsx`);
+  stored as `trialCertForm` in `bom_definitions.dept_durations._trialCertForm` (`stores/bomsStore.js`, no migration); copied by Duplicate.
 
 ---
 
@@ -483,6 +485,15 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * Rules (`certRules.js`, tests `tests/trialCertRules.test.mjs`): Trial → Ready over the target needs a typed reason (box on Edit and Preview, Confirm disabled until typed; none for a correction); outside tap never closes the form; signature date = `signedAt` (set once), `updatedAt` separate; a failed correction save restores the old certificate.
 * Printable A4 sheet (`TrialCertificateSheet.jsx:486`), also inside the Company / Customer reports. Migration 032.
 * Owner: no auto-fill of the certificate (NOT wanted).
+* **SRM form, chosen per BOM** (2026-12-07; BOM → Details → "Trial certificate form" = SRM, e.g. SRM-20). Same modal, stepper, sign-off,
+  preview, print, confirm / Save certificate, save path and audit as Standard; only the fields differ (`SrmCertFields`, `SrmCertFields.jsx`):
+  machine & trial details, Khakhra mode (frequency / thickness × Speed 1-3, cylinder ON time / ON delay), Bhakhri mode, Trial check points
+  and Machine setting & inspection (15 each, OK / NG + value, ✓ Mark all OK), electrical load, sign-off. NG needs a reason (Confirm refused,
+  jump link to the row). "Copy from last SRM machine" is a button, never automatic (parameters, cylinders, electrical only). Amber
+  "Usually ~N" hint vs the median of earlier SRM certificates of the BOM (never blocking). Draft autosave per machine (Draft restored · Discard).
+  Print = 3 A4 pages (`SrmCertificateSheet`, `SrmCertificateSheet.jsx`) with an empty "Company authorization — sign & stamp" box.
+  Rules in `srmCertRules.js` (tests `tests/srmCertRules.test.mjs`); e2e `tests/e2e/srm-trial-cert.mjs`. A Standard certificate on a BOM now
+  set to SRM opens the SRM form empty (editOnly); the old data stays in `trialCertificate.legacyStandard`.
 
 ---
 

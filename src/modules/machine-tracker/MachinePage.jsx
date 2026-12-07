@@ -5391,7 +5391,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           busy={transferBusy}
           initialCert={trialCertModal.editOnly ? (trialCertModal.machine.trialCertificate || null) : null}
           editOnly={!!trialCertModal.editOnly}
-          company={rptCompany(settings)}
+          company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog}
           onClose={() => !transferBusy && setTrialCertModal(null)}
           onSubmit={trialCertModal.editOnly ? saveTrialCertificate : submitTrialCertificate}
         />

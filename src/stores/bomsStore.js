@@ -16,15 +16,26 @@ function toRow(key, b) {
 }
 // Migration 041 — per-department deadline minutes for this model. Kept out of
 // toRow so the missing-column retry below can drop it on a pre-041 schema.
+// 2026-12-07 — the BOM's Trial Certificate form rides in the same jsonb column
+// under the reserved key "_trialCertForm" (only "srm" is written; absent =
+// Standard), so no migration is needed. fromRow strips it out of deptDurations.
+const CERT_FORM_KEY = "_trialCertForm";
 function durationsRow(b) {
   const d = b && b.deptDurations;
-  if (!d || typeof d !== "object") return null;
   const out = {};
-  for (const [dept, v] of Object.entries(d)) {
-    const mins = Number(v && v.minutes);
-    if (Number.isFinite(mins) && mins >= 0) out[dept] = { minutes: Math.floor(mins) };
+  if (d && typeof d === "object") {
+    for (const [dept, v] of Object.entries(d)) {
+      const mins = Number(v && v.minutes);
+      if (dept !== CERT_FORM_KEY && Number.isFinite(mins) && mins >= 0) out[dept] = { minutes: Math.floor(mins) };
+    }
   }
+  if (b && b.trialCertForm === "srm") out[CERT_FORM_KEY] = "srm";
   return Object.keys(out).length ? out : null;
+}
+function durationsFromRow(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const { [CERT_FORM_KEY]: _f, ...rest } = raw;
+  return Object.keys(rest).length ? rest : null;
 }
 function isMissingDurationsColumn(error) {
   const msg = `${error?.message || ""} ${error?.details || ""} ${error?.hint || ""}`.toLowerCase();
@@ -75,7 +86,8 @@ function fromRow(r) {
     color:        r.color || "",
     rackCapacity: Number(r.rack_capacity) || 0,
     items:        Array.isArray(r.items) ? r.items : [],
-    deptDurations: r.dept_durations && typeof r.dept_durations === "object" ? r.dept_durations : null,
+    deptDurations: durationsFromRow(r.dept_durations),
+    trialCertForm: r.dept_durations && r.dept_durations[CERT_FORM_KEY] === "srm" ? "srm" : "standard",
     photoUrl:     typeof r.photo_url === "string" && r.photo_url ? r.photo_url : null,
     // Migration 046 — a retired BOM (KM10/KM15/KM20 → M-10/M-15/M-20) stays
     // for history and labels but is hidden from issuing.
