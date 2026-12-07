@@ -7,7 +7,12 @@ import {
   parseUnifiedDiff, meaningfulRemovals, isBusinessRuleFile, isCommentOrBlank,
   featureWeakenings, ownerRuleWeakenings, evidenceLosses, evidenceList,
   approvalLine, approval, evaluate, report, LABEL, READ_FIRST,
+  extractCiStep, ciStepProblem, ciStepWeakenings, STEP_IF,
 } from "../scripts/logic-lock.mjs";
+import { readFileSync, mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 // Build a git-style diff: files = [{ file, status?, removed?, added? }]
 const mk = (files) => files.map(({ file, status = "modified", removed = [], added = [] }) => [
@@ -216,7 +221,8 @@ test("weakening the lock itself is caught: guard lines removed, or the ci.yml st
   assert.equal(v.ok, false);
   assert.equal(v.items[0].rule, "d");
   const ci = evaluate({ diff: mk([{ file: ".github/workflows/ci.yml", removed: ["        run: node scripts/logic-lock.mjs"] }]),
-    baseCi: "steps:\n  - run: node scripts/logic-lock.mjs\n", headCi: "steps:\n" });
+    baseCi: "jobs:\n  ci:\n    steps:\n      - name: Logic lock\n        if: ${{ !cancelled() && github.event_name == 'pull_request' }}\n        run: node scripts/logic-lock.mjs\n",
+    headCi: "jobs:\n  ci:\n    steps:\n      - run: echo\n" });
   assert.equal(ci.ok, false);
   assert.match(ci.items.map((i) => i.why).join(), /logic-lock step was removed/);
   assert.equal(evaluate({ diff: mk([{ file: "tests/logicLock.test.mjs", added: ["test('more', () => {});"] }]) }).ok, true);
@@ -267,4 +273,100 @@ test("the failure message lists the protected items, the files to read first and
 
 test("an untouched PR reports OK", () => {
   assert.match(report(evaluate({ diff: "" })), /logic-lock: OK/);
+});
+
+// ── Gap 2: the CI self-check judges the real step, not "the text appears somewhere" ──
+const REAL_CI = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
+const stepYml = ({ job = "ci", ifLine = `if: ${STEP_IF}`, run = '          node "$RUNNER_TEMP/logic-lock.mjs"', extra = "" } = {}) => [
+  "name: ci", "on: [pull_request]", "jobs:", `  ${job}:`, "    runs-on: ubuntu-latest", "    steps:",
+  "      - name: Checkout", "        uses: actions/checkout@v4",
+  "      - name: Logic lock (owner approval for removed / changed logic)",
+  "        # comment that mentions scripts/logic-lock.mjs",
+  ...(ifLine ? [`        ${ifLine}`] : []), ...(extra ? [extra] : []),
+  "        run: |", run,
+  "  health:", "    runs-on: ubuntu-latest", "    steps:", "      - run: echo hi", ""].join("\n");
+
+test("the real ci.yml has a live logic-lock step in job ci (pull_request if:, really runs node …logic-lock.mjs)", () => {
+  const st = extractCiStep(REAL_CI);
+  assert.ok(st, "step found");
+  assert.equal(st.job, "ci");
+  assert.equal(ciStepProblem(st), "");
+});
+
+test("CI self-check: an unchanged step, or only its comments changed, passes", () => {
+  assert.deepEqual(ciStepWeakenings(stepYml(), stepYml()), []);
+  assert.deepEqual(ciStepWeakenings(stepYml(), stepYml().replace("comment that mentions", "reworded comment about")), []);
+  assert.deepEqual(ciStepWeakenings(null, stepYml()), [], "main without the step: nothing to weaken");
+});
+
+test("CI self-check: the old text test is not enough — mentioning logic-lock.mjs in a comment while the run does nothing fails", () => {
+  const fake = stepYml({ run: "          echo skipped" });
+  assert.ok(/logic-lock\.mjs/.test(fake), "the file still names the script");
+  assert.match(ciStepWeakenings(stepYml(), fake)[0], /no longer runs `node …logic-lock\.mjs`/);
+});
+
+test("CI self-check: removed step, changed if:, other job, continue-on-error, swallowed exit, changed run all fail", () => {
+  const base = stepYml();
+  const cases = [
+    [base.replace(/      - name: Logic lock[\s\S]*?(?=  health:)/, ""), /was removed/],
+    [stepYml({ ifLine: "if: false" }), /if: is not/],
+    [stepYml({ ifLine: "if: ${{ github.event_name == 'push' }}" }), /if: is not/],
+    [stepYml({ ifLine: "" }), /if: is not/],
+    [stepYml({ job: "lint" }), /moved out of job ci/],
+    [stepYml({ extra: "        continue-on-error: true" }), /continue-on-error/],
+    [stepYml({ run: '          node "$RUNNER_TEMP/logic-lock.mjs" || true' }), /swallows/],
+    [stepYml({ run: '          node "$RUNNER_TEMP/logic-lock.mjs"\n          exit 0' }), /swallows/],
+    [stepYml({ run: "          node scripts/logic-lock.mjs" }), /lines differ from main's/],
+  ];
+  for (const [head, re] of cases) {
+    const w = ciStepWeakenings(base, head);
+    assert.equal(w.length, 1, `expected one finding for ${re}`);
+    assert.match(w[0], re);
+  }
+  const v = evaluate({ diff: "", baseCi: base, headCi: stepYml({ ifLine: "if: false" }) });
+  assert.equal(v.ok, false);
+  assert.equal(v.items[0].rule, "d");
+});
+
+// ── Gap 1: CI runs the BASE copy of the script, so a PR cannot weaken its own judge ──
+function runStepInRepo({ baseHasScript, baseExit = 0 }) {
+  const st = extractCiStep(REAL_CI);
+  const i = st.lines.findIndex((l) => /^\s*run:\s*\|/.test(l));
+  assert.ok(i >= 0, "run: | block");
+  const ind = st.lines[i + 1].length - st.lines[i + 1].trimStart().length;
+  const script = st.lines.slice(i + 1).map((l) => l.slice(ind)).join("\n");
+  const dir = mkdtempSync(join(tmpdir(), "ll-judge-"));
+  const g = (...a) => execFileSync("git", a, { cwd: dir, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    g("init", "-q"); g("config", "user.email", "t@t"); g("config", "user.name", "t"); g("config", "commit.gpgsign", "false");
+    mkdirSync(join(dir, "scripts"));
+    writeFileSync(join(dir, "README"), "base\n");
+    if (baseHasScript) writeFileSync(join(dir, "scripts/logic-lock.mjs"), `console.log("BASE-JUDGE"); process.exit(${baseExit});\n`);
+    g("add", "-A"); g("commit", "-qm", "base");
+    // The PR (HEAD = merge commit, HEAD^1 = base) ships a weakened script that always passes.
+    writeFileSync(join(dir, "scripts/logic-lock.mjs"), 'console.log("PR-JUDGE"); process.exit(0);\n');
+    g("add", "-A"); g("commit", "-qm", "pr");
+    const tmp = join(dir, ".runner-temp"); mkdirSync(tmp);
+    return spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", script], { cwd: dir, encoding: "utf8", env: { ...process.env, RUNNER_TEMP: tmp } });
+  } finally { setTimeout(() => rmSync(dir, { recursive: true, force: true }), 0); }
+}
+
+test("CI step judges with main's copy of the script, not the PR's", () => {
+  const r = runStepInRepo({ baseHasScript: true });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /BASE-JUDGE/);
+  assert.doesNotMatch(r.stdout, /PR-JUDGE/);
+});
+
+test("CI step: when main's judge fails, the step fails even though the PR's copy would pass", () => {
+  const r = runStepInRepo({ baseHasScript: true, baseExit: 1 });
+  assert.notEqual(r.status, 0);
+  assert.match(r.stdout, /BASE-JUDGE/);
+});
+
+test("CI step: main without a copy yet falls back to the PR's copy (the PR that adds the lock)", () => {
+  const r = runStepInRepo({ baseHasScript: false });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /PR-JUDGE/);
+  assert.match(r.stdout, /main has no scripts\/logic-lock\.mjs yet/);
 });

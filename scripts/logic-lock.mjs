@@ -240,6 +240,65 @@ export function approval({ labels = [], body = "" }) {
   return { label, line, ok: label && !!line };
 }
 
+// ── (d) the CI step itself ───────────────────────────────────────────────────
+// The step is judged by its real lines, not by "logic-lock.mjs appears somewhere in ci.yml":
+// it must sit in job `ci`, keep exactly this `if:`, really run `node …logic-lock.mjs`, never
+// `continue-on-error`, and (once main has it) stay line-for-line what main has.
+export const STEP_NAME = "Logic lock";
+export const STEP_IF = "${{ !cancelled() && github.event_name == 'pull_request' }}";
+const indentOf = (l) => l.length - l.trimStart().length;
+const isYamlComment = (l) => /^\s*#/.test(l);
+// → { job, name, lines: [code lines, comments and blanks dropped, right-trimmed] } or null
+export function extractCiStep(yml, name = STEP_NAME) {
+  if (!yml) return null;
+  const L = String(yml).split("\n");
+  let inJobs = false, job = null;
+  for (let i = 0; i < L.length; i++) {
+    const l = L[i];
+    if (/^jobs:\s*$/.test(l)) { inJobs = true; continue; }
+    if (/^\S/.test(l) && !isYamlComment(l)) inJobs = /^jobs:/.test(l);
+    const jm = inJobs && /^  ([A-Za-z0-9_-]+):\s*(#.*)?$/.exec(l);
+    if (jm) { job = jm[1]; continue; }
+    const sm = /^(\s*)- name:\s*(.*?)\s*$/.exec(l);
+    if (!sm || !sm[2].replace(/^["']|["']$/g, "").startsWith(name)) continue;
+    const ind = sm[1].length;
+    const lines = [l.trimEnd()];
+    for (let j = i + 1; j < L.length; j++) {
+      const n = L[j];
+      if (!n.trim() || isYamlComment(n)) continue;
+      if (indentOf(n) <= ind) break;
+      lines.push(n.trimEnd());
+    }
+    return { job, name: sm[2], lines };
+  }
+  return null;
+}
+// "" when the step is a real, blocking pull_request step; otherwise why not.
+export function ciStepProblem(step) {
+  if (!step) return "the logic-lock step was removed";
+  if (step.job !== "ci") return `the logic-lock step moved out of job ci (now in ${step.job || "no job"})`;
+  const ifs = step.lines.filter((l) => /^\s*if:/.test(l)).map((l) => l.trim().replace(/^if:\s*/, ""));
+  if (ifs.length !== 1 || ifs[0] !== STEP_IF) return `the logic-lock step's if: is not ${STEP_IF} (found ${ifs.join(" / ") || "none"})`;
+  if (step.lines.some((l) => /^\s*continue-on-error:\s*(?!false\s*$)/.test(l))) return "the logic-lock step was made continue-on-error";
+  const runIdx = step.lines.findIndex((l) => /^\s*run:/.test(l));
+  if (runIdx < 0) return "the logic-lock step has no run:";
+  const runInd = indentOf(step.lines[runIdx]);
+  const run = [step.lines[runIdx].replace(/^\s*run:\s*[|>]?-?\s*/, ""), ...step.lines.slice(runIdx + 1).filter((l) => indentOf(l) > runInd)];
+  const runsNode = run.some((l) => /^\s*(exec\s+)?node\s+("[^"]*|\S*)logic-lock\.mjs"?\s*(\|\||$)/.test(l) && !/^\s*#/.test(l));
+  if (!runsNode) return "the logic-lock step no longer runs `node …logic-lock.mjs`";
+  if (run.some((l) => /\|\|\s*(true|:|exit 0)\b/.test(l) || /^\s*exit\s+0\b/.test(l))) return "the logic-lock step swallows the script's failure";
+  return "";
+}
+export function ciStepWeakenings(baseCi, headCi) {
+  const b = extractCiStep(baseCi);
+  if (!b) return [];                          // main has no step yet: nothing to weaken
+  const h = extractCiStep(headCi);
+  const p = ciStepProblem(h);
+  if (p) return [p];
+  if (b.lines.join("\n") !== h.lines.join("\n")) return ["the logic-lock step was changed (its lines differ from main's)"];
+  return [];
+}
+
 // ── verdict ──────────────────────────────────────────────────────────────────
 export function evaluate({ diff, baseFeatures = null, headFeatures = null, baseRules = null, headRules = null,
   baseCi = null, headCi = null, labels = [], body = "" }) {
@@ -259,7 +318,7 @@ export function evaluate({ diff, baseFeatures = null, headFeatures = null, baseR
     const st = prot.find((f) => f.file === file)?.status;
     items.push({ rule, where: file, why: `${st === "deleted" ? "file deleted" : `${ls.length} line(s) removed or changed`}: ${ls.slice(0, 3).map((x) => JSON.stringify(x.length > 90 ? x.slice(0, 87) + "…" : x)).join("; ")}${ls.length > 3 ? " …" : ""}` });
   }
-  if (baseCi != null && /logic-lock\.mjs/.test(baseCi) && !/logic-lock\.mjs/.test(headCi || "")) items.push({ rule: "d", where: CI_YML, why: "the logic-lock step was removed" });
+  for (const why of ciStepWeakenings(baseCi, headCi)) items.push({ rule: "d", where: CI_YML, why });
   const appr = approval({ labels, body });
   const triggered = items.length > 0;
   return { triggered, items, approval: appr, ok: !triggered || appr.ok };
