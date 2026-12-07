@@ -123,8 +123,11 @@ export function VendorImportModal({ vendorList, onImport, onClose }) {
           <div onDrop={(e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) parseFile(f); }}
                onDragOver={(e) => e.preventDefault()}
                onClick={() => fileRef.current?.click()}
+               // Keyboard: the file input is hidden, so the drop zone itself is the button.
+               role="button" tabIndex={0}
+               onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                className="rounded-xl border-2 border-dashed cursor-pointer flex flex-col items-center justify-center py-10 transition-all"
-               style={{ borderColor: "var(--border-rim)" }}
+               style={{ fontWeight: "inherit", borderColor: "var(--border-rim)" }}
                onMouseEnter={(e) => e.currentTarget.style.borderColor = "rgba(46, 80, 214,0.4)"}
                onMouseLeave={(e) => e.currentTarget.style.borderColor = "rgba(17,24,39,0.10)"}>
             <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden"

@@ -354,6 +354,10 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
   const isCrit   = item.status === "critical";
   return (
     <tr onClick={() => setSelectedItem({ item: { ...item }, category: item.category })} data-im-status={item.status}
+        // Keyboard: Tab to the row, Enter/Space fires the same onClick (not from the row's own buttons).
+        // style fontWeight "inherit": index.css gives [role="button"] font-weight 600; keeps the row text as it was.
+        role="button" tabIndex={0} aria-label={`${item.code} ${item.name}: open item details`} style={{ fontWeight: "inherit" }}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
         className={`wu-imrow border-b border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors ${isCrit ? "bg-red-500/[0.025]" : ""} ${isNew ? "bg-blue-500/[0.08]" : ""}`}>
       <td className="im-c-code px-4 py-4 text-xs font-mono font-bold text-blue-600 whitespace-nowrap">{item.code}</td>
       <td className="im-c-name px-4 py-4 text-xs font-semibold max-w-[160px]" style={{ color: "var(--text-strong)" }}>

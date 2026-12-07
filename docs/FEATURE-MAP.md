@@ -81,6 +81,11 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   on any change, `liveRecord`, `coalesce`; migrations 064, 067).
 * **Local mode:** every store also works on localStorage when Supabase is off (`config/env.js` `isSupabaseEnabled`).
 * **Dates are IST** (`stores/localDate.js`, `utils/vendorOnTime.js:20`).
+* **Keyboard access for clickable rows / cards** (2026-12-07): the Item Master row, Order Pipeline PO search row,
+  old Purchase row, Outward BOM card (and its compact Machine Tracker row), Vendor card, the Item / Vendor import
+  drop zones and the WhatsApp photo carry `role="button"`, `tabIndex`, and Enter / Space that re-fire the same
+  `onClick` (ignored when the key comes from a button inside). Focus ring = the global `:focus-visible` outline.
+  Pinned by `tests/e2e/keyboard-rows-cards.mjs`.
 * **ERP screens are English only** (`tests/englishOnlyUi.test.mjs`).
 
 ---
