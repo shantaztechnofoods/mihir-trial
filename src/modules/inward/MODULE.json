@@ -42,6 +42,9 @@
     "shared/ui/primitives.jsx"
   ],
   "core": {
+    "auth": [
+      "auth/auditStore.js"
+    ],
     "config": [
       "config/env.js"
     ],

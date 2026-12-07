@@ -4,7 +4,7 @@
 // wires the returned handlers into the pages exactly as before.
 import { isSupabaseEnabled } from "../../config/env.js";
 import { recomputeStatus, fmtDate, roundQty } from "../../shared/format.js";
-import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory } from "../../stores/itemsStore.js";
+import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory, fetchItemStock } from "../../stores/itemsStore.js";
 import { generateItemCode, fillBlankItemFields } from "./itemImport.js";
 
 export function createItemMasterHandlers(shell) {
@@ -258,12 +258,29 @@ export function createItemMasterHandlers(shell) {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only Super Admin can perform inventory corrections" };
     const item = items[category]?.find((i) => i.code === code);
     if (!item) return { success: false, error: "Item not found" };
-    const oldStock = item.stock;
+    // 2026-12-07 (data-safety C-2) — the delta was computed from the screen's stock, which can be
+    // behind another device: "set to 50" with 40 on screen and 45 in the database landed at 55.
+    // The owner's intent stays "set stock to the counted number": the delta now starts from the
+    // stock the database holds right now. A failed read changes nothing.
+    let liveStock = null;
+    if (isSupabaseEnabled()) {
+      const live = await fetchItemStock(code);
+      if (!live || !live.ok) return { success: false, error: `Could not read the live stock of ${item.name || code} (${(live && live.error) || "no answer"}) — nothing was changed. Try again.` };
+      liveStock = live.stock;
+    }
+    const oldStock = liveStock != null ? liveStock : item.stock;
     const delta    = roundQty(newStock - oldStock);
     const dateStr  = fmtDate(new Date());
+    let dbStockAfter = null;
     if (isSupabaseEnabled()) {
+      // Already at the counted number: nothing to move (the RPC refuses a zero movement).
+      if (delta === 0) {
+        if (typeof shell.reconcileItems === "function") shell.reconcileItems();
+        return { success: false, unchanged: true, error: `Stock of ${item.name || code} is already ${oldStock} — nothing was changed.` };
+      }
       const res = await updateStockAndHistory(category, code, delta, `Correction: ${reason || "Super Admin adjustment"}`);
       if (!res.success) { saveFailed("Stock correction", res.error); return { success: false, error: res.error }; }
+      dbStockAfter = typeof res.newStock === "number" ? res.newStock : (res.newStock != null ? Number(res.newStock) : null);
     }
     setItems((prev) => ({
       ...prev,
@@ -282,8 +299,17 @@ export function createItemMasterHandlers(shell) {
       qty: delta,
       oldValue: { stock: oldStock },
       newValue: { stock: newStock },
-      details: { reason, category, delta },
+      details: { reason, category, delta, ...(liveStock != null && liveStock !== item.stock ? { screenStock: item.stock, liveStock } : {}) },
     });
+    if (isSupabaseEnabled()) {
+      // Reconcile: re-read the database so the screen shows what was really stored.
+      if (typeof shell.reconcileItems === "function") shell.reconcileItems();
+      if (dbStockAfter != null && Number.isFinite(dbStockAfter) && roundQty(dbStockAfter) !== roundQty(Math.max(0, newStock))) {
+        const warn = typeof shell.flashStockError === "function" ? shell.flashStockError : (m) => notSaved?.("Stock correction", m);
+        warn(`${item.name || code} changed on another device during the correction: the database now holds ${dbStockAfter}, not ${newStock}. Count again and correct.`);
+        return { success: true, mismatch: true, dbStock: dbStockAfter };
+      }
+    }
     return { success: true };
   };
 

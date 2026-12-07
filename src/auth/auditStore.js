@@ -67,15 +67,19 @@ function tryWriteToSupabase(full) {
           status, statusText,
         });
       }
+      // 2026-12-07 (data-safety C-4) — tell the operator (red "Not saved" toast via App).
+      reportAuditFail(full, error.message || "audit row was refused");
     } else {
       if (typeof console !== "undefined") {
         console.info("[audit→supabase] insert OK", { status, data });
       }
+      markAuditSynced(full.id);
     }
   }).catch((err) => {
     if (typeof console !== "undefined") {
       console.error("[audit→supabase] insert threw", err);
     }
+    reportAuditFail(full, (err && err.message) || String(err));
   });
 }
 
@@ -93,9 +97,56 @@ export function getAuditLog() {
   return [];
 }
 
+// 2026-12-07 (data-safety C-4) — an audit row the database did not save, or a
+// local copy the browser could not store, is no longer silent: App registers a
+// listener that shows the existing red "Not saved" toast. Never throws.
+let auditFailListener = null;
+export function setAuditFailListener(cb) {
+  auditFailListener = typeof cb === "function" ? cb : null;
+  return () => { if (auditFailListener === cb) auditFailListener = null; };
+}
+function reportAuditFail(full, message) {
+  if (!auditFailListener) return;
+  try { auditFailListener({ entry: full || null, message: String(message || "unknown error") }); } catch { /* ignore */ }
+}
+export const AUDIT_QUOTA_MSG = "The audit history on this device is full — new audit rows are not kept on this device. Tell the admin.";
+
+// 2026-12-07 (data-safety C-4) — with Supabase the database is the record, so the
+// local copy keeps only the newest AUDIT_LOCAL_CAP rows. A row whose database save
+// has not been confirmed (syncPending) is never dropped. Local mode: localStorage IS
+// the record — no cap.
+export const AUDIT_LOCAL_CAP = 2000;
+export function capAuditList(list, cap = AUDIT_LOCAL_CAP) {
+  if (!Array.isArray(list) || list.length <= cap) return list;
+  return [...list.slice(0, cap), ...list.slice(cap).filter((a) => a && a.syncPending)];
+}
+
+function persistLocal(list) {
+  if (isSupabaseEnabled()) list = capAuditList(list);
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {
+    // Was a silent `catch {}`: at the ~5 MB quota new entries vanished from the
+    // local list with no message.
+    if (typeof console !== "undefined") console.error("[audit] local save failed", e);
+    reportAuditFail(list[0], AUDIT_QUOTA_MSG);
+  }
+  return list;
+}
+
 function persistAndNotify(list) {
-  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {}
+  list = persistLocal(list);
   listeners.forEach((cb) => { try { cb(list); } catch {} });
+}
+
+// The database confirmed the row: clear its syncPending flag so the cap may drop it later.
+function markAuditSynced(id) {
+  const cur = getAuditLog();
+  if (!cur.some((a) => a && a.id === id && a.syncPending)) return;
+  // Storage only: the flag is bookkeeping, the screens need no re-render for it.
+  persistLocal(cur.map((a) => {
+    if (!a || a.id !== id) return a;
+    const { syncPending: _drop, ...rest } = a;
+    return rest;
+  }));
 }
 
 // opts.mirror=false: local entry only (used when the DB already wrote the
@@ -124,6 +175,9 @@ export function appendAudit(entry, opts = {}) {
     details:   null,
     ...entry,
   };
+  // 2026-12-07 (data-safety C-4) — not yet confirmed by the database: the local cap keeps it.
+  const mirrored = opts.mirror !== false && isSupabaseEnabled();
+  if (mirrored) full.syncPending = true;
   const next = [full, ...getAuditLog()];
   persistAndNotify(next);
   if (opts.mirror !== false) tryWriteToSupabase(full);
@@ -166,4 +220,19 @@ export async function fetchRecentAuditByType(type, sinceIso) {
     if (error) { console.warn("[audit:fetchByType] failed", error.message); return []; }
     return Array.isArray(data) ? data : [];
   } catch (e) { console.warn("[audit:fetchByType] threw", e); return []; }
+}
+
+// 2026-12-07 (data-safety C-1) — same read as fetchRecentAuditByType, but it SAYS when the
+// read failed ({ ok: false, error }) instead of returning [] — a guard that must decide
+// "already done on another device?" may not treat a failed read as "no marker".
+export async function fetchRecentAuditByTypeChecked(type, sinceIso) {
+  if (!isSupabaseEnabled()) return { ok: true, rows: getAuditLog().filter((a) => a && a.type === type && (!sinceIso || String(a.ts || "") >= sinceIso)) };
+  const c = getSupabase(); if (!c) return { ok: false, error: "no database connection" };
+  try {
+    let q = c.from("audit_log").select("type, ref, user_name, ts, details").eq("type", type);
+    if (sinceIso) q = q.gte("ts", sinceIso);
+    const { data, error } = await q.order("ts", { ascending: false }).limit(500);
+    if (error) { console.warn("[audit:fetchByTypeChecked] failed", error.message); return { ok: false, error: error.message }; }
+    return { ok: true, rows: Array.isArray(data) ? data : [] };
+  } catch (e) { console.warn("[audit:fetchByTypeChecked] threw", e); return { ok: false, error: (e && e.message) || String(e) }; }
 }
