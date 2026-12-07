@@ -244,7 +244,11 @@ export function rackViewLog(machineLog = [], handovers = []) {
 // Returns { ok, why, key, empty, lines, short }.
 export function bomFillCheck(bomKey, bomDefs = {}, stockOf = () => undefined) {
   const def = bomKey ? bomDefs[bomKey] : null;
-  const res = (why, extra = {}) => ({ ok: !why, why, key: bomKey, empty: false, lines: [], short: [], ...extra });
+  // 2026-12-07 (owner) — `fillable`: Fill Rack is never hidden because of
+  // stock. A BOM that exists, is live and has components can always be
+  // filled; short lines are issued as far as stock goes and the rest become
+  // "Part not issued at BOM Outward" pending jobs (Stores, owed).
+  const res = (why, extra = {}) => ({ ok: !why, why, key: bomKey, empty: false, lines: [], short: [], fillable: !why, ...extra });
   if (!bomKey) return res("No BOM is mapped to this rack");
   if (!def || def.retiredAt) return res(`Create the ${bomKey} BOM first`);
   const items = (def.items || []).filter((l) => l && l.code);
@@ -256,7 +260,7 @@ export function bomFillCheck(bomKey, bomDefs = {}, stockOf = () => undefined) {
     return { code: l.code, need, have, inv: inv || null, ok: !!inv && need > 0 && have >= need, unknown: !inv };
   });
   const short = lines.filter((l) => !l.ok);
-  if (short.length) return res(`Some ${bomKey} components are short: ${short.map((l) => l.code).join(", ")}`, { lines, short });
+  if (short.length) return res(`Some ${bomKey} components are short: ${short.map((l) => l.code).join(", ")}`, { lines, short, fillable: true });
   return res("", { lines, short });
 }
 

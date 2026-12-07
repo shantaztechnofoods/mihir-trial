@@ -157,6 +157,33 @@ export function profileRefresh(current, next) {
   return { changed, roleChanged: changed && current.role !== next.role };
 }
 
+// Regression-hunt 13 #1 (2026-12-07) — before #401 every tab refocus re-fired
+// SIGNED_IN and reloaded profile + roles + users, so an open tab picked up a
+// Roles-page permission edit or a new user. The refocus SIGNED_IN is still
+// ignored (that is what kept phones signed in), but every "ok" account re-check
+// (refocus, or the 5-min timer) now reloads the roles map and the user list
+// again. A failed or empty read keeps what is on screen (never signs out).
+// Returns { rolesMap, users } — each null when it must not be applied.
+export async function reloadRolesAndUsers({ fetchRoles, fetchUsers, timeoutMs = AUTH_TIMEOUT_MS } = {}) {
+  const safe = async (fn) => {
+    if (typeof fn !== "function") return null;
+    try { return await withTimeout(fn(), timeoutMs); } catch { return null; }
+  };
+  const [rolesMap, users] = await Promise.all([safe(fetchRoles), safe(fetchUsers)]);
+  return {
+    rolesMap: isEmptyRoles(rolesMap) ? null : rolesMap,
+    users: Array.isArray(users) && users.length ? users : null,
+  };
+}
+
+// True when two plain JSON values hold the same data (used to skip a no-op
+// setState after a refocus reload). A value that cannot be serialised counts
+// as different, so it is applied.
+export function sameData(a, b) {
+  if (a === b) return true;
+  try { return JSON.stringify(a) === JSON.stringify(b); } catch { return false; }
+}
+
 /** Quiet-retry delay: 5 s, 10 s, 20 s, 40 s, then 60 s. */
 export function quietRetryDelay(attempt) {
   const n = Math.max(0, Number(attempt) || 0);

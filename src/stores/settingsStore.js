@@ -6,8 +6,18 @@ import { getSupabase } from "../supabase/client.js";
 
 const LOCAL_KEY = "erp_settings";
 
+// Hardening (harden/stores-utils): only a plain object is a settings value. A
+// corrupt / hand-edited cache ("\"abc\"", "[1,2]", "42") used to be returned
+// as-is and App spread it into settings ({ ...prev, ..."abc" } → keys 0,1,2),
+// which the next Save then wrote to the database.
 export function getSettingsLocal() {
-  try { const s = localStorage.getItem(LOCAL_KEY); if (s) return JSON.parse(s); } catch {}
+  try {
+    const s = localStorage.getItem(LOCAL_KEY);
+    if (s) {
+      const v = JSON.parse(s);
+      if (v && typeof v === "object" && !Array.isArray(v)) return v;
+    }
+  } catch {}
   return null;
 }
 function setSettingsLocal(v) {

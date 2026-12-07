@@ -21,14 +21,14 @@ test("audit merge: local copy of a DB row is not shown twice (different ts and u
   assert.equal(out[0].id, 1);
 });
 
-test("audit merge: a local row newer than the DB and not synced yet stays visible", () => {
+test("audit merge: a local row not in the DB (syncing or failed) stays visible, newer or older", () => {
   const remote = [{ id: 1, ts: "2026-12-06T10:00:00.000Z", type: "po_created", ref: "PO-1", action: "Created PO-1" }];
   const local  = [
     { ts: "2026-12-06T10:05:00.000Z", type: "po_approved", ref: "PO-1", action: "Approved PO-1" },
-    { ts: "2026-12-06T09:00:00.000Z", type: "login", ref: "", action: "Login" },  // older than newest DB row → hidden
+    { ts: "2026-12-06T09:00:00.000Z", type: "login", ref: "", action: "Login" },  // older, but not in the DB → kept (2026-12-07)
   ];
   const out = mergeAuditRows(remote, local);
-  assert.deepEqual(out.map((r) => r.type), ["po_approved", "po_created"]);
+  assert.deepEqual(out.map((r) => r.type), ["po_approved", "po_created", "login"]);
 });
 
 test("audit merge: same type+ref+action more than 2 minutes apart are different actions", () => {
@@ -222,15 +222,13 @@ test("backup: hitting the row safety cap is a named error, not a quiet success",
   assert.match(failureText(res.failed), /Backup stopped: Machine hand-overs/);
 });
 
-test("backup: Super Admin / Admin only (canDo checked) and every attempt audited", () => {
-  const yes = () => true, no = () => false;
-  assert.equal(canBackupData({ role: "super_admin" }, yes), true);
-  assert.equal(canBackupData({ role: "Admin" }, yes), true);
-  assert.equal(canBackupData({ role: "Admin" }, no), false);
-  assert.equal(canBackupData({ role: "Purchase Manager" }, yes), false);
-  assert.equal(canBackupData(null, yes), false);
+test("backup: any signed-in role with Settings access (owner, 2026-12-07) and every attempt audited", () => {
+  assert.equal(canBackupData({ role: "super_admin" }), true);
+  assert.equal(canBackupData({ role: "Admin" }), true);
+  assert.equal(canBackupData({ role: "Purchase Manager" }), true);
+  assert.equal(canBackupData(null), false);
   const src = read("src/modules/settings/SettingsPage.jsx");
-  assert.match(src, /const canBackup = canBackupData\(currentUser, canDo\)/);
+  assert.match(src, /const canBackup = canBackupData\(currentUser\)/);
   assert.match(src, /if \(!canBackup\) \{/);
   assert.match(src, /\{canBackup && \(/);
   assert.match(src, /type: "data_backup_downloaded"/);

@@ -16,6 +16,7 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `TrialCertificateSheet.jsx` | 487 |
 | `handlers.js` | 34 |
 | `index.js` | 5 |
+| `certRules.js` | 36 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `TrialCertificateModal`, `TrialCertificatePrintModal`, `TC_SHEET_CSS`, `tcSigSrc`, `TrialCertificateSheet`
