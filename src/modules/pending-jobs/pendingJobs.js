@@ -80,32 +80,64 @@ export const flagField = (selector) => {
 };
 
 // ── 2026-12-06 — pending-job ownership, closing and fit-on-receipt ───────────
-// Who may act on a job. Admin: any job. Everyone else: only the department the
-// job is ASSIGNED to (the department that owes the work). An unassigned job
-// falls back to the department the machine is in now. A user with no
-// department assignment stays unscoped, as everywhere else (the database
-// scopes them). A Stores part job may also be received by a user who holds
-// the stock-inward permission. The machine's current department alone is no
-// longer enough — it let one department close work another department owed.
+// Who may act on a job. Admin: any job.
+// 2026-12-07 (owner, restore 950a982) — everyone else: the department the job
+// is ASSIGNED to OR the department that HOLDS the machine now (the database
+// rule pending_can_act, migration 058), so the receiving department can again
+// close an Accept-time job and Assembly can again mark "Part received" on a
+// Stores job of its machine. "BOM Issued" (on the rack) counts as Assembly,
+// as in the database (eff_dept). A user with no department assignment stays
+// unscoped, as everywhere else (the database scopes them). A Stores part job
+// may also be received by a user who holds the stock-inward permission.
+const effDept = (d) => (d === "BOM Issued" ? "Assembly" : d);
 export const pendingJobOwnedBy = (job, machine, myDepartments = []) => {
   const depts = (Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean);
   if (depts.length === 0) return true;
   const assigned = String(job?.assignedDepartment || "").trim();
-  if (assigned) return depts.includes(assigned);
-  const now = machine ? (machine.currentDepartment || machine.stage || "") : "";
+  if (assigned && depts.includes(effDept(assigned))) return true;
+  const now = effDept(machine ? (machine.currentDepartment || machine.stage || "") : "");
   return !!now && depts.includes(now);
 };
 
-export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, action = "complete" } = {}) => {
+// 2026-12-07 — fit_pending_part (migration 078) issues a received part to the
+// machine only for an admin, a Finish & Transfer user of the job's department
+// (or of the machine's department when the job has none), or a Stores job for
+// a stock-inward user. Used to hide "Part received" from a non-admin with NO
+// department list (the database refuses both the receipt and the fit), and to
+// skip a fit call the database would refuse (the part then stays in stock,
+// as it did before 6 Dec, with a plain message).
+export const fitAllowedByDb = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false } = {}) => {
+  if (!job) return false;
+  if (isAdmin) return true;
+  if (String(job.assignedDepartment || "") === "Stores" && canInward) return true;
+  const depts = (Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean);
+  const owner = String(job.assignedDepartment || "").trim() || String(machine ? (machine.currentDepartment || "") : "").trim();
+  return !!canFinish && !!owner && depts.includes(effDept(owner));
+};
+
+export const canActOnPendingJob = ({ job, machine = null, isAdmin = false, myDepartments = [], canFinish = false, canInward = false, unscoped = false, action = "complete", dbScoped = false } = {}) => {
   if (!job) return false;
   if (isAdmin) return true;
   if (action === "receive" && job.assignedDepartment === "Stores" && canInward) return true;
+  // 2026-12-07 — with the database, a non-admin without departments cannot
+  // receive (pending_can_act / fit_pending_part refuse): hide "Part received".
+  // Work completed / Close job likewise. A permission-unscoped user (Machines →
+  // updateStage / configDept / release, the database's dept_unscoped) may still
+  // receive and complete (receive_pending_part / pending_can_act, 058).
+  const noDepts = !(Array.isArray(myDepartments) ? myDepartments : []).filter(Boolean).length;
+  if (dbScoped && noDepts && !unscoped) return false;
   return !!canFinish && pendingJobOwnedBy(job, machine, myDepartments);
 };
 
 // The department to record on a receipt / completion: the actor's own, never
-// the job's assigned department on their behalf. Admins without a department
-// are recorded as "Admin"; an empty string lets the caller fall back.
+// the job's assigned department on their behalf. An empty string lets the
+// caller fall back.
+// 2026-12-07 — an admin without a department is recorded with the machine's
+// CURRENT department (as before #408), never a made-up "Admin" department that
+// reports grouped separately and the Report Center filter dropped.
+// dept_unscoped() (migration 058) for a non-admin: these permissions see every department.
+export const dbUnscopedBy = (canDoFn) => typeof canDoFn === "function" && ["updateStage", "configDept", "release"].some((a) => !!canDoFn("machines", a));
+
 export const pendingJobActorDepartment = ({ currentUser, job, machine = null } = {}) => {
   const depts = Array.isArray(currentUser?.departments) ? currentUser.departments.filter(Boolean) : [];
   const assigned = String(job?.assignedDepartment || "").trim();
@@ -113,7 +145,7 @@ export const pendingJobActorDepartment = ({ currentUser, job, machine = null } =
   if (assigned && depts.includes(assigned)) return assigned;
   if (now && depts.includes(now)) return now;
   if (depts.length) return depts[0];
-  if (currentUser?.role === "super_admin" || currentUser?.role === "Admin") return "Admin";
+  if (currentUser?.role === "super_admin" || currentUser?.role === "Admin") return now || "";
   return "";
 };
 

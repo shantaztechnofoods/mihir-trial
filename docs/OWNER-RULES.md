@@ -22,8 +22,8 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 5 | Short parts at BOM issue go to the Stores owed pending list and never block the rack fill (2026-12-07) | TODO: not on main yet (main blocks a rack fill with short parts ('every component must be issued in full'); short lines do not become Stores owed jobs yet (fix/fill-rack-shortage not merged)) |
 | 6 | Direct Production is allowed with short parts; the short parts go to Stores pending (2026-12-07) | TODO: not on main yet (main disables Direct Production while any part is short (fix/direct-production not merged)) |
 | 7 | A part not issued at BOM Outward becomes a job owed by Stores on that machine (no stock moves) | locked |
-| 8 | Owed work stays on the raising department's list after the machine is transferred | locked |
-| 9 | Only the assigned department (or an admin) can close a pending job; Stores parts may be received by inward users | locked |
+| 8 | Owed work stays on the raising department's list after the machine is transferred; the department holding the machine may also close it (restored to pre-6-Dec behaviour, owner 7 Dec 11:01) | locked |
+| 9 | The assigned department, the department holding the machine (BOM Issued = Assembly) or an admin can close a pending job; Stores parts may be received by inward users (restored to pre-6-Dec behaviour, owner 7 Dec 11:01) | locked |
 | 10 | A machine with an open owed job cannot become Ready | UNCONFIRMED: no owner source; contradicts PR #43 (2026-11-01, 'Issues are tracking, not a gate') and the shantaz-erp-workflows skill. Ask the owner before any code change. (The FEATURE-MAP lines saying owed parts block Ready are stale vs PR #43.) |
 | 11 | Part received means fitted: the received part is issued straight to the machine (2026-12-06) | locked |
 | 12 | READY is reached only through the Trial Certificate: Change stage to Ready is refused (2026-10-30) | locked |

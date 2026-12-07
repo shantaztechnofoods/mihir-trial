@@ -174,7 +174,8 @@ test("#5 resume adoption matches on serial + reason and never adopts one row twi
 
 test("#5 Accept saves one job per keyed row and the toast counts what was saved", () => {
   const h = read("src/modules/machine-tracker/handlers.js");
-  assert.match(h, /const faultRows = keyedPendingJobs\(cleanPendingJobs\(pendingItemsToRaise\), "fault"\);/);
+  // 2026-12-07 (owner, restore 950a982): identical rows are kept (keepDuplicates) — see tests/mtRegressions.test.mjs.
+  assert.match(h, /const faultRows = keyedPendingJobs\(cleanPendingJobs\(pendingItemsToRaise\), "fault", \{ keepDuplicates: true \}\);/);
   assert.match(h, /for \(const \{ key: jobKey, job \} of faultRows\)/);
   assert.doesNotMatch(h, /`fault:\$\{String\(desc\)/);
   assert.doesNotMatch(h, /`owed:\$\{String\(job\.description\)/);
@@ -199,7 +200,9 @@ test("Issue now: a Mechanical user with Outward → BOM closes a job assigned to
     issuePendingRef: { current: new Set() }, receivePartRef: { current: new Set() },
     items: { Spares: [{ code: "P-1", name: "Belt", unit: "pc", stock: 10 }] },
     logAudit: (a) => audits.push(a), saveFailed: () => {},
-    machineLog: [{ id: 7, bomKey: "M-7", currentDepartment: "Mechanical", stage: "Mechanical" }],
+    // 2026-12-07 (fix/mt-regressions): the machine sits in a THIRD department — the department holding
+    // the machine may close its jobs again (restored), so Mechanical must neither owe nor hold it here.
+    machineLog: [{ id: 7, bomKey: "M-7", currentDepartment: "Electrical", stage: "Electrical" }],
     pendingHandoverItems: items, reconcileItems: () => {}, sendWhatsApp: () => {}, setOutwardLog: () => {},
     setPendingHandoverItems: (fn) => { items = typeof fn === "function" ? fn(items) : fn; }, settings: {},
   });

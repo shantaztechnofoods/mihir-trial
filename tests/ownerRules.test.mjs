@@ -191,11 +191,13 @@ test("A part not issued at BOM Outward becomes a job owed by Stores on that mach
 // 2. Pending jobs, owed work and Ready
 // ═════════════════════════════════════════════════════════════════════════
 
-test("Owed work stays on the raising department's list after the machine is transferred", () => {
+test("Owed work stays on the raising department's list after the machine is transferred; the department holding the machine may also close it (restored to pre-6-Dec behaviour, owner 7 Dec 11:01)", () => {
   const job = { kind: "owed", assignedDepartment: "Mechanical", status: "open" };
   const nowInElectrical = machine({ stage: "Electrical", currentDepartment: "Electrical" });
   assert.equal(PJ.pendingJobOwnedBy(job, nowInElectrical, ["Mechanical"]), true, "still Mechanical's job");
-  assert.equal(PJ.pendingJobOwnedBy(job, nowInElectrical, ["Electrical"]), false, "not the department the machine moved to");
+  // 2026-12-07 — restored to pre-6-Dec behaviour (owner 7 Dec 11:01): the department now holding the machine may close it too (DB pending_can_act) …
+  assert.equal(PJ.pendingJobOwnedBy(job, nowInElectrical, ["Electrical"]), true, "the department holding the machine");
+  assert.equal(PJ.pendingJobOwnedBy(job, nowInElectrical, ["Trial"]), false, "a third department cannot");
   // Finish & Transfer raises the owed job against the SENDING department …
   const Hs = readSrc("src/modules/machine-tracker/handlers.js");
   const raise = slice(Hs, "for (const job of [...cleanPendingJobs(owedItems), ...checklistJobs])", "followUps.push({ kind: \"job\"");
@@ -207,11 +209,16 @@ test("Owed work stays on the raising department's list after the machine is tran
   assert.match(P, /\{ key: "owed",\s+label: "Still owed",/);
 });
 
-test("Only the assigned department (or an admin) can close a pending job; Stores parts may be received by inward users", () => {
+test("The assigned department, the department holding the machine (BOM Issued = Assembly) or an admin can close a pending job; Stores parts may be received by inward users (restored to pre-6-Dec behaviour, owner 7 Dec 11:01)", () => {
   const job = { kind: "owed", assignedDepartment: "Stores" };
   assert.equal(PJ.canActOnPendingJob({ job, isAdmin: true }), true);
   assert.equal(PJ.canActOnPendingJob({ job, myDepartments: ["Trial"], canFinish: true }), false);
   assert.equal(PJ.canActOnPendingJob({ job, myDepartments: ["Trial"], canInward: true, action: "receive" }), true);
+  // restored to pre-6-Dec behaviour (owner 7 Dec 11:01): the department holding the machine; "BOM Issued" = Assembly
+  const owedByMech = { kind: "fault", assignedDepartment: "Mechanical" };
+  assert.equal(PJ.canActOnPendingJob({ job: owedByMech, machine: machine({ stage: "Electrical", currentDepartment: "Electrical" }), myDepartments: ["Electrical"], canFinish: true }), true);
+  assert.equal(PJ.canActOnPendingJob({ job: owedByMech, machine: machine({ stage: "Electrical", currentDepartment: "Electrical" }), myDepartments: ["Trial"], canFinish: true }), false);
+  assert.equal(PJ.canActOnPendingJob({ job, machine: machine({ stage: "BOM Issued", currentDepartment: "BOM Issued" }), myDepartments: ["Assembly"], canFinish: true, action: "receive" }), true);
 });
 
 test("A machine with an open owed job cannot become Ready", { todo: "UNCONFIRMED, needs the owner's yes: no owner source found, and it contradicts PR #43 (2026-11-01, 'Issues are tracking, not a gate') and the shantaz-erp-workflows skill (pending jobs are TRACKING, never gates). Do not add a gate until the owner confirms." }, () => {
