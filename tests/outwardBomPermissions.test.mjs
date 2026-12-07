@@ -16,25 +16,29 @@ test("#1 manual outward: Enter key and handleManualSubmit need outward.manual", 
 });
 
 // ── 2. Edit BOM menu + BOMDrawer gates ──
-test("#2 Edit BOM menu item needs outward.editBOM; drawer gets canDo", () => {
-  assert.match(outward, /\{canDo\("outward","editBOM"\) && \(\s*<button onClick=\{\(\) => \{ setActionsKey\(null\); setActiveSerial\(""\); setFillTarget\(null\); setOpenBOM\(bomKey\); \}\}/);
+// 2026-12-07 (owner yes 17:29, restore PR): the menu entry is shown again to
+// outward.bom logins (as "View BOM" when they lack editBOM); editing inside the
+// drawer still needs editBOM. Issue Stock needs outward.bom only (kit issue
+// without a serial is back, as before ce54936).
+test("#2 Edit/View BOM menu item for editBOM or outward.bom; drawer gets canDo", () => {
+  assert.match(outward, /\{\(canDo\("outward","editBOM"\) \|\| canDo\("outward","bom"\)\) && \(\s*<button onClick=\{\(\) => \{ setActionsKey\(null\); setActiveSerial\(""\); setFillTarget\(null\); setOpenBOM\(bomKey\); \}\}/);
   assert.match(outward, /canDo=\{canDo\}\s*\/>/);
 });
-test("#2 BOMDrawer: Edit needs editBOM, Issue needs outward.bom AND a serial", () => {
+test("#2 BOMDrawer: Edit needs editBOM, Issue needs outward.bom (serial optional)", () => {
   assert.match(drawer, /canDo = \(\) => false \}\) \{/, "default must deny");
   assert.match(drawer, /const canEditBOM\s+= canDo\("outward", "editBOM"\);/);
-  assert.match(drawer, /const canIssueStock = canDo\("outward", "bom"\) && !!\(serialNo && String\(serialNo\)\.trim\(\)\);/);
+  assert.match(drawer, /const canIssueStock = canDo\("outward", "bom"\);/);
   assert.match(drawer, /\{!rackSet && canEditBOM && \(/);
-  assert.match(drawer, /if \(!canIssueStock\) return;\s+\/\/ no permission, or no serial/);
+  assert.match(drawer, /if \(!canIssueStock\) return;\s+\/\/ no outward\.bom permission/);
   assert.match(drawer, /if \(!canEditBOM \|\| editSaving\) return;/);
   assert.match(drawer, /\{!canIssueStock \? \(\s*<span data-issue-locked/);
 });
 
-// ── 4. Duplicate / Archive need editBOM; Duplicate failure shows a toast ──
-test("#4 Duplicate and Archive need outward.editBOM; failed Duplicate toasts", () => {
-  assert.match(outward, /onDuplicateBOM && canDo\("outward","editBOM"\)/);
-  assert.match(outward, /onDeleteBOM && computeBOMDeletionInfo && canDo\("outward","editBOM"\)/);
-  assert.ok(!/onDuplicateBOM && canDo\("outward","bom"\)/.test(outward));
+// ── 4. Duplicate / Archive: shown to outward.bom again (owner yes 2026-12-07);
+// the write still needs editBOM (handler refusal, see "handlers refuse" below + RLS).
+test("#4 Duplicate and Archive shown for editBOM or outward.bom; failed Duplicate toasts", () => {
+  assert.match(outward, /onDuplicateBOM && \(canDo\("outward","editBOM"\) \|\| canDo\("outward","bom"\)\)/);
+  assert.match(outward, /onDeleteBOM && computeBOMDeletionInfo && \(canDo\("outward","editBOM"\) \|\| canDo\("outward","bom"\)\)/);
   assert.match(outward, /Could not duplicate \$\{bomKey\}/);
 });
 
@@ -73,12 +77,12 @@ mock.module("../src/stores/pendingStore.js", { namedExports: { updatePendingBomK
 mock.module("../src/stores/checklistsStore.js", { namedExports: { createTemplate: async () => ({ success: true }), updateTemplate: async () => ({ success: true }) } });
 const { createBomHandlers } = await import("../src/modules/bom/handlers.js");
 
-function harness({ bomDefs, machineLog = [], removeResults = {} }) {
+function harness({ bomDefs, machineLog = [], removeResults = {}, canDo }) {
   let defs = { ...bomDefs };
   const audits = [], notes = [];
   const shell = {
-    bomDefs: defs, machineLog,
-    call: async (name, id) => { assert.equal(name, "inventory.removeRackMachine"); const r = removeResults[id]; if (r instanceof Error) throw r; return r || { success: true, restored: 2 }; },
+    bomDefs: defs, machineLog, canDo,
+    call: async (name, id) => { assert.equal(name, "inventory.removeRackMachine"); calls.push(["remove", id]); const r = removeResults[id]; if (r instanceof Error) throw r; return r || { success: true, restored: 2 }; },
     logAudit: (a) => audits.push(a), notSaved: (w, e) => notes.push([w, e]), saveFailed: (w, e) => notes.push([w, e]),
     setBomDefs: (fn) => { defs = typeof fn === "function" ? fn(defs) : fn; },
     setChecklistTemplates: () => {}, setMachineLog: () => {}, setOutwardLog: () => {}, setPendingLog: () => {},
@@ -166,4 +170,28 @@ test("#5 drawer awaits update before rename and passes the saved BOM", () => {
   const iu = body.indexOf("await onUpdateBOM(bomKey, saved)");
   const ir = body.indexOf("await onRenameBOM(bomKey, newKey, newLabel, saved)");
   assert.ok(iu > 0 && ir > iu);
+});
+
+// 2026-12-07 restore PR — the ⋮ menu shows Duplicate / Archive to outward.bom
+// logins again, but the write still needs outward.editBOM (same rule as RLS
+// bom_insert / bom_update): refused BEFORE any local copy or rack removal.
+test("handlers refuse Duplicate / Archive without outward.editBOM (nothing written, no rack removal)", async () => {
+  calls.length = 0;
+  const storeManager = (m, a) => m === "outward" && a === "bom";
+  const machineLog = [{ id: 7, bomKey: "B1", stage: "BOM Issued", serialNo: "S-7" }];
+  const t = harness({ bomDefs: { B1: { label: "One", items: [{ code: "A", qty: 1 }] } }, machineLog, canDo: storeManager });
+  const d = t.h.handleDuplicateBOM("B1");
+  assert.equal(d.success, false);
+  assert.match(d.error, /Edit BOM permission/);
+  assert.deepEqual(Object.keys(t.defs()), ["B1"], "no local copy");
+  const a = await t.h.handleDeleteBOM("B1");
+  assert.equal(a.success, false);
+  assert.match(a.error, /Edit BOM permission/);
+  assert.ok(!a.stopped);
+  assert.equal(calls.length, 0, "no store write and no rack-machine removal");
+  assert.ok(!t.defs().B1.retiredAt);
+  // With editBOM the same calls work.
+  const admin = harness({ bomDefs: { B1: { label: "One", items: [{ code: "A", qty: 1 }] } }, canDo: () => true });
+  assert.equal(admin.h.handleDuplicateBOM("B1").success, true);
+  assert.equal((await admin.h.handleDeleteBOM("B1")).success, true);
 });

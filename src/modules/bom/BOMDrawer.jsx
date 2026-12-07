@@ -46,13 +46,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   // 2026-10-31 — every empty unit of this BOM's rack; BOM Outward asks the
   // operator to pick one.
   rackFreeSlots = [],
-  // Permission check from the host page. Default denies: Edit needs
-  // outward.editBOM; Issue Stock needs outward.bom AND a serial number
-  // (the "Open BOM" serial/confirm path). A drawer opened without a serial
-  // (e.g. from "Edit BOM") can never issue stock.
+  // Permission check from the host page. Default denies: Edit needs outward.editBOM;
+  // Issue Stock needs outward.bom. 2026-12-07 (owner yes 17:29): without a serial (Edit /
+  // View BOM) it is a kit issue again, no machine record, as before ce54936.
   canDo = () => false }) {
   const canEditBOM    = canDo("outward", "editBOM");
-  const canIssueStock = canDo("outward", "bom") && !!(serialNo && String(serialNo).trim());
+  const canIssueStock = canDo("outward", "bom");
   const [editSaving,    setEditSaving]    = useState(false);
   const [showCostPanel, setShowCostPanel] = useState(false);
   const [materialBlock, setMaterialBlock] = useState(false);
@@ -84,7 +83,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const [renameErr,    setRenameErr]    = useState("");
   const [issuing,      setIssuing]      = useState(false);
   const issueLock = useInFlightLock(); const [issueQtyErr, setIssueQtyErr] = useState({});   // 2026-12-07 F2 one-commit lock · F5/F6 issue-box errors
-  const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });   // F1 phone Back asks "Discard this entry?"
+  const backGuard = useBackGuard({ active: canIssueStock && !!(serialNo && String(serialNo).trim()), dirty: true, busy: issuing, onLeave: onClose });   // F1 phone Back asks "Discard this entry?"
   const [addCode,      setAddCode]      = useState("");
   const [addBaseQty,   setAddBaseQty]   = useState("1");
   const [addErr,       setAddErr]       = useState("");
@@ -399,7 +398,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const rackIncomplete = () => enriched.filter((i) => !skippedCodes.has(i.code) && !isItemChecked(i.code));
   const doIssue = async (chosenDest, { durationConfirmed = false, slot = null } = {}) => {
     if (issuing || issueLock.held) return;  // duplicate production-issue guard (state + sync lock)
-    if (!canIssueStock) return;             // no permission, or no serial → no machine record
+    if (!canIssueStock) return;             // no outward.bom permission
     // 2026-10-31 M/R sets — a rack is filled only with its OWN BOM complete:
     // every line ticked, in the Item Master and issued in full. A critical
     // item marked "not issued" also blocks it (Direct Production keeps its
@@ -1316,7 +1315,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             <button onClick={onClose} className="text-xs font-bold text-slate-500 px-4 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Cancel</button>
             {!canIssueStock ? (
               <span data-issue-locked className="text-[11px] font-bold text-slate-500">
-                {canDo("outward", "bom") ? "To issue stock, close this and use Open BOM (Issue) with a serial number." : "You do not have permission to issue stock."}
+                You do not have permission to issue stock.
               </span>
             ) : !confirmIssue ? (
               <button onClick={() => {
