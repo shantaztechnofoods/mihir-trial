@@ -127,8 +127,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     // commit; Direct Production remains available.
     // Block duplicate serials on ANY active machine for this model (rack OR
     // in-production). Active = status !== "completed"; completed builds with
-    // the same serial are fine because they're history.
-    if (machineLog.some((m) => m.bomKey === key && m.status !== "completed" && (m.serialNo || "").toLowerCase() === sn.toLowerCase())) {
+    // the same serial are fine because they're history. A cancelled machine
+    // (aborted BOM issue, migration 081) is archived, not active.
+    if (machineLog.some((m) => m.bomKey === key && m.status !== "completed" && !m.cancelledAt && (m.serialNo || "").toLowerCase() === sn.toLowerCase())) {
       setSerialErr(`Serial "${sn}" is already active for ${key} (rack or in production).`);
       return;
     }

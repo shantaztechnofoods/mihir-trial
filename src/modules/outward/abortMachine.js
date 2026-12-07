@@ -25,7 +25,9 @@ export const abortAskAdminMessage = (label) => `Ask Super Admin to delete ${labe
 // user who created the machine in THIS issue take it back out: the database
 // checks the issue id, the creator, that no stock was recorded against it and
 // that nothing else happened to it, writes an audit snapshot and only then
-// removes it. Until the migration is applied the RPC is missing and the
+// CANCELS it (machine_log.cancelled_at — archived, never deleted; rack slot
+// cleared). fetchMachines leaves cancelled rows out, so the serial can be
+// issued again. Until the migration is applied the RPC is missing and the
 // handler falls through to the paths above, unchanged.
 export const ABORT_CREATE_RPC = "abort_machine_create";
 

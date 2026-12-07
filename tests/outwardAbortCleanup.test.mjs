@@ -42,18 +42,33 @@ test("handleAbortMachineCreate tries abort_machine_create first, then the old pa
   const body = src.slice(i, src.indexOf("const handleRemoveRackMachine"));
   const rpcAt = body.indexOf("c.rpc(ABORT_CREATE_RPC, rpcArgs)");
   assert.ok(rpcAt > 0, "abort_machine_create is called");
-  // never a hard delete in Supabase mode — the only delete stays in the local branch
-  assert.ok(body.indexOf("machineDelete(machineId)") < body.indexOf("} else {"), "machineDelete only in local mode");
+  // never a delete: offline mode cancels the local row too (owner rule: nothing disappears)
+  assert.doesNotMatch(body, /machineDelete\(/);
+  assert.match(body, /machineUpdate\(machine\?\.id \?\? machineId, \{ cancelledAt: new Date\(\)\.toISOString\(\), rackSlot: null \}\);\s*persisted = true; how = "local_cancel";/);
   // the new path runs before rack_remove_machine and the hold fallback
   assert.ok(rpcAt < body.indexOf('c.rpc("rack_remove_machine"'));
   assert.ok(rpcAt < body.indexOf("appendMachineHistory(machineId"));
   // success drops the machine locally and is audited as removed; refusal falls through
   assert.match(body, /if \(!abortErr\) \{\s*dropLocal\(\);\s*persisted = true; how = "abort_rpc";/);
   assert.match(body, /const path = persisted \? "done" : abortPathFor\(machine\);/);
-  assert.match(body, /how === "abort_rpc" \? " \(machine removed — serial free to re-use\)"/);
+  assert.match(body, /how === "abort_rpc" \? " \(machine cancelled and archived — serial free to re-use\)"/);
   assert.match(body, /type: "machine_issue_aborted"/);
   // a held machine is still reported as not cleaned up
   assert.match(body, /return \{ success: persisted && how !== "hold"/);
+});
+
+test("a cancelled machine is left out of the machine list and never blocks its serial", async () => {
+  const store = read("src/stores/machinesStore.js");
+  assert.match(store, /cancelledAt:\s+r\.cancelled_at \|\| null/);
+  assert.match(store, /\(data \|\| \[\]\)\.filter\(\(r\) => !isCancelledMachine\(r\)\)\.map\(fromRow\)/);
+  assert.match(store, /if \(!isSupabaseEnabled\(\)\) return getLocal\(\)\.filter\(\(m\) => !isCancelledMachine\(m\)\)/);
+  const { isCancelledMachine } = await import("../src/stores/machinesStore.js");
+  assert.equal(isCancelledMachine({ cancelledAt: "2026-12-07T10:00:00Z" }), true);
+  assert.equal(isCancelledMachine({ cancelled_at: "2026-12-07T10:00:00Z" }), true);
+  assert.equal(isCancelledMachine({ cancelledAt: null }), false);
+  assert.equal(isCancelledMachine(null), false);
+  // the "already active" serial check skips cancelled machines too
+  assert.match(outwardPage(), /m\.status !== "completed" && !m\.cancelledAt && \(m\.serialNo/);
 });
 
 // ── Owner-approved restores (2026-12-07), outward module only ───────────────

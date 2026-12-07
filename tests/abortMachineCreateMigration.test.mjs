@@ -9,31 +9,41 @@ import { ABORT_CREATE_RPC, abortRpcArgs } from "../src/modules/outward/abortMach
 const MIG = new URL("../supabase/migrations/", import.meta.url);
 const read = (f) => readFileSync(new URL(f, MIG), "utf8");
 const sql = read("081_abort_machine_create.sql");
-const rb = read("081_abort_machine_create_rollback.sql");
 const fnBody = sql.slice(sql.indexOf("FUNCTION public.abort_machine_create"));
 
-test("081 is the only 081 migration and has a rollback", () => {
+test("081 is the only 081 migration and ships NO rollback file (owner rule)", () => {
   const files = readdirSync(MIG).filter((f) => f.startsWith("081"));
-  assert.deepEqual(files.sort(), ["081_abort_machine_create.sql", "081_abort_machine_create_rollback.sql"]);
+  assert.deepEqual(files, ["081_abort_machine_create.sql"]);
+  assert.ok(!files.some((f) => /rollback/i.test(f)));
 });
 
-test("081 is additive and idempotent", () => {
+test("081 is additive and idempotent, and deletes nothing", () => {
   const code = sql.replace(/--.*$/gm, "");
-  assert.doesNotMatch(code, /\b(DROP\s+TABLE|DROP\s+COLUMN|ALTER\s+TABLE|TRUNCATE|CREATE\s+POLICY|DROP\s+POLICY|ALTER\s+POLICY)\b/i);
-  assert.doesNotMatch(code, /DELETE\s+FROM\s+public\.(?!machine_log\s+WHERE\s+id\s*=\s*p_machine_id)/i, "only the one guarded DELETE");
-  assert.equal((code.match(/DELETE\s+FROM/gi) || []).length, 1);
+  assert.doesNotMatch(code, /\b(DROP\s+TABLE|DROP\s+COLUMN|ALTER\s+COLUMN|TRUNCATE|CREATE\s+POLICY|DROP\s+POLICY|ALTER\s+POLICY)\b/i);
+  assert.equal((code.match(/ALTER\s+TABLE/gi) || []).length, 1, "one ALTER TABLE: the new column");
+  assert.match(code, /ALTER TABLE public\.machine_log ADD COLUMN IF NOT EXISTS cancelled_at timestamptz;/);
+  assert.doesNotMatch(code, /\bDELETE\s+FROM\b/i, "no DELETE at all — the machine is cancelled, not removed");
+  assert.doesNotMatch(code, /allow_hard_delete/, "the 070 escape hatch is never opened");
   assert.match(code, /CREATE OR REPLACE FUNCTION public\.machine_log_stamp_creator\(\)/);
   assert.match(code, /DROP TRIGGER IF EXISTS machine_log_stamp_creator ON public\.machine_log/);
   assert.match(code, /CREATE OR REPLACE FUNCTION public\.abort_machine_create\(p_machine_id bigint, p_issue_id bigint, p_reason text DEFAULT ''\)/);
 });
 
-test("both functions are SECURITY DEFINER with a fixed search_path", () => {
+test("functions: fixed search_path; the creator stamp and the RPC are SECURITY DEFINER", () => {
   const defs = sql.split(/CREATE OR REPLACE FUNCTION/).slice(1);
-  assert.equal(defs.length, 2);
-  for (const d of defs) {
-    assert.match(d, /SECURITY DEFINER/);
-    assert.match(d, /SET search_path = public, pg_temp/);
-  }
+  assert.equal(defs.length, 3);
+  for (const d of defs) assert.match(d, /SET search_path = public, pg_temp/);
+  for (const d of defs.filter((x) => !/^\s*public\.machine_log_cancel_guard/.test(x))) assert.match(d, /SECURITY DEFINER/);
+});
+
+test("cancel guard: app users can neither set/clear cancelled_at nor change a cancelled machine", () => {
+  const g = sql.slice(sql.indexOf("FUNCTION public.machine_log_cancel_guard"), sql.indexOf("DROP TRIGGER IF EXISTS machine_log_cancel_guard"));
+  assert.match(g, /current_user NOT IN \('authenticated', 'anon'\) OR public\.is_service_caller\(\)/);
+  assert.match(g, /current_setting\('app\.machine_cancel', true\) = 'on'/);
+  assert.match(g, /NEW\.cancelled_at IS DISTINCT FROM OLD\.cancelled_at THEN\s+RAISE EXCEPTION/);
+  assert.match(g, /OLD\.cancelled_at IS NOT NULL THEN\s+RAISE EXCEPTION/);
+  assert.match(sql, /CREATE TRIGGER machine_log_cancel_guard\s+BEFORE UPDATE ON public\.machine_log/);
+  assert.match(sql, /REVOKE ALL ON FUNCTION public\.machine_log_cancel_guard\(\) FROM PUBLIC, anon, authenticated;/);
 });
 
 test("execute: authenticated only; the trigger function is callable by nobody", () => {
@@ -69,21 +79,27 @@ test("everyone (admin too): same issue, untouched, no stock, no work", () => {
   assert.match(fnBody, /FOR UPDATE/);
 });
 
-test("audit snapshot is written before the delete, escape hatch closed after", () => {
+test("audit snapshot first, then CANCEL (archive): cancelled_at + rack slot freed, owed jobs resolved", () => {
   const iAudit = fnBody.indexOf("INSERT INTO public.audit_log");
-  const iOn = fnBody.indexOf("set_config('app.allow_hard_delete', 'on', true)");
-  const iDel = fnBody.indexOf("DELETE FROM public.machine_log WHERE id = p_machine_id");
-  const iOff = fnBody.indexOf("set_config('app.allow_hard_delete', 'off', true)");
-  assert.ok(iAudit > 0 && iAudit < iOn && iOn < iDel && iDel < iOff, "audit → hatch on → delete → hatch off");
+  const iOn = fnBody.indexOf("set_config('app.machine_cancel', 'on', true)");
+  const iUpd = fnBody.indexOf("UPDATE public.machine_log");
+  const iOff = fnBody.indexOf("set_config('app.machine_cancel', 'off', true)");
+  assert.ok(iAudit > 0 && iAudit < iOn && iOn < iUpd && iUpd < iOff, "audit → flag on → cancel → flag off");
   assert.match(fnBody, /'machine_issue_abort_snapshot'/);
-  assert.match(fnBody, /to_jsonb\(v_m\)/);
+  assert.match(fnBody, /to_jsonb\(v_m\)/, "full row snapshot kept (incl. the old rack slot)");
+  assert.match(fnBody, /pending_handover_items x WHERE x\.machine_id = p_machine_id/, "owed jobs snapshotted");
+  assert.match(fnBody, /SET cancelled_at = now\(\),\s+rack_slot\s+= NULL/);
+  assert.match(fnBody, /UPDATE public\.pending_handover_items\s+SET status = 'resolved'[\s\S]*?WHERE machine_id = p_machine_id AND status = 'open'/);
+  // retry after success: same issue + same creator/admin → ok, nothing written twice
+  const iRetry = fnBody.indexOf("IF v_m.cancelled_at IS NOT NULL THEN");
+  assert.ok(iRetry > fnBody.indexOf("v_m.issue_id IS DISTINCT FROM p_issue_id") && iRetry < iAudit);
+  assert.ok(iRetry > fnBody.indexOf("v_m.created_by IS DISTINCT FROM v_uid"));
 });
 
-test("rollback drops only what 081 added", () => {
-  assert.match(rb, /DROP FUNCTION IF EXISTS public\.abort_machine_create\(bigint, bigint, text\)/);
-  assert.match(rb, /DROP TRIGGER IF EXISTS machine_log_stamp_creator ON public\.machine_log/);
-  assert.match(rb, /DROP FUNCTION IF EXISTS public\.machine_log_stamp_creator\(\)/);
-  assert.doesNotMatch(rb, /DROP TABLE|DELETE FROM|TRUNCATE/i);
+test("serial re-use: the 049 rack guard only looks at rows with a rack slot, which cancel clears", () => {
+  const g = read("049_rack_unit_guard.sql");
+  assert.match(g, /m\.rack_slot IS NOT NULL/);
+  assert.match(g, /lower\(btrim\(m\.serial_no\)\) = lower\(btrim\(NEW\.serial_no\)\)/);
 });
 
 test("client calls the same name and argument names as the migration", () => {
