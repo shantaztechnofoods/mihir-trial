@@ -9,6 +9,7 @@ import { poTaxLines } from "../../utils/gst.js";
 import { getActiveCompany, normalizePOSettings } from "../../utils/poTemplate.js";
 import { POModal } from "./POModal.jsx";
 import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { receivedLabel } from "../../utils/poReceive.js";
 import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
 import { fmtDate, parseDate } from "../../shared/format.js";
@@ -245,10 +246,12 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
   return (
     <div className="flex-1 overflow-hidden flex flex-col">
+      <SafeBoundary name="receive-goods" overlay message="Something went wrong, close and try again" onClose={() => setReceiveSheet(null)}>
       {receiveSheet && canDo("pipeline","receive") && (
         <ReceiveGoodsSheet po={receiveSheet} onClose={() => setReceiveSheet(null)}
                            onConfirm={(lines) => confirmReceive(receiveSheet.id, lines)} />
       )}
+      </SafeBoundary>
       {receiveToast && (
         <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(34,197,94,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
@@ -596,6 +599,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
       {/* ── Create PO Modal ── */}
       {showCreatePO && (
+        <SafeBoundary name="po-wizard" overlay message="Something went wrong, close and try again" onClose={() => { setShowCreatePO(false); setCreatePrefill(null); }}>
         <POModal
           initialPO={null}
           vendorList={vendorList}
@@ -610,6 +614,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           }}
           onClose={() => { setShowCreatePO(false); setCreatePrefill(null); }}
         />
+        </SafeBoundary>
       )}
 
       {/* Wizard Step 1 (Select Company) was removed — the Active Company from Settings is
