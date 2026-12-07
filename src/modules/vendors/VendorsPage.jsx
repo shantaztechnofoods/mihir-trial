@@ -239,6 +239,9 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
           <div ref={cardsRef} className={`${profileVendor ? "xl:col-span-2" : ""} grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 content-start`}>
             {filtered.map((v) => (
               <div key={v.id}
+                   // Keyboard: Tab to the card, Enter/Space fires the same onClick (not from the card's own buttons).
+                   role="button" tabIndex={0} aria-pressed={profileVendor?.id === v.id} aria-label={`${v.name}: show vendor profile`} style={{ fontWeight: "inherit" }}
+                   onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                    className={`bg-white border rounded-xl cursor-pointer card-hover transition-all overflow-hidden ${profileVendor?.id === v.id ? "border-[#2E50D6]/40 shadow-[0_0_0_3px_rgba(46, 80, 214,0.06),0_2px_8px_rgba(17,24,39,0.08)]" : "border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300"}`}
                    onClick={() => setProfileVendor(profileVendor?.id === v.id ? null : v)}>
                 {/* Brand accent strip — only on selected card */}

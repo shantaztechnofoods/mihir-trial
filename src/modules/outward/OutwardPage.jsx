@@ -985,11 +985,15 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
               if (embedded) return (
                 <div key={bomKey} title={bom.label}
                      onClick={() => canDo("outward","bom") && openBomFlow()}
+                     // Keyboard: Tab to the row, Enter/Space fires the same onClick (not from the row's own buttons).
+                     role="button" tabIndex={canDo("outward","bom") ? 0 : -1} aria-disabled={!canDo("outward","bom") || undefined}
+                     aria-label={`Open BOM ${bomKey}`} data-bom-card={bomKey}
+                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                      className={`section-card relative flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 transition-all ${canDo("outward","bom") ? "cursor-pointer hover:bg-slate-50" : "opacity-60 cursor-not-allowed"}`}
                      // The open ⋮ menu hangs over the rows below. Lift this row
                      // above them, or a click on "Edit BOM" lands on the row
                      // underneath and opens the wrong BOM.
-                     style={{ borderLeft: `4px solid ${bom.color}`, zIndex: actionsKey === bomKey ? 40 : undefined }}>
+                     style={{ fontWeight: "inherit", borderLeft: `4px solid ${bom.color}`, zIndex: actionsKey === bomKey ? 40 : undefined }}>
                   <span className="flex-1 min-w-0 truncate text-[13px] font-bold text-slate-900">{bomKey}</span>
                   <button type="button"
                           onClick={(e) => { e.stopPropagation(); if (canDo("outward","bom")) openBomFlow(); }}
@@ -1014,8 +1018,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                 // its rounded corners, so removing overflow-hidden has no
                 // visual side effect.
                 <div key={bomKey} onClick={() => canDo("outward","bom") && openBomFlow()}
+                     // Keyboard: Tab to the card, Enter/Space fires the same onClick (not from the ⋮ menu inside).
+                     role="button" tabIndex={canDo("outward","bom") ? 0 : -1} aria-disabled={!canDo("outward","bom") || undefined}
+                     aria-label={`Open BOM ${bomKey}`} data-bom-card={bomKey}
+                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                      className={`section-card transition-all duration-200 group relative ${canDo("outward","bom") ? "cursor-pointer hover:bg-slate-50" : "opacity-60 cursor-not-allowed"}`}
-                     style={{ borderLeft: `4px solid ${bom.color}` }}
+                     style={{ fontWeight: "inherit", borderLeft: `4px solid ${bom.color}` }}
                      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = `0 4px 16px ${bom.color}18`; }}
                      onMouseLeave={(e) => { e.currentTarget.style.boxShadow = "none"; }}>
                   <div className="p-4">
