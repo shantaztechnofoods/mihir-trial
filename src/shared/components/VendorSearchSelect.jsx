@@ -30,6 +30,10 @@ function highlight(text, query) {
  *  disabled
  *  placeholder
  *  autoFocus
+ *  onQueryChange — optional (Inward, 2026-12-07): (text) => void with what the
+ *                  user typed; "" once a vendor is picked or Escape is pressed.
+ *  unmatchedText — optional: typed text with no vendor picked; shown in the
+ *                  closed box so the user still sees what they typed.
  */
 export default function VendorSearchSelect({
   vendors = [],
@@ -42,6 +46,8 @@ export default function VendorSearchSelect({
   className = "",
   ariaLabel,
   maxVisible = 50,
+  onQueryChange = null,
+  unmatchedText = "",
 }) {
   const [query, setQuery]     = useState("");
   const [open,  setOpen]      = useState(false);
@@ -92,6 +98,7 @@ export default function VendorSearchSelect({
   }, [activeIdx, open]);
 
   const pick = (v) => {
+    if (onQueryChange) onQueryChange("");
     onChange(v[byField], v);
     setOpen(false);
     setQuery(v.name);
@@ -102,7 +109,7 @@ export default function VendorSearchSelect({
     if (e.key === "ArrowDown") { e.preventDefault(); if (!open) setOpen(true); setActiveIdx((i) => Math.min(filtered.length - 1, i + 1)); }
     else if (e.key === "ArrowUp")  { e.preventDefault(); setActiveIdx((i) => Math.max(0, i - 1)); }
     else if (e.key === "Enter")    { if (open && filtered[activeIdx]) { e.preventDefault(); pick(filtered[activeIdx]); } }
-    else if (e.key === "Escape")   { e.preventDefault(); setOpen(false); setQuery(displayValue); inputRef.current?.blur(); }
+    else if (e.key === "Escape")   { e.preventDefault(); setOpen(false); setQuery(displayValue); if (onQueryChange) onQueryChange(""); inputRef.current?.blur(); }
   };
 
   return (
@@ -110,9 +117,9 @@ export default function VendorSearchSelect({
       <input
         ref={inputRef}
         type="text"
-        value={open ? query : displayValue}
-        onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
-        onFocus={(e) => { if (disabled) return; setOpen(true); setQuery(""); setTimeout(() => { try { e.target.select(); } catch {} }, 0); }}
+        value={open ? query : (displayValue || (onQueryChange ? unmatchedText : ""))}
+        onChange={(e) => { setQuery(e.target.value); setOpen(true); if (onQueryChange) onQueryChange(e.target.value); }}
+        onFocus={(e) => { if (disabled) return; setOpen(true); setQuery(!selected && onQueryChange ? unmatchedText : ""); setTimeout(() => { try { e.target.select(); } catch {} }, 0); }}
         onKeyDown={onKeyDown}
         aria-label={ariaLabel}
         placeholder={placeholder}

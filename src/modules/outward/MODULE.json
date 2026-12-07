@@ -20,6 +20,9 @@
       "durationsFormFrom",
       "durationsStoreFrom",
       "validateDurationsForm"
+    ],
+    "pending-jobs": [
+      "flagField"
     ]
   },
   "handlers": [
@@ -47,6 +50,8 @@
     "shared/components/UndoEntryControl.jsx",
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
+    "shared/inFlightLock.js",
+    "shared/qtyRules.js",
     "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx"

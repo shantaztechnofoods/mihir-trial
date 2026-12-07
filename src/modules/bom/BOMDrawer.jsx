@@ -16,6 +16,10 @@ import { PendingJobRows, cleanPendingJobs, emptyPendingJob, normalizePendingJob 
 import { fmtDate, roundQty } from "../../shared/format.js";
 import { OrgStep } from "../../shared/ui/OrgLayout.jsx";
 import { Btn } from "../../shared/ui/primitives.jsx";
+import { useInFlightLock } from "../../shared/inFlightLock.js";
+import { issueQtyProblem } from "../../shared/qtyRules.js";
+import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
+import { flagField } from "../pending-jobs/index.js";
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
@@ -80,6 +84,15 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const [showCriticalPanel,  setShowCriticalPanel]  = useState(false);
   const [renameErr,    setRenameErr]    = useState("");
   const [issuing,      setIssuing]      = useState(false);
+  // 2026-12-07 (F2) — synchronous lock: 3 "Direct Production" clicks in one
+  // task all saw issuing=false and created 3 machines. Opens again only after
+  // the commit has rendered (or the drawer closes on success).
+  const issueLock = useInFlightLock();
+  // 2026-12-07 (F6/F5) — inline error per issue box (negative, decimal Nos, too large).
+  const [issueQtyErr,  setIssueQtyErr]  = useState({});
+  // 2026-12-07 (F1) — phone Back in the BOM issue screen asks before the entry
+  // is thrown away (in-page box); it no longer leaves the ERP.
+  const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });
   const [addCode,      setAddCode]      = useState("");
   const [addBaseQty,   setAddBaseQty]   = useState("1");
   const [addErr,       setAddErr]       = useState("");
@@ -322,12 +335,27 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                     away without anyone touching it, and `parseInt("") || 0`
                     turns an emptied field into a committed zero. Blurring means
                     scrolling scrolls and typing types. */}
+                <div data-issue-qty={item.code} className="flex flex-col items-end">
                 <input type="number" min="0" step="any" max={item.available} value={item.issueQty}
-                       onChange={(e) => setIssueQtys((p) => ({ ...p, [item.code]: Math.min(item.available, Math.max(0, roundQty(parseFloat(e.target.value)||0))) }))}
+                       onChange={(e) => {
+                         // 2026-12-07 — a negative, a decimal for a Nos item or a huge
+                         // number is refused with a message (it used to become 0
+                         // silently); blank still means 0, as before.
+                         const bad = issueQtyProblem(e.target.value, item.unit);
+                         if (bad) {
+                           setIssueQtyErr((p) => ({ ...p, [item.code]: bad }));
+                           try { flagField(`[data-issue-qty="${(window.CSS && CSS.escape) ? CSS.escape(item.code) : item.code}"]`); } catch { /* ignore */ }
+                           return;
+                         }
+                         setIssueQtyErr((p) => (p[item.code] ? { ...p, [item.code]: "" } : p));
+                         setIssueQtys((p) => ({ ...p, [item.code]: Math.min(item.available, Math.max(0, roundQty(parseFloat(e.target.value)||0))) }));
+                       }}
                        onWheel={(e) => e.currentTarget.blur()}
                        disabled={!rowChecked}
                        className="w-full max-w-[58px] bg-slate-50 border rounded-lg px-2 py-1 text-xs text-slate-900 outline-none text-right modal-input disabled:opacity-30 transition-colors"
                        style={{ fontFamily:"'Inter',system-ui,sans-serif", borderColor: rowChecked && item.overQty > 0 ? "rgba(251,191,36,0.55)" : rowChecked && item.issueQty < item.required ? "rgba(217, 119, 6,0.45)" : "rgba(17,24,39,0.10)" }} />
+                {issueQtyErr[item.code] && <div role="alert" className="text-[9px] font-semibold text-red-600 mt-0.5 text-right leading-tight max-w-[140px]">{issueQtyErr[item.code]}</div>}
+                </div>
               </div>
               <div className="text-right pr-4">
                 {item.overQty > 0
@@ -391,7 +419,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   // below). Only an unticked, unexplained line still blocks.
   const rackIncomplete = () => enriched.filter((i) => !skippedCodes.has(i.code) && !isItemChecked(i.code));
   const doIssue = async (chosenDest, { durationConfirmed = false, slot = null } = {}) => {
-    if (issuing) return;                    // duplicate production-issue guard
+    if (issuing || issueLock.held) return;  // duplicate production-issue guard (state + sync lock)
     if (!canIssueStock) return;             // no permission, or no serial → no machine record
     // 2026-10-31 M/R sets — a rack is filled only with its OWN BOM complete:
     // every line ticked, in the Item Master and issued in full. A critical
@@ -531,6 +559,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       return;
     }
 
+    if (!issueLock.tryAcquire()) return;
     setShowDestChoice(false);
     setDestError("");
     setCriticalErr("");
@@ -625,7 +654,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
         mr = await onCreateMachineFirst({ bomKey, label: bom.label, serialNo, date: fmtDate(new Date()), issueId, destination: finalDest, deptDurations, issued, rackSlot: issueRackSlot, extraPending: extraJobs });
       } catch (err) { mr = { success: false, error: err?.message || String(err) }; }
       if (!mr || mr.success === false) {
-        setIssuing(false);
+        setIssuing(false); issueLock.releaseAfterRender();
         setCriticalErr(`Issue aborted — the machine record could not be saved: ${(mr && mr.error) || "unknown error"}. Nothing has been issued.`);
         setShowCPBrief(true);
         return;
@@ -659,7 +688,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       if (createdMachine && onAbortMachine) {
         try { await onAbortMachine(createdMachine.id, `stock movement refused: ${failures.map((f) => f.m.name).join(", ")}`, createdMachine); } catch (err) { console.error("[BOMDrawer] abort machine failed", err); }
       }
-      setIssuing(false);
+      setIssuing(false); issueLock.releaseAfterRender();
       const msg = `Issue aborted — stock movement failed:\n${failures.map((f) => `${f.m.name}: ${f.err || "rejected"}`).join("\n")}`
         + (notReturned.length ? `\n\nNOT returned to stock (correct these by hand):\n${notReturned.map((r) => `${r.m.name} × ${r.m.qty}: ${r.err || "rejected"}`).join("\n")}` : "");
       onStockIssueFailed?.(bomKey, failures.map((f) => `${f.m.name}: ${f.err || "rejected"}`));
@@ -1765,6 +1794,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           </div>
         </div>
       )}
+      <DiscardEntryConfirm guard={backGuard} what="BOM issue" />
     </div>
   );
 }

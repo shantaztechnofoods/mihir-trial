@@ -13,6 +13,7 @@ import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { RateHint, RateDeltaChip, PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
+import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
 
@@ -25,7 +26,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // ERP keyboard workflow — Esc closes the modal. Backdrop click + X button
   // already worked; this lets the operator dismiss with one hand on the keyboard.
   useEffect(() => {
-    const h = (e) => { if (e.key === "Escape") onClose(); };
+    const h = (e) => { if (e.key === "Escape" && !document.querySelector("[data-discard-confirm]")) onClose(); };
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
@@ -60,6 +61,8 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   });
   // PO Date as first shown, so Save can tell whether the operator changed it.
   const initialPoDateRef = useRef(form.poDate);
+  // 2026-12-07 (F1) — the form as first shown; Back asks before discarding changes.
+  const initialFormJsonRef = useRef(JSON.stringify(form));
 
   const [addCode,      setAddCode]      = useState("");
   const [addQty,       setAddQty]       = useState("");
@@ -74,6 +77,10 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // Price history (read-only): every earlier PO line for the picked item. The
   // hint only informs — it never blocks Add or Save; rates do go up and down.
   const [phOpen, setPhOpen] = useState(false);
+  // 2026-12-07 (F1) — phone Back: closes an untouched PO; asks "Discard this
+  // entry?" (in-page) when something was typed, instead of leaving the ERP.
+  const poDirty = JSON.stringify(form) !== initialFormJsonRef.current || !!addCode || String(addQty).trim() !== "";
+  const backGuard = useBackGuard({ active: true, dirty: poDirty, onLeave: onClose });
 
   const allFlatItems = Object.entries(items).flatMap(([cat, list]) =>
     list.map((it) => ({ ...it, category: cat }))
@@ -254,6 +261,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   );
 
   return (
+    <>
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
          style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -718,6 +726,8 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
         </div>
       </div>
     </div>
+    <DiscardEntryConfirm guard={backGuard} what="purchase order" />
+    </>
   );
 
 }
