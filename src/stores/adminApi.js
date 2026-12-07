@@ -17,6 +17,66 @@ export function redactForLog(body) {
   return out;
 }
 
+// fix/user-management-pro (2026-12-07): every admin call ends — success, a
+// clear English error, or a time-out — so no button keeps spinning, and no raw
+// JSON / developer text reaches the screen.
+export const ADMIN_TIMEOUT_MS = 30000;
+export const ADMIN_MSG = {
+  timeout: "The server did not answer in 30 seconds. Check the internet, then look at the list: the change may already be saved.",
+  network: "Cannot reach the server. Check the internet connection and try again.",
+  session: "Your sign-in has expired. Sign out, sign in again, and retry.",
+  forbidden: "Only an active Super Admin can manage logins.",
+  server: "The server had a problem and could not finish. Refresh the list to see what was saved, then try again.",
+};
+
+const withTimeout = (p, ms) => new Promise((resolve, reject) => {
+  const t = setTimeout(() => reject(Object.assign(new Error("timeout"), { isTimeout: true })), ms);
+  Promise.resolve(p).then((v) => { clearTimeout(t); resolve(v); }, (e) => { clearTimeout(t); reject(e); });
+});
+
+async function readErrorBody(error) {
+  let httpStatus = null, bodyText = null, bodyJson = null;
+  try {
+    if (error?.context && typeof error.context.text === "function") {
+      httpStatus = error.context.status ?? null;
+      bodyText = await error.context.text();
+      try { bodyJson = JSON.parse(bodyText); } catch { /* not JSON */ }
+    }
+  } catch { /* body already read / unreadable */ }
+  return { httpStatus, bodyText, bodyJson };
+}
+
+/**
+ * Turn a supabase-js functions.invoke error into { success:false, error, ... }.
+ * Exported for unit tests.
+ */
+export async function adminErrorResult(name, error, requestBody) {
+  const { httpStatus, bodyText, bodyJson } = await readErrorBody(error);
+  const sdkName = String(error?.name || "");
+  console.error(`[adminApi:${name}] FAILED`, {
+    sdkName, sdkMessage: error?.message, httpStatus,
+    responseBody: bodyJson || bodyText, requestBody: redactForLog(requestBody),
+  });
+  // Our own functions always answer { error, code?, field? }: show that sentence.
+  if (bodyJson && typeof bodyJson.error === "string" && bodyJson.error) {
+    return { success: false, error: bodyJson.error, code: bodyJson.code || null, field: bodyJson.field || null, httpStatus, fullResponse: bodyJson };
+  }
+  // No request reached the function (offline, DNS, CORS) — NOT "not deployed".
+  if (sdkName === "FunctionsFetchError" || (!httpStatus && /Failed to send a request|fetch failed|NetworkError|Failed to fetch|Load failed/i.test(String(error?.message || "")))) {
+    return { success: false, error: ADMIN_MSG.network, code: "network" };
+  }
+  if (httpStatus === 404) {
+    return {
+      success: false,
+      error: `The server function "${name}" is not installed on this Supabase project. Ask the developer to deploy it (supabase functions deploy ${name}).`,
+      code: "not_deployed", notDeployed: true, httpStatus,
+    };
+  }
+  if (httpStatus === 401) return { success: false, error: ADMIN_MSG.session, code: "session", httpStatus };
+  if (httpStatus === 403) return { success: false, error: ADMIN_MSG.forbidden, code: "forbidden", httpStatus };
+  return { success: false, error: ADMIN_MSG.server, code: "server", httpStatus };
+}
+
 async function callFn(name, body) {
   console.info(`[adminApi:${name}] start`, body && Object.keys(body));
   if (!isSupabaseEnabled()) {
@@ -25,66 +85,28 @@ async function callFn(name, body) {
   const c = getSupabase();
   if (!c) return { success: false, error: "Supabase client not initialized" };
 
+  const invokeOnce = () => withTimeout(c.functions.invoke(name, { body }), ADMIN_TIMEOUT_MS);
   let data, error;
   try {
-    const result = await c.functions.invoke(name, { body });
-    data  = result.data;
-    error = result.error;
+    ({ data, error } = await invokeOnce());
+    // An expired access token: refresh the session once and retry.
+    if (error && error.context?.status === 401 && typeof c.auth?.refreshSession === "function") {
+      let refreshed = false;
+      try { const r = await c.auth.refreshSession(); refreshed = !r?.error && !!r?.data?.session; } catch { /* keep the 401 */ }
+      if (refreshed) ({ data, error } = await invokeOnce());
+    }
   } catch (thrown) {
-    console.error(`[adminApi:${name}] threw`, thrown);
-    return { success: false, error: `Network or invoke error: ${thrown?.message || String(thrown)}` };
+    console.error(`[adminApi:${name}] threw`, thrown?.isTimeout ? "timeout" : thrown);
+    if (thrown?.isTimeout) return { success: false, error: ADMIN_MSG.timeout, code: "timeout", timedOut: true };
+    return { success: false, error: ADMIN_MSG.network, code: "network" };
   }
 
-  if (error) {
-    // Supabase-js wraps non-2xx responses in error.context (a Response object).
-    // The actual error message from the function lives in the response body, NOT in error.message.
-    // Extract it so we can show the real cause.
-    let bodyText = null;
-    let bodyJson = null;
-    let httpStatus = null;
-    try {
-      if (error.context && typeof error.context.text === "function") {
-        httpStatus = error.context.status;
-        bodyText = await error.context.text();
-        try { bodyJson = JSON.parse(bodyText); } catch { /* not JSON */ }
-      }
-    } catch (extractErr) {
-      console.warn(`[adminApi:${name}] could not extract response body`, extractErr);
-    }
-
-    console.error(`[adminApi:${name}] FAILED`, {
-      sdkMessage: error.message,
-      httpStatus,
-      responseBody: bodyJson || bodyText,
-      requestBody: redactForLog(body),
-    });
-
-    const raw = String(error.message || error);
-
-    // 404 / fetch failed → function not deployed
-    if (httpStatus === 404 || /Failed to send a request|fetch failed|NetworkError|Not Found/i.test(raw)) {
-      return {
-        success: false,
-        error: `Edge Function "${name}" is not deployed in your Supabase project. Deploy it via:\n    supabase functions deploy ${name}\nOR paste supabase/functions/${name}/index.ts in Dashboard → Edge Functions → New function.`,
-        notDeployed: true,
-      };
-    }
-
-    // Extracted a real error message from the function — surface it
-    if (bodyJson?.error) {
-      return { success: false, error: bodyJson.error, httpStatus, fullResponse: bodyJson };
-    }
-    if (bodyText) {
-      return { success: false, error: `${name} returned HTTP ${httpStatus || "??"}: ${bodyText.slice(0, 500)}`, httpStatus };
-    }
-
-    return { success: false, error: `${name} failed (HTTP ${httpStatus || "??"}): ${raw}`, httpStatus };
-  }
+  if (error) return adminErrorResult(name, error, body);
   if (data?.error) {
     console.error(`[adminApi:${name}] returned error`, data.error);
-    return { success: false, error: data.error };
+    return { success: false, error: String(data.error), code: data.code || null, field: data.field || null };
   }
-  console.info(`[adminApi:${name}] ok`, data);
+  console.info(`[adminApi:${name}] ok`);
   return { success: true, ...data };
 }
 

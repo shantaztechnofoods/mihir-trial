@@ -39,8 +39,9 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
     setErrors(e);
     if (Object.keys(e).length) return;
     const id = initialVendor?.id || `V${String(Date.now()).slice(-4)}`;
+    // The form closes only when the save really worked: VendorsPage's onSave closes it on success and
+    // leaves it open (with the error toast) on failure, so the typed details are not lost.
     onSave({ ...form, id, leadDays: Number(form.leadDays) || 0, performance: Number(form.performance) || 0 });
-    onClose();
   };
 
   const ILabel = ({ text, req, id }) => (

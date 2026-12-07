@@ -56,9 +56,18 @@ test("#1 an unchanged reload keeps the old objects (no re-render on refocus)", (
   assert.equal(sameData(cyc, {}), false);
 });
 
+// fix/user-management-pro (#507): the handler moved from the inline index.ts to
+// handleSetStatus in userAdmin.js (index.ts only wires the clients). Same two
+// 403 guards; behavioural proof in tests/userAdminHandlers.test.mjs.
+const setStatusSrc = () => {
+  const all = read("supabase/functions/admin-deactivate-user/userAdmin.js");
+  assert.match(read("supabase/functions/admin-deactivate-user/index.ts"), /import \{ serveAdmin, handleSetStatus \} from "\.\/userAdmin\.js";/);
+  return all.slice(all.indexOf("export async function handleSetStatus"), all.indexOf("export async function handleDeleteUser"));
+};
+
 test("#2 admin-deactivate-user refuses self-disable with 403", () => {
-  assert.match(read("supabase/functions/admin-deactivate-user/index.ts"),
-    /if \(userId === user\.id && status === "disabled"\) return json\(403, \{ error: "Cannot disable yourself" \}\);/);
+  assert.match(setStatusSrc(),
+    /if \(userId === user\.id && status === "disabled"\) return fail\(403, "You cannot disable your own login\.", "self"\);/);
 });
 
 // ── #2 ─────────────────────────────────────────────────────────────────────
@@ -82,11 +91,11 @@ test("#2 UserManagementPage hides the Status select and guards both save paths",
 });
 
 test("#2 admin-deactivate-user refuses to disable a Super Admin (static check; needs a redeploy)", () => {
-  const fn = read("supabase/functions/admin-deactivate-user/index.ts");
-  assert.match(fn, /select\("full_name, username, status, role_key"\)/);
+  const fn = setStatusSrc();
+  assert.match(fn, /loadProfile\(service, userId, "id, full_name, username, status, role_key"\)/);
   const guard = fn.indexOf('target.role_key === "super_admin"');
   assert.ok(guard > 0, "target role check present");
-  assert.match(fn, /if \(status === "disabled" && target\.role_key === "super_admin"\)\s*return json\(403, \{ error: "Cannot disable a Super Admin" \}\);/);
+  assert.match(fn, /if \(status === "disabled" && target\.role_key === "super_admin"\) return fail\(403, "A Super Admin login cannot be disabled\.", "super_admin"\);/);
   // the guard runs before any ban / row update
   assert.ok(guard < fn.indexOf("ban_duration: \"none\""));
   assert.ok(guard < fn.indexOf('.update({ status })'));

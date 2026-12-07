@@ -4,7 +4,9 @@ import { readFileSync, existsSync } from "node:fs";
 
 // Static checks only: the behavioural proof is tests/db/058_department_tests.sql.
 const mig = readFileSync("supabase/migrations/058_department_rls.sql", "utf8");
-const edge = readFileSync("supabase/functions/admin-create-user/index.ts", "utf8");
+// fix/user-management-pro: admin-create-user's logic moved to userAdmin.js (index.ts wires the clients).
+const edge = readFileSync("supabase/functions/admin-create-user/index.ts", "utf8") +
+  readFileSync("supabase/functions/admin-create-user/userAdmin.js", "utf8");
 const page = readFileSync("src/modules/users-roles/UserManagementPage.jsx", "utf8");
 
 test("058 defines the department helpers, derived from the DB profile", () => {

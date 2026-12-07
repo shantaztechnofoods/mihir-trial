@@ -548,9 +548,16 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:173-183`):
 
 **Purpose:** who can log in and what each role may see and do.
 
-* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:111`),
-  Edit `:437`, **Reset PW** `:444` (`handleResetPassword` `:302`), **Disable/Enable** (`handleToggleStatus` `:266`), Delete
-  (`handleDelete` `:227`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management** (`UserManagementPage`): create user incl. **Department Staff** with departments (`handleSave` `UserManagementPage.jsx:155`),
+  Edit, **Reset PW** (`handleResetPassword` `:369`), **Disable/Enable** (`handleToggleStatus` `:327`), Delete
+  (`handleDelete` `:282`). Through Edge Functions `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user`.
+* **User Management made robust** (2026-12-07, fix/user-management-pro): the form checks the same login rules as the server
+  (`src/auth/userRules.js` ↔ `supabase/functions/*/userAdmin.js`: username 2–30 chars `a-z 0-9 . - _`, password 6–72 chars,
+  no leading/trailing space, Department Staff = exactly one department); every action has a one-submit lock and re-reads the
+  user list; errors show under the right field / inside the popup in plain English (no raw JSON, no false "not deployed");
+  admin calls time out after 30 s. Server: create is all-or-nothing (auth user rolled back if the profile fails; a left-over
+  sign-in record without a profile is cleaned up), delete refuses a user with machine-handover history (use Disable),
+  a disabled login is told "Account disabled" at sign-in.
 * **Edit really saves** (2026-12-06): Full Name, Mobile, Role, Departments → `public.users` via `updateUserProfile` (`auth/authStore.js`,
   0 updated rows = failure); Status → `admin-deactivate-user`; New Password (only if filled) → `admin-reset-password`. Success toast only
   after every part succeeds; a failure shows the real error and keeps the old values. Rules in `auth/userEditLogic.js`
@@ -855,7 +862,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleRenameBOM` | `src/modules/bom/handlers.js:203` |
 | `handleReserveRackSlot` | `src/modules/machine-tracker/handlers.js:212` |
 | `handleReset` | `src/modules/users-roles/RoleManagementPage.jsx:144` |
-| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:302` |
+| `handleResetPassword` | `src/modules/users-roles/UserManagementPage.jsx:369` |
 | `handleResolvePendingItem` | `src/modules/pending-jobs/handlers.js:103` |
 | `handleRestoreBOM` | `src/modules/bom/handlers.js:182` |
 | `handleRestoreItemRow` | `src/modules/item-master/handlers.js:94` |
@@ -874,7 +881,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleSubmit` | `src/app/LoginPage.jsx:134` |
 | `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:1078` |
 | `handleTest` | `src/modules/whatsapp/WhatsAppPage.jsx:236` |
-| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:266` |
+| `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:327` |
 | `handleUpdateBOM` | `src/modules/bom/handlers.js:21` |
 | `handleUpdateChecklistTemplate` | `src/modules/settings/handlers.js:99` |
 | `handleUpdateItemRow` | `src/modules/item-master/handlers.js:44` |
