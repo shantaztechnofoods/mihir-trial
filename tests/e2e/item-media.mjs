@@ -33,9 +33,8 @@ await p.locator("button, a").filter({ hasText: /^Item Master/ }).first().click()
 await p.locator('button[aria-label="Edit item: Bearing 6204"]').first().click(); await settle(p, 600);
 const toggle = p.getByRole("button", { name: /Purchase \/ Vendor \/ Media details/ });
 ok("Edit item has the 'Purchase / Vendor / Media details' toggle", await toggle.count() === 1);
-ok("media section is collapsed by default (▼ Show)", /▼ Show/.test(await toggle.innerText()) && await p.getByText("Item Media (optional)").count() === 0);
-await toggle.click(); await settle(p, 300);
-ok("Show reveals 'Item Media (optional)'", await p.getByText("Item Media (optional)").count() === 1);
+ok("media section is open by default (▲ Hide)", /▲ Hide/.test(await toggle.innerText()) && await p.getByText("Item Media (optional)").count() === 1);
+ok("'Item Media (optional)' is shown", await p.getByText("Item Media (optional)").count() === 1);
 ok("Item Photo and Design / Drawing are two separate uploads",
   await p.getByText("Item Photo", { exact: true }).count() === 1 && await p.getByText("Design / Drawing", { exact: true }).count() === 1);
 const photoIn = p.locator('input[type=file][accept="image/*"]');
@@ -70,7 +69,6 @@ await p.screenshot({ path: `${shots}/item-media-detail-390.png` });
 await p.getByRole("button", { name: /^✏️\s*Edit$|^Edit$/ }).last().click(); await settle(p, 600);
 const toggle390 = p.getByRole("button", { name: /Purchase \/ Vendor \/ Media details/ });
 ok("phone: Edit item opens with the media toggle", await toggle390.count() === 1);
-await toggle390.click(); await settle(p, 300);
 await p.getByText("Item Media (optional)").scrollIntoViewIfNeeded();
 ok("edit form previews the saved photo + drawing", await p.locator('img[src^="data:image/png"]').count() >= 2);
 ok("edit form: no sideways scroll at 390px", await noSideScroll(p));
