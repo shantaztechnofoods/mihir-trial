@@ -214,7 +214,7 @@ test("Only the assigned department (or an admin) can close a pending job; Stores
   assert.equal(PJ.canActOnPendingJob({ job, myDepartments: ["Trial"], canInward: true, action: "receive" }), true);
 });
 
-test("A machine with an open owed job cannot become Ready", { todo: "no client or database check: handleFinishTransfer / handleAcceptHandover never look at open owed jobs for Trial → Ready (the card even says 'Tracking only: nothing is blocked')" }, () => {
+test("A machine with an open owed job cannot become Ready", { todo: "UNCONFIRMED, needs the owner's yes: no owner source found, and it contradicts PR #43 (2026-11-01, 'Issues are tracking, not a gate') and the shantaz-erp-workflows skill (pending jobs are TRACKING, never gates). Do not add a gate until the owner confirms." }, () => {
   const Hs = readSrc("src/modules/machine-tracker/handlers.js");
   const readyGate = slice(Hs, "if (toDepartment === \"Ready\") {", "transferringRef.current.add(machineId);");
   assert.match(readyGate, /pendingHandoverItems/, "the Ready gate must look at open pending jobs");
@@ -252,7 +252,7 @@ test("READY is final: a Ready machine never changes stage again (2026-10-30)", a
   assert.match(r.error, /READY is the final stage/);
 });
 
-test("Ready accept is admin-only", { todo: "canAcceptHandover ignores the department and handleAcceptHandover only checks 'from Trial': any login with Machines → Accept (Production, Department Staff, Store Manager) can accept a machine into Ready" }, async () => {
+test("Ready accept is admin-only", { todo: "UNCONFIRMED, needs the owner's yes: no owner source found (not in the owner profile, owner decisions, FEATURE-MAP or any PR). Today: canAcceptHandover ignores the department and handleAcceptHandover only checks 'from Trial': any login with Machines → Accept (Production, Department Staff, Store Manager) can accept a machine into Ready" }, async () => {
   const user = { id: "u-trial", role: "dept_staff", departments: ["Trial"], username: "rinkesh" };
   const { h } = mtHandlers({
     currentUser: user, authCanDo: canDoFrom("dept_staff"),
@@ -545,6 +545,9 @@ test("Item status: stock ≤ 0 or below 15% of minimum is Critical, at or below 
   const { recomputeStatus } = await import("../src/shared/format.js");
   assert.equal(recomputeStatus(0, 10), "critical");
   assert.equal(recomputeStatus(1, 10), "critical");
+  assert.equal(recomputeStatus(1.4, 10), "critical", "just under 15% of minimum");
+  assert.equal(recomputeStatus(1.5, 10), "warning", "exactly 15% of minimum is Low, not Critical");
+  assert.equal(recomputeStatus(2, 10), "warning");
   assert.equal(recomputeStatus(5, 10), "warning");
   assert.equal(recomputeStatus(10, 10), "warning");
   assert.equal(recomputeStatus(11, 10), "safe");
