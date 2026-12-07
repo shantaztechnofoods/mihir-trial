@@ -78,23 +78,8 @@ test("report master: wired into the reports, the Machine Tracker and Settings", 
 // ── Report Center gating, date range and counts (2026-12-06) ──
 const RC = await import("../src/modules/reports/reportCenterLogic.js");
 
-test("report center: every tab is guarded by its Report Master kind", () => {
-  const m = resolveReportMaster({});
-  const staff = { role: "Production", departments: ["Assembly"] };
-  for (const t of ["factory", "owner", "department", "monthly", "machine", "customer"]) {
-    assert.equal(RC.canOpenReportTab(m, t, staff), false, `staff may not open ${t} by default`);
-    assert.equal(RC.canOpenReportTab(m, t, { role: "Admin" }), true, `admin opens ${t}`);
-  }
-  assert.equal(RC.canOpenReportTab(m, "stuck", staff), true);
-  assert.equal(RC.canOpenReportTab(m, "comments", staff), true);
-  const closed = resolveReportMaster({ master: { access: { hold: ["Admin"], pending: ["Admin"] } } });
-  assert.equal(RC.canOpenReportTab(closed, "stuck", staff), false);
-  assert.equal(RC.canOpenReportTab(closed, "comments", staff), false);
-  assert.equal(RC.canOpenReportTab(closed, "stuck", { role: "super_admin" }), true);
-  assert.equal(RC.canOpenReportTab(m, "nope", { role: "super_admin" }), false);
-  const src = read("src/modules/reports/ReportCenterPage.jsx");
-  assert.match(src, /canOpenReportTab\(reportMaster, t\.id, currentUser\)/);
-});
+// 2026-12-07 — Report Center tabs are no longer gated by Report Master (restored
+// to 950a982); see tests/reportCenterRegressions.test.mjs item 1.
 
 test("report center: non-admins only see their own departments' handovers, jobs and ratings", () => {
   assert.equal(RC.viewerDepartments({ role: "Admin" }), null);
@@ -104,8 +89,9 @@ test("report center: non-admins only see their own departments' handovers, jobs 
   assert.equal(RC.ratingVisibleTo(mine, { department: "Wiring" }), false);
   assert.equal(RC.ratingVisibleTo(mine, { department: "Assembly" }), true);
   assert.equal(RC.pendingVisibleTo(mine, { raisedInDepartment: "Wiring", assignedDepartment: "Assembly" }), true);
+  // 2026-12-07 — no department = every row (as before 950a982); see reportCenterRegressions item 2.
   const none = RC.viewerDepartments({ role: "Production" });
-  assert.equal(RC.handoverVisibleTo(none, { fromDepartment: "Assembly" }), false);
+  assert.equal(RC.handoverVisibleTo(none, { fromDepartment: "Assembly" }), true);
   assert.equal(RC.handoverVisibleTo(null, { fromDepartment: "X" }), true);
 });
 
@@ -127,13 +113,7 @@ test("report center: machines sort by parsed date, not by display text", () => {
   assert.equal(RC.parseReportDate("2026-12-05"), new Date(2026, 11, 5).getTime());
 });
 
-test("report center: open pending items exclude parts already fully received", () => {
-  assert.equal(RC.isOpenPendingItem({ status: "open" }), true);
-  assert.equal(RC.isOpenPendingItem({ status: "open", qty: 4, receivedQty: 2 }), true);
-  assert.equal(RC.isOpenPendingItem({ status: "open", qty: 4, receivedQty: 4 }), false);
-  assert.equal(RC.isOpenPendingItem({ status: "open", receivedAt: "2026-12-01T10:00:00Z" }), false);
-  assert.equal(RC.isOpenPendingItem({ status: "resolved" }), false);
-});
+// 2026-12-07 — "open pending" is back to status === "open" everywhere; see reportCenterRegressions item 3.
 
 test("report center: Monthly jobs use raisedAt; Auto Monthly Report reads createdDate", () => {
   const rc = read("src/modules/reports/ReportCenterPage.jsx");

@@ -385,7 +385,11 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   // — EXCEPT a critical item marked Not verified with a reason (2026-10-31):
   // that line is Not Issued (no stock moves) and becomes a pending job on the
   // machine, and the machine still goes on the rack ("BOM Ready · X Pending").
-  const rackIncomplete = () => enriched.filter((i) => !skippedCodes.has(i.code) && (!isItemChecked(i.code) || !i.inv || i.pendingQty > 0 || i.issueQty < i.required));
+  // 2026-12-07 (owner) — a SHORT line (not enough stock, or not in the Item
+  // Master) no longer blocks a rack: what is in stock is issued and the rest
+  // becomes a "Part not issued at BOM Outward" pending job (shortToPending
+  // below). Only an unticked, unexplained line still blocks.
+  const rackIncomplete = () => enriched.filter((i) => !skippedCodes.has(i.code) && !isItemChecked(i.code));
   const doIssue = async (chosenDest, { durationConfirmed = false, slot = null } = {}) => {
     if (issuing) return;                    // duplicate production-issue guard
     if (!canIssueStock) return;             // no permission, or no serial → no machine record
@@ -438,10 +442,10 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       // A set fill has one destination: the selected set. No popup.
       return doIssue("rack", { durationConfirmed: true });
     }
-    if (serialNo && !chosenDest && checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code))) {
-      // Short → same gate as below, before any destination is offered.
-      return doIssue(rackTracked ? "rack" : "direct", { durationConfirmed: true });
-    }
+    // 2026-12-07 (owner): short components no longer skip the popup — the
+    // operator picks Rack or Direct Production as usual. For BOTH the shortfall
+    // goes to the same not-issued → Stores owed pending job (shortToPending
+    // below), never to Pending Stock, so nothing is tracked twice.
     if (serialNo && !chosenDest) {
       if (!rackTracked) {
         // Capacity blank → auto-route. Skip the popup entirely and commit
@@ -465,11 +469,10 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
     // BOM stock, and Direct Production needs it too — so no machine is created
     // while any component is short (rack or direct). Critical items
     // deliberately not issued keep their existing pending-job rule.
-    if (serialNo && shortLines.length > 0) {
-      setDestError(`Materials short: ${shortLines.map((i) => `${i.name} (need ${i.required}, have ${i.available})`).join(", ")}. ${rackTracked ? "A rack is filled only with the complete BOM stock." : "R&D builds go to Direct Production only, with every component."} Receive the stock first.`);
-      setShowDestChoice(false); setMaterialBlock(true);
-      return;
-    }
+    // 2026-12-07 (owner) — short lines no longer block a machine (rack or
+    // direct): the shortfall of each one goes to the existing not-issued →
+    // Stores owed pending job, exactly like BOM Outward's "not issued" lines.
+    const shortToPending = !!serialNo && shortLines.length > 0;
     // Rack-capacity gate, scoped to the rack branch: the BOM's own fixed rack
     // has two slots; both taken → no rack save.
     if (finalDest === "rack") {
@@ -574,6 +577,17 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           }
         }
         issued.push({ ...item, criticalInput });
+      }
+      if (item.pendingQty > 0 && shortToPending) {
+        // 2026-12-07 — the short quantity follows the machine as a pending
+        // job (source not_issued, Stores, owed); no Pending Stock row, so it
+        // is not tracked twice. Received later via Part received.
+        const type = item.inv?.outwardInputType === "serial" ? "serial" : "checkbox";
+        issued.push({ ...item, issueQty: 0, pendingQty: 0,
+          criticalInput: { type, confirmed: false, notIssued: true, short: true, critical: !!item.inv?.isCritical,
+            remark: item.inv ? `Short in store at BOM Outward (issued ${item.issueQty} of ${item.required})` : "Not in Item Master at BOM Outward",
+            requiredQty: item.pendingQty } });
+        return;
       }
       if (item.pendingQty > 0) pending.push({ ...item });
     });
@@ -1620,8 +1634,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                   ))}
                 </div>
               </div>
-              <button data-dest="direct" onClick={() => doIssue("direct", { durationConfirmed: true })} disabled={issuing || checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code))}
-                      title={checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code)) ? "Components are short — Direct Production needs every component issued in full" : undefined}
+              <button data-dest="direct" onClick={() => doIssue("direct", { durationConfirmed: true })} disabled={issuing}
+                      title={checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code)) ? "Short components go to Pending Jobs (Stores) on this machine" : undefined}
                       className="text-left rounded-xl p-4 transition-all border disabled:opacity-50 disabled:cursor-not-allowed"
                       style={{ background: "rgba(139,92,246,0.08)", borderColor: "rgba(139,92,246,0.4)" }}>
                 <div className="text-2xl mb-1.5">▶</div>
