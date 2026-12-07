@@ -609,7 +609,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
             {addErr && <div className="text-[10px] text-red-600 mb-2"><LeadIcon e="⚠" />{addErr}</div>}
 
             {form.lineItems.length > 0 ? (
-              <div className="rounded-xl overflow-hidden border border-slate-200">
+              <div className="rounded-xl overflow-hidden border border-slate-200" data-po-lines>
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
@@ -637,10 +637,10 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                             <button
                               onClick={() => setForm((f) => ({ ...f, lineItems: f.lineItems.map((x, i) => i === idx ? { ...x, attachDesign: !x.attachDesign } : x) }))}
                               title={li.attachDesign ? `Will attach: ${li.designName || "design"}` : `Click to attach ${li.designName || "design"} as an extra PDF page`}
-                              className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-md transition-all"
+                              className={`inline-flex items-center gap-1.5 text-[10px] font-bold px-2 py-1 rounded-md transition-all${li.attachDesign ? " po-attach-on" : ""}`}
                               style={{
                                 background:  li.attachDesign ? "rgba(139,92,246,0.18)" : "rgba(17,24,39,0.04)",
-                                color:       li.attachDesign ? "#c4b5fd" : "#6b7280",
+                                color:       li.attachDesign ? undefined : "#6b7280",
                                 border:      `1px solid ${li.attachDesign ? "rgba(139,92,246,0.45)" : "rgba(17,24,39,0.10)"}`,
                               }}>
                               <span className="w-3 h-3 rounded-sm flex items-center justify-center"
