@@ -216,6 +216,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   (`bom/BOMDrawer.jsx:1632`). Creates the machine first (`handleCreateMachineFirst` `OutwardPage.jsx:168` → `handleCreateMachine` `handlers.js:194`),
   then moves stock (`handleAddOutward` `handlers.js:18`). If a later stock move fails the machine is removed again
   (`handleAbortMachineCreate` `handlers.js:310`).
+  Since 2026-12-07 (guard, hunt finding 1) the outward_log save is awaited and retried 3 times; when it still fails the drawer stays
+  open with a red **"Not saved — retry"** (`bom/OutwardSaveGuard.jsx`) whose Retry re-sends only the outward row; every retry first looks the row up (issue_id + ref + type) and adopts it, so a lost reply never double-inserts. A rack unit the
+  operator picked that was just taken is refused ("This rack unit was just taken — pick another", finding 9) — never swapped.
 * **Shortfall → Pending Stock**: lines without enough stock become Pending Stock rows (no stock moves for them).
   Since 2026-12-07 (owner) this applies only to a non-serial issue. A machine issue (Rack, Fill Rack or **Direct Production**, also with a full rack)
   is never blocked by short parts: the shortfall becomes the same "Part not issued at BOM Outward" pending job (Stores, owed;
@@ -400,11 +403,16 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Accept** modal `MachinePage.jsx:5407` (`acceptHistoryEntry` `handlers.js:732`, `handleAcceptHandover` `:798`): **signature** (re-sign `MachinePage.jsx:5573`), optional
   password at accept, accepting team snapshot, before-accept checklist, "Verify & Accept" `MachinePage.jsx:5652`; then the department rating is computed
   (`utils/ratingLogic.js:13`).
+  Guards (2026-12-07, `machine-tracker/mtGuards.js`): a **Ready** accept re-reads the machine and is refused when its Trial Certificate
+  is missing (finding 5); a second person pressing Accept on a hand-over someone else already accepted only finishes the machine move —
+  no second rating, checklist or jobs (finding 8).
 * **During-Work Checks** `MachinePage.jsx:3609`, `:5666` → `handleSubmitDuringWorkChecklist` `handlers.js:1116` (a ✗ point needs a reason, saved with the checklist; since 2026-12-07 it no longer raises a pending job — restored as before 6 Dec, owner).
 * **Report Issue** (call a department back to a machine) `MachinePage.jsx:3616`, modal `MachinePage.jsx:4863` → `handleRaisePendingItem` (§10).
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
 * **Pull back** (sender undo within 5 minutes, before accept) `MachinePage.jsx:3696` → `handlePullBackHandover` `handlers.js:1174`; **Admin pull back** `MachinePage.jsx:4257`.
+  A machine left pointing at a **cancelled** hand-over (the pull-back's machine update failed) is unlinked automatically by
+  `repairCancelledHandoverLink` (run from App.jsx's stuck-repair effect next to the stuck-accept repair; audit `handover_cancel_unlinked`, 2026-12-07, finding 3).
 * **Release from rack** (`handleReleaseHandover` `handlers.js:1330`).
 * **Change stage (admin correction)** `MachinePage.jsx:3569` (`handleStageUpdate` `MachinePage.jsx:1653` → `handleUpdateMachineStage` `handlers.js:42`).
 * **Delete machine** (Super Admin only) `MachinePage.jsx:3664`, `:4439` → `handleDeleteMachine` `handlers.js:1304` (migration 060).

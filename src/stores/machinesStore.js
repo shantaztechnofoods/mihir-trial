@@ -123,6 +123,26 @@ export async function fetchMachineLockState(id) {
   }
 }
 
+// 2026-12-07 (guard, audit finding 5) — the lock state plus trial_certificate,
+// for the Ready accept only (every other caller keeps fetchMachineLockState).
+// null when the read fails.
+export async function fetchMachineLockStateWithCertificate(id) {
+  if (!isSupabaseEnabled()) return null;
+  const c = getSupabase(); if (!c) return null;
+  try {
+    const { data, error } = await c
+      .from("machine_log")
+      .select("pending_handover_id,status,stage,trial_certificate")
+      .eq("id", id)
+      .single();
+    if (error) return null;
+    return { pendingHandoverId: data?.pending_handover_id ?? null, status: data?.status ?? null, stage: data?.stage ?? null,
+             trialCertificate: (data?.trial_certificate && typeof data.trial_certificate === "object") ? data.trial_certificate : null };
+  } catch {
+    return null;
+  }
+}
+
 export async function createMachine(m) {
   console.info("[machines:create] start", { bomKey: m.bomKey, serialNo: m.serialNo });
   if (!isSupabaseEnabled()) { setLocal([m, ...getLocal()]); return { success: true, machine: m }; }

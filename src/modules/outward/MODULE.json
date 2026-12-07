@@ -66,6 +66,7 @@
     "utils": [
       "utils/archive.js",
       "utils/failMessage.js",
+      "utils/handoverLogic.js",
       "utils/rackSlots.js",
       "utils/stockEntryUndo.js"
     ]
