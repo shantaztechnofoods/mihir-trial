@@ -27,7 +27,7 @@ export function CustomerMachineReport({ machineId, machineLog = [], bomDefs = {}
   const secOrder = ["journey", "critical", "trial", "attachments", "warranty", "signatures"].filter(on);
   const secNo = (k) => String(secOrder.indexOf(k) + 1);
   const certNo = on("trial") ? secNo("trial") : "";
-  const bom = bomDefs[machine.bomKey] || {};
+  const bom = (bomDefs && bomDefs[machine.bomKey]) || {};   // no BOM (deleted / archived / not loaded yet) → blank model fields, never a crash
   const isReady = machine.status === "completed";
   const cur = isReady ? "Ready" : (machine.currentDepartment || machine.stage);
   // 2026-11-04 (reports v2) — one record per department stage: what was done,

@@ -48,6 +48,7 @@ report-master 22
 reports-pdf 26
 reports-v2 24
 reset-roles-confirm 13
+role-visibility 150
 sender-undo 29
 settings-bom-organised 22
 signature-touch 27
