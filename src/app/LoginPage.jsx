@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Eye, EyeOff, LogIn } from "lucide-react";
+import { Eye, EyeOff, LogIn, WifiOff, Lock, Clock, AlertCircle } from "lucide-react";
 import ShantazLogoSVG from "../shared/components/ShantazLogoSVG.jsx";
 import { MadeInIndia } from "../shared/components/IndiaFlag.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -122,7 +122,10 @@ export default function LoginPage({ notice = "", onRetry = null }) {
   const formRef  = useRef(null);
   const userRef  = useRef(null);
   const passRef  = useRef(null);
-  const [error,   setError]   = useState("");
+  // A sign-in failure: { code, title, hint, tone } (LOGIN_ERRORS in
+  // src/auth/userRules.js) or { title } for the empty-box check. "" = none.
+  const [error,   setErrorState] = useState("");
+  const setError = (v) => setErrorState(!v ? "" : typeof v === "string" ? { title: v, hint: "", tone: "bad", code: "" } : v);
   const [loading, setLoading] = useState(false);
   const [showPw,  setShowPw]  = useState(false);
   const [pwLocked, setPwLocked] = useState(true); // read-only until focused (autofill guard)
@@ -136,7 +139,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
     if (loading) return;
     const username = String(userRef.current?.value || "").trim();
     const password = String(passRef.current?.value || "");
-    if (!username || !password) { setError("Please enter username and password."); return; }
+    if (!username || !password) { setError({ code: "empty", title: "Please enter username and password.", hint: "", tone: "bad" }); return; }
     // the signed-in app downloads + starts while the auth call is in flight
     loadApp().catch(() => { /* main.jsx retries (and reloads once on a stale chunk) */ });
     setLoading(true);
@@ -146,7 +149,9 @@ export default function LoginPage({ notice = "", onRetry = null }) {
     catch (err) { result = { success: false, error: err?.message || "Login failed" }; }
     setLoading(false);
     if (!result?.success) {
-      setError(result?.error || "Login failed");
+      setError(result?.title
+        ? { code: result.code || "", title: result.title, hint: result.hint || "", tone: result.tone || "bad" }
+        : (result?.error || "Login failed"));
       // Keep the username; clear only the password so a retry starts clean.
       if (passRef.current) passRef.current.value = "";
       passRef.current?.focus();
@@ -267,7 +272,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
                 spellCheck={false}
                 autoFocus
                 onInput={() => error && setError("")}
-                className={`lg-input text-[16px] sm:text-[13px]${error ? " is-bad" : ""}`}
+                className={`lg-input text-[16px] sm:text-[13px]${error && error.tone !== "warn" ? " is-bad" : ""}`}
                 onFocus={focusOn}
                 onBlur={focusOff}
               />
@@ -290,7 +295,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
                   readOnly={pwLocked}
                   onPointerDown={unlockPw}
                   onInput={() => error && setError("")}
-                  className={`lg-input lg-input-pw text-[16px] sm:text-[13px]${error ? " is-bad" : ""}`}
+                  className={`lg-input lg-input-pw text-[16px] sm:text-[13px]${error && error.tone !== "warn" ? " is-bad" : ""}`}
                   onFocus={(e) => { unlockPw(); focusOn(e); }}
                   onBlur={focusOff}
                 />
@@ -308,7 +313,15 @@ export default function LoginPage({ notice = "", onRetry = null }) {
             </div>
 
             {error && (
-              <div role="alert" className="lg-error">{error}</div>
+              <div role="alert" className={`lg-error${error.tone === "warn" ? " is-warn" : ""}`} data-login-error={error.code || undefined}>
+                <span className="lg-error-icon" aria-hidden="true">
+                  {error.code === "offline" || error.code === "unreachable" ? <WifiOff size={16} /> : error.code === "disabled" ? <Lock size={16} /> : error.tone === "warn" ? <Clock size={16} /> : <AlertCircle size={16} />}
+                </span>
+                <span className="lg-error-text">
+                  <strong className="lg-error-title">{error.title}</strong>
+                  {error.hint && <span className="lg-error-hint">{error.hint}</span>}
+                </span>
+              </div>
             )}
 
             <button
