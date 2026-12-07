@@ -1625,6 +1625,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   Object.values(items || {}).forEach((l) => (Array.isArray(l) ? l : []).forEach((i) => { if (i && i.code) invByCode[i.code] = i; }));
   // Parts not issued at BOM Outward (Not verified + reason) that are still
   // open on a machine — shown on its rack as "BOM Ready · X Pending".
+  // 2026-12-07 — "Missing: <part> × qty" on the rack face, from the same jobs.
+  const missingLabel = (p) => `${p.itemName || p.itemCode || "part"}${p.qty ? ` × ${Math.max(0, (Number(p.qty) || 0) - (Number(p.receivedQty) || 0)) || p.qty}` : ""}`;
   const notIssuedOpenFor = (m) => (m ? (pendingHandoverItems || []).filter((p) => p && String(p.machineId) === String(m.id) && p.status !== "resolved" && /^Part not issued at BOM Outward/.test(p.description || "")) : []);
   const rCrateStateOf = (familyId, m) => {
     const fam = PHYSICAL_RACK_LAYOUT.families.find((x) => x.id === familyId);
@@ -2870,8 +2872,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       // call the same handlers as the details panel, with the
                       // same permission checks; the panel keeps every action.
                       const faceFillChk  = sl.status === "empty" ? bomFillCheck(rack.bom.primary, bomDefs, (c) => itemByCode[c]) : null;
-                      const faceCanFill  = !!faceFillChk && faceFillChk.ok && canDo("outward", "bom") && !!onFillRack;
-                      const faceFillWhy  = !faceFillChk ? "" : !faceFillChk.ok ? faceFillChk.why : !canDo("outward", "bom") ? "You do not have permission to issue a BOM" : "";
+                      // 2026-12-07 (owner) — Fill Rack is never hidden because of stock:
+                      // short parts are issued as far as stock goes, the rest become
+                      // pending jobs on the new machine (fillable, not ok).
+                      const faceCanFill  = !!faceFillChk && faceFillChk.fillable && canDo("outward", "bom") && !!onFillRack;
+                      const faceFillWhy  = !faceFillChk ? "" : !faceFillChk.fillable ? faceFillChk.why : !canDo("outward", "bom") ? "You do not have permission to issue a BOM" : "";
+                      const faceFillShortN = faceCanFill && !faceFillChk.ok ? (faceFillChk.short || []).length : 0;
                       // 2026-11-03 — the same reason, short enough to print
                       // under the disabled button (no hover on a tablet).
                       const faceFillShort = !faceFillChk || faceCanFill ? "" : rackFillShortWhy(faceFillChk, canDo("outward", "bom"));
@@ -2897,7 +2903,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         } });
                       };
                       const crateSt = null; // M and R units are independent (2026-10-31)
-                      const niN = notIssuedOpenFor(m).length;
+                      const niList = notIssuedOpenFor(m);
+                      const niN = niList.length;
                       return (
                         <button key={sl.id} type="button" data-slot={sl.id} data-serial={m ? (m.serialNo || "") : ""} data-slot-state={sl.status}
                                 aria-label={`${slotLabel(sl.id)}: ${st.label}${m ? ` · BOM Ready · ${niN} Pending · ${m.serialNo || m.bomKey}` : ""}`}
@@ -2957,6 +2964,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     {niN ? `⏳ ${niN} part${niN === 1 ? "" : "s"} missing` : "✓ All parts issued"}
                                   </div>
                                 )}
+                                {niN > 0 && (
+                                  <div data-rack-missing={sl.id} className="text-[9.5px] font-semibold mt-1 leading-tight" style={{ color: "#b45309" }}
+                                       title={niList.map(missingLabel).join(", ")}>
+                                    Missing: {niList.slice(0, 2).map(missingLabel).join(", ")}{niN > 2 ? ` +${niN - 2} more` : ""}
+                                  </div>
+                                )}
                                 {sl.status === "assembled" && (
                                   <>
                                     <div className="text-[9px] font-bold mt-1 px-1.5 py-0.5 rounded-full inline-block"
@@ -2980,6 +2993,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                       title={faceCanFill ? `Issue ${rack.bom.primary} into this rack` : faceFillWhy}>
                                 ＋ Fill Rack
                               </button>
+                              {faceFillShortN > 0 && <div data-rack-fill-short={sl.id} className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#b45309" }}>{faceFillShortN} part{faceFillShortN === 1 ? "" : "s"} short · will go to Pending</div>}
                               {faceFillShort && <div data-rack-fill-why={sl.id} className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#64748b" }}>{faceFillShort}</div>}
                               </>
                             )}
@@ -3022,8 +3036,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             const ownChk = bomFillCheck(rack.bom.primary, bomDefs, (c) => itemByCode[c]);
             const crate = { state: "none", rKey }; // R units are no longer crates of the M machine
             const perm = canDo("outward", "bom") && !!onFillRack;
-            const canFill = sl.status === "empty" && ownChk.ok && perm;
-            const fillWhy = sl.status !== "empty" ? `This rack already holds ${m ? (m.serialNo || m.bomKey) : "a machine"}` : !ownChk.ok ? ownChk.why : !perm ? "You do not have permission to issue a BOM" : "";
+            const canFill = sl.status === "empty" && ownChk.fillable && perm;
+            const fillWhy = sl.status !== "empty" ? `This rack already holds ${m ? (m.serialNo || m.bomKey) : "a machine"}` : !ownChk.fillable ? ownChk.why : !perm ? "You do not have permission to issue a BOM" : !ownChk.ok ? `${(ownChk.short || []).length} part(s) short — they will go to Pending` : "";
             const canRemove = sl.status === "set" && !!m && canDo("outward", "delete") && !!onRemoveRackMachine;
             const history = (auditLog || []).filter((a) => a && ((a.details && a.details.slotId === sl.id) || (m && m.serialNo && a.serialNo === m.serialNo) || (/rack_slot/.test(a.type || "") && String(a.action || "").includes(slotLabel(sl.id)))))
               .sort((x, y) => String(y.ts || y.timestamp || "").localeCompare(String(x.ts || x.timestamp || ""))).slice(0, 40);
@@ -3766,6 +3780,17 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {machineOpenItems.length > 0
                             ? `⚠ ${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"}${machineOpenAll.length > machineOpenItems.length ? ` · ${machineOpenAll.length - machineOpenItems.length} owed` : ""}`
                             : `⏳ Pending Jobs · ${machineOpenAll.length}`}
+                        </button>
+                      )}
+                      {/* 2026-12-07 (owner) — parts short at BOM issue (rack or
+                          direct) follow the machine: named on its card, tap opens
+                          the same drawer with Part received. Display only. */}
+                      {notIssuedOpenFor(machine).length > 0 && (
+                        <button type="button" data-card-missing={machine.id} onClick={() => setJobsDrawer(machine.id)}
+                                className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border text-left"
+                                style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.35)", color: "#b45309" }}
+                                title={notIssuedOpenFor(machine).map(missingLabel).join(", ")}>
+                          Missing: {notIssuedOpenFor(machine).slice(0, 2).map(missingLabel).join(", ")}{notIssuedOpenFor(machine).length > 2 ? ` +${notIssuedOpenFor(machine).length - 2} more` : ""}
                         </button>
                       )}
                       {/* 2026-11-02 — completed jobs stay visible: when nothing is

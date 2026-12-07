@@ -109,6 +109,45 @@ test("bomFillCheck: each rack checks its OWN BOM — missing, retired, empty, sh
   assert.equal(bomFillCheck("R-20", defs, stockOf).ok, false);
 });
 
+// 2026-12-07 (owner) — Fill Rack is never hidden because of stock.
+test("bomFillCheck: short / unknown parts are still fillable; missing, retired, empty BOMs are not", () => {
+  const inv = { A: { code: "A", stock: 5 }, B: { code: "B", stock: 1 } };
+  const stockOf = (c) => inv[c];
+  const defs = { "M-10": { items: [{ code: "A", qty: 2 }] }, "R-10": { items: [] }, "M-15": { items: [{ code: "A", qty: 1 }, { code: "B", qty: 2 }] }, "M-20": { items: [{ code: "ZZ", qty: 1 }] }, KM10: { items: [{ code: "A", qty: 1 }], retiredAt: "x" } };
+  assert.equal(bomFillCheck("M-10", defs, stockOf).fillable, true, "complete stock: fillable");
+  const short = bomFillCheck("M-15", defs, stockOf);
+  assert.equal(short.ok, false, "still reported as short");
+  assert.equal(short.fillable, true, "short stock never blocks Fill Rack");
+  assert.deepEqual(short.short.map((l) => [l.code, l.need, l.have]), [["B", 2, 1]]);
+  assert.equal(bomFillCheck("M-20", defs, stockOf).fillable, true, "a part not in the Item Master goes to pending too");
+  assert.equal(bomFillCheck("R-10", defs, stockOf).fillable, false, "an empty BOM is never filled");
+  assert.equal(bomFillCheck("KM10", defs, stockOf).fillable, false, "a retired BOM is never filled");
+  assert.equal(bomFillCheck("R-20", defs, stockOf).fillable, false, "a missing BOM is never filled");
+  assert.equal(bomFillCheck(null, defs, stockOf).fillable, false);
+});
+
+test("Fill Rack with short parts: shortfall reuses the not-issued → Stores owed pending job path", () => {
+  const app = appSource();
+  // the shortfall rides the existing notIssued entry (requiredQty = short qty), never Pending Stock
+  assert.match(app, /if \(item\.pendingQty > 0 && shortToPending\) \{[\s\S]{0,700}?criticalInput: \{ type, confirmed: false, notIssued: true, short: true,[\s\S]{0,300}?requiredQty: item\.pendingQty \} \}\);\n        return;/);
+  assert.match(app, /critical: \(it\.criticalInput\.unselected \|\| it\.criticalInput\.short\) \? !!it\.criticalInput\.critical : true/, "short lines carry their Item Master critical flag");
+  // the existing raise path: source not_issued, Stores, owed, recognised by the rack face
+  assert.match(app, /description: `Part not issued at BOM Outward: \$\{it\.name \|\| it\.code\}/);
+  assert.match(app, /kind: "owed",\n        itemCode: it\.code/);
+  assert.match(app, /source: "not_issued"/);
+  // Direct Production is not disabled by a short line
+  assert.match(app, /data-dest="direct" onClick=\{\(\) => doIssue\("direct", \{ durationConfirmed: true \}\)\} disabled=\{issuing\}/);
+  // shown on the rack face and on the production card
+  assert.match(app, /data-rack-missing=\{sl\.id\}/);
+  assert.match(app, /data-card-missing=\{machine\.id\}/);
+  assert.match(app, /Missing: \{niList\.slice\(0, 2\)\.map\(missingLabel\)/);
+  assert.match(app, /data-rack-fill-short=\{sl\.id\}/);
+  // the panel action is enabled by fillable too
+  assert.match(app, /const canFill = sl\.status === "empty" && ownChk\.fillable && perm;/);
+  // a rack machine with missing parts can still start assembly (only Pending Stock rows gate it, as before)
+  assert.match(app, /if \(pend\.length\) \{ showToast\("Waiting for material"/);
+});
+
 test("rCrateIssues: the R crate is a separate R BOM outward under the same serial", () => {
   const log = [
     { id: 1, type: "bom", ref: "M-10", serialNo: "S1" },
@@ -167,8 +206,12 @@ test("App: retired BOMs are not issuable; Fill opens only the rack's own BOM; ma
   const app = appSource();
   assert.match(app, /const boms = Object\.entries\(bomDefs \|\| \{\}\)\.filter\(\(\[, b\]\) => !\(b && b\.retiredAt\)\)/);
   assert.match(app, /onFillRack\(sl\.id, rack\.bom\.primary\)/, "Fill passes the rack's own BOM");
-  assert.match(app, /const chk = bomFillCheck\(bomKey, bomDefs, stockOf\);\n    if \(!chk\.ok\) return \{ success: false/, "Fill refuses unless that rack's BOM is complete and in stock");
-  assert.match(app, /if \(serialNo && shortLines\.length > 0\)/, "no machine (rack or direct) while any component is short");
+  // 2026-12-07 (owner) — Fill refuses only a missing / retired / empty BOM;
+  // short stock never refuses it (the shortfall becomes pending jobs).
+  assert.match(app, /const chk = bomFillCheck\(bomKey, bomDefs, stockOf\);\n[\s\S]{0,240}?if \(!chk\.fillable\) return \{ success: false/, "Fill refuses only a BOM that cannot be filled at all");
+  assert.doesNotMatch(app, /if \(!chk\.ok\) return \{ success: false, error: chk\.why \};\n    const awaiting/, "short stock never refuses Fill Rack");
+  assert.match(app, /const shortToPending = !!serialNo && shortLines\.length > 0;/, "short lines on a machine issue go to pending, they do not block");
+  assert.doesNotMatch(app, /Materials short: \$\{shortLines/, "no machine is refused because a component is short");
   assert.match(app, /no assembly while BOM components are still pending/);
   assert.match(app, /if \(bomOpenRequest\.n <= __lastFillRequestN\) return;/, "a Fill request opens the BOM once");
 });
@@ -203,7 +246,7 @@ test("App: independent M/R units, BOM Outward rack picker, remove, release scope
   assert.match(app, /const handleStartProduction = \(machineIds\) => \{\n    if \(!canStartAssembly\(authCanDo, Array\.isArray\(currentUser\?\.departments\) \? currentUser\.departments\.filter\(Boolean\) : \[\]\)\) return \{ success: false/);
   assert.match(app, /if \(!canFinishTransfer\(authCanDo\)\) return \{ success: false/);
   // Not issued with a reason does not block a rack
-  assert.match(app, /const rackIncomplete = \(\) => enriched\.filter\(\(i\) => !skippedCodes\.has\(i\.code\) && \(!isItemChecked\(i\.code\) \|\| !i\.inv \|\| i\.pendingQty > 0 \|\| i\.issueQty < i\.required\)\);/);
+  assert.match(app, /const rackIncomplete = \(\) => enriched\.filter\(\(i\) => !skippedCodes\.has\(i\.code\) && !isItemChecked\(i\.code\)\);/);
   // 2026-11-01 — the crate face states the same fact in fewer words; the
   // count still rides on data-bom-ready and the long form is the tooltip.
   assert.match(app, /data-bom-ready=\{niN\}/);
@@ -244,8 +287,8 @@ test("App: unticked critical item on a rack BOM is Not Issued once it has a reas
   assert.match(app, /if \(!isItemChecked\(line\.code\)\) return false;   \/\/ unticked → never "verified"/);
   // only the explained unticked lines are recorded (as Not Issued); others are never issued
   assert.match(app, /\[\.\.\.checkedE, \.\.\.untickedCritical\.filter\(\(l\) => skippedCodes\.has\(l\.code\)\)\]\.forEach\(\(item\) => \{/);
-  // rack check still blocks unticked / short / unknown lines that are not explained
-  assert.match(app, /const rackIncomplete = \(\) => enriched\.filter\(\(i\) => !skippedCodes\.has\(i\.code\) && \(!isItemChecked\(i\.code\) \|\| !i\.inv \|\| i\.pendingQty > 0 \|\| i\.issueQty < i\.required\)\);/);
+  // rack check still blocks unticked lines that are not explained (2026-12-07: short / unknown lines go to pending)
+  assert.match(app, /const rackIncomplete = \(\) => enriched\.filter\(\(i\) => !skippedCodes\.has\(i\.code\) && !isItemChecked\(i\.code\)\);/);
 });
 
 // 2026-10-31 — Assembly returns the machine to its rack; an Admin transfers it
@@ -684,7 +727,7 @@ test("App: rack crate face is condition-aware and the panel is untouched", async
   // the two on-face actions call the same handlers, with the same permissions
   assert.match(face, /data-rack-fill=\{sl\.id\} onClick=\{faceFill\} disabled=\{!faceCanFill\}/);
   assert.match(face, /data-rack-send=\{sl\.id\} onClick=\{faceSend\}/);
-  assert.match(app, /const faceCanFill  = !!faceFillChk && faceFillChk\.ok && canDo\("outward", "bom"\) && !!onFillRack;/);
+  assert.match(app, /const faceCanFill  = !!faceFillChk && faceFillChk\.fillable && canDo\("outward", "bom"\) && !!onFillRack;/);
   assert.match(app, /const faceCanSend  = !!faceHo && \(canDo\("machines", "release"\) \|\| isAdminUser\) && !!onReleaseHandover;/);
   assert.match(app, /const r = onFillRack\(sl\.id, rack\.bom\.primary\);/);
   assert.match(app, /const r = await onReleaseHandover\(faceHo\.id\);/);
