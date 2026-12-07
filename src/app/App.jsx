@@ -1122,8 +1122,8 @@ export default function App() {
     );
     setMachineLog((prev) => prev.map((m) => {
       if (String(m.issueId) !== String(issueId)) return m;
-      if (m.history.some((h) => h.note === "All materials issued")) return m;
-      return { ...m, history: [...m.history, { stage: m.stage, date: dateStr, note: "All materials issued" }] };
+      if ((m.history || []).some((h) => h.note === "All materials issued")) return m;
+      return { ...m, history: [...(m.history || []), { stage: m.stage, date: dateStr, note: "All materials issued" }] };
     }));
     if (isSupabaseEnabled() && targets.length) {
       Promise.all(targets.map((m) => {
@@ -1132,7 +1132,7 @@ export default function App() {
       })).then((results) => {
         const failed = results.filter((r) => !r.success);
         if (failed.length) notSaved(`Machine history ("All materials issued", ${failed.length} machine${failed.length === 1 ? "" : "s"})`, failed.map((r) => r.error).filter(Boolean).join("; "));
-      });
+      }).catch((e) => notSaved('Machine history ("All materials issued")', e?.message || String(e)));
     }
   };
 
