@@ -215,19 +215,19 @@ test("duplicateActiveTemplates: warns for two active lists in one department × 
   assert.equal(d[0].text, "2 active lists for Mechanical · Before Transfer — workers get the newest edited one");
 });
 
-test("Settings panel saves a stage and shows the duplicate warning; MT During-Work raises jobs + has the mic", () => {
+test("Settings panel saves a stage and shows the duplicate warning; MT During-Work saves only (2026-12-07) + has the mic", () => {
   const panel = readSrc12(new URL("../src/modules/settings/ChecklistAdminPanel.jsx", import.meta.url), "utf8");
   assert.match(panel, /stage: editing\.stage \|\| null/);
   assert.match(panel, /data-cl-stage-select/);
   assert.match(panel, /duplicateActiveTemplates\(templates\)/);
   const mp = readSrc12(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
-  assert.match(mp, /incompleteChecklistJobs\(answers, "During Work"\)/);
+  // 2026-12-07 (owner, restore 950a982): During-Work Checks save the checklist only — no pending jobs.
+  assert.doesNotMatch(mp, /incompleteChecklistJobs\(answers, "During Work"\)/);
   assert.match(mp, /place="During-Work checklist"/);
   // #407 review: a throwing save / job raise never leaves the popup busy.
   const dw = mp.slice(mp.indexOf("const submitDuringWork"), mp.indexOf("const startChkTemplate"));
   assert.match(dw, /finally \{\s*setDuringWorkModal\(\(prev\) => prev \? \{ \.\.\.prev, busy: false \} : prev\);/);
-  assert.match(dw, /catch \(e\) \{ pr = \{ success: false/);
-  assert.match(dw, /Not raised: \$\{failedPoints\.join/);
+  assert.doesNotMatch(dw, /onRaisePendingItem/, "During-Work raises no job");
   assert.match(mp, /!startChkDone\(m\)/);
   assert.match(mp, /hasChecklistResponse\(checklistResponses, machine\.id, template\?\.id, "before_receive"\)/);
 });

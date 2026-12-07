@@ -17,7 +17,7 @@ test("Inward save clears item and qty but keeps the vendor", () => {
 
 test("Inward pre-fills the preferred vendor only when the vendor is empty", () => {
   const s = src("src/modules/inward/InwardPage.jsx");
-  assert.match(s, /if \(!vendor\) \{[\s\S]{0,200}preferredVendorName\(/);
+  assert.match(s, /if \(!vendor\) \{[\s\S]{0,200}inwardPrefillVendor\(/);
 });
 
 test("Manual Outward issue clears item and qty but keeps the department", () => {
