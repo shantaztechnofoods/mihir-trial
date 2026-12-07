@@ -80,7 +80,10 @@ export async function updateFollowUp(id, updates) {
   const bad = [];
   if (updates.nextFollowUp != null) { const d = toIsoDate(updates.nextFollowUp); if (d) row.next_follow_up = d; else bad.push("next follow-up date"); }
   if (updates.lastFollowUp != null) { const d = toIsoDate(updates.lastFollowUp); if (d) row.last_follow_up = d; else bad.push("last follow-up date"); }
-  if (updates.frequency    != null) { const n = Number(updates.frequency); if (Number.isFinite(n) && n > 0) row.frequency = n; else bad.push("frequency"); }
+  // "custom" is a real choice in Order Pipeline's Follow-Up Done modal (a picked
+  // date, no day count). It has always been stored as NULL frequency — keep that.
+  if (updates.frequency === "custom") row.frequency = null;
+  else if (updates.frequency != null) { const n = Number(updates.frequency); if (Number.isFinite(n) && n > 0) row.frequency = n; else bad.push("frequency"); }
   if (bad.length) {
     console.error("[followups:update] invalid value(s)", { id, bad });
     return { success: false, error: `Follow-up not saved — invalid ${bad.join(", ")}.` };

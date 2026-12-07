@@ -117,6 +117,14 @@ test("F7 updateFollowUp: an unreadable date / NaN frequency is refused, never wr
   assert.equal(CLIENT.__calls.length, 0, "no write reaches the database");
 });
 
+test("F7 updateFollowUp: a 'custom' follow-up (picked date) still saves, frequency NULL as before", async () => {
+  CLIENT = fakeClient(() => ({ data: [{ id: 1 }], error: null }));
+  const r = await quiet(() => followups.updateFollowUp(1, { lastFollowUp: "07 Dec 2026", nextFollowUp: "20 Dec 2026", frequency: "custom" }));
+  assert.equal(r.success, true);
+  const upd = CLIENT.__calls[0].ops.find((o) => o.op === "update").args[0];
+  assert.deepEqual(upd, { last_follow_up: "2026-12-07", next_follow_up: "2026-12-20", frequency: null });
+});
+
 test("F7 updateFollowUp: the app's own '05 Sept 2026' date is saved as 2026-09-05", async () => {
   CLIENT = fakeClient(() => ({ data: [{ id: 1 }], error: null }));
   const r = await quiet(() => followups.updateFollowUp(1, { lastFollowUp: "07 Dec 2026", nextFollowUp: "05 Sept 2026", frequency: 3 }));
