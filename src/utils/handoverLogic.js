@@ -381,10 +381,15 @@ export function formatUndoCountdown(ms) {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
-// Under a day the existing short form stays: "45m", "1h", "1h 40m".
-// 2026-12-06 (owner) — a day or more reads as days AND hours of working time:
-// "1 day", "2 days 5 h" (minutes dropped), the same words as the printed
-// reports (reportFormat rptDur). Phone strips keep "2d 5h" (mtUx shortLeft).
+// THE one minutes → text formatter of the ERP. Under a day: "45m", "1h",
+// "1h 40m". 2026-12-06 (owner) — a day or more reads as days AND hours of
+// working time: "1 day", "2 days 5 h" (minutes dropped).
+// 2026-12-07 (owner, Rule 1) — the same machine's time reads the SAME on every
+// screen: Machine Tracker card, phone strip, time ring, Dashboard, Production
+// Line, Report Center, scoreboard, A-to-Z / printed reports and the bell all
+// call this, always with WORKING minutes (computeElapsedMinutes / machineDeptTimer).
+// Late reads "Late by <formatDuration>". tests/oneTimeFormat.test.mjs fails
+// when any other file formats a duration by hand.
 export function formatDuration(minutes) {
   const m = Math.max(0, Math.floor(Number(minutes) || 0));
   if (m < 60) return `${m}m`;

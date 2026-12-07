@@ -21,7 +21,8 @@
       "auth/AuthContext.jsx",
       "auth/auditStore.js",
       "auth/authStore.js",
-      "auth/userEditLogic.js"
+      "auth/userEditLogic.js",
+      "auth/userRules.js"
     ],
     "config": [
       "config/env.js"
@@ -29,6 +30,7 @@
     "utils": [
       "utils/failMessage.js",
       "utils/handoverLogic.js",
+      "utils/inFlight.js",
       "utils/roleEditor.js"
     ]
   },
