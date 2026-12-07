@@ -333,7 +333,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
 * **Accept** modal `:5261` (`acceptHistoryEntry` `handlers.js:682`, `handleAcceptHandover` `:736`): **signature** (re-sign `:5425`), optional
   password at accept, accepting team snapshot, before-accept checklist, "Verify & Accept" `:5505`; then the department rating is computed
   (`utils/ratingLogic.js:13`).
-* **During-Work Checks** `:2083`, `:5519` → `handleSubmitDuringWorkChecklist` `handlers.js:1037` (a ✗ point needs a reason and becomes a job owed by that department).
+* **During-Work Checks** `:2083`, `:5519` → `handleSubmitDuringWorkChecklist` `handlers.js:1037` (a ✗ point needs a reason, saved with the checklist; since 2026-12-07 it no longer raises a pending job — restored as before 6 Dec, owner).
 * **Report Issue** (call a department back to a machine) `:3491`, modal `:4717` → `handleRaisePendingItem` (§10).
 * **Pending job actions**: Part received / Work completed `:1205`, `:4465`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `:3520-3527`, `:4304` (`mtUx.js:48`) → `handleSetMachineHold` `handlers.js:1160`.
@@ -349,7 +349,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   / "Accepted into Trial ✓" / "Machine is Ready ✓", and "On time" when the department / acceptance timer was met. Never on a failed save,
   taps pass through, reduced motion = static badge (`shared/motion/appreciation.js` `appreciate`, `appreciation.css`; confetti shared with
   `utils/worldMotion.js` `addConfetti`; test `tests/appreciation.test.mjs`).
-* **Offline draft** of an open Accept / Finish popup is kept on the device so a reload loses nothing (`mtDraft.js`, `MachinePage.jsx:332`).
+* **Offline draft** of an open Accept / Finish popup is kept on the device so a reload loses nothing (`mtDraft.js`, `MachinePage.jsx:332`);
+  a drawn signature comes back only for the same signed-in user (2026-12-07).
+* **Regression fixes 2026-12-07** (`mtSafety.js`, test `tests/mtRegressions.test.mjs`): two phones pressing Finish at once → the
+  second is refused, no duplicate history / audit / WhatsApp; the "tap to retry" toast re-reads the hand-over (nothing saved after an
+  Undo / pull-back), closes itself then, and is the only message; a rack return says "back on R-x"; Hold / Resume follows the database
+  rule (receiving department no Resume); a half-saved Accept (also into Ready) can be finished / auto-repaired by anyone allowed to
+  accept there; the acceptance audit is kept after a lost reply; Accept-time jobs are "raised in" the sender and identical rows kept.
 
 **Business rules:**
 
@@ -410,8 +416,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:6
   check, so a Finish & Transfer-only user on their own department's job no longer has to "ask Stores". A retry
   of the same receipt returns `already_fitted` (success, nothing moves). A refusal shows the database's reason
   (`fitRpcErrorMessage`). Local mode still does the client-side stock-out (`fitCanIssue`).
-* **Only the assigned department (or an admin)** sees Part received / Work completed / Close job (`canActOnPendingJob`);
-  the actor's own department is recorded (`pendingJobActorDepartment`). **Close job** for a fully received part job still
+* **The assigned department, the department holding the machine ("BOM Issued" = Assembly), or an admin** sees Part received /
+  Work completed / Close job (`canActOnPendingJob`, restored 2026-12-07 = database `pending_can_act`); with the database a
+  non-admin without departments sees no Part received, and a receiver `fit_pending_part` would refuse (`fitAllowedByDb`)
+  keeps the part in stock with a plain message instead of calling it. The actor's own department is recorded
+  (`pendingJobActorDepartment`; an admin without one records the machine's department, never "Admin"). **Close job** for a fully received part job still
   open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
 
 ---
@@ -630,7 +639,7 @@ There is **no physical stock-count (cycle count / rack-wise count) screen** toda
 30. Finish & Transfer with checklist, team and late narration.
 31. Accept with signature, team snapshot and optional password.
 32. Department rating after each accept; scoreboard in reports.
-33. During-Work checks; a ✗ point becomes an owed job.
+33. During-Work checks; a ✗ point keeps its reason with the checklist (no job since 2026-12-07).
 34. Report Issue (call a department back).
 35. Part received / Work completed / Issue missing part from stock on a pending job.
 36. Owed work stays with the raising department after transfer ("Still owed").

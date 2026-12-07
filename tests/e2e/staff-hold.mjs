@@ -25,7 +25,9 @@ ok("Report Issue still works on a held machine", await p.locator('[data-staff-is
 // ── 2. machine to accept, on hold ──
 ok("To-accept card shows the ON HOLD badge", await p.locator('[data-staff-hold-badge="2"]').count() === 1);
 ok("no Accept button for a held machine", await p.locator('[data-staff-accept="21"]').count() === 0 && /accept it/.test(await p.locator('[data-staff-held="2"]').innerText().catch(() => "")));
-ok("held To-accept card offers the same Release ON HOLD button", await p.locator('[data-staff-release-hold="2"]').count() === 1);
+// 2026-12-07 (fix/mt-regressions, 03 #1) — the receiving department does not own the machine until it accepts it; the
+// database (058/063) refuses its Resume, so the To-accept card no longer offers Release ON HOLD (the sender / an admin does).
+ok("held To-accept card does NOT offer Release ON HOLD to the receiving department", await p.locator('[data-staff-release-hold="2"]').count() === 0);
 ok("390px: no sideways scroll", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
 if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + "/staff-hold-390.png", fullPage: true });
 
