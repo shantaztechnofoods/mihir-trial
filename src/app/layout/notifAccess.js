@@ -41,7 +41,46 @@ export function stockAlertId(kind, item, nowMs = Date.now()) {
   return `${kind}-${code}@${Number.isFinite(stock) ? stock : "?"}@${istIsoDate(nowMs)}`;
 }
 
+// 2026-12-07 (regression hunt 08, items 1-2) — ids that change with content, so a
+// dismissal hides only what the user saw. Pending Materials: count + a short hash
+// of every pending row (id and quantity), so a new or changed pending row brings
+// the alert back. Follow-Up Due: the follow-up id + its next date, so the alert
+// returns when the follow-up is due again.
+const shortHash = (str) => {
+  let h = 5381;
+  for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;
+  return h.toString(36);
+};
+export function pendingAlertId(pending) {
+  const rows = (Array.isArray(pending) ? pending : []).filter(Boolean)
+    .map((p) => `${p.id ?? ""}:${p.bomKey ?? ""}:${p.itemCode ?? p.code ?? ""}:${Number(p.pendingQty ?? p.qty) || 0}`)
+    .sort();
+  return `pending_alert-${rows.length}-${shortHash(rows.join("|"))}`;
+}
+export function followUpAlertId(f) {
+  return `followup-${f && f.id != null ? f.id : ""}@${(f && f.nextFollowUp) || ""}`;
+}
+
 export const DISMISSED_MAX = 500;
+
+// 2026-12-07 (regression hunt 08, item 5) — low-stock ids end in "@<IST day>" and
+// can never show again after that day, so they are dropped first; if the list is
+// still too long, older low-stock ids go before any other dismissal, so daily
+// "Clear all" can no longer push out dismissed approval / Machine Ready alerts.
+const STOCK_ID = /^(critical|warning)-.*@(\d{4}-\d{2}-\d{2})$/;
+export function pruneDismissed(ids, nowMs = Date.now()) {
+  const today = istIsoDate(nowMs);
+  let arr = (Array.isArray(ids) ? ids : []).filter((x) => {
+    if (typeof x !== "string") return false;
+    const m = STOCK_ID.exec(x);
+    return !m || m[2] >= today;
+  });
+  let excess = arr.length - DISMISSED_MAX;
+  if (excess > 0) {
+    arr = arr.filter((x) => !(excess > 0 && STOCK_ID.test(x) && excess-- > 0));
+  }
+  return arr.slice(-DISMISSED_MAX);
+}
 export const dismissedKey = (userId) => `erp_notif_dismissed_${userId}`;
 
 const store = (s) => s || (typeof localStorage !== "undefined" ? localStorage : null);
@@ -56,12 +95,12 @@ export function loadDismissed(userId, storage) {
   } catch { return new Set(); }
 }
 
-export function saveDismissed(userId, set, storage) {
+export function saveDismissed(userId, set, storage, nowMs = Date.now()) {
   if (!userId) return;
   try {
     const st = store(storage);
     if (!st) return;
-    const arr = [...(set instanceof Set ? set : [])].filter((x) => typeof x === "string").slice(-DISMISSED_MAX);
+    const arr = pruneDismissed([...(set instanceof Set ? set : [])], nowMs);
     st.setItem(dismissedKey(userId), JSON.stringify(arr));
   } catch { /* storage full / blocked — the in-memory set still works */ }
 }
