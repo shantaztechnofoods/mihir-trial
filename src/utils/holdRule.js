@@ -24,3 +24,22 @@ export function releaseReasonError(reason) {
 export function mayReleaseHold(user, machine) {
   return !!(user && user.id && machine && machine.holdActive && machine.status !== "completed");
 }
+// The refusal of an action on a held machine ({ success: false, error }), or
+// null when the machine is not held. `notify(msg)` runs before the refusal
+// (e.g. the Change-stage flash); `named` puts the serial (or BOM) in front.
+export function refuseIfHeld(machine, notify = null, named = false) {
+  const msg = holdBlockMsg(machine);
+  if (!msg) return null;
+  if (typeof notify === "function") notify(msg);
+  return { success: false, error: named ? `${machine.serialNo || machine.bomKey}: ${msg}` : msg };
+}
+// The release checks (owner 2026-12-09): on hold, a written reason of 3+
+// letters, a logged-in user, not finished. No role, permission or department
+// check. Returns the refusal, or null when the release may go ahead.
+export function releaseRefusal(machine, user, reason) {
+  if (!machine || !machine.holdActive) return { success: false, error: "This machine is not on hold." };
+  const relErr = releaseReasonError(String(reason || "").trim());
+  if (relErr) return { success: false, error: relErr };
+  if (!mayReleaseHold(user, machine)) return { success: false, error: "A finished machine cannot be released." };
+  return null;
+}

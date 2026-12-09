@@ -77,6 +77,14 @@ test("holdRule: the block message, the release reason (trimmed, 3+ letters) and 
   assert.equal(R.mayReleaseHold(null, machine(HELD)), false, "not logged in");
   assert.equal(R.mayReleaseHold(STAFF, machine()), false, "not on hold");
   assert.equal(R.mayReleaseHold(STAFF, machine({ ...HELD, status: "completed" })), false, "finished machine");
+  // refuseIfHeld / releaseRefusal: the one-line handler guards
+  assert.equal(R.refuseIfHeld(machine()), null);
+  assert.deepEqual(R.refuseIfHeld(machine(HELD)), { success: false, error: B });
+  assert.deepEqual(R.refuseIfHeld(machine(HELD), null, true), { success: false, error: `SN-7: ${B}` });
+  const seen = []; R.refuseIfHeld(machine(HELD), (m) => seen.push(m)); assert.deepEqual(seen, [B], "notify runs once with the message");
+  assert.deepEqual(R.releaseRefusal(machine(), STAFF, "motor arrived"), { success: false, error: "This machine is not on hold." });
+  assert.match(R.releaseRefusal(machine(HELD), STAFF, " ab ").error, /at least 3 letters/);
+  assert.equal(R.releaseRefusal(machine(HELD), STAFF, "motor arrived"), null);
 });
 
 // ── every blocked action on a held machine ─────────────────────────────────
@@ -100,13 +108,13 @@ test("held: admin Change stage is refused before any write", async () => {
 
 test("held: Finish & Transfer and Accept stay refused", async () => {
   const { h } = mt({ machineLog: [machine(HELD)] });
-  const f = await quiet(() => h.handleFinishTransfer({ machineId: 7, toDepartment: "Electrical", signatureSvg: "<svg/>" }));
+  const f = await quiet(() => h.handleFinishTransfer({ machineId: 7, fromDepartment: "Mechanical", toDepartment: "Electrical", signatureSvg: "<svg/>" }));
   assert.equal(f.success, false);
-  assert.match(f.error, /ON HOLD/);
+  assert.match(f.error, /ON HOLD — release the hold before transferring/);
   const { h: h2 } = mt({ machineLog: [machine({ ...HELD, pendingHandoverId: 11 })], handovers: [handover()] });
   const a = await quiet(() => h2.handleAcceptHandover({ handoverId: 11, signatureSvg: "<svg/>" }));
   assert.equal(a.success, false);
-  assert.match(a.error, /ON HOLD/);
+  assert.match(a.error, /ON HOLD — release the hold before accepting/);
 });
 
 test("held: fill a rack slot (assign) is refused", async () => {

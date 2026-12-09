@@ -89,3 +89,6 @@ export async function repairCancelledLink({ machine, handover, readLock, readHan
   if (!r || !r.success) return { success: false, error: (r && r.error) || "machine not updated", stale: !!(r && r.stale) };
   return { success: true, repaired: true, entry };
 }
+
+// 2026-12-09 (owner) — a held machine allows only Release: the shared rule lives in utils/holdRule.js.
+export { refuseIfHeld, releaseRefusal } from "../../utils/holdRule.js";
