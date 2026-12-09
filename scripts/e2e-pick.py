@@ -83,6 +83,8 @@ PATH_MAP = [
     (r"^(src/main\.jsx|src/app/(LoginPage|loginBoot|loadApp)|src/shared/components/(LoginBrand3D|shantazLogo)|src/auth/AuthContext|scripts/vite-login-boot|index\.html|vite\.config)", ["login-speed"] + SMOKE),
     (r"^tests/e2e/lib/", SMOKE),
     (r"^src/realtime/|liveSync", ["live-sync"]),
+    # 2026-12-07 a page opened offline stays in the app (no reload) → offline-page-load
+    (r"^(src/utils/lazyImport|src/shared/components/OfflineRetry|src/app/lazyPages|tests/e2e/offline-page-load)", ["offline-page-load", "offline"]),
     (r"online|offline", ["offline", "offline-draft"]),
     (r"voice|GlobalSearch", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create", "user-lifecycle"]),

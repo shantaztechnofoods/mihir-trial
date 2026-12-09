@@ -609,6 +609,12 @@ const USER_FACING_STRINGS = [
   "BOM lines issued",
   "plus {otherLines} other part",
   "rptIssuedLineCounts(",
+  // 2026-12-07 — UX audit fixes: a page opened offline shows an in-app card
+  // (no reload into the browser error page), correct plurals.
+  "No internet",
+  "This page will open when the connection is back.",
+  "lazyWithOfflineRetry(",
+  "countOf(",
   // 2026-12-07 — item media (af60845 / 1c3d657 / eb5e168): photo + drawing upload in the
   // Add/Edit item form (behind "Purchase / Vendor / Media details"), the item-detail
   // photo + View Design, and the PO wizard's per-line "📎 Design" attach. Wiped once by
