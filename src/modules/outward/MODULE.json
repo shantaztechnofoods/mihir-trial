@@ -17,6 +17,7 @@
       "BomPhotoField",
       "DeptDurationFields",
       "RackStatusNote",
+      "bomDroppedMessage",
       "durationsFormFrom",
       "durationsStoreFrom",
       "validateDurationsForm"
