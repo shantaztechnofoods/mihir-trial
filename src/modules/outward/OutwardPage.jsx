@@ -6,7 +6,7 @@ import ItemSearchSelect from "../../shared/components/ItemSearchSelect.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms } from "../../utils/rackSlots.js";
-import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal, BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm } from "../bom/index.js";
+import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal, BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm, bomDroppedMessage } from "../bom/index.js";
 import { fmtDate, parseStoreQty, roundQty, countOf } from "../../shared/format.js";
 import { Btn, SectionHeader, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -384,6 +384,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     const bomKey = createForm.key.trim().toUpperCase().replace(/\s+/g, "-");
     const dErr = validateDurationsForm(createDurations);
     if (dErr) { setCreateErr(dErr); return; }
+    // Owner 2026-12-09: name the lines the create drops (blank / 0 qty) instead of dropping them silently.
+    const droppedMsg = bomDroppedMessage(createItems, (code) => findItem(code)?.name);
     const res = onCreateBOM(bomKey, {
       label: createForm.label,
       items: createItems,
@@ -406,7 +408,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
         }
       }
     }
-    showToast(`BOM Created: ${bomKey}`, createForm.label);
+    showToast(`BOM Created: ${bomKey}`, droppedMsg || createForm.label);
     setShowCreate(false);
   };
 
