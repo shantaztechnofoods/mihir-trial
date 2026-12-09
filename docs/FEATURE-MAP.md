@@ -141,6 +141,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   AFTER the photos and three.js have downloaded, or WebGL context lost → back to Line with a note
   (`tests/dashboard3dSafe.test.mjs`, `tests/dashboard3dQuality.test.mjs`). Late words: Delayed list and
   Production Line say "Late by 3h", same as the Machine Tracker card (`tests/lateByWording.test.mjs`).
+  3D skill note (perf/dashboard-3d-toggle, 2026-12-09): "dispose everything when switching back to Line" now means
+  everything EXCEPT one reused WebGL renderer (`line3d.js` `takeRenderer`): the scene, its geometries, materials,
+  textures, listeners and render loop are still disposed on every switch, but the one renderer (its WebGL context,
+  compiled shader programs and PMREM environment texture) is kept and its canvas re-attached, which keeps the
+  Line ↔ 3D toggle fast. It is disposed and re-created when the WebGL context was lost or the device check mode
+  (safe / full) or phone budget changes. A phone width-bucket change after the scene is built only re-fits the stage.
 
 **Data flow:** reads items, POs, follow-ups, pendingLog, machineLog, handovers and stock_movements. Writes nothing.
 
