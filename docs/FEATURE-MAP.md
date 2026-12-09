@@ -144,6 +144,11 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Owner 2026-12-09 12:12: the Rack column shows its machines as cards too (`productionLine.js` `rackList`, one entry per
   Rack count, "Rack <slot>" via `utils/rackSlots.js` `slotLabel`); a Rack card opens Machine Tracker on "onRack".
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
+  3D rule change (owner 2026-12-09 12:09 IST "2 नंबर वाला कर दो, 1 नंबर वाला कर दो", perf/dashboard-3d-keep-mounted):
+  the shantaz-erp-3d rule "dispose everything when switching back to Line" is dropped for this panel. Once opened, the
+  3D view stays mounted and Line only hides it (`hidden`, `data-3d-kept`; the render loop stops while hidden), so the
+  toggle is instant; the owner accepts the extra phone memory. It is still disposed when the panel folds, the page
+  changes, or 3D fails. A hidden (0 px) width never rebuilds the scene (`Line3DView.jsx` size observer).
   real BOM photo cut-outs, info tags, previous/next department `Line3DView.jsx:165-167`, "Open in Machine Tracker" `:412`.
   Device check before three.js loads (`gpuCheck.js`: WebGL, failIfMajorPerformanceCaveat, deviceMemory /
   hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur; only for a software / blocklisted GPU,

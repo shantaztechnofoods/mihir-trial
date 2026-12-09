@@ -211,12 +211,30 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
   const kpisRef = useRef(null);
   const [wb, setWb] = useState(0); // width bucket: plates are re-drawn for a much wider / narrower panel
   const selRef = useRef(null); selRef.current = sel;
+  const phoneRef = useRef(phone); phoneRef.current = phone;
+  const wbRef = useRef(wb); wbRef.current = wb;
+  const builtRef = useRef(false); // a scene is on screen (a later same-layout width change only resizes)
 
   // Fewer machines per department when the panel is narrow (tags must fit).
   // Measured on the outer card (on a phone the stage itself is wider than the screen).
   useEffect(() => {
     const el = wrapRef.current; if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(() => { const w = el.clientWidth; setPhone(w < PHONE_MAX); setCap(w < 700 ? 3 : w < 1000 ? 4 : 6); setWb(Math.round(w / 160)); });
+    // perf/dashboard-3d-toggle (2026-12-09): the phone built the scene twice — once, then
+    // again when the width bucket changed just after the first build. Now a width of 0
+    // (panel not laid out / hidden) is ignored, and on a phone a bucket change after the
+    // scene is built, with the same layout, only re-fits the swipe stage (the renderer
+    // resizes itself) instead of rebuilding the scene.
+    const ro = new ResizeObserver(() => {
+      const w = el.clientWidth; if (!w) return;
+      const ph = w < PHONE_MAX, nb = Math.round(w / 160);
+      setPhone(ph); setCap(w < 700 ? 3 : w < 1000 ? 4 : 6);
+      if (nb !== wbRef.current && ph && phoneRef.current && builtRef.current) {
+        const api = apiRef.current;
+        if (api && trackRef.current) trackRef.current.style.width = Math.max(w, Math.round(api.span * PHONE_PPU)) + "px"; // same as onSpan
+        return;
+      }
+      setWb(nb);
+    });
     ro.observe(el); return () => ro.disconnect();
   }, []);
   // Follow the light / petrol-dark switch while the 3D view is open.
@@ -290,7 +308,7 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
       failRef.current?.("3D view could not start on this device. Showing Line.");
       return undefined;
     }
-    apiRef.current = api;
+    apiRef.current = api; builtRef.current = true;
     try { performance.mark("dash3d-built"); } catch { /* old browser */ }
     let chipKey = "", tagKey = "";
     api.onFrame = () => {
@@ -336,7 +354,7 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
         for (const [u, small] of Object.entries(photos)) if (small) cutoutPhoto(u, full).then((big) => { if (apiRef.current === api && big) api.setPhoto(small, big); });
       });
     };
-    return () => { (window.cancelIdleCallback || clearTimeout)(idleId); if (tro) tro.disconnect(); api.stop(); if (apiRef.current === api) apiRef.current = null; if (window.__dash3d === api) window.__dash3d = null; if (trackRef.current) trackRef.current.style.width = ""; };
+    return () => { (window.cancelIdleCallback || clearTimeout)(idleId); if (tro) tro.disconnect(); api.stop(); builtRef.current = false; if (apiRef.current === api) apiRef.current = null; if (window.__dash3d === api) window.__dash3d = null; if (trackRef.current) trackRef.current.style.width = ""; };
   }
   }, [photos, mountN, wb, phone, gpu]);
 

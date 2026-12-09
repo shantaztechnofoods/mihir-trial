@@ -47,10 +47,27 @@ const { ok, done } = makeOk();
 const shots = process.env.SHOT_DIR || "/tmp";
 const noOverflow = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 const openDashboard = async (p) => { await p.locator("button, a").filter({ hasText: /^Dashboard/ }).first().click(); await settle(p, 1200); };
+// 3D kept mounted while Line shows (owner 2026-12-09 12:09): checks after tapping Line from the 3D view.
+let keptChecks;
+const makeKeptChecks = (p, ok) => async (tag) => {
+  const k = await p.evaluate(() => ({ kept: !!document.querySelector("[data-3d-kept][hidden] [data-floor-3d] canvas"), api: !!window.__dash3d,
+    built: performance.getEntriesByName("dash3d-built").length, frames: window.__dash3d ? window.__dash3d.frames : -1 }));
+  ok(`${tag}: Line hides the scene (kept mounted, hidden), Line strip back`, k.kept && k.api && !(await p.locator("[data-floor-3d]").isVisible())
+    && await p.locator("[data-production-line] [data-stage]").count() === 6, JSON.stringify(k));
+  await p.waitForTimeout(800);
+  ok(`${tag}: the hidden scene draws no frames`, await p.evaluate(() => window.__dash3d.frames) === k.frames);
+  await p.evaluate(() => { window.__keptApi = window.__dash3d; });
+  await p.locator('[data-line-views] [data-view="3d"]').click(); await settle(p, 600);
+  const back = await p.evaluate(() => ({ same: window.__keptApi === window.__dash3d, built: performance.getEntriesByName("dash3d-built").length,
+    shown: !!document.querySelector("[data-floor-3d] canvas") && !document.querySelector("[data-3d-kept]") }));
+  ok(`${tag}: 3D again is instant — same scene, no rebuild`, back.same && back.built === k.built && back.shown, JSON.stringify(back));
+  await p.locator('[data-line-views] [data-view="line"]').click(); await settle(p, 400);
+};
 
 // ── Admin ───────────────────────────────────────────────────────────────────
 {
   const { b, p, errs } = await launch(`(${seed})();`, { width: 1440, height: 900 });
+  keptChecks = makeKeptChecks(p, ok);
   const reqs = []; p.on("request", (r) => reqs.push(r.url()));
   const lazy3d = () => reqs.filter((u) => /three\.module|Line3DView/.test(u));
   // 2026-11-27: the 3D chunks are never in the first download (login screen) …
@@ -161,7 +178,9 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
     ok("3d: back on the Dashboard it is Line again", await p.locator("[data-floor-3d]").count() === 0 && await p.locator("[data-production-line] [data-stage]").count() === 6);
     await p.locator('[data-line-views] [data-view="3d"]').click(); await p.waitForSelector("[data-floor-3d] canvas", { timeout: 15000 }).catch(() => {});
     await p.locator('[data-line-views] [data-view="line"]').click(); await settle(p, 400);
-    ok("3d: Line button removes the scene (canvas disposed)", await p.locator("[data-floor-3d], .f3-gl canvas").count() === 0 && await p.locator("[data-production-line] [data-stage]").count() === 6);
+    // 2026-12-09 (owner 12:09 IST, perf/dashboard-3d-keep-mounted): was "Line disposes the scene". The owner dropped that
+    // rule for an instant toggle: Line now HIDES the scene (kept mounted, no frames while hidden), and 3D comes back as-is.
+    await keptChecks("3d");
   } else {
     ok("3d: no WebGL → short message, back on Line", /WebGL|could not/.test(await p.locator("[data-line-3d-note]").innerText()) && await p.locator("[data-production-line] [data-stage]").count() === 6);
   }
@@ -267,7 +286,7 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
       await p.keyboard.press("Escape"); await settle(p, 300);
       await p.screenshot({ path: `${shots}/dashboard-3d-phone-${w}.png` });
       await p.locator('[data-line-views] [data-view="line"]').click(); await settle(p, 400);
-      ok(`phone 3d ${w}: Line removes the scene (disposed)`, await p.locator("[data-floor-3d], .f3-gl canvas").count() === 0 && await p.evaluate(() => !window.__dash3d));
+      await keptChecks(`phone 3d ${w}`);
     } else ok(`phone 3d ${w}: no WebGL → short message, back on Line`, /WebGL|could not/.test(await p.locator("[data-line-3d-note]").innerText()));
   }
   await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(300);
