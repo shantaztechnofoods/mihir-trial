@@ -129,6 +129,8 @@ ok("confirm refused while an NG point has no reason (nothing saved)", !m7.trialC
 await p.locator('[data-srm-jump="checks-cutterHeight"]').click(); await settle(p, 600);
 ok("jump link returns to the form at the NG row", await p.evaluate(() => document.activeElement && document.activeElement.getAttribute("data-srm-remark")) === "checks-cutterHeight");
 await p.locator('[data-srm-remark="checks-cutterHeight"]').fill("Cutter 2 mm low, shimmed");
+// 2026-12-09 — a Check By Service Engineer NAME without a signature is not a signer: the report must still show 1.
+await p.locator('input[placeholder="Name (optional)"]').fill("Unsigned Engineer");
 
 // Confirm & Transfer to Ready.
 await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 600);
@@ -160,6 +162,7 @@ await p.locator('[data-report-option="customer"] [data-report-machine-pick]').se
 await p.locator('[data-report-open="customer"]').click(); await settle(p, 900);
 const rep = await p.evaluate(() => { const s = document.querySelector("[data-report-trial]"); return s ? s.innerText.replace(/\s+/g, " ") : ""; });
 ok("customer report: SRM certificate inside (check points, inspection, NG reason, signer)", /Trial Check Points/i.test(rep) && /Machine Setting & Inspection/i.test(rep) && /Cutter 2 mm low, shimmed/.test(rep) && /Tina Trialhead/.test(rep), rep.slice(0, 200));
+ok("customer report: SRM certificate shows exactly 1 signer (main only; a co-signer name without a signature is not shown)", await p.locator('[data-report-trial] [data-tc-signers="1"]').count() === 1 && !/Check By Service Engineer/i.test(rep) && !/helper/i.test(rep) && !/Unsigned Engineer/.test(rep));
 await p.getByRole("button", { name: "Close report" }).last().click(); await settle(p, 400);
 
 // 3. Standard certificate on a BOM now set to SRM → SRM form, empty, editOnly; old data kept.
@@ -183,6 +186,13 @@ await p.locator('input[placeholder="Name (required)"]').fill("Re-entered");
 await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 500);
 await p.locator("[data-cert-confirm]").check();
 ok("legacy: editOnly button says Save certificate", /Save certificate/.test(await p.locator("[data-cert-submit]").innerText()));
+// 2026-12-09 — the main signature is required on every Confirm / Save: refused first, then drawn.
+await p.locator("[data-cert-submit]").click(); await settle(p, 700);
+ok("SRM: save refused without the main signature", (await machine(10)).trialCertificate.form !== "srm" && /main signer/i.test(await p.locator(".tc-form").innerText()));
+await p.getByRole("button", { name: /Draw signature/ }).first().click(); await settle(p, 200);
+await draw();
+await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 500);
+await p.locator("[data-cert-confirm]").check();
 await p.locator("[data-cert-submit]").click(); await settle(p, 1000);
 const m10 = await machine(10);
 const c10 = m10 && m10.trialCertificate;

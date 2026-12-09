@@ -602,6 +602,15 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Print = 3 A4 pages (`SrmCertificateSheet`, `SrmCertificateSheet.jsx`) with an empty "Company authorization — sign & stamp" box.
   Rules in `srmCertRules.js` (tests `tests/srmCertRules.test.mjs`); e2e `tests/e2e/srm-trial-cert.mjs`. A Standard certificate on a BOM now
   set to SRM opens the SRM form empty (editOnly); the old data stays in `trialCertificate.legacyStandard`.
+* **Sign-off: main signer + up to 2 optional co-signers** (owner 2026-12-09 12:22 IST, labels 13:22; Standard and SRM; OWNER-RULES #50). "Machine Set and Trial By
+  (main sign)" — name + signature — is REQUIRED on Confirm / Save certificate (`tcMainSignMissing`, `TC_MAIN_SIGN_TEXT`, red box via
+  `[data-tc-main-name]` / `[data-tc-main-sign]`; "I have checked" still required). "Check By Service Engineer (optional)" keeps the stored
+  `checkByName` / `checkBySignature` (old data unchanged); "Assisted By (Technician) (optional)" = `helper2Name` /
+  `helper2Signature` in the same certificate JSON (no migration). Sheets, prints and reports show only who signed (`tcSigners`,
+  `.tc-sigs[data-tc-signers]` = 1, 2 or 3; a co-signer with a name but no signature is not shown, and the Company
+  report flags it as a missing signature); the report signature register lists Check By Service Engineer / Assisted By (Technician) rows (`trialCertSignatureRows`).
+  An old certificate without a main sign still opens and prints. Tests `tests/trialCertSigners.test.mjs`; e2e trial-signature-report,
+  reports-pdf, srm-trial-cert.
 
 ---
 

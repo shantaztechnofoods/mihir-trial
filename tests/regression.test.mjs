@@ -563,6 +563,7 @@ const USER_FACING_STRINGS = [
   "Check Points",
   "Trial By",
   "Check By Service Engineer",
+  "Assisted By (Technician)",
   "Electrical Load",
   "trialCertificate",
   // Trial Certificate preview step (2026-10-27)

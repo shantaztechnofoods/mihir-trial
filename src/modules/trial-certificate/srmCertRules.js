@@ -86,7 +86,7 @@ export function mkSrmCert(today = localIsoDate()) {
     checkPoints: keyMap(SRM_CHECKPOINTS, ""), checkValues: keyMap(SRM_CHECKPOINTS, ""), checkRemarks: keyMap(SRM_CHECKPOINTS, ""),
     inspection: keyMap(SRM_INSPECTION, ""), inspectionValues: keyMap(SRM_INSPECTION, ""), inspectionRemarks: keyMap(SRM_INSPECTION, ""),
     electricalLoad: { rPhase: "", yPhase: "", bPhase: "" },
-    trialByName: "", trialBySignature: "", checkByName: "", checkBySignature: "", note: "",
+    trialByName: "", trialBySignature: "", checkByName: "", checkBySignature: "", helper2Name: "", helper2Signature: "", note: "",
   };
 }
 
