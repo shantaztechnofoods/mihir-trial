@@ -929,6 +929,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                       <EmptyArt />
                       No items match your filters.
                       {filtersActive && <button onClick={clearFilters} className="text-blue-600 font-bold ml-1 hover:underline">Clear filters</button>}
+                      {!filtersActive && canDo("inventory","add") && <span data-im-empty-hint="">Add your first item with + Add Item, or bring a list in with Import Items.</span>}
                     </td>
                   </tr>
                 ) : sorted.slice(0, masterRows.shown).map((item) => (
