@@ -179,6 +179,12 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
   useEffect(() => (isOpen ? preload3dWhenIdle() : undefined), [isOpen]);
   const show3d = view === "3d" && isOpen;
   const fail3d = (msg) => { setView("line"); setNote3d(msg); };
+  // Keep the 3D view mounted once opened (owner 2026-12-09 12:09, perf/dashboard-3d-keep-mounted):
+  // Line only HIDES it (hidden attribute, render loop stopped by line3d.js's visibility observer),
+  // so 3D ↔ Line is instant. It is still disposed when the panel folds, the page changes, or 3D failed.
+  const [kept3d, setKept3d] = useState(false);
+  useEffect(() => { if (show3d) setKept3d(true); }, [show3d]);
+  useEffect(() => { if (note3d || !isOpen) setKept3d(false); }, [note3d, isOpen]);
   // motion3: the stage cards rise in once, the first time the Line strip shows
   // in this page load (not on re-render, refresh, 3D ↔ Line or coming back).
   const lineIn = useRef(null);
@@ -218,13 +224,16 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
       </div>
       {note3d && <div className="dash-line-note" role="status" data-line-3d-note>{note3d}</div>}
 
-      {show3d ? (
+      {(show3d || kept3d) && (
+        <div className="dash-line-3d-keep" hidden={!show3d} data-3d-kept={show3d ? undefined : ""}>
         <Line3DBoundary onFail={fail3d}>
           <Suspense fallback={<LinePoster line={line} />}>
             <Line3DView line={line} bomDefs={bomDefs || {}} onFail={fail3d} onOpenMachine={(filter) => open(filter)} />
           </Suspense>
         </Line3DBoundary>
-      ) : (<>
+        </div>
+      )}
+      {show3d ? null : (<>
       <div className={`dash-line-strip dash-line-cols${lineIn.current ? " wu-line-in" : ""}`} data-line-cols>
         {line.stages.map((st) => {
           const lines = stageStatusLines(st);

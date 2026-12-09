@@ -346,3 +346,6 @@
   .dash-line-summary [data-sum="late"], .dash-line-summary [data-sum="near"] { color: var(--wait); font-weight: 600; }
   .dash-line-summary [data-sum="hold"] { color: var(--bad); font-weight: 600; }
 }
+
+/* 3D kept mounted while Line shows (2026-12-09): the hidden wrapper never takes space. */
+.dash-line-3d-keep[hidden] { display: none !important; }
