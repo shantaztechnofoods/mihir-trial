@@ -8,7 +8,8 @@ Home page: stock / PO / machine KPIs, recent stock movements, charts and quick l
 **Production line today** (2026-11-05, top of the page, only for logins that may open Machine Tracker —
 `canView("machines")`): six stages Rack → Assembly → Mechanical → Electrical → Trial → Ready with counts,
 On time / Near limit / Late / On hold in icon + words (never colour alone), a legend line, "Ready today: N",
-and a "Needs attention" list (max 5: late or ON HOLD). Read-only, from `machineLog` + `handovers` already in
+small machine cards per department and "See all in Machine Tracker". The "Needs attention" list (max 5: late or
+ON HOLD) was removed 2026-12-09 at the owner's request. Read-only, from `machineLog` + `handovers` already in
 state; rules in `productionLine.js` (pure). Tapping a stage opens Machine Tracker on its existing filter
 (Rack → On rack, departments → Active, Ready → Completed) — Machine Tracker has no per-department filter
 and is frozen, so none was added.

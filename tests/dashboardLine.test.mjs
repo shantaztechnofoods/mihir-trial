@@ -78,6 +78,9 @@ test("dashboard line: maps machines + hand-overs to stages, colours and attentio
 
   assert.deepEqual(r.stages.map((s) => [s.key, s.count]),
     [["Rack", 2], ["Assembly", 0], ["Mechanical", 1], ["Electrical", 3], ["Trial", 2], ["Ready", 1]]);
+  // 2026-12-09 (owner 12:12 IST): the Rack column lists exactly the machines the Rack count counts.
+  assert.equal(r.rackList.length, r.stages.find((s) => s.key === "Rack").count);
+  assert.deepEqual(r.rackList.map((e) => [e.id, e.serial, e.name, e.hold]), [[1, "SN-1", "Roti Maker", false], [2, "SN-2", "Machine", false]]);
   assert.equal(r.readyToday, 1);
   assert.equal(r.readyTotal, 2);
 

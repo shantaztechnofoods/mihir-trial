@@ -145,7 +145,7 @@ const E = [
   ["itemform.expanded-vendor-picker", "Item Master", /select vendors|Add more vendors/i, "input", "addItemMore"],
   ["itemform.expanded-photo-upload", "Item Master", /^Upload$/, "@Item Photo button", "addItemMore"],
   ["itemform.expanded-drawing-upload", "Item Master", /^Upload$/, "@Design / Drawing button", "addItemMore"],
-  ["itemform.vendor-role", "Item Master", /^Preferred Approved Backup$/, "select", "editItemMore"],   // vendor preference
+  ["itemform.vendor-role", "Item Master", /^Preference for Acme Tools$/, "select", "editItemMore"],   // vendor preference (select aria-label)
   // Inward [21]
   ["inward.submit", "Inward", /^Submit Inward$/],
   ["inward.export-log", "Inward", /^Export Log$/],

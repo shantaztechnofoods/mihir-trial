@@ -17,6 +17,7 @@ import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory, costlierLines, costlierLabel } from "../../utils/priceHistory.js";
+import { sortVendorLinks } from "../../utils/vendorPreference.js";
 
 // ─── ORDER PIPELINE PAGE ─────────────────────────────────────────────────────
 
@@ -162,7 +163,9 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   const openCreatePO = (item, overrideQty) => {
     const suggestedQty  = overrideQty ?? Math.max(item.min * 2 - item.stock, item.min);
     // Resolve preferred vendor: vendorLinks → single vendorId → legacy vendor name → first in list
-    const preferredLink = (item.vendorLinks || []).find((l) => l.role === "Preferred") || (item.vendorLinks || [])[0];
+    // Links by preference: 1st (Preferred) → 2nd (Approved) → 3rd (Backup); with no 1st the 2nd
+    // is pre-selected, never whichever link happened to be saved first (2026-12-07).
+    const preferredLink = sortVendorLinks(item.vendorLinks)[0];
     const linkedVendor  = preferredLink
       ? vendorList.find((v) => v.id === preferredLink.vendorId)
       : (item.vendorId ? vendorList.find((v) => v.id === item.vendorId) : null);

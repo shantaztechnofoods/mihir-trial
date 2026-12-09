@@ -90,6 +90,7 @@ const awaitingRelease = (h) => !!(h && h.status === "pending" && h.releaseRequir
  *                 minutesInDept, targetMinutes, overMinutes, reason, filter }],
  *   onLine: [{ machine, id, serial, name, bomKey, stage, kind: "ok"|"near"|"late"|"hold"|"incoming", text }]
  *     (machines standing in a work department — the Dashboard 3D view),
+ *   rackList: [{ id, serial, name, bomKey, rackSlot, hold, holdReason }] (machines on the rack, one per Rack count),
  *   readyToday, readyTotal, inProduction, targets, legend }
  */
 export function buildProductionLine({ machines = [], handovers = [], settings = null, now = Date.now() } = {}) {
@@ -108,6 +109,8 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
     bomKey: m.bomKey || "", stage, kind, text, minutesInDept, targetMinutes });
   // Ready-today machines (3D view shows their own photos on the Ready pad). Display only.
   const readyList = [];
+  // Machines on the rack (counted in stages.Rack.count above, one entry each). Display only.
+  const rackList = [];
   const todayKey = localDateKey(now);
   let readyToday = 0, readyTotal = 0, inProduction = 0;
   // 2026-12-07 (hardening) — only pending hand-overs can match, so search those (same
@@ -127,6 +130,9 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
     // On the rack: BOM issued, or assembled and parked until a head releases it.
     if (m.stage === "BOM Issued" || awaitingRelease(h)) {
       stages.Rack.count += 1;
+      // 2026-12-09 (owner 12:12 IST): the same machines, listed for the Dashboard's Rack column cards.
+      rackList.push({ id: m.id, serial: m.serialNo || "", name: m.bomLabel || m.label || m.bomKey || "Machine", bomKey: m.bomKey || "",
+        rackSlot: m.rackSlot || "", hold: !!m.holdActive, holdReason: String(m.holdReason || "").trim() });
       if (m.holdActive) {
         stages.Rack.hold += 1;
         if (!stages.Rack.holdReason) stages.Rack.holdReason = m.holdReason || "";
@@ -196,7 +202,7 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
   attention.sort((a, b) => (a.kind === b.kind ? (b.overMinutes || 0) - (a.overMinutes || 0) : a.kind === "hold" ? -1 : 1));
   const targets = {};
   for (const d of WORK_DEPTS) targets[d] = targetMinutesFor(null, d, wf);
-  return { stages: list, attention, onLine, readyList, readyToday, readyTotal, inProduction, targets, legend: lineLegend(targets) };
+  return { stages: list, attention, onLine, readyList, rackList, readyToday, readyTotal, inProduction, targets, legend: lineLegend(targets) };
 }
 
 function attnRow(m, department, kind, minutesInDept, targetMinutes, reason, filter, overMinutes = null) {

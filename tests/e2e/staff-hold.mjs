@@ -21,7 +21,11 @@ const mach = async (id) => (await ls(p, "erp_machines")).find((x) => x.id === id
 // ── 1. machine in my department, on hold ──
 ok("working card shows the red ON HOLD badge with the reason", /ON HOLD · Customer to confirm voltage/.test(await p.locator('[data-staff-hold-badge="1"]').innerText().catch(() => "")));
 ok("no Finish button while on hold, a plain reason instead", await p.locator('[data-staff-finish="1"]').count() === 0 && /release the hold to finish it/.test(await p.locator('[data-staff-held="1"]').innerText().catch(() => "")));
-ok("Report Issue still works on a held machine", await p.locator('[data-staff-issue="1"]').count() === 1);
+// 2026-12-09 12:09 IST (owner) — Report Issue, the During-Work checklist and files are blocked on a held machine too.
+const issue1 = p.locator('[data-staff-issue="1"]');
+ok("Report Issue is shown but disabled on a held machine, with the reason", await issue1.count() === 1 && await issue1.isDisabled() && (await issue1.getAttribute("title")) === "Machine is on hold — release it first" && (await issue1.getAttribute("data-hold-blocked")) === "issue");
+const during1 = p.locator('[data-staff-during="1"]');
+ok("During-Work Checks (when shown) is disabled on a held machine", (await during1.count()) === 0 || (await during1.first().isDisabled() && (await during1.first().getAttribute("data-hold-blocked")) === "checklist"));
 // ── 2. machine to accept, on hold ──
 ok("To-accept card shows the ON HOLD badge", await p.locator('[data-staff-hold-badge="2"]').count() === 1);
 ok("no Accept button for a held machine", await p.locator('[data-staff-accept="21"]').count() === 0 && /accept it/.test(await p.locator('[data-staff-held="2"]').innerText().catch(() => "")));
@@ -71,6 +75,7 @@ ok("resumed: not on hold", (await mach(1)).holdActive === false);
 const fin = p.locator('[data-staff-finish="1"]');
 ok("working card: the next step is 'Finish → Electrical'", (await fin.getAttribute("data-next-step")) === "finish" && (await fin.innerText()).trim() === "Finish → Electrical");
 ok("other actions are quieter secondaries below it", await p.locator('[data-staff-actions="1"] .mtx-sec-row [data-staff-issue="1"]').count() === 1 && await p.locator('[data-staff-actions="1"] .mtx-sec-row [data-staff-hold="1"]').count() === 1);
+ok("released: Report Issue is enabled again", await p.locator('[data-staff-issue="1"]').isEnabled() && (await p.locator('[data-staff-issue="1"]').getAttribute("data-hold-blocked")) === null);
 // ── 6. Hold reason chips ──
 await p.locator('[data-staff-hold="1"]').click(); await p.waitForTimeout(300);
 const chips = await p.locator("[data-hold-chip]").evaluateAll((els) => els.map((e) => [e.textContent.trim(), Math.round(e.getBoundingClientRect().height)]));

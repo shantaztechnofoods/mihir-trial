@@ -138,9 +138,24 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   hand-over). Not checked on purpose: inward rows with unknown item codes (archived items load later, so it would false-alarm).
 * **Production line today** (`ProductionLinePanel.jsx:141`, only for logins that may open Machine Tracker): Rack → Assembly → Mechanical →
   Electrical → Trial → Ready with counts, On time / Near limit / Late / On hold in words + icons, "Ready today: N",
-  "Needs attention" list (late or on hold, max 5), department head name under each stage, Hide/Show, "See all in Machine Tracker" `:202`.
+  department head name under each stage, Hide/Show, "See all in Machine Tracker" (meta row, `data-line-see-all`).
+  The "Needs attention" list was removed on 2026-12-09 (owner 11:46 IST: the colours on the line already show late / on hold).
   Tapping a stage opens Machine Tracker on the matching filter. Rules: `productionLine.js`.
+  Line view look (2026-12-09, owner "OK KARO DEKHTE HE"): one column per department, the stage button as the column head,
+  small machine cards under it (`MachineCard`, up to 4 per column + "+N more"; same `onLine` / `readyList` entries and
+  `visibleOnLine` / `tagStatus` helpers as the 3D view): Late amber, On hold red, "To accept" marked, Ready green.
+  Tapping a card opens Machine Tracker on the 3D card's filter (on hold → hold, Ready → completed, else active).
+  Phone / narrow card (owner 2026-12-09 11:46): one list Rack → Ready of full-width department cards, machine chips
+  scroll sideways inside each card. Look only — no new rule.
+  Owner 2026-12-09 12:09: Late is amber everywhere in the panel (stage words, legend, folded summary), On hold red.
+  Owner 2026-12-09 12:12: the Rack column shows its machines as cards too (`productionLine.js` `rackList`, one entry per
+  Rack count, "Rack <slot>" via `utils/rackSlots.js` `slotLabel`); a Rack card opens Machine Tracker on "onRack".
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
+  3D rule change (owner 2026-12-09 12:09 IST "2 नंबर वाला कर दो, 1 नंबर वाला कर दो", perf/dashboard-3d-keep-mounted):
+  the shantaz-erp-3d rule "dispose everything when switching back to Line" is dropped for this panel. Once opened, the
+  3D view stays mounted and Line only hides it (`hidden`, `data-3d-kept`; the render loop stops while hidden), so the
+  toggle is instant; the owner accepts the extra phone memory. It is still disposed when the panel folds, the page
+  changes, or 3D fails. A hidden (0 px) width never rebuilds the scene (`Line3DView.jsx` size observer).
   real BOM photo cut-outs, info tags, previous/next department `Line3DView.jsx:165-167`, "Open in Machine Tracker" `:412`.
   Device check before three.js loads (`gpuCheck.js`: WebGL, failIfMajorPerformanceCaveat, deviceMemory /
   hardwareConcurrency) → full, safe (DPR 1, no shadows / env map / blur; only for a software / blocklisted GPU,
@@ -182,6 +197,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   **View Design** link (`ItemDetailModal.jsx:120`, `:135`). Guarded by `tests/itemMedia.test.mjs` + `tests/e2e/item-media.mjs`.
   The "Purchase / Vendor / Media details" section is **open by default** in Add and Edit (▲ Hide folds it); on a phone the
   two media cards stack so Upload / Remove stay inside them (e2e `ui-polish-phone.mjs`).
+* **Vendor 1st / 2nd / 3rd preference per item** (since 8e3687c, 2026-05-28; restored to view 2026-12-07): in Add/Edit Item,
+  "Linked Vendors · 1st / 2nd / 3rd Preference" links any number of Vendor Master vendors, each with a preference select
+  **1st Preference (Preferred) / 2nd Preference (Approved) / 3rd Preference (Backup)** (`AddItemModal.jsx`, `addVendorLink`,
+  `changeRole`; first vendor added = 1st, later ones = 2nd). Saved per item in `items.vendor_links` jsonb (migration 002) as
+  `{vendorId, vendorName, role}`; the item's main vendor = the 1st preference. The picker sits in the "Purchase / Vendor /
+  Media details" section (collapsed by `6053f14`, 2026-10-30, which is why the ranking looked gone; open by default again).
+  Rank names + order: `utils/vendorPreference.js`. Used by: item popup "Linked Vendors" sorted 1st→3rd; Low Stock card and
+  Create PO (pre-selects 1st, else 2nd, else 3rd; vendor cards 1st→3rd with rank badge); "+ New PO" vendor list for the
+  picked item 1st→3rd; Create Vendor PO wizard and the PO "Low Stock for {vendor}" picker (1st preference only, Rule 1 of
+  a04ecce); Inward pre-fill (1st, else 2nd, else 3rd — `inward/inwardVendor.js`; owner yes 2026-12-09 12:09 IST,
+  intentionally replaces the 7 Dec "blank when no 1st" rule of 190632c);
+  Item Master Vendor column, History "Preferred Vendor". Guards: `tests/vendorPreference.test.mjs`,
+  `tests/e2e/vendor-preference.mjs`, regression strings/handlers. **Never hide or remove it without the owner's yes.**
 * **Edit item** (`handleSaveEdit` `InventoryPage.jsx:694` → `handleUpdateItemRow` `handlers.js:44`): rename, change category, min, vendor, rates.
   Editing **never changes stock** (`stores/itemsStore.js:359`; DB trigger `items_stock_guard`, migration 074).
 * **Item detail** (`ItemDetailModal.jsx`): stock bar, value, history of every movement, **price history** (`shared/components/PriceHistory.jsx`),
@@ -207,10 +235,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 * Entry form: item, quantity, vendor, notes / invoice number (`InwardPage`, `InwardPage.jsx:29`, `handleSubmit` `:67`), Clear `:274`.
 * **Remembers the vendor** (2026-12-05): after a save only item, qty and notes clear; the vendor stays for the next line until changed
-  (Clear still clears all). Choosing an item while the vendor is empty pre-fills a vendor (`inwardPrefillVendor`, `inward/inwardVendor.js`):
-  the item's **Preferred** vendor link, OR the item's own `vendorId`; an item that has vendor links but neither a Preferred link nor a
-  `vendorId` pre-fills nothing; a legacy item with no links keeps its typed `item.vendor` (order in `utils/preferredVendor.js`:
-  `vendorLinks` Preferred → `vendorId` → `item.vendor`). Test `tests/rememberLastChoice.test.mjs`.
+  (Clear still clears all). Choosing an item while the vendor is empty pre-fills its vendor by preference (`inward/inwardVendor.js`:
+  `vendorLinks` 1st Preferred → 2nd Approved → 3rd Backup → `vendorId` → legacy `item.vendor`; 2026-12-07).
+  Tests `tests/rememberLastChoice.test.mjs`, `tests/vendorPreference.test.mjs`.
 * Inward log list `InwardPage.jsx:286` and **Export Log** `InwardPage.jsx:125`.
 * Saves the stock (`handleUpdateStock`) and the log row (inline `onAddInward`, `app/App.jsx:1345`).
 * **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:14`: open shortfalls for that item are
@@ -286,6 +313,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * Create `handleCreateBOM` `:29`, edit `handleUpdateBOM` `:21`, **Duplicate** `handleDuplicateBOM` `:69` ("-COPY", new colour),
   **Rename** `handleRenameBOM` `:203`, **Safe archive** `handleDeleteBOM` `:125` with `computeBOMDeletionInfo` `:115`
   (shows what uses it; rack machines are cleared through `handleRemoveRackMachine` `:16`), **Restore** `handleRestoreBOM` `:182`.
+* **Dropped-line message** (owner 2026-12-09): Create BOM names every line with no valid quantity that the save drops, in the
+  "BOM Created" toast (`bomDroppedLines.js`, used by `OutwardPage.jsx` `createBOM`); the saved lines are unchanged.
 * Physical rack layout per BOM family (M/R tiers, slots, pairs; `utils/rackSlots.js:27`).
 * **Trial certificate form** per BOM (2026-12-07): Details → dropdown Standard (default) / SRM (`TrialCertFormField`, `BomFields.jsx`);
   stored as `trialCertForm` in `bom_definitions.dept_durations._trialCertForm` (`stores/bomsStore.js`, no migration); copied by Duplicate.
@@ -450,6 +479,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`machine_hold_released`), and is offered to every logged-in user who sees the machine (`mayReleaseHold`, `canReleaseMachine`); putting ON HOLD
   keeps its permission + department rule. In Supabase mode the database (055 trigger + 063 RPC) still limits release to Finish & Transfer /
   Update Stage holders in the machine's department — a separate migration PR is needed to open it to everyone.
+  **Also blocked while held** (owner, 2026-12-09 12:09 IST, "5 नंबर वाला भी करो, 4 नंबर वाला भी"): Report Issue (`handleRaisePendingItem`
+  `pending-jobs/handlers.js`, `heldRaise`), the During-Work / Before Starting Work checklist (`handleSubmitDuringWorkChecklist`, `heldCheck`,
+  checks the live machine, not the copy the sheet opened with), adding a file (`handleUploadAttachment`, `heldUpload`) and removing one
+  (`handleDeleteAttachment`, `heldDelete`) refuse with the same message. On screen the staff-card and desk **Report Issue** and **During-Work
+  Checks** buttons, the **Take photo / Add file** buttons (input disabled) and the file / voice-note **×** are disabled with the reason
+  (`data-hold-blocked` = `issue` / `checklist` / `file`). Release, viewing files and pending-job Part received / Work completed stay open.
+  Tests: `tests/mtHoldBlocksMore.test.mjs`, `tests/ownerRules.test.mjs` (rule 17), e2e `staff-hold`. In Supabase mode the database does not
+  refuse these writes yet (app-level rule).
 * **Pull back** (sender undo within 5 minutes, before accept) `MachinePage.jsx:3696` → `handlePullBackHandover` `handlers.js:1174`; **Admin pull back** `MachinePage.jsx:4257`.
   A machine left pointing at a **cancelled** hand-over (the pull-back's machine update failed) is unlinked automatically by
   `repairCancelledHandoverLink` (run from App.jsx's stuck-repair effect next to the stuck-accept repair; audit `handover_cancel_unlinked`, 2026-12-07, finding 3).
@@ -791,6 +828,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 (`scripts/logic-lock.mjs`, CLAUDE.md rule 15). A new feature adds its entry there in the same PR.
 
 1. Low stock / critical stock status per item from stock vs minimum (`shared/format.js:21`).
+1a. Vendor 1st / 2nd / 3rd preference per item (Preferred / Approved / Backup) used by PO, Low Stock and Inward (§ Item Master).
 2. Minimum stock per item (Item Master form).
 3. Critical / Low Stock / Safe / Idle stock (no movement 90d+) counters in Item Master.
 4. Critical Stock tile and "critical stock needing purchase" list on the Dashboard.
@@ -953,6 +991,9 @@ departments (RLS) · 078 `fit_pending_part` (Part received = fitted) · 079 rece
 080 DB hardening (received-PO status guard, no duplicate inward fulfilment, no direct stock_movements insert, qty ≥ 0 checks,
 admin cleanup Super Admin only) · 082 `machine_release_hold` (release ON HOLD: any active user who can see the machine,
 reason 3+ letters (tabs / newlines trimmed), not Ready, only the hold columns + one history line + audit; the store `releaseMachineHold` falls back to 063 until it is applied).
+· 083 `machine_hold_block_write` (a machine ON HOLD also refuses, in the database, a Report Issue / Before-Starting job (`pending_handover_items` INSERT with no hand-over and no source),
+the During-Work / Before-Starting checklist (`checklist_responses` INSERT with no hand-over) and file upload / delete (`machine_attachments` INSERT / DELETE):
+'Machine is on hold — release it first'; hand-over rows, BOM Outward jobs, every UPDATE and Release are not touched).
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,

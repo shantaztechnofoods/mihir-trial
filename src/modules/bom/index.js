@@ -3,6 +3,7 @@
 export { BomChecklistSlots } from "./BomChecklistSlots.jsx";
 export { BomChecklistsPanel } from "./BomChecklistsPanel.jsx";
 export { BOMDrawer } from "./BOMDrawer.jsx";
+export { bomDroppedMessage, bomDroppedToastMs } from "./bomDroppedLines.js";
 export { durationsFormFrom, durationsStoreFrom, validateDurationsForm } from "./bomDurations.js";
 export { BomPhotoField, BomPhotoThumb, DeptDurationFields, RackStatusNote } from "./BomFields.jsx";
 export { BomLineCheckPointsModal } from "./BomLineCheckPointsModal.jsx";

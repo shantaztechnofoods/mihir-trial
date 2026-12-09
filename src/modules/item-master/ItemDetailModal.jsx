@@ -12,6 +12,7 @@ import { monthKeyOf, compareDateDesc, displayItemDate, inCustomDayRange } from "
 import { mergeItemHistory } from "./itemHistory.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fetchItemHistory } from "../../stores/itemsStore.js";
+import { vendorRankLabel } from "../../utils/vendorPreference.js";
 
 // Rows fetched per item; when this many come back there may be older ones.
 const HISTORY_LIMIT = 200;
@@ -248,7 +249,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                     const v = vendorList.find((x) => x.id === link.vendorId);
                     const rc = roleColor(link.role);
                     return (
-                      <div key={i} className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl border"
+                      <div key={i} className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl border" data-item-vendor-rank={link.role}
                            style={{ background: `${rc}06`, borderColor: `${rc}22` }}>
                         <span className="text-[12px] mt-0.5 flex-shrink-0">{roleIcon(link.role)}</span>
                         <div className="flex-1 min-w-0">
@@ -256,7 +257,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                             <span className="text-xs font-bold" style={{ color: "var(--text-strong)" }}>{link.vendorName}</span>
                             <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full"
                                   style={{ color: rc, background: `${rc}18`, border: `1px solid ${rc}30` }}>
-                              {link.role}
+                              {vendorRankLabel(link.role) ? `${vendorRankLabel(link.role)} · ${link.role}` : link.role}
                             </span>
                           </div>
                           {v && (

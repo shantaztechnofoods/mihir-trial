@@ -31,7 +31,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-const C = { late: "#dc2626", hold: "#7c3aed", near: "#d97706", ok: "#16a34a", idle: "#94a3b8", incoming: "#94a3b8" };
+// Owner 2026-12-09 12:09: Late amber, On hold red (same as the Line view). Colour values only.
+const C = { late: "#d97706", hold: "#dc2626", near: "#d97706", ok: "#16a34a", idle: "#94a3b8", incoming: "#94a3b8" };
 const BOX_W = 1.9, BOX_H = 1.36, GAP_X = 0.12, PAD_X = 0.48, PAD_D = 3.0, MINZ = 2.6, END_W = 2.3; // v9: a machine never touches its bay edge / andon post
 const TWO_ROWS_AT = 6, ROW2_SCALE = 0.8; // 6+ machines in a bay → two neat rows, a little smaller
 const LAMPS = ["late", "near", "ok", "hold"]; // andon stack, top → bottom: red, amber, green, purple
@@ -537,6 +538,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     place(cam, curLook, dBase * (1 - 0.56 * e));
   };
   const resize = () => {
+    if (!host.clientWidth && W > 1) return; // hidden behind Line (kept mounted, 2026-12-09): keep the sized drawing buffer
     W = Math.max(1, host.clientWidth); H = Math.max(1, host.clientHeight);
     r.setSize(W, H);
     for (const c of [cam, baseCam]) { c.aspect = W / H; c.fov = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(12)) / c.aspect)), 3.5, 10); c.clearViewOffset(); c.updateProjectionMatrix(); }

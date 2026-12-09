@@ -31,7 +31,7 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 14 | READY is final: a Ready machine never changes stage again (2026-10-30) | locked |
 | 15 | Ready accept is admin-only | UNCONFIRMED: no owner source found. Ask the owner before any code change. (Today any login with Machines → Accept can accept into Ready.) |
 | 16 | A signature is required on every Accept (2026-11-02) | locked |
-| 17 | A machine ON HOLD allows only Release: no start production, Change stage, Finish & Transfer, Accept, rack fill / remove / send, pull back or Trial Certificate until the hold is released (2026-12-09) | locked |
+| 17 | A machine ON HOLD allows only Release: no start production, Change stage, Finish & Transfer, Accept, rack fill / remove / send, pull back, Trial Certificate, Report Issue, During-Work checklist or adding / removing files until the hold is released; viewing stays open (2026-12-09; Report Issue, checklist and files added 2026-12-09 12:09 IST) | locked |
 | 18 | Trial → Ready over the target needs a typed reason (a correction never asks) | locked |
 | 19 | The Assembly head starts the build himself; a production head without Finish & Transfer cannot (2026-11-04) | locked |
 | 20 | Only a Super Admin can delete a machine (2026-11-03) | locked |
