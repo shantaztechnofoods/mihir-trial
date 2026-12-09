@@ -17,7 +17,8 @@
 :root {
   --dur-fast: 140ms;    /* taps, hovers, menus            (= --m-micro)  */
   --dur-base: 200ms;    /* dialogs, toasts, page, cards   (= --m-small)  */
-  --dur-slow: 280ms;    /* sheets, larger surfaces                       */
+  --dur-slow: 280ms;    /* sheets, larger surfaces, the field shake      */
+  /* 140 / 280 ms are the owner's brief (2026-12-09), not the 100/150/200/300 grid: documented exception. */
   /* --ease-out is already defined in world-ui.css (cubic-bezier(.16, 1, .3, 1)) */
   --ease-in-out: cubic-bezier(.65, 0, .35, 1);
   --ease-spring: cubic-bezier(.34, 1.36, .64, 1);   /* small, calm overshoot — celebrations only */
@@ -48,7 +49,7 @@
   button.dash-tile:not(:disabled):not([aria-disabled="true"]):not(.mt-premium *) {
     transition-property: transform, box-shadow, background-color, border-color, color;
     transition-duration: var(--dur-base);
-    transition-timing-function: var(--ease-out);
+    transition-timing-function: ease;   /* hover = ease (web-animation-design); enter/exit = ease-out */
   }
   button.dash-tile:not(:disabled):not([aria-disabled="true"]):not(.mt-premium *):hover:not(:active) { transform: translateY(-2px); }
 }
@@ -58,7 +59,7 @@
    turns invalid. No new validation; re-renders do not replay it. 4 px, 280 ms. */
 @media screen and (prefers-reduced-motion: no-preference) {
   :is(input, select, textarea)[aria-invalid="true"]:not(.mt-premium *) {
-    animation: m4-shake var(--dur-slow) var(--ease-out) both;
+    animation: m4-shake var(--dur-slow) var(--ease-in-out) both;   /* moving on screen = ease-in-out */
   }
   @keyframes m4-shake {
     0%, 100% { transform: none; }
