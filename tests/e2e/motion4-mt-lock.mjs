@@ -4,10 +4,18 @@
 // SAME animation name + duration, and the --m-* tokens the same values, as the bundle with every
 // motion4 rule removed (= main before motion4). The watcher caught motion4 zeroing --m-* under
 // reduced motion (MT fade 100 ms -> 0); this pins it. LOCAL TEST DATA ONLY.
-import { launch, loginAdmin, makeOk } from "./lib/helpers.mjs";
+import { launch, loginAdmin, gotoMachineTracker, makeOk } from "./lib/helpers.mjs";
 const { ok, done } = makeOk();
 const { b, p, errs } = await launch();
 await loginAdmin(p);
+// Machine Tracker's CSS (mtMotion.css) is in a lazy chunk: open Machine Tracker and wait until its
+// rules are in document.styleSheets, so BOTH readings below see the same MT CSS (was flaky: the
+// first reading could run before the chunk's CSS arrived).
+await gotoMachineTracker(p);
+const mtCss = () => p.waitForFunction(() => [...document.styleSheets].some((sh) => {
+  try { return [...sh.cssRules].some((r) => r.cssText.includes("mt-drawer-in")); } catch { return false; }
+}), null, { timeout: 15000 }).then(() => true, () => false);
+ok("Machine Tracker CSS loaded before reading (mt-drawer-in rule present)", await mtCss());
 
 // Real bundle CSS, synthetic MT markup: the same class chains mtMotion.css targets.
 const probe = () => p.evaluate(() => {
@@ -46,6 +54,7 @@ ok("normal motion: m4 shake never runs inside Machine Tracker", n.input.name !==
 ok("normal motion: m4 tile stagger never runs inside Machine Tracker", n.tile.name !== "m4-rise", JSON.stringify(n.tile));
 
 const stripped = await stripMotion4();
+ok("Machine Tracker CSS still loaded for the main reading", await mtCss());
 ok("motion4 rules found in the bundle (and stripped for the main comparison)", stripped >= 4, `stripped ${stripped}`);
 await p.emulateMedia({ reducedMotion: "reduce" });
 const r0 = await probe();
