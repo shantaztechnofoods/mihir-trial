@@ -123,6 +123,33 @@ await p.getByRole("button", { name: /Preview Certificate/ }).click(); await sett
 ok("preview: 3 A4 pages", await p.locator("[data-srm-page]").count() === 3);
 ok("preview: company authorization box", await p.locator("[data-srm-stamp]").count() === 1 && /Company authorization — sign & stamp/i.test(await p.locator("[data-srm-stamp]").innerText()));
 ok("preview: NG-needs-reason message with a jump link", await p.locator("[data-srm-ng-missing]").count() === 1 && await p.locator('[data-srm-jump="checks-cutterHeight"]').count() === 1);
+// 2026-12-09 (owner 15:07) — the Print / Save as PDF window lays out as balanced A4 pages:
+// at most 3 PDF pages, no section split across a page, every page well used (≥ 70 %, last ≥ 40 %),
+// and nothing runs into the footer.
+{
+  const [pw] = await Promise.all([p.waitForEvent("popup"), p.getByRole("button", { name: /Print \/ Save as PDF/ }).first().click()]);
+  await pw.waitForLoadState("domcontentloaded"); await pw.emulateMedia({ media: "print" }); await pw.waitForTimeout(400);
+  const pdf = await pw.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+  const pdfPages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+  const lay = await pw.evaluate(() => {
+    const mm = 1123 / 297;
+    return [...document.querySelectorAll("[data-srm-page]")].map((pg) => {
+      const r = pg.getBoundingClientRect(); const foot = pg.querySelector(".tc-foot"); const fTop = foot ? foot.getBoundingClientRect().top - r.top : r.height;
+      let used = 0; let blocks = 0; let crossing = 0;
+      for (const el of pg.querySelectorAll(":scope > *:not(.tc-foot):not(.tc-seal)")) { const b = el.getBoundingClientRect(); if (b.height) used = Math.max(used, b.bottom - r.top); }
+      for (const bl of pg.querySelectorAll(".tc-srm-block")) { blocks++; const b = bl.getBoundingClientRect(); if (b.bottom - r.top > fTop + 1 || b.top - r.top < 0) crossing++; }
+      return { h: Math.round(r.height), maxH: Math.round(297 * mm) + 1, fill: Math.round((used / r.height) * 100), clearOfFoot: used <= fTop + 1, blocks, crossing };
+    });
+  });
+  ok("print: at most 3 A4 PDF pages", pdfPages >= 1 && pdfPages <= 3, `pages=${pdfPages}`);
+  ok("print: every SRM page fits one A4 sheet (no section split across pages)", lay.length === 3 && lay.every((x) => x.h <= x.maxH && x.crossing === 0 && x.clearOfFoot), JSON.stringify(lay));
+  ok("print: each section is one unbreakable block (7 blocks)", lay.reduce((a, x) => a + x.blocks, 0) === 7, JSON.stringify(lay));
+  ok("print: pages well used (≥ 70 %, last page ≥ 40 %)", lay.every((x, i) => x.fill >= (i === lay.length - 1 ? 40 : 70)), JSON.stringify(lay.map((x) => x.fill)));
+  const tick = await pw.evaluate(() => { const rows = [...document.querySelectorAll(".tc-srm-list tbody tr")];
+    return { rows: rows.length, open: rows.filter((r) => !r.querySelector(".tc-ok,.tc-ng")).length, ticks: document.querySelectorAll(".tc-srm-list .tc-tick").length }; });
+  ok("print: a point without a result prints OK / NG tick boxes for hand filling; a marked point prints its result", tick.rows === 30 && tick.ticks === 2 * tick.open, JSON.stringify(tick));
+  await pw.close();
+}
 await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 600);
 let m7 = await machine(7);
 ok("confirm refused while an NG point has no reason (nothing saved)", !m7.trialCertificate && !m7.pendingHandoverId);
