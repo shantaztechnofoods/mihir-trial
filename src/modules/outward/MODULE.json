@@ -68,6 +68,7 @@
       "utils/archive.js",
       "utils/failMessage.js",
       "utils/handoverLogic.js",
+      "utils/holdRule.js",
       "utils/rackSlots.js",
       "utils/safeList.js",
       "utils/stockEntryUndo.js"
