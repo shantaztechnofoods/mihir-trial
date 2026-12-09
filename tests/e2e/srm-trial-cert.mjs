@@ -123,6 +123,33 @@ await p.getByRole("button", { name: /Preview Certificate/ }).click(); await sett
 ok("preview: 3 A4 pages", await p.locator("[data-srm-page]").count() === 3);
 ok("preview: company authorization box", await p.locator("[data-srm-stamp]").count() === 1 && /Company authorization — sign & stamp/i.test(await p.locator("[data-srm-stamp]").innerText()));
 ok("preview: NG-needs-reason message with a jump link", await p.locator("[data-srm-ng-missing]").count() === 1 && await p.locator('[data-srm-jump="checks-cutterHeight"]').count() === 1);
+// 2026-12-09 (owner 15:07) — the Print / Save as PDF window lays out as balanced A4 pages:
+// at most 3 PDF pages, no section split across a page, every page well used (≥ 70 %, last ≥ 40 %),
+// and nothing runs into the footer.
+{
+  const [pw] = await Promise.all([p.waitForEvent("popup"), p.getByRole("button", { name: /Print \/ Save as PDF/ }).first().click()]);
+  await pw.waitForLoadState("domcontentloaded"); await pw.emulateMedia({ media: "print" }); await pw.waitForTimeout(400);
+  const pdf = await pw.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true });
+  const pdfPages = (pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g) || []).length;
+  const lay = await pw.evaluate(() => {
+    const mm = 1123 / 297;
+    return [...document.querySelectorAll("[data-srm-page]")].map((pg) => {
+      const r = pg.getBoundingClientRect(); const foot = pg.querySelector(".tc-foot"); const fTop = foot ? foot.getBoundingClientRect().top - r.top : r.height;
+      let used = 0; let blocks = 0; let crossing = 0;
+      for (const el of pg.querySelectorAll(":scope > *:not(.tc-foot):not(.tc-seal)")) { const b = el.getBoundingClientRect(); if (b.height) used = Math.max(used, b.bottom - r.top); }
+      for (const bl of pg.querySelectorAll(".tc-srm-block")) { blocks++; const b = bl.getBoundingClientRect(); if (b.bottom - r.top > fTop + 1 || b.top - r.top < 0) crossing++; }
+      return { h: Math.round(r.height), maxH: Math.round(297 * mm) + 1, fill: Math.round((used / r.height) * 100), clearOfFoot: used <= fTop + 1, blocks, crossing };
+    });
+  });
+  ok("print: at most 3 A4 PDF pages", pdfPages >= 1 && pdfPages <= 3, `pages=${pdfPages}`);
+  ok("print: every SRM page fits one A4 sheet (no section split across pages)", lay.length === 3 && lay.every((x) => x.h <= x.maxH && x.crossing === 0 && x.clearOfFoot), JSON.stringify(lay));
+  ok("print: each section is one unbreakable block (7 blocks)", lay.reduce((a, x) => a + x.blocks, 0) === 7, JSON.stringify(lay));
+  ok("print: pages well used (≥ 70 %, last page ≥ 40 %)", lay.every((x, i) => x.fill >= (i === lay.length - 1 ? 40 : 70)), JSON.stringify(lay.map((x) => x.fill)));
+  const tick = await pw.evaluate(() => { const rows = [...document.querySelectorAll(".tc-srm-list tbody tr")];
+    return { rows: rows.length, open: rows.filter((r) => !r.querySelector(".tc-ok,.tc-ng")).length, ticks: document.querySelectorAll(".tc-srm-list .tc-tick").length }; });
+  ok("print: a point without a result prints OK / NG tick boxes for hand filling; a marked point prints its result", tick.rows === 30 && tick.ticks === 2 * tick.open, JSON.stringify(tick));
+  await pw.close();
+}
 await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 600);
 let m7 = await machine(7);
 ok("confirm refused while an NG point has no reason (nothing saved)", !m7.trialCertificate && !m7.pendingHandoverId);
@@ -180,6 +207,19 @@ const phone = await p.evaluate(() => {
 });
 ok("phone 390: no sideways scroll (page and form)", phone.page && phone.body, JSON.stringify(phone));
 ok("phone 390: OK / NG buttons ≥ 44 px", phone.okH >= 44 && phone.ngH >= 44, JSON.stringify(phone));
+// 2026-12-09 (owner 15:15) — filling is as easy as the print: every box and button of the SRM form ≥ 44 px
+// on a phone with 16 px text (no iPhone zoom), number boxes on the decimal keypad, sections in print order.
+const fill = await p.evaluate(() => {
+  const f = document.querySelector(".tc-form"); const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const ctrls = [...f.querySelectorAll("input:not([type=checkbox]):not([type=radio]), button, textarea")].filter(vis);
+  return { small: ctrls.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.getAttribute("aria-label") || e.placeholder || e.innerText.slice(0, 20)),
+    smallText: [...f.querySelectorAll("[data-srm-section] input, [data-srm-list] input")].filter(vis).filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16).length,
+    noKeypad: [...f.querySelectorAll("[data-srm-field]")].filter((n) => n.inputMode !== "decimal").length,
+    order: [...f.querySelectorAll("[data-srm-section],[data-srm-list]")].map((x) => x.getAttribute("data-srm-section") || x.getAttribute("data-srm-list")).join(",") };
+});
+ok("phone 390: every SRM form box and button ≥ 44 px, 16 px text", fill.small.length === 0 && fill.smallText === 0, JSON.stringify(fill));
+ok("SRM form: number boxes use the decimal keypad", fill.noKeypad === 0);
+ok("SRM form: sections in the same order as the print", fill.order === "details,khakhra,bhakhri,checks,electrical,inspection", fill.order);
 await p.setViewportSize({ width: 1280, height: 900 }); await settle(p, 400);
 
 await p.locator('input[placeholder="Name (required)"]').fill("Re-entered");
