@@ -111,8 +111,9 @@ export const TC_SHEET_CSS = [
   ".tc-sigbox{text-align:center;min-width:0}",
   ".tc-sigimg{height:14mm;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #111;padding-bottom:1mm}",
   ".tc-sigimg img{max-height:15mm;max-width:100%}",
-  ".tc-sigcap{margin-top:1.5mm;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}",
-  ".tc-signame{margin-top:1mm;min-height:4mm;font-size:10.5px}",
+  ".tc-sigcap{margin-top:1.5mm;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;overflow-wrap:anywhere}",
+  ".tc-signame{margin-top:1mm;min-height:4mm;font-size:10.5px;overflow-wrap:anywhere}",
+  "@media screen and (max-width:430px){.tc-sigs{gap:3mm}.tc-sigbox{min-width:0}.tc-sigcap{font-size:8.5px;letter-spacing:0}.tc-signame{font-size:9.5px}.tc-sheet .tc-sigs .tc-sigimg img{max-width:100% !important}}",
   ".tc-foot{position:absolute;left:13mm;right:13mm;bottom:6mm;display:flex;justify-content:space-between;gap:4mm;border-top:1px solid #d1d5db;padding-top:1.5mm;font-size:8.5px;color:#6b7280}",
   // 2026-11-04 — letterhead on the stand-alone certificate; the slimmer embedded form.
   ".tc-lh{text-align:center;padding-bottom:2.5mm;margin-bottom:3mm;border-bottom:2.2pt double #8a8a8a}",

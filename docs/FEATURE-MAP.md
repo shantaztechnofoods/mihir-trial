@@ -557,7 +557,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   `[data-tc-main-name]` / `[data-tc-main-sign]`; "I have checked" still required). "Helper (optional)" keeps the stored
   `checkByName` / `checkBySignature` (old "Check By Service Engineer" data prints as Helper); "Helper 2 (optional)" = `helper2Name` /
   `helper2Signature` in the same certificate JSON (no migration). Sheets, prints and reports show only who signed (`tcSigners`,
-  `.tc-sigs[data-tc-signers]` = 1, 2 or 3); the report signature register lists Helper / Helper 2 rows (`trialCertSignatureRows`).
+  `.tc-sigs[data-tc-signers]` = 1, 2 or 3; a helper with a name but no signature is not shown, and the Company
+  report flags it as a missing signature); the report signature register lists Helper / Helper 2 rows (`trialCertSignatureRows`).
   An old certificate without a main sign still opens and prints. Tests `tests/trialCertSigners.test.mjs`; e2e trial-signature-report,
   reports-pdf, srm-trial-cert.
 

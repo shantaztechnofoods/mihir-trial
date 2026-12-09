@@ -654,7 +654,8 @@ test("Trial Certificate sign-off: the main signer (Machine Set and Trial By, nam
   assert.equal(TC.tcSigners(main).length, 1);
   assert.equal(TC.tcSigners({ ...main, checkByName: "S", checkBySignature: SVG }).length, 2);
   assert.equal(TC.tcSigners({ ...main, checkByName: "S", checkBySignature: SVG, helper2Name: "H", helper2Signature: SVG }).length, 3);
-  assert.equal(TC.tcSigners({ ...main, checkByName: "S" })[1].title, "Helper", "old checkBy data shows as Helper");
+  assert.equal(TC.tcSigners({ ...main, checkByName: "S", checkBySignature: SVG })[1].title, "Helper", "old checkBy data shows as Helper");
+  assert.equal(TC.tcSigners({ ...main, checkByName: "S" }).length, 1, "a helper name without a signature is not a signer");
   const M = readSrc("src/modules/trial-certificate/TrialCertificateModal.jsx");
   assert.match(M, /if \(mainMissing\.length > 0\) \{\s*showStage\("edit"\);\s*setFormError\(TC_MAIN_SIGN_TEXT\);/);
 });

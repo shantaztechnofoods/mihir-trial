@@ -62,14 +62,14 @@ export function tcMainSignMissing(cert) {
 
 // The people shown on a certificate's sign-off, in order. The main signer is
 // always listed (an old certificate without one still prints its blank line);
-// a helper is listed only when a name or a signature was given — so a report
-// shows exactly 1, 2 or 3 signers to match the data.
+// a helper is listed only when a signature was given (a name alone is not a
+// signature) — so a report shows exactly 1, 2 or 3 signers to match the data.
 export function tcSigners(cert) {
   const c = cert || {};
   const list = [{ key: "main", title: TC_MAIN_SIGNER_TITLE, role: "machine set and trial", name: c.trialByName || "", sig: c.trialBySignature || "" }];
-  if (tcFilled(c.checkByName) || tcFilled(c.checkBySignature))
+  if (tcFilled(c.checkBySignature))
     list.push({ key: "helper", title: TC_HELPER_TITLE, role: "helper", name: c.checkByName || "", sig: c.checkBySignature || "" });
-  if (tcFilled(c.helper2Name) || tcFilled(c.helper2Signature))
+  if (tcFilled(c.helper2Signature))
     list.push({ key: "helper2", title: TC_HELPER2_TITLE, role: "helper", name: c.helper2Name || "", sig: c.helper2Signature || "" });
   return list;
 }

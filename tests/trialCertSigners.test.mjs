@@ -36,6 +36,10 @@ test("signers: exactly 1, 2 or 3 to match the data", () => {
   assert.deepEqual(three.map((g) => g.name), ["Tina", "Sanjay", "Harish"]);
   // empty helper blocks are not shown
   assert.equal(tcSigners({ ...main, checkByName: " ", checkBySignature: "", helper2Name: "", helper2Signature: "" }).length, 1);
+  // a helper with a NAME but NO SIGNATURE did not sign: not shown (report shows 1)
+  assert.equal(tcSigners({ ...main, checkByName: "Sanjay" }).length, 1);
+  assert.equal(tcSigners({ ...main, helper2Name: "Harish" }).length, 1);
+  assert.equal(tcSigners({ ...main, checkByName: "Sanjay", helper2Name: "Harish", helper2Signature: SVG }).length, 2);
 });
 
 test("an old certificate (checkBy data) renders its second signer as Helper; one without a main sign still prints", () => {

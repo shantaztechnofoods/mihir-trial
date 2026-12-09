@@ -95,6 +95,21 @@ ok("customer report: exactly 3 signers on the certificate (main, Helper, Helper 
   && /Helper 2/i.test(ccert.text) && /Harish Helper/.test(ccert.text) && /Sanjay Service/.test(ccert.text) && !/Check By Service Engineer/i.test(ccert.text));
 if (process.env.SHOTS_DIR) { await p.locator("[data-report-trial] .tc-sigs").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
   await p.locator("[data-report-trial]").first().screenshot({ path: `${process.env.SHOTS_DIR}/report-3-signatures.png` }).catch(() => {}); }
+// 2026-12-09 — phone 390 with 3 signers: no signer box text runs past the certificate sheet.
+for (const w of [390, 360]) {
+  await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(500);
+  const fit = await p.evaluate(() => {
+    const sigs = document.querySelector("[data-report-trial] .tc-sigs"); const sheet = sigs && sigs.closest(".tc-sheet");
+    if (!sigs || !sheet) return { ok: false, why: "no sheet" };
+    const sr = sheet.getBoundingClientRect(); const bad = [];
+    for (const el of sigs.querySelectorAll("*")) { const r = el.getBoundingClientRect(); if (r.width && (r.right > sr.right + 1 || r.left < sr.left - 1 || el.scrollWidth > el.clientWidth + 1 && el.clientWidth > 0)) bad.push(`${el.className || el.tagName}:${Math.round(r.right - sr.right)}`); }
+    return { ok: bad.length === 0, bad, page: document.documentElement.scrollWidth <= window.innerWidth + 1 };
+  });
+  ok(`phone ${w}: 3 signer boxes + company box stay inside the certificate sheet`, fit.ok, JSON.stringify(fit));
+  if (process.env.SHOTS_DIR && w === 390) { await p.locator("[data-report-trial] .tc-sigs").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+    await p.screenshot({ path: `${process.env.SHOTS_DIR}/report-3-signatures-phone-390.png` }).catch(() => {}); }
+}
+await p.setViewportSize({ width: 1280, height: 900 }); await p.waitForTimeout(400);
 ok("customer report: Trial signature shown on the certificate with name and date", ccert.img && /Tina Trialhead/.test(ccert.text) && /Machine Set and Trial By/i.test(ccert.text) && /\b\d{2} [A-Z][a-z]{2} \d{4}\b/.test(ccert.text), ccert.text.slice(-300));
 await close();
 ok("no page errors", errs.length === 0, errs.join(" | "));
