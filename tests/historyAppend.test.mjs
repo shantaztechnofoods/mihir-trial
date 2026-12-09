@@ -98,7 +98,8 @@ test("App wiring: hold, stage, start, materials, transfer, accept use the append
   const app = appSource();
   const between = (a, b) => { const i = app.indexOf(a); const j = app.indexOf(b, i + 1); assert.ok(i > 0 && j > i, a); return app.slice(i, j); };
   const hold = between("const handleSetMachineHold = async", "const handleDeleteMachine = async");
-  assert.match(hold, /machineAppendHistory\(m\.id, \{/);
+  // 082: putting ON hold uses the 063 append path; a release uses machine_release_hold (store falls back to 063).
+  assert.match(hold, /\(hold \? machineAppendHistory : machineReleaseHold\)\(m\.id, \{/);
   assert.ok(!/machineUpdate\(/.test(hold), "hold no longer sends the whole history");
   assert.match(hold, /appendAuditWithUser\(holdAuditEntry, dbAudited \? \{ mirror: false \} : undefined\)/);
   const stage = between("const handleUpdateMachineStage = async", "// SERIAL-BASED start production.");

@@ -60,6 +60,7 @@ await gotoMachineTracker(p2);
 await p2.locator('[data-summary-card="active"]').first().click().catch(() => {}); await p2.waitForTimeout(600);
 ok("tab B sees tab A's hold", (await p2.locator('[data-card-release-hold="1"]').count()) === 1);
 await p2.locator('[data-card-release-hold="1"]').first().click(); await p2.waitForTimeout(400);
+await p2.locator("[data-hold-reason]").fill("motor arrived");
 await p2.evaluate(() => { const btn = document.querySelector("[data-hold-confirm]"); for (let i = 0; i < 10; i++) btn && btn.click(); });
 await p2.waitForTimeout(1200);
 m1 = (await ls(p2, "erp_machines")).find((m) => m.id === 1);

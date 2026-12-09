@@ -274,7 +274,7 @@ ok("ON HOLD badge and Release button show on the card", await p.locator('[data-c
 await p.locator("[data-summary-card=\"hold\"]").first().click().catch(() => {}); await p.waitForTimeout(500);
 ok("the On HOLD list includes the manually held machine", (await p.locator("body").innerText()).includes("SN-103"));
 await p.locator('[data-card-release-hold="3"]').first().click(); await p.waitForTimeout(400);
-await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(700);
+await p.locator("[data-hold-reason]").fill("motor arrived"); await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(700);
 m3 = (await ls(p, "erp_machines")).find((m) => m.id === 3);
 ok("Release ON HOLD clears the hold and keeps the history", m3.holdActive === false && (m3.history || []).some((h) => /Released from ON HOLD/.test(h.note || "")) && (m3.history || []).some((h) => /Put ON HOLD/.test(h.note || "")));
 const audits = (await ls(p, "erp_audit")) || [];
