@@ -156,6 +156,9 @@ export function PurchasePage({ pos, vendorList, items, onCreatePO, onUpdatePO, o
                 {filtered.map((po) => (
                   <tr key={po.id}
                       onClick={() => setDetailPO(po)}
+                      // Keyboard: Tab to the row, Enter/Space fires the same onClick (not from the row's own buttons).
+                      role="button" tabIndex={0} aria-label={`${po.id} ${po.vendor || ""}: open purchase order`} style={{ fontWeight: "inherit" }}
+                      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                       className={`border-b border-slate-200 hover:bg-slate-50 transition-colors cursor-pointer ${po.status === "overdue" ? "bg-red-500/[0.02]" : ""}`}>
                     <td className="px-4 py-3">
                       <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-md">{po.id}</span>

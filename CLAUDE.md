@@ -10,6 +10,14 @@ Vercel project: **`mihir-trial`** · Supabase project display name: **MIHIR TRIA
 Production branch: **`main`** (auto-deploys to Vercel)
 Rollback tag: **`erp-pre-restore-32e3ffe`**
 
+> ### ⛔ HIGHEST RULE — READ FIRST, BEFORE ANY EDIT (owner, 2026-12-07 17:10)
+>
+> **READ FIRST, BEFORE ANY EDIT: `docs/OWNER-RULES.md`, `docs/FEATURES.json`, `docs/FEATURE-MAP.md`.
+> Never remove, hide, replace or rewrite existing logic or features without the owner's explicit
+> yes, quoted with date and time in the PR body plus the `owner-approved-logic` label. Only ADD and GUARD.**
+>
+> Enforced by the `ci` step "Logic lock" (`scripts/logic-lock.mjs`) — see rule 15.
+
 ## 1. What this repo is
 
 A single-tenant purchase-and-inventory ERP for Shantaz Technofoods. One
@@ -105,6 +113,36 @@ offline dev.
 
 13. **Changing a rule in docs/OWNER-RULES.md needs the owner's yes in chat; update the test in the same PR.**
     `tests/ownerRules.test.mjs` pins each rule (the LOGIC LOCK).
+
+14. **Fix the root cause, and every bug fix gets a test, so the same bug can
+    never come back** (owner, 2026-12-07). A PR whose title starts with `fix`
+    or whose branch starts with `fix/` must add or modify a file under `tests/`
+    that fails without the fix. The `ci` job enforces it on pull requests
+    (`scripts/fix-needs-test.mjs`, tested by `tests/fixNeedsTest.test.mjs`).
+    Escape hatch only when a test is truly impossible: the label
+    `no-test-needed` or a PR-body line `No test needed: <reason>`. Fill every
+    section of `.github/pull_request_template.md`.
+15. **LOGIC LOCK — old logic is never removed or changed silently; only ADD and GUARD**
+    (owner's yes in chat, 2026-12-07 17:08: "logic kabhi na badle uske liye kya karna chahiye vo
+    bhi kar dena"; owner rule P2). `docs/FEATURES.json` lists every user-facing capability with
+    evidence (UI string + handler); `tests/featureInventory.test.mjs` fails when any evidence leaves
+    `src/`. On every pull request the `ci` step "Logic lock" (`scripts/logic-lock.mjs`, tested by
+    `tests/logicLock.test.mjs`) fails when the PR (a) removes or weakens a FEATURES.json entry or an
+    OWNER-RULES.md rule, (b) deletes a `src/` line holding a FEATURES.json evidence string without
+    adding it back, (c) removes or changes a line of `src/**/*Rules.js`, `src/**/handlers.js`,
+    `src/stores/*.js` or `supabase/migrations/*`, or (d) weakens the lock itself — unless the PR has
+    the label `owner-approved-logic` AND a body line `Owner approval: <date> <time> "<owner's words>"`.
+    Pure additions always pass. Never add that label or line without the owner's real yes in chat.
+    A new feature adds its entry to `docs/FEATURES.json` in the same PR. Check locally with
+    `node scripts/logic-lock.mjs --base origin/main`.
+    **Machine Tracker, Pending Jobs and Trial Certificate are LOCKED in Trial (logic-lock); any change to an existing line needs the owner's approval** (owner, 2026-12-09 09:37): every file under `src/modules/{machine-tracker,pending-jobs,trial-certificate}/` is protected by rule (c).
+
+15. **Nothing may silently disappear for any role.** `tests/e2e/role-visibility.mjs`
+    records which key buttons, menus, tiles, bell alert types and form sections
+    each default role can SEE at 1366 and 390, and fails when one that was visible
+    is hidden or missing. **Changing `tests/snapshots/role-visibility.json` needs
+    the owner's yes, quoted in the PR body.** Never hide a button or alert from a
+    role, collapse a section or refresh the snapshot "to make CI green" without it.
 
 ## 3. Post-mortem: the 2b71bbc regression (why these rules exist)
 

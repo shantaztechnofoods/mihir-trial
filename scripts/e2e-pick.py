@@ -31,6 +31,11 @@ SMOKE = ["go-live-workflows", "mobile-sweep", "overlap-guard", "visible-ui-guard
 # motion and folder moves have all turned buttons invisible without touching their module (2026-11-27).
 UI_FILE = re.compile(r"^(src/.*\.(jsx|css)$|src/shared/|index\.html$|tailwind\.config|postcss\.config)")
 UI_GUARD = "visible-ui-guard"
+# 2026-12-07 — role visibility snapshot: what each default role can SEE (key buttons, menus, tiles, bell
+# alert types, form sections) at 1366 and 390 must not silently disappear. Any UI change, any role /
+# permission code and any change to its snapshot (tests/snapshots/role-visibility.json) runs it.
+ROLE_GUARD = ["role-visibility"]
+ROLE_FILE = re.compile(r"^(tests/snapshots/role-visibility\.json$|src/auth/|src/modules/users-roles/|src/app/layout/(notifAccess|navItems|Sidebar))")
 # Frame-time / INP budget suites (p95 frame time, max frame, input-to-paint at 4x CPU throttle). On shared
 # GitHub runners they are timing-noisy (frame-budget "1280 page Machine Tracker" p95 33 ms vs 25 ms failed 4 of
 # the 20 full runs before 2026-12-05, every time on a re-run-and-pass commit), so CI runs them in their own
@@ -46,20 +51,22 @@ TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
 COMPONENT_MAP = [
-    (r"^(InventoryPage|InwardPage|AddItemModal|ItemImportModal|EditItemModal|QuickStock\w*|Item\w*|ClearDemoDataModal)$", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "stress-fixes", "vendor-preference"]),
+    (r"^(InventoryPage|InwardPage|AddItemModal|ItemImportModal|EditItemModal|QuickStock\w*|Item\w*|ClearDemoDataModal)$", ["ui-polish-phone", "store-audit", "perf-budget", "no-delete", "inward-outward-stock", "stress-fixes", "item-media", "keyboard-rows-cards", "im-rows-load", "vendor-preference"]),
     (r"^(BomPhoto\w*)$", ["bom-photo", "bom-create-dialog", "settings-bom-organised"]),
     (r"^(TimeRing\w*)$", MT + ["time-ring", "mobile-sweep"]),
     (r"^(ReceiveGoods\w*|\w*Receive(PO|Goods)\w*|receivePo\w*)$", ["po-receive-local", "po-full-cycle", "po-reverse-receive", "part-received-completes", "store-audit"]),
-    (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
+    (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "keyboard-rows-cards"]),
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
-    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "vendor-preference"]),
+    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference"]),
     (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "my-dashboard", "go-live-workflows"]),
-    (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create"]),
+    (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search"]),
     (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed"]),
+    # 2026-12-09 (H2): the App shell reads every cached list (sidebar badges, local-mode state) -> null-rows too
+    (r"^App$", SMOKE + ["null-rows"]),
 ]
 PATH_MAP = [
     # 2026-12-07 one-submit lock, qty rules, phone-Back guard, issue serial re-check, inward draft → stress-fixes
@@ -78,24 +85,28 @@ PATH_MAP = [
     (r"^(src/main\.jsx|src/app/(LoginPage|loginBoot|loadApp)|src/shared/components/(LoginBrand3D|shantazLogo)|src/auth/AuthContext|scripts/vite-login-boot|index\.html|vite\.config)", ["login-speed"] + SMOKE),
     (r"^tests/e2e/lib/", SMOKE),
     (r"^src/realtime/|liveSync", ["live-sync"]),
+    # 2026-12-07 a page opened offline stays in the app (no reload) → offline-page-load
+    (r"^(src/utils/lazyImport|src/shared/components/OfflineRetry|src/app/lazyPages|tests/e2e/offline-page-load)", ["offline-page-load", "offline"]),
     (r"online|offline", ["offline", "offline-draft"]),
     (r"voice|GlobalSearch", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create", "user-lifecycle"]),
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),
     (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + TIMER + ["bom-unselected", "assembly-start-checklist", "fill-rack-shortage"]),
-    (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2", "inward-outward-stock"]),
+    (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2", "inward-outward-stock", "item-media"]),
     (r"^src/(utils/(vendorPreference|preferredVendor)|modules/inward/inwardVendor|modules/item-master/itemVendor)", ["vendor-preference", "inward-outward-stock"]),
-    (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle"]),
+    # 2026-12-09 (H2) null rows: rows are cleaned where the stores load (fetchAll / safeList)
+    (r"^src/utils/(safeList|fetchAll)\.js", ["null-rows", "store-audit", "go-live-workflows", "inward-outward-stock"]),
+    (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle", "null-rows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes"]),
     (r"^src/modules/outward/", ["store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
-    (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock"]),
+    (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load"]),
     (r"^src/modules/inward/", ["store-audit", "part-received-completes", "inward-outward-stock", "stress-fixes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
-    (r"^src/modules/(order-pipeline|vendors|analytics)/", ["perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes"]),
-    (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create"]),
+    (r"^src/modules/(order-pipeline|vendors|analytics)/", ["ui-polish-phone", "perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media"]),
+    (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^src/modules/dashboard/", ["dashboard-line", "my-dashboard", "go-live-workflows"]),
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),
     (r"^(src/|index\.html|vite\.config|package(-lock)?\.json|public/)", SMOKE),   # shared shell, styles, deps
@@ -201,6 +212,10 @@ def changed(base):
         if m:
             add([m.group(1)], f)
             continue
+        if ROLE_FILE.match(f):
+            add(ROLE_GUARD, f)
+            if not f.startswith("src/"):
+                continue
         if f == "tests/e2e/timings.txt" or NO_E2E.match(f):
             why.append(f"{f} -> no browser suite (unit tests / CI cover it)")
             continue
@@ -232,6 +247,8 @@ def changed(base):
     ui = sorted(f for f in files if UI_FILE.match(f))
     if ui and UI_GUARD not in picked:
         add([UI_GUARD], f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''})")
+    if ui and ROLE_GUARD[0] not in picked:
+        add(ROLE_GUARD, f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''}): role visibility")
     return picked, why
 
 

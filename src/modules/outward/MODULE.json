@@ -51,6 +51,7 @@
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
     "shared/inFlightLock.js",
+    "shared/num.js",
     "shared/qtyRules.js",
     "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",
@@ -66,7 +67,10 @@
     "utils": [
       "utils/archive.js",
       "utils/failMessage.js",
+      "utils/handoverLogic.js",
+      "utils/holdRule.js",
       "utils/rackSlots.js",
+      "utils/safeList.js",
       "utils/stockEntryUndo.js"
     ]
   },

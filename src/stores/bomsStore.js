@@ -1,7 +1,8 @@
 // BOM Definitions store — public.bom_definitions
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleMap } from "../utils/fetchAll.js";
+import { cleanRowMap } from "../utils/safeList.js";
 
 const LOCAL_KEY = "erp_bomdefs";
 
@@ -96,7 +97,7 @@ function fromRow(r) {
   };
 }
 
-function getLocal() { return readLocalJson(LOCAL_KEY, {}); }
+function getLocal() { return cleanRowMap(readLocalJson(LOCAL_KEY, {})); }   // 2026-12-09 (H2): drop null BOM defs
 function setLocal(o) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(o)); } catch {} }
 
 export async function fetchBOMs() {
@@ -106,7 +107,7 @@ export async function fetchBOMs() {
   const c = getSupabase();
   if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("bom_definitions").select("*").order("key"), { tag: "boms:load", key: "key" });
-  if (error) { console.error("[boms:load] failed", error); return getLocal(); }
+  if (error) { console.error("[boms:load] failed", error); return markStaleMap(getLocal()); }
   const out = {};
   for (const r of (data || [])) out[r.key] = fromRow(r);
   setLocal(out);

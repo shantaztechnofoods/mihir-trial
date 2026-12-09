@@ -2,7 +2,7 @@
   "name": "trial-certificate",
   "version": "1.2.0",
   "frozen": true,
-  "liveLock": false,
+  "liveLock": true,
   "requiresCore": 1,
   "requiresShell": 6,
   "exports": [
@@ -29,7 +29,8 @@
   "core": {
     "utils": [
       "utils/brandLogo.js",
-      "utils/handoverLogic.js"
+      "utils/handoverLogic.js",
+      "utils/holdRule.js"
     ]
   },
   "npm": [

@@ -158,8 +158,11 @@ export function POSearchCenter({
                 const sc = statusColor(po.status);
                 return (
                   <tr key={po.id} onClick={() => onOpenPO?.(po)}
+                      // Keyboard: Tab to the row, Enter/Space fires the same onClick.
+                      role="button" tabIndex={0} aria-label={`${po.id} ${po.vendor || ""}: open purchase order`}
+                      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                       className="border-b border-slate-200 cursor-pointer hover:bg-slate-50 transition-colors"
-                      style={{ borderLeft: `4px solid ${po.status === "received" ? "#16a34a" : po.status === "ordered" || po.status === "approved" ? "#2563eb" : po.status === "pending" ? "#d97706" : "#7c3aed"}` }}>
+                      style={{ fontWeight: "inherit", borderLeft: `4px solid ${po.status === "received" ? "#16a34a" : po.status === "ordered" || po.status === "approved" ? "#2563eb" : po.status === "pending" ? "#d97706" : "#7c3aed"}` }}>
                     <td className="px-4 py-3 text-xs font-mono font-bold text-blue-400 whitespace-nowrap">{po.id}</td>
                     <td className="px-4 py-3 text-xs font-semibold text-slate-900 max-w-[200px]"><div className="truncate">{po.vendor}</div></td>
                     <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap font-mono">{po.poDate || po.date || "—"}</td>

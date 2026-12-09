@@ -12,12 +12,15 @@ import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty } from 
 import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPendingFill, planPendingRestore, receivedByCode } from "./receiveMath.js";
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
-import { checkPOStatusChange, followUpForReversedPO, permissionForStatus } from "./poStatus.js";
+import { settle } from "../../utils/settle.js";
+import { checkPOReceive, checkPOStatusChange, followUpForReversedPO, permissionForStatus } from "./poStatus.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
-// A store call that throws (network) counts as a failed save, never an unhandled rejection.
-const settle = (p) => Promise.resolve(p).then((r) => r || { success: false, error: "no result" }, (e) => ({ success: false, error: e?.message || String(e) }));
+// settle() (src/utils/settle.js): a store call that throws counts as a failed save, never an unhandled rejection.
+// Hunt (po-vendors): the item row the receive / reverse updates, with a numeric stock and a trend array.
+// A normal row (number stock, array trend) comes back unchanged.
+const asStockRow = (row) => (typeof row.stock === "number" && Array.isArray(row.trend) ? row : { ...row, stock: Number(row.stock) || 0, trend: Array.isArray(row.trend) ? row.trend : [] });
 
 export function createOrderPipelineHandlers(shell) {
   const { canDo, currentUser, flashStockError, followUps, inFlightRef, items, logAudit, notSaved, saveFailed, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;
@@ -41,7 +44,7 @@ export function createOrderPipelineHandlers(shell) {
   const handleCreatePO = (data) => locked("po-create", () => createPO(data));
   const createPO = async (data) => {
     const maxNum = pos.reduce((mx, p) => {
-      const n = parseInt(p.id.replace("PO-", ""), 10);
+      const n = parseInt(String(p?.id ?? "").replace("PO-", ""), 10);
       return isNaN(n) ? mx : Math.max(mx, n);
     }, 0);
     let newId = `PO-${maxNum + 1}`;
@@ -147,6 +150,11 @@ export function createOrderPipelineHandlers(shell) {
     if (!po) return { success: false, error: "PO not found" };
     // Duplicate-write guard: already received, or a receive for this PO is already in flight.
     if (po.status === "received") { console.warn("[App] handleReceivePO: PO already received, ignoring", id); return { success: false, error: "already received" }; }
+    // Hunt (po-vendors): the status and the permission are checked here as well as on the button
+    // (receive_po in the database accepts any status that is not "received").
+    const rchk = checkPOReceive(po.status);
+    if (!rchk.ok) return refuse(`${id}: ${rchk.error}`);
+    if (!allowed("receive")) return refuse(`${id}: you do not have permission to receive POs.`);
     if (receivingRef.current.has(id)) { console.warn("[App] handleReceivePO: receive already in flight, ignoring", id); return { success: false, error: "already in flight" }; }
     receivingRef.current.add(id);
     // Hardening B #11 (PO part): the lock is freed when this receive FINISHES, not after 2 s — on slow
@@ -269,8 +277,11 @@ export function createOrderPipelineHandlers(shell) {
       Object.entries(netAdded).forEach(([code, added]) => {
         const { category, rate } = codeInfo[code] || {};
         if (!next[category]) return;
-        next[category] = next[category].map((item) => {
-          if (item.code !== code) return item;
+        next[category] = next[category].map((row) => {
+          if (row.code !== code) return row;
+          // Hunt (po-vendors): a row without a trend array (or with a text stock) threw / concatenated
+          // here, inside the state update, AFTER receive_po had already saved the stock.
+          const item = asStockRow(row);
           const newStock    = Math.max(0, item.stock + added);
           const actualDelta = newStock - item.stock;
           return {
@@ -467,8 +478,9 @@ export function createOrderPipelineHandlers(shell) {
       Object.entries(takeBack).forEach(([code, qty]) => {
         const category = codeCat[code];
         if (!qty || !next[category]) return;
-        next[category] = next[category].map((item) => {
-          if (item.code !== code) return item;
+        next[category] = next[category].map((row) => {
+          if (row.code !== code) return row;
+          const item = asStockRow(row);
           const newStock = Math.max(0, item.stock - qty);
           return {
             ...item,

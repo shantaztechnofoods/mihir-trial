@@ -13,12 +13,13 @@ import { BomPhotoField, DeptDurationFields, RackStatusNote, TrialCertFormField }
 import { BomLineCheckPointsModal } from "./BomLineCheckPointsModal.jsx";
 import { BOMPasteLines } from "./BOMPasteLines.jsx";
 import { PendingJobRows, cleanPendingJobs, emptyPendingJob, normalizePendingJob } from "../pending-jobs/index.js";
-import { fmtDate, roundQty } from "../../shared/format.js";
+import { fmtDate, roundQty, countOf } from "../../shared/format.js";
 import { OrgStep } from "../../shared/ui/OrgLayout.jsx";
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { applyIssueQtyInput } from "./issueQtyInput.js";
+import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx";   // 2026-12-07 guard (finding 1): wait for the outward row
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
@@ -82,7 +83,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const [showChecklistPanel, setShowChecklistPanel] = useState(false);
   const [showCriticalPanel,  setShowCriticalPanel]  = useState(false);
   const [renameErr,    setRenameErr]    = useState("");
-  const [issuing,      setIssuing]      = useState(false);
+  const [issuing,      setIssuing]      = useState(false); const outwardSave = useOutwardSaveGuard(onClose);   // stays open "Not saved — retry"
   const issueLock = useInFlightLock(); const [issueQtyErr, setIssueQtyErr] = useState({});   // 2026-12-07 F2 one-commit lock · F5/F6 issue-box errors
   const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });   // F1 phone Back asks "Discard this entry?"
   const [addCode,      setAddCode]      = useState("");
@@ -286,7 +287,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             {cPartial > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"rgba(217, 119, 6,0.1)", color:"#B45309", border:"1px solid rgba(217, 119, 6,0.2)" }}>{cPartial}~</span>}
             {cMissing > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"rgba(239,68,68,0.1)",  color:"#dc2626",  border:"1px solid rgba(239,68,68,0.2)"  }}>{cMissing}✗</span>}
           </div>
-          <span className="ml-auto text-[10px] text-slate-600">{collapsed ? "▶" : "▼"} {catItems.length} items</span>
+          <span className="ml-auto text-[10px] text-slate-600">{collapsed ? "▶" : "▼"} {countOf(catItems.length, "item")}</span>
         </button>
         {!collapsed && catItems.map((item) => {
           const rowChecked = isItemChecked(item.code);
@@ -676,9 +677,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       return;
     }
 
-    onIssue({ bomKey, label: bom.label, units, issued, pending, note: issueNote, date: fmtDate(new Date()), serialNo, destination: finalDest, deptDurations, rackSet: rackSet || null, rackSlot: finalDest === "rack" ? (rackSet ? rackSet.slotId : slot) : null,
-              extraPending: extraJobs, issueId, machineId: createdMachine ? createdMachine.id : null });
-    onClose();
+    outwardSave.track(onIssue({ bomKey, label: bom.label, units, issued, pending, note: issueNote, date: fmtDate(new Date()), serialNo, destination: finalDest, deptDurations, rackSet: rackSet || null, rackSlot: finalDest === "rack" ? (rackSet ? rackSet.slotId : slot) : null,
+              extraPending: extraJobs, issueId, machineId: createdMachine ? createdMachine.id : null }));   // issuing stays true: no second issue
   };
 
   const addItemToBOM = () => {
@@ -773,7 +773,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
 
   return (
     <div className="bom-drawer fixed inset-0 z-[70] flex flex-col" style={{ background: "var(--surface-page)" }}>
-
+      {outwardSave.alert}
       {/* ── Header ── wraps on a phone: title first, then units / cost /
              edit / close on their own row (they used to run off-screen). */}
       <div className="flex-shrink-0" style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>
@@ -786,7 +786,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               {serialNo && (
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background:"rgba(46, 80, 214,0.12)", color:"#2640B0", border:"1px solid rgba(46, 80, 214,0.25)" }}>S/N: {serialNo}</span>
               )}
-              <span className="text-[10px] text-slate-500">{enriched.length} components</span>
+              <span className="text-[10px] text-slate-500">{countOf(enriched.length, "component")}</span>
               {readyN > 0   && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "rgba(34,197,94,0.12)",  color: "#15803d",  border: "1px solid rgba(34,197,94,0.22)"  }}>{readyN} ready</span>}
               {partialN > 0 && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "rgba(217, 119, 6,0.12)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.22)" }}>{partialN} partial</span>}
               {missingN > 0 && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "rgba(239,68,68,0.12)",  color: "#dc2626",  border: "1px solid rgba(239,68,68,0.22)"  }}>{missingN} missing</span>}
@@ -1302,7 +1302,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               <span className="text-slate-400">Issuing <span className="font-black text-green-400">{totalIssuing}</span> units</span>
               {totalPending > 0 && (
                 <><span className="text-slate-700">·</span>
-                <span className="font-bold text-amber-700"><LeadIcon e="⚠" />{totalPending} units pending</span></>
+                <span className="font-bold text-amber-700"><LeadIcon e="⚠" />{countOf(totalPending, "unit")} pending</span></>
               )}
               {hasOverIssue && (
                 <><span className="text-slate-700">·</span>
@@ -1310,7 +1310,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               )}
               {missingN > 0 && (
                 <><span className="text-slate-700">·</span>
-                <span className="text-red-400 font-bold">{missingN} items fully missing</span></>
+                <span className="text-red-400 font-bold">{countOf(missingN, "item")} fully missing</span></>
               )}
             </div>
             <button onClick={onClose} className="text-xs font-bold text-slate-500 px-4 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Cancel</button>

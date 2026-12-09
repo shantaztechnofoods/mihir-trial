@@ -10,7 +10,9 @@ import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { rptCompany } from "./reportFormat.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { countOf } from "../../shared/format.js";
 import { matchDateRange } from "./historyDate.js";
+import { hrCsvText, hrExcelHtml } from "./historyExport.js";
 import "./history.css";
 import { parseReportDate } from "./reportCenterLogic.js";
 
@@ -48,21 +50,14 @@ export const AUDIT_META = {
 };
 
 export function hrExportCSV(rows, cols, filename) {
-  const hdr  = cols.map((c) => `"${c.label}"`).join(",");
-  const body = rows.map((r) => cols.map((c) => `"${String(r[c.key] ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
-  const blob = new Blob([hdr + "\n" + body], { type: "text/csv;charset=utf-8;" });
+  const blob = new Blob([hrCsvText(rows, cols)], { type: "text/csv;charset=utf-8;" });
   const url  = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = filename + ".csv"; a.click();
   URL.revokeObjectURL(url);
 }
 
 export function hrExportExcel(rows, cols, filename) {
-  const thStyle = `style="background:#0f172a;color:#fff;padding:8px 12px;border:1px solid #1e293b;font-size:12px;text-align:left"`;
-  const tdStyle = `style="padding:7px 12px;border:1px solid #e2e8f0;font-size:12px"`;
-  const hdr  = `<tr>${cols.map((c) => `<th ${thStyle}>${c.label}</th>`).join("")}</tr>`;
-  const body = rows.map((r) => `<tr>${cols.map((c) => `<td ${tdStyle}>${r[c.key] ?? ""}</td>`).join("")}</tr>`).join("");
-  const html = `<html><head><meta charset="utf-8"/></head><body><table border="1">${hdr}${body}</table></body></html>`;
-  const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8" });
+  const blob = new Blob([hrExcelHtml(rows, cols)], { type: "application/vnd.ms-excel;charset=utf-8" });
   const url  = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url; a.download = filename + ".xls"; a.click();
   URL.revokeObjectURL(url);
@@ -523,7 +518,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Activity Log</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{activityRows.length} records — every ERP action is permanently logged here</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(activityRows.length, "record")} — every ERP action is permanently logged here</div>
               </div>
               <HRExportBar onCSV={()=>hrExportCSV(activityExport,activityCols,"activity-log")} onExcel={()=>hrExportExcel(activityExport,activityCols,"activity-log")} onPDF={()=>hrExportPDF("Activity Log",activityExport,activityCols,rptCompany(settings))} />
             </div>
@@ -631,7 +626,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Machine History</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{machineRows.length} machines tracked</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(machineRows.length, "machine")} tracked</div>
               </div>
               <HRExportBar onCSV={()=>hrExportCSV(machineExport,machineCols,"machine-history")} onExcel={()=>hrExportExcel(machineExport,machineCols,"machine-history")} onPDF={()=>hrExportPDF("Machine History",machineExport,machineCols,rptCompany(settings))} />
             </div>
@@ -734,7 +729,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Current Stock Report</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{stockReportRows.length} items — live on-hand / reserved / available</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(stockReportRows.length, "item")} — live on-hand / reserved / available</div>
               </div>
               <HRExportBar onCSV={()=>hrExportCSV(stockReportExport,stockReportCols,"current-stock")} onExcel={()=>hrExportExcel(stockReportExport,stockReportCols,"current-stock")} onPDF={()=>hrExportPDF("Current Stock Report",stockReportExport,stockReportCols,rptCompany(settings))} />
             </div>
@@ -776,7 +771,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Low Stock Report</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{lowStockRows.length} items at/below minimum or reorder level — order soon</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(lowStockRows.length, "item")} at/below minimum or reorder level — order soon</div>
               </div>
               <HRExportBar onCSV={()=>hrExportCSV(lowStockExport,lowStockCols,"low-stock")} onExcel={()=>hrExportExcel(lowStockExport,lowStockCols,"low-stock")} onPDF={()=>hrExportPDF("Low Stock Report",lowStockExport,lowStockCols,rptCompany(settings))} />
             </div>
@@ -1177,7 +1172,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                         {e.serialNo && <span className="text-slate-500 font-mono text-[10px]">S/N:{e.serialNo}</span>}
                       </div>
                       <div className="flex items-center gap-4 text-right">
-                        <span className="text-slate-500 text-[10px]">{(e.items||[]).length} items</span>
+                        <span className="text-slate-500 text-[10px]">{countOf((e.items||[]).length, "item")}</span>
                         <span className="text-slate-400 text-[10px]">{e.date}</span>
                       </div>
                     </div>

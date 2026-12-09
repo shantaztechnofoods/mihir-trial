@@ -5,11 +5,20 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
 import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
-import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor, entryTimeMs } from "../../utils/stockEntryUndo.js";
+import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor, entryTimeMs, isEntryUndone, undoneInfo, undoneMapFromAudit, UNDO_AUDIT_TYPE } from "../../utils/stockEntryUndo.js";
+import { fetchRecentAuditByTypeChecked } from "../../auth/auditStore.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createInwardHandlers(shell) {
   const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog,
-    canDo, currentUser, setInwardLog, setOutwardLog, undoneEntryMap } = shell;
+    canDo, currentUser, inFlightRef, setInwardLog, setOutwardLog, undoneEntryMap } = shell;
+  // Hardening H3 (2026-12-09): one write per record at a time, the same lock as vendors / order-pipeline.
+  // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
+  // the key is freed when the first call finishes (success, failure or throw), never on a timer.
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
 
   const handleInwardComplete = async (code, category, inwardQty) => {
     // Auto-fulfill pending entries for this item with the newly received stock
@@ -99,7 +108,8 @@ export function createInwardHandlers(shell) {
   // contains "adjust" so it is a manual_adjustment (inventory.adjust, migration 074).
   // The undone marker is the append-only audit event (inward_log / outward_log have
   // no UPDATE policy), plus undoneAt / undoneBy / undoReason on the local entry.
-  const handleUndoStockEntry = async (kind, entry, reason) => {
+  const handleUndoStockEntry = (kind, entry, reason) => locked(`undo:${undoKey(kind, entry)}`, () => undoStockEntry(kind, entry, reason));
+  const undoStockEntry = async (kind, entry, reason) => {
     const why = String(reason || "").trim();
     if (!why) return { success: false, error: "Enter a reason for the undo." };
     const check = canUndoEntry(kind, entry, {
@@ -113,6 +123,21 @@ export function createInwardHandlers(shell) {
     if (kind === "inward") {
       const guard = checkInwardUndoStock(item.stock, -mv.delta);
       if (!guard.ok) return { success: false, error: guard.error };
+    }
+    // 2026-12-07 (data-safety C-1) — the undo markers on screen were fetched once at login, so a
+    // second admin device still offered Undo after the first had undone the entry and moved the
+    // stock back a second time. Read the markers fresh from the database right before moving stock.
+    if (isSupabaseEnabled()) {
+      const t = entryTimeMs(entry);
+      const since = new Date((t != null ? t : Date.now() - 2 * 24 * 60 * 60 * 1000) - 5 * 60 * 1000).toISOString();
+      const fresh = await fetchRecentAuditByTypeChecked(UNDO_AUDIT_TYPE, since);
+      if (!fresh || !fresh.ok) return { success: false, error: `Could not check whether this entry was already undone on another device (${(fresh && fresh.error) || "no answer"}) — nothing was changed. Try again.` };
+      const freshMap = undoneMapFromAudit(fresh.rows);
+      if (isEntryUndone(kind, entry, freshMap)) {
+        const info = undoneInfo(kind, entry, freshMap) || {};
+        const when = info.undoneAt ? new Date(info.undoneAt).toLocaleString("en-IN") : "";
+        return { success: false, alreadyUndone: true, error: `Already undone${info.undoneBy ? ` by ${info.undoneBy}` : ""}${when ? ` at ${when}` : ""} on another device — nothing was changed. Refresh the page.` };
+      }
     }
     const label = kind === "inward" ? "Inward" : "Manual Outward";
     const res = await handleUpdateStock(cat, mv.code, mv.delta, `Undo ${label} entry (stock adjust)`);

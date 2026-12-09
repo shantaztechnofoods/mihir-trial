@@ -33,7 +33,9 @@ export function productionOverview({ machineLog = [], handovers = [], pendingHan
   live.forEach((m) => { if (m.holdActive) holdIds.add(String(m.id)); });
   overdueHo.forEach((h) => { const id = String(h.machineId); if (liveIds.has(id)) holdIds.add(id); });
   // A hand-over whose machine is not in the log still counts (once) as on hold.
-  const orphanOverdue = overdueHo.filter((h) => !liveIds.has(String(h.machineId))).length;
+  // 2026-12-07 (hardening) — once per MACHINE: two overdue hand-overs left for the same
+  // unknown machine counted it twice, against "On Hold counts each machine once".
+  const orphanOverdue = new Set(overdueHo.filter((h) => !liveIds.has(String(h.machineId))).map((h) => String(h.machineId))).size;
   const withHandover = new Set(hos.map((h) => String(h.machineId)));
 
   const delayed = live.filter((m) => {

@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { driveBackup } from "../../stores/adminApi.js";
+import { shouldStopPolling } from "./driveBackupPoll.js";
 
 const fmt = (iso) => {
   if (!iso) return "";
@@ -39,27 +40,33 @@ export function DriveBackupPanel() {
   // The drive-backup function is not deployed on this site: a calm grey note, not a red error.
   const [notDeployed, setNotDeployed] = useState(false);
 
+  // 2026-12-09 (H2) — cancel flag: a status reply that lands after the panel
+  // closed (Settings left mid-request, or the 8 s poll in flight) is dropped.
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const load = useCallback(async () => {
     const r = await driveBackup("status");
+    if (!alive.current) return r;
     if (r.success) { setSt(r); setNotDeployed(false); }
     else if (r.notDeployed) { setNotDeployed(true); setMsg(null); }
-    else setMsg({ tone: "err", text: r.error });
+    else setMsg({ tone: "err", text: r.error || "Could not reach the backup service. Check the internet and try again." });
     return r;
   }, []);
 
-  useEffect(() => { if (live) load(); }, [live, load]);
+  useEffect(() => { if (live) load(); }, [live, load]);   // load() checks alive.current (cancel flag) before any setState
 
   // Poll while a backup is running, or for 3 minutes after "Connect" was pressed.
   const running = (st?.runs || []).some((r) => r.status === "queued" || r.status === "running");
   useEffect(() => {
     if (!live) return undefined;
     if (!running && Date.now() > watchUntil.current) return undefined;
+    let cancelled = false;
     const t = setInterval(async () => {
       const r = await load();
-      const stillRunning = (r?.runs || []).some((x) => x.status === "queued" || x.status === "running");
-      if (!stillRunning && Date.now() > watchUntil.current) clearInterval(t);
+      if (cancelled) return;   // cleanup already cleared t
+      if (shouldStopPolling(r, Date.now(), watchUntil.current)) clearInterval(t);
     }, 8000);
-    return () => clearInterval(t);
+    return () => { cancelled = true; clearInterval(t); };
   }, [live, running, watch, load]);
 
   if (!live) {
@@ -77,7 +84,7 @@ export function DriveBackupPanel() {
     setBusy("");
     if (!r.success) {
       if (r.notDeployed) { setNotDeployed(true); setMsg(null); return; }
-      setMsg({ tone: "err", text: r.error });
+      setMsg({ tone: "err", text: r.error || "Could not reach the backup service. Check the internet and try again." });
       return;
     }
     if (action === "connect" && r.url) {

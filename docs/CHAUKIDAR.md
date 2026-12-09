@@ -31,3 +31,7 @@ to print every hit and its key.
 | 19 | `tests/moduleGuards.test.mjs` | A file in `src/modules` or `src/shared` that nothing imports (dead code). | Wire it in or delete it. |
 | 20 | `tests/moduleGuards.test.mjs` | A `lazy()` chunk in a module without `importWithReload` and an error boundary (stale chunk after deploy = blank page). | Use `lazy(() => importWithReload(...))` inside a `SafeBoundary`. |
 | 21 | `tests/moduleGuards.test.mjs` | A new inline `role === "super_admin" \|\| role === "Admin"` check. | Import `isAdminUser`. |
+| 22 | `tests/qtyInputGuard.test.mjs` | `parseFloat(e.target.value)` / `Number(e.target.value)` in screen code: a typed `-5` stored, a cleared box became 0, no 4-decimal cap. | Read the box with `safeQty(e.target.value)` from `src/shared/num.js`. |
+| 23 | `tests/inFlightProps.test.mjs` | A saving handler handed to a page (`on*` prop in App.jsx) with no in-flight lock: a double tap writes twice. | Use `guarded.<x>` in App.jsx, or define it as `(...) => locked(key, () => body(...))` in its handlers.js; else list it in `ALLOW` with the reason. |
+| 24 | `tests/hardenH3Helpers.test.mjs` | A new local copy of the store-result `settle()`. | Import `settle` from `src/utils/settle.js`. |
+| 25 | `tests/idCompareRatchet.test.mjs` | A file gaining raw `.xId === ` comparisons (number vs string ids never match). Ratchet: counts may only fall. | Compare with `sameId(a, b)` from `src/utils/sameId.js`; lower the file's BASELINE when you convert some. |

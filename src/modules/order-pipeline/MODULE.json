@@ -38,6 +38,7 @@
     "shared/components/SafeBoundary.jsx",
     "shared/format.js",
     "shared/motion/useRowMotion.js",
+    "shared/rowKeys.js",
     "shared/ui/EmptyArt.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx",
@@ -54,6 +55,7 @@
       "utils/poReceive.js",
       "utils/poTemplate.js",
       "utils/priceHistory.js",
+      "utils/settle.js",
       "utils/vendorOnTime.js",
       "utils/vendorPreference.js",
       "utils/whatsapp.js"

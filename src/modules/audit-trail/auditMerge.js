@@ -1,6 +1,6 @@
 // src/modules/audit-trail/auditMerge.js — pure helpers for the Audit Trail page.
 // No React, no Supabase, so tests/aiAnalyticsAudit.test.mjs can run them in node.
-import { localIsoDate } from "../../stores/localDate.js";
+import { istIsoDate } from "../../stores/localDate.js";
 
 // A local entry and its DB copy never share ts (the DB stamps its own time) or
 // user (the DB stamps the profile name, migration 074). They are the same action
@@ -69,10 +69,37 @@ export function combinePages(newestPage, olderRows) {
   return [...byId.values()].sort((a, b) => (a.ts < b.ts ? 1 : a.ts > b.ts ? -1 : 0));
 }
 
-// Calendar date of an audit row in India time (the browser's own timezone, as
-// every other ERP date — stores/localDate.js). ts.slice(0, 10) is the UTC date:
+// Calendar date of an audit row in India time. ts.slice(0, 10) is the UTC date:
 // an action at 2:00 AM IST on the 6th used to filter as the 5th.
+// 2026-12-07 (hardening) — fixed IST (istIsoDate), not the browser's zone: on a
+// phone or PC whose clock is set to another zone the From / To filter dropped or
+// added a day's edge rows. Same answer as before on an IST device.
 export function auditRowDate(ts) {
   const t = tsMs(ts);
-  return t == null ? "" : localIsoDate(new Date(t));
+  return t == null ? "" : istIsoDate(t);
+}
+
+// Excel export cell text (2026-12-07, hardening). The .xls export is an HTML table:
+// a "<" in an action, item name or vendor started a tag and hid the text, and a
+// "<!--" or "</table>" in one row dropped every row after it from the file.
+export function escapeHtml(v) {
+  return String(v == null ? "" : v).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+}
+
+// One DB read at a time (2026-12-07, hardening). Every local audit write asks the
+// page to re-read the newest 1,000 rows; a burst of N writes (one BOM issue, a bulk
+// import) started N overlapping reads. Now: calls during a read are folded into
+// ONE more read after it, so the last read still sees every write.
+export function singleFlight(fn) {
+  let running = false, again = false;
+  const run = async () => {
+    if (running) { again = true; return; }
+    running = true;
+    try { await fn(); } catch (e) { if (typeof console !== "undefined") console.warn("[audit] read failed:", e && e.message); }
+    finally {
+      running = false;
+      if (again) { again = false; run(); }
+    }
+  };
+  return run;
 }

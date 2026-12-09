@@ -1,7 +1,8 @@
 // Outward Log store — public.outward_log (append-only)
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
+import { cleanRows } from "../utils/safeList.js";
 import { localIsoDate } from "./localDate.js";
 
 const LOCAL_KEY = "erp_outward";
@@ -58,9 +59,9 @@ export async function fetchOutward() {
   const rows = [];
   for (let from = 0; ; from += PAGE) {
     const { data, error } = await c.from("outward_log").select("*").order("id", { ascending: true }).range(from, from + PAGE - 1);
-    if (error) { console.error("[outward:load] failed", error); return getLocal(); }
+    if (error) { console.error("[outward:load] failed", error); return markStaleList(getLocal()); }
     const page = data || [];
-    rows.push(...page);
+    rows.push(...cleanRows(page));   // 2026-12-09 (H2): own pager, so drop null rows here too
     if (page.length < PAGE) break;
   }
   // Newest first for the UI, as before.
@@ -81,8 +82,23 @@ export async function updateOutwardRef(oldRef, newRef, newLabel) {
   // on ref, not on a row id: it legitimately updates MANY rows, and ZERO when
   // the renamed BOM has never been issued. Treating that as an error would
   // make every rename of a never-issued BOM report a failure.
-  const { error } = await c.from("outward_log").update({ ref: newRef, label: newLabel }).eq("ref", oldRef);
+  const { data, error } = await c.from("outward_log").update({ ref: newRef, label: newLabel }).eq("ref", oldRef).select("id");
   if (error) { console.error("[outward:updateRef] failed", error); return { success: false, error: error.message }; }
+  // 2026-12-07 (hunt) — zero rows is still fine for a never-issued BOM, but
+  // outward_log has no UPDATE policy (006_rls.sql: SELECT + INSERT only), so an
+  // issued BOM's rows are visible yet never change: the rename "succeeded"
+  // while every outward row kept the old ref. Tell the two apart with a read:
+  // rows still visible under the old ref means the write was refused.
+  if (Array.isArray(data) && data.length === 0) {
+    try {
+      const probe = await c.from("outward_log").select("id").eq("ref", oldRef).limit(1);
+      if (!probe?.error && Array.isArray(probe?.data) && probe.data.length > 0) {
+        const msg = `outward entries for BOM ${oldRef} were not renamed — not allowed for this user (no UPDATE policy on outward_log)`;
+        console.error("[outward:updateRef] matched no rows", { oldRef, newRef });
+        return { success: false, error: msg, noRows: true };
+      }
+    } catch (e) { console.warn("[outward:updateRef] zero-row check failed", e); }
+  }
   console.info("[outward:updateRef] ok");
   return { success: true };
 }
@@ -95,6 +111,24 @@ export async function createOutward(entry) {
   if (error) { console.error("[outward:create] failed", error); return { success: false, error: error.message }; }
   console.info("[outward:create] ok");
   return { success: true, entry: fromRow(data) };
+}
+
+// 2026-12-07 (guard, hunt finding 1) — has this outward row already been
+// saved? Used before every RETRY of createOutward (a try whose insert
+// committed but whose answer was lost must not be inserted twice). Matches
+// issue_id + ref + type. { success, found } — found is the entry or null.
+export async function findOutwardRow(entry) {
+  const issueId = entry && (entry.id || entry.issueId);
+  if (!isSupabaseEnabled()) {
+    const hit = getLocal().find((e) => String(e.id) === String(issueId) && (e.ref || "") === (entry.ref || "") && e.type === entry.type);
+    return { success: true, found: hit || null };
+  }
+  if (issueId == null) return { success: false, error: "no issue id to look the outward row up by" };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.from("outward_log").select("*")
+    .eq("issue_id", issueId).eq("ref", entry.ref || "").eq("type", entry.type).limit(1);
+  if (error) return { success: false, error: error.message };
+  return { success: true, found: Array.isArray(data) && data.length ? fromRow(data[0]) : null };
 }
 
 // Feature 3: delete an outward entry by its issue_id. Used when cancelling a

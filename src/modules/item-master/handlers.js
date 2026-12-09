@@ -4,14 +4,24 @@
 // wires the returned handlers into the pages exactly as before.
 import { isSupabaseEnabled } from "../../config/env.js";
 import { recomputeStatus, fmtDate, roundQty } from "../../shared/format.js";
-import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory } from "../../stores/itemsStore.js";
+import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory, fetchItemStock } from "../../stores/itemsStore.js";
 import { generateItemCode, fillBlankItemFields } from "./itemImport.js";
+import { settle } from "../../utils/settle.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createItemMasterHandlers(shell) {
-  const { currentUser, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
+  const { currentUser, inFlightRef, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
+  // Hardening H3 (2026-12-09): one write per record at a time, the same lock as vendors / order-pipeline.
+  // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
+  // the key is freed when the first call finishes (success, failure or throw), never on a timer.
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
 
   // ── Item handlers ── (routed through itemsStore: Supabase when enabled, localStorage otherwise)
-  const handleCreateItemRow = async (category, newItem) => {
+  const handleCreateItemRow = (category, newItem) => locked(`item-create:${category}:${newItem?.code}`, () => createItemRow(category, newItem));
+  const createItemRow = async (category, newItem) => {
     console.log("%c[App] handleCreateItemRow CALLED", "color:#10b981;font-weight:bold", { code: newItem.code, category });
     let res;
     try {
@@ -41,7 +51,8 @@ export function createItemMasterHandlers(shell) {
     return { success: true, item: res.item, mediaStripped: !!res.mediaStripped };
   };
 
-  const handleUpdateItemRow = async (origCode, origCategory, updatedItem, newCategory) => {
+  const handleUpdateItemRow = (origCode, origCategory, updatedItem, newCategory) => locked(`item-update:${origCategory}:${origCode}`, () => updateItemRow(origCode, origCategory, updatedItem, newCategory));
+  const updateItemRow = async (origCode, origCategory, updatedItem, newCategory) => {
     console.info("[App] handleUpdateItemRow", { origCode, origCategory, newCode: updatedItem.code, newCategory });
     const before = (items[origCategory] || []).find((i) => i.code === origCode);
     const res = await itemUpdate(origCode, origCategory, updatedItem, newCategory);
@@ -254,24 +265,50 @@ export function createItemMasterHandlers(shell) {
     return { imported, updated, skipped, failed, unitMissing, failures };
   };
 
-  const handleInventoryCorrection = async (category, code, newStock, reason = "") => {
+  const handleInventoryCorrection = (category, code, newStock, reason = "") => locked(`item-correct:${category}:${code}`, () => inventoryCorrection(category, code, newStock, reason));
+  const inventoryCorrection = async (category, code, newStock, reason = "") => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only Super Admin can perform inventory corrections" };
     const item = items[category]?.find((i) => i.code === code);
     if (!item) return { success: false, error: "Item not found" };
-    const oldStock = item.stock;
+    // 2026-12-07 (hunt) — the form (stockCorrectionPreview) already refuses
+    // these; this guards any other caller: a negative / non-number target sent
+    // a bogus delta to the RPC and showed a stock the database never had.
+    if (typeof newStock !== "number" || !Number.isFinite(newStock) || newStock < 0) {
+      return { success: false, error: "New stock must be a number of 0 or more" };
+    }
+    // 2026-12-07 (data-safety C-2) — the delta was computed from the screen's stock, which can be
+    // behind another device: "set to 50" with 40 on screen and 45 in the database landed at 55.
+    // The owner's intent stays "set stock to the counted number": the delta now starts from the
+    // stock the database holds right now. A failed read changes nothing.
+    let liveStock = null;
+    if (isSupabaseEnabled()) {
+      const live = await fetchItemStock(code);
+      if (!live || !live.ok) return { success: false, error: `Could not read the live stock of ${item.name || code} (${(live && live.error) || "no answer"}) — nothing was changed. Try again.` };
+      liveStock = live.stock;
+    }
+    const oldStock = liveStock != null ? liveStock : item.stock;
     const delta    = roundQty(newStock - oldStock);
     const dateStr  = fmtDate(new Date());
+    let dbStockAfter = null;
     if (isSupabaseEnabled()) {
-      const res = await updateStockAndHistory(category, code, delta, `Correction: ${reason || "Super Admin adjustment"}`);
+      // Already at the counted number: nothing to move (the RPC refuses a zero movement).
+      if (delta === 0) {
+        if (typeof shell.reconcileItems === "function") shell.reconcileItems();
+        return { success: false, unchanged: true, error: `Stock of ${item.name || code} is already ${oldStock} — nothing was changed.` };
+      }
+      const res = await settle(updateStockAndHistory(category, code, delta, `Correction: ${reason || "Super Admin adjustment"}`));
       if (!res.success) { saveFailed("Stock correction", res.error); return { success: false, error: res.error }; }
+      dbStockAfter = typeof res.newStock === "number" ? res.newStock : (res.newStock != null ? Number(res.newStock) : null);
     }
     setItems((prev) => ({
       ...prev,
-      [category]: prev[category].map((it) => it.code !== code ? it : {
+      // (prev[category] || []) / (it.trend || []): a realtime reload can drop
+      // the category, and local-mode rows may have no trend — both crashed here.
+      [category]: (prev[category] || []).map((it) => it.code !== code ? it : {
         ...it,
         stock:  Math.max(0, newStock),
         status: recomputeStatus(Math.max(0, newStock), it.min),
-        trend:  [...it.trend.slice(1), Math.max(0, newStock)],
+        trend:  [...(it.trend || []).slice(1), Math.max(0, newStock)],
         history: [{ date: dateStr, event: `Correction: ${reason || "Super Admin adjustment"}`, change: delta, qty: Math.max(0, newStock) }, ...(it.history || [])],
       }),
     }));
@@ -282,8 +319,17 @@ export function createItemMasterHandlers(shell) {
       qty: delta,
       oldValue: { stock: oldStock },
       newValue: { stock: newStock },
-      details: { reason, category, delta },
+      details: { reason, category, delta, ...(liveStock != null && liveStock !== item.stock ? { screenStock: item.stock, liveStock } : {}) },
     });
+    if (isSupabaseEnabled()) {
+      // Reconcile: re-read the database so the screen shows what was really stored.
+      if (typeof shell.reconcileItems === "function") shell.reconcileItems();
+      if (dbStockAfter != null && Number.isFinite(dbStockAfter) && roundQty(dbStockAfter) !== roundQty(Math.max(0, newStock))) {
+        const warn = typeof shell.flashStockError === "function" ? shell.flashStockError : (m) => notSaved?.("Stock correction", m);
+        warn(`${item.name || code} changed on another device during the correction: the database now holds ${dbStockAfter}, not ${newStock}. Count again and correct.`);
+        return { success: true, mismatch: true, dbStock: dbStockAfter };
+      }
+    }
     return { success: true };
   };
 

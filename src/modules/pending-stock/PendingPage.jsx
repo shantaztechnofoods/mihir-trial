@@ -2,11 +2,12 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useRef, useMemo } from "react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
-import { roundQty } from "../../shared/format.js";
+import { roundQty, countOf } from "../../shared/format.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { pendingOrderStatus, pendingOrderLabel } from "../../utils/pendingOrderStatus.js";
 import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAllocation.js";
+import { cleanRows } from "../../utils/safeList.js";
 import "./pending-stock.css";
 
 // Read-only "when will it come" chip on a short line (owner, 5 Dec 2026:
@@ -302,7 +303,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
   // BOM View Modal
   const BOMModal = viewBOM && bomDefs?.[viewBOM] ? (() => {
     const bom = bomDefs[viewBOM];
-    const bomItems = bom.items.map(({ code, qty }) => {
+    const bomItems = cleanRows(bom.items).map(({ code, qty }) => {   // 2026-12-09 (H2): null-safe
       const inv = findItem(code); const ok = inv && inv.stock >= qty;
       return { code, qty, inv, ok };
     });
@@ -315,7 +316,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                    style={{ background: bom.color + "22", border: `1px solid ${bom.color}55` }}>{viewBOM}</div>
               <div>
                 <div className="text-sm font-bold text-slate-900">{viewBOM} — {bom.label}</div>
-                <div className="text-[11px] text-slate-500">{bom.items.length} components</div>
+                <div className="text-[11px] text-slate-500">{countOf(bomItems.length, "component")}</div>
               </div>
             </div>
             <button onClick={() => setViewBOM(null)} className="text-slate-500 hover:text-slate-900 text-base transition-colors">✕</button>
@@ -596,7 +597,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
             <div className="flex items-center justify-between">
               <div className="text-[11px] text-slate-500">
                 <span className="font-bold text-slate-900">{groups.length}</span> machine{groups.length !== 1 ? "s" : ""} waiting ·{" "}
-                <span className="font-bold text-amber-700">{enriched.length} items</span> pending
+                <span className="font-bold text-amber-700">{countOf(enriched.length, "item")}</span> pending
               </div>
               <div className="flex items-center gap-2">
                 {availN > 0 && canDo("pending","fulfill") && (

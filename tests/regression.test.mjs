@@ -338,7 +338,7 @@ const AUDIT_EVENT_TYPES = [
   // 2026-11-05 — checklist_template_deleted → checklist_template_archived (switched
   // off, active=false), + checklist_template_restored (switched back on).
   "checklist_template_created", "checklist_template_updated", "checklist_template_archived", "checklist_template_restored",
-  "machine_hold_set", "machine_hold_released", "machine_deleted", "pending_item_raised", "pending_item_resolved", "pending_item_received", "pending_item_completed_on_receipt", "pending_item_issued", "pending_item_fitted", "pending_item_fit_failed", "acting_main_assigned", "handover_pulled_back",
+  "machine_hold_set", "machine_hold_released", "machine_deleted", "pending_item_raised", "pending_item_resolved", "pending_item_received", "pending_item_completed_on_receipt", "pending_item_issued", "pending_item_fitted", "pending_item_fit_failed", "acting_main_assigned", "handover_pulled_back", "handover_cancel_unlinked",
   // Migration 036 — a production head releases a machine off the rack.
   "handover_released",
   // Migration 045 — rack slots (brief §14).
@@ -621,9 +621,27 @@ const USER_FACING_STRINGS = [
   "BOM lines issued",
   "plus {otherLines} other part",
   "rptIssuedLineCounts(",
-  // 2026-12-07 — vendor 1st / 2nd / 3rd preference per item: the Item form section is
-  // open by default (owner 7 Dec 17:10) and every use site of the ranking stays.
+  // 2026-12-07 — UX audit fixes: a page opened offline shows an in-app card
+  // (no reload into the browser error page), correct plurals.
+  "No internet",
+  "This page will open when the connection is back.",
+  "lazyWithOfflineRetry(",
+  "countOf(",
+  // 2026-12-07 — item media (af60845 / 1c3d657 / eb5e168): photo + drawing upload in the
+  // Add/Edit item form (behind "Purchase / Vendor / Media details"), the item-detail
+  // photo + View Design, and the PO wizard's per-line "📎 Design" attach. Wiped once by
+  // 2b71bbc with nothing noticing; see tests/itemMedia.test.mjs + tests/e2e/item-media.mjs.
   "Purchase / Vendor / Media details",
+  "Item Media (optional)",
+  "Item Photo",
+  "Design / Drawing",
+  "uploadItemMedia(\"photos\"",
+  "uploadItemMedia(\"designs\"",
+  "View Design",
+  "📎 Design",
+  "attachDesign",
+  // 2026-12-07 — vendor 1st / 2nd / 3rd preference per item (owner yes 2026-12-09 12:09 IST):
+  // every use site of the ranking stays ("Purchase / Vendor / Media details" is listed below).
   "Linked Vendors · 1st / 2nd / 3rd Preference",
   "Low Stock, PO and Inward pick the 1st Preference first.",
   "vendorRoleOptionLabel(",
@@ -651,7 +669,7 @@ const STORE_SURFACE = [
   // bomsStore
   { file: "bomsStore.js",    exports: ["fetchBOMs", "createBOM", "updateBOM", "renameBOM", "deleteBOM", "archiveBOM", "restoreBOM"] },
   // machinesStore
-  { file: "machinesStore.js",exports: ["fetchMachines", "createMachine", "updateMachine", "updateMachineBomKey", "deleteMachine", "appendMachineHistory", "STALE_MACHINE_MSG"] },
+  { file: "machinesStore.js",exports: ["fetchMachines", "createMachine", "updateMachine", "updateMachineBomKey", "deleteMachine", "appendMachineHistory", "fetchMachineLockStateWithCertificate", "STALE_MACHINE_MSG"] },
   // itemsStore
   { file: "itemsStore.js",   exports: ["fetchItems", "createItem", "updateItem", "deleteItem", "updateStockAndHistory", "addItemHistory", "fetchArchivedItems", "restoreItem"] },
   // posStore
@@ -659,7 +677,7 @@ const STORE_SURFACE = [
   // inwardStore
   { file: "inwardStore.js",  exports: ["fetchInward", "createInward", "bulkCreateInward", "deleteInwardByPO"] },
   // outwardStore
-  { file: "outwardStore.js", exports: ["fetchOutward", "createOutward", "updateOutwardRef", "deleteOutwardByIssueId"] },
+  { file: "outwardStore.js", exports: ["fetchOutward", "createOutward", "updateOutwardRef", "deleteOutwardByIssueId", "findOutwardRow"] },
   // pendingStore
   { file: "pendingStore.js", exports: ["fetchPending", "bulkCreatePending", "updatePending", "deletePending", "clearAllPending", "updatePendingBomKey"] },
   // vendorsStore

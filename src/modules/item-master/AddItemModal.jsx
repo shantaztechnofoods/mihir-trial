@@ -8,6 +8,7 @@ import { recomputeStatus } from "../../shared/format.js";
 import { Btn, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { VENDOR_ROLES, vendorRankShort, vendorRankLabel, vendorRoleOptionLabel } from "../../utils/vendorPreference.js";
+import { useRowKeys } from "../../shared/rowKeys.js";
 
 // ─── ADD ITEM MODAL ───────────────────────────────────────────────────────────
 
@@ -66,12 +67,13 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
     setCheckPoints((prev) => prev.includes(t) ? prev : [...prev, t]);
     setCpDraft("");
   };
-  const removeCheckPoint = (i) => setCheckPoints((prev) => prev.filter((_, idx) => idx !== i));
+  const cpKeys = useRowKeys("cp");   // 2026-12-09 (H2): stable row keys, not key={i}
+  const removeCheckPoint = (i) => { cpKeys.removeAt(i); setCheckPoints((prev) => prev.filter((_, idx) => idx !== i)); };
 
   // Everything that is not needed to get an item onto the floor lives behind
-  // this toggle — purchasing rates, GST, vendors and media. Collapsed by default
-  // so the add-item form stays short; nothing is removed, just tucked away.
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  // this toggle — purchasing rates, GST, vendors and media. Open by default
+  // (owner, 2026-12-07) so the photo / drawing upload is easy to find; ▲ Hide folds it.
+  const [showAdvanced, setShowAdvanced] = useState(true);
   const [errors,       setErrors]       = useState({});
   const [vendorLinks,  setVendorLinks]  = useState(initVendorLinks);
   const [vendorSearch, setVendorSearch] = useState("");
@@ -414,7 +416,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             {checkPoints.length > 0 && (
               <div className="space-y-1.5 mb-2">
                 {checkPoints.map((cp, i) => (
-                  <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg"
+                  <div key={cpKeys.keyAt(i)} className="flex items-center gap-2 px-3 py-2 rounded-lg"
                        style={{ background: "rgba(217,119,6,0.06)", border: "1px solid rgba(217,119,6,0.25)" }}>
                     <span className="text-[11px]">✅</span>
                     <span className="flex-1 text-[12px] text-slate-800 leading-snug">{cp}</span>
@@ -436,8 +438,8 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             </div>
           </div>
 
-          {/* Advanced — purchasing, vendors and media. Collapsed by default so the
-              form stays short for the floor; nothing is removed, only tucked away. */}
+          {/* Advanced — purchasing, vendors and media. Expanded by default (owner, 2026-12-07:
+              the photo / drawing upload could not be found while collapsed); ▲ Hide still folds it. */}
           <button type="button" onClick={() => setShowAdvanced((v) => !v)}
                   className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-[12px] font-bold text-slate-700 transition-all"
                   style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.12)" }}>
@@ -651,7 +653,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
               Storage (bucket "item-media"); only the public URL is saved on the row. */}
           <div>
             <Label text="Item Media (optional)" />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-item-media>
               {/* Photo */}
               <div className="flex items-center gap-3 p-3 rounded-xl"
                    style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
@@ -662,7 +664,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                 <div className="min-w-0 flex-1">
                   <div className="text-[11px] font-semibold text-slate-500 mb-1">Item Photo</div>
                   <input ref={photoInputRef} type="file" accept="image/*" className="hidden" onChange={onPickPhoto} />
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <button onClick={() => photoInputRef.current?.click()} disabled={photoBusy}
                             className="text-[10px] font-bold px-2.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:border-white/20 transition-all disabled:opacity-50">
                       {photoBusy ? "Uploading…" : "Upload"}
@@ -687,7 +689,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                 <div className="min-w-0 flex-1">
                   <div className="text-[11px] font-semibold text-slate-500 mb-1">Design / Drawing</div>
                   <input ref={designInputRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={onPickDesign} />
-                  <div className="flex gap-1.5">
+                  <div className="flex flex-wrap gap-1.5">
                     <button onClick={() => designInputRef.current?.click()} disabled={designBusy}
                             className="text-[10px] font-bold px-2.5 py-1 rounded-lg border border-slate-200 text-slate-500 hover:border-white/20 transition-all disabled:opacity-50">
                       {designBusy ? "Uploading…" : "Upload"}

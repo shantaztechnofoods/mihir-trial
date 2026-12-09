@@ -9,8 +9,9 @@ import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
-import { acceptedLate, canOpenReportTab, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
+import { acceptedLate, canOpenReportTab, reportExportFileName, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
+import { sameId } from "../../utils/sameId.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
@@ -96,12 +97,12 @@ export function ReportCenterPage({
     .filter((p) => pendingVisibleTo(myDepts, p))
     .filter((p) => inRange(p.raisedAt))
     .filter((p) => deptMatches(p.raisedInDepartment) || deptMatches(p.resolvedInDepartment))
-    .filter((p) => !machineFilter || machineMatches((machineLog || []).find((m) => m.id === p.machineId) || {}));
+    .filter((p) => !machineFilter || machineMatches((machineLog || []).find((m) => sameId(m.id, p.machineId)) || {}));
   const filteredRatings = (deptRatings || [])
     .filter((r) => ratingVisibleTo(myDepts, r))
     .filter((r) => inRange(r.createdAt))
     .filter((r) => deptMatches(r.department))
-    .filter((r) => !machineFilter || machineMatches((machineLog || []).find((m) => m.id === r.machineId) || {}));
+    .filter((r) => !machineFilter || machineMatches((machineLog || []).find((m) => sameId(m.id, r.machineId)) || {}));
 
   // ── Export helpers (xlsx is already a dep) ──
   const downloadWorkbook = async (rows, filename, sheetName = "Report") => {
@@ -112,14 +113,14 @@ export function ReportCenterPage({
     XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
     XLSX.writeFile(wb, filename);
   };
-  const exportCSV   = (rows, filename) => downloadWorkbook(rows, filename.replace(/\.xlsx$/i, ".csv"));
-  const exportExcel = (rows, filename) => downloadWorkbook(rows, filename.endsWith(".xlsx") ? filename : filename + ".xlsx");
+  const exportCSV   = (rows, filename) => downloadWorkbook(rows, reportExportFileName(filename, "csv"));
+  const exportExcel = (rows, filename) => downloadWorkbook(rows, reportExportFileName(filename, "xlsx"));
   const printReport = () => {
     // Browser's native print dialog — operator chooses "Save as PDF" or paper.
     // Print styles come from the <style> at the top of this page. On the
     // Machine journey tab the PDF is named after the report reference.
     if (tab === "machine") {
-      const m = (machineLog || []).find((x) => String(x.id) === String(atozMachineId || ""))
+      const m = (machineLog || []).find((x) => sameId(x.id, atozMachineId || ""))
              // same order as the Machine journey picker, so the default pick matches
              || (filteredMachines || []).slice().sort(compareMachinesForPicker)[0];
       printWithTitle(machineReportRef(m));
@@ -192,7 +193,7 @@ export function ReportCenterPage({
       };
     });
   const pendingRows = filteredPending.map((p) => {
-    const m = (machineLog || []).find((mm) => mm.id === p.machineId);
+    const m = (machineLog || []).find((mm) => sameId(mm.id, p.machineId));
     const who = (id) => { if (!id) return ""; const u = (allUsers || []).find((x) => x.id === id); return u ? (u.fullName || u.username || id) : id; };
     // Existing columns first (unchanged), then the part and the full history:
     // original reason, receive remark and completion as separate columns.
@@ -212,7 +213,7 @@ export function ReportCenterPage({
   });
 
   const ratingRows = filteredRatings.map((r) => {
-    const m = (machineLog || []).find((mm) => mm.id === r.machineId);
+    const m = (machineLog || []).find((mm) => sameId(mm.id, r.machineId));
     return {
       Machine: m?.bomKey || "", Serial: m?.serialNo || "",
       Department: r.department, Rating: r.rating,
@@ -222,10 +223,10 @@ export function ReportCenterPage({
   });
 
   const machineHistoryRows = filteredMachines.map((m) => {
-    const machineHos = filteredHandovers.filter((h) => h.machineId === m.id);
-    const machineRat = filteredRatings.filter((r) => r.machineId === m.id);
-    const machinePen = filteredPending.filter((p) => p.machineId === m.id);
-    const machineAtt = (attachments || []).filter((a) => a.machineId === m.id);
+    const machineHos = filteredHandovers.filter((h) => sameId(h.machineId, m.id));
+    const machineRat = filteredRatings.filter((r) => sameId(r.machineId, m.id));
+    const machinePen = filteredPending.filter((p) => sameId(p.machineId, m.id));
+    const machineAtt = (attachments || []).filter((a) => sameId(a.machineId, m.id));
     const sum = summarizeMachineRatings(machineRat);
     return {
       Machine: m.bomKey, Serial: m.serialNo || "", BOM: m.bomLabel || m.bomKey,
@@ -241,7 +242,7 @@ export function ReportCenterPage({
 
   // Factory/Internal — one row per handover, with ALL internal detail.
   const factoryRows = filteredHandovers.map((h) => {
-    const m = (machineLog || []).find((mm) => mm.id === h.machineId);
+    const m = (machineLog || []).find((mm) => sameId(mm.id, h.machineId));
     const rating = (filteredRatings || []).find((r) => r.handoverId === h.id);
     const relatedPending = (filteredPending || []).filter((p) => p.raisedInHandoverId === h.id);
     // Migration 029 — workers + Main Employee attribution. Snapshot wins so
@@ -282,8 +283,8 @@ export function ReportCenterPage({
   // completed? Yes/No, customer-visible attachment count. NO HOLD reasons,
   // employee names, ratings, narration, or private remarks.
   const customerRows = filteredMachines.map((m) => {
-    const machineAtt = (attachments || []).filter((a) => a.machineId === m.id && a.isCustomerVisible);
-    const machineHos = filteredHandovers.filter((h) => h.machineId === m.id);
+    const machineAtt = (attachments || []).filter((a) => sameId(a.machineId, m.id) && a.isCustomerVisible);
+    const machineHos = filteredHandovers.filter((h) => sameId(h.machineId, m.id));
     // 2026-11-04 — same rule as the Customer machine report's build journey:
     // every stage before the current one is done; a Ready machine has done all.
     const stagesCompleted = customerStagesDone(m);
@@ -438,7 +439,7 @@ export function ReportCenterPage({
               <select value={machineFilter} onChange={(e) => setMachineFilter(e.target.value)} data-filter-model
                       className="bg-slate-50 border border-slate-200 rounded px-2 py-1.5 text-[11px] text-slate-900 outline-none">
                 <option value="">All models</option>
-                {[...new Set(scopedMachineLog.map((m) => m.bomKey).filter(Boolean))].sort().map((k) => <option key={k} value={k}>{k}{bomDefs[k]?.label ? ` — ${bomDefs[k].label}` : ""}</option>)}
+                {[...new Set(scopedMachineLog.map((m) => m.bomKey).filter(Boolean))].sort().map((k) => <option key={k} value={k}>{k}{bomDefs?.[k]?.label ? ` — ${bomDefs[k].label}` : ""}</option>)}
               </select>
             </div>
             <div>
@@ -488,7 +489,7 @@ export function ReportCenterPage({
               </button>
             ))}
           </div>
-          <button onClick={() => exportExcel(activeExport.rows, activeExport.file)} data-export-excel
+          <button onClick={(e) => (e && e.shiftKey ? exportCSV : exportExcel)(activeExport.rows, activeExport.file)} data-export-excel
                   className="text-[11px] font-bold px-3 py-1.5 rounded-lg border" style={{ color: "#15803d", borderColor: "rgba(21,128,61,0.35)", background: "rgba(21,128,61,0.08)" }}
                   title="Download this report as an Excel file (CSV: hold Shift)"
                   onContextMenu={(e) => { e.preventDefault(); exportCSV(activeExport.rows, activeExport.file); }}>

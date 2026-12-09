@@ -7,9 +7,13 @@ import { passwordError, planUserEdit, canEditStatus, canManageLogins, summariseE
 import { normalizeUsername, cleanUsernameInput, usernameRuleError, departmentRuleError, errorField, roleChoices } from "../../auth/userRules.js";
 import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
 import { makeInFlight, makeLatest } from "../../utils/inFlight.js";
+import { settle } from "../../utils/settle.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { adminCreateUser, adminDeactivateUser, adminDeleteUser, adminResetPassword } from "../../stores/adminApi.js";
+import { generatePassword, loginShareText, lastLoginText, filterUsers } from "../../auth/passwordKit.js";
+import { UmDialog, UsernameRules, PasswordFields, CopyButton, LoginDetails, StatusChip, roleHelp, DEPT_HELP } from "./UserMgmtParts.jsx";
+import { Search, UserPlus, KeyRound, Pencil, Ban, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Users } from "lucide-react";
 
 function genId() {
   return "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -45,6 +49,21 @@ export default function UserManagementPage({ canDo }) {
   const [toast,  setToast]          = useState(null);   // { text, type: 'success' | 'error' }
   const [resetError, setResetError] = useState("");     // shown inside the Reset Password popup
   const [deleteError, setDeleteError] = useState("");   // shown inside the Delete popup
+  const [deleteCode, setDeleteCode]   = useState("");   // server code of a refused delete ("has_history" → use Disable)
+  // feat/user-mgmt-world-class: look + flow only (who may do what is unchanged).
+  const [showPw, setShowPw]           = useState(false);  // Add / Edit form: show the typed password
+  const [created, setCreated]         = useState(null);   // { username, password, roleLabel, departments } — shown ONCE
+  const [resetStep, setResetStep]     = useState("enter"); // "enter" → "confirm" (names the user) → "done"
+  const [resetShow, setResetShow]     = useState(false);
+  const [resetFieldError, setResetFieldError] = useState("");
+  const [statusConfirm, setStatusConfirm] = useState(null); // the user whose Disable / Enable waits for "yes"
+  const [statusError, setStatusError] = useState("");
+  // The "shown once" cards ignore taps for a moment, so the second tap of a
+  // double tap on Create / Yes cannot close them before anyone has read them.
+  const cardShownAt = useRef(0);
+  const cardArmed = () => Date.now() - cardShownAt.current > 450;
+  const [roleFilter, setRoleFilter]   = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   // One-submit lock (fix/user-management-pro): a double click / double Enter
   // reaches the handler before React re-renders the disabled button, so the
   // lock is a ref, not state. Keys: "form", "reset", "delete:<id>", "status:<id>".
@@ -57,16 +76,24 @@ export default function UserManagementPage({ canDo }) {
 
   // Esc closes the top popup (same as its ✕ / Cancel), never while it is saving.
   useEffect(() => {
-    if (!showModal && !showResetModal && !deleteConfirm) return undefined;
+    if (!showModal && !showResetModal && !deleteConfirm && !statusConfirm) return undefined;
     const onKey = (e) => {
       if (e.key !== "Escape") return;
+      if (statusConfirm) { if (statusBusyId !== statusConfirm.id) setStatusConfirm(null); return; }
       if (deleteConfirm) { if (!deleteSubmitting) setDeleteConfirm(null); return; }
       if (showResetModal) { if (!resetSubmitting) setShowResetModal(false); return; }
       if (showModal) setShowModal(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [showModal, showResetModal, deleteConfirm, deleteSubmitting, resetSubmitting]);
+  }, [showModal, showResetModal, deleteConfirm, deleteSubmitting, resetSubmitting, statusConfirm, statusBusyId]);
+
+  // The generated / typed reset password must not linger in React state once
+  // the Reset popup closes (✕, Cancel, Done, Esc, or a refused reset).
+  useEffect(() => {
+    if (showResetModal) return;
+    setResetPw((r) => (r.pw || r.confirm ? { ...r, pw: "", confirm: "" } : r));
+  }, [showResetModal]);
 
   const isSuperAdmin = currentUser?.role === "super_admin";
   // With Supabase on, the admin-* Edge Functions and the users_update policy
@@ -93,6 +120,8 @@ export default function UserManagementPage({ canDo }) {
     setEditUser(null);
     setForm(EMPTY_FORM);
     setErrors({});
+    setShowPw(false);
+    setCreated(null);
     setShowModal(true);
   };
 
@@ -102,6 +131,8 @@ export default function UserManagementPage({ canDo }) {
               role: user.role, status: user.status,
               departments: Array.isArray(user.departments) ? user.departments : [] });
     setErrors({});
+    setShowPw(false);
+    setCreated(null);
     setShowModal(true);
   };
 
@@ -143,7 +174,7 @@ export default function UserManagementPage({ canDo }) {
   // users.departments (migration 029), which is what scopes the Machine
   // Tracker's "My work" view to that department's machines.
   const persistDepartments = async (userId, departments) => {
-    const res = await updateUserDepartments(userId, departments);
+    const res = await settle(updateUserDepartments(userId, departments));
     if (res && res.success === false) {
       showToast(res.error || "Could not save departments", "error");
       return false;
@@ -256,6 +287,9 @@ export default function UserManagementPage({ canDo }) {
           });
         }
         showToast(`Created ${username}`);
+        cardShownAt.current = Date.now();
+        setCreated({ username, password: form.password, roleKey: staff ? DEPARTMENT_STAFF_ROLE : form.role, departments: [...form.departments] });
+        return;
       } else {
         const username = normalizeUsername(form.username);
         const staff = form.kind === "department";
@@ -272,6 +306,9 @@ export default function UserManagementPage({ canDo }) {
           newValue: { username, role: newUser.role, status: newUser.status, mobile: newUser.mobile, departments: newUser.departments },
         });
         showToast(`Created ${username}`);
+        cardShownAt.current = Date.now();
+        setCreated({ username, password: form.password, roleKey: newUser.role, departments: [...newUser.departments] });
+        return;
       }
       setShowModal(false);
     } finally {
@@ -287,6 +324,7 @@ export default function UserManagementPage({ canDo }) {
     if (user.role === "super_admin") return;
     setDeleteSubmitting(true);
     setDeleteError("");
+    setDeleteCode("");
     try {
       if (isSupabaseEnabled()) {
         console.log("[UserManagement] delete user", { id: user.id, username: user.username });
@@ -296,6 +334,7 @@ export default function UserManagementPage({ canDo }) {
           // Do NOT touch local state on failure — operator sees the row stayed = the delete didn't happen
           showToast(`Delete failed: ${res.error}`, "error");
           setDeleteError(res.error || "Could not delete. Please try again.");
+          setDeleteCode(res.code || "");
           refreshUsers();
           if (res.code === "user_missing") setDeleteConfirm(null);
           return;
@@ -328,10 +367,11 @@ export default function UserManagementPage({ canDo }) {
 
   const toggleStatus = async (user) => {
     // Idempotency: same user can't toggle twice while in flight
-    if (statusBusyId === user.id) return;
-    if (user.role === "super_admin") return;
+    if (statusBusyId === user.id) return false;
+    if (user.role === "super_admin") return false;
     const newStatus = user.status === "active" ? "disabled" : "active";
     setStatusBusyId(user.id);
+    setStatusError("");
     // Optimistic UI update
     setUsers((prev) => prev.map((u) => u.id !== user.id ? u : { ...u, status: newStatus }));
     try {
@@ -340,11 +380,12 @@ export default function UserManagementPage({ canDo }) {
         if (!res.success) {
           setUsers((prev) => prev.map((u) => u.id !== user.id ? u : { ...u, status: user.status }));
           showToast(`Status change failed: ${res.error}`, "error");
+          setStatusError(res.error || "Not changed. Please try again.");
           refreshUsers();
-          return;
+          return false;
         }
         refreshUsers();
-        if (res.warning) { showToast(res.warning, "error"); return; }
+        if (res.warning) { showToast(res.warning, "error"); return true; }
       } else {
         appendAuditWithUser({
           type: newStatus === "disabled" ? "user_disabled" : "user_enabled",
@@ -354,6 +395,7 @@ export default function UserManagementPage({ canDo }) {
         });
       }
       showToast(newStatus === "disabled" ? `${user.username} is disabled — this login cannot sign in now` : `${user.username} is enabled — this login can sign in again`);
+      return true;
     } finally {
       setStatusBusyId(null);
     }
@@ -363,6 +405,9 @@ export default function UserManagementPage({ canDo }) {
     setResetPw({ userId: user.id, pw: "", confirm: "" });
     setResetSubmitting(false);
     setResetError("");
+    setResetFieldError("");
+    setResetStep("enter");
+    setResetShow(false);
     setShowResetModal(true);
   };
 
@@ -383,6 +428,7 @@ export default function UserManagementPage({ canDo }) {
           setResetError(res.error || "Password not changed. Please try again.");
           refreshUsers();
           if (res.code === "user_missing") setShowResetModal(false);
+          if (res.field === "password") setResetStep("enter");   // e.g. the sign-in service refused the password: fix it there
           return;
         }
       } else {
@@ -394,7 +440,8 @@ export default function UserManagementPage({ canDo }) {
         });
       }
       showToast(`New password saved for ${user?.username || ""} — they sign in with it from now on`);
-      setShowResetModal(false);
+      cardShownAt.current = Date.now();
+      setResetStep("done");   // show the new login details once, with Copy
     } finally {
       setResetSubmitting(false);
     }
@@ -416,65 +463,99 @@ export default function UserManagementPage({ canDo }) {
     return !!(m && (m.finishTransfer || m.accept));
   })();
 
-  const filtered = users.filter((u) =>
-    !search ||
-    String(u.username || "").toLowerCase().includes(search.toLowerCase()) ||
-    getRoleLabel(u, roles).toLowerCase().includes(search.toLowerCase())
-  );
+  // Search + role + status (feat/user-mgmt-world-class). Display only.
+  const roleLabelOf = (u) => getRoleLabel(u, roles);
+  const filtered = filterUsers(users, { q: search, role: roleFilter, status: statusFilter, roleLabel: roleLabelOf });
+  const activeCount = users.filter((u) => u.status === "active").length;
+  const disabledCount = users.length - activeCount;
+  const rolesInUse = roleOptions.filter((r) => users.some((u) => u.role === r.value));
+  const filtersOn = !!search || roleFilter !== "all" || statusFilter !== "all";
+  const clearFilters = () => { setSearch(""); setRoleFilter("all"); setStatusFilter("all"); };
 
   const fmtDate = (iso) => {
-    if (!iso) return "—";
+    if (!iso) return "Never signed in";
     try { return new Date(iso).toLocaleString("en-IN", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }); } catch { return iso; }
   };
+  // The person's name in sentences ("Ramesh Patel will be signed out…").
+  const nameOf = (u) => (u?.fullName && u.fullName !== u.username ? u.fullName : u?.username) || "This person";
+  const appUrl = typeof window !== "undefined" ? window.location.origin : "";
+  const shareText = (username, password) => loginShareText({ username, password, url: appUrl });
 
-  const inputCls = "w-full px-3 py-2 rounded-lg text-sm placeholder-slate-400 outline-none transition-all";
-  const inputStyle = { background: "#ffffff", border: "1px solid rgba(26,31,46,0.14)", color: "#111827" };
+  const usernameTaken = users.filter((x) => x.id !== editUser?.id).map((x) => x.username);
+  const formPwReady = !passwordError(form.password, { required: true, confirm: form.confirm, needConfirm: true });
+  const formUserReady = !!editUser || !usernameRuleError(normalizeUsername(form.username));
+  const resetUser = users.find((u) => u.id === resetPw.userId) || null;
+  const resetPwError = passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true });
+
+  const generateForForm = () => { const g = generatePassword(); setForm((f) => ({ ...f, password: g, confirm: g })); setShowPw(true); setErrors((e) => ({ ...e, password: undefined })); };
+  const generateForReset = () => { const g = generatePassword(); setResetPw((r) => ({ ...r, pw: g, confirm: g })); setResetShow(true); setResetFieldError(""); };
+  const resetContinue = () => {
+    const err = passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true });
+    if (err) { setResetFieldError(err); return; }
+    setResetFieldError(""); setResetError(""); setResetStep("confirm");
+  };
+  const askStatus = (user) => { setStatusError(""); setStatusConfirm(user); };
+  const confirmStatus = async () => {
+    const user = statusConfirm; if (!user) return;
+    const done = await handleToggleStatus(user);
+    if (done === true) setStatusConfirm(null);
+  };
+  const closeAdd = () => { setShowModal(false); setCreated(null); };
+  const canEditLogins = canManage && (isSuperAdmin || !!canDo?.("users", "edit"));
 
   return (
     <div className="um-page flex-1 flex flex-col overflow-hidden">
       {/* Toast */}
       {toast && (
-        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-4 py-3 rounded-xl shadow-2xl"
-             style={{
-               background: toast.type === "error" ? "rgba(239,68,68,0.15)" : "rgba(34,197,94,0.15)",
-               border: `1px solid ${toast.type === "error" ? "rgba(239,68,68,0.4)" : "rgba(34,197,94,0.4)"}`,
-               color: toast.type === "error" ? "#dc2626" : "#15803d",
-               animation: "slideUp 0.2s ease both",
-             }}>
-          <span>{toast.type === "error" ? "❌" : "✅"}</span>
-          <span className="text-xs font-semibold">{toast.text}</span>
+        <div role="status" className={`um-toast ${toast.type === "error" ? "is-bad" : "is-ok"}`}>
+          {toast.type === "error" ? <AlertTriangle size={16} aria-hidden="true" /> : <CheckCircle2 size={16} aria-hidden="true" />}
+          <span>{toast.text}</span>
         </div>
       )}
 
       {/* Header */}
-      <PageHeader title="User Management" subtitle={`${users.length} user${users.length !== 1 ? "s" : ""} in the system`}>
-          <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search users" placeholder="Search users…"
-            className="um-search px-3 py-1.5 rounded-lg text-xs placeholder-slate-400 outline-none w-full sm:w-44"
-            style={inputStyle} />
+      <PageHeader title="User Management" subtitle={`${users.length} login${users.length !== 1 ? "s" : ""} · ${activeCount} active${disabledCount ? ` · ${disabledCount} disabled` : ""}`}>
           {!canManage && (
             <span className="text-[11px] font-semibold text-slate-500" role="note">{SUPER_ADMIN_ONLY_NOTE}</span>
           )}
           {canManage && (isSuperAdmin || canDo?.("users", "create")) && (
-            <button onClick={openAdd}
-              className="um-act px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all"
-              style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-              + Add User
+            <button onClick={openAdd} className="um-act um-btn um-btn-pri btn-primary-brand">
+              <UserPlus size={16} aria-hidden="true" /> Add User
             </button>
           )}
         </PageHeader>
 
-      {/* Table */}
-      <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4">
-        <div className="rounded-xl overflow-x-auto" style={{ border: "1px solid rgba(26,31,46,0.07)" }}>
-          <table className="w-full text-xs um-table" style={{ minWidth: 720 }}>
+      {/* Find: search · status chips · role */}
+      <div className="um-toolbar">
+        <label className="um-searchbox">
+          <Search size={16} aria-hidden="true" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search users" placeholder="Search name, username or department"
+            className="um-search" type="search" autoComplete="off" />
+        </label>
+        <div className="um-seg" role="group" aria-label="Show logins">
+          {[["all", "All", users.length], ["active", "Active", activeCount], ["disabled", "Disabled", disabledCount]].map(([k, label, n]) => (
+            <button key={k} type="button" aria-pressed={statusFilter === k} onClick={() => setStatusFilter(k)} className="um-seg-btn" data-status-filter={k}>
+              {label}<span className="um-count">{n}</span>
+            </button>
+          ))}
+        </div>
+        <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} aria-label="Filter by role" className="um-select">
+          <option value="all">All roles</option>
+          {rolesInUse.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
+        </select>
+      </div>
+
+      {/* List */}
+      <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-6">
+        <div className="um-card rounded-xl overflow-x-auto">
+          <table className="w-full um-table">
             <thead>
-              <tr style={{ background: "rgba(26,31,46,0.04)", borderBottom: "1px solid rgba(26,31,46,0.07)" }}>
-                <th className="px-4 py-3 text-left font-semibold text-slate-600">Username</th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-600">Mobile</th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-600">Role</th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-600">Status</th>
-                <th className="px-4 py-3 text-left font-semibold text-slate-600">Last Login</th>
-                <th className="px-4 py-3 text-right font-semibold text-slate-600">Actions</th>
+              <tr>
+                <th>User</th>
+                <th>Role</th>
+                <th>Status</th>
+                <th>Last login</th>
+                <th className="text-right">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -483,65 +564,54 @@ export default function UserManagementPage({ canDo }) {
                 const rColor = getRoleColor(user, roles);
                 const isSelf = user.id === currentUser?.id;
                 const isSA   = user.role === "super_admin";
+                const active = user.status === "active";
+                const depts  = Array.isArray(user.departments) ? user.departments : [];
                 return (
-                  <tr key={user.id} style={{ borderBottom: "1px solid rgba(26,31,46,0.05)" }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = "rgba(26,31,46,0.04)"}
-                      onMouseLeave={(e) => e.currentTarget.style.background = ""}>
-                    <td data-label="User" className="px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-black text-slate-900 flex-shrink-0"
-                             style={{ background: `linear-gradient(135deg,${rColor}80,${rColor}40)` }}>
-                          {user.username.slice(0, 2).toUpperCase()}
+                  <tr key={user.id} className={active ? "" : "is-off"}>
+                    <td data-label="User">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="um-avatar" style={{ "--chip": rColor }} aria-hidden="true">{user.username.slice(0, 2).toUpperCase()}</div>
+                        <div className="min-w-0">
+                          <div className="um-uname font-mono">{user.username}</div>
+                          <div className="um-sub">
+                            {user.fullName && user.fullName !== user.username ? user.fullName : ""}
+                            {isSelf && <span className="um-you">You</span>}
+                            {user.mobile ? <span className="um-mob">{user.mobile}</span> : null}
+                          </div>
                         </div>
-                        <div className="font-mono font-semibold" style={{ color: "var(--text-strong)" }}>{user.username}</div>
                       </div>
                     </td>
-                    <td data-label="Mobile" className="px-4 py-3 text-slate-600">{user.mobile || "—"}</td>
-                    <td data-label="Role" className="px-4 py-3">
-                      <span className="um-role-chip px-2 py-0.5 rounded-full text-[10px] font-semibold" style={{ background: rColor + "22", color: rColor, "--chip": rColor }}>{rLabel}</span>
+                    <td data-label="Role">
+                      <span className="um-role-chip" style={{ "--chip": rColor }}>{rLabel}</span>
+                      {depts.length > 0 && <div className="um-sub">{depts.join(", ")}</div>}
                     </td>
-                    <td data-label="Status" className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${user.status === "active" ? "text-emerald-400" : "text-slate-500"}`}
-                            style={{ background: user.status === "active" ? "rgba(52,211,153,0.12)" : "rgba(148,163,184,0.12)" }}>
-                        {user.status === "active" ? "Active" : "Disabled"}
-                      </span>
+                    <td data-label="Status"><StatusChip active={active} /></td>
+                    <td data-label="Last login" className="um-when">
+                      <span title={user.lastLogin ? fmtDate(user.lastLogin) : "Never signed in"}>{lastLoginText(user.lastLogin)}</span>
                     </td>
-                    <td data-label="Last Login" className="px-4 py-3 text-slate-500">{fmtDate(user.lastLogin)}</td>
-                    <td data-label="Actions" className="um-actions px-4 py-3">
-                      <div className="flex items-center gap-1.5 justify-end">
+                    <td data-label="Actions" className="um-actions">
+                      <div className="um-acts">
                         {canManage && (isSuperAdmin || canDo?.("users", "edit")) && (
-                          <button onClick={() => openEdit(user)}
-                            className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-slate-600 hover:text-slate-900 transition-all"
-                            style={{ background: "rgba(26,31,46,0.06)", border: "1px solid rgba(26,31,46,0.1)" }}>
-                            Edit
+                          <button onClick={() => openEdit(user)} className="um-act um-btn um-btn-ghost">
+                            <Pencil size={14} aria-hidden="true" /> Edit
                           </button>
                         )}
                         {canManage && (isSuperAdmin || canDo?.("users", "edit")) && (
-                          <button onClick={() => openReset(user)}
-                            className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-blue-700 hover:text-blue-900 transition-all"
-                            style={{ background: "rgba(46, 80, 214,0.08)", border: "1px solid rgba(46, 80, 214,0.2)" }}>
-                            Reset PW
+                          <button onClick={() => openReset(user)} className="um-act um-btn um-btn-ghost">
+                            <KeyRound size={14} aria-hidden="true" /> Reset password
                           </button>
                         )}
                         {!isSelf && !isSA && canManage && (isSuperAdmin || canDo?.("users", "edit")) && (
-                          <button onClick={() => handleToggleStatus(user)}
-                            disabled={statusBusyId === user.id}
-                            className={`um-act px-2.5 py-1 rounded-lg text-[10px] font-medium transition-all ${user.status === "active" ? "text-amber-700 hover:text-amber-900" : "text-emerald-700 hover:text-emerald-900"}`}
-                            style={{
-                              background: user.status === "active" ? "rgba(251,191,36,0.08)" : "rgba(52,211,153,0.08)",
-                              border: `1px solid ${user.status === "active" ? "rgba(251,191,36,0.2)" : "rgba(52,211,153,0.2)"}`,
-                              opacity: statusBusyId === user.id ? 0.5 : 1,
-                              cursor: statusBusyId === user.id ? "wait" : "pointer",
-                            }}
-                          >
-                            {statusBusyId === user.id ? "…" : (user.status === "active" ? "Disable" : "Enable")}
+                          <button onClick={() => askStatus(user)} disabled={statusBusyId === user.id}
+                            className={`um-act um-btn ${active ? "um-btn-warn" : "um-btn-ok"}`}>
+                            {active ? <Ban size={14} aria-hidden="true" /> : <RotateCcw size={14} aria-hidden="true" />}
+                            {statusBusyId === user.id ? "Saving…" : (active ? "Disable" : "Enable")}
                           </button>
                         )}
                         {!isSelf && !isSA && canManage && (isSuperAdmin || canDo?.("users", "delete")) && (
-                          <button onClick={() => { setDeleteError(""); setDeleteConfirm(user); }}
-                            className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-red-700 hover:text-red-900 transition-all"
-                            style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>
-                            Delete
+                          <button onClick={() => { setDeleteError(""); setDeleteCode(""); setDeleteConfirm(user); }}
+                            className="um-act um-btn um-btn-dangerghost" aria-label={`Delete ${user.username}`}>
+                            <Trash2 size={14} aria-hidden="true" /> <span>Delete</span>
                           </button>
                         )}
                       </div>
@@ -550,92 +620,112 @@ export default function UserManagementPage({ canDo }) {
                 );
               })}
               {filtered.length === 0 && (
-                <tr className="um-empty"><td colSpan={6} className="px-4 py-10 text-center text-slate-600 text-xs">No users found</td></tr>
+                <tr className="um-empty"><td colSpan={5}>
+                  <div className="um-empty-box">
+                    <Users size={28} aria-hidden="true" />
+                    <b>{filtersOn ? "No logins match" : "No users found"}</b>
+                    <span>{filtersOn ? "Try another word, or show every login." : "Press Add User to make the first login."}</span>
+                    {filtersOn && <button type="button" className="um-btn um-btn-ghost" onClick={clearFilters}>Show all logins</button>}
+                  </div>
+                </td></tr>
               )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* Add/Edit Modal */}
-      {showModal && (
-        <div role="dialog" aria-modal="true" aria-label={editUser ? "Edit user" : "Add new user"} className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.45)", backdropFilter: "blur(4px)" }}
-             onClick={(e) => e.target === e.currentTarget && setShowModal(false)}>
-          <div className="w-full max-w-md rounded-2xl p-6 mx-4 max-h-[92dvh] overflow-y-auto" style={{ background: "#ffffff", border: "1px solid rgba(26,31,46,0.1)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-bold text-sm" style={{ color: "#0f141c" }}>{editUser ? "Edit User" : "Add New User"}</h3>
-              <button onClick={() => setShowModal(false)} aria-label="Close" className="text-slate-600 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
+      {/* Add / Edit — and, after Create, the login details shown once */}
+      {showModal && (created ? (
+        <UmDialog label="Login ready" title="Login ready" tone="ok" onClose={() => { if (cardArmed()) closeAdd(); }} backdropClose={false}
+          icon={<CheckCircle2 size={22} />}
+          subtitle={`Give these to ${created.username}. The password is shown only now.`}
+          footer={<>
+            <button type="button" className="um-btn um-btn-ghost" onClick={() => { if (!cardArmed()) return; setCreated(null); setForm(EMPTY_FORM); setErrors({}); setShowPw(false); }}>Add another</button>
+            <button type="button" className="um-btn um-btn-pri" onClick={() => { if (cardArmed()) closeAdd(); }}>Done</button>
+          </>}>
+          <div data-created-card>
+            <LoginDetails username={created.username} password={created.password} note="Keep it private. They can sign in now." />
+            <div className="um-created-meta">
+              <span className="um-role-chip" style={{ "--chip": getRoleColor({ role: created.roleKey }, roles) }}>{getRoleLabel({ role: created.roleKey }, roles)}</span>
+              {created.departments.length > 0 && <span className="um-sub">{created.departments.join(", ")}</span>}
             </div>
-
-            <form onSubmit={(ev) => { ev.preventDefault(); if (!submitting) handleSave(); }} className="space-y-3.5">
+            <CopyButton text={() => shareText(created.username, created.password)} className="um-btn um-btn-pri um-btn-block" />
+          </div>
+        </UmDialog>
+      ) : (
+        <UmDialog bare label={editUser ? "Edit user" : "Add new user"} onClose={() => !submitting && setShowModal(false)} busy={submitting}
+          title={editUser ? `Edit ${editUser.username}` : "Add new user"}
+          subtitle={editUser ? "Change details, role or password. The username stays the same." : "Make a username and password for one person."}>
+            <form onSubmit={(ev) => { ev.preventDefault(); if (!submitting) handleSave(); }} className="um-dlg-form" noValidate>
+             <div className="um-dlg-body">
               {!editUser && (
-                <div className="flex gap-1.5" role="tablist" aria-label="Type of login">
-                  {[["department", "Department Staff"], ["other", "Other role"]].map(([k, label]) => (
-                    <button key={k} type="button" role="tab" aria-selected={form.kind === k}
-                      onClick={() => setForm((f) => ({ ...f, kind: k, departments: [] }))}
-                      className="flex-1 text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all"
-                      style={form.kind === k
-                        ? { background: "rgba(46, 80, 214,0.12)", border: "1px solid rgba(46, 80, 214,0.5)", color: "#2640B0" }
-                        : { background: "rgba(26,31,46,0.04)", border: "1px solid rgba(26,31,46,0.12)", color: "#64748b" }}>
-                      {label}
-                    </button>
-                  ))}
+                <div className="um-field">
+                  <div className="um-tabs" role="tablist" aria-label="Type of login">
+                    {[["department", "Department Staff"], ["other", "Other role"]].map(([k, label]) => (
+                      <button key={k} type="button" role="tab" aria-selected={form.kind === k}
+                        onClick={() => setForm((f) => ({ ...f, kind: k, departments: [] }))} className="um-tab">
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="um-help">{form.kind === "department"
+                    ? "For a floor worker. They see only the machines of their department."
+                    : "For office staff and heads: Admin, Purchase, Store, Production and others."}</p>
                 </div>
               )}
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Username *</label>
-                <input value={form.username} autoFocus
+              <div className="um-field">
+                <label htmlFor="um-username" className="um-label">Username{editUser ? "" : " *"}</label>
+                <input id="um-username" value={form.username} autoFocus={!editUser}
                   onChange={(e) => setForm((f) => ({ ...f, username: cleanUsernameInput(e.target.value) }))}
-                  placeholder="e.g. mihir or john_doe" className={inputCls + " font-mono"} style={inputStyle}
-                  aria-invalid={!!errors.username} autoComplete="off" spellCheck={false}
+                  placeholder="e.g. ramesh or ramesh.p" className="um-input um-mono"
+                  aria-invalid={!!errors.username} autoComplete="off" autoCapitalize="none" spellCheck={false}
                   disabled={!!editUser} />
-                {editUser && <div className="text-[10px] text-slate-600 mt-1">Username cannot be changed after creation</div>}
-                {!editUser && !errors.username && <div className="text-[10px] text-slate-500 mt-1">2–30 characters: small letters, numbers, dot, dash or underscore. This is what the person types to sign in.</div>}
-                {errors.username && <div className="text-red-600 text-[10px] mt-1">{errors.username}</div>}
+                {editUser && <div className="um-help">Username cannot be changed after creation.</div>}
+                {!editUser && <p className="um-help">This is what the person types to sign in.</p>}
+                {!editUser && <UsernameRules value={form.username} taken={usernameTaken} />}
+                {errors.username && <div role="alert" className="um-err">{errors.username}</div>}
               </div>
               {/* Optional, and never needed to create a login — kept on the edit
                   form so an existing user can still have a number added. */}
               {editUser && (
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Full Name</label>
-                  <input value={form.fullName} onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-                    placeholder="e.g. Ramesh Patel" className={inputCls} style={inputStyle} />
+                <div className="um-field">
+                  <label htmlFor="um-fullname" className="um-label">Full name</label>
+                  <input id="um-fullname" value={form.fullName} onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                    placeholder="e.g. Ramesh Patel" className="um-input" />
                 </div>
               )}
               {editUser && (
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Mobile Number</label>
-                  <input value={form.mobile} onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value }))}
-                    placeholder="e.g. 9876543210" className={inputCls} style={inputStyle} />
+                <div className="um-field">
+                  <label htmlFor="um-mobile" className="um-label">Mobile Number</label>
+                  <input id="um-mobile" value={form.mobile} onChange={(e) => setForm((f) => ({ ...f, mobile: e.target.value }))}
+                    placeholder="e.g. 9876543210" className="um-input" inputMode="tel" />
                 </div>
               )}
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">
-                  {editUser ? "New Password (leave blank to keep current)" : "Password *"}
-                </label>
-                <input type="password" value={form.password} onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                  placeholder={editUser ? "Leave blank to keep current" : `At least ${MIN_PASSWORD_LENGTH} characters`} className={inputCls} style={inputStyle} />
-              </div>
-              {(!editUser || form.password) && (
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Confirm password{editUser ? "" : " *"}</label>
-                  <input type="password" value={form.confirm} onChange={(e) => setForm((f) => ({ ...f, confirm: e.target.value }))}
-                    placeholder="Repeat password" className={inputCls} style={inputStyle} />
-                </div>
+              <PasswordFields idBase="um-pw"
+                label={editUser ? "New password" : "Password"} confirmLabel="Confirm password"
+                required={!editUser} showConfirm={!editUser || !!form.password}
+                placeholder={editUser ? "Leave blank to keep the current password" : `At least ${MIN_PASSWORD_LENGTH} characters`}
+                value={form.password} confirm={form.confirm} username={form.username}
+                onChange={(pw, c) => setForm((f) => ({ ...f, password: pw, confirm: c }))}
+                show={showPw} onToggleShow={() => setShowPw((v) => !v)} onGenerate={generateForForm}
+                error={errors.password} />
+              {!editUser && (
+                <CopyButton text={() => shareText(form.username, form.password)} disabled={!formUserReady || !formPwReady}
+                  className="um-btn um-btn-ghost um-btn-block" />
               )}
-              {errors.password && <div role="alert" className="text-red-600 text-[10px] -mt-2">{errors.password}</div>}
               {(editUser || form.kind === "other") && (
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Role *</label>
-                <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                  className={inputCls} style={inputStyle} disabled={isEditingSelf} aria-invalid={!!errors.role}>
+              <div className="um-field">
+                <label htmlFor="um-role" className="um-label">Role *</label>
+                <select id="um-role" value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+                  className="um-input" disabled={isEditingSelf} aria-invalid={!!errors.role}>
                   {!roleOptions.some((r) => r.value === form.role) && <option value={form.role} disabled>Pick a role…</option>}
                   {roleOptions.map((r) => (
-                    <option key={r.value} value={r.value} style={{ background: "#ffffff" }}>{r.label}</option>
+                    <option key={r.value} value={r.value}>{r.label}</option>
                   ))}
                 </select>
-                {isEditingSelf && <div className="text-[10px] text-slate-500 mt-1">You cannot change the role of your own login.</div>}
-                {errors.role && <div role="alert" className="text-red-600 text-[10px] mt-1">{errors.role}</div>}
+                <p className="um-help">{roleHelp(form.role, roles)}</p>
+                {isEditingSelf && <div className="um-help">You cannot change the role of your own login.</div>}
+                {errors.role && <div role="alert" className="um-err">{errors.role}</div>}
               </div>
               )}
               {/* Department(s) this login belongs to. Only meaningful for a role
@@ -643,32 +733,29 @@ export default function UserManagementPage({ canDo }) {
                   that login opens on. An Admin or Purchase Manager has no
                   department, so the picker is not shown to them at all. */}
               {!editUser && form.kind === "department" && (
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Department *</label>
-                <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Department">
+              <div className="um-field">
+                <span className="um-label" id="um-dept-label">Department *</span>
+                <div className="um-chips" role="radiogroup" aria-labelledby="um-dept-label">
                   {WORK_DEPARTMENTS.map((d) => {
                     const on = (form.departments || [])[0] === d;
                     return (
                       <button key={d} type="button" role="radio" aria-checked={on}
-                              onClick={() => setForm((f) => ({ ...f, departments: [d] }))}
-                              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all"
-                              style={on
-                                ? { background: "rgba(46, 80, 214,0.12)", border: "1px solid rgba(46, 80, 214,0.5)", color: "#2640B0" }
-                                : { background: "rgba(26,31,46,0.04)", border: "1px solid rgba(26,31,46,0.12)", color: "#64748b" }}>
+                              onClick={() => setForm((f) => ({ ...f, departments: [d] }))} className="um-chip">
                         {d}
                       </button>
                     );
                   })}
                 </div>
-                {errors.department && <div className="text-red-600 text-[10px] mt-1">{errors.department}</div>}
+                <p className="um-help">{(form.departments || [])[0]
+                  ? `${DEPT_HELP[form.departments[0]] || ""} This login opens on ${form.departments[0]} work only.`.trim()
+                  : "Choose the one department this person works in."}</p>
+                {errors.department && <div role="alert" className="um-err">{errors.department}</div>}
               </div>
               )}
               {(editUser || form.kind === "other") && roleWorksOnFloor && (
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">
-                  Department
-                </label>
-                <div className="flex flex-wrap gap-1.5">
+              <div className="um-field">
+                <span className="um-label" id="um-depts-label">Department</span>
+                <div className="um-chips" role="group" aria-labelledby="um-depts-label">
                   {WORK_DEPARTMENTS.map((d) => {
                     const on = (form.departments || []).includes(d);
                     return (
@@ -678,21 +765,18 @@ export default function UserManagementPage({ canDo }) {
                                 const cur = f.departments || [];
                                 return { ...f, departments: cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d] };
                               })}
-                              className="text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-all"
-                              style={on
-                                ? { background: "rgba(46, 80, 214,0.12)", border: "1px solid rgba(46, 80, 214,0.5)", color: "#2640B0" }
-                                : { background: "rgba(26,31,46,0.04)", border: "1px solid rgba(26,31,46,0.12)", color: "#64748b" }}>
+                              className="um-chip">
                         {d}
                       </button>
                     );
                   })}
                 </div>
-                <div className="text-[10px] text-slate-500 mt-1.5">
+                <p className="um-help">
                   {(form.departments || []).length === 0
                     ? "Pick one — without it this login sees every machine, not just its own."
                     : `This login opens on ${form.departments.join(" and ")} work only.`}
-                </div>
-                {errors.department && <div role="alert" className="text-red-600 text-[10px] mt-1">{errors.department}</div>}
+                </p>
+                {errors.department && <div role="alert" className="um-err">{errors.department}</div>}
               </div>
               )}
 
@@ -700,124 +784,134 @@ export default function UserManagementPage({ canDo }) {
                   disabled with the button on their row in the list, so the
                   dropdown only duplicated it. */}
               {editUser && canEditStatus(editUser, currentUser?.id) && (
-                <div>
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Status</label>
-                  <select value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                    className={inputCls} style={inputStyle}>
-                    <option value="active" style={{ background: "#ffffff" }}>Active</option>
-                    <option value="disabled" style={{ background: "#ffffff" }}>Disabled</option>
+                <div className="um-field">
+                  <label htmlFor="um-status" className="um-label">Status</label>
+                  <select id="um-status" value={form.status} onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))} className="um-input">
+                    <option value="active">Active</option>
+                    <option value="disabled">Disabled</option>
                   </select>
                 </div>
               )}
 
-              {errors.form && <div role="alert" className="text-red-600 text-[11px] font-semibold">{errors.form}</div>}
-              <div className="flex gap-2.5 pt-2">
-                <button type="button" onClick={() => setShowModal(false)} disabled={submitting}
-                  className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
-                  style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
+              {errors.form && <div role="alert" className="um-err um-err-box">{errors.form}</div>}
+             </div>
+              <div className="um-dlg-foot">
+                <button type="button" onClick={() => setShowModal(false)} disabled={submitting} className="um-btn um-btn-ghost">
                   Cancel
                 </button>
-                <button type="submit" disabled={submitting}
-                  className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
-                  style={{
-                    background: submitting ? "rgba(38, 64, 176,0.4)" : "#2640B0",
-                    boxShadow: submitting ? "none" : "0 4px 12px rgba(38, 64, 176,0.35)",
-                    cursor: submitting ? "wait" : "pointer",
-                    color: "#ffffff",
-                  }}>
+                <button type="submit" disabled={submitting} className="um-btn um-btn-pri" aria-busy={submitting}>
+                  {submitting && <span className="um-spin" aria-hidden="true" />}
                   {submitting ? "Saving…" : (editUser ? "Save Changes" : "Create User")}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+        </UmDialog>
+      ))}
 
-      {/* Reset Password Modal */}
+      {/* Reset password: new password → "are you sure" naming the person → details shown once */}
       {showResetModal && (
-        <div role="dialog" aria-modal="true" aria-label="Reset password" className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.45)", backdropFilter: "blur(4px)" }}
-             onClick={(e) => { if (!resetSubmitting && e.target === e.currentTarget) setShowResetModal(false); }}>
-          <div className="w-full max-w-sm rounded-2xl p-6 mx-4" style={{ background: "#ffffff", border: "1px solid rgba(26,31,46,0.1)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
-            <div className="flex items-center justify-between mb-5">
-              <h3 className="font-bold text-sm" style={{ color: "#0f141c" }}>Reset Password</h3>
-              <button onClick={() => !resetSubmitting && setShowResetModal(false)} aria-label="Close" className="text-slate-600 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
-            </div>
-            <form onSubmit={(ev) => { ev.preventDefault(); ev.stopPropagation(); if (!resetSubmitting) handleResetPassword(); }} className="space-y-3.5">
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">New Password</label>
-                <input type="password" autoFocus value={resetPw.pw}
-                  onChange={(e) => setResetPw((r) => ({ ...r, pw: e.target.value }))}
-                  disabled={resetSubmitting}
-                  placeholder="Enter new password" className={inputCls} style={inputStyle} />
+        <UmDialog bare label="Reset password" busy={resetSubmitting} onClose={() => !resetSubmitting && (resetStep !== "done" || cardArmed()) && setShowResetModal(false)} backdropClose={resetStep !== "done"}
+          tone={resetStep === "done" ? "ok" : ""}
+          icon={resetStep === "done" ? <CheckCircle2 size={22} /> : <KeyRound size={20} />}
+          title={resetStep === "done" ? "Password changed" : resetStep === "confirm" ? `Change ${resetUser?.username || "this"}'s password?` : `New password for ${resetUser?.username || "this login"}`}
+          subtitle={resetStep === "done" ? `Give the new password to ${resetUser?.username || "them"}. It is shown only now.`
+            : resetStep === "confirm" ? null : "Make a new password, then share it with them."}>
+          {resetStep === "enter" && (
+            <form onSubmit={(ev) => { ev.preventDefault(); ev.stopPropagation(); resetContinue(); }} className="um-dlg-form" noValidate>
+              <div className="um-dlg-body">
+                <PasswordFields idBase="um-rpw" label="New password" confirmLabel="Confirm password" autoFocus
+                  value={resetPw.pw} confirm={resetPw.confirm} username={resetUser?.username || ""}
+                  onChange={(pw, c) => { setResetPw((r) => ({ ...r, pw, confirm: c })); setResetFieldError(""); }}
+                  show={resetShow} onToggleShow={() => setResetShow((v) => !v)} onGenerate={generateForReset}
+                  placeholder={`At least ${MIN_PASSWORD_LENGTH} characters`} error={resetFieldError} />
+                <CopyButton text={() => shareText(resetUser?.username || "", resetPw.pw)} disabled={!!resetPwError}
+                  className="um-btn um-btn-ghost um-btn-block" />
+                {resetError && <div role="alert" className="um-err um-err-box">{resetError}</div>}
               </div>
-              <div>
-                <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Confirm Password</label>
-                <input type="password" value={resetPw.confirm}
-                  onChange={(e) => setResetPw((r) => ({ ...r, confirm: e.target.value }))}
-                  disabled={resetSubmitting}
-                  placeholder="Repeat password" className={inputCls} style={inputStyle} />
-                {resetPw.pw && passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: !!resetPw.confirm }) && (
-                  <div className="text-red-600 text-[10px] mt-1">{passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: !!resetPw.confirm })}</div>
-                )}
+              <div className="um-dlg-foot">
+                <button type="button" onClick={() => setShowResetModal(false)} className="um-btn um-btn-ghost">Cancel</button>
+                <button type="submit" className="um-btn um-btn-pri">Continue</button>
               </div>
-              {resetError && <div role="alert" className="text-red-600 text-[11px] font-semibold">{resetError}</div>}
-              <div className="flex gap-2.5 pt-2">
-                <button type="button" onClick={() => !resetSubmitting && setShowResetModal(false)} disabled={resetSubmitting}
-                  className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
-                  style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)", opacity: resetSubmitting ? 0.5 : 1 }}>
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={resetSubmitting || !!passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })}
-                  onClick={(ev) => {
-                    // Belt-and-braces: in addition to <form onSubmit>, run the handler from the
-                    // button's onClick too. This guarantees one click triggers the action even if
-                    // the form-submit event is intercepted by something else in the React tree.
-                    ev.preventDefault();
-                    ev.stopPropagation();
-                    if (!resetSubmitting && !passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })) {
-                      handleResetPassword();
-                    }
-                  }}
-                  className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2"
-                  style={{
-                    background: "linear-gradient(135deg,#2E50D6,#2640B0)",
-                    opacity: (resetSubmitting || !!passwordError(resetPw.pw, { required: true, confirm: resetPw.confirm, needConfirm: true })) ? 0.5 : 1,
-                    cursor: resetSubmitting ? "wait" : (!resetPw.pw || resetPw.pw !== resetPw.confirm) ? "not-allowed" : "pointer",
-                    color: "#ffffff",
-                  }}
-                >
-                  {resetSubmitting && (
-                    <span className="inline-block w-3 h-3 rounded-full animate-spin" style={{ border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "#fff" }} />
-                  )}
-                  {resetSubmitting ? "Resetting…" : "Reset Password"}
+            </form>
+          )}
+          {resetStep === "confirm" && (
+            <form onSubmit={(ev) => { ev.preventDefault(); ev.stopPropagation(); if (!resetSubmitting && !resetPwError) handleResetPassword(); }} className="um-dlg-form" data-reset-confirm>
+              <div className="um-dlg-body">
+                <p className="um-text">
+                  <b>{nameOf(resetUser)}</b>'s old password stops working at once. Next time, they sign in with the new password.
+                </p>
+                <div className="um-callout">On the next screen you can copy the new login and give it to them.</div>
+                {resetError && <div role="alert" className="um-err um-err-box">{resetError}</div>}
+              </div>
+              <div className="um-dlg-foot">
+                <button type="button" onClick={() => { setResetError(""); setResetStep("enter"); }} disabled={resetSubmitting} className="um-btn um-btn-ghost">Back</button>
+                <button type="submit" disabled={resetSubmitting || !!resetPwError} className="um-btn um-btn-pri" aria-busy={resetSubmitting}>
+                  {resetSubmitting && <span className="um-spin" aria-hidden="true" />}
+                  {resetSubmitting ? "Changing…" : "Yes, change password"}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          )}
+          {resetStep === "done" && (
+            <>
+              <div className="um-dlg-body">
+                <LoginDetails username={resetUser?.username || ""} password={resetPw.pw} note="The old password no longer works." />
+                <CopyButton text={() => shareText(resetUser?.username || "", resetPw.pw)} className="um-btn um-btn-pri um-btn-block" />
+              </div>
+              <div className="um-dlg-foot">
+                <button type="button" className="um-btn um-btn-pri" onClick={() => { if (cardArmed()) setShowResetModal(false); }}>Done</button>
+              </div>
+            </>
+          )}
+        </UmDialog>
       )}
 
+      {/* Disable / Enable — in-page "are you sure", naming the person and what happens */}
+      {statusConfirm && (() => {
+        const u = users.find((x) => x.id === statusConfirm.id) || statusConfirm;
+        const disabling = u.status === "active";
+        const busy = statusBusyId === u.id;
+        return (
+          <UmDialog alert dataAttr="data-status-confirm" label={disabling ? "Disable user?" : "Enable user?"} busy={busy}
+            onClose={() => setStatusConfirm(null)} tone={disabling ? "warn" : "ok"}
+            icon={disabling ? <Ban size={20} /> : <RotateCcw size={20} />}
+            title={disabling ? `Disable ${u.username}?` : `Enable ${u.username}?`}
+            footer={<>
+              <button type="button" className="um-btn um-btn-ghost" disabled={busy} onClick={() => setStatusConfirm(null)}>Cancel</button>
+              <button type="button" className={`um-btn ${disabling ? "um-btn-warnsolid" : "um-btn-pri"}`} disabled={busy} aria-busy={busy} onClick={confirmStatus}>
+                {busy && <span className="um-spin" aria-hidden="true" />}
+                {busy ? "Saving…" : (disabling ? "Disable login" : "Enable login")}
+              </button>
+            </>}>
+            <p className="um-text">
+              {disabling
+                ? <><b>{nameOf(u)}</b> will be signed out on all devices and cannot log in.</>
+                : <><b>{nameOf(u)}</b> can log in again with their current password.</>}
+            </p>
+            <p className="um-help">{disabling ? "Their work and history stay. You can enable this login again at any time." : "Their role and department stay the same."}</p>
+            {statusError && <div role="alert" className="um-err um-err-box">{statusError}</div>}
+          </UmDialog>
+        );
+      })()}
+
       {/* Delete Confirm */}
-      {deleteConfirm && (
-        <div role="alertdialog" aria-modal="true" aria-label="Delete user?" className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.45)", backdropFilter: "blur(4px)" }}
-             onClick={(e) => { if (!deleteSubmitting && e.target === e.currentTarget) setDeleteConfirm(null); }}>
-          <div className="w-full max-w-sm rounded-2xl p-6 mx-4" style={{ background: "#ffffff", border: "1px solid rgba(239,68,68,0.25)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
-            <div className="text-center">
-              <div className="text-3xl mb-3">⚠️</div>
-              <h3 className="font-bold text-sm mb-2" style={{ color: "var(--text-strong)" }}>Delete User?</h3>
-              <p className="text-xs text-slate-600">Delete <span className="font-mono font-semibold" style={{ color: "var(--text-strong)" }}>{deleteConfirm.username}</span>? This cannot be undone.</p>
-              {deleteError && <p role="alert" className="text-[11px] font-semibold text-red-600 mt-3">{deleteError}</p>}
-            </div>
-            <div className="flex gap-2.5 mt-6">
-              <button
-                type="button"
-                onClick={() => { if (!deleteSubmitting) setDeleteConfirm(null); }}
-                disabled={deleteSubmitting}
-                className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
-                style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)", opacity: deleteSubmitting ? 0.5 : 1 }}
-              >
+      {deleteConfirm && (() => {
+        const u = deleteConfirm;
+        const refused = deleteCode === "has_history" || deleteCode === "history_lookup";
+        const live = users.find((x) => x.id === u.id) || u;
+        return (
+          <UmDialog alert label="Delete user?" busy={deleteSubmitting} onClose={() => setDeleteConfirm(null)} tone="bad"
+            icon={refused ? <Ban size={20} /> : <Trash2 size={20} />}
+            title={refused ? `${u.username} cannot be deleted` : `Delete ${u.username}?`}
+            footer={refused ? <>
+              <button type="button" className="um-btn um-btn-ghost" onClick={() => setDeleteConfirm(null)}>Close</button>
+              {live.status === "active" && canEditLogins && (
+                <button type="button" className="um-btn um-btn-warnsolid" onClick={() => { setDeleteConfirm(null); askStatus(live); }}>
+                  <Ban size={15} aria-hidden="true" /> Disable instead
+                </button>
+              )}
+            </> : <>
+              <button type="button" onClick={() => { if (!deleteSubmitting) setDeleteConfirm(null); }} disabled={deleteSubmitting} className="um-btn um-btn-ghost">
                 Cancel
               </button>
               <button
@@ -831,24 +925,25 @@ export default function UserManagementPage({ canDo }) {
                   if (!deleteSubmitting) handleDelete(deleteConfirm);
                 }}
                 disabled={deleteSubmitting}
-                className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2"
-                style={{
-                  background: "#dc2626",
-                  boxShadow: deleteSubmitting ? "none" : "0 4px 12px rgba(239,68,68,0.35)",
-                  opacity: deleteSubmitting ? 0.6 : 1,
-                  cursor: deleteSubmitting ? "wait" : "pointer",
-                  color: "#ffffff",
-                }}
+                aria-busy={deleteSubmitting}
+                className="um-btn um-btn-danger"
               >
-                {deleteSubmitting && (
-                  <span className="inline-block w-3 h-3 rounded-full animate-spin" style={{ border: "2px solid rgba(255,255,255,0.3)", borderTopColor: "#fff" }} />
-                )}
+                {deleteSubmitting && <span className="um-spin" aria-hidden="true" />}
                 {deleteSubmitting ? "Deleting…" : "Delete"}
               </button>
-            </div>
-          </div>
-        </div>
-      )}
+            </>}>
+            {refused ? (
+              <p className="um-text"><b>Use Disable</b> instead: {nameOf(u)} cannot log in, and the history keeps their name.</p>
+            ) : (
+              <>
+                <p className="um-text">This removes the login of <b>{nameOf(u)}</b> for good. It cannot be undone.</p>
+                <p className="um-help">A login that has done any work cannot be deleted. Use Disable for it instead.</p>
+              </>
+            )}
+            {deleteError && <p role="alert" className="um-err um-err-box">{deleteError}</p>}
+          </UmDialog>
+        );
+      })()}
     </div>
   );
 }

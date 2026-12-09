@@ -7,7 +7,7 @@ import { useProgressiveCount } from "../../shared/components/useProgressiveCount
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms } from "../../utils/rackSlots.js";
 import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal, BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm } from "../bom/index.js";
-import { fmtDate, parseStoreQty, roundQty } from "../../shared/format.js";
+import { fmtDate, parseStoreQty, roundQty, countOf } from "../../shared/format.js";
 import { Btn, SectionHeader, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
@@ -19,9 +19,11 @@ import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryC
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { qtyProblem } from "../../shared/qtyRules.js";
+import { safeQty } from "../../shared/num.js";
 import { flagField } from "../pending-jobs/index.js";
 import { activeSerialClash } from "./issueGuards.js";
 import { historyQtyLabel } from "./historyQty.js";
+import { cleanRows, isRow } from "../../utils/safeList.js";
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
@@ -76,6 +78,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // 2026-12-07 (F3) — synchronous lock: 3 clicks in one task all passed the
   // stale stock check and logged 15 Kg issued out of 5.
   const manualLock = useInFlightLock();
+  // Hardening H3 (2026-12-09): a double tap on "Create BOM" ran the create twice against the
+  // same bomDefs and saved the buffered checklists twice. Held until the screen has re-rendered.
+  const createBomLock = useInFlightLock();
   // 2026-12-07 (F2) — serials whose machine is being created right now.
   const creatingSerialsRef = useRef(new Set());
   const [toast,         setToast]         = useState(null);
@@ -196,7 +201,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       serialNo: data.serialNo,
       ...(data.rackSet && data.rackSet.mode === "crate" ? { rackCrate: { slotId: data.rackSet.slotId, setId: data.rackSet.setId, machineId: data.rackSet.machineId } } : {}),
     };
-    onAddOutward(entry, data.pending);
+    // 2026-12-07 (guard, audit finding 1) — the outward save's answer goes back
+    // to BOMDrawer, which stays open with "Not saved — retry" until it is saved.
+    const outwardSaved = onAddOutward(entry, data.pending);
     if (data.rackSet && data.rackSet.mode === "crate" && onRaiseNotIssued) {
       const notIssuedCrate = notIssuedOf(data.issued);
       const extraCrate = data.extraPending || [];
@@ -220,6 +227,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     showToast(data.rackSet ? `${data.rackSet.unit} filled · ${data.bomKey}` : `${data.bomKey} × ${data.units} issued${destSuffix}`, data.serialNo ? `S/N: ${data.serialNo}` : data.label);
     setActiveSerial("");
     setFillTarget(null);
+    return outwardSaved;
   };
 
   const handleManualSubmit = async () => {
@@ -256,7 +264,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
   // Retired BOMs (KM10 / KM15 / KM20, replaced 2026-10-31) stay in bomDefs for
   // history and labels but can no longer be issued.
-  const boms = Object.entries(bomDefs || {}).filter(([, b]) => !(b && b.retiredAt));
+  const boms = Object.entries(bomDefs || {}).filter(([, b]) => !(b && b.retiredAt)).filter(([, b]) => isRow(b));   // 2026-12-09 (H2): a null BOM def is skipped, not crashed on
 
   // 2026-10-31 fixed racks — "Fill Rack" on a Machine Tracker slot opens that
   // rack's own BOM (serial first), with the slot reserved for the new set.
@@ -366,6 +374,10 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   };
   const removeCreateItem = (code) => setCreateItems((p) => p.filter((i) => i.code !== code));
   const submitCreateBOM = async () => {
+    if (!createBomLock.tryAcquire()) return;   // a create is still saving
+    try { await createBOM(); } finally { createBomLock.releaseAfterRender(); }
+  };
+  const createBOM = async () => {
     if (!createForm.key.trim()) { setCreateErr("BOM Key is required"); return; }
     if (!createForm.label.trim()) { setCreateErr("Machine Model Name is required"); return; }
     if (createItems.length === 0) { setCreateErr("Add at least one component"); return; }
@@ -765,7 +777,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                           <div className="text-[10px] text-slate-500 text-center">{inv?.category || "—"}</div>
                           <div className="flex items-center gap-1.5 justify-end">
                             <input type="number" min="0.1" step="0.1" value={ci.qty}
-                              onChange={(e) => setCreateItems((p) => p.map((i) => i.code === ci.code ? { ...i, qty: parseFloat(e.target.value) || 0 } : i))}
+                              onChange={(e) => setCreateItems((p) => p.map((i) => i.code === ci.code ? { ...i, qty: safeQty(e.target.value) } : i))}
                               className="w-16 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs text-slate-900 text-right outline-none modal-input"
                               style={{ fontFamily: "'Inter',system-ui,sans-serif" }} />
                             <span className="text-[9px] text-slate-600">{inv?.unit || ""}</span>
@@ -885,7 +897,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
         <div>
           <div className="flex items-center gap-2 mb-4">
             <h2 className="text-sm font-extrabold text-slate-900"><LeadIcon e="📤" />BOM Outward</h2>
-            <span className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">{boms.length} BOMs</span>
+            <span className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">{countOf(boms.length, "BOM")}</span>
             <div className="flex-1" />
             {canDo("outward","editBOM") && onCreateBOM && (
               <button ref={createOpenerRef} onClick={openCreateBOM}
@@ -898,8 +910,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           <div className={embedded ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"}>
             {boms.map(([bomKey, bom]) => {
               const units     = bomUnits[bomKey] || 1;
-              const feasibleN = bom.items.filter(({ code, qty }) => { const inv = findItem(code); return inv && inv.stock >= qty * units; }).length;
-              const allFeas   = feasibleN === bom.items.length;
+              const bomLines  = cleanRows(bom.items);   // 2026-12-09 (H2): null-safe (missing items / null lines)
+              const feasibleN = bomLines.filter(({ code, qty }) => { const inv = findItem(code); return inv && inv.stock >= qty * units; }).length;
+              const allFeas   = feasibleN === bomLines.length;
               const noRackTracking = !(rackCapacityFor(bomKey, bom) > 0);
               const openBomFlow = () => { setSerialModal(bomKey); setPendingSerial(""); setSerialErr(""); };
               // 2026-06-02d — ⋮ actions menu. One element, used by both the full
@@ -985,11 +998,15 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
               if (embedded) return (
                 <div key={bomKey} title={bom.label}
                      onClick={() => canDo("outward","bom") && openBomFlow()}
+                     // Keyboard: Tab to the row, Enter/Space fires the same onClick (not from the row's own buttons).
+                     role="button" tabIndex={canDo("outward","bom") ? 0 : -1} aria-disabled={!canDo("outward","bom") || undefined}
+                     aria-label={`Open BOM ${bomKey}`} data-bom-card={bomKey}
+                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                      className={`section-card relative flex items-center gap-1.5 pl-3 pr-1.5 py-1.5 transition-all ${canDo("outward","bom") ? "cursor-pointer hover:bg-slate-50" : "opacity-60 cursor-not-allowed"}`}
                      // The open ⋮ menu hangs over the rows below. Lift this row
                      // above them, or a click on "Edit BOM" lands on the row
                      // underneath and opens the wrong BOM.
-                     style={{ borderLeft: `4px solid ${bom.color}`, zIndex: actionsKey === bomKey ? 40 : undefined }}>
+                     style={{ fontWeight: "inherit", borderLeft: `4px solid ${bom.color}`, zIndex: actionsKey === bomKey ? 40 : undefined }}>
                   <span className="flex-1 min-w-0 truncate text-[13px] font-bold text-slate-900">{bomKey}</span>
                   <button type="button"
                           onClick={(e) => { e.stopPropagation(); if (canDo("outward","bom")) openBomFlow(); }}
@@ -1014,8 +1031,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                 // its rounded corners, so removing overflow-hidden has no
                 // visual side effect.
                 <div key={bomKey} onClick={() => canDo("outward","bom") && openBomFlow()}
+                     // Keyboard: Tab to the card, Enter/Space fires the same onClick (not from the ⋮ menu inside).
+                     role="button" tabIndex={canDo("outward","bom") ? 0 : -1} aria-disabled={!canDo("outward","bom") || undefined}
+                     aria-label={`Open BOM ${bomKey}`} data-bom-card={bomKey}
+                     onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                      className={`section-card transition-all duration-200 group relative ${canDo("outward","bom") ? "cursor-pointer hover:bg-slate-50" : "opacity-60 cursor-not-allowed"}`}
-                     style={{ borderLeft: `4px solid ${bom.color}` }}
+                     style={{ fontWeight: "inherit", borderLeft: `4px solid ${bom.color}` }}
                      onMouseEnter={(e) => { e.currentTarget.style.boxShadow = `0 4px 16px ${bom.color}18`; }}
                      onMouseLeave={(e) => { e.currentTarget.style.boxShadow = "none"; }}>
                   <div className="p-4">
@@ -1028,12 +1049,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                       </div>
                       <span className="text-[9px] font-bold px-2 py-0.5 rounded-full flex-shrink-0"
                             style={{ background: allFeas ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)", color: allFeas ? "#15803d" : "#dc2626", border: `1px solid ${allFeas ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.25)"}` }}>
-                        {feasibleN}/{bom.items.length} ready
+                        {feasibleN}/{bomLines.length} ready
                       </span>
                       {actionsMenu}
                     </div>
                     <div className="flex flex-wrap gap-1 mt-3">
-                      {bom.items.slice(0, 4).map(({ code, qty }) => {
+                      {bomLines.slice(0, 4).map(({ code, qty }) => {
                         const inv = findItem(code); const ok = inv && inv.stock >= qty * units;
                         return (
                           <span key={code} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
@@ -1042,10 +1063,10 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                           </span>
                         );
                       })}
-                      {bom.items.length > 4 && <span className="text-[9px] text-slate-600">+{bom.items.length - 4} more</span>}
+                      {bomLines.length > 4 && <span className="text-[9px] text-slate-600">+{bomLines.length - 4} more</span>}
                     </div>
                     <div className="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-slate-600">{bom.items.length} components</span>
+                      <span className="text-[10px] text-slate-600">{countOf(bomLines.length, "component")}</span>
                       {/* Capacity-blank BOMs skip the rack entirely. Surface
                           that on the card so operators know the destination
                           popup won't appear and the issue lands directly in
@@ -1070,7 +1091,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           {!embedded && (
             <ArchivedSection kind="BOM" testId="boms" rows={archivedBomEntries(bomDefs)}
                              getKey={([k]) => k} getName={([k, b]) => `${k}${b?.label && b.label !== k ? ` · ${b.label}` : ""}`}
-                             getMeta={([, b]) => `${b?.replacedBy ? `Replaced by ${b.replacedBy} · ` : ""}Archived ${b?.retiredAt ? fmtDate(new Date(b.retiredAt)) : ""} · ${(b?.items || []).length} components`}
+                             getMeta={([, b]) => `${b?.replacedBy ? `Replaced by ${b.replacedBy} · ` : ""}Archived ${b?.retiredAt ? fmtDate(new Date(b.retiredAt)) : ""} · ${countOf((b?.items || []).length, "component")}`}
                              canRestore={!!onRestoreBOM && canDo("outward","bom")} canRestoreRow={([, b]) => !b?.replacedBy}
                              onRestore={async ([k]) => {
                                const res = await onRestoreBOM(k);

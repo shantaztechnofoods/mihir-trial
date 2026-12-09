@@ -6,11 +6,11 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete, clearAllPending } from "../../stores/pendingStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
+import { settle } from "../../utils/settle.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
-// A store call that throws (network) counts as a failed save, never an unhandled rejection.
-const settle = (p) => Promise.resolve(p).then((r) => r || { success: false, error: "no result" }, (e) => ({ success: false, error: e?.message || String(e) }));
+// settle() (src/utils/settle.js): a store call that throws counts as a failed save, never an unhandled rejection.
 // One key per pending row: its database id, or (not saved yet) the fields that name it.
 const rowKey = (p) => (p.id != null ? `id:${p.id}` : `k:${p.issueId ?? ""}::${p.code}::${p.bomKey ?? ""}::${p.date ?? ""}`);
 
@@ -101,11 +101,18 @@ export function createPendingStockHandlers(shell) {
     // the line as it was, with the red "Not saved" toast.
     if (isSupabaseEnabled() && matchedRow && matchedRow.id != null) {
       const rem = roundQty(matchedRow.pendingQty - issuedQtyApplied);
+      // 2026-12-07 (data-safety C-6) — compare-and-set on the qty this screen read: a second
+      // device giving against the same line gets zero rows (conflict) instead of both writing.
+      const cas = { expectedPendingQty: Number(matchedRow.pendingQty) };
       const r = rem > 0
-        ? await settle(pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: roundQty((matchedRow.issueQty || 0) + issuedQtyApplied) }))
-        : await settle(pendingDelete(matchedRow.id));
+        ? await settle(pendingUpdate(matchedRow.id, { pendingQty: rem, issueQty: roundQty((matchedRow.issueQty || 0) + issuedQtyApplied) }, cas))
+        : await settle(pendingDelete(matchedRow.id, cas));
       if (!r.success) {
         await handleUpdateStock(entry.category, entry.code, qty, `Fulfill undone (not saved): ${entry.bomKey}`);
+        if (r.conflict) {
+          flashStockError(`${entry.name || entry.code}: Already given on another device — the stock was put back. Refresh and check the line.`);
+          return { success: false, issuedQty: 0, conflict: true, error: "Already given on another device" };
+        }
         notSaved(rem > 0 ? "Pending update" : "Pending delete", r.error);
         return { success: false, issuedQty: 0, error: r.error || "Pending line not saved" };
       }
@@ -182,10 +189,12 @@ export function createPendingStockHandlers(shell) {
       const saved = await Promise.all(rows.map(async (p) => {
         const can = byRow[rowKey(p)];
         const rem = roundQty(p.pendingQty - can);
+        const cas = { expectedPendingQty: Number(p.pendingQty) };   // data-safety C-6, as above
         const r = rem > 0
-          ? await settle(pendingUpdate(p.id, { pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) }))
-          : await settle(pendingDelete(p.id));
-        if (!r.success) notSaved(rem > 0 ? "Pending group-update" : "Pending group-delete", r.error);
+          ? await settle(pendingUpdate(p.id, { pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) }, cas))
+          : await settle(pendingDelete(p.id, cas));
+        if (!r.success && r.conflict) flashStockError(`${p.name || p.code}: Already given on another device — the stock was put back. Refresh and check the line.`);
+        else if (!r.success) notSaved(rem > 0 ? "Pending group-update" : "Pending group-delete", r.error);
         return { k: rowKey(p), ok: r.success };
       }));
       const failedRows = new Set(saved.filter((x) => !x.ok).map((x) => x.k));

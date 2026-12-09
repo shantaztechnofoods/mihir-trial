@@ -42,10 +42,14 @@
     "shared/ui/primitives.jsx"
   ],
   "core": {
+    "auth": [
+      "auth/auditStore.js"
+    ],
     "config": [
       "config/env.js"
     ],
     "utils": [
+      "utils/inFlight.js",
       "utils/preferredVendor.js",
       "utils/stockEntryUndo.js",
       "utils/vendorPreference.js"

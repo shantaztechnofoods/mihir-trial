@@ -14,10 +14,11 @@ import AccessDeniedPage from "../shared/components/AccessDeniedPage.jsx";
 import PageErrorBoundary from "../shared/components/PageErrorBoundary.jsx";
 import SafeBoundary from "../shared/components/SafeBoundary.jsx";
 import { makeInFlight, makeLatest } from "../utils/inFlight.js";
+import { settle } from "../utils/settle.js";
 import { readLocalJson, isStaleList } from "../utils/fetchAll.js";
 import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
-import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType } from "../auth/auditStore.js";
+import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType, setAuditFailListener } from "../auth/auditStore.js";
 import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE, applySavedInwardRow } from "../utils/stockEntryUndo.js";
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
@@ -25,7 +26,8 @@ import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settings
 import { adminSettingsPatch } from "../utils/adminSettingsKeys.js";
 import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel, withLiveWorkCalendar } from "../utils/workDays.js";
 import { listVendors } from "../stores/vendorsStore.js";
-import { fetchItems, fetchArchivedItems, updateStockAndHistory } from "../stores/itemsStore.js";
+import { fetchItems, fetchArchivedItems, updateStockAndHistory, fetchItemStock } from "../stores/itemsStore.js";
+import { needsLiveCheck, planAfterLiveRead } from "../utils/stockClampGuard.js";
 import { fetchBOMs } from "../stores/bomsStore.js";
 import { fetchPOs } from "../stores/posStore.js";
 import { fetchInward, createInward } from "../stores/inwardStore.js";
@@ -50,6 +52,7 @@ import { firstFreeSlot, rackViewLog, freeSlotsFor } from "../utils/rackSlots.js"
 // 2026-11-04 (fix/perf-1) — recharts loads on demand (Analytics / History & Reports only).
 import { loadCharts } from "../shared/components/LazyCharts.jsx";
 import { importWithReload } from "../utils/lazyImport.js";
+import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
 import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inventoryData, vendors } from "./demoData.js";
 import { GlobalSearch } from "./layout/GlobalSearch.jsx";
 import { navItems } from "./layout/navItems.js";
@@ -71,6 +74,7 @@ import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
+import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
 import { useMachineTrackerHooks } from "../modules/machine-tracker/hooks.js";
 import { makeShellCall } from "./shellCall.js";
 import { APP_BUILD } from "../shared/buildInfo.js";
@@ -82,9 +86,9 @@ import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
 
 // 2026-11-04 (fix/perf-1) — admin-only pages load on first open (smaller first bundle).
-export const UserManagementPage = React.lazy(() => importWithReload(() => import("../modules/users-roles/index.js").then((m) => ({ default: m.UserManagementPage }))));
+export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.UserManagementPage));
 
-export const RoleManagementPage = React.lazy(() => importWithReload(() => import("../modules/users-roles/index.js").then((m) => ({ default: m.RoleManagementPage }))));
+export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.RoleManagementPage));
 
 // 2026-11-04 (fix/harden-2) — sentinels: "no usable local cache" for the
 // local-mode useState initialisers below (corrupt JSON / wrong shape).
@@ -92,7 +96,7 @@ export const NO_LOCAL_LIST = Object.freeze([]);
 
 export const NO_LOCAL_MAP = Object.freeze({});
 
-export const AuditHistoryPage = React.lazy(() => importWithReload(() => import("../modules/audit-trail/index.js").then((m) => ({ default: m.AuditHistoryPage }))));
+export const AuditHistoryPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/audit-trail/index.js")).then((m) => m.AuditHistoryPage));
 
 // A save that did not reach the server: log it AND tell the user in plain words.
 export const saveFailed = (where, err) => {
@@ -412,7 +416,7 @@ export default function App() {
     // key at a time through save_org_setting(); the settings table itself stays
     // Super Admin only. Any other change keeps the whole-row save.
     const adminWrites = currentUser?.role === "Admin" ? adminSettingsPatch(before, newSettings, SETTINGS_DEFAULTS.report) : null;
-    const res = adminWrites ? await saveSettingsKeys(newSettings, adminWrites) : await saveSettings(newSettings);
+    const res = await settle(adminWrites ? saveSettingsKeys(newSettings, adminWrites) : saveSettings(newSettings));
     if (!res.success) {
       saveFailed("Settings", res.error);
       return res;
@@ -444,12 +448,17 @@ export default function App() {
   // back-to-back) coalesces into a single refetch. This is also the rollback path: any failed
   // movement calls reconcileItems() to discard the optimistic UI and pull DB truth.
   const reconcileTimer = useRef(null);
-  const reconcileItems = useCallback(() => {
+  const reconcileItems = useCallback((opts) => {
+    // 2026-12-07 (hunt) — realtime passes keepLiveOnFail: a refetch that failed
+    // (weak Wi-Fi) returns the older local cache flagged `stale`; adopting it
+    // rolled on-screen stock back to the last good load. Keep the live list.
+    const keepLive = !!(opts && opts.keepLiveOnFail === true);
     if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
     reconcileTimer.current = setTimeout(() => {
-      latestRef.current.items(fetchItems(), (i) => { if (i) setItems(i); });
+      latestRef.current.items(fetchItems(), (i) => { if (i && !(keepLive && isStaleList(i))) setItems(i); });
     }, 150);
   }, []);
+  const rtItems = useCallback(() => reconcileItems({ keepLiveOnFail: true }), [reconcileItems]);
   // Surfaced when a stock movement is rejected (e.g. insufficient stock / concurrent edit).
   // The optimistic UI is reverted by reconcileItems(); this tells the operator why.
   const [stockError, setStockError] = useState(null);
@@ -501,6 +510,13 @@ export default function App() {
   const dismissSaveError = useCallback((id) => {
     setSaveErrors((prev) => prev.filter((e) => e.id !== id));
   }, []);
+  // 2026-12-07 (data-safety C-4) — an audit row the database refused (or the device could not
+  // store) was only a console line; it is now the same red "Not saved" toast as any other save.
+  useEffect(() => setAuditFailListener(({ entry, message }) => {
+    // One "Audit" toast per distinct error (notSaved collapses identical repeats).
+    console.warn("[audit] not saved", entry && entry.action, message);
+    notSaved("Audit", message);
+  }), [notSaved]);
   // In-flight PO-receive guard — blocks duplicate movement writes from rapid double-clicks
   // before the optimistic status flip to "received" has rendered.
   const receivingRef = useRef(new Set());
@@ -514,6 +530,7 @@ export default function App() {
   // ref keeps this hook above the early returns without touching handlers
   // that are declared below them.
   const repairStuckAcceptRef = useRef(null);
+  const repairStuckCancelRef = useRef(null);   // 2026-12-07 — same, for a machine linked to a CANCELLED hand-over
   const stuckRepairDoneRef = useRef(new Set());
   const [stuckAcceptTick, setStuckAcceptTick] = useState(0);
   useEffect(() => {
@@ -521,9 +538,13 @@ export default function App() {
     const now = Date.now();
     const ready = findStuckAccepts(machineLog, handovers, now);
     if (ready.length && typeof repairStuckAcceptRef.current === "function") ready.forEach((s) => repairStuckAcceptRef.current(s));
+    // 2026-12-07 (guard, audit finding 3) — a machine still linked to a
+    // CANCELLED hand-over (half-failed pull-back) is unlinked the same way.
+    const unlink = findStuckCancelled(machineLog, handovers, now);
+    if (unlink.length && typeof repairStuckCancelRef.current === "function") unlink.forEach((s) => repairStuckCancelRef.current(s));
     // One accepted moments ago may just be a realtime update still on its way;
     // look again once it is old enough to count.
-    const young = findStuckAccepts(machineLog, handovers, now, 0).length > ready.length;
+    const young = findStuckAccepts(machineLog, handovers, now, 0).length > ready.length || findStuckCancelled(machineLog, handovers, now, 0).length > unlink.length;
     if (!young) return undefined;
     const t = setTimeout(() => setStuckAcceptTick((n) => n + 1), 65000);
     return () => clearTimeout(t);
@@ -535,11 +556,12 @@ export default function App() {
   if (!inFlightRef.current) inFlightRef.current = makeInFlight();
   const latestRef = useRef(null);
   if (!latestRef.current) latestRef.current = { items: makeLatest(), pos: makeLatest(), inward: makeLatest(), outward: makeLatest(), mach: makeLatest(), pending: makeLatest(), handovers: makeLatest(), pendingItems: makeLatest(), responses: makeLatest(), ratings: makeLatest(), attachments: makeLatest(), boms: makeLatest(), templates: makeLatest(), settings: makeLatest(), vendors: makeLatest(), followups: makeLatest() };
-  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && setPos(p)); }, []);
-  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && setInwardLog(x)); }, []);
-  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && setOutwardLog(x)); }, []);
+  // 2026-12-09 (H1) weak wifi: a failed refetch returns the cache flagged stale (markStaleList); every rt* keeps the live list.
+  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && !isStaleList(p) && setPos(p)); }, []);
+  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && !isStaleList(x) && setInwardLog(x)); }, []);
+  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && !isStaleList(x) && setOutwardLog(x)); }, []);
   const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(m)); }, []);   // weak wifi: a failed refetch keeps the live list
-  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && setPendingLog(p)); }, []);
+  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && !isStaleList(p) && setPendingLog(p)); }, []);
   // Phase A — handovers refresh. Falls back silently if table doesn't exist
   // (store handles the error).
   const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(h); }); }, []);
@@ -547,11 +569,11 @@ export default function App() {
   // publication: BOM definitions (incl. photos), checklist templates, the org
   // settings row (company name / logo / employees), vendors and follow-ups.
   // Same refetch-whole-table, latest-wins shape as the handlers above.
-  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && Object.keys(b).length > 0) setBomDefs(b); }); }, []);
-  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x)) setChecklistTemplates(x); }); }, []);
-  const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
-  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x)) setVendorList(x); }); }, []);
-  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x)) setFollowUps(x); }); }, []);
+  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(b); }); }, []);
+  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(x); }); }, []);
+  const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
+  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(x); }); }, []);
+  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(x); }); }, []);
   // 2026-11-03 — local (offline-dev) mode has no realtime channel: pick up a
   // write made by another tab of this browser (hand-overs first, for the staff
   // arrival alert). 2026-11-04 (fix/live-sync) — every persisted slice now,
@@ -579,13 +601,13 @@ export default function App() {
   // Migration 053 — the four Machine Tracker side tables. Same shape as the
   // login hydration below; also used as the rollback path when one of these
   // writes fails after an optimistic update.
-  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x) setPendingHandoverItems(x); }); }, []);
-  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x) setChecklistResponses(x); }); }, []);
-  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x) setDeptRatings(x); }); }, []);
-  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x) setAttachments(x); }); }, []);
+  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(x); }); }, []);
+  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(x); }); }, []);
+  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(x); }); }, []);
+  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(x); }); }, []);
   useRealtimeTables({
-    onItemsChange:     reconcileItems,
-    onMovementsChange: reconcileItems,   // a ledger movement means stock changed → reconcile
+    onItemsChange:     rtItems,
+    onMovementsChange: rtItems,          // a ledger movement means stock changed → reconcile
     onPosChange:       rtPos,
     onInwardChange:    rtInward,
     onOutwardChange:   rtOutward,
@@ -1003,7 +1025,7 @@ export default function App() {
     try { heads = setWorkingDay(settings, date, !!on); } catch (e) { return { success: false, error: e.message }; }
     const next = { ...settings, departmentHeads: heads };
     setSettings((prev) => ({ ...prev, departmentHeads: heads }));
-    const res = await saveSettingsKeys(next, [{ key: "departmentHeads", value: heads }]);
+    const res = await settle(saveSettingsKeys(next, [{ key: "departmentHeads", value: heads }]));
     if (!res.success) {
       setSettings((prev) => ({ ...prev, departmentHeads: settings.departmentHeads }));
       saveFailed("Working day", res.error);
@@ -1020,7 +1042,8 @@ export default function App() {
     return res;
   };
 
-  const handleUpdateStock = async (category, code, rawDelta, eventType = null) => {
+  // liveRechecked (internal): set only by the one recursive call below — at most ONE live re-check.
+  const handleUpdateStock = async (category, code, rawDelta, eventType = null, liveRechecked = false) => {
     // 2026-12-05 (bug hunt) — a string qty ("5") made `stock + delta` a string
     // concat (10 + "5" = "105"); an empty/garbage input made it NaN and the
     // NaN reached the stock column and the RPC. Coerce once, refuse non-numbers.
@@ -1047,6 +1070,28 @@ export default function App() {
     const beforeStock  = before ? (Number(before.stock) || 0) : 0;
     const clampedStock = before ? roundQty(Math.max(0, beforeStock + delta)) : null;
     const actualDelta  = before ? roundQty(clampedStock - beforeStock) : delta;
+    // 2026-12-07 (data-safety C-8 / R-F1) — the clamp above uses the screen's stock. When it
+    // would send LESS than asked (another device's inward not synced yet, or no stock), the
+    // movement was silently shrunk (or a zero movement hit the RPC) while the outward row kept
+    // the full qty. Re-read the live stock: enough → move the full qty; still short → refuse.
+    if (needsLiveCheck({ supabase: isSupabaseEnabled(), hasItem: !!before, delta, beforeStock, rechecked: liveRechecked })) {
+      const name = before.name || code;
+      const plan = planAfterLiveRead(await fetchItemStock(code), delta);
+      if (plan.action === "refuse") {
+        flashStockError(`${name}: ${plan.error}`);
+        if (plan.shortage) reconcileItems();   // show the database stock
+        return { success: false, error: plan.error, shortage: !!plan.shortage, liveStock: plan.liveStock };
+      }
+      const live = { stock: plan.liveStock };
+      // The database has enough: adopt its stock, then run the normal path for the FULL qty.
+      const patch = (src) => {
+        const c = catOf(src);
+        return Array.isArray(src[c]) ? { ...src, [c]: src[c].map((i) => (i.code === code ? { ...i, stock: live.stock } : i)) } : src;
+      };
+      itemsRef.current = patch(itemsRef.current || {});
+      setItems((prev) => patch(prev));
+      return handleUpdateStock(category, code, rawDelta, eventType, true);   // never re-checks again
+    }
     if (before) {
       itemsRef.current = { ...cur, [cat]: cur[cat].map((i) => (i.code === code ? { ...i, stock: clampedStock } : i)) };
     }
@@ -1197,7 +1242,7 @@ export default function App() {
   const handleRegisterSignature = async (signatureSvg) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     if (!signatureSvg || !signatureSvg.trim()) return { success: false, error: "Please draw your signature." };
-    const res = await saveMySignature(currentUser.id, signatureSvg);
+    const res = await settle(saveMySignature(currentUser.id, signatureSvg));
     if (!res.success) return res;
     logAudit({
       type: "signature_registered", module: "Users",
@@ -1261,7 +1306,8 @@ export default function App() {
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
   const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
-  const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating } = createMachineTrackerHandlers(shell);
+  const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
+  repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
   Object.assign(shellRegistry, { "inventory.removeRackMachine": handleRemoveRackMachine, "inventory.addOutward": handleAddOutward });
 
   // One set of props for BOM Outward, used by the Outward page and by the BOM
@@ -1297,6 +1343,9 @@ export default function App() {
     restoreBOM:        G.guard((key) => `bom-restore:${key}`, handleRestoreBOM),
     restoreItemRow:    G.guard((row) => `item-restore:${row?.item?.code}`, handleRestoreItemRow),
     restoreVendor:     G.guard((v) => `vendor-restore:${v?.id}`, handleRestoreVendor),
+    // Hardening H3 (2026-12-09) — Settings pages only; the bell and Machine Tracker keep the plain handler.
+    setWorkingDay:     G.guard((date) => `workday:${date}`, handleSetWorkingDay),
+    registerSignature: G.guard(() => "signature-save", handleRegisterSignature),
   };
   const outwardPageProps = {
     items, handleUpdateStock,
@@ -1419,7 +1468,7 @@ export default function App() {
                               outwardLog={outwardLog} inwardLog={inwardLog} pos={pos} items={items}
                               auditLog={auditLog}
                               canDo={canDo} currentUser={currentUser} />,
-    settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
+    settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={guarded.registerSignature} currentUser={currentUser}
                               dataHealth={dataHealth} onNavigate={goToPage} canView={canOpenPage}
                               moduleOn={moduleOn} onSaveModules={handleSaveModules}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
@@ -1428,16 +1477,16 @@ export default function App() {
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
-                              onSetWorkingDay={handleSetWorkingDay}
+                              onSetWorkingDay={guarded.setWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments} />,
-    machines_settings: <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
+    machines_settings: <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={guarded.registerSignature} currentUser={currentUser}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
                               checklistTemplates={checklistTemplates}
                               onCreateChecklistTemplate={handleCreateChecklistTemplate}
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
-                              onSetWorkingDay={handleSetWorkingDay}
+                              onSetWorkingDay={guarded.setWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments}
                               initialTab="department"
                               restrictTabs={["department","checklists","employees"]}
@@ -1468,7 +1517,7 @@ export default function App() {
           collapsed={collapsed} setCollapsed={setCollapsed}
           mobileOpen={mobileNavOpen}
           onMobileClose={() => setMobileNavOpen(false)}
-          badges={{ pending: pendingLog.length, pipeline: pipelineBadge, machines: machineLog.filter((m) => m.status !== "completed" && m.stage !== "BOM Issued").length, whatsapp: waUnread }}
+          badges={{ pending: pendingLog.length, pipeline: pipelineBadge, machines: machineLog.filter((m) => m && m.status !== "completed" && m.stage !== "BOM Issued").length, whatsapp: waUnread }}
           canView={canOpenPage}
           onSearchOpen={() => setShowSearch(true)}
           onNotifsOpen={() => setShowNotifs((v) => !v)}

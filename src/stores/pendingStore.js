@@ -1,7 +1,7 @@
 // Pending Log store — public.pending_log
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
 
 const LOCAL_KEY = "erp_pending";
@@ -53,7 +53,7 @@ export async function fetchPending() {
   if (!isSupabaseEnabled()) return getLocal();
   const c = getSupabase(); if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("pending_log").select("*").order("created_at", { ascending: false }).order("id", { ascending: false }), { tag: "pending:load" });
-  if (error) { console.error("[pending:load] failed", error); return getLocal(); }
+  if (error) { console.error("[pending:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   setLocal(out);
   console.info("[pending:load] supabase ok", { count: out.length });
@@ -72,7 +72,22 @@ export async function bulkCreatePending(entries) {
   return { success: true, entries: (data || []).map(fromRow) };
 }
 
-export async function updatePending(id, updates) {
+// 2026-12-07 (data-safety C-6) — opts.expectedPendingQty: compare-and-set. The row is
+// written only while its pending_qty is still the qty this screen read (no migration:
+// a plain conditional UPDATE / DELETE ... WHERE id = ? AND pending_qty = expected); zero rows then
+// means another device already gave against it → { success:false, conflict:true }.
+// Without opts the call is exactly as before.
+export const PENDING_CONFLICT_MSG = "Already given on another device — refresh and check the line.";
+const hasExpected = (opts) => !!opts && typeof opts.expectedPendingQty === "number" && Number.isFinite(opts.expectedPendingQty);
+// A tiny window, not exact equality: a screen value can carry float noise (0.7 - 0.4 is
+// 0.29999999999999993 in JS) while the numeric column holds 0.3. Any real give (>= 0.0001,
+// the roundQty step) is far outside it.
+const PENDING_QTY_EPS = 0.00005;
+const whereExpected = (q, opts) => (hasExpected(opts)
+  ? q.gte("pending_qty", opts.expectedPendingQty - PENDING_QTY_EPS).lte("pending_qty", opts.expectedPendingQty + PENDING_QTY_EPS)
+  : q);
+
+export async function updatePending(id, updates, opts) {
   console.info("[pending:update] start", { id });
   if (!isSupabaseEnabled()) { setLocal(getLocal().map((p) => p.id === id ? { ...p, ...updates } : p)); return { success: true }; }
   const c = getSupabase(); if (!c) return { success: false, error: "no client" };
@@ -84,8 +99,14 @@ export async function updatePending(id, updates) {
   // reported success for a write that never happened. Zero rows means either
   // no such id or an RLS policy hiding the row from this user — both are
   // failures the caller must see. Same trap as machinesStore.updateMachine.
-  const { data, error } = await c.from("pending_log").update(row).eq("id", id).select("id");
+  let uq = c.from("pending_log").update(row).eq("id", id);
+  uq = whereExpected(uq, opts);
+  const { data, error } = await uq.select("id");
   if (error) { console.error("[pending:update] failed", error); return { success: false, error: error.message }; }
+  if ((!Array.isArray(data) || data.length === 0) && hasExpected(opts)) {
+    console.error("[pending:update] conflict — pending_qty changed on another device", { id, expected: opts.expectedPendingQty });
+    return { success: false, error: PENDING_CONFLICT_MSG, noRows: true, conflict: true };
+  }
   if (!Array.isArray(data) || data.length === 0) {
     const msg = `pending entry ${id} was not updated — no such row, or it is not visible to this user`;
     console.error("[pending:update] matched no rows", { id });
@@ -126,7 +147,7 @@ export async function fulfilPendingOnInward(itemCode, fulfilments) {
   return { success: true, ...(data || {}) };
 }
 
-export async function deletePending(id) {
+export async function deletePending(id, opts) {
   console.info("[pending:delete] start", { id });
   if (!isSupabaseEnabled()) { setLocal(getLocal().filter((p) => p.id !== id)); return { success: true }; }
   const c = getSupabase(); if (!c) return { success: false, error: "no client" };
@@ -134,8 +155,14 @@ export async function deletePending(id) {
   // error to PostgREST. handleRemoveRackMachine reverses stock before calling
   // this, so a silent no-op leaves the pending row behind still claiming the
   // material is owed.
-  const { data, error } = await c.from("pending_log").delete().eq("id", id).select("id");
+  let dq = c.from("pending_log").delete().eq("id", id);
+  dq = whereExpected(dq, opts);
+  const { data, error } = await dq.select("id");
   if (error) { console.error("[pending:delete] failed", error); return { success: false, error: error.message }; }
+  if ((!Array.isArray(data) || data.length === 0) && hasExpected(opts)) {
+    console.error("[pending:delete] conflict — pending_qty changed on another device", { id, expected: opts.expectedPendingQty });
+    return { success: false, error: PENDING_CONFLICT_MSG, noRows: true, conflict: true };
+  }
   if (!Array.isArray(data) || data.length === 0) {
     const msg = `pending entry ${id} was not deleted — no such row, or it is not visible to this user`;
     console.error("[pending:delete] matched no rows", { id });

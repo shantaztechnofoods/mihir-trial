@@ -123,6 +123,26 @@ export async function fetchMachineLockState(id) {
   }
 }
 
+// 2026-12-07 (guard, audit finding 5) — the lock state plus trial_certificate,
+// for the Ready accept only (every other caller keeps fetchMachineLockState).
+// null when the read fails.
+export async function fetchMachineLockStateWithCertificate(id) {
+  if (!isSupabaseEnabled()) return null;
+  const c = getSupabase(); if (!c) return null;
+  try {
+    const { data, error } = await c
+      .from("machine_log")
+      .select("pending_handover_id,status,stage,trial_certificate")
+      .eq("id", id)
+      .single();
+    if (error) return null;
+    return { pendingHandoverId: data?.pending_handover_id ?? null, status: data?.status ?? null, stage: data?.stage ?? null,
+             trialCertificate: (data?.trial_certificate && typeof data.trial_certificate === "object") ? data.trial_certificate : null };
+  } catch {
+    return null;
+  }
+}
+
 export async function createMachine(m) {
   console.info("[machines:create] start", { bomKey: m.bomKey, serialNo: m.serialNo });
   if (!isSupabaseEnabled()) { setLocal([m, ...getLocal()]); return { success: true, machine: m }; }
@@ -292,6 +312,43 @@ export async function appendMachineHistory(id, { entries = [], updates = {}, exp
   if (!data || data.ok !== true) return { success: false, error: "machine not updated" };
   console.info("[machines:append] ok", { id, entries: entries.length });
   return { success: true, rpc: true, audited: data.audited === true, machine };
+}
+
+// ── Migration 082 — release from ON HOLD by any user who can see the machine ──
+// machine_release_hold(machine, reason, date) is the narrow database path for
+// owner rule 49: it checks the caller is active, can see the machine, the
+// machine is held and the reason has 3+ letters, then changes only the hold
+// columns, appends one history line and writes the audit row itself.
+// The old 063 release (appendMachineHistory with the same options) is used
+// when: local mode, a reason shorter than 3 letters (the database would refuse
+// it), or 082 is not applied yet (function missing, remembered per session).
+// So the release behaves exactly as before until 082 is on the database.
+let releaseRpcMissing = false;
+export function _resetReleaseRpcCache() { releaseRpcMissing = false; }
+
+/**
+ * @param {*} id machine id
+ * @param {{ reason: string, date?: string, entries?: object[], fullHistory?: object[], updates?: object, audit?: object }} opts
+ *   reason / date go to machine_release_hold; the rest is the 063 fallback call.
+ * @returns {Promise<{ success: boolean, audited?: boolean, rpc?: boolean, released?: boolean, machine?: object, error?: string }>}
+ */
+export async function releaseMachineHold(id, { reason, date = null, ...appendOpts } = {}) {
+  const why = String(reason == null ? "" : reason).trim();
+  if (!isSupabaseEnabled() || releaseRpcMissing || why.length < 3) return appendMachineHistory(id, appendOpts);
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  let data, error;
+  try {
+    ({ data, error } = await c.rpc("machine_release_hold", { p_machine_id: id, p_reason: why, p_date: date || null }));
+  } catch (e) { error = e; }
+  if (error && isMissingFunctionError(error)) {
+    console.warn("[machines:release] migration 082 not applied — using the 063 release");
+    releaseRpcMissing = true;
+    return appendMachineHistory(id, appendOpts);
+  }
+  if (error) { console.error("[machines:release] failed", error); return { success: false, error: error.message || String(error) }; }
+  if (!data || data.ok !== true) return { success: false, error: "machine not released" };
+  console.info("[machines:release] ok", { id });
+  return { success: true, rpc: true, released: true, audited: data.audited === true, machine: data.machine ? fromRow(data.machine) : undefined };
 }
 
 // Feature 3: hard-delete a machine row. Used by the rack remove flow when the

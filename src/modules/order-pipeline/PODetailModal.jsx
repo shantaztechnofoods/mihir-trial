@@ -7,6 +7,7 @@ import { receivedLabel } from "../../utils/poReceive.js";
 import { Btn, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
+import { poLineAmount } from "./poMath.js";
 
 // ─── PO DETAIL MODAL ──────────────────────────────────────────────────────────
 
@@ -105,9 +106,9 @@ export function PODetailModal({ po, pos = [], onClose, onApprove, onMarkOrdered,
                           <div className="text-[9px] text-slate-500 font-mono">{li.code}</div>
                         </td>
                         <td className="px-3 py-2 text-[11px] font-mono text-slate-500">{li.qty} {li.unit}{receivedLabel(li) && <div className="text-[10px] font-bold text-amber-700">{receivedLabel(li)}</div>}</td>
-                        <td className="px-3 py-2 text-[11px] font-mono text-slate-400">₹{li.rate.toLocaleString("en-IN")}
+                        <td className="px-3 py-2 text-[11px] font-mono text-slate-400">₹{(Number(li.rate) || 0).toLocaleString("en-IN")}
                           <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: po.id })} rate={li.rate} upOnly /></td>
-                        <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-700">₹{li.amount.toLocaleString("en-IN")}</td>
+                        <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-700">₹{poLineAmount(li).toLocaleString("en-IN")}</td>
                       </tr>
                     ))}
                   </tbody>

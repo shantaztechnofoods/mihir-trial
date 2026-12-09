@@ -21,6 +21,7 @@
       "auth/AuthContext.jsx",
       "auth/auditStore.js",
       "auth/authStore.js",
+      "auth/passwordKit.js",
       "auth/userEditLogic.js",
       "auth/userRules.js"
     ],
@@ -31,7 +32,8 @@
       "utils/failMessage.js",
       "utils/handoverLogic.js",
       "utils/inFlight.js",
-      "utils/roleEditor.js"
+      "utils/roleEditor.js",
+      "utils/settle.js"
     ]
   },
   "npm": [

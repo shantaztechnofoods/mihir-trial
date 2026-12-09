@@ -8,8 +8,10 @@
 // Pure loading change: the components, props and behaviour are exactly the same.
 // Every import goes through the module's index.js (folder-replace rule, tests/moduleManifest.test.mjs);
 // pages of one module (e.g. inventory's four) therefore share one chunk.
-import { lazy } from "react";
 import { importWithReload } from "../utils/lazyImport.js";
+// 2026-12-07 (fix/ux-offline): a page opened while offline shows an in-app
+// "No internet — Try again" card instead of reloading into the browser error page.
+import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
 
 const loaders = {
   dashboard: () => import("../modules/dashboard/index.js"),
@@ -34,7 +36,7 @@ function load(id) {
   if (!started[id]) started[id] = importWithReload(loaders[id]).catch((e) => { delete started[id]; throw e; });
   return started[id];
 }
-const page = (id, name) => lazy(() => load(id).then((m) => ({ default: m[name] })));
+const page = (id, name) => lazyWithOfflineRetry(() => load(id).then((m) => m[name]));
 
 export const DashboardPage     = page("dashboard", "DashboardPage");
 export const InventoryPage     = page("inventory", "InventoryPage");
@@ -54,7 +56,8 @@ export const SettingsPage      = page("settings", "SettingsPage");
 // statically through that folder's index.js kept the whole Machine Tracker
 // screen inside the App chunk, so it loads on demand too (overlay, fallback null),
 // through the same index.js chunk as the Machine Tracker page.
-export const ReadyMachinesPopup = lazy(() => importWithReload(() => import("../modules/machine-tracker/index.js")).then((m) => ({ default: m.ReadyMachinesPopup })));
+// Offline: render nothing (it is an overlay) and load when the connection is back.
+export const ReadyMachinesPopup = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/machine-tracker/index.js")).then((m) => m.ReadyMachinesPopup), { quiet: true });
 
 /** Start downloading a page's code (no-op if unknown or already started). Never throws. */
 export function prefetchPage(id) {
