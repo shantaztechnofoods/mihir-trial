@@ -74,6 +74,11 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   ok("assembly green with words", await tone("Assembly") === "ok" && /On time/.test(await p.locator('[data-stage="Assembly"]').innerText()));
   const coloured = await p.locator('[data-production-line] .dash-line-flag:not([data-tone="idle"])').evaluateAll((els) => els.every((e) => e.querySelector("svg") && e.textContent.trim().length > 0));
   ok("every coloured state has an icon + words", coloured);
+  // 2026-12-09 (owner 12:09 IST): Late is amber everywhere in the panel (stage words + legend), like the cards; On hold stays red.
+  const tones = await p.evaluate(() => { const css = (e) => e && getComputedStyle(e).color; const v = (n) => { const d = document.createElement("i"); d.style.color = `var(${n})`; (document.querySelector("[data-production-line]") || document.body).appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+    return { wait: v("--wait"), bad: v("--bad"), late: css(document.querySelector('[data-stage="Mechanical"] .dash-line-flag[data-icon="late"]')),
+      hold: css(document.querySelector('[data-stage="Trial"] .dash-line-flag[data-icon="hold"]')), legend: css(document.querySelector('.dash-line-legend [data-icon="late"] svg')) }; });
+  ok("Late words + legend icon are amber, On hold stays red", tones.late === tones.wait && tones.legend === tones.wait && tones.hold === tones.bad, JSON.stringify(tones));
   ok("legend line under the strip", /On time \(under 1 day\).*Near limit \(over 18h\).*Late \(over 1 day\).*On hold/s.test(await p.locator(".dash-line-legend").innerText()));
   // 2026-12-09 (owner 11:46 IST "NEEDF ATTENTION WALI CHIZ KI JARURAT NAI HE ..."): the Needs attention list is removed;
   // the same two machines are still shown, on their department's line cards (checked below), and "See all" stays.
@@ -90,6 +95,10 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   ok("cards: SN-106 on hold (red) in Trial with reason", card("SN-106")[0] === "Trial" && card("SN-106")[1] === "hold" && /On hold – Heater awaited/.test(card("SN-106")[2]));
   ok("cards: SN-107 marked To accept in Trial", card("SN-107")[0] === "Trial" && card("SN-107")[1] === "accept" && /To accept/.test(card("SN-107")[2]));
   ok("cards: SN-108 Ready (green), only today's ready machine", card("SN-108")[0] === "Ready" && card("SN-108")[1] === "ready" && !card("SN-109").length);
+  // 2026-12-09 (owner 12:12 IST): the Rack column shows its machines as cards too, one per Rack count.
+  const rackCount = Number(await p.locator('[data-stage="Rack"] [data-count]').getAttribute("data-count"));
+  ok("cards: Rack cards = Rack count (SN-101 BOM issued, SN-102 parked)", cards.filter((c) => c[0] === "Rack").length === rackCount && rackCount === 2
+    && card("SN-101")[1] === "rack" && card("SN-102")[1] === "rack" && /On the rack|Rack /.test(card("SN-101")[2]), JSON.stringify(cards.filter((c) => c[0] === "Rack")));
   ok("cards: same machines as the stage counts (Assembly 1, Mechanical 1, Electrical 1, Trial 2)", ["Assembly", "Mechanical", "Electrical", "Trial"].map((k) => cards.filter((c) => c[0] === k).length).join(",") === "1,1,1,2");
   const late = await p.locator('.dash-line-m[data-m-state="late"]').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(document.documentElement).getPropertyValue("--wait-wash").trim()]);
   ok("cards: every card is a >= 44px button with a spoken name", await p.locator("[data-production-line] .dash-line-m").evaluateAll((els) => els.every((e) => e.tagName === "BUTTON" && e.getBoundingClientRect().height >= 44 && /Open Machine Tracker$/.test(e.getAttribute("aria-label") || ""))), late.join(" "));
@@ -167,6 +176,8 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   ok("fold: click folds (aria-expanded=false, body gone)", await exp() === "false" && await p.locator("[data-line-body]").count() === 0 && await p.locator("[data-production-line] [data-stage]").count() === 0);
   ok("fold: folded header keeps title + Ready today", /Production line today/.test(await tog.innerText()) && /Ready today:\s*1/.test(await tog.innerText()));
   ok("fold: folded summary '1 late · 1 on hold'", (await p.locator("[data-line-summary]").innerText()).trim() === "1 late · 1 on hold", await p.locator("[data-line-summary]").innerText());
+  ok("fold: summary '1 late' amber, '1 on hold' red (owner 2026-12-09 12:09)", await p.evaluate(() => { const c = (sel) => getComputedStyle(document.querySelector(sel)).color, v = (n) => { const d = document.createElement("i"); d.style.color = `var(${n})`; (document.querySelector("[data-production-line]") || document.body).appendChild(d); const x = getComputedStyle(d).color; d.remove(); return x; };
+    return c('[data-line-summary] [data-sum="late"]') === v("--wait") && c('[data-line-summary] [data-sum="hold"]') === v("--bad"); }));
   ok("fold: folded shows 'Show ▼'", /Show\s*▼/.test(await tog.innerText()) && await p.locator(".dash-line-arrow[data-open]").count() === 0);
   ok("fold: remembered in this browser", await p.evaluate(() => localStorage.getItem("erp_dash_line_open")) === "0");
   await p.mouse.move(0, 0); await p.waitForTimeout(250);

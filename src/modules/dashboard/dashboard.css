@@ -335,3 +335,14 @@
   .dash-line-m { transition: none; }
   .dash-line-m:hover { transform: none; }
 }
+
+/* Late = amber everywhere in the production-line panel (owner, 2026-12-09 12:09 IST), matching the
+   machine cards: the stage words led by the Late icon, the legend's Late entry and "N late" in the
+   folded summary. On hold stays red. Colour only — the words and icons are unchanged. Prefixed to win
+   over the glass tone colours (glass.css :is(... [data-tone="late"]) !important). */
+@media screen {
+  html body .app-shell .dash-line .dash-line-flag[data-icon="late"],
+  html body .app-shell .dash-line .dash-line-legend > span[data-icon="late"] > svg { color: var(--wait) !important; }
+  .dash-line-summary [data-sum="late"], .dash-line-summary [data-sum="near"] { color: var(--wait); font-weight: 600; }
+  .dash-line-summary [data-sum="hold"] { color: var(--bad); font-weight: 600; }
+}

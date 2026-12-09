@@ -7,6 +7,7 @@ import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import { Check, Timer, AlertTriangle, PauseCircle, Inbox, ChevronRight } from "lucide-react";
 import { buildProductionLine, stageStatusLines, lineSummary, visibleOnLine, tagStatus } from "./productionLine.js";
 import { useSwap } from "../../shared/ui/useSwap.js";
+import { slotLabel } from "../../utils/rackSlots.js";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { LinePoster } from "./LinePoster.jsx";
 
@@ -43,11 +44,21 @@ function StatusLine({ line }) {
   // text tick without animating.
   const swap = useSwap(line.tone);
   return (
-    <div key={line.tone} className={`dash-line-flag ${swap}`} data-tone={line.tone}>
+    <div key={line.tone} className={`dash-line-flag ${swap}`} data-tone={line.tone} data-icon={line.icon || undefined}>
       {Icon && <Icon size={13} strokeWidth={2.25} aria-hidden="true" />}
       <span>{line.text}</span>
     </div>
   );
+}
+
+// Folded summary words (owner 2026-12-09 12:09): same text as lineSummary(); each part only
+// gets its colour — "late" / "near limit" amber, "on hold" red. Display only.
+function SummaryWords({ text }) {
+  const parts = String(text).split(" · ");
+  return parts.map((p, i) => {
+    const kind = / late$/.test(p) ? "late" : / on hold$/.test(p) ? "hold" : / near limit$/.test(p) ? "near" : undefined;
+    return <React.Fragment key={i}>{i > 0 && " · "}<span data-sum={kind}>{p}</span></React.Fragment>;
+  });
 }
 
 // Machine photo tile (spatial glass, 2026-11-27): the BOM photo already saved on
@@ -97,18 +108,21 @@ function MachinePhoto({ url, className, rack = false }) {
 // on the same filter the 3D view's "Open in Machine Tracker" uses.
 const CARD_CAP = 4;
 const CARD_ICONS = { late: AlertTriangle, hold: PauseCircle, accept: Inbox, ready: Check, near: Timer };
-function MachineCard({ it, ready = false, stageLabel, onOpen }) {
-  const state = ready ? "ready" : it.kind === "incoming" ? "accept" : it.kind;
-  const st = ready ? null : tagStatus(it);
-  const chip = state === "late" || state === "hold" ? it.text : state === "accept" ? "To accept" : state === "ready" ? "Ready" : "";
-  const words = state === "ok" || state === "near" ? st.words : "";
+// Rack cards (owner 12:12 IST): line.rackList, the rack slot in the shared words ("Rack A-3"),
+// a tap opens Machine Tracker on the Rack stage's own filter (onRack).
+function MachineCard({ it, ready = false, rack = false, stageLabel, onOpen }) {
+  const state = rack ? (it.hold ? "hold" : "rack") : ready ? "ready" : it.kind === "incoming" ? "accept" : it.kind;
+  const st = ready || rack ? null : tagStatus(it);
+  const chip = rack ? (it.hold ? `On hold${it.holdReason ? ` – ${it.holdReason}` : ""}` : "")
+    : state === "late" || state === "hold" ? it.text : state === "accept" ? "To accept" : state === "ready" ? "Ready" : "";
+  const words = rack ? (it.rackSlot ? `Rack ${slotLabel(it.rackSlot)}` : "On the rack") : state === "ok" || state === "near" ? st.words : "";
   const Icon = CARD_ICONS[state];
   const id = it.serial || it.name;
   const say = `${id}${it.serial ? `, ${it.name}` : ""}, ${stageLabel}: ${chip || words}. Open Machine Tracker`;
   return (
     <li>
       <button type="button" className="dash-line-m" data-m-state={state} aria-label={say}
-              onClick={() => onOpen(state === "hold" ? "hold" : ready ? "completed" : "active")}>
+              onClick={() => onOpen(rack ? "onRack" : state === "hold" ? "hold" : ready ? "completed" : "active")}>
         <span className="dash-line-m-id">{id}</span>
         {it.serial && <span className="dash-line-m-k">{it.name}</span>}
         {st && st.share != null && <span className="dash-line-m-bar" aria-hidden="true"><i style={{ transform: `scaleX(${st.share})` }} /></span>}
@@ -138,6 +152,9 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
     const { shown, more } = visibleOnLine(line.onLine || [], CARD_CAP);
     const by = {};
     for (const it of shown) (by[it.stage] = by[it.stage] || []).push(it);
+    const rack = line.rackList || [];
+    by.Rack = rack.slice().sort((a, b) => (b.hold ? 1 : 0) - (a.hold ? 1 : 0)).slice(0, CARD_CAP);   // on hold first, like the other columns
+    if (rack.length > CARD_CAP) more.Rack = rack.length - CARD_CAP;
     const ready = line.readyList || [];
     by.Ready = ready.slice(0, CARD_CAP);
     if (ready.length > CARD_CAP) more.Ready = ready.length - CARD_CAP;
@@ -178,7 +195,7 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
                 aria-controls="dash-line-body" data-line-toggle>
           <span className="dash-line-head-l">
             <span id="dash-line-title" className="dash-line-title">Production line today</span>
-            {!isOpen && <span className="dash-line-summary" data-line-summary>{lineSummary(line)}</span>}
+            {!isOpen && <span className="dash-line-summary" data-line-summary><SummaryWords text={lineSummary(line)} /></span>}
           </span>
           <span className="dash-line-ready" data-ready-today={line.readyToday}>
             <Check size={14} strokeWidth={2.25} aria-hidden="true" />
@@ -227,7 +244,7 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
             </button>
             {list.length > 0 && (
               <ul className="dash-line-cards" aria-label={`${st.label} machines`}>
-                {list.map((it) => <MachineCard key={it.id} it={it} ready={st.key === "Ready"} stageLabel={st.label} onOpen={open} />)}
+                {list.map((it) => <MachineCard key={it.id} it={it} ready={st.key === "Ready"} rack={st.key === "Rack"} stageLabel={st.label} onOpen={open} />)}
               </ul>
             )}
             {cards.more[st.key] > 0 && <span className="dash-line-m-more">+{cards.more[st.key]} more</span>}
@@ -239,7 +256,7 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
       <div className="dash-line-legend">
         <span data-tone="ok"><Check size={12} strokeWidth={2.5} aria-hidden="true" />On time ({lg.onTime})</span>
         <span data-tone="near"><Timer size={12} strokeWidth={2.5} aria-hidden="true" />Near limit ({lg.near})</span>
-        <span data-tone="late"><AlertTriangle size={12} strokeWidth={2.5} aria-hidden="true" />Late ({lg.late})</span>
+        <span data-tone="late" data-icon="late"><AlertTriangle size={12} strokeWidth={2.5} aria-hidden="true" />Late ({lg.late})</span>
         <span data-tone="late"><PauseCircle size={12} strokeWidth={2.5} aria-hidden="true" />On hold (stopped, see reason)</span>
       </div>
       </>)}
