@@ -14,6 +14,7 @@ import AccessDeniedPage from "../shared/components/AccessDeniedPage.jsx";
 import PageErrorBoundary from "../shared/components/PageErrorBoundary.jsx";
 import SafeBoundary from "../shared/components/SafeBoundary.jsx";
 import { makeInFlight, makeLatest } from "../utils/inFlight.js";
+import { settle } from "../utils/settle.js";
 import { readLocalJson, isStaleList } from "../utils/fetchAll.js";
 import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
@@ -415,7 +416,7 @@ export default function App() {
     // key at a time through save_org_setting(); the settings table itself stays
     // Super Admin only. Any other change keeps the whole-row save.
     const adminWrites = currentUser?.role === "Admin" ? adminSettingsPatch(before, newSettings, SETTINGS_DEFAULTS.report) : null;
-    const res = adminWrites ? await saveSettingsKeys(newSettings, adminWrites) : await saveSettings(newSettings);
+    const res = await settle(adminWrites ? saveSettingsKeys(newSettings, adminWrites) : saveSettings(newSettings));
     if (!res.success) {
       saveFailed("Settings", res.error);
       return res;
@@ -1023,7 +1024,7 @@ export default function App() {
     try { heads = setWorkingDay(settings, date, !!on); } catch (e) { return { success: false, error: e.message }; }
     const next = { ...settings, departmentHeads: heads };
     setSettings((prev) => ({ ...prev, departmentHeads: heads }));
-    const res = await saveSettingsKeys(next, [{ key: "departmentHeads", value: heads }]);
+    const res = await settle(saveSettingsKeys(next, [{ key: "departmentHeads", value: heads }]));
     if (!res.success) {
       setSettings((prev) => ({ ...prev, departmentHeads: settings.departmentHeads }));
       saveFailed("Working day", res.error);
@@ -1240,7 +1241,7 @@ export default function App() {
   const handleRegisterSignature = async (signatureSvg) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     if (!signatureSvg || !signatureSvg.trim()) return { success: false, error: "Please draw your signature." };
-    const res = await saveMySignature(currentUser.id, signatureSvg);
+    const res = await settle(saveMySignature(currentUser.id, signatureSvg));
     if (!res.success) return res;
     logAudit({
       type: "signature_registered", module: "Users",
@@ -1341,6 +1342,9 @@ export default function App() {
     restoreBOM:        G.guard((key) => `bom-restore:${key}`, handleRestoreBOM),
     restoreItemRow:    G.guard((row) => `item-restore:${row?.item?.code}`, handleRestoreItemRow),
     restoreVendor:     G.guard((v) => `vendor-restore:${v?.id}`, handleRestoreVendor),
+    // Hardening H3 (2026-12-09) — Settings pages only; the bell and Machine Tracker keep the plain handler.
+    setWorkingDay:     G.guard((date) => `workday:${date}`, handleSetWorkingDay),
+    registerSignature: G.guard(() => "signature-save", handleRegisterSignature),
   };
   const outwardPageProps = {
     items, handleUpdateStock,
@@ -1463,7 +1467,7 @@ export default function App() {
                               outwardLog={outwardLog} inwardLog={inwardLog} pos={pos} items={items}
                               auditLog={auditLog}
                               canDo={canDo} currentUser={currentUser} />,
-    settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
+    settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={guarded.registerSignature} currentUser={currentUser}
                               dataHealth={dataHealth} onNavigate={goToPage} canView={canOpenPage}
                               moduleOn={moduleOn} onSaveModules={handleSaveModules}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
@@ -1472,16 +1476,16 @@ export default function App() {
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
-                              onSetWorkingDay={handleSetWorkingDay}
+                              onSetWorkingDay={guarded.setWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments} />,
-    machines_settings: <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
+    machines_settings: <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={guarded.registerSignature} currentUser={currentUser}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
                               checklistTemplates={checklistTemplates}
                               onCreateChecklistTemplate={handleCreateChecklistTemplate}
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
-                              onSetWorkingDay={handleSetWorkingDay}
+                              onSetWorkingDay={guarded.setWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments}
                               initialTab="department"
                               restrictTabs={["department","checklists","employees"]}

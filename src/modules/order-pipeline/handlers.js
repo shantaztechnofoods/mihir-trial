@@ -12,15 +12,15 @@ import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty } from 
 import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPendingFill, planPendingRestore, receivedByCode } from "./receiveMath.js";
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
+import { settle } from "../../utils/settle.js";
 import { checkPOReceive, checkPOStatusChange, followUpForReversedPO, permissionForStatus } from "./poStatus.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
-// A store call that throws (network) counts as a failed save, never an unhandled rejection.
+// settle() (src/utils/settle.js): a store call that throws counts as a failed save, never an unhandled rejection.
 // Hunt (po-vendors): the item row the receive / reverse updates, with a numeric stock and a trend array.
 // A normal row (number stock, array trend) comes back unchanged.
 const asStockRow = (row) => (typeof row.stock === "number" && Array.isArray(row.trend) ? row : { ...row, stock: Number(row.stock) || 0, trend: Array.isArray(row.trend) ? row.trend : [] });
-const settle = (p) => Promise.resolve(p).then((r) => r || { success: false, error: "no result" }, (e) => ({ success: false, error: e?.message || String(e) }));
 
 export function createOrderPipelineHandlers(shell) {
   const { canDo, currentUser, flashStockError, followUps, inFlightRef, items, logAudit, notSaved, saveFailed, notifyMachineComplete, pendingLog, pos, receivingRef, reconcileItems, setFollowUps, setInwardLog, setItems, setPendingLog, setPos } = shell;

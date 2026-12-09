@@ -39,7 +39,9 @@ test("button is wired: App → InventoryPage → ItemDetailModal → handleInven
 
 test("handler keeps its super_admin gate and inventory_correction audit", () => {
   const h = read("src/modules/item-master/handlers.js");
-  assert.match(h, /handleInventoryCorrection = async \(category, code, newStock, reason = ""\)/);
+  // H3 (2026-12-09): the handler holds an in-flight lock; the body is inventoryCorrection, unchanged.
+  assert.match(h, /handleInventoryCorrection = \(category, code, newStock, reason = ""\) => locked\(`item-correct:\$\{category\}:\$\{code\}`, \(\) => inventoryCorrection\(category, code, newStock, reason\)\)/);
+  assert.match(h, /const inventoryCorrection = async \(category, code, newStock, reason = ""\)/);
   assert.match(h, /currentUser\?\.role !== "super_admin"/);
   assert.match(h, /type: "inventory_correction", module: "Inventory"/);
 });

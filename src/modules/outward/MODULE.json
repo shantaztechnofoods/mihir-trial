@@ -51,6 +51,7 @@
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
     "shared/inFlightLock.js",
+    "shared/num.js",
     "shared/qtyRules.js",
     "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",

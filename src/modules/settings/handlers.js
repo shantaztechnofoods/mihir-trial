@@ -14,22 +14,33 @@ import { fetchPendingItems } from "../../stores/pendingItemsStore.js";
 import { fetchRatings } from "../../stores/ratingsStore.js";
 import { saveSettings } from "../../stores/settingsStore.js";
 import { normaliseModuleSelection, MODULES, isModuleOn, effectiveEnabledModules } from "../../utils/modules.js";
+import { settle } from "../../utils/settle.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createSettingsHandlers(shell) {
   const { allUsers, checklistTemplates, currentUser, logAudit, saveFailed, setAllUsers, setAttachments, setChecklistResponses, setChecklistTemplates, setDeptRatings, setHandovers, setMachineLog, setOutwardLog, setPendingHandoverItems, setSettings, settings } = shell;
+  const { inFlightRef } = shell;
+  // Hardening H3 (2026-12-09): one write per record at a time, the same lock as vendors / order-pipeline.
+  // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
+  // the key is freed when the first call finishes (success, failure or throw), never on a timer.
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
 
   // Go-live 2026-11-04 — Settings → Modules (super admin only). Saves the ON
   // list into the org settings row (settings.enabledModules) and records a
   // modules_changed audit event. RLS on public.settings already limits writes
   // to the super admin.
-  const handleSaveModules = async (list) => {
+  const handleSaveModules = (list) => locked("modules-save", () => saveModules(list));
+  const saveModules = async (list) => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only the super admin can change modules." };
     const next   = normaliseModuleSelection(list);
     const before = settings || {};
     const prevOn = MODULES.map((m) => m.id).filter((id) => isModuleOn(id, effectiveEnabledModules(before.enabledModules, null)));
     const newSettings = { ...before, enabledModules: next };
     setSettings(newSettings);                            // optimistic UI
-    const res = await saveSettings(newSettings);
+    const res = await settle(saveSettings(newSettings));
     if (!res.success) {
       saveFailed("Modules", res.error);
       setSettings((prev) => {
@@ -84,7 +95,7 @@ export function createSettingsHandlers(shell) {
 
   // ── Phase B — Checklist template admin ─────────────────────────────────────
   const handleCreateChecklistTemplate = async (t) => {
-    const res = await createTemplate(t);
+    const res = await settle(createTemplate(t));
     if (!res.success) return res;
     setChecklistTemplates((prev) => [res.template, ...prev]);
     logAudit({
@@ -98,7 +109,7 @@ export function createSettingsHandlers(shell) {
 
   const handleUpdateChecklistTemplate = async (id, patch) => {
     const before = checklistTemplates.find((x) => x.id === id);
-    const res = await updateTemplate(id, patch);
+    const res = await settle(updateTemplate(id, patch));
     if (!res.success) return res;
     setChecklistTemplates((prev) => prev.map((t) => t.id === id ? { ...t, ...patch, version: (t.version || 1) + 1 } : t));
     // Owner rule (2026-11-05): templates are never deleted. Switching one off
@@ -121,8 +132,9 @@ export function createSettingsHandlers(shell) {
   // Migration 029 — save a user's department assignments (admin action).
   // Updates both Supabase and the in-memory allUsers list so Settings UI
   // and the Finish & Transfer picker see the change immediately.
-  const handleSaveUserDepartments = async (userId, departments) => {
-    const res = await updateUserDepartments(userId, departments);
+  const handleSaveUserDepartments = (userId, departments) => locked(`user-depts:${userId}`, () => saveUserDepartments(userId, departments));
+  const saveUserDepartments = async (userId, departments) => {
+    const res = await settle(updateUserDepartments(userId, departments));
     if (!res.success) return res;
     setAllUsers((prev) => prev.map((u) => u.id === userId ? { ...u, departments: Array.isArray(departments) ? [...departments] : [] } : u));
     const u = allUsers.find((x) => x.id === userId);
