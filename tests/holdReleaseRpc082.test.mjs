@@ -31,12 +31,12 @@ test("082: release RPC is SECURITY DEFINER with a fixed search_path", () => {
   assert.match(fnBody, /SECURITY DEFINER\s+SET search_path = public, pg_temp/);
 });
 
-test("082: reason check (3+ trimmed letters, max 500) and held check", () => {
-  assert.match(fnBody, /v_why\s+text := btrim\(COALESCE\(p_reason, ''\)\)/);
+test("082: reason check (3+ letters after trimming spaces, tabs, newlines; max 500), held, finished and Ready checks", () => {
+  assert.match(fnBody, /v_why\s+text := regexp_replace\(COALESCE\(p_reason, ''\), '\^\\s\+\|\\s\+\$', '', 'g'\)/);
   assert.match(fnBody, /IF char_length\(v_why\) < 3 THEN/);
   assert.match(fnBody, /IF char_length\(v_why\) > 500 THEN/);
   assert.match(fnBody, /IF NOT v_m\.hold_active THEN\s+RAISE EXCEPTION 'This machine is not on hold'/);
-  assert.match(fnBody, /IF v_m\.status = 'completed' THEN/);
+  assert.match(fnBody, /IF v_m\.status = 'completed' OR v_m\.stage = 'Ready' THEN/);
 });
 
 test("082: caller must be active and able to SEE the machine (read rule), row locked", () => {

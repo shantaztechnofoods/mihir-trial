@@ -921,7 +921,7 @@ received qty) · 076 POs and vendors readable only by roles whose pages need the
 departments (RLS) · 078 `fit_pending_part` (Part received = fitted) · 079 receive_po inward row = arrived qty · 079b two advisor indexes ·
 080 DB hardening (received-PO status guard, no duplicate inward fulfilment, no direct stock_movements insert, qty ≥ 0 checks,
 admin cleanup Super Admin only) · 082 `machine_release_hold` (release ON HOLD: any active user who can see the machine,
-reason 3+ letters, only the hold columns + one history line + audit; the store `releaseMachineHold` falls back to 063 until it is applied).
+reason 3+ letters (tabs / newlines trimmed), not Ready, only the hold columns + one history line + audit; the store `releaseMachineHold` falls back to 063 until it is applied).
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,

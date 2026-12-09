@@ -17,8 +17,9 @@
 --        - caller is a signed-in, active ERP user;
 --        - caller can SEE the machine under the read rule (machine_in_scope,
 --          the same rule as the machine_select policy, 058 / 069);
---        - reason has at least 3 characters after trimming (max 500);
---        - machine is ON HOLD and not finished (status 'completed');
+--        - reason has at least 3 characters after trimming spaces, tabs and
+--          newlines (max 500);
+--        - machine is ON HOLD, not finished (status 'completed') and not Ready;
 --        - under a row lock it changes ONLY hold_active (true -> false) and
 --          hold_reason (-> NULL, as every release did before), appends ONE
 --          history line it builds itself, and writes the audit_log row in the
@@ -94,7 +95,8 @@ DECLARE
   v_user   public.users%ROWTYPE;
   v_m      public.machine_log%ROWTYPE;
   v_new    public.machine_log%ROWTYPE;
-  v_why    text := btrim(COALESCE(p_reason, ''));
+  -- Trim every kind of whitespace (spaces, tabs, newlines), so "\t\t\t" is not a reason.
+  v_why    text := regexp_replace(COALESCE(p_reason, ''), '^\s+|\s+$', '', 'g');
   v_name   text;
   v_now    timestamptz := now();
   v_date   text;
@@ -121,8 +123,8 @@ BEGIN
   IF NOT v_m.hold_active THEN
     RAISE EXCEPTION 'This machine is not on hold' USING ERRCODE = '55000';
   END IF;
-  IF v_m.status = 'completed' THEN
-    RAISE EXCEPTION 'A finished machine cannot be released' USING ERRCODE = '55000';
+  IF v_m.status = 'completed' OR v_m.stage = 'Ready' THEN
+    RAISE EXCEPTION 'A finished or Ready machine cannot be released here' USING ERRCODE = '55000';
   END IF;
 
   SELECT * INTO v_user FROM public.users WHERE id = v_uid;

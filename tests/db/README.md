@@ -123,8 +123,8 @@ fit per receipt (retry = no-op), never more than was received into stock, all or
 `bash tests/db/build_local_db.sh 082` then
 `su postgres -c "psql -q -d erp_test -f tests/db/082_hold_release_tests.sql"`: `machine_release_hold()` lets any
 active user who can SEE the machine (`machine_in_scope`, incl. a department that only sees it through a hand-over)
-release it with a reason of 3+ trimmed letters; anon, no-user, disabled, out-of-scope, not-held and finished
+release it with a reason of 3+ letters after trimming spaces, tabs and newlines; anon, no-user, disabled, out-of-scope, not-held, finished and Ready
 machines are refused; only `hold_active` / `hold_reason` change, one history line and one audit row are written;
 a direct UPDATE (even with the flag set by hand, even by a Production Head that RLS lets through) is still
 refused by the hold trigger; putting ON HOLD keeps every 055 check; the 063 release still works for rights holders.
-Run against `build_local_db.sh 080` the same file fails (19 FAIL), so it proves 082.
+Run against `build_local_db.sh 080` the same file fails (23 FAIL), so it proves 082.

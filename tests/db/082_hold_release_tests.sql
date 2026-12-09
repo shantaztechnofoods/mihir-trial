@@ -47,7 +47,8 @@ INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,crea
  (822,'M-82','K','SN-822','Mechanical','active',current_date,'[]','Mechanical'),
  (823,'M-82','K','SN-823','Assembly','active',current_date,'[]','Assembly'),
  (824,'M-82','K','SN-824','Mechanical','active',current_date,'[]','Mechanical'),
- (825,'M-82','K','SN-825','Mechanical','active',current_date,'[]','Mechanical');
+ (825,'M-82','K','SN-825','Mechanical','active',current_date,'[]','Mechanical'),
+ (826,'M-82','K','SN-826','Ready','active',current_date,'[]','Ready');
 -- 823 was handed over from Electrical earlier: an Electrical user SEES it (machine_in_scope) without owning it.
 INSERT INTO public.handover_events (id,machine_id,bom_key,serial_no,from_department,to_department,sent_by,sent_at,expected_duration_minutes,actual_duration_minutes,status,accept_timeout_minutes,release_required,accepted_by,accepted_at)
  VALUES (8231,823,'M-82','SN-823','Electrical','Assembly',:SA,now(),0,0,'accepted',0,false,:SA,now());
@@ -56,8 +57,9 @@ SELECT pg_temp.q_user(:SA, $q$SELECT public.machine_append_history(821,'[{"note"
 SELECT pg_temp.q_user(:SA, $q$SELECT public.machine_append_history(823,'[{"note":"hold"}]','{"hold_active":true,"hold_reason":"waiting part"}')::text$q$) IS NOT NULL;
 SELECT pg_temp.q_user(:SA, $q$SELECT public.machine_append_history(824,'[{"note":"hold"}]','{"hold_active":true,"hold_reason":"qc"}')::text$q$) IS NOT NULL;
 SELECT pg_temp.q_user(:SA, $q$SELECT public.machine_append_history(825,'[{"note":"hold"}]','{"hold_active":true,"hold_reason":"qc"}')::text$q$) IS NOT NULL;
+SELECT pg_temp.q_user(:SA, $q$SELECT public.machine_append_history(826,'[{"note":"hold"}]','{"hold_active":true,"hold_reason":"final check"}')::text$q$) IS NOT NULL;
 UPDATE public.machine_log SET status='completed' WHERE id=825;
-SELECT pg_temp.chk('setup: 821/823/824/825 on hold, stamped', (SELECT bool_and(hold_active AND hold_by = :SA::uuid AND hold_at IS NOT NULL) FROM public.machine_log WHERE id IN (821,823,824,825)));
+SELECT pg_temp.chk('setup: 821/823/824/825/826 on hold, stamped', (SELECT bool_and(hold_active AND hold_by = :SA::uuid AND hold_at IS NOT NULL) FROM public.machine_log WHERE id IN (821,823,824,825,826)));
 
 -- ── shape / privileges ──
 SELECT pg_temp.chk('function is SECURITY DEFINER with search_path set',
@@ -74,6 +76,9 @@ SELECT pg_temp.chk('empty reason refused (22023)', pg_temp.q_user(:NOP, $q$SELEC
 SELECT pg_temp.chk('NULL reason refused (22023)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,NULL)::text$q$) = 'ERR 22023');
 SELECT pg_temp.chk('blank reason refused (22023)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,'     ')::text$q$) = 'ERR 22023');
 SELECT pg_temp.chk('2-letter (padded) reason refused (22023)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,'  ok  ')::text$q$) = 'ERR 22023');
+SELECT pg_temp.chk('three tabs refused (22023)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,E'\t\t\t')::text$q$) = 'ERR 22023');
+SELECT pg_temp.chk('tabs/newlines/CR only refused (22023)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,E' \t\r\n \n\t')::text$q$) = 'ERR 22023');
+SELECT pg_temp.chk('2 letters padded with tabs/newlines refused (22023)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,E'\t\nok\r\n\t')::text$q$) = 'ERR 22023');
 SELECT pg_temp.chk('501-letter reason refused (22023)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,repeat('x',501))::text$q$) = 'ERR 22023');
 SELECT pg_temp.chk('machine the caller cannot see -> P0002 (Electrical user, Mechanical machine)',
   pg_temp.q_user(:ELE, $q$SELECT public.machine_release_hold(821,'part arrived')::text$q$) = 'ERR P0002');
@@ -82,8 +87,9 @@ SELECT pg_temp.chk('Mechanical user cannot release an Assembly machine it cannot
 SELECT pg_temp.chk('unknown machine -> P0002', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(99999,'part arrived')::text$q$) = 'ERR P0002');
 SELECT pg_temp.chk('machine not on hold refused (55000)', pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(822,'part arrived')::text$q$) = 'ERR 55000');
 SELECT pg_temp.chk('finished machine refused (55000)', pg_temp.q_user(:SA, $q$SELECT public.machine_release_hold(825,'part arrived')::text$q$) = 'ERR 55000');
+SELECT pg_temp.chk('Ready machine refused (55000), even for super admin', pg_temp.q_user(:SA, $q$SELECT public.machine_release_hold(826,'part arrived')::text$q$) = 'ERR 55000');
 SELECT pg_temp.chk('refusals changed nothing',
-  (SELECT bool_and(hold_active) FROM public.machine_log WHERE id IN (821,823,824,825))
+  (SELECT bool_and(hold_active) FROM public.machine_log WHERE id IN (821,823,824,825,826))
   AND (SELECT NOT hold_active FROM public.machine_log WHERE id=822)
   AND NOT EXISTS (SELECT 1 FROM public.audit_log WHERE type='machine_hold_released'));
 
@@ -104,7 +110,7 @@ SELECT pg_temp.chk('trigger: direct UPDATE release with the flag set by hand ref
 
 -- ── release by a plain user with no machine rights, in the machine's department ──
 SELECT (SELECT history FROM public.machine_log WHERE id=821) AS h0 \gset
-SELECT pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,'  part arrived  ','9 Dec 2026')::text$q$) AS r1 \gset
+SELECT pg_temp.q_user(:NOP, $q$SELECT public.machine_release_hold(821,E' \t part arrived\r\n ','9 Dec 2026')::text$q$) AS r1 \gset
 SELECT pg_temp.chk('plain user releases a machine they can see', (:'r1')::jsonb ->> 'ok' = 'true' AND (:'r1')::jsonb ->> 'audited' = 'true');
 SELECT pg_temp.chk('hold cleared exactly like the old release (hold_reason NULL, stamps kept)',
   (SELECT NOT hold_active AND hold_reason IS NULL AND hold_by = :SA::uuid AND hold_at IS NOT NULL FROM public.machine_log WHERE id=821));
