@@ -38,20 +38,18 @@ html[data-theme="dark"] {
 }
 
 @media screen {
-  /* ── 1 · One primary button: flat owner blue, one quiet shadow (no glow, no gradient).
-         The glow made "+ Add Item" / "+ New PO" look like a different product from every
-         other button on the same bar. ── */
-  html body .app-shell .btn-primary-brand:not(:disabled) {
-    background-image: none !important;
-    background-color: var(--ds-action) !important;
-    box-shadow: 0 1px 2px rgba(11, 18, 32, .16), inset 0 1px 0 rgba(255, 255, 255, .12) !important;
-  }
-  html body .app-shell .btn-primary-brand:not(:disabled):hover { background-color: var(--ds-action-press) !important; }
+  /* ── 1 · Primary button: keep the owner-blue glass gradient (identity), but tighten
+         its glow. The old 22 px blue halo (65 % alpha) bled onto neighbouring buttons and
+         made "+ Add Item" / "+ New PO" look like a different product. Tokens only. ── */
+  :root:root { --g-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), inset 0 -1px 0 rgba(0, 0, 0, .14), 0 1px 2px rgba(11, 18, 32, .18), 0 4px 10px -4px rgba(46, 80, 214, .45);
+               --g-cta-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, .42), 0 2px 4px rgba(11, 18, 32, .18), 0 8px 16px -6px rgba(46, 80, 214, .55); }
+  :root:root[data-theme="dark"] { --g-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 -1px 0 rgba(0, 0, 0, .22), 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px -4px rgba(10, 132, 255, .45);
+                                  --g-cta-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, .4), 0 2px 4px rgba(0, 0, 0, .4), 0 8px 18px -6px rgba(10, 132, 255, .55); }
 
   /* ── 2 · Item Master table: the header stays on top while the list scrolls (laptop).
          The list scrolls inside its card; the pinned Actions column keeps its right pin. ── */
   @media (min-width: 1024px) {
-    html body .app-shell main[data-page="inventory"] .wu-imtable-box > .overflow-x-auto { max-height: calc(100dvh - 120px); overflow-y: auto; overscroll-behavior: contain; }
+    html body .app-shell main[data-page="inventory"] .wu-imtable-box > .overflow-x-auto { max-height: max(360px, calc(100dvh - 240px)); overflow-y: auto; overscroll-behavior: contain; }
     html body .app-shell main[data-page="inventory"] .wu-imtable-box thead th { position: sticky; top: 0; z-index: 2; background: var(--ds-th-bg) !important; box-shadow: inset 0 -1px 0 var(--ds-line); }
     html body .app-shell main[data-page="inventory"] .wu-imtable-box thead th:last-child { z-index: 3; }
   }
@@ -87,6 +85,7 @@ html[data-theme="dark"] {
          Only height floors (min-*), never a smaller size; MT / Pending Jobs / TC untouched. ── */
   @media (max-width: 767px) {
     html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="history"], [data-page="settings"], [data-page="users"]) :is(button, [role="button"], select):not(.sr-only):not([data-no-min]) { min-height: 44px; }
+    html body .app-shell main:is([data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"]) :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])) { min-height: 44px !important; }
     html body .app-shell main:is([data-page="inventory"], [data-page="pipeline"], [data-page="vendors"], [data-page="users"]) td button { min-width: 44px; }
   }
 
