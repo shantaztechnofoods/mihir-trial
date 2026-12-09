@@ -2,6 +2,7 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { cleanRows } from "../utils/safeList.js";
 import { localIsoDate } from "./localDate.js";
 
 const LOCAL_KEY = "erp_outward";
@@ -60,7 +61,7 @@ export async function fetchOutward() {
     const { data, error } = await c.from("outward_log").select("*").order("id", { ascending: true }).range(from, from + PAGE - 1);
     if (error) { console.error("[outward:load] failed", error); return getLocal(); }
     const page = data || [];
-    rows.push(...page);
+    rows.push(...cleanRows(page));   // 2026-12-09 (H2): own pager, so drop null rows here too
     if (page.length < PAGE) break;
   }
   // Newest first for the UI, as before.

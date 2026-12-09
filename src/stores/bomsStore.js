@@ -2,6 +2,7 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { cleanRowMap } from "../utils/safeList.js";
 
 const LOCAL_KEY = "erp_bomdefs";
 
@@ -96,7 +97,7 @@ function fromRow(r) {
   };
 }
 
-function getLocal() { return readLocalJson(LOCAL_KEY, {}); }
+function getLocal() { return cleanRowMap(readLocalJson(LOCAL_KEY, {})); }   // 2026-12-09 (H2): drop null BOM defs
 function setLocal(o) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(o)); } catch {} }
 
 export async function fetchBOMs() {

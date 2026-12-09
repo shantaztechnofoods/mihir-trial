@@ -902,7 +902,10 @@ From the project docs `owner-profile.md` and `project-handler.md` (owner and han
 `preferredVendor` (vendor pre-fill) · `roleEditor` (role grid) · `stockEntryUndo` (admin Undo entry) · `workDays` (working-day overrides) ·
 `failMessage` (plain-English failure text) ·
 `imageResize` · `storage` (uploads) · `fetchAll` (paged loads + retry) · `inFlight` · `lazyImport` · `online` · `haptics` · `worldMotion` ·
-`parseDate` · `brandLogo`.
+`parseDate` · `brandLogo` · `safeList` (`safeList` / `cleanRows`: null and non-object rows dropped once where the stores load, 2026-12-09).
+
+**Shared helpers added by hardening H2 (2026-12-09):** `shared/rowKeys.js` (`useRowKeys`: stable React keys for removable rows without an id) ·
+`stores/localDate.js` `parseLocalDay` / `parseLocalDayEnd` (an `<input type="date">` value read as a LOCAL day, never UTC midnight).
 
 **Migrations (`supabase/migrations/`, additive, in number order):** 001-007 schema, master, transactions, audit, helpers, RLS, seed ·
 008 history + soft delete · 011-014 stock engine + movements · 015/018-020 PO template, GST, default rate · 016-017 item media ·

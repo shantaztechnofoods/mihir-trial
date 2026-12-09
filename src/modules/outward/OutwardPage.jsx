@@ -22,6 +22,7 @@ import { qtyProblem } from "../../shared/qtyRules.js";
 import { flagField } from "../pending-jobs/index.js";
 import { activeSerialClash } from "./issueGuards.js";
 import { historyQtyLabel } from "./historyQty.js";
+import { cleanRows, isRow } from "../../utils/safeList.js";
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
@@ -259,7 +260,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
   // Retired BOMs (KM10 / KM15 / KM20, replaced 2026-10-31) stay in bomDefs for
   // history and labels but can no longer be issued.
-  const boms = Object.entries(bomDefs || {}).filter(([, b]) => !(b && b.retiredAt));
+  const boms = Object.entries(bomDefs || {}).filter(([, b]) => !(b && b.retiredAt)).filter(([, b]) => isRow(b));   // 2026-12-09 (H2): a null BOM def is skipped, not crashed on
 
   // 2026-10-31 fixed racks — "Fill Rack" on a Machine Tracker slot opens that
   // rack's own BOM (serial first), with the slot reserved for the new set.
@@ -901,8 +902,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           <div className={embedded ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"}>
             {boms.map(([bomKey, bom]) => {
               const units     = bomUnits[bomKey] || 1;
-              const feasibleN = bom.items.filter(({ code, qty }) => { const inv = findItem(code); return inv && inv.stock >= qty * units; }).length;
-              const allFeas   = feasibleN === bom.items.length;
+              const bomLines  = cleanRows(bom.items);   // 2026-12-09 (H2): null-safe (missing items / null lines)
+              const feasibleN = bomLines.filter(({ code, qty }) => { const inv = findItem(code); return inv && inv.stock >= qty * units; }).length;
+              const allFeas   = feasibleN === bomLines.length;
               const noRackTracking = !(rackCapacityFor(bomKey, bom) > 0);
               const openBomFlow = () => { setSerialModal(bomKey); setPendingSerial(""); setSerialErr(""); };
               // 2026-06-02d — ⋮ actions menu. One element, used by both the full
@@ -1039,12 +1041,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                       </div>
                       <span className="text-[9px] font-bold px-2 py-0.5 rounded-full flex-shrink-0"
                             style={{ background: allFeas ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)", color: allFeas ? "#15803d" : "#dc2626", border: `1px solid ${allFeas ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.25)"}` }}>
-                        {feasibleN}/{bom.items.length} ready
+                        {feasibleN}/{bomLines.length} ready
                       </span>
                       {actionsMenu}
                     </div>
                     <div className="flex flex-wrap gap-1 mt-3">
-                      {bom.items.slice(0, 4).map(({ code, qty }) => {
+                      {bomLines.slice(0, 4).map(({ code, qty }) => {
                         const inv = findItem(code); const ok = inv && inv.stock >= qty * units;
                         return (
                           <span key={code} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
@@ -1053,10 +1055,10 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                           </span>
                         );
                       })}
-                      {bom.items.length > 4 && <span className="text-[9px] text-slate-600">+{bom.items.length - 4} more</span>}
+                      {bomLines.length > 4 && <span className="text-[9px] text-slate-600">+{bomLines.length - 4} more</span>}
                     </div>
                     <div className="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between gap-2">
-                      <span className="text-[10px] text-slate-600">{countOf(bom.items.length, "component")}</span>
+                      <span className="text-[10px] text-slate-600">{countOf(bomLines.length, "component")}</span>
                       {/* Capacity-blank BOMs skip the rack entirely. Surface
                           that on the card so operators know the destination
                           popup won't appear and the issue lands directly in

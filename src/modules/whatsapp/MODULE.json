@@ -20,6 +20,7 @@
   ],
   "shared": [
     "shared/components/PageHeader.jsx",
+    "shared/rowKeys.js",
     "shared/ui/primitives.jsx"
   ],
   "core": {},
