@@ -3,7 +3,7 @@
 
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { shrinkImageFile } from "../utils/imageResize.js";
 
 const LOCAL_KEY = "erp_attachments";
@@ -43,7 +43,7 @@ export async function fetchAttachmentsForMachine(machineId) {
   if (!isSupabaseEnabled()) return getLocal().filter((a) => a.machineId === machineId);
   const c = getSupabase(); if (!c) return getLocal().filter((a) => a.machineId === machineId);
   const { data, error } = await c.from("machine_attachments").select("*").eq("machine_id", machineId).order("uploaded_at", { ascending: false });
-  if (error) { console.warn("[attachments] load failed", error); return getLocal().filter((a) => a.machineId === machineId); }
+  if (error) { console.warn("[attachments] load failed", error); return markStaleList(getLocal().filter((a) => a.machineId === machineId)); }
   const out = (data || []).map(fromRow);
   // Mirror to local for offline reads.
   const otherLocal = getLocal().filter((a) => a.machineId !== machineId);
@@ -55,7 +55,7 @@ export async function fetchAllAttachments() {
   if (!isSupabaseEnabled()) return getLocal();
   const c = getSupabase(); if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("machine_attachments").select("*").order("uploaded_at", { ascending: false }).order("id", { ascending: false }), { tag: "attachments:all" });
-  if (error) { console.warn("[attachments:all] load failed", error); return getLocal(); }
+  if (error) { console.warn("[attachments:all] load failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   setLocal(out);
   return out;

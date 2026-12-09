@@ -126,3 +126,24 @@ test("a clean local list comes back unchanged (same rows, same order)", async ()
   localStorage.setItem("erp_machines", JSON.stringify(rows));
   assert.deepEqual(await quiet(() => S.machines.fetchMachines()), rows);
 });
+
+// 2026-12-09 — merged with #537 (stale-fallback): rows are cleaned INSIDE getLocal,
+// before markStaleList / markStaleMap, so a failed fetch over a DIRTY cache still
+// returns a list that is both clean and marked stale (the realtime refetch keeps
+// the live list). cleanRows makes a new array, so cleaning after marking would
+// have dropped the hidden flag.
+test("failed fetch over a dirty cache: rows cleaned AND the stale mark kept", async () => {
+  const { isStaleList } = await import("../src/utils/fetchAll.js");
+  seedLocal(); SUPA = true; CLIENT = fakeClient({ failAll: true });
+  for (const [key, load] of LIST_LOADERS) {
+    const list = await quiet(load);
+    assertRows(`${key} (stale)`, list);
+    assert.equal(isStaleList(list), true, `${key}: stale mark lost after cleaning`);
+  }
+  const items = await quiet(() => S.items.fetchItems());
+  assert.equal(items.stale, true, "items: stale mark lost");
+  assert.deepEqual(items.Hardware ?? items.Cat?.filter((x) => !isRow(x)) ?? [], []);
+  const boms = await quiet(() => S.boms.fetchBOMs());
+  assert.equal(boms.stale, true, "BOMs: stale mark lost");
+  assert.deepEqual(Object.keys(boms), ["B1"]);
+});
