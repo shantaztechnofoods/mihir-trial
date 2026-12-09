@@ -108,6 +108,8 @@ PATH_MAP = [
     (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^src/modules/dashboard/", ["dashboard-line", "my-dashboard", "go-live-workflows"]),
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),
+    # 2026-12-09 motion4: the shared motion layer must never change a Machine Tracker animation
+    (r"^src/shared/(ui/motion4\.css|ui/Count\.jsx|motion/)", ["motion4-mt-lock", "motion3-moments", "dashboard-line"]),
     (r"^(src/|index\.html|vite\.config|package(-lock)?\.json|public/)", SMOKE),   # shared shell, styles, deps
 ]
 NO_E2E = re.compile(r"^(docs/|supabase/|scripts/|\.github/|tests/[^e]|tests/e[^2]|.*\.md$|\.gitignore$|\.nvmrc$|src/modules/[^/]+/MODULE\.json$)")
