@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readSrc } from "./helpers/source.mjs";
-import { bomDroppedLines, bomDroppedMessage, bomLineKept } from "../src/modules/bom/bomDroppedLines.js";
+import { bomDroppedLines, bomDroppedMessage, bomLineKept, bomDroppedToastMs } from "../src/modules/bom/bomDroppedLines.js";
 import { createBomHandlers } from "../src/modules/bom/handlers.js";
 import { validateBomLines } from "../src/utils/bomCost.js";
 
@@ -86,5 +86,15 @@ test("Outward Create BOM shows the message and still passes the lines unchanged"
   const src = readSrc("src/modules/outward/OutwardPage.jsx");
   assert.match(src, /const droppedMsg = bomDroppedMessage\(createItems, \(code\) => findItem\(code\)\?\.name\);/);
   assert.match(src, /items: createItems,/);
-  assert.match(src, /showToast\(`BOM Created: \$\{bomKey\}`, droppedMsg \|\| createForm\.label\);/);
+  assert.match(src, /showToast\(`BOM Created: \$\{bomKey\}`, droppedMsg \|\| createForm\.label, bomDroppedToastMs\(droppedMsg\)\);/);
+});
+
+test("toast duration: 8 s when lines were dropped, the usual 3.5 s otherwise", () => {
+  assert.equal(bomDroppedToastMs(bomDroppedMessage(MIXED, nameOf)), 8000);
+  assert.equal(bomDroppedToastMs(bomDroppedMessage([{ code: "A1", qty: 2 }], nameOf)), 3500);
+  assert.equal(bomDroppedToastMs(""), 3500);
+  const src = readSrc("src/modules/outward/OutwardPage.jsx");
+  // Every other Outward toast keeps 3.5 s (default), and the toast still has its ✕.
+  assert.match(src, /const showToast = \(text, sub, ms = 3500\) => \{ setToast\(\{ text, sub \}\); setTimeout\(\(\) => setToast\(null\), ms\); \};/);
+  assert.match(src, /onClick=\{\(\) => setToast\(null\)\} aria-label="Close message"/);
 });

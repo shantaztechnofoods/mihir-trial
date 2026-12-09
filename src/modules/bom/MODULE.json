@@ -16,6 +16,7 @@
     "DeptDurationFields",
     "RackStatusNote",
     "bomDroppedMessage",
+    "bomDroppedToastMs",
     "durationsFormFrom",
     "durationsStoreFrom",
     "validateDurationsForm"

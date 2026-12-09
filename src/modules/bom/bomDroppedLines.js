@@ -28,3 +28,10 @@ export function bomDroppedMessage(items, nameOf = () => "") {
   const head = n === 1 ? "1 line has no valid quantity and was not saved" : `${n} lines have no valid quantity and were not saved`;
   return `${head}: ${names.join(", ")}. Open the BOM to add ${n === 1 ? "it" : "them"} with a quantity.`;
 }
+
+// How long the "BOM Created" toast stays (coordinator, PR #547): 8 s when it lists
+// dropped lines, so the names can be read; the usual 3.5 s otherwise. The toast's
+// ✕ ("Close message") closes it at any time.
+export const BOM_TOAST_MS = 3500;
+export const BOM_DROPPED_TOAST_MS = 8000;
+export const bomDroppedToastMs = (msg) => (msg ? BOM_DROPPED_TOAST_MS : BOM_TOAST_MS);
