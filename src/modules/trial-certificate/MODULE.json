@@ -29,7 +29,8 @@
   "core": {
     "utils": [
       "utils/brandLogo.js",
-      "utils/handoverLogic.js"
+      "utils/handoverLogic.js",
+      "utils/holdRule.js"
     ]
   },
   "npm": [
