@@ -118,6 +118,10 @@ const leak = doc.match(/Ramesh Patel|Suresh Rana|INTERNAL-REMARK|re-machined|Mot
 ok("customer report has no worker team, remarks, delays, time targets, holds or ratings", !leak, leak ? `found "${leak[0]}" near: ${doc.slice(Math.max(0, leak.index - 80), leak.index + 40).replace(/\n/g, " | ")}` : "");
 let sz = await sigBoxes();
 ok("customer report signatures are small (≤160×60)", sz.every((r) => r.w <= 160 && r.h <= 60), JSON.stringify(sz));
+// 2026-12-09 — an old certificate (checkBy* data) shows exactly 2 signers, the second still "Check By Service Engineer".
+{ const tc = await p.evaluate(() => { const s = document.querySelector("[data-report-trial] .tc-sigs"); return s ? { n: s.getAttribute("data-tc-signers"), t: s.innerText.replace(/\s+/g, " ") } : null; });
+  ok("customer report: old certificate shows 2 signers, the second as Check By Service Engineer", !!(tc && tc.n === "2" && /Check By Service Engineer/i.test(tc.t) && /Service Eng\./.test(tc.t) && !/helper/i.test(tc.t)), JSON.stringify(tc));
+  if (process.env.SHOTS_DIR) { await p.locator("[data-report-trial] .tc-sigs").first().scrollIntoViewIfNeeded(); await p.locator("[data-report-trial]").first().screenshot({ path: `${process.env.SHOTS_DIR}/report-2-signatures.png` }).catch(() => {}); } }
 await shoot("1-customer-report");
 await close();
 

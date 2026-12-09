@@ -656,3 +656,20 @@ test("The tap vibration is very light (10 ms) and on unless switched off (2026-1
   assert.equal(HP.readHapticPref({ getItem: () => null }), true);
   assert.equal(HP.readHapticPref({ getItem: () => "off" }), false);
 });
+
+// Owner 2026-12-09 12:22 IST (labels 13:22: "Check By Service Engineer", "Assisted By (Technician)"): "एक मेन साइन होगी … और साइन का ऑप्शन 3 भी दे सकते हो … अगर खाली 3 में से दो ने ही किए तो रिपोर्ट में 2 ही साइन दिखनी चाहिए".
+// Rule 18 (overrun reason) is unchanged; this sits beside it.
+test("Trial Certificate sign-off: the main signer (Machine Set and Trial By, name + signature) is required to confirm; optional Check By Service Engineer and Assisted By (Technician); reports show only who signed (2026-12-09)", () => {
+  const SVG = "<svg/>";
+  assert.deepEqual(TC.tcMainSignMissing({ checkByName: "S", checkBySignature: SVG }), ["name", "signature"]);
+  assert.deepEqual(TC.tcMainSignMissing({ trialByName: "T", trialBySignature: SVG }), []);
+  const main = { trialByName: "T", trialBySignature: SVG };
+  assert.equal(TC.tcSigners(main).length, 1);
+  assert.equal(TC.tcSigners({ ...main, checkByName: "S", checkBySignature: SVG }).length, 2);
+  assert.equal(TC.tcSigners({ ...main, checkByName: "S", checkBySignature: SVG, helper2Name: "H", helper2Signature: SVG }).length, 3);
+  assert.equal(TC.tcSigners({ ...main, checkByName: "S", checkBySignature: SVG })[1].title, "Check By Service Engineer", "old checkBy data keeps its label");
+  assert.equal(TC.tcSigners({ ...main, helper2Name: "A", helper2Signature: SVG })[1].title, "Assisted By (Technician)");
+  assert.equal(TC.tcSigners({ ...main, checkByName: "S" }).length, 1, "a co-signer name without a signature is not a signer");
+  const M = readSrc("src/modules/trial-certificate/TrialCertificateModal.jsx");
+  assert.match(M, /if \(mainMissing\.length > 0\) \{\s*showStage\("edit"\);\s*setFormError\(TC_MAIN_SIGN_TEXT\);/);
+});

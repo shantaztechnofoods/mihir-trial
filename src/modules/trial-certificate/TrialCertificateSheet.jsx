@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { localIsoDate } from "../../stores/localDate.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
-import { tcSignedDate } from "./certRules.js";
+import { tcSignedDate, tcSigners } from "./certRules.js";
 import { SrmCertificateSheet } from "./SrmCertificateSheet.jsx";
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
@@ -82,6 +82,7 @@ export function mkTrialCert() {
     electricalLoad: { rPhase:"", yPhase:"", bPhase:"" },
     trialByName:"", trialBySignature:"",
     checkByName:"", checkBySignature:"",
+    helper2Name:"", helper2Signature:"",
     note:"",
   };
 }
@@ -110,8 +111,11 @@ export const TC_SHEET_CSS = [
   ".tc-sigbox{text-align:center;min-width:0}",
   ".tc-sigimg{height:14mm;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid #111;padding-bottom:1mm}",
   ".tc-sigimg img{max-height:15mm;max-width:100%}",
-  ".tc-sigcap{margin-top:1.5mm;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em}",
-  ".tc-signame{margin-top:1mm;min-height:4mm;font-size:10.5px}",
+  ".tc-sigcap{margin-top:1.5mm;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;overflow-wrap:anywhere}",
+  ".tc-signame{margin-top:1mm;min-height:4mm;font-size:10.5px;overflow-wrap:anywhere}",
+  "@media screen and (max-width:430px){.tc-sigs{gap:3mm}.tc-sigbox{min-width:0}.tc-sigcap{font-size:8.5px;letter-spacing:0;overflow-wrap:normal;word-break:normal}.tc-signame{font-size:9.5px}.tc-sheet .tc-sigs .tc-sigimg img{max-width:100% !important}"
+  + ".tc-sigs[data-tc-signers='1']{grid-template-columns:minmax(0,1fr) !important}.tc-sigs[data-tc-signers='2']{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.tc-sigs[data-tc-signers='3']{grid-template-columns:repeat(3,minmax(0,1fr)) !important}"
+  + ".tc-sigs>:last-child{grid-column:1/-1;justify-self:center;width:min(100%,62mm);margin-top:2mm}.tc-sigs>:last-child .tc-sigcap{overflow-wrap:normal;word-break:normal;font-size:clamp(8px,2.6vw,10px)}}",
   ".tc-foot{position:absolute;left:13mm;right:13mm;bottom:6mm;display:flex;justify-content:space-between;gap:4mm;border-top:1px solid #d1d5db;padding-top:1.5mm;font-size:8.5px;color:#6b7280}",
   // 2026-11-04 — letterhead on the stand-alone certificate; the slimmer embedded form.
   ".tc-lh{text-align:center;padding-bottom:2.5mm;margin-bottom:3mm;border-bottom:2.2pt double #8a8a8a}",
@@ -444,12 +448,13 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
 
       {embedded && !signatures ? (
         <div className="tc-signed-note">
-          Signed by {[c.trialByName ? `${c.trialByName} (machine set and trial)` : "", c.checkByName ? `${c.checkByName} (service engineer check)` : ""].filter(Boolean).join(" and ") || "—"}{tcSigSrc(c.trialBySignature) || tcSigSrc(c.checkBySignature) ? " — signatures in the signature register below." : " — no signature captured yet."}
+          Signed by {tcSigners(c).filter((g) => g.name).map((g) => `${g.name} (${g.role})`).join(" and ") || "—"}{tcSigners(c).some((g) => tcSigSrc(g.sig)) ? " — signatures in the signature register below." : " — no signature captured yet."}
         </div>
       ) : (
-        <div className="tc-sigs">
-          <TcSheetSig title="Machine Set and Trial By" name={c.trialByName} sig={c.trialBySignature} date={rptFmtD(tcSignedDate(c))} />
-          <TcSheetSig title="Check By Service Engineer" name={c.checkByName} sig={c.checkBySignature} date={rptFmtD(tcSignedDate(c))} />
+        <div className="tc-sigs" data-tc-signers={tcSigners(c).length} style={{ gridTemplateColumns: `repeat(${tcSigners(c).length + 1}, minmax(0, 1fr))` }}>
+          {tcSigners(c).map((g) => (
+            <TcSheetSig key={g.key} title={g.title} name={g.name} sig={g.sig} date={rptFmtD(tcSignedDate(c))} />
+          ))}
           <TcSheetSig title={`For ${(company && String(company.name || "").trim()) || RPT_LEGAL_NAME}`} showName={false} />
         </div>
       )}

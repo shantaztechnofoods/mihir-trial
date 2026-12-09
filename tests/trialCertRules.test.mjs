@@ -48,7 +48,9 @@ test("printed signature date uses signedAt, never updatedAt", () => {
   assert.equal(tcSignedDate(null), "");
   const sheet = rd("src/modules/trial-certificate/TrialCertificateSheet.jsx");
   assert.ok(!/rptFmtD\(c\.updatedAt/.test(sheet), "signature date must not follow updatedAt");
-  assert.equal((sheet.match(/rptFmtD\(tcSignedDate\(c\)\)/g) || []).length, 2);
+  // 2026-12-09 — one signer box per person who signed (main, Helper, Helper 2), each dated by tcSignedDate.
+  assert.equal((sheet.match(/rptFmtD\(tcSignedDate\(c\)\)/g) || []).length, 1);
+  assert.match(sheet, /tcSigners\(c\)\.map\(\(g\) => \(\s*<TcSheetSig key=\{g\.key\} title=\{g\.title\} name=\{g\.name\} sig=\{g\.sig\} date=\{rptFmtD\(tcSignedDate\(c\)\)\} \/>/);
 });
 
 test("modal: reason box on both steps, Confirm disabled, no outside-tap close, no window.confirm", () => {
