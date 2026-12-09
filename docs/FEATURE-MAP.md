@@ -22,7 +22,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 **Purpose:** the frame around every module: login, sidebar, search, notifications, permissions, state and saving.
 
-* **Login** (`LoginPage`, `app/LoginPage.jsx:120`): username/password sign-in (`handleSubmit` `:134`),
+* **Login** (`LoginPage`, `app/LoginPage.jsx:134`): username/password sign-in (`handleSubmit` `:167`),
   Show/Hide password `:297`, Retry when the server cannot be reached `:249`, and a cinematic 3D logo intro
   (`shared/components/LoginBrand3D.jsx`, `shantazLogoScene.js`). "Sign in again" banner when the session expires `app/App.jsx:858`.
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:18`), collapse/expand `Sidebar.jsx:135`,
@@ -60,6 +60,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   marked `data-needs-net` refuse to save while offline (no offline queue; owner decision 3 Nov).
 * **Sentry** error reporting (`shared/sentry.js`), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
   **motion** (count-ups, view transitions, celebrate tick; `shared/motion/*`, `utils/worldMotion.js`).
+* **Motion 4** (2026-12-09, owner "logic badalna nahi … jitna accha touch de pao", visual only; `shared/ui/motion4.css`,
+  imported once in `main.jsx`): named tokens `--dur-fast/base/slow`, `--ease-in-out`, `--ease-spring`, `--stagger`; stat
+  tiles (`.dash-tile`, `.kpi-tile`, `.hero-tile`) fade + rise 6 px, 30 ms apart (max 6 steps) when a page mounts; clickable
+  Dashboard tiles lift 2 px on mouse hover; a field the UI already marks `aria-invalid` shakes once (4 px); calmer skeleton
+  sheen; one global `prefers-reduced-motion` switch (durations 0.01 ms, loops once, spinners untouched). Count-up display
+  hook `useCountUp` (`shared/motion/useCountUp.js`, used by `shared/ui/Count.jsx`): the real final number is always the
+  DOM text. Machine Tracker (`.mt-premium`) is skipped by every rule.
 * **Ready machines popup** for Super Admin/Admin: new Ready machines since the last visit
   (`modules/machine-tracker/ReadyMachinesPopup.jsx`, mounted `app/App.jsx:1544`, rules `utils/readyPopup.js`).
 
@@ -141,6 +148,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   AFTER the photos and three.js have downloaded, or WebGL context lost → back to Line with a note
   (`tests/dashboard3dSafe.test.mjs`, `tests/dashboard3dQuality.test.mjs`). Late words: Delayed list and
   Production Line say "Late by 3h", same as the Machine Tracker card (`tests/lateByWording.test.mjs`).
+  3D skill note (perf/dashboard-3d-toggle, 2026-12-09): "dispose everything when switching back to Line" now means
+  everything EXCEPT one reused WebGL renderer (`line3d.js` `takeRenderer`): the scene, its geometries, materials,
+  textures, listeners and render loop are still disposed on every switch, but the one renderer (its WebGL context,
+  compiled shader programs and PMREM environment texture) is kept and its canvas re-attached, which keeps the
+  Line ↔ 3D toggle fast. It is disposed and re-created when the WebGL context was lost or the device check mode
+  (safe / full) or phone budget changes. A phone width-bucket change after the scene is built only re-fits the stage.
 
 **Data flow:** reads items, POs, follow-ups, pendingLog, machineLog, handovers and stock_movements. Writes nothing.
 
@@ -720,6 +733,13 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
 
 See §0. Accounts are created in User Management (no sign-up form on the login page).
 
+* **Login ease** (ui/login-ease, owner 2026-12-09 11:29 IST; UI only, the auth call is unchanged): a **Caps Lock is on**
+  note under the password (`getModifierState("CapsLock")` on key events, `role="alert"`); the username is **remembered on
+  this device** after a successful sign-in only (`erp_login_username`, `REMEMBER_USER_KEY`; the password is never stored),
+  pre-filled next time (also in the index.html boot copy) with a **Not you? Clear** link; a wrong login gives a small
+  **form shake** (`.lg-form.is-shake`, off under reduced motion) next to the unchanged error text; Sign In shows
+  **Signing in…** with a spinner and is disabled while the request runs. Tests: `tests/loginEase.test.mjs`, `tests/e2e/login-ease.mjs`.
+
 * **Phone session safety** (`auth/sessionDecisions.js`, used by `auth/AuthContext.jsx`; fix/phone-session 2026-12-06):
   a tab refocus that re-fires SIGNED_IN for the user already on screen is ignored (`authEventAction`); a reload that fails,
   times out or returns empty roles keeps the signed-in worker and retries quietly in the background (`decideSessionLoad`,
@@ -1044,7 +1064,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleSetWorkingDay` | `src/app/App.jsx:1000` |
 | `handleStageUpdate` | `src/modules/machine-tracker/MachinePage.jsx:1653` |
 | `handleStartProduction` | `src/modules/machine-tracker/handlers.js:145` |
-| `handleSubmit` | `src/app/LoginPage.jsx:134` |
+| `handleSubmit` | `src/app/LoginPage.jsx:167` |
 | `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:1116` |
 | `handleTest` | `src/modules/whatsapp/WhatsAppPage.jsx:236` |
 | `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:358` |
@@ -1060,7 +1080,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `HistoryPage` | `src/modules/reports/HistoryPage.jsx:208` |
 | `InventoryPage` | `src/modules/item-master/InventoryPage.jsx:433` |
 | `InwardPage` | `src/modules/inward/InwardPage.jsx:29` |
-| `LoginPage` | `src/app/LoginPage.jsx:120` |
+| `LoginPage` | `src/app/LoginPage.jsx:134` |
 | `MachinePage` | `src/modules/machine-tracker/MachinePage.jsx:124` |
 | `OrderPipelinePage` | `src/modules/order-pipeline/OrderPipelinePage.jsx:23` |
 | `OutwardPage` | `src/modules/outward/OutwardPage.jsx:29` |
