@@ -50,6 +50,7 @@
     ],
     "utils": [
       "utils/handoverLogic.js",
+      "utils/holdRule.js",
       "utils/rackSlots.js"
     ]
   },

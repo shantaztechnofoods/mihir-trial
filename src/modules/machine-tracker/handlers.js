@@ -1143,6 +1143,7 @@ export function createMachineTrackerHandlers(shell) {
   const handleSubmitDuringWorkChecklist = async ({ machine, template, answers, stage = "during_work", department = null }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     if (!machine || !template) return { success: false, error: "Missing machine or template" };
+    const heldCheck = refuseIfHeld(machineLog.find((m) => String(m.id) === String(machine.id)) || machine); if (heldCheck) return heldCheck;   // 2026-12-09 12:09 IST (owner): a held machine also refuses the checklist (utils/holdRule.js)
     const isStart = stage !== "during_work";
     const dept = department || machine.currentDepartment || machine.stage;
     const snap = snapshotResponse({
@@ -1435,6 +1436,7 @@ export function createMachineTrackerHandlers(shell) {
 
   const handleUploadAttachment = async ({ machineId, department, stage, file, caption, isCustomerVisible }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    const heldUpload = refuseIfHeld(machineLog.find((m) => String(m.id) === String(machineId))); if (heldUpload) return heldUpload;   // 2026-12-09 12:09 IST (owner): a held machine also refuses adding a file (utils/holdRule.js)
     const res = await uploadAttachment({
       machineId, department, stage, file, caption,
       isCustomerVisible: !!isCustomerVisible,
@@ -1454,6 +1456,7 @@ export function createMachineTrackerHandlers(shell) {
 
   const handleDeleteAttachment = async (id) => {
     const a = attachments.find((x) => x.id === id);
+    const heldDelete = refuseIfHeld(a ? machineLog.find((m) => String(m.id) === String(a.machineId)) : null); if (heldDelete) return heldDelete;   // 2026-12-09 12:09 IST (owner): a held machine also refuses removing a file (utils/holdRule.js)
     const res = await deleteAttachment(id);
     if (!res.success) return res;
     setAttachments((prev) => prev.filter((x) => x.id !== id));

@@ -281,7 +281,7 @@ test("A signature is required on every Accept (2026-11-02)", async () => {
   }
 });
 
-test("A machine ON HOLD allows only Release: no start production, Change stage, Finish & Transfer, Accept, rack fill / remove / send, pull back or Trial Certificate until the hold is released (2026-12-09)", async () => {
+test("A machine ON HOLD allows only Release: no start production, Change stage, Finish & Transfer, Accept, rack fill / remove / send, pull back, Trial Certificate, Report Issue, During-Work checklist or adding / removing files until the hold is released; viewing stays open (2026-12-09; Report Issue, checklist and files added 2026-12-09 12:09 IST)", async () => {
   const held = machine({ holdActive: true, holdReason: "No power" });
   const { h } = mtHandlers({ machineLog: [held], handovers: [handover()] });
   const a = await quiet(() => h.handleAcceptHandover({ handoverId: 11, signatureSvg: SIG }));
@@ -299,6 +299,13 @@ test("A machine ON HOLD allows only Release: no start production, Change stage, 
   assert.equal((await quiet(() => h4.handleUpdateMachineStage(7, "Trial"))).error, B);
   const { h: h5 } = mtHandlers({ machineLog: [{ ...held, pendingHandoverId: 11 }], handovers: [handover({ fromDepartment: "Electrical", toDepartment: "Trial" })] });
   assert.equal((await h5.handlePullBackHandover({ handoverId: 11, reason: "wrong" })).error, B);
+  // 2026-12-09 12:09 IST (owner: "5 नंबर वाला भी करो, 4 नंबर वाला भी") — Report Issue, the During-Work checklist and
+  // adding / removing files are refused too (behaviour: tests/mtHoldBlocksMore.test.mjs).
+  const { h: h6 } = mtHandlers({ machineLog: [held], attachments: [{ id: 501, machineId: 7, department: "Electrical", fileName: "a.pdf" }] });
+  assert.equal((await h6.handleSubmitDuringWorkChecklist({ machine: held, template: { id: "t1", name: "x", items: [] }, answers: [] })).error, B);
+  assert.equal((await h6.handleUploadAttachment({ machineId: 7, department: "Electrical", stage: "Electrical", file: { name: "a.pdf", type: "application/pdf", size: 10 } })).error, B);
+  assert.equal((await h6.handleDeleteAttachment(501)).error, B);
+  assert.match(readSrc("src/modules/pending-jobs/handlers.js"), /const heldRaise = refuseIfHeld\(machine\); if \(heldRaise\) return heldRaise;/);
 });
 
 test("Release ON HOLD needs a written reason of 3+ letters, saved in history and the audit log; every logged-in user may release (2026-12-09)", async () => {
