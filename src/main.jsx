@@ -18,6 +18,7 @@ import { startSentry, setSentryUser } from './shared/sentry.js'
 import './shared/ui/sheet.css'
 import './shared/ui/consistency.css'
 import './shared/ui/tablet.css'
+import './shared/ui/motion4.css'
 import './shared/ui/polish.css'
 
 // ── Boot build marker ──────────────────────────────────────────────────────────

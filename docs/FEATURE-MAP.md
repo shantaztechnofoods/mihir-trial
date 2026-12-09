@@ -60,6 +60,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   marked `data-needs-net` refuse to save while offline (no offline queue; owner decision 3 Nov).
 * **Sentry** error reporting (`shared/sentry.js`), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
   **motion** (count-ups, view transitions, celebrate tick; `shared/motion/*`, `utils/worldMotion.js`).
+* **Motion 4** (2026-12-09, owner "logic badalna nahi … jitna accha touch de pao", visual only; `shared/ui/motion4.css`,
+  imported once in `main.jsx`): named tokens `--dur-fast/base/slow`, `--ease-in-out`, `--ease-spring`, `--stagger`; stat
+  tiles (`.dash-tile`, `.kpi-tile`, `.hero-tile`) fade + rise 6 px, 30 ms apart (max 6 steps) when a page mounts; clickable
+  Dashboard tiles lift 2 px on mouse hover; a field the UI already marks `aria-invalid` shakes once (4 px); calmer skeleton
+  sheen; one global `prefers-reduced-motion` switch (durations 0.01 ms, loops once, spinners untouched). Count-up display
+  hook `useCountUp` (`shared/motion/useCountUp.js`, used by `shared/ui/Count.jsx`): the real final number is always the
+  DOM text. Machine Tracker (`.mt-premium`) is skipped by every rule.
 * **Ready machines popup** for Super Admin/Admin: new Ready machines since the last visit
   (`modules/machine-tracker/ReadyMachinesPopup.jsx`, mounted `app/App.jsx:1544`, rules `utils/readyPopup.js`).
 
