@@ -25,6 +25,7 @@ harden-stress 25
 inp-guard 43
 inward-outward-stock 30
 live-sync 37
+login-ease 40
 login-speed 93
 machine-journey-ready 55
 mobile-sweep 107

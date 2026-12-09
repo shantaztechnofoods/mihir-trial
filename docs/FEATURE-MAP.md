@@ -22,7 +22,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 **Purpose:** the frame around every module: login, sidebar, search, notifications, permissions, state and saving.
 
-* **Login** (`LoginPage`, `app/LoginPage.jsx:120`): username/password sign-in (`handleSubmit` `:134`),
+* **Login** (`LoginPage`, `app/LoginPage.jsx:134`): username/password sign-in (`handleSubmit` `:167`),
   Show/Hide password `:297`, Retry when the server cannot be reached `:249`, and a cinematic 3D logo intro
   (`shared/components/LoginBrand3D.jsx`, `shantazLogoScene.js`). "Sign in again" banner when the session expires `app/App.jsx:858`.
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:18`), collapse/expand `Sidebar.jsx:135`,
@@ -724,6 +724,13 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
 
 See §0. Accounts are created in User Management (no sign-up form on the login page).
 
+* **Login ease** (ui/login-ease, owner 2026-12-09 11:29 IST; UI only, the auth call is unchanged): a **Caps Lock is on**
+  note under the password (`getModifierState("CapsLock")` on key events, `role="alert"`); the username is **remembered on
+  this device** after a successful sign-in only (`erp_login_username`, `REMEMBER_USER_KEY`; the password is never stored),
+  pre-filled next time (also in the index.html boot copy) with a **Not you? Clear** link; a wrong login gives a small
+  **form shake** (`.lg-form.is-shake`, off under reduced motion) next to the unchanged error text; Sign In shows
+  **Signing in…** with a spinner and is disabled while the request runs. Tests: `tests/loginEase.test.mjs`, `tests/e2e/login-ease.mjs`.
+
 * **Phone session safety** (`auth/sessionDecisions.js`, used by `auth/AuthContext.jsx`; fix/phone-session 2026-12-06):
   a tab refocus that re-fires SIGNED_IN for the user already on screen is ignored (`authEventAction`); a reload that fails,
   times out or returns empty roles keeps the signed-in worker and retries quietly in the background (`decideSessionLoad`,
@@ -1049,7 +1056,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleSetWorkingDay` | `src/app/App.jsx:1000` |
 | `handleStageUpdate` | `src/modules/machine-tracker/MachinePage.jsx:1653` |
 | `handleStartProduction` | `src/modules/machine-tracker/handlers.js:145` |
-| `handleSubmit` | `src/app/LoginPage.jsx:134` |
+| `handleSubmit` | `src/app/LoginPage.jsx:167` |
 | `handleSubmitDuringWorkChecklist` | `src/modules/machine-tracker/handlers.js:1116` |
 | `handleTest` | `src/modules/whatsapp/WhatsAppPage.jsx:236` |
 | `handleToggleStatus` | `src/modules/users-roles/UserManagementPage.jsx:358` |
@@ -1065,7 +1072,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `HistoryPage` | `src/modules/reports/HistoryPage.jsx:208` |
 | `InventoryPage` | `src/modules/item-master/InventoryPage.jsx:433` |
 | `InwardPage` | `src/modules/inward/InwardPage.jsx:29` |
-| `LoginPage` | `src/app/LoginPage.jsx:120` |
+| `LoginPage` | `src/app/LoginPage.jsx:134` |
 | `MachinePage` | `src/modules/machine-tracker/MachinePage.jsx:124` |
 | `OrderPipelinePage` | `src/modules/order-pipeline/OrderPipelinePage.jsx:23` |
 | `OutwardPage` | `src/modules/outward/OutwardPage.jsx:29` |
