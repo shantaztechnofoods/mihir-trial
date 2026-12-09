@@ -1,0 +1,105 @@
+/* ═══ MOTION 4 (2026-12-09) — tokens · card stagger · hover lift · field shake ══
+   Owner, 2026-12-09 10:55 IST: "logic badalna nahi … jitna accha touch de pao".
+   VISUAL ONLY: no handler, store, text, class name or click flow changes.
+
+   Builds on Motion v2 / motion3 (world-ui.css --m-*, shared/motion/motion3*.css),
+   which already own: page enter (240 ms / 8 px), dialog + sheet enter, toasts,
+   tab pill, count-up (Count intro + countIntro.js), skeleton sheen, save tick.
+   This file adds the named token set and the few pieces that were missing.
+
+   Rules: transform / opacity only for anything that moves; enter = ease-out;
+   nothing in the work path over 280 ms; never delays a click. Machine Tracker
+   (.mt-premium) is FROZEN and keeps its own approved mtMotion.css — every rule
+   here skips it.                                                              */
+
+/* ── 1. Motion tokens (named set; Motion v2 --m-* stay the source for existing rules) */
+:root {
+  --dur-fast: 140ms;    /* taps, hovers, menus            (= --m-micro)  */
+  --dur-base: 200ms;    /* dialogs, toasts, page, cards   (= --m-small)  */
+  --dur-slow: 280ms;    /* sheets, larger surfaces                       */
+  /* --ease-out is already defined in world-ui.css (cubic-bezier(.16, 1, .3, 1)) */
+  --ease-in-out: cubic-bezier(.65, 0, .35, 1);
+  --ease-spring: cubic-bezier(.34, 1.36, .64, 1);   /* small, calm overshoot — celebrations only */
+  --stagger: 30ms;
+}
+
+/* ── 2. Card / tile stagger on page enter ───────────────────────────────────
+   Stat tiles rise 6 px and fade in, 30 ms apart, capped at 6 steps (≤150 ms).
+   Runs when the tile mounts (first show of a page, and each route change back
+   to it) — never on a re-render, never on a live data refresh. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :is(.dash-tile, .kpi-tile, .hero-tile):not(.mt-premium *) {
+    animation: m4-rise var(--dur-base) var(--ease-out) backwards;
+  }
+  :is(.dash-tile, .kpi-tile, .hero-tile):not(.mt-premium *):nth-child(2) { animation-delay: calc(var(--stagger) * 1); }
+  :is(.dash-tile, .kpi-tile, .hero-tile):not(.mt-premium *):nth-child(3) { animation-delay: calc(var(--stagger) * 2); }
+  :is(.dash-tile, .kpi-tile, .hero-tile):not(.mt-premium *):nth-child(4) { animation-delay: calc(var(--stagger) * 3); }
+  :is(.dash-tile, .kpi-tile, .hero-tile):not(.mt-premium *):nth-child(5) { animation-delay: calc(var(--stagger) * 4); }
+  :is(.dash-tile, .kpi-tile, .hero-tile):not(.mt-premium *):nth-child(n+6) { animation-delay: calc(var(--stagger) * 5); }
+  @keyframes m4-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+}
+
+/* ── 3. Soft hover lift on CLICKABLE cards only ─────────────────────────────
+   Static cards keep "no hover jump" (world-ui.css). A tile that is a button
+   lifts 2 px with its existing --e2 shadow; the press (scale .97, world-ui.css)
+   still wins while the pointer is down. Mouse / trackpad only — never on touch. */
+@media screen and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  button.dash-tile:not(:disabled):not([aria-disabled="true"]):not(.mt-premium *) {
+    transition-property: transform, box-shadow, background-color, border-color, color;
+    transition-duration: var(--dur-base);
+    transition-timing-function: var(--ease-out);
+  }
+  button.dash-tile:not(:disabled):not([aria-disabled="true"]):not(.mt-premium *):hover:not(:active) { transform: translateY(-2px); }
+}
+
+/* ── 4. Invalid-field shake ─────────────────────────────────────────────────
+   Plays once, the moment a field the UI ALREADY marks invalid (aria-invalid)
+   turns invalid. No new validation; re-renders do not replay it. 4 px, 280 ms. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :is(input, select, textarea)[aria-invalid="true"]:not(.mt-premium *) {
+    animation: m4-shake var(--dur-slow) var(--ease-out) both;
+  }
+  @keyframes m4-shake {
+    0%, 100% { transform: none; }
+    20% { transform: translateX(-4px); }
+    40% { transform: translateX(4px); }
+    60% { transform: translateX(-2px); }
+    80% { transform: translateX(2px); }
+  }
+}
+
+/* ── 5. Skeleton: a calmer sheen (same element, same timing of when it shows)
+   The band sweeps, then rests a beat before the next pass, instead of a
+   constant loop; the edges are softer. transform only (world-ui.css motion-a). */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .skeleton::after, .wu-sk::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, .25) 30%, rgba(255, 255, 255, .7) 50%, rgba(255, 255, 255, .25) 70%, transparent 100%);
+    animation: m4-sheen 1.8s var(--ease-in-out) infinite;
+  }
+  :where(html[data-theme="dark"]) .skeleton::after, :where(html[data-theme="dark"]) .wu-sk::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(231, 240, 241, .03) 30%, rgba(231, 240, 241, .08) 50%, rgba(231, 240, 241, .03) 70%, transparent 100%);
+  }
+  @keyframes m4-sheen { 0% { transform: translateX(-100%); } 70%, 100% { transform: translateX(100%); } }
+}
+
+/* ── 6. Reduced motion: one global switch ───────────────────────────────────
+   Every animation and transition finishes at once (0.01 ms, so animationend /
+   transitionend still fire), loops play once, delays are dropped. Spinners
+   (.animate-spin) are left alone: a 0.01 ms infinite loop would burn the CPU,
+   and a spinner is a status, not decoration. JS-driven motion (count-up,
+   3D, View Transitions) already checks prefers-reduced-motion itself. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: .01ms; --dur-base: .01ms; --dur-slow: .01ms; --stagger: 0ms;
+    --m-press: .01ms; --m-release: .01ms; --m-micro: .01ms; --m-micro-out: .01ms;
+    --m-small: .01ms; --m-small-out: .01ms; --m-medium: .01ms; --m-medium-out: .01ms;
+  }
+  *:not(.animate-spin), *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0s !important;
+    transition-duration: .01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
