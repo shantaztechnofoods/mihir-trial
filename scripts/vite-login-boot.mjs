@@ -64,6 +64,7 @@ var hero="still";try{var n=navigator||{},rm=window.matchMedia&&window.matchMedia
 B.hero=hero;var P=R.querySelector(".lg-poster");if(P){if(hero!=="webgl")P.classList.remove("lg-poster--3d");P.setAttribute("data-hero",hero);}
 var u=R.querySelector("#login-username"),p=R.querySelector("#login-password"),f=R.querySelector("form"),eye=R.querySelector(".lg-eye"),btn=R.querySelector(".lg-submit");
 if(!u||!p||!f||!btn)return;
+try{var su=String(localStorage.getItem("erp_login_username")||"").trim();if(su&&!u.value)u.value=su;}catch(x){}
 var open=function(){p.readOnly=false;};p.addEventListener("pointerdown",open);p.addEventListener("focus",open);
 var fld=function(e,on){var x=e.target&&e.target.closest&&e.target.closest(".lg-field");if(x)x.classList[on?"add":"remove"]("is-focus");};
 R.addEventListener("focusin",function(e){fld(e,1);});R.addEventListener("focusout",function(e){fld(e,0);});

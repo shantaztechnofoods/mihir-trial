@@ -106,6 +106,7 @@
     {"id": "item-crud", "module": "item-master", "source": "§2", "description": "Add / Edit / Archive item; editing never changes stock; Quick Add / Remove Stock.", "ui": ["Add Item"], "symbols": ["handleCreateItemRow", "handleUpdateItemRow", "handleDeleteItemRow"], "status": "locked"},
     {"id": "stock-correction", "module": "item-master", "source": "§21", "description": "Super Admin Correct stock from the item detail.", "ui": ["Correct stock"], "symbols": ["handleInventoryCorrection"], "status": "locked"},
     {"id": "vendor-crud", "module": "vendors", "source": "§8", "description": "Add / edit / archive / restore vendors.", "ui": ["+ Add Vendor"], "symbols": ["handleAddVendor", "handleEditVendor", "handleDeleteVendor"], "status": "locked"},
-    {"id": "ready-final", "module": "machine-tracker", "source": "§9, §11", "description": "READY only through the Trial Certificate; Ready is final.", "ui": ["Certificate"], "symbols": ["handleUpdateTrialCertificate"], "status": "locked"}
+    {"id": "ready-final", "module": "machine-tracker", "source": "§9, §11", "description": "READY only through the Trial Certificate; Ready is final.", "ui": ["Certificate"], "symbols": ["handleUpdateTrialCertificate"], "status": "locked"},
+    {"id": "login-ease", "module": "app", "source": "§19", "description": "Login ease (owner 2026-12-09): Caps Lock note, username remembered on this device after a successful sign-in (never the password) with Not you? Clear, a small shake on a wrong login, busy Sign In button.", "ui": ["Caps Lock is on", "Not you?", "Signing in…"], "symbols": ["saveRememberedUser", "clearRemembered", "shakeForm"], "status": "locked"}
   ]
 }
