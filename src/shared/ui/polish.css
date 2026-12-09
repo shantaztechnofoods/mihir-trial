@@ -1,0 +1,95 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   DESIGN POLISH v1 (2026-12-09) — VISUAL ONLY. Loaded last (main.jsx).
+   Owner, 2026-12-09 10:55 IST: "logic badalna nahi ... aap jitna accha touch de pao".
+   No logic, data, words-removed, order or permission change. Every rule sits in
+   @media screen, so printed sheets (.mr-*, .rpt-*, trial certificate) are untouched.
+   Machine Tracker / Pending Jobs / Trial Certificate / BOM screens are NOT targeted.
+   Motion tokens (--dur-*, --ease-*, keyframes) belong to the motion system: none here.
+
+   Design tokens (aliases over the existing world-ui / consistency set — the identity
+   stays: owner blue action, graphite ink, paper on porcelain, Petrol Steel in dark)
+     Type     --ds-fs-xs 12 · sm 13 · md 14 · lg 16 · xl 20 · 2xl 24 · 3xl 30
+     Space    --ds-sp-1 4 · 2 8 · 3 12 · 4 16 · 5 20 · 6 24 · 8 32
+     Radius   --ds-r-ctl 12 (buttons, inputs) · card 16 · sheet 20 · pill
+     Elevation --ds-e0 hairline · e1 resting card · e2 raised/hover · e3 overlay
+     Colour   --ds-action (owner blue) · --ds-ink 1-3 · --ds-paper · --ds-line
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --ds-fs-xs: 12px; --ds-fs-sm: 13px; --ds-fs-md: 14px; --ds-fs-lg: 16px; --ds-fs-xl: 20px; --ds-fs-2xl: 24px; --ds-fs-3xl: 30px;
+  --ds-sp-1: 4px; --ds-sp-2: 8px; --ds-sp-3: 12px; --ds-sp-4: 16px; --ds-sp-5: 20px; --ds-sp-6: 24px; --ds-sp-8: 32px;
+  --ds-r-ctl: 12px; --ds-r-card: 16px; --ds-r-sheet: 20px; --ds-r-pill: 999px;
+  --ds-action: #2E50D6; --ds-action-press: #2640B0;
+  --ds-ink: #0B1220; --ds-ink-2: #344054; --ds-ink-3: #5B6474;
+  --ds-paper: #FFFFFF; --ds-line: rgba(11, 18, 32, .10);
+  --ds-e0: 0 0 0 1px rgba(11, 18, 32, .08);
+  --ds-e1: 0 1px 2px rgba(11, 18, 32, .05), 0 0 0 1px rgba(11, 18, 32, .06);
+  --ds-e2: 0 8px 24px -12px rgba(11, 18, 32, .22), 0 0 0 1px rgba(11, 18, 32, .06);
+  --ds-e3: 0 24px 64px -24px rgba(7, 9, 14, .45), 0 0 0 1px rgba(11, 18, 32, .06);
+  --ds-th-bg: #F7F8FA;
+}
+html[data-theme="dark"] {
+  --ds-action: #3462E0; --ds-action-press: #2A52C4;
+  --ds-ink: #E8EEF0; --ds-ink-2: #C3CED3; --ds-ink-3: #9AA9B0;
+  --ds-paper: #14232A; --ds-line: rgba(255, 255, 255, .10);
+  --ds-e0: 0 0 0 1px rgba(255, 255, 255, .08);
+  --ds-e1: 0 1px 2px rgba(0, 0, 0, .3), 0 0 0 1px rgba(255, 255, 255, .06);
+  --ds-e2: 0 8px 24px -12px rgba(0, 0, 0, .6), 0 0 0 1px rgba(255, 255, 255, .08);
+  --ds-th-bg: #17262D;
+}
+
+@media screen {
+  /* ── 1 · Primary button: keep the owner-blue glass gradient (identity), but tighten
+         its glow. The old 22 px blue halo (65 % alpha) bled onto neighbouring buttons and
+         made "+ Add Item" / "+ New PO" look like a different product. Tokens only. ── */
+  :root:root { --g-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .36), inset 0 -1px 0 rgba(0, 0, 0, .14), 0 1px 2px rgba(11, 18, 32, .18), 0 4px 10px -4px rgba(46, 80, 214, .45);
+               --g-cta-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, .42), 0 2px 4px rgba(11, 18, 32, .18), 0 8px 16px -6px rgba(46, 80, 214, .55); }
+  :root:root[data-theme="dark"] { --g-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 -1px 0 rgba(0, 0, 0, .22), 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px -4px rgba(10, 132, 255, .45);
+                                  --g-cta-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, .4), 0 2px 4px rgba(0, 0, 0, .4), 0 8px 18px -6px rgba(10, 132, 255, .55); }
+
+  /* ── 2 · (withdrawn 2026-12-09, watcher on #542) An inner-scroll sticky table header
+         stopped Item Master loading more rows on 1366 laptops. A page-scroll sticky header
+         is not possible here with CSS alone: the table's horizontal-scroll box (needed for
+         the pinned Actions column) is its own scroll container. Needs a structural PR. ── */
+
+  /* ── 3 · Item Master KPI tiles: same information, about 30 % less height,
+         so the list is visible sooner (laptop and phone). ── */
+  html body .app-shell main[data-page="inventory"] .kpi-tile { padding: 14px 16px !important; min-height: 0 !important; }
+  html body .app-shell main[data-page="inventory"] .kpi-tile .kpi-value { font-size: 24px !important; }
+  html body .app-shell main[data-page="inventory"] .kpi-tile .mt-3\.5 { margin-top: 10px !important; }
+
+  /* ── 4 · Empty / no-result state in Item Master: readable size, calm ink. ── */
+  html body .app-shell main[data-page="inventory"] .wu-imtable-box td[colspan="11"] { font-size: var(--ds-fs-md) !important; color: var(--ds-ink-3) !important; line-height: 1.5; padding-top: 40px !important; padding-bottom: 40px !important; }
+
+  /* ── 5 · Phones (≤ 639 px) ── */
+  @media (max-width: 639px) {
+    /* Dashboard: the three big numbers sit side by side (were stacked, ~150 px each,
+       filling the whole first screen). Same tiles, same taps, same words. */
+    html body .app-shell main[data-page="dashboard"] div.grid:has(> .dash-tile--lg) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    html body .app-shell main[data-page="dashboard"] .dash-tile--lg { padding: 12px 10px 12px !important; border-radius: var(--ds-r-card) !important; min-height: 0; }
+    html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-value { font-size: 28px !important; line-height: 1.05; margin-top: 6px; }
+    html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-label { font-size: var(--ds-fs-sm) !important; line-height: 1.25; margin-top: 4px; }
+    html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-sub { font-size: var(--ds-fs-xs) !important; line-height: 1.3; white-space: normal !important; text-overflow: clip !important; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+    html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-head { gap: 4px; flex-wrap: wrap; }
+
+    /* Item Master: the lone fifth tile (Idle stock) spans the row instead of leaving a hole. */
+    html body .app-shell main[data-page="inventory"] [data-im-idle-card] { grid-column: span 2 / span 2; }
+    html body .app-shell main[data-page="inventory"] .kpi-tile { padding: 12px 14px !important; }
+    html body .app-shell main[data-page="inventory"] .kpi-tile .kpi-value { font-size: 22px !important; }
+  }
+
+  /* ── 6 · Phone tap targets: every small control in the opted-in pages reaches 44 px.
+         Only height floors (min-*), never a smaller size; MT / Pending Jobs / TC untouched. ── */
+  @media (max-width: 767px) {
+    html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="history"], [data-page="settings"], [data-page="users"]) :is(button, [role="button"], select):not(.sr-only):not([data-no-min]) { min-height: 44px; }
+    html body .app-shell main:is([data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"]) :is(select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"])) { min-height: 44px !important; }
+    html body .app-shell main:is([data-page="inventory"], [data-page="pipeline"], [data-page="vendors"], [data-page="users"]) td button { min-width: 44px; }
+  }
+
+  /* ── 7 · Dark mode: table header and empty state follow the Petrol palette
+         (the inline light header fill showed as a pale band in dark). ── */
+  html[data-theme="dark"] body .app-shell main[data-page="inventory"] .wu-imtable-box thead tr { background: var(--ds-th-bg) !important; }
+  html[data-theme="dark"] body .app-shell main[data-page="inventory"] .wu-imtable-box thead th { color: var(--ds-ink-3) !important; }
+
+  /* ── 8 · Login: calmer card edge and a clear focus ring on the fields. ── */
+  .lg-root input:focus-visible { outline: none; box-shadow: 0 0 0 3px rgba(76, 123, 244, .45) !important; }
+}

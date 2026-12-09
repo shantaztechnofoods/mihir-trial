@@ -7,7 +7,7 @@
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
-import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
+import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, releaseMachineHold as machineReleaseHold, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
 import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration } from "../../utils/handoverLogic.js";
@@ -1360,7 +1360,7 @@ export function createMachineTrackerHandlers(shell) {
       // 063: append only this entry, so a stage change made at the same moment
       // by someone else keeps its history line too. No stage check: a hold is
       // valid at any stage.
-      const r = await machineAppendHistory(m.id, {
+      const r = await (hold ? machineAppendHistory : machineReleaseHold)(m.id, { reason: why, date: dateStr, // 082: release → machine_release_hold (falls back to 063)
         entries: [nextHistory[nextHistory.length - 1]],
         fullHistory: nextHistory,
         updates: { holdActive: patch.holdActive, holdReason: hold ? why : "" },

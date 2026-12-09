@@ -135,6 +135,7 @@ offline dev.
     Pure additions always pass. Never add that label or line without the owner's real yes in chat.
     A new feature adds its entry to `docs/FEATURES.json` in the same PR. Check locally with
     `node scripts/logic-lock.mjs --base origin/main`.
+    **Machine Tracker, Pending Jobs and Trial Certificate are LOCKED in Trial (logic-lock); any change to an existing line needs the owner's approval** (owner, 2026-12-09 09:37): every file under `src/modules/{machine-tracker,pending-jobs,trial-certificate}/` is protected by rule (c).
 
 15. **Nothing may silently disappear for any role.** `tests/e2e/role-visibility.mjs`
     records which key buttons, menus, tiles, bell alert types and form sections
