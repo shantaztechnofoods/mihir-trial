@@ -123,6 +123,7 @@
       "utils/departmentHeads.js",
       "utils/handoverLogic.js",
       "utils/haptics.js",
+      "utils/holdRule.js",
       "utils/online.js",
       "utils/rackSlots.js",
       "utils/ratingLogic.js",

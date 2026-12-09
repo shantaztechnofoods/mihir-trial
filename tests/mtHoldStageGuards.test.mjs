@@ -27,19 +27,23 @@ test("Hold and Change stage run under the shared in-flight lock (own mt- keys, s
   assert.match(H, /const handleSetMachineHold = async \(args\) => mtHoldStageLocks\.run\(`mt-hold:\$\{args\?\.machineId\}`, \(\) => setMachineHoldOnce\(args \|\| \{\}\)\);/);
 });
 
-test("Hold handler refuses a machine outside the user's departments (admins and unassigned users unscoped)", () => {
+test("Hold handler refuses PUTTING ON HOLD a machine outside the user's departments (admins and unassigned users unscoped)", () => {
   const body = slice(H, "const handleSetMachineHold = async", "const handleDeleteMachine = async");
   // 2026-12-07 (fix/mt-regressions, 03 #1) — the database rule (holdAllowedByDb): the receiving
   // department of a waiting hand-over may NOT Resume (the database refused it). Behaviour: tests/mtRegressions.test.mjs.
-  assert.match(body, /if \(!holdAllowedByDb\(\{ isAdmin, canDo: authCanDo, departments: currentUser\?\.departments, machine: m \}\)\) return \{ success: false, error: "This machine is not in your department\." \};/);
+  // 2026-12-09 (owner, PR feat/mt-hold-release-only) — the department rule now applies to putting ON HOLD
+  // only; Release is open to every logged-in user (tests/mtHoldReleaseOnly.test.mjs).
+  assert.match(body, /if \(hold && !holdAllowedByDb\(\{ isAdmin, canDo: authCanDo, departments: currentUser\?\.departments, machine: m \}\)\) return \{ success: false, error: "This machine is not in your department\." \};/);
   assert.ok(body.indexOf("holdAllowedByDb(") < body.indexOf("setMachineLog((prev)"), "checked before the optimistic write");
 });
 
-test("Hold / Release button is shown only for a machine in the user's department", () => {
+test("Hold button is shown only for a machine in the user's department; Release for every logged-in user", () => {
   assert.match(P, /const canHoldMachine = \(m\) => canHoldAny && holdAllowedByDb\(\{ isAdmin: isAdminUser, canDo, departments: assignedDepartments, machine: m \}\);/, "same rule as the database (2026-12-07)");
-  assert.match(P, /\{!isComplete && canHoldMachine\(machine\) && \(/, "admin card");
-  assert.match(P, /const holdBtn = \(m\) => \(canHoldM && canHoldMachine\(m\)\) \?/, "staff card");
-  assert.match(P, /held: !!m\.holdActive, canResume: canHoldMachine\(m\),/, "next-step Resume");
+  // 2026-12-09 (owner) — Release: canReleaseMachine (any logged-in user); Put on hold: canHoldMachine.
+  assert.match(P, /const canReleaseMachine = \(m\) => !!onSetMachineHold && mayReleaseHold\(currentUser, m\);/);
+  assert.match(P, /\{!isComplete && \(machine\.holdActive \? canReleaseMachine\(machine\) : canHoldMachine\(machine\)\) && \(/, "admin card");
+  assert.match(P, /const holdBtn = \(m\) => \(m && m\.holdActive \? canReleaseMachine\(m\) : \(canHoldM && canHoldMachine\(m\)\)\) \?/, "staff card");
+  assert.match(P, /held: !!m\.holdActive, canResume: canReleaseMachine\(m\),/, "next-step Resume");
   assert.ok(!/onSetMachineHold && \(isAdminUser \|\| canFinishTransfer\(canDo\) \|\| canDo\("machines", "updateStage"\)\) && \(/.test(P), "old ungated card check is gone");
 });
 

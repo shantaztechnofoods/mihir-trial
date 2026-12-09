@@ -31,6 +31,7 @@ ok("tab A hides Finish live", await A.locator('[data-staff-finish="1"]').count()
 await A.locator('[data-staff-release-hold="1"]').click(); await A.waitForTimeout(300);
 ok("tab A release popup open", await A.locator("[data-hold-modal]").count() === 1);
 await B.locator('[data-staff-release-hold="1"]').click(); await B.waitForTimeout(300);
+await B.locator("[data-hold-reason]").fill("Live sync done");
 await B.locator("[data-hold-confirm]").click(); await B.waitForTimeout(900);
 await A.waitForTimeout(500);
 ok("tab A popup closed after someone else changed the machine", await A.locator("[data-hold-modal]").count() === 0);
