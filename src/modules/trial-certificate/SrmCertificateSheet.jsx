@@ -26,7 +26,7 @@ export const SRM_SHEET_CSS = [
   // and pages 2-3 carry a running header (company, title, machine, page X of 3).
   // Scoped to the stand-alone pages (.tc-srm-page): the embedded report copy is unchanged.
   ".tc-srm-block{break-inside:avoid;page-break-inside:avoid}",
-  ".tc-srm .tc-srm-page .tc-sec{margin-top:5.2mm;margin-bottom:1.2mm;break-after:avoid;page-break-after:avoid}",
+  ".tc-srm .tc-srm-page .tc-sec{margin-top:4.6mm;margin-bottom:1.2mm;break-after:avoid;page-break-after:avoid}",
   ".tc-srm .tc-srm-page thead{display:table-header-group}",
   ".tc-srm .tc-srm-page tr{break-inside:avoid;page-break-inside:avoid}",
   ".tc-srm .tc-srm-page th{height:6.6mm;padding:.6mm 2mm}",
@@ -45,7 +45,7 @@ export const SRM_SHEET_CSS = [
   ".tc-srm .tc-tick{display:inline-flex;align-items:center;gap:1mm;margin:0 1.2mm;font-size:8.4px;font-weight:600;letter-spacing:.04em;color:#4a505a;white-space:nowrap}",
   ".tc-srm .tc-tick i{display:inline-block;width:3.6mm;height:3.6mm;border:.8pt solid #4a505a;border-radius:.6mm;background:#fff}",
   ".tc-srm .tc-srm-page .tc-note{min-height:30mm;padding:0 2.5mm;line-height:7.5mm;font-size:10.5px;border-bottom:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(7.5mm - .5pt),#c9cdd3 calc(7.5mm - .5pt),#c9cdd3 7.5mm)}",
-  ".tc-srm .tc-srm-page .tc-sigs{margin-top:6mm;gap:5mm}",
+  ".tc-srm .tc-srm-page .tc-sigs{margin-top:4.5mm;gap:5mm}",
   ".tc-srm .tc-srm-page .tc-sigimg{height:17mm}",
   ".tc-srm .tc-srm-run{align-items:flex-end;padding-bottom:2.2mm;margin-bottom:1.5mm;border-bottom:.9pt solid #b3141f}",
   ".tc-srm .tc-srm-run b{display:block;font-size:10.5px;letter-spacing:.17em;color:#15171c;font-weight:600;margin-bottom:.6mm}",
@@ -54,6 +54,20 @@ export const SRM_SHEET_CSS = [
   ".tc-srm .tc-has-lh::before{opacity:.08}",
   ".tc-srm .tc-srm-page th{background:rgba(236,236,230,.55)}",
   ".tc-srm .tc-srm-page tbody tr:nth-child(even) td{background:rgba(236,236,230,.32)}",
+  // Owner 2026-12-09 15:22 — brand accents from the logo (green #1D5113 / #4AAC26, red #b3141f), light on ink
+  // and readable in black & white: every status still says OK / NG in words, colour only adds to it.
+  ".tc-srm .tc-srm-page .tc-sec{color:#1D5113;padding:1.1mm 2.4mm .9mm;border-bottom:.9pt solid #1D5113;background:linear-gradient(90deg,rgba(74,172,38,.11),rgba(74,172,38,.03) 55%,rgba(74,172,38,0))}",
+  ".tc-srm .tc-srm-page th{background:rgba(74,172,38,.07);color:#2f4a28;border-bottom:.7pt solid #9bb58f}",
+  ".tc-srm .tc-srm-page thead tr+tr th{background:rgba(74,172,38,.04)}",
+  ".tc-srm .tc-srm-page .tc-ok,.tc-srm .tc-srm-page .tc-ng{display:inline-block;min-width:9mm;padding:.5mm 2mm;border-radius:2.5mm;font-size:9.5px;letter-spacing:.06em;line-height:1.2}",
+  ".tc-srm .tc-srm-page .tc-ok{color:#0f6a35;background:rgba(15,122,61,.07);border:.7pt solid #5f9c76}",
+  ".tc-srm .tc-srm-page .tc-ng{color:#a3121c;background:rgba(179,20,31,.06);border:.7pt solid #cf7a80}",
+  ".tc-srm .tc-srm-page .tc-val .tc-ng{display:inline;min-width:0;padding:0;border:0;background:none;border-radius:0;font-size:inherit;letter-spacing:0}",
+  ".tc-srm .tc-srm-page .tc-lh-rule,.tc-srm .tc-srm-page .tc-rule{border-top-color:#b3141f}",
+  ".tc-srm .tc-srm-page .tc-rule{box-shadow:0 1.1mm 0 -.55mm #4AAC26}",
+  ".tc-srm .tc-srm-run{border-bottom:.9pt solid #b3141f;box-shadow:0 .9mm 0 -.6mm #4AAC26}",
+  ".tc-srm .tc-srm-page .tc-foot{border-top:.6pt solid #9bb58f;color:#6b7368}",
+  ".tc-srm .tc-srm-page .tc-sigcap{color:#1D5113}",
 ].join("\n");
 
 const v = (x) => (x === undefined || x === null ? "" : String(x));
