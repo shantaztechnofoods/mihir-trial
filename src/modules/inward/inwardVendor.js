@@ -9,6 +9,7 @@
 // links keep their typed item.vendor (preferredVendorName).
 import { preferredVendorName } from "../../utils/preferredVendor.js";
 import { sortVendorLinks, VENDOR_ROLE_RANK } from "../../utils/vendorPreference.js";
+import { sameId } from "../../utils/sameId.js";
 
 export function inwardPrefillVendor(item, vendorList = []) {
   if (!item) return "";
@@ -16,7 +17,7 @@ export function inwardPrefillVendor(item, vendorList = []) {
   const all = Array.isArray(item.vendorLinks) ? item.vendorLinks.filter(Boolean) : [];
   for (const l of sortVendorLinks(all)) {
     if (VENDOR_ROLE_RANK[l.role] == null) break;   // sorted: only unknown roles are left
-    const v = list.find((x) => x && x.id === l.vendorId);
+    const v = list.find((x) => x && sameId(x.id, l.vendorId));
     const name = v?.name || l.vendorName;
     if (name) return String(name);
   }

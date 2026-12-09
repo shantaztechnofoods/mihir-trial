@@ -51,6 +51,7 @@
     "utils": [
       "utils/inFlight.js",
       "utils/preferredVendor.js",
+      "utils/sameId.js",
       "utils/stockEntryUndo.js",
       "utils/vendorPreference.js"
     ]
