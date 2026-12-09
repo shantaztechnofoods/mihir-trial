@@ -25,7 +25,17 @@ const seed = () => {
   localStorage.setItem("erp_checklist_responses", "[]"); localStorage.setItem("erp_dept_ratings", "[]"); localStorage.setItem("erp_attachments", "[]");
 };
 const { ok, done } = makeOk();
-const { b, p, errs } = await launch(seed);
+// 2026-12-09 — the browser clock is pinned to a fixed Thursday working time
+// (18:00 IST) before seeding: the 13 h card no longer crosses the Tuesday
+// weekly off day (or any other closed day) depending on when the suite runs.
+const FIXED_NOW = new Date("2026-12-10T18:00:00+05:30");
+const { b, p, errs } = await launch(() => {});
+await p.clock.install({ time: FIXED_NOW });
+await p.reload({ waitUntil: "networkidle" });
+await p.evaluate(seed);
+await p.reload({ waitUntil: "networkidle" });
+await p.locator("#login-username").waitFor({ timeout: 15000 }).catch(() => {});
+await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
 await login(p, "mech", "mech123");
 await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click().catch(() => {});
 await p.waitForTimeout(1200);
@@ -40,7 +50,8 @@ const read = () => p.evaluate(() => {
   return { rings, hscroll: document.documentElement.scrollWidth > innerWidth + 1 };
 });
 // late ring pulses; reduced motion: it does not (checked before the screenshot style tag)
-const lateAnim = () => p.evaluate(() => getComputedStyle(document.querySelector("[data-ring-tone='late'] .mt-tring-val")).animationName);
+// null when there is no late ring: a miss is a clean FAIL, not a crash.
+const lateAnim = () => p.evaluate(() => { const el = document.querySelector("[data-ring-tone='late'] .mt-tring-val"); return el ? getComputedStyle(el).animationName : null; });
 ok("late ring pulses gently", (await lateAnim()) === "mt-tring-pulse");
 await p.emulateMedia({ reducedMotion: "reduce" }); await p.waitForTimeout(200);
 ok("reduced motion: the late ring does not pulse", (await lateAnim()) === "none");
