@@ -20,19 +20,11 @@ import { incompleteChecklistJobs, snapshotResponse } from "../../utils/checklist
 import { rackOfBom, firstFreeSlot, canAssignSlot, slotLabel, rackViewLog, bomFillCheck, tierOfSlot } from "../../utils/rackSlots.js";
 import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
-import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb, createLostReplyTracker } from "./mtSafety.js";
-import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal } from "./mtGuards.js";
+import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb } from "./mtSafety.js";
+import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry } from "./mtGuards.js";
 export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
-
-const staleDepartmentMsg = (dept) => `This machine is now in ${dept || "another department"} — please refresh`;   // 2026-12-09 stale sender
-// 2026-12-06 (weak-wifi safety) — Finish & Transfer send keys already tried
-// on this device (module scope: survives re-renders of the handlers).
-const attemptedSends = new Set();
-// 2026-12-07 — Accept machine moves sent from this device whose answer was
-// lost: a later "already moved" is then this device's move, and is audited.
-const acceptMoveReplies = createLostReplyTracker();
 
 export function createMachineTrackerHandlers(shell) {
   // 2026-12-06 — Hold / Change stage double tap: the same inFlight lock as
@@ -744,10 +736,6 @@ export function createMachineTrackerHandlers(shell) {
       return r.adopted ? { success: true, response: r.found, adopted: true } : r;
     };
   };
-
-  const acceptHistoryEntry = (handover, byName, noteSuffix, dateStr, nowIso) => ({ stage: handover.toDepartment, date: dateStr,
-    by: byName, department: handover.toDepartment, at: nowIso, handoverId: handover.id, signed: true,
-    note: `Accepted into ${handover.toDepartment} by ${byName}${noteSuffix}` });
 
   const promoteAcceptedMachine = async (handover, machine, { historyEntry, dateStr, nowIso }) => {
     const handoverId = handover.id;
