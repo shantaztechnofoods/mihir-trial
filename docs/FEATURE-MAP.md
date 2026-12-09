@@ -138,8 +138,18 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   hand-over). Not checked on purpose: inward rows with unknown item codes (archived items load later, so it would false-alarm).
 * **Production line today** (`ProductionLinePanel.jsx:141`, only for logins that may open Machine Tracker): Rack → Assembly → Mechanical →
   Electrical → Trial → Ready with counts, On time / Near limit / Late / On hold in words + icons, "Ready today: N",
-  "Needs attention" list (late or on hold, max 5), department head name under each stage, Hide/Show, "See all in Machine Tracker" `:202`.
+  department head name under each stage, Hide/Show, "See all in Machine Tracker" (meta row, `data-line-see-all`).
+  The "Needs attention" list was removed on 2026-12-09 (owner 11:46 IST: the colours on the line already show late / on hold).
   Tapping a stage opens Machine Tracker on the matching filter. Rules: `productionLine.js`.
+  Line view look (2026-12-09, owner "OK KARO DEKHTE HE"): one column per department, the stage button as the column head,
+  small machine cards under it (`MachineCard`, up to 4 per column + "+N more"; same `onLine` / `readyList` entries and
+  `visibleOnLine` / `tagStatus` helpers as the 3D view): Late amber, On hold red, "To accept" marked, Ready green.
+  Tapping a card opens Machine Tracker on the 3D card's filter (on hold → hold, Ready → completed, else active).
+  Phone / narrow card (owner 2026-12-09 11:46): one list Rack → Ready of full-width department cards, machine chips
+  scroll sideways inside each card. Look only — no new rule.
+  Owner 2026-12-09 12:09: Late is amber everywhere in the panel (stage words, legend, folded summary), On hold red.
+  Owner 2026-12-09 12:12: the Rack column shows its machines as cards too (`productionLine.js` `rackList`, one entry per
+  Rack count, "Rack <slot>" via `utils/rackSlots.js` `slotLabel`); a Rack card opens Machine Tracker on "onRack".
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
   real BOM photo cut-outs, info tags, previous/next department `Line3DView.jsx:165-167`, "Open in Machine Tracker" `:412`.
   Device check before three.js loads (`gpuCheck.js`: WebGL, failIfMajorPerformanceCaveat, deviceMemory /

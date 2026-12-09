@@ -31,7 +31,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-const C = { late: "#dc2626", hold: "#7c3aed", near: "#d97706", ok: "#16a34a", idle: "#94a3b8", incoming: "#94a3b8" };
+// Owner 2026-12-09 12:09: Late amber, On hold red (same as the Line view). Colour values only.
+const C = { late: "#d97706", hold: "#dc2626", near: "#d97706", ok: "#16a34a", idle: "#94a3b8", incoming: "#94a3b8" };
 const BOX_W = 1.9, BOX_H = 1.36, GAP_X = 0.12, PAD_X = 0.48, PAD_D = 3.0, MINZ = 2.6, END_W = 2.3; // v9: a machine never touches its bay edge / andon post
 const TWO_ROWS_AT = 6, ROW2_SCALE = 0.8; // 6+ machines in a bay → two neat rows, a little smaller
 const LAMPS = ["late", "near", "ok", "hold"]; // andon stack, top → bottom: red, amber, green, purple

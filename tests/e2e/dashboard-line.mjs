@@ -2,7 +2,7 @@
 // (localStorage mode, no real accounts or passwords).
 // Checks: fold/unfold header (aria-expanded, 44px, remembered, keyboard, reduced motion),
 // who sees the panel (admin / production head yes, purchase manager no),
-// words + icons on every coloured state, Needs attention list, a stage opens
+// words + icons on every coloured state, machine cards (Needs attention list removed 2026-12-09), a stage opens
 // Machine Tracker on its filter, no page sideways scroll on phones.
 import { launch, login, loginAdmin, settle, makeOk } from "./lib/helpers.mjs";
 
@@ -74,10 +74,34 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   ok("assembly green with words", await tone("Assembly") === "ok" && /On time/.test(await p.locator('[data-stage="Assembly"]').innerText()));
   const coloured = await p.locator('[data-production-line] .dash-line-flag:not([data-tone="idle"])').evaluateAll((els) => els.every((e) => e.querySelector("svg") && e.textContent.trim().length > 0));
   ok("every coloured state has an icon + words", coloured);
+  // 2026-12-09 (owner 12:09 IST): Late is amber everywhere in the panel (stage words + legend), like the cards; On hold stays red.
+  const tones = await p.evaluate(() => { const css = (e) => e && getComputedStyle(e).color; const v = (n) => { const d = document.createElement("i"); d.style.color = `var(${n})`; (document.querySelector("[data-production-line]") || document.body).appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+    return { wait: v("--wait"), bad: v("--bad"), late: css(document.querySelector('[data-stage="Mechanical"] .dash-line-flag[data-icon="late"]')),
+      hold: css(document.querySelector('[data-stage="Trial"] .dash-line-flag[data-icon="hold"]')), legend: css(document.querySelector('.dash-line-legend [data-icon="late"] svg')) }; });
+  ok("Late words + legend icon are amber, On hold stays red", tones.late === tones.wait && tones.legend === tones.wait && tones.hold === tones.bad, JSON.stringify(tones));
   ok("legend line under the strip", /On time \(under 1 day\).*Near limit \(over 18h\).*Late \(over 1 day\).*On hold/s.test(await p.locator(".dash-line-legend").innerText()));
-  const rows = await p.locator("[data-needs-attention] .dash-line-row").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ")));
-  ok("needs attention: on-hold SN-106 then late SN-104", rows.length === 2 && /SN-106.*On hold – Heater awaited/.test(rows[0]) && /SN-104.*Mechanical.*Late/.test(rows[1]), rows.join(" | "));
+  // 2026-12-09 (owner 11:46 IST "NEEDF ATTENTION WALI CHIZ KI JARURAT NAI HE ..."): the Needs attention list is removed;
+  // the same two machines are still shown, on their department's line cards (checked below), and "See all" stays.
+  ok("needs attention list removed (owner 2026-12-09)", await p.locator("[data-needs-attention]").count() === 0 && !/Needs attention/.test(await panel.innerText()));
+  ok("'See all in Machine Tracker' link kept in the panel", await p.locator('[data-production-line] [data-line-see-all][aria-label="See all in Machine Tracker"]').count() === 1);
   ok("no sideways scroll at 1440", await noOverflow(p));
+  // 2026-12-09 (owner "OK KARO DEKHTE HE"): one column per department with small machine cards.
+  // Same data as the stage counts: late amber, on hold red, "To accept" marked, Ready green.
+  const cards = await p.locator("[data-production-line] .dash-line-m").evaluateAll((els) => els.map((e) => [e.closest("[data-col]").getAttribute("data-col"), e.getAttribute("data-m-state"), e.innerText.replace(/\s+/g, " ")]));
+  const card = (sn) => cards.find((c) => c[2].startsWith(sn)) || [];
+  ok("line columns: six department columns, Rack → Ready", (await p.locator("[data-production-line] [data-col]").evaluateAll((els) => els.map((e) => e.getAttribute("data-col")))).join(",") === "Rack,Assembly,Mechanical,Electrical,Trial,Ready");
+  ok("line columns: no card carries data-stage (stages stay 6)", await p.locator("[data-production-line] .dash-line-m[data-stage]").count() === 0);
+  ok("cards: SN-104 late (amber) in Mechanical with words", card("SN-104")[0] === "Mechanical" && card("SN-104")[1] === "late" && /Late by \d/.test(card("SN-104")[2]), JSON.stringify(cards));
+  ok("cards: SN-106 on hold (red) in Trial with reason", card("SN-106")[0] === "Trial" && card("SN-106")[1] === "hold" && /On hold – Heater awaited/.test(card("SN-106")[2]));
+  ok("cards: SN-107 marked To accept in Trial", card("SN-107")[0] === "Trial" && card("SN-107")[1] === "accept" && /To accept/.test(card("SN-107")[2]));
+  ok("cards: SN-108 Ready (green), only today's ready machine", card("SN-108")[0] === "Ready" && card("SN-108")[1] === "ready" && !card("SN-109").length);
+  // 2026-12-09 (owner 12:12 IST): the Rack column shows its machines as cards too, one per Rack count.
+  const rackCount = Number(await p.locator('[data-stage="Rack"] [data-count]').getAttribute("data-count"));
+  ok("cards: Rack cards = Rack count (SN-101 BOM issued, SN-102 parked)", cards.filter((c) => c[0] === "Rack").length === rackCount && rackCount === 2
+    && card("SN-101")[1] === "rack" && card("SN-102")[1] === "rack" && /On the rack|Rack /.test(card("SN-101")[2]), JSON.stringify(cards.filter((c) => c[0] === "Rack")));
+  ok("cards: same machines as the stage counts (Assembly 1, Mechanical 1, Electrical 1, Trial 2)", ["Assembly", "Mechanical", "Electrical", "Trial"].map((k) => cards.filter((c) => c[0] === k).length).join(",") === "1,1,1,2");
+  const late = await p.locator('.dash-line-m[data-m-state="late"]').evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(document.documentElement).getPropertyValue("--wait-wash").trim()]);
+  ok("cards: every card is a >= 44px button with a spoken name", await p.locator("[data-production-line] .dash-line-m").evaluateAll((els) => els.every((e) => e.tagName === "BUTTON" && e.getBoundingClientRect().height >= 44 && /Open Machine Tracker$/.test(e.getAttribute("aria-label") || ""))), late.join(" "));
   await p.mouse.move(0, 0); await p.waitForTimeout(300);
   await p.screenshot({ path: `${shots}/dashboard-line-1440x900.png` });
 
@@ -106,6 +130,12 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
     ok("3d: one tag per machine in a work department (5)", tags.length === 5, tags.join(" | "));
     ok("3d: hold tag says why, in words", tags.some((t) => /SN-106.*On hold – Heater awaited/.test(t)), tags.join(" | "));
     ok("3d: late tag says Late in words", tags.some((t) => /SN-104.*Late by \d/.test(t)), tags.join(" | "));
+    // 2026-12-09 (owner 12:09 IST, watcher on #545): the 3D view matches the Line view — Late amber, On hold red.
+    const c3 = await p.evaluate(() => { const host = document.querySelector("[data-floor-3d]"); const v = (n) => { const d = document.createElement("i"); d.style.color = `var(${n})`; host.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+      const bg = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e, "::before").backgroundColor : null; }, col = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).color : null; };
+      return { wait: v("--wait"), bad: v("--bad"), legLate: bg('[data-floor-3d] .f3-legend [data-t="late"]'), legHold: bg('[data-floor-3d] .f3-legend [data-t="hold"]'),
+        chipLate: col('[data-chip="Mechanical"] .f3-cs'), tagHold: col('[data-floor-3d] .f3-tag[data-s="hold"] .f3-ts'), tagLate: col('[data-floor-3d] .f3-tag[data-s="late"] .f3-ts') }; });
+    ok("3d: Late amber, On hold red (legend, zone chip, machine tags)", c3.legLate === c3.wait && c3.legHold === c3.bad && c3.chipLate === c3.wait && c3.tagHold === c3.bad && (c3.tagLate === null || c3.tagLate === c3.wait), JSON.stringify(c3));
     ok("3d: six zone chips with words", await p.locator("[data-floor-3d] [data-chip]").count() === 6 && /Late/.test(await p.locator('[data-chip="Mechanical"]').innerText()));
     // v6: the header strip inside the 3D card replaced the "Today's output" pill (same counts, same words).
     ok("3d: header strip with the four counts in words", /^\d+ in production, 1 late, 1 on hold, \d+ ready today$/.test(await p.locator("[data-3d-kpis]").getAttribute("aria-label") || ""), await p.locator("[data-3d-kpis]").getAttribute("aria-label"));
@@ -152,6 +182,8 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   ok("fold: click folds (aria-expanded=false, body gone)", await exp() === "false" && await p.locator("[data-line-body]").count() === 0 && await p.locator("[data-production-line] [data-stage]").count() === 0);
   ok("fold: folded header keeps title + Ready today", /Production line today/.test(await tog.innerText()) && /Ready today:\s*1/.test(await tog.innerText()));
   ok("fold: folded summary '1 late · 1 on hold'", (await p.locator("[data-line-summary]").innerText()).trim() === "1 late · 1 on hold", await p.locator("[data-line-summary]").innerText());
+  ok("fold: summary '1 late' amber, '1 on hold' red (owner 2026-12-09 12:09)", await p.evaluate(() => { const c = (sel) => getComputedStyle(document.querySelector(sel)).color, v = (n) => { const d = document.createElement("i"); d.style.color = `var(${n})`; (document.querySelector("[data-production-line]") || document.body).appendChild(d); const x = getComputedStyle(d).color; d.remove(); return x; };
+    return c('[data-line-summary] [data-sum="late"]') === v("--wait") && c('[data-line-summary] [data-sum="hold"]') === v("--bad"); }));
   ok("fold: folded shows 'Show ▼'", /Show\s*▼/.test(await tog.innerText()) && await p.locator(".dash-line-arrow[data-open]").count() === 0);
   ok("fold: remembered in this browser", await p.evaluate(() => localStorage.getItem("erp_dash_line_open")) === "0");
   await p.mouse.move(0, 0); await p.waitForTimeout(250);
@@ -174,6 +206,10 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   // A stage opens Machine Tracker on its existing filter.
   await p.locator('[data-stage="Ready"]').click(); await settle(p, 1500);
   ok("Ready stage opens Machine Tracker (completed machines)", /finished — Ready is the final stage/.test(await p.locator("body").innerText()));
+  // A machine card opens Machine Tracker the same way the 3D card does (on hold → the hold filter).
+  await openDashboard(p);
+  await p.locator('[data-production-line] .dash-line-m[data-m-state="hold"]').click(); await settle(p, 1500);
+  ok("tapping a machine card opens Machine Tracker", await p.locator("[data-production-line]").count() === 0);
 
   // Phone
   await openDashboard(p);
@@ -186,8 +222,15 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
     ok(`3D toggle buttons are >= 44px on a phone at ${w}`, await p.locator("[data-line-views] button").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)));
     const box = await p.locator("[data-production-line]").boundingBox();
     ok(`panel fits the phone at ${w}`, box && box.x >= 0 && box.x + box.width <= w + 0.5, JSON.stringify(box));
-    const cols = await p.locator('[data-production-line] [data-stage]').evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
-    ok(`strip is a 3 × 2 grid at ${w}`, cols === 2, String(cols));
+    // 2026-12-09 (owner 11:46 IST: phone looked unorganised): was a 3 × 2 grid, then sideways columns.
+    // Now one list, Rack → Ready: six full-width department cards stacked top to bottom, same left and right
+    // edges, each inside the screen; machine chips scroll sideways only inside their own card.
+    const rowsBox = await p.locator("[data-production-line] [data-col]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }));
+    const stacked = rowsBox.length === 6 && rowsBox.every((r, i) => r[0] === rowsBox[0][0] && r[1] === rowsBox[0][1] && r[0] >= 0 && r[1] <= w && (i === 0 || r[2] >= rowsBox[i - 1][3]));
+    ok(`phone ${w}: six department cards in one aligned list, Rack → Ready`, stacked, JSON.stringify(rowsBox));
+    const chipsIn = await p.locator("[data-production-line] .dash-line-cards").evaluateAll((els) => els.every((e) => { const c = e.closest("[data-col]").getBoundingClientRect(), r = e.getBoundingClientRect(); return r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && getComputedStyle(e).overflowX === "auto"; }));
+    ok(`phone ${w}: machine chips stay inside their department card (scroll inside it)`, chipsIn);
+    ok(`phone ${w}: machine chips are >= 44px tap targets`, await p.locator("[data-production-line] .dash-line-m").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)));
     const tall = await p.locator('[data-production-line] [data-stage]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44));
     ok(`stages are >= 44px tap targets at ${w}`, tall);
   }
