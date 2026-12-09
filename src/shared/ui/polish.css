@@ -28,7 +28,7 @@
   --ds-th-bg: #F7F8FA;
 }
 html[data-theme="dark"] {
-  --ds-action: #4C7BF4; --ds-action-press: #3A66DC;
+  --ds-action: #3462E0; --ds-action-press: #2A52C4;
   --ds-ink: #E8EEF0; --ds-ink-2: #C3CED3; --ds-ink-3: #9AA9B0;
   --ds-paper: #14232A; --ds-line: rgba(255, 255, 255, .10);
   --ds-e0: 0 0 0 1px rgba(255, 255, 255, .08);
@@ -46,13 +46,10 @@ html[data-theme="dark"] {
   :root:root[data-theme="dark"] { --g-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .32), inset 0 -1px 0 rgba(0, 0, 0, .22), 0 1px 2px rgba(0, 0, 0, .4), 0 4px 12px -4px rgba(10, 132, 255, .45);
                                   --g-cta-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, .4), 0 2px 4px rgba(0, 0, 0, .4), 0 8px 18px -6px rgba(10, 132, 255, .55); }
 
-  /* ── 2 · Item Master table: the header stays on top while the list scrolls (laptop).
-         The list scrolls inside its card; the pinned Actions column keeps its right pin. ── */
-  @media (min-width: 1024px) {
-    html body .app-shell main[data-page="inventory"] .wu-imtable-box > .overflow-x-auto { max-height: max(360px, calc(100dvh - 240px)); overflow-y: auto; overscroll-behavior: contain; }
-    html body .app-shell main[data-page="inventory"] .wu-imtable-box thead th { position: sticky; top: 0; z-index: 2; background: var(--ds-th-bg) !important; box-shadow: inset 0 -1px 0 var(--ds-line); }
-    html body .app-shell main[data-page="inventory"] .wu-imtable-box thead th:last-child { z-index: 3; }
-  }
+  /* ── 2 · (withdrawn 2026-12-09, watcher on #542) An inner-scroll sticky table header
+         stopped Item Master loading more rows on 1366 laptops. A page-scroll sticky header
+         is not possible here with CSS alone: the table's horizontal-scroll box (needed for
+         the pinned Actions column) is its own scroll container. Needs a structural PR. ── */
 
   /* ── 3 · Item Master KPI tiles: same information, about 30 % less height,
          so the list is visible sooner (laptop and phone). ── */
@@ -62,7 +59,6 @@ html[data-theme="dark"] {
 
   /* ── 4 · Empty / no-result state in Item Master: readable size, calm ink. ── */
   html body .app-shell main[data-page="inventory"] .wu-imtable-box td[colspan="11"] { font-size: var(--ds-fs-md) !important; color: var(--ds-ink-3) !important; line-height: 1.5; padding-top: 40px !important; padding-bottom: 40px !important; }
-  html body .app-shell main[data-page="inventory"] [data-im-empty-hint] { display: block; margin-top: 4px; font-size: var(--ds-fs-sm); color: var(--ds-ink-3); }
 
   /* ── 5 · Phones (≤ 639 px) ── */
   @media (max-width: 639px) {
@@ -72,7 +68,7 @@ html[data-theme="dark"] {
     html body .app-shell main[data-page="dashboard"] .dash-tile--lg { padding: 12px 10px 12px !important; border-radius: var(--ds-r-card) !important; min-height: 0; }
     html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-value { font-size: 28px !important; line-height: 1.05; margin-top: 6px; }
     html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-label { font-size: var(--ds-fs-sm) !important; line-height: 1.25; margin-top: 4px; }
-    html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-sub { font-size: var(--ds-fs-xs) !important; line-height: 1.3; }
+    html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-sub { font-size: var(--ds-fs-xs) !important; line-height: 1.3; white-space: normal !important; text-overflow: clip !important; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
     html body .app-shell main[data-page="dashboard"] .dash-tile--lg .dash-tile-head { gap: 4px; flex-wrap: wrap; }
 
     /* Item Master: the lone fifth tile (Idle stock) spans the row instead of leaving a hole. */
