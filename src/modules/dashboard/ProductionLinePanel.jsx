@@ -5,7 +5,7 @@
 import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import { Check, Timer, AlertTriangle, PauseCircle, Inbox, ChevronRight } from "lucide-react";
-import { buildProductionLine, stageStatusLines, lineSummary } from "./productionLine.js";
+import { buildProductionLine, stageStatusLines, lineSummary, visibleOnLine, tagStatus } from "./productionLine.js";
 import { formatDuration } from "../../utils/handoverLogic.js";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
@@ -91,6 +91,35 @@ function MachinePhoto({ url, className, rack = false }) {
   );
 }
 
+// Line columns (2026-12-09, owner "OK KARO DEKHTE HE"): small machine cards under
+// each department. Display only — every state, word and time comes from the
+// line already built above (onLine / readyList, the same entries the 3D view
+// uses, via its visibleOnLine + tagStatus helpers). A tap opens Machine Tracker
+// on the same filter the 3D view's "Open in Machine Tracker" uses.
+const CARD_CAP = 4;
+const CARD_ICONS = { late: AlertTriangle, hold: PauseCircle, accept: Inbox, ready: Check, near: Timer };
+function MachineCard({ it, ready = false, stageLabel, onOpen }) {
+  const state = ready ? "ready" : it.kind === "incoming" ? "accept" : it.kind;
+  const st = ready ? null : tagStatus(it);
+  const chip = state === "late" || state === "hold" ? it.text : state === "accept" ? "To accept" : state === "ready" ? "Ready" : "";
+  const words = state === "ok" || state === "near" ? st.words : "";
+  const Icon = CARD_ICONS[state];
+  const id = it.serial || it.name;
+  const say = `${id}${it.serial ? `, ${it.name}` : ""}, ${stageLabel}: ${chip || words}. Open Machine Tracker`;
+  return (
+    <li>
+      <button type="button" className="dash-line-m" data-m-state={state} aria-label={say}
+              onClick={() => onOpen(state === "hold" ? "hold" : ready ? "completed" : "active")}>
+        <span className="dash-line-m-id">{id}</span>
+        {it.serial && <span className="dash-line-m-k">{it.name}</span>}
+        {st && st.share != null && <span className="dash-line-m-bar" aria-hidden="true"><i style={{ transform: `scaleX(${st.share})` }} /></span>}
+        {words && <span className="dash-line-m-k">{words}</span>}
+        {chip && <span className="dash-line-m-chip">{Icon && <Icon size={12} strokeWidth={2.5} aria-hidden="true" />}<span>{chip}</span></span>}
+      </button>
+    </li>
+  );
+}
+
 // The number rolls in (200 ms, --dur-ui) whenever it changes; key= remounts the span.
 function RollNumber({ value }) {
   return <span className="dash-line-num" key={value} data-count={value}>{value}</span>;
@@ -107,6 +136,15 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
   const open = (filter) => onOpenMachines?.(filter);
   const top = line.attention.slice(0, 5);
   const lg = line.legend;
+  const cards = useMemo(() => {
+    const { shown, more } = visibleOnLine(line.onLine || [], CARD_CAP);
+    const by = {};
+    for (const it of shown) (by[it.stage] = by[it.stage] || []).push(it);
+    const ready = line.readyList || [];
+    by.Ready = ready.slice(0, CARD_CAP);
+    if (ready.length > CARD_CAP) more.Ready = ready.length - CARD_CAP;
+    return { by, more };
+  }, [line]);
   // One photo per stage: the first machine in it whose BOM has a photo.
   const stagePhoto = (key) => {
     const list = key === "Ready" ? (line.readyList || []) : (line.onLine || []).filter((o) => o.stage === key);
@@ -169,12 +207,14 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
           </Suspense>
         </Line3DBoundary>
       ) : (<>
-      <div className={`dash-line-strip${lineIn.current ? " wu-line-in" : ""}`}>
+      <div className={`dash-line-strip dash-line-cols${lineIn.current ? " wu-line-in" : ""}`} data-line-cols>
         {line.stages.map((st) => {
           const lines = stageStatusLines(st);
           const label = `${st.label}${st.head ? `, head ${st.head}` : ""}: ${st.count}${st.key === "Ready" ? " ready today" : ""}. ${lines.map((l) => l.text).join(". ")}. Open Machine Tracker`;
+          const list = cards.by[st.key] || [];
           return (
-            <button key={st.key} type="button" className="dash-line-stage" data-stage={st.key} data-tone={st.tone} data-zero={st.count === 0 ? "" : undefined}
+            <div key={st.key} className="dash-line-col" data-col={st.key}>
+            <button type="button" className="dash-line-stage" data-stage={st.key} data-tone={st.tone} data-zero={st.count === 0 ? "" : undefined}
                     onClick={() => open(st.filter)} aria-label={label}>
               <MachinePhoto url={stagePhoto(st.key)} rack={st.key === "Rack"} className="dash-line-photo" />
               <span className="dash-line-top">
@@ -184,6 +224,13 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
               {st.key === "Ready" && <span className="dash-line-sub">{st.readyTotal} ready in total</span>}
               <span className="dash-line-flags">{lines.map((l, i) => <StatusLine key={i} line={l} />)}</span>
             </button>
+            {list.length > 0 && (
+              <ul className="dash-line-cards" aria-label={`${st.label} machines`}>
+                {list.map((it) => <MachineCard key={it.id} it={it} ready={st.key === "Ready"} stageLabel={st.label} onOpen={open} />)}
+              </ul>
+            )}
+            {cards.more[st.key] > 0 && <span className="dash-line-m-more">+{cards.more[st.key]} more</span>}
+            </div>
           );
         })}
       </div>

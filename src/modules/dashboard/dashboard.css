@@ -221,3 +221,85 @@
 @media (prefers-reduced-motion: reduce) {
   .dash-line-views > button::before, .dash-line-views > button[aria-pressed="true"]::before { transform: none; transition: none; }
 }
+
+/* ═══ Production line — department columns with machine cards (2026-12-09) ═══
+   Owner, 2026-12-09 11:07 IST "OK KARO DEKHTE HE": one column per department,
+   Rack (BOM Issued) → Ready, small machine cards. Look only: same data, counts,
+   words and taps. Card colour = meaning (+ icon + words): Late amber, On hold red,
+   To accept marked blue, Ready green. Laptop: six columns; narrow card (phone,
+   small tablet): the columns scroll sideways inside the panel, the page does not.
+   Motion: transform/opacity only; none with reduced motion. Prefixed with
+   html body .app-shell so it wins over the shared glass pod rules (glass.css). */
+@media screen {
+  html body .app-shell .dash-line-cols { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin: 0; align-items: stretch; }
+  html body .app-shell .dash-line-col { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 6px;
+    border-radius: var(--r-card); background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+  /* Column head = the stage button as before (same words, aria-label, tap), laid out small. */
+  html body .app-shell .dash-line-col > .dash-line-stage { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 8px; align-items: center;
+    width: 100%; min-height: 44px; padding: 6px; border-radius: calc(var(--r-card) - 6px); text-align: left; isolation: isolate;
+    background: transparent !important; box-shadow: none !important; }
+  @media (hover: hover) and (pointer: fine) {
+    html body .app-shell .dash-line-col > .dash-line-stage:hover { background: var(--paper) !important; box-shadow: 0 0 0 1px var(--line) !important; transform: none; }
+  }
+  html body .app-shell .dash-line-col > .dash-line-stage:focus-visible { outline: 2px solid var(--action); outline-offset: 1px; }
+  html body .app-shell .dash-line-col .dash-line-photo { width: 32px; height: 32px; aspect-ratio: auto; margin: 0; border-radius: 9px; }
+  html body .app-shell .dash-line-col .dash-line-top { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 6px; padding: 0; }
+  html body .app-shell .dash-line-col .dash-line-top .dash-line-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  html body .app-shell .dash-line-col .dash-line-top .dash-line-num { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; }
+  html body .app-shell .dash-line-col > .dash-line-stage > :is(.dash-line-flags, .dash-line-sub) { grid-column: 1 / -1; padding: 0; }
+  html body .app-shell .dash-line-col > .dash-line-stage .dash-line-flags { margin-top: 6px; gap: 4px; }
+  html body .app-shell .dash-line-col > .dash-line-stage > .dash-line-sub { margin: 6px 0 0; }
+  html body .app-shell .dash-line-col .dash-line-flag { font-size: 12.5px; gap: 6px; }
+
+  /* Machine cards */
+  .dash-line-cards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .dash-line-m { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; width: 100%; min-width: 0; min-height: 44px;
+    padding: 8px 10px; border: 0; border-radius: calc(var(--r-card) - 6px); background: var(--paper); color: var(--ink); text-align: left; cursor: pointer;
+    font: 500 12px/1.35 var(--font-ui); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(16, 24, 40, .05);
+    transition: transform var(--m-micro, 150ms) var(--m-ease-out, ease-out); }
+  @media (hover: hover) and (pointer: fine) {
+    .dash-line-m:hover { transform: translateY(-1px); box-shadow: 0 0 0 1px var(--line-strong, var(--line)), 0 6px 14px -8px rgba(16, 24, 40, .22); }
+  }
+  .dash-line-m:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+  .dash-line-m-id { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .dash-line-m-k { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+  .dash-line-m-bar { display: block; width: 100%; height: 4px; margin: 2px 0 1px; border-radius: 4px; background: var(--line); overflow: hidden; }
+  .dash-line-m-bar > i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--action); transform-origin: left center; }
+  .dash-line-m-chip { display: inline-flex; align-items: flex-start; gap: 4px; max-width: 100%; margin-top: 2px; padding: 2px 8px; border-radius: var(--r-pill, 999px);
+    font-size: 11.5px; font-weight: 600; line-height: 1.35; }
+  .dash-line-m-chip > svg { flex: none; margin-top: 2px; }
+  .dash-line-m-chip > span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .dash-line-m[data-m-state="near"] .dash-line-m-bar > i { background: var(--wait); }
+  .dash-line-m[data-m-state="late"] { background: var(--wait-wash); box-shadow: 0 0 0 1px color-mix(in srgb, var(--wait) 40%, transparent); }
+  .dash-line-m[data-m-state="late"] .dash-line-m-bar > i { background: var(--wait); }
+  .dash-line-m[data-m-state="late"] .dash-line-m-chip { color: var(--wait); background: color-mix(in srgb, var(--wait) 14%, transparent); }
+  .dash-line-m[data-m-state="hold"] { background: var(--bad-wash); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 40%, transparent); }
+  .dash-line-m[data-m-state="hold"] .dash-line-m-chip { color: var(--bad); background: color-mix(in srgb, var(--bad) 12%, transparent); }
+  .dash-line-m[data-m-state="accept"] { box-shadow: 0 0 0 1px color-mix(in srgb, var(--action) 45%, transparent); }
+  .dash-line-m[data-m-state="accept"] .dash-line-m-chip { color: var(--action); background: var(--action-wash); }
+  .dash-line-m[data-m-state="ready"] .dash-line-m-chip { color: var(--ok); background: var(--ok-wash); }
+  .dash-line-m-more { padding: 2px 4px; font-size: 12px; font-weight: 600; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+  /* First show: the columns rise in left → right (the stage stagger, moved to the column). */
+  .wu-line-in.dash-line-cols .dash-line-stage { animation: none; }
+  .wu-line-in .dash-line-col { animation: wu-line-stage var(--m-small, 200ms) var(--m-ease-out, ease-out) backwards; }
+  .wu-line-in .dash-line-col:nth-child(2) { animation-delay: 30ms; }
+  .wu-line-in .dash-line-col:nth-child(3) { animation-delay: 60ms; }
+  .wu-line-in .dash-line-col:nth-child(4) { animation-delay: 90ms; }
+  .wu-line-in .dash-line-col:nth-child(5) { animation-delay: 120ms; }
+  .wu-line-in .dash-line-col:nth-child(n+6) { animation-delay: 150ms; }
+
+  /* Narrow card (phone, small tablet): columns scroll sideways inside the panel. */
+  @container (max-width: 760px) {
+    html body .app-shell .dash-line-cols { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
+      margin: 0 -16px; padding: 0 16px 6px; scroll-padding-inline: 16px; scrollbar-width: thin; align-items: flex-start; }
+    html body .app-shell .dash-line-col { flex: 0 0 min(208px, 66%); scroll-snap-align: start; }
+    html body .app-shell .dash-line-col .dash-line-top { flex-direction: row; align-items: baseline; }
+    html body .app-shell .dash-line-col .dash-line-top .dash-line-num { font-size: 22px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wu-line-in .dash-line-col { animation: none; }
+  .dash-line-m { transition: none; }
+  .dash-line-m:hover { transform: none; }
+}
