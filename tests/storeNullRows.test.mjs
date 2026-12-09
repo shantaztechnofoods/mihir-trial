@@ -142,7 +142,7 @@ test("failed fetch over a dirty cache: rows cleaned AND the stale mark kept", as
   }
   const items = await quiet(() => S.items.fetchItems());
   assert.equal(items.stale, true, "items: stale mark lost");
-  assert.deepEqual(items.Hardware ?? items.Cat?.filter((x) => !isRow(x)) ?? [], []);
+  assertRows("items.Cat (stale)", items.Cat);
   const boms = await quiet(() => S.boms.fetchBOMs());
   assert.equal(boms.stale, true, "BOMs: stale mark lost");
   assert.deepEqual(Object.keys(boms), ["B1"]);
