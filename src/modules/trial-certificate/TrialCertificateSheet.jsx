@@ -113,7 +113,9 @@ export const TC_SHEET_CSS = [
   ".tc-sigimg img{max-height:15mm;max-width:100%}",
   ".tc-sigcap{margin-top:1.5mm;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;overflow-wrap:anywhere}",
   ".tc-signame{margin-top:1mm;min-height:4mm;font-size:10.5px;overflow-wrap:anywhere}",
-  "@media screen and (max-width:430px){.tc-sigs{gap:3mm}.tc-sigbox{min-width:0}.tc-sigcap{font-size:8.5px;letter-spacing:0}.tc-signame{font-size:9.5px}.tc-sheet .tc-sigs .tc-sigimg img{max-width:100% !important}}",
+  "@media screen and (max-width:430px){.tc-sigs{gap:3mm}.tc-sigbox{min-width:0}.tc-sigcap{font-size:8.5px;letter-spacing:0}.tc-signame{font-size:9.5px}.tc-sheet .tc-sigs .tc-sigimg img{max-width:100% !important}"
+  + ".tc-sigs[data-tc-signers='1']{grid-template-columns:minmax(0,1fr) !important}.tc-sigs[data-tc-signers='2']{grid-template-columns:repeat(2,minmax(0,1fr)) !important}.tc-sigs[data-tc-signers='3']{grid-template-columns:repeat(3,minmax(0,1fr)) !important}"
+  + ".tc-sigs>:last-child{grid-column:1/-1;justify-self:center;width:min(100%,62mm);margin-top:2mm}.tc-sigs>:last-child .tc-sigcap{overflow-wrap:normal;word-break:normal;font-size:clamp(8px,2.6vw,10px)}}",
   ".tc-foot{position:absolute;left:13mm;right:13mm;bottom:6mm;display:flex;justify-content:space-between;gap:4mm;border-top:1px solid #d1d5db;padding-top:1.5mm;font-size:8.5px;color:#6b7280}",
   // 2026-11-04 — letterhead on the stand-alone certificate; the slimmer embedded form.
   ".tc-lh{text-align:center;padding-bottom:2.5mm;margin-bottom:3mm;border-bottom:2.2pt double #8a8a8a}",

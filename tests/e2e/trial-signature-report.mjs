@@ -106,6 +106,19 @@ for (const w of [390, 360]) {
     return { ok: bad.length === 0, bad, page: document.documentElement.scrollWidth <= window.innerWidth + 1 };
   });
   ok(`phone ${w}: 3 signer boxes + company box stay inside the certificate sheet`, fit.ok, JSON.stringify(fit));
+  // the company box never splits a word ("TECHNOFOODS" stays whole): every word sits on one line box.
+  const split = await p.evaluate(() => {
+    const box = document.querySelector("[data-report-trial] .tc-sigs > :last-child"); const cap = box && box.querySelector(".tc-sigcap");
+    if (!cap) return ["no company caption"];
+    const out = []; const walk = document.createTreeWalker(cap, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      for (const m of n.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
+        const tops = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))); if (tops.size > 1) out.push(m[0]); }
+    }
+    if (cap.scrollWidth > cap.clientWidth + 1) out.push("caption overflows");
+    return out;
+  });
+  ok(`phone ${w}: company box words are never split (e.g. TECHNOFOODS whole)`, split.length === 0, JSON.stringify(split));
   if (process.env.SHOTS_DIR && w === 390) { await p.locator("[data-report-trial] .tc-sigs").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
     await p.screenshot({ path: `${process.env.SHOTS_DIR}/report-3-signatures-phone-390.png` }).catch(() => {}); }
 }
