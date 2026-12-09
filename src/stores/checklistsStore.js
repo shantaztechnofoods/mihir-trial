@@ -3,7 +3,7 @@
 
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 
 const T_LOCAL = "erp_checklist_templates";
 const R_LOCAL = "erp_checklist_responses";
@@ -80,7 +80,7 @@ export async function fetchTemplates() {
   if (!isSupabaseEnabled()) return getLocalT();
   const c = getSupabase(); if (!c) return getLocalT();
   const { data, error } = await fetchAllRows(() => c.from("checklist_templates").select("*").order("department").order("name").order("id"), { tag: "checklists:templates" });
-  if (error) { console.warn("[checklists:templates] load failed", error); return getLocalT(); }
+  if (error) { console.warn("[checklists:templates] load failed", error); return markStaleList(getLocalT()); }
   const out = (data || []).map(tFrom);
   setLocalT(out);
   return out;
@@ -184,7 +184,7 @@ export async function fetchResponses() {
   if (!isSupabaseEnabled()) return getLocalR();
   const c = getSupabase(); if (!c) return getLocalR();
   const { data, error } = await fetchAllRows(() => c.from("checklist_responses").select("*").order("submitted_at", { ascending: false }).order("id", { ascending: false }), { tag: "checklists:responses" });
-  if (error) { console.warn("[checklists:responses] load failed", error); return getLocalR(); }
+  if (error) { console.warn("[checklists:responses] load failed", error); return markStaleList(getLocalR()); }
   const out = (data || []).map(rFrom);
   setLocalR(out);
   return out;

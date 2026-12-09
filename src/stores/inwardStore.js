@@ -1,7 +1,7 @@
 // Inward Log store — public.inward_log (append-only)
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
 
 const LOCAL_KEY = "erp_inward";
@@ -48,7 +48,7 @@ export async function fetchInward() {
   if (!isSupabaseEnabled()) return getLocal();
   const c = getSupabase(); if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("inward_log").select("*").order("created_at", { ascending: false }).order("id", { ascending: false }), { tag: "inward:load" });
-  if (error) { console.error("[inward:load] failed", error); return getLocal(); }
+  if (error) { console.error("[inward:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   setLocal(out);
   console.info("[inward:load] supabase ok", { count: out.length });
