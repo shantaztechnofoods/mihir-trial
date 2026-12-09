@@ -51,7 +51,7 @@ TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
 COMPONENT_MAP = [
-    (r"^(InventoryPage|InwardPage|AddItemModal|ItemImportModal|EditItemModal|QuickStock\w*|Item\w*|ClearDemoDataModal)$", ["ui-polish-phone", "store-audit", "perf-budget", "no-delete", "inward-outward-stock", "stress-fixes", "item-media", "keyboard-rows-cards", "im-rows-load", "vendor-preference"]),
+    (r"^(InventoryPage|InwardPage|AddItemModal|ItemImportModal|EditItemModal|QuickStock\w*|Item\w*|ClearDemoDataModal)$", ["ui-polish-phone", "store-audit", "perf-budget", "no-delete", "inward-outward-stock", "stress-fixes", "item-media", "keyboard-rows-cards", "im-rows-load", "vendor-preference", "role-visibility"]),
     (r"^(BomPhoto\w*)$", ["bom-photo", "bom-create-dialog", "settings-bom-organised"]),
     (r"^(TimeRing\w*)$", MT + ["time-ring", "mobile-sweep"]),
     (r"^(ReceiveGoods\w*|\w*Receive(PO|Goods)\w*|receivePo\w*)$", ["po-receive-local", "po-full-cycle", "po-reverse-receive", "part-received-completes", "store-audit"]),
@@ -93,7 +93,7 @@ PATH_MAP = [
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),
     (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + TIMER + ["bom-unselected", "assembly-start-checklist", "fill-rack-shortage"]),
     (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2", "inward-outward-stock", "item-media"]),
-    (r"^src/(utils/(vendorPreference|preferredVendor)|modules/inward/inwardVendor|modules/item-master/itemVendor)", ["vendor-preference", "inward-outward-stock"]),
+    (r"^src/(utils/(vendorPreference|preferredVendor)|modules/inward/inwardVendor|modules/item-master/itemVendor)", ["vendor-preference", "inward-outward-stock", "role-visibility"]),
     # 2026-12-09 (H2) null rows: rows are cleaned where the stores load (fetchAll / safeList)
     (r"^src/utils/(safeList|fetchAll)\.js", ["null-rows", "store-audit", "go-live-workflows", "inward-outward-stock"]),
     (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle", "null-rows"]),
