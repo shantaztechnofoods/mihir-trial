@@ -65,6 +65,8 @@ COMPONENT_MAP = [
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search"]),
     (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed"]),
+    # 2026-12-09 (H2): the App shell reads every cached list (sidebar badges, local-mode state) -> null-rows too
+    (r"^App$", SMOKE + ["null-rows"]),
 ]
 PATH_MAP = [
     # 2026-12-07 one-submit lock, qty rules, phone-Back guard, issue serial re-check, inward draft → stress-fixes
@@ -91,7 +93,9 @@ PATH_MAP = [
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),
     (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + TIMER + ["bom-unselected", "assembly-start-checklist", "fill-rack-shortage"]),
     (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2", "inward-outward-stock", "item-media"]),
-    (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle"]),
+    # 2026-12-09 (H2) null rows: rows are cleaned where the stores load (fetchAll / safeList)
+    (r"^src/utils/(safeList|fetchAll)\.js", ["null-rows", "store-audit", "go-live-workflows", "inward-outward-stock"]),
+    (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle", "null-rows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes"]),

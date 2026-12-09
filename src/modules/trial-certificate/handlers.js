@@ -5,6 +5,7 @@
 import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { updateMachine as machineUpdate } from "../../stores/machinesStore.js";
 import { tcStampSigned } from "./certRules.js";
+import { holdBlockMsg } from "../../utils/holdRule.js";
 
 export function createTrialCertificateHandlers(shell) {
   const { authCanDo, currentUser, logAudit, machineLog, setMachineLog } = shell;
@@ -17,6 +18,7 @@ export function createTrialCertificateHandlers(shell) {
     if (!canFinishTransfer(authCanDo)) return { success: false, error: "You do not have permission to edit the certificate (Machines → Finish & Transfer)." };
     const machine = machineLog.find((m) => String(m.id) === String(machineId));
     if (!machine) return { success: false, error: "Machine not found" };
+    if (holdBlockMsg(machine)) return { success: false, error: holdBlockMsg(machine) };   // 2026-12-09 (owner): only Release while held
     if (!cert || typeof cert !== "object") return { success: false, error: "No certificate data" };
     const nowIso = new Date().toISOString();
     const prevCert = machine.trialCertificate || null;

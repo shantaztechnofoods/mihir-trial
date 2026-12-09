@@ -5,7 +5,7 @@
 // Calendar days are worked out in IST (stores/localDate.js), never from the
 // device's own time zone, so a phone set to another zone shows the same day.
 import { parseDisplayDate } from "../../utils/parseDate.js";
-import { localIsoDate, istIsoDate, isoDayToDisplay, isoDayMonthKey } from "../../stores/localDate.js";
+import { localIsoDate, istIsoDate, isoDayToDisplay, isoDayMonthKey, parseLocalDay, parseLocalDayEnd } from "../../stores/localDate.js";
 
 // "2026-12-06" / "2026-12-06T10:00:00Z" / "06 Dec 2026" / "6 Sept 2026" → Date, else null.
 export function parseItemDate(value) {
@@ -60,4 +60,17 @@ export function displayItemDate(value) {
   const day = itemCalendarDay(value);
   if (!day) return value ? String(value) : "";
   return isoDayToDisplay(day) || String(value);
+}
+
+// Movement filter, custom range (2026-12-09, hardening H2). fromIso / toIso are
+// <input type="date"> values ("" = open end). Both ends are LOCAL days: From
+// starts at local midnight, To ends at 23:59:59 local. From used to be
+// new Date(fromIso) = UTC midnight (05:30 IST), which dropped every movement
+// between 00:00 and 05:30 on the From day.
+export function inCustomDayRange(d, fromIso, toIso) {
+  const from = fromIso ? parseLocalDay(fromIso) : null;
+  const to   = toIso   ? parseLocalDayEnd(toIso) : null;
+  if (from && d < from) return false;
+  if (to   && d > to)   return false;
+  return true;
 }

@@ -415,6 +415,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   labels show part names only. A real CAD/GLB can replace `machine3dModel.js` later.
 * **Finish & Transfer** modal `MachinePage.jsx:5229` → `handleFinishTransfer` `handlers.js:297`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `MachinePage.jsx:5349`. Haptic tap on save.
+  2026-12-09 safety guards: a send from a department the machine has already left (stale popup, or the fresh DB read shows the
+  stage moved on) is refused with "This machine is now in <X> — please refresh" and the list is reloaded; the double-tap lock is
+  held for the whole create and freed 3 s after a success (at once on failure). Accept refuses a hand-over whose sending
+  department the machine has left, with the same message, before any write. Tests: `tests/mtOutwardGuards.test.mjs`.
 * **Accept** modal `MachinePage.jsx:5407` (`acceptHistoryEntry` `handlers.js:732`, `handleAcceptHandover` `:798`): **signature** (re-sign `MachinePage.jsx:5573`), optional
   password at accept, accepting team snapshot, before-accept checklist, "Verify & Accept" `MachinePage.jsx:5652`; then the department rating is computed
   (`utils/ratingLogic.js:13`).
@@ -425,6 +429,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Report Issue** (call a department back to a machine) `MachinePage.jsx:3616`, modal `MachinePage.jsx:4863` → `handleRaisePendingItem` (§10).
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
+  **Release only while held** (owner, 2026-12-09 09:48 IST, `src/utils/holdRule.js`): a machine ON HOLD allows ONLY Release. Start production
+  (`handleStartProduction`), Change stage (`handleUpdateMachineStage`), Finish & Transfer, Accept, rack fill (`handleAssignRackSlot`), Remove from
+  rack (`handleRemoveRackMachine`), send from rack (`handleReleaseHandover`), pull back / sender Undo (`handlePullBackHandover`) and the Trial
+  Certificate (`handleUpdateTrialCertificate`) refuse with "Machine is on hold — release it first"; their buttons are disabled with that reason
+  (`data-hold-blocked`). Release needs a written reason (trimmed, 3+ letters, `releaseReasonError`), saved in history and the audit
+  (`machine_hold_released`), and is offered to every logged-in user who sees the machine (`mayReleaseHold`, `canReleaseMachine`); putting ON HOLD
+  keeps its permission + department rule. In Supabase mode the database (055 trigger + 063 RPC) still limits release to Finish & Transfer /
+  Update Stage holders in the machine's department — a separate migration PR is needed to open it to everyone.
 * **Pull back** (sender undo within 5 minutes, before accept) `MachinePage.jsx:3696` → `handlePullBackHandover` `handlers.js:1174`; **Admin pull back** `MachinePage.jsx:4257`.
   A machine left pointing at a **cancelled** hand-over (the pull-back's machine update failed) is unlinked automatically by
   `repairCancelledHandoverLink` (run from App.jsx's stuck-repair effect next to the stuck-accept repair; audit `handover_cancel_unlinked`, 2026-12-07, finding 3).
@@ -902,7 +914,10 @@ From the project docs `owner-profile.md` and `project-handler.md` (owner and han
 `preferredVendor` (vendor pre-fill) · `roleEditor` (role grid) · `stockEntryUndo` (admin Undo entry) · `workDays` (working-day overrides) ·
 `failMessage` (plain-English failure text) ·
 `imageResize` · `storage` (uploads) · `fetchAll` (paged loads + retry) · `inFlight` · `lazyImport` · `online` · `haptics` · `worldMotion` ·
-`parseDate` · `brandLogo`.
+`parseDate` · `brandLogo` · `safeList` (`safeList` / `cleanRows`: null and non-object rows dropped once where the stores load, 2026-12-09).
+
+**Shared helpers added by hardening H2 (2026-12-09):** `shared/rowKeys.js` (`useRowKeys`: stable React keys for removable rows without an id) ·
+`stores/localDate.js` `parseLocalDay` / `parseLocalDayEnd` (an `<input type="date">` value read as a LOCAL day, never UTC midnight).
 
 **Migrations (`supabase/migrations/`, additive, in number order):** 001-007 schema, master, transactions, audit, helpers, RLS, seed ·
 008 history + soft delete · 011-014 stock engine + movements · 015/018-020 PO template, GST, default rate · 016-017 item media ·
@@ -916,7 +931,9 @@ From the project docs `owner-profile.md` and `project-handler.md` (owner and han
 received qty) · 076 POs and vendors readable only by roles whose pages need them (RLS) · 077 Outward pending-job insert limited to own
 departments (RLS) · 078 `fit_pending_part` (Part received = fitted) · 079 receive_po inward row = arrived qty · 079b two advisor indexes ·
 080 DB hardening (received-PO status guard, no duplicate inward fulfilment, no direct stock_movements insert, qty ≥ 0 checks,
-admin cleanup Super Admin only). (`*_rollback.sql` files are never applied.)
+admin cleanup Super Admin only) · 082 `machine_release_hold` (release ON HOLD: any active user who can see the machine,
+reason 3+ letters (tabs / newlines trimmed), not Ready, only the hold columns + one history line + audit; the store `releaseMachineHold` falls back to 063 until it is applied).
+(`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,
 `ai-assistant`, `drive-backup`, `voice-transcribe`, `whatsapp-agent`, `whatsapp-send`.

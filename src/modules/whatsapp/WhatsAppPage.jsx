@@ -5,6 +5,7 @@ import { RefreshCw, Settings, User, Menu, X, MessagesSquare, FileText, Sparkles,
 import { MobileNavContext } from "../../shared/components/PageHeader.jsx";
 import { waAvatarColor, waParseDirectory, waPhoneKey, waReadSeen, waUnreadCount, waWriteSeen } from "./waHelpers.js";
 import { ListSkeleton } from "../../shared/ui/primitives.jsx";
+import { useRowKeys } from "../../shared/rowKeys.js";
 import "./whatsapp.css";
 
 // ─── WHATSAPP PAGE ───────────────────────────────────────────────────────────
@@ -169,6 +170,7 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
     try { return localStorage.getItem("erp_wa_training") || ""; } catch { return ""; }
   });
   const [ruleEdit,     setRuleEdit]     = useState(null);   // { i, text } while a rule is being edited
+  const ruleKeys = useRowKeys("rule");   // 2026-12-09 (H2): stable row keys, not key={i}
   const [newRule,      setNewRule]      = useState("");
   const [clearAsk,     setClearAsk]     = useState(false);
   // Interview: the agent asks, the owner picks an answer.
@@ -216,7 +218,8 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
   };
   const setDirRow    = (i, patch) => writeDirectory(directory.map((r, j) => j === i ? { ...r, ...patch } : r));
   const addDirRow    = ()         => writeDirectory([...directory, { name: "", phone: "", dept: "" }]);
-  const removeDirRow = (i)        => writeDirectory(directory.filter((_, j) => j !== i));
+  const dirKeys = useRowKeys("dir");   // 2026-12-09 (H2): stable row keys, not key={i}
+  const removeDirRow = (i)        => { dirKeys.removeAt(i); writeDirectory(directory.filter((_, j) => j !== i)); };
 
   // A real call to Chakra, not a check that the boxes are non-empty. The old
   // badge said "Connected" for a wrong key, which is worse than saying nothing.
@@ -262,12 +265,15 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
   // ── Inbox loaders ───────────────────────────────────────────────────────
   // quiet=true is the 25-second background poll: no spinner, and a failed poll
   // does not paint an error over a list that is still perfectly good.
-  const loadChats = async (quiet = false) => {
+  // isLive (2026-12-09, H2): the polls pass their effect's cancel flag, so a reply
+  // landing after the tab / chat changed or the page closed is dropped.
+  const loadChats = async (quiet = false, isLive = null) => {
     if (!localSettings.waApiKey) { setChatsErr("Add the API key in Settings first"); return; }
     if (!quiet) { setChatsLoading(true); setChatsErr(""); }
     try {
       const { callWhatsAppFn } = await import("../../stores/adminApi.js");
       const res = await callWhatsAppFn("whatsapp-chats", { apiKey: localSettings.waApiKey });
+      if (isLive && !isLive()) return;
       if (res?.success) setChats(res.chats || []);
       else if (!quiet) setChatsErr(res?.error || "Could not load chats");
     } catch (e) {
@@ -279,7 +285,7 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
   // quiet=true is the background refresh of an already-open thread: it must not
   // blank the messages or flash a spinner, or reading a long conversation would
   // jump back to the top every few seconds.
-  const openChat = async (chat, quiet = false) => {
+  const openChat = async (chat, quiet = false, isLive = null) => {
     if (!quiet) {
       setActiveChat(chat);
       setMessages([]); setMsgsErr(""); setMsgsLoading(true);
@@ -293,6 +299,7 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
     try {
       const { callWhatsAppFn } = await import("../../stores/adminApi.js");
       const res = await callWhatsAppFn("whatsapp-messages", { apiKey: localSettings.waApiKey, chatId: chat.id });
+      if (isLive && !isLive()) return;   // chat A's late reply must not overwrite chat B
       if (res?.success) {
         // An optimistic bubble whose send has not come back yet would vanish on
         // a background refresh, so still-sending messages are kept on top.
@@ -409,9 +416,10 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
   // page all day, and polling a background tab is a call nobody will read.
   useEffect(() => {
     if (section !== "chats" || !localSettings.waApiKey) return;
-    const tick = () => { if (!document.hidden) loadChats(true); };
+    let live = true;
+    const tick = () => { if (!document.hidden) loadChats(true, () => live); };
     const t = setInterval(tick, 25000);
-    return () => clearInterval(t);
+    return () => { live = false; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section, localSettings.waApiKey]);
 
@@ -419,8 +427,9 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
   // waited for.
   useEffect(() => {
     if (section !== "chats" || !activeChat?.id || activeChat.isNew) return;
-    const t = setInterval(() => { if (!document.hidden) openChat(activeChat, true); }, 12000);
-    return () => clearInterval(t);
+    let live = true;
+    const t = setInterval(() => { if (!document.hidden) openChat(activeChat, true, () => live); }, 12000);
+    return () => { live = false; clearInterval(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [section, activeChat?.id]);
 
@@ -1589,7 +1598,7 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
                   )}
 
                   {rules.map((r, i) => (
-                    <div key={i} className="wa-rule">
+                    <div key={ruleKeys.keyAt(i)} className="wa-rule">
                       {ruleEdit?.i === i ? (
                         <div className="flex-1 flex gap-2">
                           <textarea value={ruleEdit.text} rows={2} autoFocus
@@ -1611,7 +1620,7 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
                           <button onClick={() => setRuleEdit({ i, text: r })} aria-label="Edit" className="wa-icon-btn" title="Edit">
                             <FileText size={15} />
                           </button>
-                          <button onClick={() => writeRules(rules.filter((_, j) => j !== i))} aria-label="Remove" className="wa-icon-btn" title="Remove">
+                          <button onClick={() => { ruleKeys.removeAt(i); writeRules(rules.filter((_, j) => j !== i)); }} aria-label="Remove" className="wa-icon-btn" title="Remove">
                             <Trash2 size={15} />
                           </button>
                         </>
@@ -1736,7 +1745,7 @@ export function WhatsAppPage({ settings = {}, onSave, canDo = () => false }) {
                     <div className="wa-field-label">Other people</div>
                     <div className="space-y-2 mt-1">
                       {directory.map((p, i) => (
-                        <div key={i} className="flex gap-2 items-center wa-dir-row">
+                        <div key={dirKeys.keyAt(i)} className="flex gap-2 items-center wa-dir-row">
                           <input value={p.name || ""} placeholder="Name"
                                  onChange={(e) => setDirRow(i, { name: e.target.value })}
                                  className="wa-field-input" style={{ flex: "1 1 32%" }} />

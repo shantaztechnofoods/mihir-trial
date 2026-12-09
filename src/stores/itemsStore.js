@@ -5,6 +5,7 @@
 import { isSupabaseEnabled, IS_PROD } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleMap } from "../utils/fetchAll.js";
+import { cleanGroupedRows } from "../utils/safeList.js";
 import { recordMovement, inferMovementType } from "./stockMovementsStore.js";
 import { localIsoDate } from "./localDate.js";
 import { archivedItemsFromGrouped, withoutArchivedItems, archiveItemRow, restoreItemRow, isItemArchived } from "../utils/archive.js";
@@ -138,7 +139,7 @@ function historyFromRow(r) {
 function getLocal() {
   try { const s = localStorage.getItem(LOCAL_KEY); if (s) {
     const parsed = JSON.parse(s);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return cleanGroupedRows(parsed);   // 2026-12-09 (H2): drop null rows
   } } catch {}
   return {};
 }

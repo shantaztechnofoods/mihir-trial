@@ -7,6 +7,7 @@ import { passwordError, planUserEdit, canEditStatus, canManageLogins, summariseE
 import { normalizeUsername, cleanUsernameInput, usernameRuleError, departmentRuleError, errorField, roleChoices } from "../../auth/userRules.js";
 import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
 import { makeInFlight, makeLatest } from "../../utils/inFlight.js";
+import { settle } from "../../utils/settle.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { adminCreateUser, adminDeactivateUser, adminDeleteUser, adminResetPassword } from "../../stores/adminApi.js";
@@ -173,7 +174,7 @@ export default function UserManagementPage({ canDo }) {
   // users.departments (migration 029), which is what scopes the Machine
   // Tracker's "My work" view to that department's machines.
   const persistDepartments = async (userId, departments) => {
-    const res = await updateUserDepartments(userId, departments);
+    const res = await settle(updateUserDepartments(userId, departments));
     if (res && res.success === false) {
       showToast(res.error || "Could not save departments", "error");
       return false;

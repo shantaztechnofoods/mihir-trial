@@ -49,6 +49,7 @@ import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js";
+import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js";
 
@@ -558,6 +559,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const saveTrialCertificate = async ({ cert }) => {
     if (!trialCertModal || transferBusy) return;
     const { machine } = trialCertModal;
+    const tcHeld = holdBlockMsg((machineLog || []).find((x) => String(x.id) === String(machine.id)) || machine);   // 2026-12-09 (owner)
+    if (tcHeld) { showToast("Certificate not saved", tcHeld, "urgent"); return; }
     setTransferBusy(true);
     try {
       const res = onUpdateTrialCertificate ? await onUpdateTrialCertificate(machine.id, cert) : { success: false, error: "Not available" };
@@ -696,7 +699,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const openAcceptModal = async (handover) => {
     // Migration 028 — Before Receive checklist. Pick a template scoped to
     // this BOM + receiving department; if none, operator sees no checklist.
-    const machine = (machineLog || []).find((m) => m.id === handover.machineId) || null;
+    const machine = (machineLog || []).find((m) => String(m.id) === String(handover.machineId)) || null;
     const bomKey  = handover.bomKey || machine?.bomKey || null;
     const toDept  = handover.toDepartment;
     const checklistTemplate = pickTemplate(checklistTemplates, bomKey, toDept, "before_receive");
@@ -1131,15 +1134,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // hand-over no longer sees Resume: the database refused it after the
   // reason was typed.
   const canHoldMachine = (m) => canHoldAny && holdAllowedByDb({ isAdmin: isAdminUser, canDo, departments: assignedDepartments, machine: m });
+  // 2026-12-09 (owner) — Release ON HOLD: every logged-in user who sees the machine, with a written reason.
+  const canReleaseMachine = (m) => !!onSetMachineHold && mayReleaseHold(currentUser, m);
+  const heldMsgById = (id) => holdBlockMsg((machineLog || []).find((x) => String(x.id) === String(id)));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
   const stepForWorking = (m) => nextStepFor({
-    held: !!m.holdActive, canResume: canHoldMachine(m),
+    held: !!m.holdActive, canResume: canReleaseMachine(m),
     checklistLeft: checklistLeftOf(m),
     nextDept: nextDepartment(m.currentDepartment || m.stage), canFinish: canFinishTransfer(canDo) && !!onFinishTransfer,
   });
   const stepForAccept = (m, h) => nextStepFor({
-    held: !!(m && m.holdActive), canResume: canHoldMachine(m),
+    held: !!(m && m.holdActive), canResume: canReleaseMachine(m),
     toAccept: true, canAccept: canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover, acceptDept: h.toDepartment,
   });
   const runStep = (step, m, h) => {
@@ -1639,6 +1645,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!startProd || !onStartProduction) return;
     const ids = [...startSel];
     if (ids.length === 0) { setStartErr("Select at least one machine (serial) to start."); return; }
+    const heldSel = machineLog.find((m) => ids.includes(m.id) && holdBlockMsg(m));   // 2026-12-09 (owner): only Release while held
+    if (heldSel) { setStartErr(`${heldSel.serialNo || heldSel.bomKey}: ${holdBlockMsg(heldSel)}`); return; }
     // 2026-10-31 — no assembly while BOM components are still pending.
     const shortSel = machineLog.filter((m) => ids.includes(m.id) && pendingForMachine(m).length > 0);
     if (shortSel.length) { setStartErr(`Cannot start — still waiting for components: ${shortSel.map((m) => m.serialNo || m.bomKey).join(", ")}. Receive the pending stock first.`); return; }
@@ -1926,7 +1934,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ) : null;
           // 2026-11-06 MT UX pack — a held machine's ONE next step is Resume
           // (same Release ON HOLD modal); putting on hold is a quiet secondary.
-          const holdBtn = (m) => (canHoldM && canHoldMachine(m)) ? (m.holdActive ? (
+          const holdBtn = (m) => (m && m.holdActive ? canReleaseMachine(m) : (canHoldM && canHoldMachine(m))) ? (m.holdActive ? (
             <NextStepButton step={{ kind: "resume", label: "Resume" }} data-staff-release-hold={m.id} title="Release ON HOLD"
                             onClick={() => setHoldModal({ machine: m, release: true, reason: "", chip: "", busy: false, error: "" })} />
           ) : (
@@ -2198,7 +2206,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 </button>
                               )}
                               {m.trialCertificate && canFinish && onUpdateTrialCertificate && (
-                                <button type="button" className="mtx-sec"
+                                <button type="button" className="mtx-sec disabled:opacity-50 disabled:cursor-not-allowed"
+                                        disabled={!!holdBlockMsg(m)} title={holdBlockMsg(m) || undefined} data-hold-blocked={holdBlockMsg(m) ? "cert" : undefined}
                                         onClick={() => setTrialCertModal({ machine: m, editOnly: true })}>
                                   Certificate
                                 </button>
@@ -2226,7 +2235,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <span className="font-black">{titleOf(m, h)}</span> <span style={{ color: "var(--text-dim)" }}>→ {h.toDepartment} · awaiting accept</span>
                         </div>
                         {canFinish && onPullBackHandover && (
-                          <SenderUndoButton handover={h} user={currentUser} onUndo={(ho) => setUndoAsk({ handover: ho, busy: false })} />
+                          <SenderUndoButton handover={h} user={currentUser} heldMsg={holdBlockMsg(m)} onUndo={(ho) => setUndoAsk({ handover: ho, busy: false })} />
                         )}
                       </div>
                     ); })}
@@ -2387,8 +2396,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     </div>
                     {isAdminUser && onPullBackHandover && (
                       <button type="button" onClick={() => setPullBack({ handover: h, reason: "", busy: false, error: "" })}
-                              title="Admin: cancel this hand-over and return the machine to the sending department"
-                              className="text-[11px] font-bold px-3 py-2 rounded-lg border transition-all"
+                              disabled={!!heldMsgById(h.machineId)} data-hold-blocked={heldMsgById(h.machineId) ? "pullback" : undefined}
+                              title={heldMsgById(h.machineId) || "Admin: cancel this hand-over and return the machine to the sending department"}
+                              className="text-[11px] font-bold px-3 py-2 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                               style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}>
                         ↩ Pull back
                       </button>
@@ -2947,9 +2957,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                          style={{ background: "rgba(21,128,61,0.10)", color: "#15803d" }}>✓ Assembled{niN ? ` · ${niN} part${niN === 1 ? "" : "s"} owed` : ""}</div>
                                     {faceCanSend && (
                                       <button data-needs-net type="button" data-rack-send={sl.id} onClick={faceSend}
-                                              className="mt-1.5 w-full rounded-lg px-2 py-1.5 text-[10px] font-black text-white"
+                                              disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "send" : undefined}
+                                              className="mt-1.5 w-full rounded-lg px-2 py-1.5 text-[10px] font-black text-white disabled:opacity-50 disabled:cursor-not-allowed"
                                               style={{ background: "#15803d" }}
-                                              title={`Send ${m.serialNo || m.bomKey} to ${faceHo.toDepartment} — this rack becomes empty`}>
+                                              title={holdBlockMsg(m) || `Send ${m.serialNo || m.bomKey} to ${faceHo.toDepartment} — this rack becomes empty`}>
                                         → Send to {faceHo.toDepartment}
                                       </button>
                                     )}
@@ -3010,6 +3021,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             const canFill = sl.status === "empty" && ownChk.fillable && perm;
             const fillWhy = sl.status !== "empty" ? `This rack already holds ${m ? (m.serialNo || m.bomKey) : "a machine"}` : !ownChk.fillable ? ownChk.why : !perm ? "You do not have permission to issue a BOM" : !ownChk.ok ? `${(ownChk.short || []).length} part(s) short — they will go to Pending` : "";
             const canRemove = sl.status === "set" && !!m && canDo("outward", "delete") && !!onRemoveRackMachine;
+            const rackHeld = holdBlockMsg(m);   // 2026-12-09 (owner): only Release while held
             const history = (auditLog || []).filter((a) => a && ((a.details && a.details.slotId === sl.id) || (m && m.serialNo && a.serialNo === m.serialNo) || (/rack_slot/.test(a.type || "") && String(a.action || "").includes(slotLabel(sl.id)))))
               .sort((x, y) => String(y.ts || y.timestamp || "").localeCompare(String(x.ts || x.timestamp || ""))).slice(0, 40);
             const doFill = () => {
@@ -3043,7 +3055,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             };
             const assembleLabel = sl.status === "assembling" ? "Mark Assembled" : "Assemble";
             const assembleOk = (sl.status === "set" && pend.length === 0 && crate.state !== "pending" && canStartAsm) || (sl.status === "assembling" && !!m && !m.pendingHandoverId && canFinishTransfer(canDo));
-            const assembleWhy = sl.status === "set" ? (pend.length ? "Waiting for material" : crate.state === "pending" ? `Fill the ${rKey} crate first` : !canStartAsm ? "Only the Assembly department can start assembly" : "") : sl.status === "assembling" ? (!canFinishTransfer(canDo) ? "Needs Machines → Finish & Transfer permission" : "A transfer is already in progress") : sl.status === "assembled" ? "Already assembled" : "Fill the rack first";
+            const assembleWhy = rackHeld ? rackHeld : sl.status === "set" ? (pend.length ? "Waiting for material" : crate.state === "pending" ? `Fill the ${rKey} crate first` : !canStartAsm ? "Only the Assembly department can start assembly" : "") : sl.status === "assembling" ? (!canFinishTransfer(canDo) ? "Needs Machines → Finish & Transfer permission" : "A transfer is already in progress") : sl.status === "assembled" ? "Already assembled" : "Fill the rack first";
             // 2026-10-31 — no separate Production Manager login yet: an Admin
             // sends the assembled machine to Mechanical from the rack.
             const canSendFromRack = canDo("machines", "release") || isAdminUser;
@@ -3205,8 +3217,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     <div className="grid grid-cols-3 gap-2">
                       {[
                         { key: "fill", label: "＋ Fill Rack", sub: `Issues ${rack.bom.primary} · own serial`, ok: canFill, bg: "#1d4ed8", fn: doFill, why: sl.status === "empty" && !canFill ? rackFillShortWhy(ownChk, perm) : fillWhy },
-                        { key: "assemble", label: `🔧 ${assembleLabel}`, sub: sl.status === "assembling" ? "Back on this rack" : "Start assembly work", ok: assembleOk, bg: "#d97706", fn: doAssemble, why: assembleWhy },
-                        { key: "send", label: "→ Transfer to Mechanical", sub: "Rack becomes empty", ok: sendOk, bg: "#15803d", fn: doSend, why: sl.status !== "assembled" ? "Assemble first" : !canSendFromRack ? "Admin / production head only" : "" },
+                        { key: "assemble", label: `🔧 ${assembleLabel}`, sub: sl.status === "assembling" ? "Back on this rack" : "Start assembly work", ok: assembleOk && !rackHeld, bg: "#d97706", fn: doAssemble, why: assembleWhy },
+                        { key: "send", label: "→ Transfer to Mechanical", sub: "Rack becomes empty", ok: sendOk && !rackHeld, bg: "#15803d", fn: doSend, why: rackHeld ? rackHeld : sl.status !== "assembled" ? "Assemble first" : !canSendFromRack ? "Admin / production head only" : "" },
                       ].map((b) => (
                         <div key={b.key} className="flex flex-col items-center gap-1">
                           <button type="button" data-action={b.key} disabled={!b.ok} onClick={b.fn} title={b.ok ? "" : b.why}
@@ -3227,17 +3239,17 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         transfer, acceptance or stage update is held up. */}
                     {ho && isAdminUser && onPullBackHandover && (
                       <button type="button" data-action="pullback"
-                              onClick={() => { setRackPanel(null); setPullBack({ handover: ho, reason: "", busy: false, error: "" }); }}
-                              title="Admin: cancel this hand-over and return the machine to Assembly on this rack"
-                              className="w-full rounded-lg px-3 py-2 text-[11.5px] font-bold"
+                              onClick={() => { setRackPanel(null); setPullBack({ handover: ho, reason: "", busy: false, error: "" }); }} disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "pullback" : undefined}
+                              title={holdBlockMsg(m) || "Admin: cancel this hand-over and return the machine to Assembly on this rack"}
+                              className="w-full rounded-lg px-3 py-2 text-[11.5px] font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                               style={{ color: "#b91c1c", border: "1px solid rgba(185,28,28,0.3)", background: "rgba(185,28,28,0.04)" }}>
                         ↩ Pull Back — return {m && (m.serialNo || m.bomKey)} to Assembly
                       </button>
                     )}
                     {canRemove && (
                       <button type="button" data-action="remove"
-                              onClick={() => { setRackPanel(null); setRemoveRackConfirm({ machineId: m.id, serialNo: m.serialNo, bomKey: m.bomKey }); }}
-                              className="w-full rounded-lg px-3 py-2 text-[11.5px] font-bold"
+                              onClick={() => { setRackPanel(null); setRemoveRackConfirm({ machineId: m.id, serialNo: m.serialNo, bomKey: m.bomKey }); }} disabled={!!rackHeld} data-hold-blocked={rackHeld ? "remove" : undefined} title={rackHeld || undefined}
+                              className="w-full rounded-lg px-3 py-2 text-[11.5px] font-bold disabled:opacity-50 disabled:cursor-not-allowed"
                               style={{ color: "#b91c1c", border: "1px solid rgba(185,28,28,0.3)", background: "rgba(185,28,28,0.04)" }}>
                         <LeadIcon e="🗑" />Remove From Rack — return both crates' stock
                       </button>
@@ -3563,9 +3575,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         && !(handovers || []).some((h) => h && h.status === "pending" && String(h.machineId) === String(machine.id)) && (
                         String(stageEditFor) !== String(machine.id) ? (
                           <button type="button" data-stage-edit-toggle={machine.id} onClick={() => setStageEditFor(machine.id)}
-                                  className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all"
+                                  disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "stage" : undefined}
+                                  className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                   style={{ borderColor: "rgba(17,24,39,0.12)", color: "#475569", background: "var(--surface-card)" }}
-                                  title="Admin correction — moves the stage without the hand-over">
+                                  title={holdBlockMsg(machine) || "Admin correction — moves the stage without the hand-over"}>
                             Change stage (admin)
                           </button>
                         ) : (
@@ -3578,7 +3591,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             {futureStages.map((s) => <option key={s} value={s}>{s}</option>)}
                           </select>
                           <button onClick={() => handleStageUpdate(machine)}
-                                  disabled={!selStage}
+                                  disabled={!selStage || !!holdBlockMsg(machine)} title={holdBlockMsg(machine) || undefined}
                                   className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                                   style={{ background: selStage ? "#2640B0" : "transparent", borderColor: selStage ? "rgba(46, 80, 214,0.4)" : "rgba(17,24,39,0.10)", color: selStage ? "white" : "#6b7280" }}>
                             Update
@@ -3640,7 +3653,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           🛑 ON HOLD{machine.holdReason ? ` · ${machine.holdReason.length > 40 ? `${machine.holdReason.slice(0, 40)}…` : machine.holdReason}` : ""}
                         </span>
                       )}
-                      {!isComplete && canHoldMachine(machine) && (
+                      {!isComplete && (machine.holdActive ? canReleaseMachine(machine) : canHoldMachine(machine)) && (
                         machine.holdActive ? (
                           <button data-needs-net type="button" data-card-release-hold={machine.id}
                                   onClick={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })}
@@ -3690,8 +3703,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               <span className="text-[10px] text-slate-500">Assembled · Ready on {machine.rackSlot ? slotLabel(machine.rackSlot) : "the rack"} — {canDo("machines", "release") || isAdminUser ? "transfer it from the Rack View" : "an admin transfers it from the Rack View"}</span>
                               {isAdminUser && onPullBackHandover && (
                                 <button type="button" onClick={() => setPullBack({ handover: h, reason: "", busy: false, error: "" })}
-                                        title="Admin: cancel this hand-over and return the machine to Assembly"
-                                        className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all"
+                                        disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "pullback" : undefined}
+                                        title={holdBlockMsg(machine) || "Admin: cancel this hand-over and return the machine to Assembly"}
+                                        className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                         style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}>
                                   ↩ Pull back
                                 </button>
@@ -3778,9 +3792,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {/* Migration 032 — Certificate view button for Trial-completed machines */}
                       {!isComplete && machine.trialCertificate && canFinishTransfer(canDo) && onUpdateTrialCertificate && (
                         <button type="button" data-cert-edit onClick={() => setTrialCertModal({ machine, editOnly: true })}
-                                className="text-[10px] font-bold px-2 py-1.5 rounded-lg border transition-all"
+                                disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "cert" : undefined}
+                                className="text-[10px] font-bold px-2 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "rgba(217,119,6,0.10)", border: "1px solid rgba(217,119,6,0.35)", color: "#b45309" }}
-                                title="Complete or correct the Trial Certificate">
+                                title={holdBlockMsg(machine) || "Complete or correct the Trial Certificate"}>
                           <LeadIcon e="✎" />Certificate
                         </button>
                       )}
@@ -3819,10 +3834,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
                 {/* ── Stage History + Phase B pending items + attachments ── */}
                 {isExpanded && (() => {
-                  const machineAttachments = (attachments || []).filter((a) => a.machineId === machine.id);
-                  const machinePendingItems = (pendingHandoverItems || []).filter((p) => p.machineId === machine.id);
+                  const machineAttachments = (attachments || []).filter((a) => String(a.machineId) === String(machine.id));
+                  const machinePendingItems = (pendingHandoverItems || []).filter((p) => String(p.machineId) === String(machine.id));
                   const openItems = machinePendingItems.filter(pendingItemIsOpen);
-                  const machineRatings = (deptRatings || []).filter((r) => r.machineId === machine.id);
+                  const machineRatings = (deptRatings || []).filter((r) => String(r.machineId) === String(machine.id));
                   const ratingSummary = summarizeMachineRatings(machineRatings);
                   return (
                   <div className="px-5 pb-5 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
@@ -4451,8 +4466,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // 2026-11-06 — quick-pick reason chips: the chip and the note are
           // saved together as text in the same hold reason field.
           const why = holdModal.release ? holdModal.reason.trim() : composeHoldReason(holdModal.chip, holdModal.reason);
-          const whyErr = holdModal.release ? "" : holdReasonError(holdModal.chip, holdModal.reason);
-          if (whyErr) { setHoldModal((prev) => prev ? { ...prev, error: whyErr === "Write the reason." ? whyErr : "Write why the machine is being put on hold — or pick a reason." } : prev); try { document.querySelector("[data-hold-reason]")?.focus(); } catch { /* ignore */ } return; }
+          const whyErr = holdModal.release ? releaseReasonError(holdModal.reason) : holdReasonError(holdModal.chip, holdModal.reason);
+          if (whyErr) { setHoldModal((prev) => prev ? { ...prev, error: holdModal.release ? whyErr : whyErr === "Write the reason." ? whyErr : "Write why the machine is being put on hold — or pick a reason." } : prev); try { document.querySelector("[data-hold-reason]")?.focus(); } catch { /* ignore */ } return; }
           setHoldModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
           const r = await onSetMachineHold({ machineId: m.id, hold: !holdModal.release, reason: why });
           if (r && r.success === false) { setHoldModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
@@ -4482,7 +4497,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   ))}
                 </div>
               )}
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">{holdModal.release ? "Note (optional)" : holdModal.chip && holdModal.chip !== HOLD_OTHER ? "Note (optional)" : <>Reason <span className="text-red-500">*</span></>}</label>
+              <label className="block text-[11px] font-bold text-slate-600 mb-1">{holdModal.release ? <>Reason for release <span className="text-red-500">*</span></> : holdModal.chip && holdModal.chip !== HOLD_OTHER ? "Note (optional)" : <>Reason <span className="text-red-500">*</span></>}</label>
               <textarea data-hold-reason rows={2} value={holdModal.reason} disabled={holdModal.busy} autoFocus={!!holdModal.release}
                         onChange={(e) => setHoldModal((prev) => prev ? { ...prev, reason: e.target.value, error: "" } : prev)}
                         placeholder={holdModal.release ? "e.g. motor arrived" : holdModal.chip && holdModal.chip !== HOLD_OTHER ? "Add detail, e.g. motor from vendor" : "e.g. waiting for motor; quality check"}
@@ -5034,7 +5049,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 showToast(`${m.bomKey} — ${m.serialNo || ""}`, `Placed in ${slotLabel(fillSlot.slotId)}`);
                                 setFillSlot(null);
                               }}
-                              className="text-[10px] font-bold px-2.5 py-1.5 rounded-md text-white flex-shrink-0" style={{ background: f.color }}>Assign here</button>
+                              disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "assign" : undefined} title={holdBlockMsg(m) || undefined}
+                              className="text-[10px] font-bold px-2.5 py-1.5 rounded-md text-white flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed" style={{ background: f.color }}>Assign here</button>
                     </div>
                   ))}
                 </div>
@@ -5099,7 +5115,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                          style={{ background: sel ? "rgba(34,197,94,0.1)" : "rgba(17,24,39,0.03)", border: `1px solid ${sel ? "rgba(34,197,94,0.45)" : stillPending.length ? "rgba(217,119,6,0.35)" : "rgba(17,24,39,0.10)"}` }}>
                     <div className="w-full flex items-center gap-3 px-3 py-2.5">
                       <button onClick={() => { toggleStartSel(m.id); setStartErr(""); }}
-                              className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                              disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "start" : undefined} title={holdBlockMsg(m) || undefined}
+                              className="flex items-center gap-3 flex-1 min-w-0 text-left disabled:opacity-50 disabled:cursor-not-allowed">
                         <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 text-[10px] font-black"
                               style={{ background: sel ? "#16a34a" : "transparent", border: `1.5px solid ${sel ? "#16a34a" : "rgba(17,24,39,0.22)"}`, color: "var(--text)" }}>
                           {sel ? "✓" : ""}
@@ -5111,6 +5128,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             <LeadIcon e="⚠" />{stillPending.length} pending
                           </span>
                         )}
+                        {holdBlockMsg(m) && <span className="text-[9px] font-black flex-shrink-0" style={{ color: "#dc2626" }}>{holdBlockMsg(m)}</span>}
                         <span className="text-[9px] text-slate-500 flex-shrink-0">Issued {m.createdDate}</span>
                       </button>
                       {/* Feature 3: remove from rack — stock is reversed via the
@@ -5119,8 +5137,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {onRemoveRackMachine && canDo("outward","delete") && (
                         <button
                           onClick={(e) => { e.stopPropagation(); setRemoveRackConfirm({ machineId: m.id, serialNo: m.serialNo, bomKey: m.bomKey }); }}
-                          title="Remove from rack (restore materials to stock)"
-                          className="w-6 h-6 rounded flex items-center justify-center text-[10px] font-black text-red-600 hover:text-red-800 hover:bg-red-500/20 transition-all flex-shrink-0"
+                          disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "remove" : undefined} title={holdBlockMsg(m) || "Remove from rack (restore materials to stock)"}
+                          className="disabled:opacity-50 disabled:cursor-not-allowed w-6 h-6 rounded flex items-center justify-center text-[10px] font-black text-red-600 hover:text-red-800 hover:bg-red-500/20 transition-all flex-shrink-0"
                           style={{ border: "1px solid rgba(239,68,68,0.25)" }}>
                           🗑
                         </button>
@@ -5578,11 +5596,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       )}
                     </div>
                     {/* Phase B — carry-forward: show previously unresolved items for this machine */}
-                    {(pendingHandoverItems || []).filter((p) => p.machineId === handover.machineId && pendingItemIsOpen(p)).length > 0 && (
+                    {(pendingHandoverItems || []).filter((p) => String(p.machineId) === String(handover.machineId) && pendingItemIsOpen(p)).length > 0 && (
                       <div className="rounded-lg px-3 py-2" style={{ background: "rgba(217, 119, 6,0.07)", border: "1px solid rgba(217, 119, 6,0.3)" }}>
                         <div className="text-[12px] font-bold text-amber-700 mb-1"><LeadIcon e="⏳" />Still pending</div>
                         <ul className="list-disc list-inside text-[11px] text-amber-800 space-y-0.5">
-                          {(pendingHandoverItems || []).filter((p) => p.machineId === handover.machineId && pendingItemIsOpen(p)).map((p) => (
+                          {(pendingHandoverItems || []).filter((p) => String(p.machineId) === String(handover.machineId) && pendingItemIsOpen(p)).map((p) => (
                             <li key={p.id}><span className="font-semibold">{p.raisedInDepartment}:</span> {p.description}</li>
                           ))}
                         </ul>

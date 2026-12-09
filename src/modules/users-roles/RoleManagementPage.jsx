@@ -5,6 +5,7 @@ import { useAuth } from "../../auth/AuthContext.jsx";
 import { DEFAULT_ROLES } from "../../auth/authStore.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { failMessage } from "../../utils/failMessage.js";
+import { settle } from "../../utils/settle.js";
 import {
   LayoutDashboard, Package, ArrowDownToLine, ArrowUpFromLine, Hourglass, RefreshCw, Wrench, Factory,
   BarChart3, Bot, ScrollText, ShieldCheck, Settings, User, KeyRound, MessageCircle, FileText, Search, Lock, Eye,
@@ -130,7 +131,7 @@ export default function RoleManagementPage({ canDo }) {
 
   const handleDelete = async (key) => {
     const old = roles[key];
-    const res = await deleteRoleSupa(key);
+    const res = await settle(deleteRoleSupa(key));
     if (!res?.success) { alert(failMessage("delete this role", res?.error)); return; }
     appendAuditWithUser({
       type: "role_delete", module: "Role Mgmt",

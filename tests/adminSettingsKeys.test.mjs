@@ -62,5 +62,6 @@ test("migration 072: SECURITY DEFINER, Admin + super_admin only, two keys, anon 
 test("App routes Admin saves through saveSettingsKeys", () => {
   const app = readFileSync(new URL("../src/app/App.jsx", import.meta.url), "utf8");
   assert.match(app, /currentUser\?\.role === "Admin" \? adminSettingsPatch\(before, newSettings, SETTINGS_DEFAULTS\.report\) : null/);
-  assert.match(app, /adminWrites \? await saveSettingsKeys\(newSettings, adminWrites\) : await saveSettings\(newSettings\)/);
+  // H3 (2026-12-09): the same choice, wrapped in settle() so a thrown save shows the "Not saved" path.
+  assert.match(app, /await settle\(adminWrites \? saveSettingsKeys\(newSettings, adminWrites\) : saveSettings\(newSettings\)\)/);
 });

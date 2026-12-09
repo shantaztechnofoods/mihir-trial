@@ -25,9 +25,9 @@ ok("Report Issue still works on a held machine", await p.locator('[data-staff-is
 // ── 2. machine to accept, on hold ──
 ok("To-accept card shows the ON HOLD badge", await p.locator('[data-staff-hold-badge="2"]').count() === 1);
 ok("no Accept button for a held machine", await p.locator('[data-staff-accept="21"]').count() === 0 && /accept it/.test(await p.locator('[data-staff-held="2"]').innerText().catch(() => "")));
-// 2026-12-07 (fix/mt-regressions, 03 #1) — the receiving department does not own the machine until it accepts it; the
-// database (058/063) refuses its Resume, so the To-accept card no longer offers Release ON HOLD (the sender / an admin does).
-ok("held To-accept card does NOT offer Release ON HOLD to the receiving department", await p.locator('[data-staff-release-hold="2"]').count() === 0);
+// 2026-12-09 (owner, feat/mt-hold-release-only) — every logged-in user who sees a held machine may Release it (with a
+// written reason), so the To-accept card offers Release too. (In Supabase mode the database may still refuse; see the PR.)
+ok("held To-accept card offers Release ON HOLD to the receiving department (owner 2026-12-09)", await p.locator('[data-staff-release-hold="2"]').count() === 1);
 ok("390px: no sideways scroll", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
 if (process.env.SHOT_DIR) await p.screenshot({ path: process.env.SHOT_DIR + "/staff-hold-390.png", fullPage: true });
 
@@ -36,8 +36,15 @@ const rel = p.locator('[data-staff-release-hold="1"]');
 ok("same Release ON HOLD button as the admin card", await rel.count() === 1);
 await rel.click(); await p.waitForTimeout(300);
 ok("opens the shared hold modal in release mode", /Release ON HOLD/.test(await p.locator("[data-hold-modal]").innerText()));
+// 2026-12-09 (owner) — a release needs a written reason (3+ letters).
+await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(300);
+ok("release with no reason is refused", (await mach(1)).holdActive === true && /Write why the hold is being released/.test(await p.locator("[data-hold-modal]").innerText()));
+await p.locator("[data-hold-reason]").fill("  ab "); await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(300);
+ok("release with a 2-letter reason is refused", (await mach(1)).holdActive === true && /at least 3 letters/.test(await p.locator("[data-hold-modal]").innerText()));
+await p.locator("[data-hold-reason]").fill("Voltage confirmed");
 await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(900);
 ok("released: machine no longer on hold", (await mach(1)).holdActive === false);
+ok("release reason saved in history", ((await mach(1)).history || []).some((h) => /Released from ON HOLD by .*: Voltage confirmed/.test(h.note || "")));
 ok("Finish → Electrical is back, badge gone", await p.locator('[data-staff-finish="1"]').count() === 1 && await p.locator('[data-staff-hold-badge="1"]').count() === 0);
 
 // ── 4. Put on hold from the staff card: reason required ──
@@ -58,6 +65,7 @@ ok("held card: primary next step reads 'Resume' (no emoji)", (await res.getAttri
 ok("Resume is >= 48px tall and full width on the phone", await res.evaluate((el) => el.getBoundingClientRect().height >= 48 && el.getBoundingClientRect().width >= 300));
 await res.click(); await p.waitForTimeout(300);
 ok("Resume opens the same Release ON HOLD modal", /Release ON HOLD/.test(await p.locator("[data-hold-modal]").innerText()) && await p.locator("[data-hold-chip]").count() === 0);
+await p.locator("[data-hold-reason]").fill("Motor fitted");
 await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(900);
 ok("resumed: not on hold", (await mach(1)).holdActive === false);
 const fin = p.locator('[data-staff-finish="1"]');

@@ -7,7 +7,7 @@ import { signedUrlFor } from "../../stores/attachmentsStore.js";
 // 2026-11-03 (owner-approved) — SENDER UNDO button with a live countdown.
 // Ticks every second on its own (the tracker's nowTick is 60 s) and hides
 // itself the moment the window closes or the hand-over is accepted.
-export function SenderUndoButton({ handover, user, onUndo }) {
+export function SenderUndoButton({ handover, user, onUndo, heldMsg = "" }) {
   const [now, setNow] = useState(Date.now());
   const st = senderUndoState(handover, user, now);
   useEffect(() => {
@@ -18,7 +18,8 @@ export function SenderUndoButton({ handover, user, onUndo }) {
   if (!st.allowed) return null;
   return (
     <button data-needs-net type="button" data-sender-undo={handover.id} onClick={() => onUndo(handover)}
-            className="min-h-[48px] self-start sm:self-auto px-4 rounded-xl text-[15px] font-black transition-all active:scale-[0.97] inline-flex items-center justify-center gap-1.5 shrink-0"
+            disabled={!!heldMsg} title={heldMsg || undefined} data-hold-blocked={heldMsg ? "pullback" : undefined}
+            className="disabled:opacity-50 disabled:cursor-not-allowed min-h-[48px] self-start sm:self-auto px-4 rounded-xl text-[15px] font-black transition-all active:scale-[0.97] inline-flex items-center justify-center gap-1.5 shrink-0"
             style={{ background: "#f59e0b", color: "#1f1300" }}>
       ↩ Undo <span className="tabular-nums" data-sender-undo-clock>({formatUndoCountdown(st.remainingMs)})</span>
     </button>

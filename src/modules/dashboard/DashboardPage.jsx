@@ -15,6 +15,7 @@ import Count from "../../shared/ui/Count.jsx";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { ProductionLinePanel } from "./ProductionLinePanel.jsx";
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
+import { safeList } from "../../utils/safeList.js";
 import "./dashboard.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
@@ -66,12 +67,9 @@ function TileStatus({ bad }) {
 // ─── DASHBOARD PAGE ───────────────────────────────────────────────────────────
 
 // Hardening (2026-12-07): a list prop as an array without empty rows. The same
-// array comes back when it is already clean.
-const NO_ROWS = Object.freeze([]);
-export function safeList(v) {
-  if (!Array.isArray(v)) return NO_ROWS;
-  return v.some((x) => !x) ? v.filter(Boolean) : v;
-}
+// array comes back when it is already clean. Moved to utils/safeList.js
+// (2026-12-09) so the stores can share it; re-exported here unchanged.
+export { safeList };
 
 export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLog = [], pendingLog = [], followUps = [], handovers = [], pendingHandoverItems = [], onNavigate, settings = SETTINGS_DEFAULTS, canView = null,
   // 2026-11-05 — opens Machine Tracker on one of its filters ("active",
