@@ -415,6 +415,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   labels show part names only. A real CAD/GLB can replace `machine3dModel.js` later.
 * **Finish & Transfer** modal `MachinePage.jsx:5229` → `handleFinishTransfer` `handlers.js:297`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `MachinePage.jsx:5349`. Haptic tap on save.
+  2026-12-09 safety guards: a send from a department the machine has already left (stale popup, or the fresh DB read shows the
+  stage moved on) is refused with "This machine is now in <X> — please refresh" and the list is reloaded; the double-tap lock is
+  held for the whole create and freed 3 s after a success (at once on failure). Accept refuses a hand-over whose sending
+  department the machine has left, with the same message, before any write. Tests: `tests/mtOutwardGuards.test.mjs`.
 * **Accept** modal `MachinePage.jsx:5407` (`acceptHistoryEntry` `handlers.js:732`, `handleAcceptHandover` `:798`): **signature** (re-sign `MachinePage.jsx:5573`), optional
   password at accept, accepting team snapshot, before-accept checklist, "Verify & Accept" `MachinePage.jsx:5652`; then the department rating is computed
   (`utils/ratingLogic.js:13`).

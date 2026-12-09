@@ -26,6 +26,7 @@ export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-r
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
 
+const staleDepartmentMsg = (dept) => `This machine is now in ${dept || "another department"} — please refresh`;   // 2026-12-09 stale sender
 // 2026-12-06 (weak-wifi safety) — Finish & Transfer send keys already tried
 // on this device (module scope: survives re-renders of the handlers).
 const attemptedSends = new Set();
@@ -306,6 +307,8 @@ export function createMachineTrackerHandlers(shell) {
       throw e;
     }
     if (guard.added && (!out || out.success === false)) transferringRef.current.delete(args.machineId);
+    // 2026-12-09 — freed 3 s after a SUCCESS (was 3 s after the start, mid-create).
+    else if (guard.added) setTimeout(() => transferringRef.current.delete(args.machineId), 3000);
     return out;
   };
 
@@ -339,6 +342,12 @@ export function createMachineTrackerHandlers(shell) {
     if (!canFinishTransfer(authCanDo)) return { success: false, error: "You do not have permission to finish and transfer (Machines → Finish & Transfer)." };
     const machine = machineLog.find((m) => m.id === machineId);
     if (!machine) return { success: false, error: "Machine not found" };
+    // 2026-12-09 — a Finish popup left open while the machine moved on: refuse.
+    const machineDeptNow = machine.currentDepartment || machine.stage;
+    if (fromDepartment !== machineDeptNow) {
+      rtMach();
+      return { success: false, error: staleDepartmentMsg(machineDeptNow) };
+    }
     if (machine.pendingHandoverId) return { success: false, error: "Handover already in progress for this machine." };
     // 2026-11-05 — also look for a pending hand-over by machine id: if the
     // machine link was the half that failed, the link field is empty but the
@@ -365,14 +374,13 @@ export function createMachineTrackerHandlers(shell) {
     }
     // Race guard: a second click within the same tick still sees
     // pendingHandoverId as null. The ref flips synchronously, so the duplicate
-    // is rejected here. Self-heals after 3s in case a downstream validation
-    // returns without the optimistic handover ever rendering.
+    // is rejected here.
     if (transferringRef.current.has(machineId)) {
       return { success: false, error: "Transfer already in progress for this machine." };
     }
     transferringRef.current.add(machineId);
     guard.added = true;
-    setTimeout(() => transferringRef.current.delete(machineId), 3000);
+    // 2026-12-09 — no timed release here: handleFinishTransfer frees it.
 
     // Cross-user race guard: another operator on another device may have opened
     // a handover on this machine a moment ago — their write is in the DB even
@@ -383,6 +391,12 @@ export function createMachineTrackerHandlers(shell) {
     if (lockState && lockState.pendingHandoverId) {
       transferringRef.current.delete(machineId);
       return { success: false, error: "Another operator just moved this machine. Refresh to see its current stage." };
+    }
+    // 2026-12-09 — the fresh read shows the stage moved on: stale sender.
+    if (lockState && lockState.stage && lockState.stage !== fromDepartment && lockState.stage !== machine.stage) {
+      transferringRef.current.delete(machineId);
+      rtMach();
+      return { success: false, error: staleDepartmentMsg(lockState.stage) };
     }
 
     const workflow = readDeptWorkflowSettings(settings);
@@ -878,12 +892,19 @@ export function createMachineTrackerHandlers(shell) {
         return { success: false, error: "Could not reach the server to load this machine — check the connection and try again. The handover has not been accepted." };
       }
       if (Array.isArray(fresh)) {
-        setMachineLog(fresh);
+        setMachineLog(() => fresh);   // 2026-12-09 — functional form
         machine = fresh.find((m) => String(m.id) === String(handover.machineId)) || null;
       }
     }
     if (!machine) {
       return { success: false, error: `Machine #${handover.machineId} (${handover.bomKey}${handover.serialNo ? ` · ${handover.serialNo}` : ""}) was not found — refresh the page and try again. The handover has not been accepted.` };
+    }
+
+    // 2026-12-09 — a stale hand-over (the machine left its sending department)
+    // is refused before any write; finishing a half-saved accept is not.
+    if (!resumeAccept && handover.fromDepartment !== (machine.currentDepartment || machine.stage)) {
+      rtMach();
+      return { success: false, error: staleDepartmentMsg(machine.currentDepartment || machine.stage) };
     }
 
     // Step 3: atomic UPDATE to status='accepted' (RLS: status='pending' guard).
@@ -1071,7 +1092,7 @@ export function createMachineTrackerHandlers(shell) {
       // Phase B — compute + save a department rating snapshot for the sender's work.
       if (partDone("rating")) return;
       const openPendingItemsCount =
-        (pendingHandoverItems.filter((p) => p.machineId === handover.machineId && pendingItemIsOpen(p)).length)
+        (pendingHandoverItems.filter((p) => String(p.machineId) === String(handover.machineId) && pendingItemIsOpen(p)).length)
         + faultRows.length;
       const overrunMinutesForRating = Number(accRes.handover.overrunMinutes) || 0;
       const heldMinutesForRating = acceptClock.heldMinutes;

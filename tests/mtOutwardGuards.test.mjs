@@ -6,10 +6,14 @@
 //   3 (finding 5) the Ready accept re-reads the machine and refuses without a Trial Certificate
 //   4 (finding 8) a second acceptor (resume path) only finishes the machine move
 //   5 (finding 9) handleCreateMachine never swaps the picked rack unit
+// 2026-12-09 — fix/mt-safety-guards-2026-12-09 (owner: "nothing should break"):
+//   6 a stale sending department is refused at Finish & Transfer and at Accept
+//   7 the Finish double-tap lock is not freed by a timer while a slow create runs
+//   8 source patterns: no plain setMachineLog(<list>) and no raw machineId === in the MT folders
 process.env.TZ = "America/New_York";
 import test, { mock } from "node:test";
 import assert from "node:assert/strict";
-import { readSrc } from "./helpers/source.mjs";
+import { readSrc, srcFiles } from "./helpers/source.mjs";
 
 const mem = new Map();
 globalThis.localStorage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)), removeItem: (k) => mem.delete(k), clear: () => mem.clear() };
@@ -34,7 +38,7 @@ const realOutward = await import(`${outwardUrl}?real`);
 const realMachines = await import(`${machinesUrl}?real`);
 const handoverUrl = new URL("../src/stores/handoverStore.js", import.meta.url).href;
 const realHandover = await import(`${handoverUrl}?real`);
-const fake = { createOutward: null, findOutward: null, lock: null, moveLock: null, append: null, accept: null };
+const fake = { create: null, createOutward: null, findOutward: null, lock: null, moveLock: null, append: null, accept: null };
 mock.module(outwardUrl, { namedExports: { ...realOutward,
   createOutward: (e) => (fake.createOutward ? fake.createOutward(e) : realOutward.createOutward(e)),
   findOutwardRow: (e) => (fake.findOutward ? fake.findOutward(e) : realOutward.findOutwardRow(e)) } });
@@ -43,6 +47,7 @@ mock.module(machinesUrl, { namedExports: { ...realMachines,
   fetchMachineLockState: async (id) => (fake.moveLock ? fake.moveLock(id) : realMachines.fetchMachineLockState(id)),
   appendMachineHistory: async (id, a) => (fake.append ? fake.append(id, a) : realMachines.appendMachineHistory(id, a)) } });
 mock.module(handoverUrl, { namedExports: { ...realHandover,
+  createHandover: async (h) => (fake.create ? fake.create(h) : realHandover.createHandover(h)),
   acceptHandover: async (id, a) => (fake.accept ? fake.accept(id, a) : realHandover.acceptHandover(id, a)) } });
 
 // A fake outward_log table: insert(entry, { loseReply }) commits the row; with
@@ -347,4 +352,141 @@ test("finding 9: a free picked unit is used exactly as before", async () => {
   const d = await quiet(() => h.handleCreateMachine("SRM-20", "SRM 20", "S1", "07-12-2026", 100, "direct", null, [], null, []));
   assert.equal(d.success, true, "Direct Production never takes a slot");
   assert.equal(d.machine.rackSlot, null);
+});
+
+// ═════════════════════════════════════════════════════════════════════════
+// 6 — 2026-12-09: a stale sending department is refused (send and accept)
+// ═════════════════════════════════════════════════════════════════════════
+const sendArgs = (o = {}) => ({ machineId: 7, fromDepartment: "Mechanical", toDepartment: "Electrical", expectedDurationMinutes: 0, actualDurationMinutes: 0, ...o });
+
+test("2026-12-09: Finish from Mechanical on a machine already in Electrical is refused (no hand-over, list refreshed)", async () => {
+  localStorage.removeItem("erp_handovers");
+  let refreshed = 0;
+  const { h } = mtHandlers({ machineLog: [machine({ stage: "Electrical", currentDepartment: "Electrical" })], rtMach: () => { refreshed++; } });
+  const r = await quiet(() => h.handleFinishTransfer(sendArgs()));
+  assert.equal(r.success, false, "main created a Mechanical → Electrical hand-over for a machine in Electrical");
+  assert.equal(r.error, "This machine is now in Electrical — please refresh");
+  assert.equal(refreshed, 1, "rtMach() was called");
+  assert.equal(JSON.parse(localStorage.getItem("erp_handovers") || "[]").length, 0, "no hand-over saved");
+});
+
+test("2026-12-09: Trial → Ready on a machine that is not in Trial is refused", async () => {
+  localStorage.removeItem("erp_handovers");
+  const { h } = mtHandlers({ machineLog: [machine({ stage: "Mechanical", currentDepartment: "Mechanical" })] });
+  const r = await quiet(() => h.handleFinishTransfer(sendArgs({ fromDepartment: "Trial", toDepartment: "Ready", trialCertificate: { trialByName: "x" } })));
+  assert.equal(r.success, false, "main sent a Mechanical machine to Ready");
+  assert.equal(r.error, "This machine is now in Mechanical — please refresh");
+  assert.equal(JSON.parse(localStorage.getItem("erp_handovers") || "[]").length, 0);
+});
+
+test("2026-12-09: Supabase mode — the fresh read shows the machine moved on: refused before the create", async () => {
+  SB = true;
+  const creates = [];
+  fake.create = async (hh) => { creates.push(hh); return { success: true, handover: { ...hh, id: 99 } }; };
+  fake.moveLock = async () => ({ pendingHandoverId: null, stage: "Electrical", status: "active" });
+  try {
+    let refreshed = 0;
+    const { h } = mtHandlers({ machineLog: [machine({ stage: "Mechanical", currentDepartment: "Mechanical" })], rtMach: () => { refreshed++; } });
+    const r = await quiet(() => h.handleFinishTransfer(sendArgs()));
+    assert.equal(r.success, false);
+    assert.equal(r.error, "This machine is now in Electrical — please refresh");
+    assert.equal(refreshed, 1);
+    assert.equal(creates.length, 0, "no hand-over created");
+  } finally { SB = false; fake.create = null; fake.moveLock = null; }
+});
+
+test("2026-12-09: Accept of a hand-over whose sending department the machine has left is refused before any write", async () => {
+  const stale = handover({ fromDepartment: "Mechanical", toDepartment: "Electrical" });
+  localStorage.setItem("erp_handovers", JSON.stringify([stale]));
+  let refreshed = 0;
+  const { h, state } = mtHandlers({ machineLog: [machine({ stage: "Electrical", currentDepartment: "Electrical", pendingHandoverId: 11 })], handovers: [stale], rtMach: () => { refreshed++; } });
+  const r = await quiet(() => h.handleAcceptHandover({ handoverId: 11, signatureSvg: SIG }));
+  const saved = JSON.parse(localStorage.getItem("erp_handovers") || "[]");
+  localStorage.removeItem("erp_handovers");
+  assert.equal(r.success, false);
+  assert.equal(r.error, "This machine is now in Electrical — please refresh");
+  assert.equal(refreshed, 1);
+  assert.equal(saved[0].status, "pending", "the hand-over was not accepted");
+  assert.equal(state.ratings.length, 0);
+  assert.equal(state.machineLog[0].stage, "Electrical");
+});
+
+test("2026-12-09: the normal Mechanical → Electrical send and accept still succeed (local mode)", async () => {
+  localStorage.removeItem("erp_handovers");
+  const shared = { handovers: [] };
+  const m = machine({ stage: "Mechanical", currentDepartment: "Mechanical" });
+  const { h, state } = mtHandlers({ machineLog: [m], setHandovers: (fn) => { shared.handovers = typeof fn === "function" ? fn(shared.handovers) : fn; } });
+  const r = await quiet(() => h.handleFinishTransfer(sendArgs()));
+  assert.equal(r.success, true, r.error);
+  const ho = r.handover || shared.handovers[0];
+  assert.equal(ho.fromDepartment, "Mechanical");
+  assert.equal(ho.toDepartment, "Electrical");
+  const sent = state.machineLog.find((x) => x.id === 7);
+  const { h: h2, state: s2 } = mtHandlers({ machineLog: [sent], handovers: [ho] });
+  const a = await quiet(() => h2.handleAcceptHandover({ handoverId: ho.id, signatureSvg: SIG }));
+  localStorage.removeItem("erp_handovers");
+  assert.equal(a.success, true, a.error);
+  assert.equal(s2.machineLog[0].stage, "Electrical");
+  assert.equal(s2.machineLog[0].currentDepartment, "Electrical");
+});
+
+// ═════════════════════════════════════════════════════════════════════════
+// 7 — 2026-12-09: the Finish double-tap lock holds for a slow create
+// ═════════════════════════════════════════════════════════════════════════
+test("2026-12-09: a create that takes 4 s — a second Finish made meanwhile is refused", async () => {
+  SB = true;
+  mock.timers.enable({ apis: ["setTimeout"] });
+  let release;
+  const creates = [];
+  fake.moveLock = async () => ({ pendingHandoverId: null, stage: "Mechanical", status: "active" });
+  fake.create = (hh) => { creates.push(hh); return new Promise((res) => { release = () => res({ success: true, handover: { ...hh, id: 77 } }); }); };
+  try {
+    const transferringRef = { current: new Set() };
+    const { h } = mtHandlers({ machineLog: [machine({ stage: "Mechanical", currentDepartment: "Mechanical" })], transferringRef });
+    const first = quiet(() => h.handleFinishTransfer(sendArgs()));
+    for (let i = 0; i < 20 && !release; i++) await new Promise((r) => setImmediate(r));
+    assert.ok(release, "the first create is running");
+    mock.timers.tick(4000);   // 4 s pass while the create is still waiting
+    const second = await quiet(() => h.handleFinishTransfer(sendArgs()));
+    assert.equal(second.success, false, "main freed the lock after 3 s: the second tap opened a second send");
+    assert.equal(second.error, "Transfer already in progress for this machine.");
+    mock.timers.reset();   // the rest of the send runs on real timers
+    release();
+    await first;
+    assert.equal(creates.length, 1, "exactly one create");
+  } finally { mock.timers.reset(); SB = false; fake.create = null; fake.moveLock = null; }
+});
+
+test("2026-12-09: after a successful send the lock is freed 3 s later (Undo + send again still works)", async () => {
+  localStorage.removeItem("erp_handovers");
+  const transferringRef = { current: new Set() };
+  const { h } = mtHandlers({ machineLog: [machine({ stage: "Mechanical", currentDepartment: "Mechanical" })], transferringRef });
+  const r = await quiet(() => h.handleFinishTransfer(sendArgs()));
+  localStorage.removeItem("erp_handovers");
+  assert.equal(r.success, true, r.error);
+  assert.ok(transferringRef.current.has(7), "still locked right after the send");
+  await new Promise((res) => setTimeout(res, 3100));
+  assert.equal(transferringRef.current.has(7), false, "freed 3 s after the successful send");
+});
+
+// ═════════════════════════════════════════════════════════════════════════
+// 8 — 2026-12-09: source patterns in the three Machine Tracker folders
+// ═════════════════════════════════════════════════════════════════════════
+const MT_DIRS = ["src/modules/machine-tracker", "src/modules/pending-jobs", "src/modules/trial-certificate"];
+const mtFiles = () => MT_DIRS.flatMap((d) => srcFiles(d));
+
+test("2026-12-09: no non-functional setMachineLog(<identifier>) call in the Machine Tracker folders", () => {
+  const bad = [];
+  for (const f of mtFiles()) {
+    readSrc(f).split("\n").forEach((line, i) => { if (/\bsetMachineLog\(\s*[A-Za-z_$][\w$.]*\s*\)/.test(line)) bad.push(`${f}:${i + 1}: ${line.trim()}`); });
+  }
+  assert.deepEqual(bad, [], "use setMachineLog((prev) => …) or rtMach()");
+});
+
+test("2026-12-09: machine ids are compared as strings in the Machine Tracker folders", () => {
+  const bad = [];
+  for (const f of mtFiles()) {
+    readSrc(f).split("\n").forEach((line, i) => { if (/\.machineId\s*===|\bm\.id\s*===\s*handover\.machineId/.test(line)) bad.push(`${f}:${i + 1}: ${line.trim()}`); });
+  }
+  assert.deepEqual(bad, [], "use String(a) === String(b)");
 });
