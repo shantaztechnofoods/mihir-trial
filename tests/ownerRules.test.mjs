@@ -221,11 +221,17 @@ test("The assigned department, the department holding the machine (BOM Issued = 
   assert.equal(PJ.canActOnPendingJob({ job, machine: machine({ stage: "BOM Issued", currentDepartment: "BOM Issued" }), myDepartments: ["Assembly"], canFinish: true, action: "receive" }), true);
 });
 
-test("A machine with an open owed job cannot become Ready", { todo: "UNCONFIRMED, needs the owner's yes: no owner source found, and it contradicts PR #43 (2026-11-01, 'Issues are tracking, not a gate') and the shantaz-erp-workflows skill (pending jobs are TRACKING, never gates). Do not add a gate until the owner confirms." }, () => {
-  const Hs = readSrc("src/modules/machine-tracker/handlers.js");
-  const readyGate = slice(Hs, "if (toDepartment === \"Ready\") {", "transferringRef.current.add(machineId);");
-  assert.match(readyGate, /pendingHandoverItems/, "the Ready gate must look at open pending jobs");
-  assert.match(readyGate, /owed/);
+// 2026-12-09 12:14 IST — owner's yes in chat: every other stage may be crossed with pending
+// jobs open, but Trial → Ready may not (full suite: tests/readyPendingJobs.test.mjs).
+test("A machine with an open pending job cannot go from Trial to Ready; pending jobs never block any other stage move (2026-12-09)", async () => {
+  const jobs = [{ id: 1, machineId: 7, status: "open", kind: "owed", itemName: "Cover plate", qty: 10, assignedDepartment: "Stores" }];
+  const { h } = mtHandlers({ machineLog: [machine({ stage: "Trial", currentDepartment: "Trial" })], pendingHandoverItems: jobs });
+  const f = await quiet(() => h.handleFinishTransfer({ machineId: 7, fromDepartment: "Trial", toDepartment: "Ready", trialCertificate: { trialByName: "Nitin", trialBySignature: SIG } }));
+  assert.equal(f.success, false);
+  assert.match(f.error, /^Cannot move to Ready — 1 pending job still open: Cover plate × 10 \(Stores\)\./);
+  const { h: h2 } = mtHandlers({ machineLog: [machine()], pendingHandoverItems: jobs });
+  const t = await quiet(() => h2.handleFinishTransfer({ machineId: 7, fromDepartment: "Electrical", toDepartment: "Trial" }));
+  assert.equal(t.success, true, String(t.error || ""));
 });
 
 test("Part received means fitted: the received part is issued straight to the machine (2026-12-06)", () => {

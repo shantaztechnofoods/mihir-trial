@@ -495,6 +495,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   wherever the machine is (`handlers.js:633-671`, "Still owed" bucket).
 * **Pending jobs are tracking, not gates**, except: **a machine cannot be marked Ready while it has open pending jobs**
   (Dashboard hint "Must close before Ready"; parts owed by Stores block Ready until received).
+  Enforced since 2026-12-09 (owner's yes 12:14 IST, only the Trial → Ready step): `trialToReadyBlock` / `readyPendingJobsError`
+  in `machine-tracker/readyRules.js` refuse the card's Finish Trial → Ready button (`MachinePage.jsx` `openFinishModal`, before the
+  certificate opens), `handleFinishTransfer` Trial → Ready and `handleAcceptHandover` into Ready (a half-saved accept is only finished)
+  with "Cannot move to Ready — N pending jobs still open: …". Every other stage move ignores pending jobs. Tests
+  `tests/readyPendingJobs.test.mjs`, `tests/e2e/pending-blocks-ready.mjs`.
 * **Ready only through the Trial Certificate** (§11).
 * **Sender undo window 5 minutes** (`SENDER_UNDO_WINDOW_MS` `handoverLogic.js:353`).
 * Rack slots: one machine per slot, a slot belongs to one model family, R units go in pairs (DB guards, migrations 045, 047-049).

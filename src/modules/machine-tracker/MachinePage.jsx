@@ -48,7 +48,7 @@ import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { isSupabaseEnabled } from "../../config/env.js";
-import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js";
+import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock } from "./readyRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js";
@@ -450,6 +450,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const fromDepartment = machine.currentDepartment || machine.stage;
     // Migration 032 — Trial → Ready uses the full Trial Certificate form instead of the normal finish modal.
     if (fromDepartment === "Trial" && toDepartment === "Ready") {
+      const openJobsMsg = trialToReadyBlock({ fromDepartment, toDepartment, pendingItems: pendingHandoverItems, machineId: machine.id }); if (openJobsMsg) { showToast("Cannot move to Ready", openJobsMsg, "urgent"); return; }   // 2026-12-09 12:14 (owner): say which jobs, before the certificate is filled
       setTrialCertModal({ machine });
       return;
     }
