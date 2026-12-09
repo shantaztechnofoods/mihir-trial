@@ -60,6 +60,40 @@ test("business-rule files: *Rules.js, handlers.js, src/stores/*.js, supabase/mig
     "src/utils/rules.js", "docs/OWNER-RULES.md", "supabase/functions/x/index.ts"]) assert.ok(!isBusinessRuleFile(p), p);
 });
 
+test("Machine Tracker lock (owner 2026-12-09 09:37): every file in machine-tracker, pending-jobs, trial-certificate is protected", () => {
+  for (const p of ["src/modules/machine-tracker/MachinePage.jsx", "src/modules/machine-tracker/machine3dScene.js",
+    "src/modules/pending-jobs/MODULE.json", "src/modules/trial-certificate/SrmCertFields.jsx", "src/modules/trial-certificate/README.md"]) assert.ok(isBusinessRuleFile(p), p);
+  for (const p of ["src/modules/machine-trackers/x.jsx", "src/modules/bom/BOMDrawer.jsx", "src/modules/pending-stock/PendingStockPage.jsx",
+    "src/app/App.jsx", "tests/machine-tracker/x.js"]) assert.ok(!isBusinessRuleFile(p), p);
+});
+
+test("a changed line in MachinePage.jsx is protected", () => {
+  const v = evaluate({ diff: mk([{ file: "src/modules/machine-tracker/MachinePage.jsx",
+    removed: ['  const canAccept = canDo("machines", "accept") && !onHold;'], added: ['  const canAccept = canDo("machines", "accept");'] }]) });
+  assert.equal(v.triggered, true);
+  assert.equal(v.ok, false);
+  assert.equal(v.items[0].rule, "c");
+  assert.match(v.items[0].where, /machine-tracker\/MachinePage\.jsx/);
+  const ok = evaluate({ diff: mk([{ file: "src/modules/machine-tracker/MachinePage.jsx",
+    removed: ['  const canAccept = canDo("machines", "accept") && !onHold;'], added: ['  const canAccept = canDo("machines", "accept");'] }]),
+    labels: [LABEL], body: OK_BODY });
+  assert.equal(ok.ok, true, "passes with the label and the Owner approval line");
+});
+
+test("a pure addition in SrmCertFields.jsx passes", () => {
+  const v = evaluate({ diff: mk([{ file: "src/modules/trial-certificate/SrmCertFields.jsx",
+    added: ['      <Field label="Remarks" value={cert.remarks} onChange={set("remarks")} />'] }]) });
+  assert.equal(v.triggered, false);
+  assert.equal(v.ok, true);
+});
+
+test("a changed line in a file outside the three locked folders is unaffected", () => {
+  const v = evaluate({ diff: mk([{ file: "src/modules/bom/BOMDrawer.jsx",
+    removed: ['  const title = "Old";'], added: ['  const title = "New";'] }]) });
+  assert.equal(v.triggered, false);
+  assert.equal(v.ok, true);
+});
+
 // ── (c) the careful heuristic ───────────────────────────────────────────────
 test("pure additions to a business-rule file pass", () => {
   const v = evaluate({ diff: mk([{ file: "src/modules/bom/handlers.js", added: ["  if (!key) return { ok: false };", "  logAudit({ type: 'x' });"] }]) });

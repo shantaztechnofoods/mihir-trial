@@ -53,6 +53,9 @@ export function isBusinessRuleFile(p) {
   return /^src\/(?:.+\/)?[^/]*Rules\.js$/.test(p)
     || /^src\/(?:.+\/)?handlers\.js$/.test(p)
     || /^src\/stores\/[^/]+\.js$/.test(p)
+    // Machine Tracker, Pending Jobs and Trial Certificate are LOCKED in Trial (owner 2026-12-09 09:37):
+    // every file in these folders is protected; pure additions still pass.
+    || /^src\/modules\/(?:machine-tracker|pending-jobs|trial-certificate)\/.+/.test(p)
     || /^supabase\/migrations\/.+/.test(p);
 }
 export const isLockFile = (p) => LOCK_FILES.includes(p);
