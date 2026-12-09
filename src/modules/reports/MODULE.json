@@ -59,6 +59,7 @@
       "utils/poTemplate.js",
       "utils/rackSlots.js",
       "utils/ratingLogic.js",
+      "utils/sameId.js",
       "utils/voiceNote.js"
     ]
   },

@@ -54,6 +54,7 @@
       "utils/poReceive.js",
       "utils/poTemplate.js",
       "utils/priceHistory.js",
+      "utils/settle.js",
       "utils/vendorOnTime.js",
       "utils/whatsapp.js"
     ]
