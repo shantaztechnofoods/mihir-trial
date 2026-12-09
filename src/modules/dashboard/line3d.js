@@ -492,6 +492,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     place(cam, curLook, dBase * (1 - 0.56 * e));
   };
   const resize = () => {
+    if (!host.clientWidth && W > 1) return; // hidden behind Line (kept mounted, 2026-12-09): keep the sized drawing buffer
     W = Math.max(1, host.clientWidth); H = Math.max(1, host.clientHeight);
     r.setSize(W, H);
     for (const c of [cam, baseCam]) { c.aspect = W / H; c.fov = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(12)) / c.aspect)), 3.5, 10); c.clearViewOffset(); c.updateProjectionMatrix(); }
