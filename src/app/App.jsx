@@ -1517,7 +1517,7 @@ export default function App() {
           collapsed={collapsed} setCollapsed={setCollapsed}
           mobileOpen={mobileNavOpen}
           onMobileClose={() => setMobileNavOpen(false)}
-          badges={{ pending: pendingLog.length, pipeline: pipelineBadge, machines: machineLog.filter((m) => m.status !== "completed" && m.stage !== "BOM Issued").length, whatsapp: waUnread }}
+          badges={{ pending: pendingLog.length, pipeline: pipelineBadge, machines: machineLog.filter((m) => m && m.status !== "completed" && m.stage !== "BOM Issued").length, whatsapp: waUnread }}
           canView={canOpenPage}
           onSearchOpen={() => setShowSearch(true)}
           onNotifsOpen={() => setShowNotifs((v) => !v)}

@@ -69,6 +69,7 @@
       "utils/failMessage.js",
       "utils/handoverLogic.js",
       "utils/rackSlots.js",
+      "utils/safeList.js",
       "utils/stockEntryUndo.js"
     ]
   },
