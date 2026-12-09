@@ -202,6 +202,18 @@ const APP_HANDLERS = [
   "handleUploadAttachment",
   "handleDeleteAttachment",
   "handleOverrideRating",
+  // 2026-12-07 — vendor 1st / 2nd / 3rd preference per item (Preferred / Approved /
+  // Backup link role, since 8e3687c). Owner: old logic is never removed.
+  "addVendorLink",
+  "removeVendorLink",
+  "changeRole",
+  "itemLinkedVendors",
+  "linkedVendors",
+  "selectVendor",
+  "openCreatePO",
+  "vendorsWithPreferredLowStock",
+  "openVendorWizard",
+  "confirmWizVendor",
 ];
 
 for (const name of APP_HANDLERS) {
@@ -629,6 +641,20 @@ const USER_FACING_STRINGS = [
   "View Design",
   "📎 Design",
   "attachDesign",
+  // 2026-12-07 — vendor 1st / 2nd / 3rd preference per item (owner yes 2026-12-09 12:09 IST):
+  // every use site of the ranking stays ("Purchase / Vendor / Media details" is listed below).
+  "Linked Vendors · 1st / 2nd / 3rd Preference",
+  "Low Stock, PO and Inward pick the 1st Preference first.",
+  "vendorRoleOptionLabel(",
+  "data-vendor-pref-row",
+  "Linked Vendors ({links.length})",
+  "Or choose a different linked vendor:",
+  "data-po-vendor-card",
+  "Create Vendor PO",
+  "Vendors with preferred low-stock items, sorted by item count.",
+  "Low Stock for {form.vendor}",
+  "inwardPrefillVendor(",
+  "{ Preferred: 0, Approved: 1, Backup: 2 }",
 ];
 
 for (const s of USER_FACING_STRINGS) {

@@ -4,7 +4,7 @@
 // phone layout (swipeable line + pager), no page sideways scroll, fewer than 120
 // draw calls (merged scene), pixel ratio <= 1.5, no shadow map, idle = 0 frames,
 // tags never overlap, every word >= 12 px, tap → the same card inside the screen,
-// Line removes the scene. Then, at 4x CPU throttle (CDP), the time to the first
+// Line hides the scene (kept mounted since 2026-12-09). Then, at 4x CPU throttle (CDP), the time to the first
 // 3D frame (logged) and a swipe through all six departments: 0 WebGL frames and
 // animation frames max <= 50 ms, p95 <= 25 ms (same bar as frame-budget; up to 3 tries).
 import { launch, loginAdmin, settle } from "./helpers.mjs";
@@ -73,7 +73,8 @@ for (const n of [1, 3, 11]) {
   for (const w of [360, 390, 430]) {
     const tag = `${n}m ${w} ${theme}`;
     await p.setViewportSize({ width: w, height: 844 }); await p.waitForTimeout(300);
-    ok(`${tag}: Line is the default, 3D toggle shown`, await p.locator('[data-line-views] [data-view="line"]').getAttribute("aria-pressed") === "true" && await p.locator("[data-floor-3d]").count() === 0);
+    ok(`${tag}: Line is the default, 3D toggle shown`, await p.locator('[data-line-views] [data-view="line"]').getAttribute("aria-pressed") === "true"
+      && (await p.locator("[data-floor-3d]").count() === 0 || await p.locator("[data-3d-kept][hidden] [data-floor-3d]").count() === 1));   // kept hidden since 2026-12-09
     if (!(await open3d(p))) { ok(`${tag}: no WebGL → short message, back on Line`, /WebGL|could not/.test(await p.locator("[data-line-3d-note]").innerText())); continue; }
     ok(`${tag}: phone layout (swipeable line + pager)`, await p.locator("[data-floor-3d][data-phone] [data-3d-scroll]").count() === 1 && await p.locator("[data-3d-pager]").count() === 1);
     ok(`${tag}: no page sideways scroll`, await noOverflow(p));
@@ -99,7 +100,10 @@ for (const n of [1, 3, 11]) {
     if (w === 390) await p.screenshot({ path: `${shots}/phone3d-${n}m-${w}-${theme}-card.png` });
     await p.keyboard.press("Escape"); await settle(p, 300);
     await p.locator('[data-line-views] [data-view="line"]').click(); await settle(p, 400);
-    ok(`${tag}: Line removes the scene (disposed)`, await p.locator("[data-floor-3d], .f3-gl canvas").count() === 0 && await p.evaluate(() => !window.__dash3d));
+    // 2026-12-09 (owner 12:09 IST): Line hides the scene instead of disposing it (instant toggle); no frames while hidden.
+    const hid = await p.evaluate(() => ({ kept: !!document.querySelector("[data-3d-kept][hidden] [data-floor-3d] canvas"), f: window.__dash3d ? window.__dash3d.frames : -1 }));
+    await p.waitForTimeout(600);
+    ok(`${tag}: Line hides the scene (kept mounted, no frames while hidden)`, hid.kept && !(await p.locator("[data-floor-3d]").isVisible()) && await p.evaluate(() => window.__dash3d && window.__dash3d.frames) === hid.f, JSON.stringify(hid));
   }
   ok(`${n}m ${theme}: no page errors`, errs.length === 0, errs.join(" | "));
   await b.close();

@@ -31,7 +31,8 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
-const C = { late: "#dc2626", hold: "#7c3aed", near: "#d97706", ok: "#16a34a", idle: "#94a3b8", incoming: "#94a3b8" };
+// Owner 2026-12-09 12:09: Late amber, On hold red (same as the Line view). Colour values only.
+const C = { late: "#d97706", hold: "#dc2626", near: "#d97706", ok: "#16a34a", idle: "#94a3b8", incoming: "#94a3b8" };
 const BOX_W = 1.9, BOX_H = 1.36, GAP_X = 0.12, PAD_X = 0.48, PAD_D = 3.0, MINZ = 2.6, END_W = 2.3; // v9: a machine never touches its bay edge / andon post
 const TWO_ROWS_AT = 6, ROW2_SCALE = 0.8; // 6+ machines in a bay → two neat rows, a little smaller
 const LAMPS = ["late", "near", "ok", "hold"]; // andon stack, top → bottom: red, amber, green, purple
@@ -100,10 +101,56 @@ export function dprFor(deviceDpr, { lite = false, safe = false, width = 0 } = {}
   const byWidth = width > 0 ? Math.max(1, MAX_CANVAS_PX / width) : 2;
   return Math.min(d, 2, byWidth);
 }
+// ---- one shared renderer (perf/dashboard-3d-toggle, 2026-12-09) ----
+// Owner rule "dispose everything when switching back to Line" now means: everything
+// EXCEPT one reused WebGLRenderer (its canvas + WebGL context, its compiled shader
+// programs) and its PMREM environment texture. Every switch to 3D used to create a
+// new context, a new PMREM pass and ~16 new shader programs (1.4-3 s on a laptop,
+// more on a phone). Now the scene, its geometries, materials, textures, listeners
+// and the render loop are still disposed on every switch back to Line; the one
+// renderer is kept, detached, and its canvas is re-attached to the next 3D view.
+// Safe teardown: the shared renderer is disposed and re-created when its WebGL
+// context was lost, or when the device check mode (safe / full) or the phone
+// (lite) budget changes. A second view open at the same time gets its own private
+// renderer, disposed in full on close (the old behaviour).
+let shared = null; // { r, key, envTex, lost, busy, pinned: Set, onLost }
+function teardownShared() {
+  const s = shared; shared = null; if (!s) return;
+  const r = s.r;
+  try { r.domElement.removeEventListener("webglcontextlost", s.onLost); } catch { /* ignore */ }
+  try { if (s.envTex) s.envTex.dispose(); } catch { /* ignore */ }
+  try { r.dispose(); r.forceContextLoss(); } catch { /* context already gone */ }
+  if (r.domElement.parentNode) r.domElement.parentNode.removeChild(r.domElement);
+}
+const makeRenderer = ({ lite, safe }) => new THREE.WebGLRenderer({ antialias: !safe, alpha: true, powerPreference: lite || safe ? "default" : "high-performance" });
+function takeRenderer({ lite, safe }) {
+  const key = (safe ? "safe" : "full") + (lite ? ":lite" : "");
+  if (shared && (shared.lost || shared.key !== key || (shared.r.getContext && shared.r.getContext().isContextLost && shared.r.getContext().isContextLost())) && !shared.busy) teardownShared();
+  if (shared && shared.busy) return { r: makeRenderer({ lite, safe }), own: null }; // a second view at once: private renderer
+  if (!shared) {
+    const s = { r: makeRenderer({ lite, safe }), key, envTex: null, lost: false, busy: false, pinned: new Set() };
+    s.onLost = () => { s.lost = true; };
+    s.r.domElement.addEventListener("webglcontextlost", s.onLost);
+    shared = s;
+  }
+  shared.busy = true;
+  return { r: shared.r, own: shared };
+}
+// Keep the compiled shader programs alive while the scene's materials are disposed
+// (three.js destroys a program when its last material goes), so the next switch to
+// 3D does not compile them again. Released with the shared renderer.
+function pinPrograms(own) {
+  if (!own || shared !== own) return;
+  for (const p of own.r.info.programs || []) if (!own.pinned.has(p)) { p.usedTimes++; own.pinned.add(p); }
+}
+/** Test / e2e hook: drop the shared renderer (the next 3D view builds a new one). */
+export function releaseSharedRenderer() { if (shared && !shared.busy) teardownShared(); }
+
 export function mountLine(host, { zones, machines, ready = [], rackCount = 0, dark = false, reduce = false, lite = false, safe = false, onSpan, onPick, onHover, onLost } = {}) {
   const N = zones.length;
   const noEnv = lite || safe, noShadow = lite || safe;
-  const r = new THREE.WebGLRenderer({ antialias: !safe, alpha: true, powerPreference: lite || safe ? "default" : "high-performance" });
+  const { r, own } = takeRenderer({ lite, safe }); // own = the shared renderer (kept on stop), null = private
+  r.domElement.style.cursor = "";
   r.setPixelRatio(dprFor(window.devicePixelRatio || 1, { lite, safe, width: host.clientWidth || 0 }));
   const onCtxLost = (e) => { try { e.preventDefault(); } catch { /* ignore */ } if (onLost) onLost(); };
   r.domElement.addEventListener("webglcontextlost", onCtxLost);
@@ -117,7 +164,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   // Phone: no image-based light (the PMREM pass + its shaders cost most of a second on a
   // mid phone); the hemisphere + key + a soft front fill light the scene instead.
   let envTex = null;
-  if (!noEnv) { const pmrem = new THREE.PMREMGenerator(r); envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose(); sc.environment = envTex; }
+  if (!noEnv) { const pmrem = own && own.envTex ? null : new THREE.PMREMGenerator(r); if (pmrem) { envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose(); if (own) own.envTex = envTex; } else envTex = own.envTex; sc.environment = envTex; } // shared: the PMREM pass runs once
   const mark = (n) => { try { performance.mark(n); } catch { /* old browser */ } };
   mark("dash3d-env");
   const cam = new THREE.PerspectiveCamera(8, 6, 1, 2000);
@@ -127,7 +174,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   const key = new THREE.DirectionalLight(0xffffff, dark ? 1.5 : 1.9);
   key.castShadow = !noShadow; sc.add(key, key.target);
 
-  const textures = envTex ? [envTex] : [];
+  const textures = envTex && !own ? [envTex] : []; // the shared environment texture stays with the shared renderer
   const tex = (w, h, draw, srgb = true) => {
     const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
     const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; textures.push(t); return t;
@@ -491,6 +538,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     place(cam, curLook, dBase * (1 - 0.56 * e));
   };
   const resize = () => {
+    if (!host.clientWidth && W > 1) return; // hidden behind Line (kept mounted, 2026-12-09): keep the sized drawing buffer
     W = Math.max(1, host.clientWidth); H = Math.max(1, host.clientHeight);
     r.setSize(W, H);
     for (const c of [cam, baseCam]) { c.aspect = W / H; c.fov = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(12)) / c.aspect)), 3.5, 10); c.clearViewOffset(); c.updateProjectionMatrix(); }
@@ -590,7 +638,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     r.render(sc, cam);
     api.frames++;
     if (api.onFrame) api.onFrame();
-    if (api.frames === 1) { try { performance.mark("dash3d-first"); } catch { /* old browser */ } if (api.onFirst) api.onFirst(); }
+    if (api.frames === 1) { pinPrograms(own); try { performance.mark("dash3d-first"); } catch { /* old browser */ } if (api.onFirst) api.onFirst(); }
     if (moving) raf = requestAnimationFrame(frame); // idle → no loop
     else lastFrame = 0;
   }
@@ -636,7 +684,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     stop() {
       if (!run) return;
       run = false; cancelAnimationFrame(raf); raf = 0;
-      r.domElement.removeEventListener("webglcontextlost", onCtxLost); // our own forceContextLoss() below is not a failure
+      r.domElement.removeEventListener("webglcontextlost", onCtxLost); // our own forceContextLoss() below (or a later shared-renderer teardown) is not a failure
       ro.disconnect(); io.disconnect(); document.removeEventListener("visibilitychange", onVis);
       r.domElement.removeEventListener("pointermove", onMove);
       r.domElement.removeEventListener("pointerleave", onLeave);
@@ -651,6 +699,16 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
       for (const g of [lampGeo, capGeo, poleGeo, trackGeo]) g.dispose();
       if (key.shadow.map) key.shadow.map.dispose();
       sc.environment = null; sc.clear();
+      if (own && shared === own) {
+        // Shared renderer: kept (context, compiled programs, environment texture) and detached
+        // blank; the next 3D view re-attaches it. Its render lists / shadow map are released.
+        pinPrograms(own);
+        try { r.setRenderTarget(null); r.setClearColor(0x000000, 0); r.clear(); } catch { /* context lost */ }
+        if (r.domElement.parentNode) r.domElement.parentNode.removeChild(r.domElement);
+        own.busy = false;
+        if (own.lost) teardownShared(); // the context was lost: never reuse it
+        return;
+      }
       r.dispose(); r.forceContextLoss();
       if (r.domElement.parentNode) r.domElement.parentNode.removeChild(r.domElement);
     },

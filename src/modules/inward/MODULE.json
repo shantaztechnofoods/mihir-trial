@@ -51,7 +51,9 @@
     "utils": [
       "utils/inFlight.js",
       "utils/preferredVendor.js",
-      "utils/stockEntryUndo.js"
+      "utils/sameId.js",
+      "utils/stockEntryUndo.js",
+      "utils/vendorPreference.js"
     ]
   },
   "npm": [

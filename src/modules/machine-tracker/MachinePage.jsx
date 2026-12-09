@@ -2195,12 +2195,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 </button>
                               )}
                               {during && (!step || step.kind !== "checklist") && (
-                                <button type="button" data-staff-during={m.id} className="mtx-sec" onClick={() => openDuringWorkModal(m)}>
+                                <button type="button" data-staff-during={m.id} className="mtx-sec disabled:opacity-50 disabled:cursor-not-allowed" onClick={() => openDuringWorkModal(m)} disabled={!!holdBlockMsg(m)} title={holdBlockMsg(m) || undefined} data-hold-blocked={holdBlockMsg(m) ? "checklist" : undefined}>
                                   During-Work Checks
                                 </button>
                               )}
                               {canReport && (
-                                <button type="button" data-staff-issue={m.id} className="mtx-sec mtx-sec-bad"
+                                <button type="button" data-staff-issue={m.id} className="mtx-sec mtx-sec-bad disabled:opacity-50 disabled:cursor-not-allowed" disabled={!!holdBlockMsg(m)} title={holdBlockMsg(m) || undefined} data-hold-blocked={holdBlockMsg(m) ? "issue" : undefined}
                                         onClick={() => { setRaiseModal({ machine: m }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); }}>
                                   Report Issue
                                 </button>
@@ -3616,9 +3616,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {!isComplete && !machine.pendingHandoverId && onSubmitDuringWorkChecklist
                         && pickTemplate(checklistTemplates, machine.bomKey, machine.currentDepartment || machine.stage, "during_work") && (
                         <button onClick={() => openDuringWorkModal(machine)}
-                                className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all"
+                                className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
-                                title="During-Work Checks">
+                                disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "checklist" : undefined} title={holdBlockMsg(machine) || "During-Work Checks"}>
                           <LeadIcon e="📋" />During-Work Checks
                         </button>
                       )}
@@ -3627,9 +3627,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           itself moving backwards, which is how Shantaz works. */}
                       {!isComplete && machine.stage !== "BOM Issued" && !machine.pendingHandoverId && onRaisePendingItem && canDo("machines","accept") && (
                         <button onClick={() => { setRaiseModal({ machine }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); }}
-                                className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all"
+                                className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#dc2626" }}
-                                title="Report a fault and call the department responsible">
+                                disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "issue" : undefined} title={holdBlockMsg(machine) || "Report a fault and call the department responsible"}>
                           Report Issue
                         </button>
                       )}
@@ -4155,10 +4155,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               <div className="flex gap-2">
                                 {[{ k: "photo", icon: "📷", text: "Take photo", cap: "environment", acc: "image/*" },
                                   { k: "file", icon: "📎", text: "Add file", cap: undefined, acc: "image/*,video/*,application/pdf" }].map((b) => (
-                                  <label data-needs-net key={b.k} data-attach-btn={b.k} className="text-[13px] font-black cursor-pointer rounded-xl flex items-center gap-1.5 px-4"
-                                         style={{ minHeight: 46, background: "#1d4ed8", color: "#fff" }}>
+                                  <label data-needs-net key={b.k} data-attach-btn={b.k} className={`text-[13px] font-black rounded-xl flex items-center gap-1.5 px-4 ${holdBlockMsg(machine) ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}`}
+                                         style={{ minHeight: 46, background: "#1d4ed8", color: "#fff" }} aria-disabled={holdBlockMsg(machine) ? "true" : undefined} title={holdBlockMsg(machine) || undefined} data-hold-blocked={holdBlockMsg(machine) ? "file" : undefined}>
                                     <span style={{ fontSize: 18 }}>{b.icon}</span>{b.text}
-                                    <input type="file" className="hidden" accept={b.acc} capture={b.cap}
+                                    <input type="file" className="hidden" accept={b.acc} capture={b.cap} disabled={!!holdBlockMsg(machine)}
                                            onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) setAttachAsk({ kind: "upload", machine, file, busy: false }); }} />
                                   </label>
                                 ))}
@@ -4174,8 +4174,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 <li key={a.id} className="flex items-center gap-2" data-card-voice-note>
                                   <div className="flex-1 min-w-0"><VoiceNoteLine attachment={a} userName={voiceUserName} /></div>
                                   {canConfigureDept(canDo) && onDeleteAttachment && (
-                                    <button onClick={() => setAttachAsk({ kind: "delete", a, busy: false })}
-                                            className="text-[16px] font-black text-slate-500 hover:text-red-500 px-2" aria-label="Delete voice note">×</button>
+                                    <button onClick={() => setAttachAsk({ kind: "delete", a, busy: false })} disabled={!!holdBlockMsg(machine)} title={holdBlockMsg(machine) || undefined} data-hold-blocked={holdBlockMsg(machine) ? "file" : undefined}
+                                            className="text-[16px] font-black text-slate-500 hover:text-red-500 px-2 disabled:opacity-50 disabled:cursor-not-allowed" aria-label="Delete voice note">×</button>
                                   )}
                                 </li>
                               ) : (
@@ -4189,8 +4189,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-emerald-300 bg-emerald-500/10 border border-emerald-500/30">customer-visible</span>
                                   )}
                                   {canConfigureDept(canDo) && onDeleteAttachment && (
-                                    <button onClick={() => setAttachAsk({ kind: "delete", a, busy: false })}
-                                            className="text-[16px] font-black text-slate-500 hover:text-red-500 px-2" aria-label="Delete file">×</button>
+                                    <button onClick={() => setAttachAsk({ kind: "delete", a, busy: false })} disabled={!!holdBlockMsg(machine)} title={holdBlockMsg(machine) || undefined} data-hold-blocked={holdBlockMsg(machine) ? "file" : undefined}
+                                            className="text-[16px] font-black text-slate-500 hover:text-red-500 px-2 disabled:opacity-50 disabled:cursor-not-allowed" aria-label="Delete file">×</button>
                                   )}
                                 </li>
                               ))}

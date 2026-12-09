@@ -4,6 +4,7 @@
 // every helper is unit-tested in tests/mtOutwardGuards.test.mjs.
 import { acceptScopeOk } from "../../utils/handoverLogic.js";
 import { isAdminUser } from "../../utils/stockEntryUndo.js";
+import { createLostReplyTracker } from "./mtSafety.js";
 
 // ── Finding 5: Ready with no Trial Certificate ─────────────────────────────
 // The certificate is linked to the machine in a second write after the
@@ -92,3 +93,15 @@ export async function repairCancelledLink({ machine, handover, readLock, readHan
 
 // 2026-12-09 (owner) — a held machine allows only Release: the shared rule lives in utils/holdRule.js.
 export { refuseIfHeld, releaseRefusal } from "../../utils/holdRule.js";
+
+// 2026-12-09 — moved verbatim from handlers.js (pure move, to make room under the 1500-line cap).
+export const staleDepartmentMsg = (dept) => `This machine is now in ${dept || "another department"} — please refresh`;   // 2026-12-09 stale sender
+// 2026-12-06 (weak-wifi safety) — Finish & Transfer send keys already tried
+// on this device (module scope: survives re-renders of the handlers).
+export const attemptedSends = new Set();
+// 2026-12-07 — Accept machine moves sent from this device whose answer was
+// lost: a later "already moved" is then this device's move, and is audited.
+export const acceptMoveReplies = createLostReplyTracker();
+export const acceptHistoryEntry = (handover, byName, noteSuffix, dateStr, nowIso) => ({ stage: handover.toDepartment, date: dateStr,
+    by: byName, department: handover.toDepartment, at: nowIso, handoverId: handover.id, signed: true,
+    note: `Accepted into ${handover.toDepartment} by ${byName}${noteSuffix}` });

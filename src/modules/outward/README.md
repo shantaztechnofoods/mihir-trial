@@ -17,6 +17,7 @@ Stock movements: Outward (manual issue and BOM issue to a rack or straight to pr
 | `index.js` | 5 |
 | `abortMachine.js` | 19 — pure helpers used by `handleAbortMachineCreate`: how a half-created machine is taken back out (rack RPC or hold + ask Super Admin) |
 | `historyQty.js` | 19 — Outward History "Qty" cell: never adds different units together (`historyQtyLabel`) |
+| `toastDuration.js` | 7 — how long an Outward toast stays: only a finite number above 0 sets it, else 3.5 s (`toastDurationMs`) |
 | `issueGuards.js` | 29 — BOM issue: the serial is checked again right before the machine is created (`activeSerialClash`, 2026-12-07) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
