@@ -3,6 +3,7 @@
 
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
+import { markStaleMap } from "../utils/fetchAll.js";
 
 const LOCAL_KEY = "erp_settings";
 
@@ -20,6 +21,10 @@ export function getSettingsLocal() {
   } catch {}
   return null;
 }
+// 2026-12-09 (H1, weak wifi) — a failed load returns the cache flagged stale
+// (see fetchAll.markStaleMap) so the realtime refetch keeps the live settings.
+// No cache stays null, as before.
+function staleSettingsLocal() { const v = getSettingsLocal(); return v ? markStaleMap(v) : v; }
 function setSettingsLocal(v) {
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(v)); } catch {}
 }
@@ -51,13 +56,13 @@ export async function loadSettings() {
     const { data, error } = await c.from("settings").select("value").eq("key", "org").maybeSingle();
     if (error) {
       console.error("[settings:load] supabase error", error);
-      return getSettingsLocal();
+      return staleSettingsLocal();
     }
     console.info("[settings:load] supabase result", data ? "found" : "empty");
     value = data?.value ?? null;
   } else {
     console.error("[settings:load] supabase rpc error", rpc.error);
-    return getSettingsLocal();
+    return staleSettingsLocal();
   }
   if (value) setSettingsLocal(value);
   return value || null;
