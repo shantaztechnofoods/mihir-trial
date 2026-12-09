@@ -5,6 +5,7 @@
 import { acceptScopeOk } from "../../utils/handoverLogic.js";
 import { isAdminUser } from "../../utils/stockEntryUndo.js";
 import { createLostReplyTracker } from "./mtSafety.js";
+export { trialToReadyBlock } from "./readyRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open
 
 // ── Finding 5: Ready with no Trial Certificate ─────────────────────────────
 // The certificate is linked to the machine in a second write after the

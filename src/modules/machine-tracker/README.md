@@ -39,6 +39,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtUx.js` | 230 |
 | `mtSafety.js` (2026-12-07 regression fixes: send, retry, hold and accept helpers; pure) | 102 |
 | `mtGuards.js` (2026-12-07 guards, hunt findings 3/5/8: cancelled-link repair, Ready needs the certificate, second acceptor; pure, DB injected) | 91 |
+| `readyRules.js` (2026-12-09 owner: an open pending job refuses Trial → Ready only — card button, Finish & Transfer, Accept into Ready; pure) | 36 |
 | `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
 | `timeRing.js` | 55 |
 

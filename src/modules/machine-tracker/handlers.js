@@ -21,7 +21,7 @@ import { rackOfBom, firstFreeSlot, canAssignSlot, slotLabel, rackViewLog, bomFil
 import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
 import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb } from "./mtSafety.js";
-import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry } from "./mtGuards.js";
+import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js";
 export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
@@ -363,6 +363,7 @@ export function createMachineTrackerHandlers(shell) {
       if (fromDepartment !== "Trial" || !trialCertificate) {
         return { success: false, error: "READY needs the Trial Certificate — finish Trial first." };
       }
+      const openJobsMsg = trialToReadyBlock({ fromDepartment, toDepartment, pendingItems: pendingHandoverItems, machineId }); if (openJobsMsg) return { success: false, error: openJobsMsg };   // 2026-12-09 12:14 (owner): open pending jobs block Trial → Ready (readyRules.js)
     }
     // Race guard: a second click within the same tick still sees
     // pendingHandoverId as null. The ref flips synchronously, so the duplicate
@@ -841,6 +842,7 @@ export function createMachineTrackerHandlers(shell) {
       const cert = readyCertificateCheck({ supabase: sb, lock: sb ? await fetchMachineLockStateWithCertificate(handover.machineId) : null,
         localMachine: machineLog.find((m) => String(m.id) === String(handover.machineId)) || null });
       if (!cert.ok) return { success: false, error: cert.error };
+      const openJobsMsg = handover.status === "pending" ? trialToReadyBlock({ fromDepartment: handover.fromDepartment, toDepartment: handover.toDepartment, pendingItems: pendingHandoverItems, machineId: handover.machineId }) : null; if (openJobsMsg) return { success: false, error: openJobsMsg };   // 2026-12-09 (owner): a job opened after the send still blocks Ready; a half-saved accept is only finished
     }
 
     // Step 1: re-authenticate — ONLY when the admin has opted into the
