@@ -2,7 +2,7 @@
 // (localStorage mode, no real accounts or passwords).
 // Checks: fold/unfold header (aria-expanded, 44px, remembered, keyboard, reduced motion),
 // who sees the panel (admin / production head yes, purchase manager no),
-// words + icons on every coloured state, Needs attention list, a stage opens
+// words + icons on every coloured state, machine cards (Needs attention list removed 2026-12-09), a stage opens
 // Machine Tracker on its filter, no page sideways scroll on phones.
 import { launch, login, loginAdmin, settle, makeOk } from "./lib/helpers.mjs";
 
@@ -75,8 +75,10 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
   const coloured = await p.locator('[data-production-line] .dash-line-flag:not([data-tone="idle"])').evaluateAll((els) => els.every((e) => e.querySelector("svg") && e.textContent.trim().length > 0));
   ok("every coloured state has an icon + words", coloured);
   ok("legend line under the strip", /On time \(under 1 day\).*Near limit \(over 18h\).*Late \(over 1 day\).*On hold/s.test(await p.locator(".dash-line-legend").innerText()));
-  const rows = await p.locator("[data-needs-attention] .dash-line-row").evaluateAll((els) => els.map((e) => e.innerText.replace(/\s+/g, " ")));
-  ok("needs attention: on-hold SN-106 then late SN-104", rows.length === 2 && /SN-106.*On hold – Heater awaited/.test(rows[0]) && /SN-104.*Mechanical.*Late/.test(rows[1]), rows.join(" | "));
+  // 2026-12-09 (owner 11:46 IST "NEEDF ATTENTION WALI CHIZ KI JARURAT NAI HE ..."): the Needs attention list is removed;
+  // the same two machines are still shown, on their department's line cards (checked below), and "See all" stays.
+  ok("needs attention list removed (owner 2026-12-09)", await p.locator("[data-needs-attention]").count() === 0 && !/Needs attention/.test(await panel.innerText()));
+  ok("'See all in Machine Tracker' link kept in the panel", await p.locator('[data-production-line] [data-line-see-all][aria-label="See all in Machine Tracker"]').count() === 1);
   ok("no sideways scroll at 1440", await noOverflow(p));
   // 2026-12-09 (owner "OK KARO DEKHTE HE"): one column per department with small machine cards.
   // Same data as the stage counts: late amber, on hold red, "To accept" marked, Ready green.
@@ -203,11 +205,15 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
     ok(`3D toggle buttons are >= 44px on a phone at ${w}`, await p.locator("[data-line-views] button").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)));
     const box = await p.locator("[data-production-line]").boundingBox();
     ok(`panel fits the phone at ${w}`, box && box.x >= 0 && box.x + box.width <= w + 0.5, JSON.stringify(box));
-    // 2026-12-09 (owner-approved plan "On phone the columns scroll sideways"): was a 3 × 2 grid.
-    // Now one row of six columns that scrolls inside the panel; the page itself never scrolls sideways (checked above).
-    const cols = await p.locator('[data-production-line] [data-stage]').evaluateAll((els) => new Set(els.map((e) => Math.round(e.getBoundingClientRect().top))).size);
-    const sx = await p.locator("[data-line-cols]").evaluate((e) => ({ scroll: e.scrollWidth > e.clientWidth + 1, ox: getComputedStyle(e).overflowX, inside: e.getBoundingClientRect().right <= window.innerWidth + 0.5 }));
-    ok(`strip is one row of columns that scrolls sideways inside the panel at ${w}`, cols === 1 && sx.scroll && sx.ox === "auto" && sx.inside, `${cols} ${JSON.stringify(sx)}`);
+    // 2026-12-09 (owner 11:46 IST: phone looked unorganised): was a 3 × 2 grid, then sideways columns.
+    // Now one list, Rack → Ready: six full-width department cards stacked top to bottom, same left and right
+    // edges, each inside the screen; machine chips scroll sideways only inside their own card.
+    const rowsBox = await p.locator("[data-production-line] [data-col]").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top), Math.round(r.bottom)]; }));
+    const stacked = rowsBox.length === 6 && rowsBox.every((r, i) => r[0] === rowsBox[0][0] && r[1] === rowsBox[0][1] && r[0] >= 0 && r[1] <= w && (i === 0 || r[2] >= rowsBox[i - 1][3]));
+    ok(`phone ${w}: six department cards in one aligned list, Rack → Ready`, stacked, JSON.stringify(rowsBox));
+    const chipsIn = await p.locator("[data-production-line] .dash-line-cards").evaluateAll((els) => els.every((e) => { const c = e.closest("[data-col]").getBoundingClientRect(), r = e.getBoundingClientRect(); return r.left >= c.left - 0.5 && r.right <= c.right + 0.5 && getComputedStyle(e).overflowX === "auto"; }));
+    ok(`phone ${w}: machine chips stay inside their department card (scroll inside it)`, chipsIn);
+    ok(`phone ${w}: machine chips are >= 44px tap targets`, await p.locator("[data-production-line] .dash-line-m").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44)));
     const tall = await p.locator('[data-production-line] [data-stage]').evaluateAll((els) => els.every((e) => e.getBoundingClientRect().height >= 44));
     ok(`stages are >= 44px tap targets at ${w}`, tall);
   }

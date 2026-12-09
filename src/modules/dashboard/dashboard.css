@@ -265,7 +265,7 @@
   .dash-line-m-k { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-3); font-variant-numeric: tabular-nums; }
   .dash-line-m-bar { display: block; width: 100%; height: 4px; margin: 2px 0 1px; border-radius: 4px; background: var(--line); overflow: hidden; }
   .dash-line-m-bar > i { display: block; width: 100%; height: 100%; border-radius: inherit; background: var(--action); transform-origin: left center; }
-  .dash-line-m-chip { display: inline-flex; align-items: flex-start; gap: 4px; max-width: 100%; margin-top: 2px; padding: 2px 8px; border-radius: var(--r-pill, 999px);
+  .dash-line-m-chip { display: inline-flex; align-items: flex-start; gap: 4px; max-width: 100%; margin-top: 2px; padding: 2px 8px; border-radius: 8px;
     font-size: 11.5px; font-weight: 600; line-height: 1.35; }
   .dash-line-m-chip > svg { flex: none; margin-top: 2px; }
   .dash-line-m-chip > span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
@@ -289,13 +289,45 @@
   .wu-line-in .dash-line-col:nth-child(5) { animation-delay: 120ms; }
   .wu-line-in .dash-line-col:nth-child(n+6) { animation-delay: 150ms; }
 
-  /* Narrow card (phone, small tablet): columns scroll sideways inside the panel. */
+  /* "See all in Machine Tracker" sits in the meta row, before the Line / 3D switch (2026-12-09). */
+  .dash-line-meta-row > .dash-line-link { margin-left: auto; margin-right: -8px; }
+  .dash-line-meta-row > .dash-line-link + .dash-line-views { margin-left: 0; }
+
+  /* Narrow card (phone, small tablet), owner 2026-12-09 11:46: one structured list, Rack → Ready.
+     Each department is a full-width row card: photo · name (head under it) · count on the right,
+     the status words under that, then its machine chips in one row that scrolls inside the card.
+     One grid: 8 px between rows, 12 px card padding, 8 px between chips; page never scrolls sideways. */
   @container (max-width: 760px) {
-    html body .app-shell .dash-line-cols { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x proximity;
-      margin: 0 -16px; padding: 0 16px 6px; scroll-padding-inline: 16px; scrollbar-width: thin; align-items: flex-start; }
-    html body .app-shell .dash-line-col { flex: 0 0 min(208px, 66%); scroll-snap-align: start; }
-    html body .app-shell .dash-line-col .dash-line-top { flex-direction: row; align-items: baseline; }
-    html body .app-shell .dash-line-col .dash-line-top .dash-line-num { font-size: 22px; }
+    html body .app-shell .dash-line-cols { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; overflow: visible; }
+    html body .app-shell .dash-line-col { flex: none; gap: 8px; padding: 12px; border-radius: var(--r-card); background: var(--paper);
+      box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(16, 24, 40, .04); }
+    html body .app-shell .dash-line-col > .dash-line-stage { grid-template-columns: 40px minmax(0, 1fr); column-gap: 12px; padding: 0; margin: 0;
+      border-radius: calc(var(--r-card) - 12px); }
+    @media (hover: hover) and (pointer: fine) {
+      html body .app-shell .dash-line-col > .dash-line-stage:hover { background: transparent !important; box-shadow: none !important; }
+    }
+    html body .app-shell .dash-line-col .dash-line-photo { width: 40px; height: 40px; border-radius: 10px; }
+    html body .app-shell .dash-line-col .dash-line-top { flex-direction: row; align-items: center; gap: 12px; }
+    html body .app-shell .dash-line-col .dash-line-top .dash-line-label { font-size: 15px; font-weight: 600; color: var(--ink); line-height: 1.3; }
+    html body .app-shell .dash-line-col .dash-line-head-name { margin-top: 0; font-size: 12px; font-weight: 500; color: var(--ink-3); }
+    html body .app-shell .dash-line-col .dash-line-top .dash-line-num { font-size: 24px; line-height: 1; }
+    /* status words: one line, after the photo column, chips side by side */
+    html body .app-shell .dash-line-col > .dash-line-stage > :is(.dash-line-flags, .dash-line-sub) { grid-column: 2 / -1; }
+    html body .app-shell .dash-line-col > .dash-line-stage .dash-line-flags { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 4px; }
+    html body .app-shell .dash-line-col > .dash-line-stage .dash-line-flag { font-size: 13px; }
+    html body .app-shell .dash-line-col > .dash-line-stage .dash-line-flag + .dash-line-flag { margin-top: 0; min-height: 24px; padding: 2px 8px; }
+    html body .app-shell .dash-line-col > .dash-line-stage > .dash-line-sub { margin: 4px 0 0; justify-self: start; height: 24px; line-height: 24px; }
+    /* machine chips: one row inside the card, scrolls sideways within it */
+    .dash-line-cards { flex-direction: row; gap: 8px; margin: 0 -12px; padding: 0 12px 2px; overflow-x: auto; overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity; scroll-padding-inline: 12px; scrollbar-width: none; }
+    .dash-line-cards::-webkit-scrollbar { display: none; }
+    .dash-line-cards > li { flex: 0 0 auto; width: 176px; scroll-snap-align: start; display: flex; }
+    .dash-line-m { min-height: 64px; padding: 8px 12px; border-radius: 10px; background: var(--sunk); box-shadow: inset 0 0 0 1px var(--line); }
+    .dash-line-m[data-m-state="late"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wait) 40%, transparent); }
+    .dash-line-m[data-m-state="hold"] { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 40%, transparent); }
+    .dash-line-m[data-m-state="accept"] { background: var(--paper); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--action) 50%, transparent); }
+    .dash-line-m[data-m-state="ready"] { background: var(--paper); }
+    .dash-line-m-more { align-self: flex-start; padding: 0; }
   }
 }
 @media (prefers-reduced-motion: reduce) {

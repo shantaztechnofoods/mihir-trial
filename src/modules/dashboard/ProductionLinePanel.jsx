@@ -6,7 +6,6 @@ import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "rea
 import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import { Check, Timer, AlertTriangle, PauseCircle, Inbox, ChevronRight } from "lucide-react";
 import { buildProductionLine, stageStatusLines, lineSummary, visibleOnLine, tagStatus } from "./productionLine.js";
-import { formatDuration } from "../../utils/handoverLogic.js";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { LinePoster } from "./LinePoster.jsx";
@@ -134,7 +133,6 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
   }, []);
   const line = useMemo(() => buildProductionLine({ machines, handovers, settings, now }), [machines, handovers, settings, now]);
   const open = (filter) => onOpenMachines?.(filter);
-  const top = line.attention.slice(0, 5);
   const lg = line.legend;
   const cards = useMemo(() => {
     const { shown, more } = visibleOnLine(line.onLine || [], CARD_CAP);
@@ -193,6 +191,9 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
       {isOpen && <div id="dash-line-body" className="dash-line-body" data-line-body>
       <div className="dash-line-meta dash-line-meta-row">
         <span>{lg.same ? `Target: ${lg.target} in each department` : "Target per department (Settings)"} · {show3d ? "tap a machine" : "tap a stage"}</span>
+        {/* 2026-12-09 (owner 11:46 IST): the "Needs attention" list is gone (the colours on the
+            line already say it); its "See all in Machine Tracker" link lives here now. */}
+        <button type="button" className="dash-line-link" onClick={() => open("active")} aria-label="See all in Machine Tracker" data-line-see-all>See all<span className="dash-line-link-long"> in Machine Tracker</span><ChevronRight size={14} aria-hidden="true" /></button>
         <span ref={viewsRef} className="dash-line-views" role="group" aria-label="Production line view" data-line-views>
           <button type="button" aria-pressed={!show3d} data-view="line" onClick={() => setView("line")}>Line</button>
           <button type="button" aria-pressed={show3d} data-view="3d" onClick={() => { try { performance.mark("dash3d-tap"); } catch { /* old browser */ } setNote3d(""); setView("3d"); }}>3D view</button>
@@ -243,47 +244,6 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
       </div>
       </>)}
 
-      <div className="dash-line-attn" data-needs-attention>
-        <div className="dash-line-attn-head">
-          <h3 className="dash-line-attn-title">Needs attention{line.attention.length > 0 && <span className="dash-line-count">({line.attention.length})</span>}</h3>
-          <button type="button" className="dash-line-link" onClick={() => open("active")} aria-label="See all in Machine Tracker">See all<span className="dash-line-link-long"> in Machine Tracker</span><ChevronRight size={14} aria-hidden="true" /></button>
-        </div>
-        {top.length === 0 ? (
-          <div className="dash-line-empty"><Check size={15} strokeWidth={2.25} aria-hidden="true" />Nothing late or on hold right now.</div>
-        ) : (
-          <ul className="dash-line-rows">
-            {top.map((a) => {
-              const time = a.minutesInDept == null ? "—"
-                : a.waitingAccept ? `${formatDuration(a.minutesInDept)} waiting to accept`
-                : `${formatDuration(a.minutesInDept)} in ${a.department}${a.targetMinutes ? ` · target ${formatDuration(a.targetMinutes)}` : ""}`;
-              return (
-                <li key={`${a.kind}-${a.id}`}>
-                  <button type="button" className="dash-line-row" data-attn-kind={a.kind} onClick={() => open(a.filter)}>
-                    <MachinePhoto url={photoOf(bomDefs, a.machine && a.machine.bomKey)} className="dash-line-thumb" />
-                    <span className="dash-line-row-m">
-                      <b>{a.serial || a.name}</b>
-                      <span>{a.serial ? a.name : ""}</span>
-                    </span>
-                    <span className="dash-line-row-d">
-                      <b>{a.waitingAccept ? `To ${a.department}` : a.department}</b>
-                      <span>{time}</span>
-                    </span>
-                    <span className="dash-line-row-why">
-                      {a.kind === "hold"
-                        ? <StatusLine line={{ tone: "late", icon: "hold", text: `On hold${a.reason ? ` – ${a.reason}` : ""}` }} />
-                        : <StatusLine line={{ tone: "late", icon: "late", text: `Late by ${formatDuration(a.overMinutes)}` }} />}
-                    </span>
-                    <ChevronRight size={16} className="dash-line-row-go" aria-hidden="true" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {line.attention.length > 5 && (
-          <button type="button" className="dash-line-more" onClick={() => open("active")}>+{line.attention.length - 5} more in Machine Tracker</button>
-        )}
-      </div>
       </div>}
     </section>
   );

@@ -23,7 +23,10 @@ test("B3: Production Line late words say 'Late by <dur>' (same formatter)", () =
   const line = src("src/modules/dashboard/productionLine.js");
   const panel = src("src/modules/dashboard/ProductionLinePanel.jsx");
   assert.match(line, /`Late by \$\{formatDuration\(t\.overrunMinutes\)\}`/);
-  assert.match(panel, /`Late by \$\{formatDuration\(a\.overMinutes\)\}`/);
+  // 2026-12-09 (owner 11:46 IST): the Needs attention list (its own `Late by ${formatDuration(a.overMinutes)}`) is removed.
+  // The panel's late words now come only from productionLine.js (`it.text` on the machine cards, the stage words above).
+  assert.doesNotMatch(panel, /data-needs-attention/);
+  assert.match(panel, /state === "late" \|\| state === "hold" \? it\.text/);
   for (const s of [line, panel]) assert.doesNotMatch(s, /`Late \$\{/);
   const one = stageStatusLines({ hold: 0, late: 1, worstLateMinutes: 180, near: 0, ok: 0 });
   assert.deepEqual(one.map((l) => l.text), [`Late by ${formatDuration(180)}`]);
