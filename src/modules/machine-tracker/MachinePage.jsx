@@ -699,7 +699,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const openAcceptModal = async (handover) => {
     // Migration 028 — Before Receive checklist. Pick a template scoped to
     // this BOM + receiving department; if none, operator sees no checklist.
-    const machine = (machineLog || []).find((m) => m.id === handover.machineId) || null;
+    const machine = (machineLog || []).find((m) => String(m.id) === String(handover.machineId)) || null;
     const bomKey  = handover.bomKey || machine?.bomKey || null;
     const toDept  = handover.toDepartment;
     const checklistTemplate = pickTemplate(checklistTemplates, bomKey, toDept, "before_receive");
@@ -3834,10 +3834,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
                 {/* ── Stage History + Phase B pending items + attachments ── */}
                 {isExpanded && (() => {
-                  const machineAttachments = (attachments || []).filter((a) => a.machineId === machine.id);
-                  const machinePendingItems = (pendingHandoverItems || []).filter((p) => p.machineId === machine.id);
+                  const machineAttachments = (attachments || []).filter((a) => String(a.machineId) === String(machine.id));
+                  const machinePendingItems = (pendingHandoverItems || []).filter((p) => String(p.machineId) === String(machine.id));
                   const openItems = machinePendingItems.filter(pendingItemIsOpen);
-                  const machineRatings = (deptRatings || []).filter((r) => r.machineId === machine.id);
+                  const machineRatings = (deptRatings || []).filter((r) => String(r.machineId) === String(machine.id));
                   const ratingSummary = summarizeMachineRatings(machineRatings);
                   return (
                   <div className="px-5 pb-5 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
@@ -5596,11 +5596,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       )}
                     </div>
                     {/* Phase B — carry-forward: show previously unresolved items for this machine */}
-                    {(pendingHandoverItems || []).filter((p) => p.machineId === handover.machineId && pendingItemIsOpen(p)).length > 0 && (
+                    {(pendingHandoverItems || []).filter((p) => String(p.machineId) === String(handover.machineId) && pendingItemIsOpen(p)).length > 0 && (
                       <div className="rounded-lg px-3 py-2" style={{ background: "rgba(217, 119, 6,0.07)", border: "1px solid rgba(217, 119, 6,0.3)" }}>
                         <div className="text-[12px] font-bold text-amber-700 mb-1"><LeadIcon e="⏳" />Still pending</div>
                         <ul className="list-disc list-inside text-[11px] text-amber-800 space-y-0.5">
-                          {(pendingHandoverItems || []).filter((p) => p.machineId === handover.machineId && pendingItemIsOpen(p)).map((p) => (
+                          {(pendingHandoverItems || []).filter((p) => String(p.machineId) === String(handover.machineId) && pendingItemIsOpen(p)).map((p) => (
                             <li key={p.id}><span className="font-semibold">{p.raisedInDepartment}:</span> {p.description}</li>
                           ))}
                         </ul>

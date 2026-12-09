@@ -15,6 +15,7 @@ import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { poLineAmount } from "./poMath.js";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
+import { useRowKeys } from "../../shared/rowKeys.js";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
 
@@ -31,6 +32,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
+  const lineKeys = useRowKeys("li");   // 2026-12-09 (H2): stable line keys, not key={idx}
   const [form, setForm] = useState(() => {
     if (isEdit) return {
       vendor: initialPO.vendor, priority: initialPO.priority,
@@ -623,7 +625,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                   </thead>
                   <tbody>
                     {form.lineItems.map((li, idx) => (
-                      <tr key={idx} className="wu-li-in border-b border-slate-200 last:border-0">
+                      <tr key={lineKeys.keyAt(idx)} className="wu-li-in border-b border-slate-200 last:border-0">
                         <td className="px-3 py-2">
                           <div className="text-xs font-semibold text-slate-900">{li.name}</div>
                           <div className="text-[9px] text-slate-500 font-mono">{li.code} · {li.unit}</div>
@@ -661,7 +663,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           )}
                         </td>
                         <td className="px-3 py-2">
-                          <button onClick={() => setForm((f) => ({ ...f, lineItems: f.lineItems.filter((_, i) => i !== idx) }))} aria-label="Remove this item line"
+                          <button onClick={() => { lineKeys.removeAt(idx); setForm((f) => ({ ...f, lineItems: f.lineItems.filter((_, i) => i !== idx) })); }} aria-label="Remove this item line"
                                   className="w-5 h-5 rounded text-xs text-slate-600 hover:text-red-400 hover:bg-red-500/10 transition-all flex items-center justify-center">✕</button>
                         </td>
                       </tr>

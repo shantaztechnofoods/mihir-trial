@@ -7,6 +7,7 @@ import { ITEM_GST_RATES } from "../../utils/gst.js";
 import { recomputeStatus } from "../../shared/format.js";
 import { Btn, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
+import { useRowKeys } from "../../shared/rowKeys.js";
 
 // ─── ADD ITEM MODAL ───────────────────────────────────────────────────────────
 
@@ -65,7 +66,8 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
     setCheckPoints((prev) => prev.includes(t) ? prev : [...prev, t]);
     setCpDraft("");
   };
-  const removeCheckPoint = (i) => setCheckPoints((prev) => prev.filter((_, idx) => idx !== i));
+  const cpKeys = useRowKeys("cp");   // 2026-12-09 (H2): stable row keys, not key={i}
+  const removeCheckPoint = (i) => { cpKeys.removeAt(i); setCheckPoints((prev) => prev.filter((_, idx) => idx !== i)); };
 
   // Everything that is not needed to get an item onto the floor lives behind
   // this toggle — purchasing rates, GST, vendors and media. Open by default
@@ -413,7 +415,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             {checkPoints.length > 0 && (
               <div className="space-y-1.5 mb-2">
                 {checkPoints.map((cp, i) => (
-                  <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg"
+                  <div key={cpKeys.keyAt(i)} className="flex items-center gap-2 px-3 py-2 rounded-lg"
                        style={{ background: "rgba(217,119,6,0.06)", border: "1px solid rgba(217,119,6,0.25)" }}>
                     <span className="text-[11px]">✅</span>
                     <span className="flex-1 text-[12px] text-slate-800 leading-snug">{cp}</span>

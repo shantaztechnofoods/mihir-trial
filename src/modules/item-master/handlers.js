@@ -6,12 +6,22 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { recomputeStatus, fmtDate, roundQty } from "../../shared/format.js";
 import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory, fetchItemStock } from "../../stores/itemsStore.js";
 import { generateItemCode, fillBlankItemFields } from "./itemImport.js";
+import { settle } from "../../utils/settle.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createItemMasterHandlers(shell) {
-  const { currentUser, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
+  const { currentUser, inFlightRef, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
+  // Hardening H3 (2026-12-09): one write per record at a time, the same lock as vendors / order-pipeline.
+  // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
+  // the key is freed when the first call finishes (success, failure or throw), never on a timer.
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
 
   // ── Item handlers ── (routed through itemsStore: Supabase when enabled, localStorage otherwise)
-  const handleCreateItemRow = async (category, newItem) => {
+  const handleCreateItemRow = (category, newItem) => locked(`item-create:${category}:${newItem?.code}`, () => createItemRow(category, newItem));
+  const createItemRow = async (category, newItem) => {
     console.log("%c[App] handleCreateItemRow CALLED", "color:#10b981;font-weight:bold", { code: newItem.code, category });
     let res;
     try {
@@ -41,7 +51,8 @@ export function createItemMasterHandlers(shell) {
     return { success: true, item: res.item, mediaStripped: !!res.mediaStripped };
   };
 
-  const handleUpdateItemRow = async (origCode, origCategory, updatedItem, newCategory) => {
+  const handleUpdateItemRow = (origCode, origCategory, updatedItem, newCategory) => locked(`item-update:${origCategory}:${origCode}`, () => updateItemRow(origCode, origCategory, updatedItem, newCategory));
+  const updateItemRow = async (origCode, origCategory, updatedItem, newCategory) => {
     console.info("[App] handleUpdateItemRow", { origCode, origCategory, newCode: updatedItem.code, newCategory });
     const before = (items[origCategory] || []).find((i) => i.code === origCode);
     const res = await itemUpdate(origCode, origCategory, updatedItem, newCategory);
@@ -254,7 +265,8 @@ export function createItemMasterHandlers(shell) {
     return { imported, updated, skipped, failed, unitMissing, failures };
   };
 
-  const handleInventoryCorrection = async (category, code, newStock, reason = "") => {
+  const handleInventoryCorrection = (category, code, newStock, reason = "") => locked(`item-correct:${category}:${code}`, () => inventoryCorrection(category, code, newStock, reason));
+  const inventoryCorrection = async (category, code, newStock, reason = "") => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only Super Admin can perform inventory corrections" };
     const item = items[category]?.find((i) => i.code === code);
     if (!item) return { success: false, error: "Item not found" };
@@ -284,7 +296,7 @@ export function createItemMasterHandlers(shell) {
         if (typeof shell.reconcileItems === "function") shell.reconcileItems();
         return { success: false, unchanged: true, error: `Stock of ${item.name || code} is already ${oldStock} — nothing was changed.` };
       }
-      const res = await updateStockAndHistory(category, code, delta, `Correction: ${reason || "Super Admin adjustment"}`);
+      const res = await settle(updateStockAndHistory(category, code, delta, `Correction: ${reason || "Super Admin adjustment"}`));
       if (!res.success) { saveFailed("Stock correction", res.error); return { success: false, error: res.error }; }
       dbStockAfter = typeof res.newStock === "number" ? res.newStock : (res.newStock != null ? Number(res.newStock) : null);
     }

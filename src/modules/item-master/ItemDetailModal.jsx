@@ -8,7 +8,7 @@ import { monthIndex } from "../../utils/parseDate.js";
 import { parseStoreQty } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { stockCorrectionPreview } from "./stockCorrection.js";
-import { monthKeyOf, compareDateDesc, displayItemDate } from "./itemDates.js";
+import { monthKeyOf, compareDateDesc, displayItemDate, inCustomDayRange } from "./itemDates.js";
 import { mergeItemHistory } from "./itemHistory.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fetchItemHistory } from "../../stores/itemsStore.js";
@@ -652,12 +652,8 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               if (mvFilter === "today")  return d >= todayStart;
               if (mvFilter === "week")   return d >= weekStart;
               if (mvFilter === "month")  return d >= monthStart;
-              if (mvFilter === "custom") {
-                const from = mvDateFrom ? new Date(mvDateFrom) : null;
-                const to   = mvDateTo   ? new Date(mvDateTo + "T23:59:59") : null;
-                if (from && d < from) return false;
-                if (to   && d > to)   return false;
-              }
+              // 2026-12-09 (H2): both ends are local days (From was UTC midnight = 05:30 IST).
+              if (mvFilter === "custom" && !inCustomDayRange(d, mvDateFrom, mvDateTo)) return false;
               return true;
             });
 

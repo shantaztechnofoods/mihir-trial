@@ -203,7 +203,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
               <div className="space-y-2">
                 {editing.items.length === 0 && <div className="text-[11px] text-slate-500 italic">Add at least one question to preview.</div>}
                 {editing.items.map((it, i) => (
-                  <div key={i} className="rounded-md px-2 py-2" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
+                  <div key={it.id || i} className="rounded-md px-2 py-2" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
                     <label className="flex items-start gap-2">
                       <input type="checkbox" disabled className="mt-0.5" />
                       <span className="text-[12px] text-slate-700 flex-1">{it.label || <em className="text-slate-500">(empty question)</em>}{it.required && <span className="text-red-400 ml-0.5">*</span>}</span>

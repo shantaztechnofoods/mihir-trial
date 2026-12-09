@@ -7,10 +7,18 @@ import { roundQty } from "../../shared/format.js";
 import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
 import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor, entryTimeMs, isEntryUndone, undoneInfo, undoneMapFromAudit, UNDO_AUDIT_TYPE } from "../../utils/stockEntryUndo.js";
 import { fetchRecentAuditByTypeChecked } from "../../auth/auditStore.js";
+import { makeInFlight } from "../../utils/inFlight.js";
+
+// Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
+const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createInwardHandlers(shell) {
   const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog,
-    canDo, currentUser, setInwardLog, setOutwardLog, undoneEntryMap } = shell;
+    canDo, currentUser, inFlightRef, setInwardLog, setOutwardLog, undoneEntryMap } = shell;
+  // Hardening H3 (2026-12-09): one write per record at a time, the same lock as vendors / order-pipeline.
+  // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
+  // the key is freed when the first call finishes (success, failure or throw), never on a timer.
+  const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
 
   const handleInwardComplete = async (code, category, inwardQty) => {
     // Auto-fulfill pending entries for this item with the newly received stock
@@ -100,7 +108,8 @@ export function createInwardHandlers(shell) {
   // contains "adjust" so it is a manual_adjustment (inventory.adjust, migration 074).
   // The undone marker is the append-only audit event (inward_log / outward_log have
   // no UPDATE policy), plus undoneAt / undoneBy / undoReason on the local entry.
-  const handleUndoStockEntry = async (kind, entry, reason) => {
+  const handleUndoStockEntry = (kind, entry, reason) => locked(`undo:${undoKey(kind, entry)}`, () => undoStockEntry(kind, entry, reason));
+  const undoStockEntry = async (kind, entry, reason) => {
     const why = String(reason || "").trim();
     if (!why) return { success: false, error: "Enter a reason for the undo." };
     const check = canUndoEntry(kind, entry, {

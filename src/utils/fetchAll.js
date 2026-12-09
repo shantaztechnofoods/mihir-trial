@@ -17,6 +17,8 @@
 //    corrupt JSON or a value of the wrong shape (null, a string, an object
 //    where a list was expected …).
 
+import { cleanRows, isRow } from "./safeList.js";
+
 export const PAGE_SIZE = 1000;
 // Safety stop so a buggy server / mock that always returns full pages cannot
 // loop forever: 200 pages = 200,000 rows.
@@ -83,7 +85,8 @@ export async function fetchAllRows(makeQuery, { pageSize = PAGE_SIZE, maxPages =
     if (res.error) return { data: null, error: res.error };
     const chunk = Array.isArray(res.data) ? res.data : [];
     for (const r of chunk) {
-      if (seen && r && r[key] != null) {
+      if (!isRow(r)) continue;   // 2026-12-09 (H2): a null / non-object row never reaches a screen
+      if (seen && r[key] != null) {
         if (seen.has(r[key])) continue;
         seen.add(r[key]);
       }
@@ -104,7 +107,9 @@ export function readLocalJson(key, fallback) {
     const s = localStorage.getItem(key);
     if (s == null || s === "") return fallback;
     const v = JSON.parse(s);
-    if (Array.isArray(fallback)) return Array.isArray(v) ? v : fallback;
+    // 2026-12-09 (H2): a list cache keeps only data rows (objects); a null or
+    // non-object row (e.g. erp_machines = [null]) is dropped here, once, for every store.
+    if (Array.isArray(fallback)) return Array.isArray(v) ? cleanRows(v) : fallback;
     if (fallback && typeof fallback === "object") return v && typeof v === "object" && !Array.isArray(v) ? v : fallback;
     return v ?? fallback;
   } catch {

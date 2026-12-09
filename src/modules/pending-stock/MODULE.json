@@ -33,7 +33,9 @@
     ],
     "utils": [
       "utils/inFlight.js",
-      "utils/pendingOrderStatus.js"
+      "utils/pendingOrderStatus.js",
+      "utils/safeList.js",
+      "utils/settle.js"
     ]
   },
   "npm": [

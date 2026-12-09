@@ -97,7 +97,10 @@ test("readLocalJson never throws and keeps the expected shape", () => {
   m.set("bad", "{not json");      assert.deepEqual(readLocalJson("bad", []), []);
   m.set("null", "null");          assert.deepEqual(readLocalJson("null", []), []);
   m.set("obj", '{"a":1}');        assert.deepEqual(readLocalJson("obj", []), []);
-  m.set("arr", "[1,2]");          assert.deepEqual(readLocalJson("arr", []), [1, 2]);
+  // Lists hold data rows (objects). Since 2026-12-09 (H2) a null / non-object
+  // row is dropped (erp_machines = [null] used to white-screen the app).
+  m.set("arr", '[{"id":1},{"id":2}]'); assert.deepEqual(readLocalJson("arr", []), [{ id: 1 }, { id: 2 }]);
+  m.set("dirty", '[null,1,"x",[3],{"id":4}]'); assert.deepEqual(readLocalJson("dirty", []), [{ id: 4 }]);
   assert.deepEqual(readLocalJson("arr", {}), {});
   assert.deepEqual(readLocalJson("obj", {}), { a: 1 });
   assert.deepEqual(readLocalJson("missing", []), []);

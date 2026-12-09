@@ -53,3 +53,22 @@ export function isoDayMonthKey(iso) {
 }
 // Instant → "06 Dec 2026" for the IST calendar day that contains it.
 export function istDisplayDate(ms) { return isoDayToDisplay(istIsoDate(ms)); }
+
+// ── Date-input values (2026-12-09, hardening H2) ─────────────────────────
+// An <input type="date"> gives "YYYY-MM-DD". new Date("2026-12-09") is UTC
+// midnight, which is 05:30 in India, so a "From" filter built that way left
+// out everything between 00:00 and 05:30 on the From day. These read the day
+// as LOCAL midnight / local end of day, the same way "T23:59:59" already did
+// for "To". Anything that is not a valid yyyy-mm-dd day → null.
+export function parseLocalDay(iso) {
+  const m = ISO_DAY_RE.exec(String(iso ?? "").trim());
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.getMonth() === +m[2] - 1 && d.getDate() === +m[3] ? d : null;
+}
+export function parseLocalDayEnd(iso) {
+  const d = parseLocalDay(iso);
+  if (!d) return null;
+  d.setHours(23, 59, 59, 0);
+  return d;
+}

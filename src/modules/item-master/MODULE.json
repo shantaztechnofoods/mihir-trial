@@ -36,6 +36,7 @@
     "shared/format.js",
     "shared/loadXlsx.js",
     "shared/motion/useRowMotion.js",
+    "shared/rowKeys.js",
     "shared/ui/EmptyArt.jsx",
     "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",
@@ -51,8 +52,10 @@
       "utils/failMessage.js",
       "utils/gst.js",
       "utils/idleStock.js",
+      "utils/inFlight.js",
       "utils/parseDate.js",
       "utils/priceHistory.js",
+      "utils/settle.js",
       "utils/storage.js"
     ]
   },

@@ -1,7 +1,7 @@
 // Follow-ups store — public.follow_ups
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
 import { parseDisplayDate } from "../utils/parseDate.js";
 
@@ -52,7 +52,7 @@ export async function fetchFollowUps() {
   if (!isSupabaseEnabled()) return getLocal();
   const c = getSupabase(); if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("follow_ups").select("*").order("next_follow_up", { ascending: true }).order("id", { ascending: true }), { tag: "followups:load" });
-  if (error) { console.error("[followups:load] failed", error); return getLocal(); }
+  if (error) { console.error("[followups:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   setLocal(out);
   console.info("[followups:load] supabase ok", { count: out.length });

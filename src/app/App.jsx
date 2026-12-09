@@ -14,6 +14,7 @@ import AccessDeniedPage from "../shared/components/AccessDeniedPage.jsx";
 import PageErrorBoundary from "../shared/components/PageErrorBoundary.jsx";
 import SafeBoundary from "../shared/components/SafeBoundary.jsx";
 import { makeInFlight, makeLatest } from "../utils/inFlight.js";
+import { settle } from "../utils/settle.js";
 import { readLocalJson, isStaleList } from "../utils/fetchAll.js";
 import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
@@ -415,7 +416,7 @@ export default function App() {
     // key at a time through save_org_setting(); the settings table itself stays
     // Super Admin only. Any other change keeps the whole-row save.
     const adminWrites = currentUser?.role === "Admin" ? adminSettingsPatch(before, newSettings, SETTINGS_DEFAULTS.report) : null;
-    const res = adminWrites ? await saveSettingsKeys(newSettings, adminWrites) : await saveSettings(newSettings);
+    const res = await settle(adminWrites ? saveSettingsKeys(newSettings, adminWrites) : saveSettings(newSettings));
     if (!res.success) {
       saveFailed("Settings", res.error);
       return res;
@@ -555,11 +556,12 @@ export default function App() {
   if (!inFlightRef.current) inFlightRef.current = makeInFlight();
   const latestRef = useRef(null);
   if (!latestRef.current) latestRef.current = { items: makeLatest(), pos: makeLatest(), inward: makeLatest(), outward: makeLatest(), mach: makeLatest(), pending: makeLatest(), handovers: makeLatest(), pendingItems: makeLatest(), responses: makeLatest(), ratings: makeLatest(), attachments: makeLatest(), boms: makeLatest(), templates: makeLatest(), settings: makeLatest(), vendors: makeLatest(), followups: makeLatest() };
-  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && setPos(p)); }, []);
-  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && setInwardLog(x)); }, []);
-  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && setOutwardLog(x)); }, []);
+  // 2026-12-09 (H1) weak wifi: a failed refetch returns the cache flagged stale (markStaleList); every rt* keeps the live list.
+  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && !isStaleList(p) && setPos(p)); }, []);
+  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && !isStaleList(x) && setInwardLog(x)); }, []);
+  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && !isStaleList(x) && setOutwardLog(x)); }, []);
   const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(m)); }, []);   // weak wifi: a failed refetch keeps the live list
-  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && setPendingLog(p)); }, []);
+  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && !isStaleList(p) && setPendingLog(p)); }, []);
   // Phase A — handovers refresh. Falls back silently if table doesn't exist
   // (store handles the error).
   const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(h); }); }, []);
@@ -567,11 +569,11 @@ export default function App() {
   // publication: BOM definitions (incl. photos), checklist templates, the org
   // settings row (company name / logo / employees), vendors and follow-ups.
   // Same refetch-whole-table, latest-wins shape as the handlers above.
-  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && Object.keys(b).length > 0) setBomDefs(b); }); }, []);
-  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x)) setChecklistTemplates(x); }); }, []);
-  const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
-  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x)) setVendorList(x); }); }, []);
-  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x)) setFollowUps(x); }); }, []);
+  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(b); }); }, []);
+  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(x); }); }, []);
+  const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
+  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(x); }); }, []);
+  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(x); }); }, []);
   // 2026-11-03 — local (offline-dev) mode has no realtime channel: pick up a
   // write made by another tab of this browser (hand-overs first, for the staff
   // arrival alert). 2026-11-04 (fix/live-sync) — every persisted slice now,
@@ -599,10 +601,10 @@ export default function App() {
   // Migration 053 — the four Machine Tracker side tables. Same shape as the
   // login hydration below; also used as the rollback path when one of these
   // writes fails after an optimistic update.
-  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x) setPendingHandoverItems(x); }); }, []);
-  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x) setChecklistResponses(x); }); }, []);
-  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x) setDeptRatings(x); }); }, []);
-  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x) setAttachments(x); }); }, []);
+  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(x); }); }, []);
+  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(x); }); }, []);
+  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(x); }); }, []);
+  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(x); }); }, []);
   useRealtimeTables({
     onItemsChange:     rtItems,
     onMovementsChange: rtItems,          // a ledger movement means stock changed → reconcile
@@ -1023,7 +1025,7 @@ export default function App() {
     try { heads = setWorkingDay(settings, date, !!on); } catch (e) { return { success: false, error: e.message }; }
     const next = { ...settings, departmentHeads: heads };
     setSettings((prev) => ({ ...prev, departmentHeads: heads }));
-    const res = await saveSettingsKeys(next, [{ key: "departmentHeads", value: heads }]);
+    const res = await settle(saveSettingsKeys(next, [{ key: "departmentHeads", value: heads }]));
     if (!res.success) {
       setSettings((prev) => ({ ...prev, departmentHeads: settings.departmentHeads }));
       saveFailed("Working day", res.error);
@@ -1240,7 +1242,7 @@ export default function App() {
   const handleRegisterSignature = async (signatureSvg) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     if (!signatureSvg || !signatureSvg.trim()) return { success: false, error: "Please draw your signature." };
-    const res = await saveMySignature(currentUser.id, signatureSvg);
+    const res = await settle(saveMySignature(currentUser.id, signatureSvg));
     if (!res.success) return res;
     logAudit({
       type: "signature_registered", module: "Users",
@@ -1341,6 +1343,9 @@ export default function App() {
     restoreBOM:        G.guard((key) => `bom-restore:${key}`, handleRestoreBOM),
     restoreItemRow:    G.guard((row) => `item-restore:${row?.item?.code}`, handleRestoreItemRow),
     restoreVendor:     G.guard((v) => `vendor-restore:${v?.id}`, handleRestoreVendor),
+    // Hardening H3 (2026-12-09) — Settings pages only; the bell and Machine Tracker keep the plain handler.
+    setWorkingDay:     G.guard((date) => `workday:${date}`, handleSetWorkingDay),
+    registerSignature: G.guard(() => "signature-save", handleRegisterSignature),
   };
   const outwardPageProps = {
     items, handleUpdateStock,
@@ -1463,7 +1468,7 @@ export default function App() {
                               outwardLog={outwardLog} inwardLog={inwardLog} pos={pos} items={items}
                               auditLog={auditLog}
                               canDo={canDo} currentUser={currentUser} />,
-    settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
+    settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={guarded.registerSignature} currentUser={currentUser}
                               dataHealth={dataHealth} onNavigate={goToPage} canView={canOpenPage}
                               moduleOn={moduleOn} onSaveModules={handleSaveModules}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
@@ -1472,16 +1477,16 @@ export default function App() {
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
-                              onSetWorkingDay={handleSetWorkingDay}
+                              onSetWorkingDay={guarded.setWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments} />,
-    machines_settings: <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={handleRegisterSignature} currentUser={currentUser}
+    machines_settings: <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={guarded.registerSignature} currentUser={currentUser}
                               machineLog={machineLog} onAdminCleanup={handleAdminCleanupDone}
                               checklistTemplates={checklistTemplates}
                               onCreateChecklistTemplate={handleCreateChecklistTemplate}
                               onUpdateChecklistTemplate={handleUpdateChecklistTemplate}
                               onDeleteChecklistTemplate={handleDeleteChecklistTemplate}
                               allUsers={allUsers}
-                              onSetWorkingDay={handleSetWorkingDay}
+                              onSetWorkingDay={guarded.setWorkingDay}
                               onSaveUserDepartments={handleSaveUserDepartments}
                               initialTab="department"
                               restrictTabs={["department","checklists","employees"]}
@@ -1512,7 +1517,7 @@ export default function App() {
           collapsed={collapsed} setCollapsed={setCollapsed}
           mobileOpen={mobileNavOpen}
           onMobileClose={() => setMobileNavOpen(false)}
-          badges={{ pending: pendingLog.length, pipeline: pipelineBadge, machines: machineLog.filter((m) => m.status !== "completed" && m.stage !== "BOM Issued").length, whatsapp: waUnread }}
+          badges={{ pending: pendingLog.length, pipeline: pipelineBadge, machines: machineLog.filter((m) => m && m.status !== "completed" && m.stage !== "BOM Issued").length, whatsapp: waUnread }}
           canView={canOpenPage}
           onSearchOpen={() => setShowSearch(true)}
           onNotifsOpen={() => setShowNotifs((v) => !v)}
