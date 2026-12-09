@@ -117,3 +117,14 @@ Note: re-running 074 after 077 would put this policy back in its 074 form — ru
 job's assigned department (Finish & Transfer only, no stock-out permission), a Stores job's inward user or an
 Admin issue a received part out to the machine; other departments, disabled users and anon are refused; one
 fit per receipt (retry = no-op), never more than was received into stock, all or nothing.
+
+## 082 — release from ON HOLD by any user who can see the machine
+
+`bash tests/db/build_local_db.sh 082` then
+`su postgres -c "psql -q -d erp_test -f tests/db/082_hold_release_tests.sql"`: `machine_release_hold()` lets any
+active user who can SEE the machine (`machine_in_scope`, incl. a department that only sees it through a hand-over)
+release it with a reason of 3+ trimmed letters; anon, no-user, disabled, out-of-scope, not-held and finished
+machines are refused; only `hold_active` / `hold_reason` change, one history line and one audit row are written;
+a direct UPDATE (even with the flag set by hand, even by a Production Head that RLS lets through) is still
+refused by the hold trigger; putting ON HOLD keeps every 055 check; the 063 release still works for rights holders.
+Run against `build_local_db.sh 080` the same file fails (19 FAIL), so it proves 082.
