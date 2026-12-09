@@ -130,6 +130,12 @@ const openDashboard = async (p) => { await p.locator("button, a").filter({ hasTe
     ok("3d: one tag per machine in a work department (5)", tags.length === 5, tags.join(" | "));
     ok("3d: hold tag says why, in words", tags.some((t) => /SN-106.*On hold – Heater awaited/.test(t)), tags.join(" | "));
     ok("3d: late tag says Late in words", tags.some((t) => /SN-104.*Late by \d/.test(t)), tags.join(" | "));
+    // 2026-12-09 (owner 12:09 IST, watcher on #545): the 3D view matches the Line view — Late amber, On hold red.
+    const c3 = await p.evaluate(() => { const host = document.querySelector("[data-floor-3d]"); const v = (n) => { const d = document.createElement("i"); d.style.color = `var(${n})`; host.appendChild(d); const c = getComputedStyle(d).color; d.remove(); return c; };
+      const bg = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e, "::before").backgroundColor : null; }, col = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).color : null; };
+      return { wait: v("--wait"), bad: v("--bad"), legLate: bg('[data-floor-3d] .f3-legend [data-t="late"]'), legHold: bg('[data-floor-3d] .f3-legend [data-t="hold"]'),
+        chipLate: col('[data-chip="Mechanical"] .f3-cs'), tagHold: col('[data-floor-3d] .f3-tag[data-s="hold"] .f3-ts'), tagLate: col('[data-floor-3d] .f3-tag[data-s="late"] .f3-ts') }; });
+    ok("3d: Late amber, On hold red (legend, zone chip, machine tags)", c3.legLate === c3.wait && c3.legHold === c3.bad && c3.chipLate === c3.wait && c3.tagHold === c3.bad && (c3.tagLate === null || c3.tagLate === c3.wait), JSON.stringify(c3));
     ok("3d: six zone chips with words", await p.locator("[data-floor-3d] [data-chip]").count() === 6 && /Late/.test(await p.locator('[data-chip="Mechanical"]').innerText()));
     // v6: the header strip inside the 3D card replaced the "Today's output" pill (same counts, same words).
     ok("3d: header strip with the four counts in words", /^\d+ in production, 1 late, 1 on hold, \d+ ready today$/.test(await p.locator("[data-3d-kpis]").getAttribute("aria-label") || ""), await p.locator("[data-3d-kpis]").getAttribute("aria-label"));

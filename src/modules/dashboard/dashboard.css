@@ -115,8 +115,8 @@
     background: linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--paper) 80%, transparent) 100%); border: 1px solid var(--line); border-bottom: 0; }
   .f3-poster-floor > i { display: block; width: 18px; height: 22px; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--paper), var(--sunk)); box-shadow: 0 0 0 1px var(--line), 0 4px 6px -4px rgba(15, 23, 42, .4); border-top: 3px solid var(--ok); }
   .f3-poster-bay[data-t="near"] .f3-poster-floor > i { border-top-color: var(--wait); }
-  .f3-poster-bay[data-t="late"] .f3-poster-floor > i { border-top-color: var(--bad); }
-  .f3-poster-bay[data-t="hold"] .f3-poster-floor > i { border-top-color: #7c3aed; }
+  .f3-poster-bay[data-t="late"] .f3-poster-floor > i { border-top-color: var(--wait); }   /* owner 2026-12-09 12:09: Late amber */
+  .f3-poster-bay[data-t="hold"] .f3-poster-floor > i { border-top-color: var(--bad); }     /* On hold red, like the Line view */
   .f3-poster-bay[data-t="idle"] .f3-poster-floor > i { border-top-color: var(--ink-4, #94a3b8); }
   .f3-poster-floor > small { font: 600 12px/1 var(--font-ui); color: var(--ink-3); margin-bottom: 4px; }
   .f3-poster-plate { display: flex; align-items: baseline; gap: 6px; min-width: 0; padding: 6px 8px; border-radius: 0 0 8px 8px; background: #0f2a5c; color: #fff; }
@@ -126,9 +126,9 @@
   .f3-poster-st { margin-top: 4px; font: 600 12px/1.25 var(--font-ui); color: var(--ok); overflow-wrap: anywhere; }
   .f3-poster-st u { text-decoration: none; margin-right: 3px; }
   .f3-poster-bay[data-t="near"] .f3-poster-st { color: var(--wait); }
-  .f3-poster-bay[data-t="late"] .f3-poster-st { color: var(--bad); }
-  .f3-poster-bay[data-t="hold"] .f3-poster-st { color: #6d28d9; }
-  :root[data-theme="dark"] .f3-poster-bay[data-t="hold"] .f3-poster-st { color: var(--p-infoTx, #a8abff); }
+  .f3-poster-bay[data-t="late"] .f3-poster-st { color: var(--wait); }
+  .f3-poster-bay[data-t="hold"] .f3-poster-st { color: var(--bad); }
+  :root[data-theme="dark"] .f3-poster-bay[data-t="hold"] .f3-poster-st { color: var(--bad); }
   .f3-poster-bay[data-t="idle"] .f3-poster-st { color: var(--ink-3); font-weight: 500; }
   .f3-poster-note { font: 500 12px/1 var(--font-ui); color: var(--ink-3); text-align: center; animation: f3-poster-pulse 1.4s ease-in-out infinite alternate; }
   @keyframes f3-poster-pulse { from { opacity: .55; } to { opacity: 1; } }
