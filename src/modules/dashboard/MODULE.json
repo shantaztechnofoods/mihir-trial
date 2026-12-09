@@ -32,6 +32,7 @@
     "utils": [
       "utils/departmentHeads.js",
       "utils/handoverLogic.js",
+      "utils/rackSlots.js",
       "utils/readyPopup.js",
       "utils/safeList.js"
     ]

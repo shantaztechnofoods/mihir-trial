@@ -13,8 +13,8 @@ A change here affects every module — run the full `scripts/ship.sh check`.
 | `machineStages.js` | `MACHINE_STAGES`, display stages, stage colours |
 | `settingsDefaults.js` | `SETTINGS_DEFAULTS` |
 | `loadXlsx.js` | `loadXLSX()` — xlsx is loaded on demand |
-| `ui/` | `primitives.jsx` (Btn, StatusBadge, MetricCard, SectionHeader, EmptyState, …), `Topbar.jsx`, `OrgLayout.jsx`, `SignaturePad.jsx` |
-| `motion/` | UI P0: `viewTransition.js` (`startViewTransition` with reduced-motion / unsupported fallback; pass React `flushSync`), `MotionProvider.jsx` (Motion `LazyMotion` + `m` only, features loaded by `import()`, `reducedMotion="user"`) — module chunks only, never the entry |
+| `ui/` | `primitives.jsx` (Btn, StatusBadge, MetricCard, SectionHeader, EmptyState, …), `Topbar.jsx`, `OrgLayout.jsx`, `SignaturePad.jsx`, `motion4.css` (motion tokens, tile stagger, hover lift, field shake, reduced-motion switch; imported in `main.jsx`) |
+| `motion/` | UI P0: `viewTransition.js` (`startViewTransition` with reduced-motion / unsupported fallback; pass React `flushSync`), `useCountUp.js` (count-up display hook behind `<Count intro>`), `MotionProvider.jsx` (Motion `LazyMotion` + `m` only, features loaded by `import()`, `reducedMotion="user"`) — module chunks only, never the entry |
 | `ui/toast.js`, `ui/AppToaster.jsx` | UI P0: one sonner toast system — `toast.success/error/promise`; sonner loads on first use; the `<Toaster/>` is mounted once after login (`ui/lazyUi.js` → `LazyAppToaster`) |
 | `ui/Count.jsx` | UI P0: rolling number (`@number-flow/react`, lazy); plain text (`ui/countFormat.js`, en-IN) until it loads |
 | `ui/DataTable.jsx` | UI P0 skeleton: TanStack Table v9 + Virtual — admin pages only, via `LazyDataTable` (`ui/lazyUi.js`); not used yet |
