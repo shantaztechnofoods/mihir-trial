@@ -23,6 +23,7 @@ import { safeQty } from "../../shared/num.js";
 import { flagField } from "../pending-jobs/index.js";
 import { activeSerialClash } from "./issueGuards.js";
 import { historyQtyLabel } from "./historyQty.js";
+import { toastDurationMs } from "./toastDuration.js";
 import { cleanRows, isRow } from "../../utils/safeList.js";
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
@@ -111,7 +112,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   const findItem = (code) => allFlat.find((i) => i.code === code);
   const findCat  = (code) => findItem(code)?.category;
 
-  const showToast = (text, sub, ms = 3500) => { setToast({ text, sub }); setTimeout(() => setToast(null), ms); };
+  const showToast = (text, sub, ms) => { setToast({ text, sub }); setTimeout(() => setToast(null), toastDurationMs(ms)); };
 
   const inpCls  = `w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-900 placeholder-slate-500 outline-none modal-input`;
   const selStyle = { background: "var(--surface-input)", color: "var(--text)" };

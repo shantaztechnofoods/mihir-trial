@@ -95,6 +95,6 @@ test("toast duration: 8 s when lines were dropped, the usual 3.5 s otherwise", (
   assert.equal(bomDroppedToastMs(""), 3500);
   const src = readSrc("src/modules/outward/OutwardPage.jsx");
   // Every other Outward toast keeps 3.5 s (default), and the toast still has its ✕.
-  assert.match(src, /const showToast = \(text, sub, ms = 3500\) => \{ setToast\(\{ text, sub \}\); setTimeout\(\(\) => setToast\(null\), ms\); \};/);
+  assert.match(src, /const showToast = \(text, sub, ms\) => \{ setToast\(\{ text, sub \}\); setTimeout\(\(\) => setToast\(null\), toastDurationMs\(ms\)\); \};/);
   assert.match(src, /onClick=\{\(\) => setToast\(null\)\} aria-label="Close message"/);
 });
