@@ -21,7 +21,7 @@ import { rackOfBom, firstFreeSlot, canAssignSlot, slotLabel, rackViewLog, bomFil
 import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
 import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb } from "./mtSafety.js";
-import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js";
+import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js"; import { readyAcceptNewJobsError } from "./readyRules.js";
 export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
@@ -842,6 +842,7 @@ export function createMachineTrackerHandlers(shell) {
       const cert = readyCertificateCheck({ supabase: sb, lock: sb ? await fetchMachineLockStateWithCertificate(handover.machineId) : null,
         localMachine: machineLog.find((m) => String(m.id) === String(handover.machineId)) || null });
       if (!cert.ok) return { success: false, error: cert.error };
+      const newJobsMsg = readyAcceptNewJobsError(handover.toDepartment, cleanPendingJobs(pendingItemsToRaise)); if (newJobsMsg) return { success: false, error: newJobsMsg };   // 2026-12-09 14:08 (owner): no new pending job at Accept into Ready (readyRules.js)
       const openJobsMsg = handover.status === "pending" ? trialToReadyBlock({ fromDepartment: handover.fromDepartment, toDepartment: handover.toDepartment, pendingItems: pendingHandoverItems, machineId: handover.machineId }) : null; if (openJobsMsg) return { success: false, error: openJobsMsg };   // 2026-12-09 (owner): a job opened after the send still blocks Ready; a half-saved accept is only finished
     }
 
