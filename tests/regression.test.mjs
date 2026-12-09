@@ -550,7 +550,8 @@ const USER_FACING_STRINGS = [
   "Bhakhri Mode",
   "Check Points",
   "Trial By",
-  "Check By Service Engineer",
+  "Helper (optional)",
+  "Helper 2 (optional)",
   "Electrical Load",
   "trialCertificate",
   // Trial Certificate preview step (2026-10-27)

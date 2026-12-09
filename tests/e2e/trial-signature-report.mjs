@@ -30,16 +30,29 @@ const draw = async () => {
 // 1. Trial → Ready: the certificate, signed by the Trial head.
 await p.locator('button[title="Finish Trial → Ready"]').first().click(); await p.waitForTimeout(500);
 ok("Trial certificate form opens", await p.getByText("Machine Trial Certificate").count() >= 1);
+// 2026-12-09 — the main signer (name + signature) is required: Confirm without the main signature is refused.
+ok("sign-off: main + Helper + Helper 2 blocks", await p.locator("[data-tc-signer]").count() === 3 && /Helper \(optional\)/.test(await p.locator('[data-tc-signer="helper"]').innerText()) && /Helper 2 \(optional\)/.test(await p.locator('[data-tc-signer="helper2"]').innerText()));
 await p.locator('input[placeholder="Name (required)"]').fill("Tina Trialhead");
+await p.getByRole("button", { name: /Preview Certificate/ }).click(); await p.waitForTimeout(300);
+ok("preview: main signer missing is shown", /Main signer required: signature/.test(await p.locator("[data-cert-main-missing]").innerText().catch(() => "")));
+await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await p.waitForTimeout(700);
+const m6pre = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.id === 6));
+ok("confirm refused without the main signature (nothing saved, back on the form with the error)", !m6pre.trialCertificate && m6pre.stage === "Trial"
+  && await p.locator("[data-tc-main-sign]").count() === 1 && /main signer \(Machine Set and Trial By\)/.test(await p.locator(".tc-form").innerText()));
 await p.getByRole("button", { name: /Draw signature/ }).first().click(); await p.waitForTimeout(200);
 await draw();
 await p.locator('input[placeholder="Name (optional)"]').fill("Sanjay Service");
+await p.getByRole("button", { name: /Draw signature/ }).first().click(); await p.waitForTimeout(200);
+await draw();
+await p.locator('input[placeholder="Helper 2 name (optional)"]').fill("Harish Helper");
 await p.getByRole("button", { name: /Draw signature/ }).first().click(); await p.waitForTimeout(200);
 await draw();
 await p.getByRole("button", { name: /Preview Certificate/ }).click(); await p.waitForTimeout(300);
 await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await p.waitForTimeout(900);
 const m6 = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.id === 6));
 ok("certificate saved with the Trial signature", !!(m6 && m6.trialCertificate && String(m6.trialCertificate.trialBySignature).includes("<svg")));
+ok("certificate JSON keeps Helper in checkBy* and adds helper2*", !!(m6 && m6.trialCertificate.checkByName === "Sanjay Service" && String(m6.trialCertificate.checkBySignature).includes("<svg")
+  && m6.trialCertificate.helper2Name === "Harish Helper" && String(m6.trialCertificate.helper2Signature).includes("<svg")));
 
 // 2. Accept into Ready with a drawn signature.
 const ho = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_handovers")).find((h) => h.machineId === 6 && h.status === "pending"));
@@ -67,7 +80,8 @@ let rows = await sigRows();
 const trial = rows.find((r) => /Tina Trialhead/.test(r.text));
 ok("company report: Trial signature listed with an image", trial && trial.img, JSON.stringify(rows));
 ok("company report: Trial signature shows department and date", trial && /Trial/.test(trial.text) && dateRe.test(trial.text), trial && trial.text);
-ok("company report: service engineer signature listed", rows.some((r) => /Sanjay Service/.test(r.text) && r.img));
+ok("company report: helper signature listed", rows.some((r) => /Sanjay Service/.test(r.text) && /helper/i.test(r.text) && r.img));
+ok("company report: helper 2 signature listed", rows.some((r) => /Harish Helper/.test(r.text) && /helper 2/i.test(r.text) && r.img));
 ok("company report: Ready acceptance signature listed", rows.some((r) => /Accept/.test(r.text) && /Ready/.test(r.text) && r.img), JSON.stringify(rows));
 ok("company report: signature count in the summary matches the register", (await p.locator("[data-report-sig-count]").innerText()).trim() === String(rows.length));
 await close();
@@ -77,6 +91,10 @@ await close();
 await openFromMenu("customer", 6);
 const ccert = await p.evaluate(() => { const s = document.querySelector("[data-report-trial]"); const img = s && s.querySelector(".tc-sigimg img");
   return { text: s ? s.innerText.replace(/\s+/g, " ") : "", img: !!(img && img.naturalWidth > 0) }; });
+ok("customer report: exactly 3 signers on the certificate (main, Helper, Helper 2)", await p.locator('[data-report-trial] [data-tc-signers="3"]').count() === 1
+  && /Helper 2/i.test(ccert.text) && /Harish Helper/.test(ccert.text) && /Sanjay Service/.test(ccert.text) && !/Check By Service Engineer/i.test(ccert.text));
+if (process.env.SHOTS_DIR) { await p.locator("[data-report-trial] .tc-sigs").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
+  await p.locator("[data-report-trial]").first().screenshot({ path: `${process.env.SHOTS_DIR}/report-3-signatures.png` }).catch(() => {}); }
 ok("customer report: Trial signature shown on the certificate with name and date", ccert.img && /Tina Trialhead/.test(ccert.text) && /Machine Set and Trial By/i.test(ccert.text) && /\b\d{2} [A-Z][a-z]{2} \d{4}\b/.test(ccert.text), ccert.text.slice(-300));
 await close();
 ok("no page errors", errs.length === 0, errs.join(" | "));

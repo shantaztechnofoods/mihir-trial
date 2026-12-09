@@ -5,7 +5,7 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
-import { TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcNeedsReason, tcStampSigned } from "./certRules.js";
+import { TC_MAIN_SIGNER_TITLE, TC_MAIN_SIGN_TEXT, TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcMainSignMissing, tcNeedsReason, tcStampSigned } from "./certRules.js";
 import { SrmCertFields } from "./SrmCertFields.jsx";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
@@ -22,6 +22,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [narration, setNarration] = useState("");
   const [trialSigOpen, setTrialSigOpen] = useState(false);
   const [checkSigOpen, setCheckSigOpen] = useState(false);
+  const [helper2SigOpen, setHelper2SigOpen] = useState(false);
   const [formError, setFormError] = useState("");
   const [stage, setStage] = useState("edit");        // "edit" | "preview"
   const [confirmed, setConfirmed] = useState(false);
@@ -79,6 +80,8 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     machine, expectedDurationMinutes, nowTick
   );
 
+  // 2026-12-09 — EXCEPT the main signer (name + signature), required again on
+  // Confirm (owner); see mainMissing below.
   // 2026-10-31 — nothing on the certificate is mandatory any more: an
   // incomplete certificate is saved with the transfer and can be completed
   // later from the Machine Tracker. "I have checked this certificate" is the
@@ -92,6 +95,22 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const needReason = tcNeedsReason({ isOverrun, editOnly });
   const reasonBlock = tcConfirmBlock({ isOverrun, editOnly, narration });
   const missing = [];
+  // 2026-12-09 (owner) — the main signer (Machine Set and Trial By) is required
+  // again: a new Confirm needs the name AND the signature. Helpers stay optional.
+  const mainMissing = tcMainSignMissing(cert);
+  // The main-signer error goes away as soon as the name and signature are in.
+  useEffect(() => { if (mainMissing.length === 0) setFormError((e) => (e === TC_MAIN_SIGN_TEXT ? "" : e)); }, [mainMissing.length]);
+  // The "complete later" note never lists the main signer (that one blocks Confirm).
+  const advisory = incomplete.filter((x) => !/^Trial By /.test(x) && !(x === "Sign-off" && mainMissing.length > 0));
+  const flagSignoff = (sel) => {
+    setTimeout(() => {
+      const el = bodyRef.current && bodyRef.current.querySelector(sel);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.remove("field-bad"); void el.offsetWidth; el.classList.add("field-bad");
+      setTimeout(() => el.classList.remove("field-bad"), 2600);
+    }, 60);
+  };
 
   const showStage = (next) => {
     setFormError("");
@@ -106,6 +125,12 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     if (missing.length > 0) {
       showStage("edit");
       setFormError(`Complete before confirming: ${missing.join(", ")}.`);
+      return;
+    }
+    if (mainMissing.length > 0) {
+      showStage("edit");
+      setFormError(TC_MAIN_SIGN_TEXT);
+      flagSignoff(mainMissing[0] === "name" ? "[data-tc-main-name]" : "[data-tc-main-sign]");
       return;
     }
     if (reasonBlock) {
@@ -355,18 +380,27 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
 
       <section className={TC_CARD}>
         <TcSectionHead title="Sign-off" />
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="space-y-2">
-            <TcLabel>Machine Set and Trial By</TcLabel>
-            <input value={cert.trialByName} onChange={(e) => upd("trialByName", e.target.value)}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div className="space-y-2" data-tc-signer="main">
+            <TcLabel>{TC_MAIN_SIGNER_TITLE} (main sign)</TcLabel>
+            <input value={cert.trialByName} onChange={(e) => upd("trialByName", e.target.value)} data-tc-main-name
                    placeholder="Name (required)" className={TC_INP} />
-            {renderSig("trialBySignature", trialSigOpen, setTrialSigOpen, "Trial By signature")}
+            <div data-tc-main-sign className="rounded-md">
+              {renderSig("trialBySignature", trialSigOpen, setTrialSigOpen, "Trial By signature")}
+            </div>
+            <div className="text-[11px] text-slate-500">Required: name and signature.</div>
           </div>
-          <div className="space-y-2">
-            <TcLabel>Check By Service Engineer</TcLabel>
+          <div className="space-y-2" data-tc-signer="helper">
+            <TcLabel>Helper (optional)</TcLabel>
             <input value={cert.checkByName} onChange={(e) => upd("checkByName", e.target.value)}
                    placeholder="Name (optional)" className={TC_INP} />
-            {renderSig("checkBySignature", checkSigOpen, setCheckSigOpen, "Check By signature")}
+            {renderSig("checkBySignature", checkSigOpen, setCheckSigOpen, "Helper signature")}
+          </div>
+          <div className="space-y-2" data-tc-signer="helper2">
+            <TcLabel>Helper 2 (optional)</TcLabel>
+            <input value={cert.helper2Name || ""} onChange={(e) => upd("helper2Name", e.target.value)}
+                   placeholder="Helper 2 name (optional)" className={TC_INP} />
+            {renderSig("helper2Signature", helper2SigOpen, setHelper2SigOpen, "Helper 2 signature")}
           </div>
         </div>
         <div className="mt-4">
@@ -456,8 +490,11 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               {reasonBlock && (
                 <span data-cert-reason-needed className="text-[11px] font-semibold text-amber-800">{TC_REASON_REQUIRED_TEXT}</span>
               )}
-              {incomplete.length > 0 && (
-                <span data-cert-incomplete className="text-[11px] text-amber-700">Incomplete: {incomplete.join(", ")} — can be completed later from the Machine Tracker.</span>
+              {mainMissing.length > 0 && (
+                <span data-cert-main-missing className="text-[11px] font-semibold text-red-700">Main signer required: {mainMissing.join(" and ")}.</span>
+              )}
+              {advisory.length > 0 && (
+                <span data-cert-incomplete className="text-[11px] text-amber-700">Incomplete: {advisory.join(", ")} — can be completed later from the Machine Tracker.</span>
               )}
               <label className="inline-flex items-center gap-2 text-[12px] text-slate-700 cursor-pointer select-none">
                 <input type="checkbox" checked={confirmed} disabled={busy} data-cert-confirm

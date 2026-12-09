@@ -503,7 +503,9 @@ export function rptFindings({ machine, handovers = [], checklistResponses = [], 
   const cert = machine.trialCertificate;
   if (cert) {
     if (!cert.trialBySignature) sig.push({ k: "s-tc-t", sev: RPT_SEV.medium, owner: "Trial", when: cert.trialDate, what: "The trial certificate is not signed by the person who set and ran the trial.", detail: "", status: "Missing" });
-    if (!cert.checkBySignature) sig.push({ k: "s-tc-c", sev: RPT_SEV.medium, owner: "Trial", when: cert.trialDate, what: "The trial certificate is not signed by the checking service engineer.", detail: "", status: "Missing" });
+    // 2026-12-09 — helpers are optional: flag a helper only when a name was given without a signature.
+    if (String(cert.checkByName || "").trim() && !cert.checkBySignature) sig.push({ k: "s-tc-c", sev: RPT_SEV.medium, owner: "Trial", when: cert.trialDate, what: `The trial certificate names helper ${String(cert.checkByName).trim()} but has no helper signature.`, detail: "", status: "Missing" });
+    if (String(cert.helper2Name || "").trim() && !cert.helper2Signature) sig.push({ k: "s-tc-h2", sev: RPT_SEV.medium, owner: "Trial", when: cert.trialDate, what: `The trial certificate names helper ${String(cert.helper2Name).trim()} but has no helper signature.`, detail: "", status: "Missing" });
     const cps = cert.checkPoints || {};
     if (!Object.values(cps).some((v) => v === true || (v != null && v !== false && String(v).trim() !== "")))
       sig.push({ k: "s-tc-cp", sev: ready ? RPT_SEV.high : RPT_SEV.medium, owner: "Trial", when: cert.trialDate, what: "The trial certificate has no check point results filled in.", detail: "Every check point prints as not checked, on the customer copy too.", status: "Missing" });

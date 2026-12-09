@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { localIsoDate } from "../../stores/localDate.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
-import { tcSignedDate } from "./certRules.js";
+import { tcSignedDate, tcSigners } from "./certRules.js";
 import { SrmCertificateSheet } from "./SrmCertificateSheet.jsx";
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
@@ -82,6 +82,7 @@ export function mkTrialCert() {
     electricalLoad: { rPhase:"", yPhase:"", bPhase:"" },
     trialByName:"", trialBySignature:"",
     checkByName:"", checkBySignature:"",
+    helper2Name:"", helper2Signature:"",
     note:"",
   };
 }
@@ -444,12 +445,13 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
 
       {embedded && !signatures ? (
         <div className="tc-signed-note">
-          Signed by {[c.trialByName ? `${c.trialByName} (machine set and trial)` : "", c.checkByName ? `${c.checkByName} (service engineer check)` : ""].filter(Boolean).join(" and ") || "—"}{tcSigSrc(c.trialBySignature) || tcSigSrc(c.checkBySignature) ? " — signatures in the signature register below." : " — no signature captured yet."}
+          Signed by {tcSigners(c).filter((g) => g.name).map((g) => `${g.name} (${g.role})`).join(" and ") || "—"}{tcSigners(c).some((g) => tcSigSrc(g.sig)) ? " — signatures in the signature register below." : " — no signature captured yet."}
         </div>
       ) : (
-        <div className="tc-sigs">
-          <TcSheetSig title="Machine Set and Trial By" name={c.trialByName} sig={c.trialBySignature} date={rptFmtD(tcSignedDate(c))} />
-          <TcSheetSig title="Check By Service Engineer" name={c.checkByName} sig={c.checkBySignature} date={rptFmtD(tcSignedDate(c))} />
+        <div className="tc-sigs" data-tc-signers={tcSigners(c).length} style={{ gridTemplateColumns: `repeat(${tcSigners(c).length + 1}, minmax(0, 1fr))` }}>
+          {tcSigners(c).map((g) => (
+            <TcSheetSig key={g.key} title={g.title} name={g.name} sig={g.sig} date={rptFmtD(tcSignedDate(c))} />
+          ))}
           <TcSheetSig title={`For ${(company && String(company.name || "").trim()) || RPT_LEGAL_NAME}`} showName={false} />
         </div>
       )}

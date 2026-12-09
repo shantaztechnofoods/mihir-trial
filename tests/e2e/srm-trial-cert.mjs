@@ -160,6 +160,7 @@ await p.locator('[data-report-option="customer"] [data-report-machine-pick]').se
 await p.locator('[data-report-open="customer"]').click(); await settle(p, 900);
 const rep = await p.evaluate(() => { const s = document.querySelector("[data-report-trial]"); return s ? s.innerText.replace(/\s+/g, " ") : ""; });
 ok("customer report: SRM certificate inside (check points, inspection, NG reason, signer)", /Trial Check Points/i.test(rep) && /Machine Setting & Inspection/i.test(rep) && /Cutter 2 mm low, shimmed/.test(rep) && /Tina Trialhead/.test(rep), rep.slice(0, 200));
+ok("customer report: SRM certificate shows exactly 1 signer (main only)", await p.locator('[data-report-trial] [data-tc-signers="1"]').count() === 1 && !/Helper/i.test(rep));
 await p.getByRole("button", { name: "Close report" }).last().click(); await settle(p, 400);
 
 // 3. Standard certificate on a BOM now set to SRM → SRM form, empty, editOnly; old data kept.
@@ -183,6 +184,13 @@ await p.locator('input[placeholder="Name (required)"]').fill("Re-entered");
 await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 500);
 await p.locator("[data-cert-confirm]").check();
 ok("legacy: editOnly button says Save certificate", /Save certificate/.test(await p.locator("[data-cert-submit]").innerText()));
+// 2026-12-09 — the main signature is required on every Confirm / Save: refused first, then drawn.
+await p.locator("[data-cert-submit]").click(); await settle(p, 700);
+ok("SRM: save refused without the main signature", (await machine(10)).trialCertificate.form !== "srm" && /main signer/i.test(await p.locator(".tc-form").innerText()));
+await p.getByRole("button", { name: /Draw signature/ }).first().click(); await settle(p, 200);
+await draw();
+await p.getByRole("button", { name: /Preview Certificate/ }).click(); await settle(p, 500);
+await p.locator("[data-cert-confirm]").check();
 await p.locator("[data-cert-submit]").click(); await settle(p, 1000);
 const m10 = await machine(10);
 const c10 = m10 && m10.trialCertificate;

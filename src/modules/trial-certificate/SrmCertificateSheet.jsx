@@ -7,7 +7,7 @@
 import React from "react";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
-import { tcSignedDate } from "./certRules.js";
+import { tcSignedDate, tcSigners } from "./certRules.js";
 import { SRM_CYLINDERS, SRM_LISTS, SRM_PARAMS, SRM_PHASES, SRM_SPEEDS, SRM_TIMINGS, srmGet } from "./srmCertRules.js";
 
 export const SRM_SHEET_CSS = [
@@ -154,12 +154,13 @@ export function SrmCertificateSheet({ machine, cert, remarks = "", embedded = fa
 
   const signOff = embedded && !signatures ? (
     <div className="tc-signed-note">
-      Signed by {[c.trialByName ? `${c.trialByName} (machine set and trial)` : "", c.checkByName ? `${c.checkByName} (service engineer check)` : ""].filter(Boolean).join(" and ") || "—"}{sigSrc(c.trialBySignature) || sigSrc(c.checkBySignature) ? " — signatures in the signature register below." : " — no signature captured yet."}
+      Signed by {tcSigners(c).filter((g) => g.name).map((g) => `${g.name} (${g.role})`).join(" and ") || "—"}{tcSigners(c).some((g) => sigSrc(g.sig)) ? " — signatures in the signature register below." : " — no signature captured yet."}
     </div>
   ) : (
-    <div className="tc-sigs">
-      <Sig title="Machine Set and Trial By" name={c.trialByName} sig={c.trialBySignature} date={rptFmtD(tcSignedDate(c))} />
-      <Sig title="Check By Service Engineer" name={c.checkByName} sig={c.checkBySignature} date={rptFmtD(tcSignedDate(c))} />
+    <div className="tc-sigs" data-tc-signers={tcSigners(c).length} style={{ gridTemplateColumns: `repeat(${tcSigners(c).length + 1}, minmax(0, 1fr))` }}>
+      {tcSigners(c).map((g) => (
+        <Sig key={g.key} title={g.title} name={g.name} sig={g.sig} date={rptFmtD(tcSignedDate(c))} />
+      ))}
       <div className="tc-stamp" data-srm-stamp><Sig title="Company authorization — sign & stamp" showName={false} /></div>
     </div>
   );
