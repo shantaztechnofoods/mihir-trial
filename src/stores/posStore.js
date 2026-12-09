@@ -1,7 +1,7 @@
 // Purchase Orders store — public.purchase_orders
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
 
 const LOCAL_KEY = "erp_pos";
@@ -79,7 +79,7 @@ export async function fetchPOs() {
   const c = getSupabase();
   if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("purchase_orders").select("*").order("created_at", { ascending: false }).order("id", { ascending: false }), { tag: "pos:load" });
-  if (error) { console.error("[pos:load] failed", error); return getLocal(); }
+  if (error) { console.error("[pos:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   setLocal(out);
   console.info("[pos:load] supabase ok", { count: out.length });

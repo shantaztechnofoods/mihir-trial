@@ -3,7 +3,7 @@
 
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { fetchAllRows, readLocalJson } from "../utils/fetchAll.js";
+import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 
 const LOCAL_KEY = "erp_pending_handover_items";
 
@@ -182,7 +182,7 @@ export async function fetchPendingItems() {
   if (!isSupabaseEnabled()) return getLocal();
   const c = getSupabase(); if (!c) return getLocal();
   const { data, error } = await fetchAllRows(() => c.from("pending_handover_items").select("*").order("raised_at", { ascending: false }).order("id", { ascending: false }), { tag: "pending_items:load" });
-  if (error) { console.warn("[pending_items] load failed", error); return getLocal(); }
+  if (error) { console.warn("[pending_items] load failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
   // Migration 054 — attach each job's receipts. A missing table (054 not
   // applied yet) just means no receipts.
