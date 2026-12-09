@@ -31,7 +31,7 @@ const draw = async () => {
 await p.locator('button[title="Finish Trial → Ready"]').first().click(); await p.waitForTimeout(500);
 ok("Trial certificate form opens", await p.getByText("Machine Trial Certificate").count() >= 1);
 // 2026-12-09 — the main signer (name + signature) is required: Confirm without the main signature is refused.
-ok("sign-off: main + Helper + Helper 2 blocks", await p.locator("[data-tc-signer]").count() === 3 && /Helper \(optional\)/.test(await p.locator('[data-tc-signer="helper"]').innerText()) && /Helper 2 \(optional\)/.test(await p.locator('[data-tc-signer="helper2"]').innerText()));
+ok("sign-off: main + Check By Service Engineer + Assisted By (Technician) blocks", await p.locator("[data-tc-signer]").count() === 3 && /Check By Service Engineer \(optional\)/.test(await p.locator('[data-tc-signer="check"]').innerText()) && /Assisted By \(Technician\) \(optional\)/.test(await p.locator('[data-tc-signer="assist"]').innerText()) && !/Helper/i.test(await p.locator(".tc-form").innerText()));
 await p.locator('input[placeholder="Name (required)"]').fill("Tina Trialhead");
 await p.getByRole("button", { name: /Preview Certificate/ }).click(); await p.waitForTimeout(300);
 ok("preview: main signer missing is shown", /Main signer required: signature/.test(await p.locator("[data-cert-main-missing]").innerText().catch(() => "")));
@@ -44,15 +44,15 @@ await draw();
 await p.locator('input[placeholder="Name (optional)"]').fill("Sanjay Service");
 await p.getByRole("button", { name: /Draw signature/ }).first().click(); await p.waitForTimeout(200);
 await draw();
-await p.locator('input[placeholder="Helper 2 name (optional)"]').fill("Harish Helper");
+await p.locator('input[placeholder="Technician name (optional)"]').fill("Tarun Tech");
 await p.getByRole("button", { name: /Draw signature/ }).first().click(); await p.waitForTimeout(200);
 await draw();
 await p.getByRole("button", { name: /Preview Certificate/ }).click(); await p.waitForTimeout(300);
 await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await p.waitForTimeout(900);
 const m6 = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.id === 6));
 ok("certificate saved with the Trial signature", !!(m6 && m6.trialCertificate && String(m6.trialCertificate.trialBySignature).includes("<svg")));
-ok("certificate JSON keeps Helper in checkBy* and adds helper2*", !!(m6 && m6.trialCertificate.checkByName === "Sanjay Service" && String(m6.trialCertificate.checkBySignature).includes("<svg")
-  && m6.trialCertificate.helper2Name === "Harish Helper" && String(m6.trialCertificate.helper2Signature).includes("<svg")));
+ok("certificate JSON keeps Check By in checkBy* and adds Assisted By in helper2*", !!(m6 && m6.trialCertificate.checkByName === "Sanjay Service" && String(m6.trialCertificate.checkBySignature).includes("<svg")
+  && m6.trialCertificate.helper2Name === "Tarun Tech" && String(m6.trialCertificate.helper2Signature).includes("<svg")));
 
 // 2. Accept into Ready with a drawn signature.
 const ho = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_handovers")).find((h) => h.machineId === 6 && h.status === "pending"));
@@ -80,8 +80,9 @@ let rows = await sigRows();
 const trial = rows.find((r) => /Tina Trialhead/.test(r.text));
 ok("company report: Trial signature listed with an image", trial && trial.img, JSON.stringify(rows));
 ok("company report: Trial signature shows department and date", trial && /Trial/.test(trial.text) && dateRe.test(trial.text), trial && trial.text);
-ok("company report: helper signature listed", rows.some((r) => /Sanjay Service/.test(r.text) && /helper/i.test(r.text) && r.img));
-ok("company report: helper 2 signature listed", rows.some((r) => /Harish Helper/.test(r.text) && /helper 2/i.test(r.text) && r.img));
+ok("company report: service engineer signature listed", rows.some((r) => /Sanjay Service/.test(r.text) && /checked by service engineer/i.test(r.text) && r.img));
+ok("company report: assisted by (technician) signature listed", rows.some((r) => /Tarun Tech/.test(r.text) && /assisted by \(technician\)/i.test(r.text) && r.img));
+ok("company report: no Helper wording in the register", !rows.some((r) => /helper/i.test(r.text)));
 ok("company report: Ready acceptance signature listed", rows.some((r) => /Accept/.test(r.text) && /Ready/.test(r.text) && r.img), JSON.stringify(rows));
 ok("company report: signature count in the summary matches the register", (await p.locator("[data-report-sig-count]").innerText()).trim() === String(rows.length));
 await close();
@@ -91,8 +92,8 @@ await close();
 await openFromMenu("customer", 6);
 const ccert = await p.evaluate(() => { const s = document.querySelector("[data-report-trial]"); const img = s && s.querySelector(".tc-sigimg img");
   return { text: s ? s.innerText.replace(/\s+/g, " ") : "", img: !!(img && img.naturalWidth > 0) }; });
-ok("customer report: exactly 3 signers on the certificate (main, Helper, Helper 2)", await p.locator('[data-report-trial] [data-tc-signers="3"]').count() === 1
-  && /Helper 2/i.test(ccert.text) && /Harish Helper/.test(ccert.text) && /Sanjay Service/.test(ccert.text) && !/Check By Service Engineer/i.test(ccert.text));
+ok("customer report: exactly 3 signers on the certificate (main, Check By Service Engineer, Assisted By (Technician))", await p.locator('[data-report-trial] [data-tc-signers="3"]').count() === 1
+  && /Check By Service Engineer/i.test(ccert.text) && /Assisted By \(Technician\)/i.test(ccert.text) && /Tarun Tech/.test(ccert.text) && /Sanjay Service/.test(ccert.text) && !/helper/i.test(ccert.text));
 if (process.env.SHOTS_DIR) { await p.locator("[data-report-trial] .tc-sigs").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
   await p.locator("[data-report-trial]").first().screenshot({ path: `${process.env.SHOTS_DIR}/report-3-signatures.png` }).catch(() => {}); }
 // 2026-12-09 — phone 390 with 3 signers: no signer box text runs past the certificate sheet.
@@ -108,17 +109,18 @@ for (const w of [390, 360]) {
   ok(`phone ${w}: 3 signer boxes + company box stay inside the certificate sheet`, fit.ok, JSON.stringify(fit));
   // the company box never splits a word ("TECHNOFOODS" stays whole): every word sits on one line box.
   const split = await p.evaluate(() => {
-    const box = document.querySelector("[data-report-trial] .tc-sigs > :last-child"); const cap = box && box.querySelector(".tc-sigcap");
-    if (!cap) return ["no company caption"];
-    const out = []; const walk = document.createTreeWalker(cap, NodeFilter.SHOW_TEXT);
+    const caps = [...document.querySelectorAll("[data-report-trial] .tc-sigs .tc-sigcap")];
+    if (caps.length !== 4) return [`expected 4 captions, got ${caps.length}`];
+    const out = [];
+    for (const cap of caps) { const walk = document.createTreeWalker(cap, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       for (const m of n.data.matchAll(/\S+/g)) { const r = document.createRange(); r.setStart(n, m.index); r.setEnd(n, m.index + m[0].length);
         const tops = new Set([...r.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))); if (tops.size > 1) out.push(m[0]); }
     }
-    if (cap.scrollWidth > cap.clientWidth + 1) out.push("caption overflows");
+    if (cap.scrollWidth > cap.clientWidth + 1) out.push(`caption overflows: ${cap.textContent}`); }
     return out;
   });
-  ok(`phone ${w}: company box words are never split (e.g. TECHNOFOODS whole)`, split.length === 0, JSON.stringify(split));
+  ok(`phone ${w}: no word is split in any signer or company caption (TECHNOFOODS, ENGINEER, (TECHNICIAN) whole)`, split.length === 0, JSON.stringify(split));
   if (process.env.SHOTS_DIR && w === 390) { await p.locator("[data-report-trial] .tc-sigs").first().scrollIntoViewIfNeeded(); await p.waitForTimeout(300);
     await p.screenshot({ path: `${process.env.SHOTS_DIR}/report-3-signatures-phone-390.png` }).catch(() => {}); }
 }

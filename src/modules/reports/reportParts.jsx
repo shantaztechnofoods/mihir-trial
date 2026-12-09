@@ -105,9 +105,9 @@ export function trialCertSignatureRows(machine, handovers = []) {
   const when = c.updatedAt || (hop && hop.sentAt) || c.trialDate || "";
   return [
     tcSigSrc(c.trialBySignature) ? { k: "tc-trial", role: "Trial certificate · machine set and trial by", name: c.trialByName, dept: "Trial", when, src: tcSigSrc(c.trialBySignature) } : null,
-    // 2026-12-09 — the second block is now "Helper" (same stored fields); an optional third, "Helper 2".
-    tcSigSrc(c.checkBySignature) ? { k: "tc-check", role: "Trial certificate · helper", name: c.checkByName, dept: "Trial", when, src: tcSigSrc(c.checkBySignature) } : null,
-    tcSigSrc(c.helper2Signature) ? { k: "tc-helper2", role: "Trial certificate · helper 2", name: c.helper2Name, dept: "Trial", when, src: tcSigSrc(c.helper2Signature) } : null,
+    tcSigSrc(c.checkBySignature) ? { k: "tc-check", role: "Trial certificate · checked by service engineer", name: c.checkByName, dept: "Service", when, src: tcSigSrc(c.checkBySignature) } : null,
+    // 2026-12-09 — optional third signer "Assisted By (Technician)" (helper2* fields).
+    tcSigSrc(c.helper2Signature) ? { k: "tc-assist", role: "Trial certificate · assisted by (technician)", name: c.helper2Name, dept: "Trial", when, src: tcSigSrc(c.helper2Signature) } : null,
   ].filter(Boolean);
 }
 

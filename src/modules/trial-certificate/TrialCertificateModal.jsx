@@ -96,7 +96,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const reasonBlock = tcConfirmBlock({ isOverrun, editOnly, narration });
   const missing = [];
   // 2026-12-09 (owner) — the main signer (Machine Set and Trial By) is required
-  // again: a new Confirm needs the name AND the signature. Helpers stay optional.
+  // again: a new Confirm needs the name AND the signature. The two co-signers stay optional.
   const mainMissing = tcMainSignMissing(cert);
   // The main-signer error goes away as soon as the name and signature are in.
   useEffect(() => { if (mainMissing.length === 0) setFormError((e) => (e === TC_MAIN_SIGN_TEXT ? "" : e)); }, [mainMissing.length]);
@@ -390,17 +390,17 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             </div>
             <div className="text-[11px] text-slate-500">Required: name and signature.</div>
           </div>
-          <div className="space-y-2" data-tc-signer="helper">
-            <TcLabel>Helper (optional)</TcLabel>
+          <div className="space-y-2" data-tc-signer="check">
+            <TcLabel>Check By Service Engineer <span className="font-normal text-slate-500">(optional)</span></TcLabel>
             <input value={cert.checkByName} onChange={(e) => upd("checkByName", e.target.value)}
                    placeholder="Name (optional)" className={TC_INP} />
-            {renderSig("checkBySignature", checkSigOpen, setCheckSigOpen, "Helper signature")}
+            {renderSig("checkBySignature", checkSigOpen, setCheckSigOpen, "Check By signature")}
           </div>
-          <div className="space-y-2" data-tc-signer="helper2">
-            <TcLabel>Helper 2 (optional)</TcLabel>
+          <div className="space-y-2" data-tc-signer="assist">
+            <TcLabel>Assisted By (Technician) <span className="font-normal text-slate-500">(optional)</span></TcLabel>
             <input value={cert.helper2Name || ""} onChange={(e) => upd("helper2Name", e.target.value)}
-                   placeholder="Helper 2 name (optional)" className={TC_INP} />
-            {renderSig("helper2Signature", helper2SigOpen, setHelper2SigOpen, "Helper 2 signature")}
+                   placeholder="Technician name (optional)" className={TC_INP} />
+            {renderSig("helper2Signature", helper2SigOpen, setHelper2SigOpen, "Assisted By signature")}
           </div>
         </div>
         <div className="mt-4">

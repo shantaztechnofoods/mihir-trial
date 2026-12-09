@@ -40,12 +40,12 @@ export function tcSignedDate(cert) {
 
 // 2026-12-09 (owner, 12:22 IST) — sign-off: ONE main signer ("Machine Set and
 // Trial By", name + signature, required to confirm) and up to two optional
-// helpers. Helper 1 keeps the old stored fields checkByName / checkBySignature
-// (old certificates printed it as "Check By Service Engineer"); Helper 2 is
+// co-signers. "Check By Service Engineer" keeps the stored fields checkByName /
+// checkBySignature; "Assisted By (Technician)" (owner 2026-12-09 13:22) is
 // helper2Name / helper2Signature in the same certificate JSON.
 export const TC_MAIN_SIGNER_TITLE = "Machine Set and Trial By";
-export const TC_HELPER_TITLE = "Helper";
-export const TC_HELPER2_TITLE = "Helper 2";
+export const TC_CHECK_TITLE = "Check By Service Engineer";
+export const TC_ASSIST_TITLE = "Assisted By (Technician)";
 export const TC_MAIN_SIGN_TEXT = "Add the main signer (Machine Set and Trial By): name and signature are required to confirm.";
 
 const tcFilled = (v) => String(v == null ? "" : v).trim() !== "";
@@ -62,14 +62,14 @@ export function tcMainSignMissing(cert) {
 
 // The people shown on a certificate's sign-off, in order. The main signer is
 // always listed (an old certificate without one still prints its blank line);
-// a helper is listed only when a signature was given (a name alone is not a
+// a co-signer is listed only when a signature was given (a name alone is not a
 // signature) — so a report shows exactly 1, 2 or 3 signers to match the data.
 export function tcSigners(cert) {
   const c = cert || {};
   const list = [{ key: "main", title: TC_MAIN_SIGNER_TITLE, role: "machine set and trial", name: c.trialByName || "", sig: c.trialBySignature || "" }];
   if (tcFilled(c.checkBySignature))
-    list.push({ key: "helper", title: TC_HELPER_TITLE, role: "helper", name: c.checkByName || "", sig: c.checkBySignature || "" });
+    list.push({ key: "check", title: TC_CHECK_TITLE, role: "service engineer check", name: c.checkByName || "", sig: c.checkBySignature || "" });
   if (tcFilled(c.helper2Signature))
-    list.push({ key: "helper2", title: TC_HELPER2_TITLE, role: "helper", name: c.helper2Name || "", sig: c.helper2Signature || "" });
+    list.push({ key: "assist", title: TC_ASSIST_TITLE, role: "assisted by technician", name: c.helper2Name || "", sig: c.helper2Signature || "" });
   return list;
 }

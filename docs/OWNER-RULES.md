@@ -64,7 +64,7 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 47 | The Dashboard always opens on the Line view; 3D only when tapped and never remembered (2026-11-06) | locked |
 | 48 | The tap vibration is very light (10 ms) and on unless switched off (2026-11-06) | locked |
 | 49 | Release ON HOLD needs a written reason of 3+ letters, saved in history and the audit log; every logged-in user may release (2026-12-09) | locked |
-| 50 | Trial Certificate sign-off: the main signer (Machine Set and Trial By, name + signature) is required to confirm; up to 2 optional helpers; reports show only who signed (2026-12-09) | locked |
+| 50 | Trial Certificate sign-off: the main signer (Machine Set and Trial By, name + signature) is required to confirm; optional Check By Service Engineer and Assisted By (Technician); reports show only who signed (2026-12-09) | locked |
 
 ## Process rules
 
