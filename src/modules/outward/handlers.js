@@ -11,6 +11,7 @@ import { createMachine as machineCreate, deleteMachine as machineDelete, appendM
 import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage } from "./abortMachine.js";
 import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from "../../utils/rackSlots.js";
 import { getSupabase } from "../../supabase/client.js";
+import { holdBlockMsg } from "../../utils/holdRule.js";
 import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
 
 export function createOutwardHandlers(shell) {
@@ -406,6 +407,7 @@ export function createOutwardHandlers(shell) {
     if (!authCanDo("outward", "delete")) return { success: false, error: "You do not have permission to remove a set from the rack (Outward → Delete)." };
     const machine = machineLog.find((m) => String(m.id) === String(machineId));
     if (!machine) return { success: false, error: "Machine not found" };
+    if (holdBlockMsg(machine)) return { success: false, error: holdBlockMsg(machine) };   // 2026-12-09 (owner): only Release while held
     if (machine.stage !== "BOM Issued") {
       return { success: false, error: `Cannot remove — machine is in ${machine.stage}, not on rack` };
     }

@@ -281,7 +281,7 @@ test("A signature is required on every Accept (2026-11-02)", async () => {
   }
 });
 
-test("A machine ON HOLD cannot be accepted or transferred until the hold is released", async () => {
+test("A machine ON HOLD allows only Release: no start production, Change stage, Finish & Transfer, Accept, rack fill / remove / send, pull back or Trial Certificate until the hold is released (2026-12-09)", async () => {
   const held = machine({ holdActive: true, holdReason: "No power" });
   const { h } = mtHandlers({ machineLog: [held], handovers: [handover()] });
   const a = await quiet(() => h.handleAcceptHandover({ handoverId: 11, signatureSvg: SIG }));
@@ -289,6 +289,32 @@ test("A machine ON HOLD cannot be accepted or transferred until the hold is rele
   const { h: h2 } = mtHandlers({ machineLog: [held] });
   const f = await quiet(() => h2.handleFinishTransfer({ machineId: 7, fromDepartment: "Electrical", toDepartment: "Trial" }));
   assert.match(f.error, /ON HOLD — release the hold before transferring/);
+  // 2026-12-09 (owner) — every other action on a held machine is refused too.
+  const B = "Machine is on hold — release it first";
+  const rackHeld = machine({ holdActive: true, holdReason: "No power", stage: "BOM Issued", currentDepartment: "BOM Issued" });
+  const { h: h3 } = mtHandlers({ machineLog: [rackHeld] });
+  assert.match(h3.handleStartProduction([7]).error, /Machine is on hold — release it first/);
+  assert.equal((await h3.handleAssignRackSlot(7, "SRM-M-1")).error, B);
+  const { h: h4 } = mtHandlers({ machineLog: [held] });
+  assert.equal((await quiet(() => h4.handleUpdateMachineStage(7, "Trial"))).error, B);
+  const { h: h5 } = mtHandlers({ machineLog: [{ ...held, pendingHandoverId: 11 }], handovers: [handover({ fromDepartment: "Electrical", toDepartment: "Trial" })] });
+  assert.equal((await h5.handlePullBackHandover({ handoverId: 11, reason: "wrong" })).error, B);
+});
+
+test("Release ON HOLD needs a written reason of 3+ letters, saved in history and the audit log; every logged-in user may release (2026-12-09)", async () => {
+  const held = machine({ holdActive: true, holdReason: "No power", holdAt: new Date().toISOString() });
+  let log = [held];
+  const staff = { id: "u-staff", role: "Department Staff", name: "Staff", departments: ["Trial"] };
+  const { h } = mtHandlers({ currentUser: staff, authCanDo: () => false, machineLog: log, setMachineLog: (fn) => { log = fn(log); } });
+  for (const reason of ["", "   ", "ab"]) {
+    const r = await h.handleSetMachineHold({ machineId: 7, hold: false, reason });
+    assert.equal(r.success, false, JSON.stringify(reason));
+    assert.equal(log[0].holdActive, true);
+  }
+  const ok = await quiet(() => h.handleSetMachineHold({ machineId: 7, hold: false, reason: " power back " }));
+  assert.deepEqual(ok, { success: true });
+  assert.equal(log[0].holdActive, false);
+  assert.match(log[0].history[log[0].history.length - 1].note, /Released from ON HOLD by Staff: power back$/);
 });
 
 test("Trial → Ready over the target needs a typed reason (a correction never asks)", () => {

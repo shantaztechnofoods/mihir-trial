@@ -22,6 +22,7 @@ import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
 import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb, createLostReplyTracker } from "./mtSafety.js";
 import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink } from "./mtGuards.js";
+import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js";
@@ -49,6 +50,10 @@ export function createMachineTrackerHandlers(shell) {
     const nowIso = new Date().toISOString();
     const machine = machineLog.find((m) => m.id === machineId);
     const isComplete = newStage === "Ready";
+    if (holdBlockMsg(machine)) {   // 2026-12-09 (owner): only Release while held
+      flashSaveError("Stage not changed", `${machine.bomKey || ""}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${holdBlockMsg(machine)}`);
+      return { success: false, error: holdBlockMsg(machine) };
+    }
     // 2026-11-02 — an admin override never cuts across an open hand-over: the
     // receiving department would accept into a stage the machine has already
     // left, and the handover row would point at the wrong department.
@@ -150,6 +155,8 @@ export function createMachineTrackerHandlers(shell) {
     const idSet  = new Set(idArr);
     const targets = machineLog.filter((m) => idSet.has(m.id) && m.stage === "BOM Issued");
     if (targets.length === 0) return { success: false, error: "Select at least one machine on the rack" };
+    const heldTarget = targets.find((m) => holdBlockMsg(m));   // 2026-12-09 (owner): only Release while held
+    if (heldTarget) return { success: false, error: `${heldTarget.serialNo || heldTarget.bomKey}: ${holdBlockMsg(heldTarget)}` };
     const dateStr = fmtDate(new Date());
     const nowIso  = new Date().toISOString();
     setMachineLog((prev) => prev.map((m) => {
@@ -244,6 +251,7 @@ export function createMachineTrackerHandlers(shell) {
   // another model's rack, or a machine that is not on the rack.
   const handleAssignRackSlot = async (machineId, slotId) => {
     const machine = machineLog.find((m) => String(m.id) === String(machineId));
+    if (holdBlockMsg(machine)) return { success: false, error: holdBlockMsg(machine) };   // 2026-12-09 (owner): only Release while held
     const awaiting = new Set((handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).map((h) => String(h.machineId)));
     const chk = canAssignSlot(machine, slotId, rackViewLog(machineLog, handovers), awaiting);
     if (!chk.ok) return { success: false, error: chk.error };
@@ -1212,6 +1220,7 @@ export function createMachineTrackerHandlers(shell) {
     }
     if (h.status !== "pending") return { success: false, error: "This hand-over is no longer pending." };
     const machine = machineLog.find((m) => String(m.id) === String(h.machineId));
+    if (holdBlockMsg(machine)) return { success: false, error: holdBlockMsg(machine) };   // 2026-12-09 (owner): only Release while held
     const res = await adminCancelHandover(handoverId, why);
     if (!res.success) return res;
     const dateStr = fmtDate(new Date());
@@ -1302,15 +1311,22 @@ export function createMachineTrackerHandlers(shell) {
     const m = machineLog.find((x) => String(x.id) === String(machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const isAdmin = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
-    if (!isAdmin && !authCanDo("machines", "finishTransfer") && !authCanDo("machines", "updateStage")) return { success: false, error: "You do not have permission to put a machine on hold or release it." };
+    // 2026-12-09 (owner) — Release: every logged-in user who sees the machine, with a written reason (3+ letters).
+    const why = String(reason || "").trim();
+    if (!hold) {
+      if (!m.holdActive) return { success: false, error: "This machine is not on hold." };
+      const relErr = releaseReasonError(why);
+      if (relErr) return { success: false, error: relErr };
+      if (!mayReleaseHold(currentUser, m)) return { success: false, error: "A finished machine cannot be released." };
+    }
+    if (hold && !isAdmin && !authCanDo("machines", "finishTransfer") && !authCanDo("machines", "updateStage")) return { success: false, error: "You do not have permission to put a machine on hold or release it." };
     // 2026-12-06 — same department rule as the Hold button: a user tied to
     // departments may hold / release only a machine that is in one of them.
     // 2026-12-07 — the database rule (058 + 063): unscoped users, or the
     // machine's CURRENT department. The receiving department of a waiting
     // hand-over does not own the machine until it accepts it (the database
     // refused its Resume after the reason was typed).
-    if (!holdAllowedByDb({ isAdmin, canDo: authCanDo, departments: currentUser?.departments, machine: m })) return { success: false, error: "This machine is not in your department." };
-    const why = String(reason || "").trim();
+    if (hold && !holdAllowedByDb({ isAdmin, canDo: authCanDo, departments: currentUser?.departments, machine: m })) return { success: false, error: "This machine is not in your department." };
     if (hold && !why) return { success: false, error: "Write why the machine is being put on hold." };
     if (hold && m.holdActive) return { success: false, error: "This machine is already on hold." };
     if (!hold && !m.holdActive) return { success: false, error: "This machine is not on hold." };
@@ -1396,6 +1412,8 @@ export function createMachineTrackerHandlers(shell) {
     if (!h) return { success: false, error: "Handover not found" };
     if (h.status !== "pending") return { success: false, error: h.status === "cancelled" ? "This hand-over was pulled back — the machine is back in Assembly. Finish assembly again to send it." : "This hand-over is no longer pending." };
     if (!h.releaseRequired || h.releasedAt) return { success: false, error: "This machine is not waiting on the rack." };
+    const heldRack = holdBlockMsg(machineLog.find((m) => String(m.id) === String(h.machineId)));   // 2026-12-09 (owner): only Release while held
+    if (heldRack) return { success: false, error: heldRack };
     if (releaseBusyRef.current.has(handoverId)) return { success: false, error: "Transfer already in progress" };
     releaseBusyRef.current.add(handoverId);
     try {

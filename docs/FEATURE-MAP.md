@@ -425,6 +425,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Report Issue** (call a department back to a machine) `MachinePage.jsx:3616`, modal `MachinePage.jsx:4863` → `handleRaisePendingItem` (§10).
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
+  **Release only while held** (owner, 2026-12-09 09:48 IST, `src/utils/holdRule.js`): a machine ON HOLD allows ONLY Release. Start production
+  (`handleStartProduction`), Change stage (`handleUpdateMachineStage`), Finish & Transfer, Accept, rack fill (`handleAssignRackSlot`), Remove from
+  rack (`handleRemoveRackMachine`), send from rack (`handleReleaseHandover`), pull back / sender Undo (`handlePullBackHandover`) and the Trial
+  Certificate (`handleUpdateTrialCertificate`) refuse with "Machine is on hold — release it first"; their buttons are disabled with that reason
+  (`data-hold-blocked`). Release needs a written reason (trimmed, 3+ letters, `releaseReasonError`), saved in history and the audit
+  (`machine_hold_released`), and is offered to every logged-in user who sees the machine (`mayReleaseHold`, `canReleaseMachine`); putting ON HOLD
+  keeps its permission + department rule. In Supabase mode the database (055 trigger + 063 RPC) still limits release to Finish & Transfer /
+  Update Stage holders in the machine's department — a separate migration PR is needed to open it to everyone.
 * **Pull back** (sender undo within 5 minutes, before accept) `MachinePage.jsx:3696` → `handlePullBackHandover` `handlers.js:1174`; **Admin pull back** `MachinePage.jsx:4257`.
   A machine left pointing at a **cancelled** hand-over (the pull-back's machine update failed) is unlinked automatically by
   `repairCancelledHandoverLink` (run from App.jsx's stuck-repair effect next to the stuck-accept repair; audit `handover_cancel_unlinked`, 2026-12-07, finding 3).
