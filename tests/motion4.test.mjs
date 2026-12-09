@@ -7,14 +7,17 @@ import fs from "node:fs";
 const read = (f) => fs.readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const css = read("src/shared/ui/motion4.css");
 
-test("motion4: tokens exist and the reduced-motion switch zeroes them", () => {
+test("motion4: tokens exist; reduced motion zeroes ONLY its own tokens, never the --m-* Machine Tracker reads", () => {
   for (const t of ["--dur-fast: 140ms", "--dur-base: 200ms", "--dur-slow: 280ms", "--ease-in-out:", "--ease-spring:"]) assert.ok(css.includes(t), t);
   assert.match(read("src/world-ui.css"), /--ease-out: cubic-bezier/);
   const rm = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(rm, /--dur-base: \.01ms/);
-  assert.match(rm, /animation-duration: \.01ms !important/);
-  assert.match(rm, /transition-duration: \.01ms !important/);
-  assert.match(rm, /\*:not\(\.animate-spin\)/, "spinners are never sped up to 0.01 ms loops");
+  const code = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(code, /--m-[\w-]+\s*:/, "motion4.css must never set a Motion v2 --m-* token (mtMotion.css reads them)");
+  assert.doesNotMatch(code, /(^|[\s,{}])\*(:[\w-]+(\([^)]*\))?|::[\w-]+)*\s*[,{]/m, "no universal-selector rule (it would reach Machine Tracker); main already has the global switch");
+  // the global reduced-motion switch on main is still there
+  assert.match(read("src/index.css"), /@media \(prefers-reduced-motion: reduce\) \{\s*\*, \*::before, \*::after \{/);
+  assert.match(read("src/world-ui.css"), /:not\(\.mt-premium\):not\(\.mt-premium \*\):not\(\.animate-spin\)/);
 });
 
 test("motion4: imported once from main.jsx; Machine Tracker skipped by every moving rule", () => {
