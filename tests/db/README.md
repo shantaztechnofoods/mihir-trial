@@ -128,3 +128,13 @@ machines are refused; only `hold_active` / `hold_reason` change, one history lin
 a direct UPDATE (even with the flag set by hand, even by a Production Head that RLS lets through) is still
 refused by the hold trigger; putting ON HOLD keeps every 055 check; the 063 release still works for rights holders.
 Run against `build_local_db.sh 080` the same file fails (23 FAIL), so it proves 082.
+
+## 083 — held machine refuses Report Issue, checklist, file upload / delete
+
+`bash tests/db/build_local_db.sh 083` then
+`su postgres -c "psql -q -d erp_test -f tests/db/083_hold_blocks_more_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'`
+(held → refused with 'Machine is on hold — release it first'; not held → allowed; hand-over rows,
+BOM Outward jobs, Part received / Work completed updates, caption edits, reading, the service caller
+and the 082 Release still work; after Release the blocked actions work again; a cascade delete of a
+held machine still removes its attachments). Read-only check after applying:
+`supabase/ops/083_hold_blocks_more_check.sql`.

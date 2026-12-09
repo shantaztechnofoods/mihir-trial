@@ -976,6 +976,9 @@ departments (RLS) · 078 `fit_pending_part` (Part received = fitted) · 079 rece
 080 DB hardening (received-PO status guard, no duplicate inward fulfilment, no direct stock_movements insert, qty ≥ 0 checks,
 admin cleanup Super Admin only) · 082 `machine_release_hold` (release ON HOLD: any active user who can see the machine,
 reason 3+ letters (tabs / newlines trimmed), not Ready, only the hold columns + one history line + audit; the store `releaseMachineHold` falls back to 063 until it is applied).
+· 083 `machine_hold_block_write` (a machine ON HOLD also refuses, in the database, a Report Issue / Before-Starting job (`pending_handover_items` INSERT with no hand-over and no source),
+the During-Work / Before-Starting checklist (`checklist_responses` INSERT with no hand-over) and file upload / delete (`machine_attachments` INSERT / DELETE):
+'Machine is on hold — release it first'; hand-over rows, BOM Outward jobs, every UPDATE and Release are not touched).
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,
