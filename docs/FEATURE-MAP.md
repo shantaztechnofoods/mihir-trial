@@ -550,6 +550,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   certificate opens), `handleFinishTransfer` Trial → Ready and `handleAcceptHandover` into Ready (a half-saved accept is only finished)
   with "Cannot move to Ready — N pending jobs still open: …". Every other stage move ignores pending jobs. Tests
   `tests/readyPendingJobs.test.mjs`, `tests/e2e/pending-blocks-ready.mjs`.
+  Owner 2026-12-09 14:08 IST: **Accept into Ready never raises a new pending job** — `acceptMayRaisePending(toDepartment)` (`readyRules.js`)
+  hides "Anything still pending from Trial? + Add Pending Item" on the Accept screen (`MachinePage.jsx`, `data-accept-pending`) and sends no
+  rows; `handleAcceptHandover` refuses any row anyway (`readyAcceptNewJobsError`: "A machine accepted into Ready cannot get a new pending job…").
+  Every other Accept keeps the box. Tests `tests/readyAcceptNoNewPending.test.mjs`, `tests/e2e/pending-blocks-ready.mjs`.
 * **Ready only through the Trial Certificate** (§11).
 * **Sender undo window 5 minutes** (`SENDER_UNDO_WINDOW_MS` `handoverLogic.js:353`).
 * Rack slots: one machine per slot, a slot belongs to one model family, R units go in pairs (DB guards, migrations 045, 047-049).

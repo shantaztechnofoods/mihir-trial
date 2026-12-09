@@ -48,7 +48,7 @@ import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { isSupabaseEnabled } from "../../config/env.js";
-import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock } from "./readyRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open
+import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js";
@@ -781,11 +781,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         return;
       }
     }
-    { const pp = pendingItemsProblem(acceptModal.pendingItemsToRaise); if (pp) { setAcceptModal((prev) => prev ? { ...prev, error: pp, errorField: pp } : prev); flagField("[data-accept-pending]"); return; } }
+    { const pp = acceptMayRaisePending(acceptModal.handover.toDepartment) && pendingItemsProblem(acceptModal.pendingItemsToRaise); if (pp) { setAcceptModal((prev) => prev ? { ...prev, error: pp, errorField: pp } : prev); flagField("[data-accept-pending]"); return; } }
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setAcceptModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-    const pendingItemsToRaise = cleanPendingJobs(acceptModal.pendingItemsToRaise);
+    const pendingItemsToRaise = acceptMayRaisePending(handover.toDepartment) ? cleanPendingJobs(acceptModal.pendingItemsToRaise) : [];   // 2026-12-09 14:08 (owner): none at Accept into Ready
     // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
     let res;
     try {
@@ -5632,7 +5632,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       </div>
                     )}
 
-                    {/* Phase B — raise new pending items at this transfer */}
+                    {/* Phase B — raise new pending items at this transfer; never at Accept into Ready (owner 2026-12-09 14:08) */ acceptMayRaisePending(handover.toDepartment) && (
                     <div data-accept-pending className="accept-step rounded-xl px-3 py-3" style={{ background: "#fff", border: "1px solid rgba(14,23,38,0.12)" }}>
                       {stepHead(stepBase + 1 + (hasChecklist ? 1 : 0), `Anything still pending from ${handover.fromDepartment}?`, false)}
                       <PendingJobRows rows={acceptModal.pendingItemsToRaise || []} inventory={inventoryFlat} disabled={acceptModal.busy}
@@ -5640,7 +5640,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                       renderVoice={canVoice ? (i, r, setText, field) => <VoiceNoteRecorder place="Pending item" item={r.description} disabled={!!acceptModal.busy} setText={setText || null}>{field}</VoiceNoteRecorder> : null}
                                       onChange={(rows) => setField({ pendingItemsToRaise: rows })} />
                       {pendingItemsProblem(acceptModal.pendingItemsToRaise) && <div data-pending-item-problem className="mt-1.5 text-[11px] font-semibold" style={{ color: "#b45309" }}>{pendingItemsProblem(acceptModal.pendingItemsToRaise)}</div>}
-                    </div>
+                    </div>)}
                   </>
                 )}
                 {error && error !== acceptModal.errorField && (

@@ -34,3 +34,16 @@ export function trialToReadyBlock({ fromDepartment, toDepartment, pendingItems, 
   if (fromDepartment !== "Trial" || toDepartment !== "Ready") return null;
   return readyPendingJobsError(pendingItems, machineId);
 }
+
+// 2026-12-09 14:08 IST (owner, follows rule 10): accepting INTO Ready never raises a NEW
+// pending job — a Ready machine never gets a new open job at accept. The Accept screen hides
+// "Anything still pending from Trial?" for it (MachinePage) and handleAcceptHandover refuses
+// any row sent anyway. Every other Accept keeps the box exactly as before.
+export const acceptMayRaisePending = (toDepartment) => toDepartment !== "Ready";
+
+// null when the accept may go ahead, otherwise the English refusal. `rows` are the cleaned
+// rows the receiver wants to raise (empty rows never count).
+export function readyAcceptNewJobsError(toDepartment, rows) {
+  if (acceptMayRaisePending(toDepartment) || !(rows || []).filter(Boolean).length) return null;
+  return "A machine accepted into Ready cannot get a new pending job. Close or raise the job before Trial sends it to Ready.";
+}

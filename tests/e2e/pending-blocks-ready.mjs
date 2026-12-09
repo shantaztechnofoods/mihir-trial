@@ -2,7 +2,9 @@
 // On the real Machine Tracker screen (localStorage-mode build): the card's "Finish Trial → Ready"
 // button refuses with a message naming the open job, opens no certificate and sends nothing;
 // "Finish Electrical → Trial" on a machine with an open job still opens the normal Finish popup;
-// once the job is closed, Finish Trial opens the Trial Certificate again. LOCAL TEST DATA ONLY.
+// once the job is closed, Finish Trial opens the Trial Certificate again. 2026-12-09 14:08 (owner):
+// Accept INTO Ready shows no "Anything still pending" box; Accept Electrical → Trial still does.
+// LOCAL TEST DATA ONLY.
 import { launch, login, gotoMachineTracker, makeOk, ls, settle } from "./lib/helpers.mjs";
 
 const seed = () => {
@@ -59,5 +61,32 @@ if (await p.locator("#login-username").count()) await login(p, "admin", "admin12
 await gotoMachineTracker(p);
 await p.locator('button[title="Finish Trial → Ready"]').first().click(); await settle(p, 700);
 ok("with no open job, Finish Trial opens the Trial Certificate", await p.getByText(CERT_TITLE).count() >= 1);
+
+// ── 4. (owner 2026-12-09 14:08) Accept INTO Ready: no "Anything still pending" box; other Accepts keep it ──
+await p.evaluate(() => {
+  const h = (n) => new Date(Date.now() - n * 3600e3).toISOString();
+  const SIG = "<svg xmlns='http://www.w3.org/2000/svg'><path d='M0 0L9 9'/></svg>";
+  const ms = JSON.parse(localStorage.getItem("erp_machines"));
+  ms.push({ id: 9, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: "SN-109", stage: "Trial", status: "active", currentDepartment: "Trial", departmentEnteredAt: h(2), createdDate: "28 Oct 2026", history: [], pendingHandoverId: 31, trialCertificate: { trialByName: "Nitin", trialBySignature: SIG } },
+           { id: 10, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: "SN-110", stage: "Electrical", status: "active", currentDepartment: "Electrical", departmentEnteredAt: h(2), createdDate: "28 Oct 2026", history: [], pendingHandoverId: 32 });
+  localStorage.setItem("erp_machines", JSON.stringify(ms));
+  localStorage.setItem("erp_handovers", JSON.stringify([
+    { id: 31, machineId: 9, bomKey: "M-10", serialNo: "SN-109", fromDepartment: "Trial", toDepartment: "Ready", status: "pending", sentAt: h(1), acceptTimeoutMinutes: 120 },
+    { id: 32, machineId: 10, bomKey: "M-10", serialNo: "SN-110", fromDepartment: "Electrical", toDepartment: "Trial", status: "pending", sentAt: h(1), acceptTimeoutMinutes: 120 },
+  ]));
+});
+await p.reload({ waitUntil: "networkidle" }); await settle(p, 800);
+await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
+if (await p.locator("#login-username").count()) await login(p, "admin", "admin123");
+await gotoMachineTracker(p);
+await p.locator('[data-card-accept="31"]').first().click(); await settle(p, 700);
+ok("Accept into Ready opens with the signature pad", await p.locator("[data-accept-signature] canvas").count() === 1);
+ok("Accept into Ready shows no 'Anything still pending from Trial?' box", await p.locator("[data-accept-pending]").count() === 0 && await p.getByText("Anything still pending from Trial?").count() === 0);
+ok("…and no '+ Add Pending Item' button", await p.locator(".modal-backdrop button, [role=dialog] button", { hasText: "+ Add Pending Item" }).count() === 0 && await p.getByRole("button", { name: "+ Add Pending Item" }).count() === 0);
+await p.keyboard.press("Escape"); await settle(p, 400);
+if (await p.locator("[data-accept-confirm]").count()) { await p.reload({ waitUntil: "networkidle" }); await settle(p, 800); if (await p.locator("#login-username").count()) await login(p, "admin", "admin123"); await gotoMachineTracker(p); }
+await p.locator('[data-card-accept="32"]').first().click(); await settle(p, 700);
+ok("Accept Electrical → Trial still shows 'Anything still pending from Electrical?'", await p.locator("[data-accept-pending]").count() === 1 && await p.getByText("Anything still pending from Electrical?").count() === 1);
+ok("…with its '+ Add Pending Item' button", await p.getByRole("button", { name: "+ Add Pending Item" }).count() >= 1);
 ok("no page errors", errs.length === 0, errs.join(" | "));
 await done(b);
