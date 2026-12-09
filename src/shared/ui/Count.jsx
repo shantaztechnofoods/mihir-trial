@@ -20,26 +20,18 @@
 // in the DOM from the first frame; the counting digits are CSS-painted on top
 // (shared/motion/countIntro.js), so there is no layout shift and no React render
 // per frame. Reduced motion: no count-up.
-import { useLayoutEffect, useRef } from "react";
+import { useRef } from "react";
 import { formatCount, isCountable } from "./countFormat.js";
-import { canFirstShow, claimFirstShow } from "../motion/firstShow.js";
-import { startCountIntro } from "../motion/countIntro.js";
+import { canFirstShow } from "../motion/firstShow.js";
+import { useCountUp } from "../motion/useCountUp.js";
 import "../motion/motion3.css";
 
 export default function Count({ value, locales = "en-IN", format, className = "", intro = null, ...rest }) {
   const cls = `tabular-nums ${className}`.trim();
   const text = formatCount(value, locales, format);
   const elRef = useRef(null);
-  const introTried = useRef(false);
-  useLayoutEffect(() => {
-    // Waits for the first real (non-zero) number: with Supabase a page can
-    // mount with empty data and get its numbers a moment later.
-    if (!intro || introTried.current || !isCountable(value) || value === 0) return undefined;
-    introTried.current = true;
-    if (!claimFirstShow(`count:${intro}`)) return undefined;
-    return startCountIntro(elRef.current, Number(value), { locales, format });
-    // a value change mid-count → cleanup stops it and the real number shows
-  }, [intro, value]); // eslint-disable-line react-hooks/exhaustive-deps
+  // count-up display hook (motion4): same behaviour, moved to shared/motion/useCountUp.js
+  const introTried = useCountUp(elRef, value, { intro, locales, format });
   const seen = useRef({ first: value, dir: "up", last: value });
   const s = seen.current;
   // intro: the first real number replaces an empty/zero first render as "first"

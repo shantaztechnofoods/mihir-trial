@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Eye, EyeOff, LogIn, WifiOff, Lock, Clock, AlertCircle } from "lucide-react";
+import { Eye, EyeOff, LogIn, WifiOff, Lock, Clock, AlertCircle, ArrowBigUp } from "lucide-react";
 import ShantazLogoSVG from "../shared/components/ShantazLogoSVG.jsx";
 import { MadeInIndia } from "../shared/components/IndiaFlag.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
@@ -112,6 +112,20 @@ const adoptBootAnimations = (root, boot) => {
   } catch { /* cosmetic only */ }
 };
 
+// Remember the username on this device (login-ease, owner 2026-12-09): saved
+// only after a successful sign-in, pre-filled next time, cleared by "Not you?
+// Clear". Only the username is ever stored here — never the password.
+export const REMEMBER_USER_KEY = "erp_login_username";
+const readRememberedUser = () => {
+  try { return typeof localStorage === "undefined" ? "" : String(localStorage.getItem(REMEMBER_USER_KEY) || "").trim(); } catch { return ""; }
+};
+const saveRememberedUser = (name) => {
+  try { if (name) localStorage.setItem(REMEMBER_USER_KEY, name); } catch { /* private mode / storage blocked: nothing to remember */ }
+};
+const forgetRememberedUser = () => {
+  try { localStorage.removeItem(REMEMBER_USER_KEY); } catch { /* storage blocked */ }
+};
+
 // The company name comes from Settings (cached in this browser), never hard-coded.
 const cachedCompany = () => {
   try { return String((JSON.parse(localStorage.getItem("erp_settings") || "{}") || {}).companyName || "").trim(); } catch { return ""; }
@@ -133,6 +147,25 @@ export default function LoginPage({ notice = "", onRetry = null }) {
   const unlockPw = () => { if (pwLocked) setPwLocked(false); };
   const rootRef = useRef(null);
   const [boot] = useState(readBootShell);
+  // UI helpers only (login-ease): Caps Lock note, remembered username, shake.
+  const [capsOn, setCapsOn] = useState(false);
+  const [remembered, setRemembered] = useState("");
+  const onCapsKey = (e) => {
+    try { if (e && typeof e.getModifierState === "function") { const on = !!e.getModifierState("CapsLock"); setCapsOn((v) => (v === on ? v : on)); } } catch { /* old browser */ }
+  };
+  const clearRemembered = () => {
+    forgetRememberedUser();
+    setRemembered("");
+    // A different person: start the form over (both boxes back to empty), cursor in Username.
+    try { formRef.current?.reset(); } catch { /* old browser */ }
+    setError("");
+    userRef.current?.focus();
+  };
+  // A small shake on a wrong username / password (replays on every new failure).
+  const shakeForm = () => {
+    const el = formRef.current; if (!el) return;
+    el.classList.remove("is-shake"); void el.offsetWidth; el.classList.add("is-shake");
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -148,6 +181,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
     try { result = await login(username, password); }
     catch (err) { result = { success: false, error: err?.message || "Login failed" }; }
     setLoading(false);
+    if (result?.success) saveRememberedUser(username);
     if (!result?.success) {
       setError(result?.title
         ? { code: result.code || "", title: result.title, hint: result.hint || "", tone: result.tone || "bad" }
@@ -155,6 +189,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
       // Keep the username; clear only the password so a retry starts clean.
       if (passRef.current) passRef.current.value = "";
       passRef.current?.focus();
+      if (!result?.title || (result.tone || "bad") !== "warn") shakeForm();
     }
   };
 
@@ -177,6 +212,14 @@ export default function LoginPage({ notice = "", onRetry = null }) {
       try { formRef.current.requestSubmit(); } catch { formRef.current.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })); }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Pre-fill the remembered username (after the boot copy's values, so what
+  // was typed before the JavaScript arrived always wins).
+  useBootLayoutEffect(() => {
+    const name = readRememberedUser();
+    if (!name) return;
+    setRemembered(name);
+    if (userRef.current && !userRef.current.value) userRef.current.value = name;
   }, []);
 
   // Visual only: which hero to draw. Decided at once (no WebGL probe); the 3D
@@ -256,7 +299,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
             </div>
           )}
 
-          <form ref={formRef} onSubmit={handleSubmit} className="lg-form" noValidate>
+          <form ref={formRef} onSubmit={handleSubmit} onKeyDown={onCapsKey} onKeyUp={onCapsKey} className="lg-form" noValidate>
             <div className="lg-field">
               <label htmlFor="login-username" className="lg-label">Username</label>
               <input
@@ -276,6 +319,12 @@ export default function LoginPage({ notice = "", onRetry = null }) {
                 onFocus={focusOn}
                 onBlur={focusOff}
               />
+              {remembered && (
+                <p className="lg-remember" data-login-remembered="">
+                  <span>Not you?</span>
+                  <button type="button" onClick={clearRemembered} className="lg-link" aria-label="Clear the remembered username">Clear</button>
+                </p>
+              )}
             </div>
 
             <div className="lg-field">
@@ -296,6 +345,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
                   onPointerDown={unlockPw}
                   onInput={() => error && setError("")}
                   className={`lg-input lg-input-pw text-[16px] sm:text-[13px]${error && error.tone !== "warn" ? " is-bad" : ""}`}
+                  aria-describedby={capsOn ? "login-caps" : undefined}
                   onFocus={(e) => { unlockPw(); focusOn(e); }}
                   onBlur={focusOff}
                 />
@@ -310,6 +360,12 @@ export default function LoginPage({ notice = "", onRetry = null }) {
                   {showPw ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
                 </button>
               </div>
+              {capsOn && (
+                <p id="login-caps" role="status" aria-live="polite" className="lg-caps" data-login-caps="">
+                  <ArrowBigUp size={15} aria-hidden="true" />
+                  <span>Caps Lock is on</span>
+                </p>
+              )}
             </div>
 
             {error && (
