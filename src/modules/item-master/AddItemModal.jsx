@@ -7,6 +7,7 @@ import { ITEM_GST_RATES } from "../../utils/gst.js";
 import { recomputeStatus } from "../../shared/format.js";
 import { Btn, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
+import { VENDOR_ROLES, vendorRankShort, vendorRankLabel, vendorRoleOptionLabel } from "../../utils/vendorPreference.js";
 import { useRowKeys } from "../../shared/rowKeys.js";
 
 // ─── ADD ITEM MODAL ───────────────────────────────────────────────────────────
@@ -471,7 +472,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
 
           {/* Row 4 — Multi-vendor combobox (Vendor Master only) */}
           <div>
-            <Label text={`Linked Vendors${vendorLinks.length ? ` (${vendorLinks.length})` : ""}`} />
+            <Label text={`Linked Vendors · 1st / 2nd / 3rd Preference${vendorLinks.length ? ` (${vendorLinks.length})` : ""}`} />
             <div className="relative" ref={vendorDropRef}>
 
               {/* Selector box — chips + search input in one container */}
@@ -491,6 +492,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold flex-shrink-0 max-w-[180px]"
                           style={{ background: `${rc}18`, border: `1px solid ${rc}38`, color: rc }}>
                       <span className="flex-shrink-0">{roleIcon(link.role)}</span>
+                      {vendorRankShort(link.role) && <span className="flex-shrink-0">{vendorRankShort(link.role)}</span>}
                       <span className="truncate">{link.vendorName}</span>
                       <button
                         onMouseDown={(e) => { e.preventDefault(); e.stopPropagation(); removeVendorLink(link.vendorId); }}
@@ -582,6 +584,10 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             </div>
 
             {/* Linked vendors — role editor rows */}
+            <div className="text-[10px] text-slate-500 mt-1" data-vendor-pref-help="">
+              Set each vendor's preference: 1st Preference (Preferred), 2nd Preference (Approved), 3rd Preference (Backup).
+              Low Stock, PO and Inward pick the 1st Preference first.
+            </div>
             {vendorLinks.length > 0 && (
               <div className="mt-2 space-y-1.5">
                 {vendorLinks.map((link) => {
@@ -589,10 +595,12 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                   const rc  = roleColor(link.role);
                   return (
                     <div key={link.vendorId}
-                         className="flex items-center gap-2 px-3 py-2.5 rounded-xl border"
+                         data-vendor-pref-row={link.vendorName} data-vendor-pref-role={link.role}
+                         className="flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-xl border"
                          style={{ background: `${rc}06`, borderColor: `${rc}22` }}>
                       <span className="text-[11px] flex-shrink-0">{roleIcon(link.role)}</span>
-                      <div className="flex-1 min-w-0">
+                      {/* min width keeps the vendor name readable on a phone: the preference select wraps below it */}
+                      <div className="flex-1 min-w-[140px]">
                         <div className="text-xs font-semibold text-slate-900 truncate">{link.vendorName}</div>
                         {v && (
                           <div className="text-[9px] text-slate-500 flex gap-2 mt-0.5">
@@ -604,12 +612,12 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                       </div>
                       <select
                         value={link.role}
+                        aria-label={`Preference for ${link.vendorName}`}
+                        title={vendorRankLabel(link.role)}
                         onChange={(e) => changeRole(link.vendorId, e.target.value)}
                         className="text-[10px] font-bold rounded-lg px-2 py-1 outline-none border flex-shrink-0"
                         style={{ background: `${rc}14`, color: rc, borderColor: `${rc}40`, fontFamily: "'Inter',system-ui,sans-serif" }}>
-                        <option value="Preferred">Preferred</option>
-                        <option value="Approved">Approved</option>
-                        <option value="Backup">Backup</option>
+                        {VENDOR_ROLES.map((r) => <option key={r} value={r}>{vendorRoleOptionLabel(r)}</option>)}
                       </select>
                       <button onClick={() => removeVendorLink(link.vendorId)}
                               className="w-5 h-5 flex-shrink-0 flex items-center justify-center rounded text-slate-600 hover:text-red-400 hover:bg-red-500/10 transition-all text-xs">

@@ -182,6 +182,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   **View Design** link (`ItemDetailModal.jsx:120`, `:135`). Guarded by `tests/itemMedia.test.mjs` + `tests/e2e/item-media.mjs`.
   The "Purchase / Vendor / Media details" section is **open by default** in Add and Edit (▲ Hide folds it); on a phone the
   two media cards stack so Upload / Remove stay inside them (e2e `ui-polish-phone.mjs`).
+* **Vendor 1st / 2nd / 3rd preference per item** (since 8e3687c, 2026-05-28; restored to view 2026-12-07): in Add/Edit Item,
+  "Linked Vendors · 1st / 2nd / 3rd Preference" links any number of Vendor Master vendors, each with a preference select
+  **1st Preference (Preferred) / 2nd Preference (Approved) / 3rd Preference (Backup)** (`AddItemModal.jsx`, `addVendorLink`,
+  `changeRole`; first vendor added = 1st, later ones = 2nd). Saved per item in `items.vendor_links` jsonb (migration 002) as
+  `{vendorId, vendorName, role}`; the item's main vendor = the 1st preference. The picker sits in the "Purchase / Vendor /
+  Media details" section (collapsed by `6053f14`, 2026-10-30, which is why the ranking looked gone; open by default again).
+  Rank names + order: `utils/vendorPreference.js`. Used by: item popup "Linked Vendors" sorted 1st→3rd; Low Stock card and
+  Create PO (pre-selects 1st, else 2nd, else 3rd; vendor cards 1st→3rd with rank badge); "+ New PO" vendor list for the
+  picked item 1st→3rd; Create Vendor PO wizard and the PO "Low Stock for {vendor}" picker (1st preference only, Rule 1 of
+  a04ecce); Inward pre-fill (1st, else 2nd, else 3rd — `inward/inwardVendor.js`; owner yes 2026-12-09 12:09 IST,
+  intentionally replaces the 7 Dec "blank when no 1st" rule of 190632c);
+  Item Master Vendor column, History "Preferred Vendor". Guards: `tests/vendorPreference.test.mjs`,
+  `tests/e2e/vendor-preference.mjs`, regression strings/handlers. **Never hide or remove it without the owner's yes.**
 * **Edit item** (`handleSaveEdit` `InventoryPage.jsx:694` → `handleUpdateItemRow` `handlers.js:44`): rename, change category, min, vendor, rates.
   Editing **never changes stock** (`stores/itemsStore.js:359`; DB trigger `items_stock_guard`, migration 074).
 * **Item detail** (`ItemDetailModal.jsx`): stock bar, value, history of every movement, **price history** (`shared/components/PriceHistory.jsx`),
@@ -207,10 +220,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 * Entry form: item, quantity, vendor, notes / invoice number (`InwardPage`, `InwardPage.jsx:29`, `handleSubmit` `:67`), Clear `:274`.
 * **Remembers the vendor** (2026-12-05): after a save only item, qty and notes clear; the vendor stays for the next line until changed
-  (Clear still clears all). Choosing an item while the vendor is empty pre-fills a vendor (`inwardPrefillVendor`, `inward/inwardVendor.js`):
-  the item's **Preferred** vendor link, OR the item's own `vendorId`; an item that has vendor links but neither a Preferred link nor a
-  `vendorId` pre-fills nothing; a legacy item with no links keeps its typed `item.vendor` (order in `utils/preferredVendor.js`:
-  `vendorLinks` Preferred → `vendorId` → `item.vendor`). Test `tests/rememberLastChoice.test.mjs`.
+  (Clear still clears all). Choosing an item while the vendor is empty pre-fills its vendor by preference (`inward/inwardVendor.js`:
+  `vendorLinks` 1st Preferred → 2nd Approved → 3rd Backup → `vendorId` → legacy `item.vendor`; 2026-12-07).
+  Tests `tests/rememberLastChoice.test.mjs`, `tests/vendorPreference.test.mjs`.
 * Inward log list `InwardPage.jsx:286` and **Export Log** `InwardPage.jsx:125`.
 * Saves the stock (`handleUpdateStock`) and the log row (inline `onAddInward`, `app/App.jsx:1345`).
 * **Automatic fulfilment of Pending Stock on inward** → `handleInwardComplete` `inward/handlers.js:14`: open shortfalls for that item are
@@ -799,6 +811,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 (`scripts/logic-lock.mjs`, CLAUDE.md rule 15). A new feature adds its entry there in the same PR.
 
 1. Low stock / critical stock status per item from stock vs minimum (`shared/format.js:21`).
+1a. Vendor 1st / 2nd / 3rd preference per item (Preferred / Approved / Backup) used by PO, Low Stock and Inward (§ Item Master).
 2. Minimum stock per item (Item Master form).
 3. Critical / Low Stock / Safe / Idle stock (no movement 90d+) counters in Item Master.
 4. Critical Stock tile and "critical stock needing purchase" list on the Dashboard.

@@ -56,7 +56,8 @@
       "utils/parseDate.js",
       "utils/priceHistory.js",
       "utils/settle.js",
-      "utils/storage.js"
+      "utils/storage.js",
+      "utils/vendorPreference.js"
     ]
   },
   "npm": [
