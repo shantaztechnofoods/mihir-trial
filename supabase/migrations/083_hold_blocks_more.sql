@@ -62,7 +62,7 @@ BEGIN
   IF COALESCE(v_held, false) THEN
     RAISE EXCEPTION 'Machine is on hold — release it first'
       USING ERRCODE = '55000',
-            HINT = 'Release the hold (with a reason) first; only Release is allowed on a held machine.';
+            HINT = 'Release the hold first; only Release is allowed on a held machine.';
   END IF;
   RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
 END;

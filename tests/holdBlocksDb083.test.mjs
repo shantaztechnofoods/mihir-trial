@@ -91,3 +91,15 @@ test("083: the offline / localStorage path is untouched (stores still write loca
     assert.match(src, /if \(!isSupabaseEnabled\(\)\)/, f);
   }
 });
+
+// Watcher #549 note: the app's pendingItemsStore.isMissingColumnError reads the
+// hint too, and words like "reason"/"kind"/"source" make it retry the insert with
+// columns stripped. The 083 message and hint must not contain any of them.
+test("083 message and hint never look like a missing-column error to the app", async () => {
+  const { readFileSync } = await import("node:fs");
+  const sql = readFileSync(new URL("../supabase/migrations/083_hold_blocks_more.sql", import.meta.url), "utf8");
+  const raise = sql.slice(sql.indexOf("RAISE EXCEPTION"), sql.indexOf("END IF;", sql.indexOf("RAISE EXCEPTION"))).toLowerCase();
+  for (const w of ["assigned_department", "kind", "item_code", "item_name", "qty", "reason", "received_at", "critical", "part_serial_no", "source", "schema cache", "does not exist"]) {
+    assert.ok(!raise.includes(w), `083 raise text must not contain "${w}"`);
+  }
+});
