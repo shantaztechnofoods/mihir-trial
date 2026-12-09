@@ -8,6 +8,18 @@ import { SRM_CYLINDERS, SRM_LISTS, SRM_PARAMS, SRM_PHASES, SRM_SPEEDS, srmGet, s
 // Small ghost button inside a section head (same look as the form's ghost buttons).
 const MINI_BTN = TC_BTN_GHOST + " !px-2.5 !py-1 !text-[11px]";
 const OKNG_BTN = "min-h-[44px] sm:min-h-[30px] w-12 text-[11px] font-black transition-colors";
+// 2026-12-09 (owner 15:07 / 15:15, layout only) — easier filling: every box and button of the SRM
+// form is at least 44 px on a phone (16 px text, so iPhone does not zoom in) and 38 px on a laptop.
+const SRM_FILL_CSS = [
+  ".tc-form [data-srm-section] input,.tc-form [data-srm-list] input{min-height:38px}",
+  ".tc-form [data-srm-list] [data-srm-ok],.tc-form [data-srm-list] [data-srm-ng]{min-height:38px;width:3.25rem;font-size:12px}",
+  "@media (max-width:639px){.tc-form [data-srm-section] input,.tc-form [data-srm-list] input{min-height:44px;font-size:16px}"
+  + ".tc-form [data-srm-list] [data-srm-ok],.tc-form [data-srm-list] [data-srm-ng]{min-height:44px;width:3.5rem}"
+  + ".tc-form [data-srm-copy],.tc-form [data-srm-allok]{min-height:44px}"
+  // the sign-off, draft bar and footer of the SRM modal too (Standard form untouched: :has the SRM fields)
+  + ".tc-form:has([data-srm-section]) input:not([type=checkbox]):not([type=radio]),.tc-form:has([data-srm-section]) textarea{min-height:44px;font-size:16px}"
+  + ".tc-form:has([data-srm-section]) button{min-height:44px;min-width:44px}}",
+].join("\n");
 
 export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, copiedFrom = "", onCopy, onMarkAllOk }) {
   const st = srmSectionStatus(cert);
@@ -88,6 +100,7 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
 
   return (
     <>
+      <style>{SRM_FILL_CSS}</style>
       <section className={TC_CARD} data-srm-section="details">
         <TcSectionHead title="Machine & Trial Details" right={
           <div className="flex items-center gap-2">
@@ -174,22 +187,24 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
         </div>
       </section>
 
+      {/* Same order as the printed certificate: check points, electrical load, then inspection. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        {renderList(SRM_LISTS.checks)}
+        <div className="space-y-4 min-w-0">
+          {renderList(SRM_LISTS.checks)}
+          <section className={TC_CARD} data-srm-section="electrical">
+            <TcSectionHead title="Electrical Load During Trial (AMP)" />
+            <div className="grid grid-cols-3 gap-3 max-w-md">
+              {SRM_PHASES.map(([k, l]) => (
+                <div key={k}>
+                  <TcLabel>{l} (AMP)</TcLabel>
+                  {num(`electricalLoad.${k}`, { placeholder: "0.0", label: `${l} AMP` })}
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
         {renderList(SRM_LISTS.inspection)}
       </div>
-
-      <section className={TC_CARD} data-srm-section="electrical">
-        <TcSectionHead title="Electrical Load During Trial (AMP)" />
-        <div className="grid grid-cols-3 gap-3 max-w-md">
-          {SRM_PHASES.map(([k, l]) => (
-            <div key={k}>
-              <TcLabel>{l} (AMP)</TcLabel>
-              {num(`electricalLoad.${k}`, { placeholder: "0.0", label: `${l} AMP` })}
-            </div>
-          ))}
-        </div>
-      </section>
     </>
   );
 }

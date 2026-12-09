@@ -207,6 +207,19 @@ const phone = await p.evaluate(() => {
 });
 ok("phone 390: no sideways scroll (page and form)", phone.page && phone.body, JSON.stringify(phone));
 ok("phone 390: OK / NG buttons ≥ 44 px", phone.okH >= 44 && phone.ngH >= 44, JSON.stringify(phone));
+// 2026-12-09 (owner 15:15) — filling is as easy as the print: every box and button of the SRM form ≥ 44 px
+// on a phone with 16 px text (no iPhone zoom), number boxes on the decimal keypad, sections in print order.
+const fill = await p.evaluate(() => {
+  const f = document.querySelector(".tc-form"); const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const ctrls = [...f.querySelectorAll("input:not([type=checkbox]):not([type=radio]), button, textarea")].filter(vis);
+  return { small: ctrls.filter((e) => e.getBoundingClientRect().height < 44).map((e) => e.getAttribute("aria-label") || e.placeholder || e.innerText.slice(0, 20)),
+    smallText: [...f.querySelectorAll("[data-srm-section] input, [data-srm-list] input")].filter(vis).filter((i) => parseFloat(getComputedStyle(i).fontSize) < 16).length,
+    noKeypad: [...f.querySelectorAll("[data-srm-field]")].filter((n) => n.inputMode !== "decimal").length,
+    order: [...f.querySelectorAll("[data-srm-section],[data-srm-list]")].map((x) => x.getAttribute("data-srm-section") || x.getAttribute("data-srm-list")).join(",") };
+});
+ok("phone 390: every SRM form box and button ≥ 44 px, 16 px text", fill.small.length === 0 && fill.smallText === 0, JSON.stringify(fill));
+ok("SRM form: number boxes use the decimal keypad", fill.noKeypad === 0);
+ok("SRM form: sections in the same order as the print", fill.order === "details,khakhra,bhakhri,checks,electrical,inspection", fill.order);
 await p.setViewportSize({ width: 1280, height: 900 }); await settle(p, 400);
 
 await p.locator('input[placeholder="Name (required)"]').fill("Re-entered");

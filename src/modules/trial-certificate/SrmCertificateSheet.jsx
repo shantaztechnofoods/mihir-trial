@@ -50,6 +50,10 @@ export const SRM_SHEET_CSS = [
   ".tc-srm .tc-srm-run{align-items:flex-end;padding-bottom:2.2mm;margin-bottom:1.5mm;border-bottom:.9pt solid #b3141f}",
   ".tc-srm .tc-srm-run b{display:block;font-size:10.5px;letter-spacing:.17em;color:#15171c;font-weight:600;margin-bottom:.6mm}",
   ".tc-srm .tc-srm-run .tc-srm-pg{font-weight:700;color:#15171c}",
+  // Owner 2026-12-09 15:18: the SHANTAZ watermark a little more visible (Standard sheet .045 → SRM .08); text stays on top.
+  ".tc-srm .tc-has-lh::before{opacity:.08}",
+  ".tc-srm .tc-srm-page th{background:rgba(236,236,230,.55)}",
+  ".tc-srm .tc-srm-page tbody tr:nth-child(even) td{background:rgba(236,236,230,.32)}",
 ].join("\n");
 
 const v = (x) => (x === undefined || x === null ? "" : String(x));
