@@ -6,11 +6,11 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { roundQty } from "../../shared/format.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete, clearAllPending } from "../../stores/pendingStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
+import { settle } from "../../utils/settle.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
-// A store call that throws (network) counts as a failed save, never an unhandled rejection.
-const settle = (p) => Promise.resolve(p).then((r) => r || { success: false, error: "no result" }, (e) => ({ success: false, error: e?.message || String(e) }));
+// settle() (src/utils/settle.js): a store call that throws counts as a failed save, never an unhandled rejection.
 // One key per pending row: its database id, or (not saved yet) the fields that name it.
 const rowKey = (p) => (p.id != null ? `id:${p.id}` : `k:${p.issueId ?? ""}::${p.code}::${p.bomKey ?? ""}::${p.date ?? ""}`);
 

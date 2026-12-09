@@ -19,6 +19,7 @@ import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryC
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { qtyProblem } from "../../shared/qtyRules.js";
+import { safeQty } from "../../shared/num.js";
 import { flagField } from "../pending-jobs/index.js";
 import { activeSerialClash } from "./issueGuards.js";
 import { historyQtyLabel } from "./historyQty.js";
@@ -77,6 +78,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // 2026-12-07 (F3) — synchronous lock: 3 clicks in one task all passed the
   // stale stock check and logged 15 Kg issued out of 5.
   const manualLock = useInFlightLock();
+  // Hardening H3 (2026-12-09): a double tap on "Create BOM" ran the create twice against the
+  // same bomDefs and saved the buffered checklists twice. Held until the screen has re-rendered.
+  const createBomLock = useInFlightLock();
   // 2026-12-07 (F2) — serials whose machine is being created right now.
   const creatingSerialsRef = useRef(new Set());
   const [toast,         setToast]         = useState(null);
@@ -370,6 +374,10 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   };
   const removeCreateItem = (code) => setCreateItems((p) => p.filter((i) => i.code !== code));
   const submitCreateBOM = async () => {
+    if (!createBomLock.tryAcquire()) return;   // a create is still saving
+    try { await createBOM(); } finally { createBomLock.releaseAfterRender(); }
+  };
+  const createBOM = async () => {
     if (!createForm.key.trim()) { setCreateErr("BOM Key is required"); return; }
     if (!createForm.label.trim()) { setCreateErr("Machine Model Name is required"); return; }
     if (createItems.length === 0) { setCreateErr("Add at least one component"); return; }
@@ -769,7 +777,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                           <div className="text-[10px] text-slate-500 text-center">{inv?.category || "—"}</div>
                           <div className="flex items-center gap-1.5 justify-end">
                             <input type="number" min="0.1" step="0.1" value={ci.qty}
-                              onChange={(e) => setCreateItems((p) => p.map((i) => i.code === ci.code ? { ...i, qty: parseFloat(e.target.value) || 0 } : i))}
+                              onChange={(e) => setCreateItems((p) => p.map((i) => i.code === ci.code ? { ...i, qty: safeQty(e.target.value) } : i))}
                               className="w-16 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs text-slate-900 text-right outline-none modal-input"
                               style={{ fontFamily: "'Inter',system-ui,sans-serif" }} />
                             <span className="text-[9px] text-slate-600">{inv?.unit || ""}</span>

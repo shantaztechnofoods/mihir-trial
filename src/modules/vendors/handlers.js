@@ -5,6 +5,7 @@
 import { createVendor, updateVendor, archiveVendor, restoreVendor } from "../../stores/vendorsStore.js";
 import { posForVendor } from "./vendorMatch.js";
 import { makeInFlight } from "../../utils/inFlight.js";
+import { settle } from "../../utils/settle.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
@@ -25,7 +26,7 @@ export function createVendorsHandlers(shell) {
     return locked("vendor-add", () => addVendor(v));
   };
   const addVendor = async (v) => {
-    const res = await createVendor(v);
+    const res = await settle(createVendor(v));
     if (!res.success) { notSaved("Vendor add", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => [...prev, res.vendor]);
     logAudit({ type: "vendor_add", module: "Vendor", action: `Vendor Added: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
@@ -37,7 +38,7 @@ export function createVendorsHandlers(shell) {
     return locked(`vendor-edit:${upd?.id ?? ""}`, () => editVendor(upd));
   };
   const editVendor = async (upd) => {
-    const res = await updateVendor(upd);
+    const res = await settle(updateVendor(upd));
     if (!res.success) { notSaved("Vendor edit", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((v) => v.id === res.vendor.id ? res.vendor : v));
     logAudit({ type: "vendor_edit", module: "Vendor", action: `Vendor Updated: ${res.vendor.name}`, ref: res.vendor.name, vendor: res.vendor.name });
@@ -56,7 +57,7 @@ export function createVendorsHandlers(shell) {
     const hasLinkedItems   = Object.values(items).some((arr) => (arr || []).some((it) =>
       (it.vendorLinks || []).some((l) => l.vendorId === v.id) || it.vendor === v.name
     ));
-    const res = await archiveVendor(v);
+    const res = await settle(archiveVendor(v));
     if (!res.success) { saveFailed("Vendor archive", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((x) => x.id === id ? (res.vendor || { ...v, archived: true }) : x));
     logAudit({
@@ -70,7 +71,7 @@ export function createVendorsHandlers(shell) {
   const handleRestoreVendor = async (v) => {
     if (!v) return { success: false, error: "vendor not found" };
     if (denied("delete")) return refuse("Vendor restore", "you do not have permission to restore vendors.");
-    const res = await restoreVendor(v);
+    const res = await settle(restoreVendor(v));
     if (!res.success) { saveFailed("Vendor restore", res.error); return { success: false, error: res.error }; }
     setVendorList((prev) => prev.map((x) => x.id === v.id ? (res.vendor || { ...v, archived: false }) : x));
     logAudit({ type: "vendor_restored", module: "Vendor", action: `Vendor Restored: ${v.name}`, ref: v.name, vendor: v.name });

@@ -80,7 +80,9 @@
       "utils/fetchAll.js",
       "utils/handoverLogic.js",
       "utils/haptics.js",
+      "utils/inFlight.js",
       "utils/modules.js",
+      "utils/settle.js",
       "utils/workDays.js"
     ]
   },

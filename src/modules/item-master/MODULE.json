@@ -52,8 +52,10 @@
       "utils/failMessage.js",
       "utils/gst.js",
       "utils/idleStock.js",
+      "utils/inFlight.js",
       "utils/parseDate.js",
       "utils/priceHistory.js",
+      "utils/settle.js",
       "utils/storage.js"
     ]
   },

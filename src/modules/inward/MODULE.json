@@ -49,6 +49,7 @@
       "config/env.js"
     ],
     "utils": [
+      "utils/inFlight.js",
       "utils/preferredVendor.js",
       "utils/stockEntryUndo.js"
     ]
