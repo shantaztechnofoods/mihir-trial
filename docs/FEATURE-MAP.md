@@ -298,6 +298,8 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * Create `handleCreateBOM` `:29`, edit `handleUpdateBOM` `:21`, **Duplicate** `handleDuplicateBOM` `:69` ("-COPY", new colour),
   **Rename** `handleRenameBOM` `:203`, **Safe archive** `handleDeleteBOM` `:125` with `computeBOMDeletionInfo` `:115`
   (shows what uses it; rack machines are cleared through `handleRemoveRackMachine` `:16`), **Restore** `handleRestoreBOM` `:182`.
+* **Dropped-line message** (owner 2026-12-09): Create BOM names every line with no valid quantity that the save drops, in the
+  "BOM Created" toast (`bomDroppedLines.js`, used by `OutwardPage.jsx` `createBOM`); the saved lines are unchanged.
 * Physical rack layout per BOM family (M/R tiers, slots, pairs; `utils/rackSlots.js:27`).
 * **Trial certificate form** per BOM (2026-12-07): Details → dropdown Standard (default) / SRM (`TrialCertFormField`, `BomFields.jsx`);
   stored as `trialCertForm` in `bom_definitions.dept_durations._trialCertForm` (`stores/bomsStore.js`, no migration); copied by Duplicate.
