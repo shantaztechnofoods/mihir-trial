@@ -19,6 +19,7 @@ import './shared/ui/sheet.css'
 import './shared/ui/consistency.css'
 import './shared/ui/tablet.css'
 import './shared/ui/motion4.css'
+import './shared/ui/polish.css'
 
 // ── Boot build marker ──────────────────────────────────────────────────────────
 // Page-independent proof of which bundle is live. Shows a small green badge in the
