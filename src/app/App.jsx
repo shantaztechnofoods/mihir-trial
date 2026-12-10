@@ -87,9 +87,12 @@ import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
 
 // 2026-11-04 (fix/perf-1) — admin-only pages load on first open (smaller first bundle).
-export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.UserManagementPage));
+// 2026-12-10 — User and Role Management share one loader (one chunk): once one has
+// loaded, the other opens at once, also offline (utils/lazyImport.js loadedLoaders).
+const loadUsersRolesModule = () => import("../modules/users-roles/index.js");
+export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(loadUsersRolesModule).then((m) => m.UserManagementPage));
 
-export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.RoleManagementPage));
+export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(loadUsersRolesModule).then((m) => m.RoleManagementPage));
 
 // 2026-11-04 (fix/harden-2) — sentinels: "no usable local cache" for the
 // local-mode useState initialisers below (corrupt JSON / wrong shape).
@@ -1385,7 +1388,7 @@ export default function App() {
   };
 
   const pages = {
-    dashboard: <DashboardPage items={items} pos={pos} vendorList={vendorList} machineLog={machineLog} pendingLog={pendingLog} followUps={followUps} handovers={handovers} pendingHandoverItems={pendingHandoverItems} onNavigate={goToPage} settings={settings} canView={canOpenPage} bomDefs={bomDefs} dataHealth={dataHealth}
+    dashboard: <DashboardPage items={items} pos={pos} vendorList={vendorList} machineLog={machineLog} pendingLog={pendingLog} followUps={followUps} handovers={handovers} pendingHandoverItems={pendingHandoverItems} onNavigate={goToPage} settings={settings} canView={canOpenPage} bomDefs={bomDefs} dataHealth={dataHealth} ownerBriefUid={readyAdmin ? (readyUid || "anon") : null}
                  onOpenMachines={(filter) => { goToPage("machines"); setMtFilterReq({ filter, n: Date.now() }); }} />,
     inventory: <InventoryPage items={items} setItems={setItems} handleUpdateStock={handleUpdateStock}
                               pos={pos} inwardLog={inwardLog} outwardLog={outwardLog}

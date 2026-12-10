@@ -11,7 +11,7 @@ import { rptCompany } from "./reportFormat.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { countOf } from "../../shared/format.js";
-import { matchDateRange } from "./historyDate.js";
+import { matchDateRange, posInDateRange, auditInDateRange } from "./historyDate.js";
 import { hrCsvText, hrExcelHtml } from "./historyExport.js";
 import "./history.css";
 import { parseReportDate } from "./reportCenterLogic.js";
@@ -372,7 +372,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
 
   // ── VENDOR HISTORY ──
   const vendorMap = {};
-  pos.forEach((p) => {
+  posInDateRange(pos, dateFrom, dateTo).forEach((p) => {
     // A PO with no vendor used to crash the search (undefined.toLowerCase) and a text amount
     // ("1200") was glued on as a string, so the value showed as "01200…".
     const vk = p.vendor || "Unknown vendor";
@@ -416,7 +416,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     if (q && !`${p.code}${p.name||""}${p.bomKey}${p.serialNo||""}`.toLowerCase().includes(q)) return false;
     return true;
   }).map((p) => ({ ...p, name: p.name || p.code, status: "Pending" }));
-  const pendingFulfilledRows = pendingFulfilled.filter((a) => {
+  const pendingFulfilledRows = auditInDateRange(pendingFulfilled, dateFrom, dateTo).filter((a) => {
     if (itemFilter && a.itemCode !== itemFilter) return false;
     if (q && !`${a.itemCode}${a.itemName}${a.ref}${a.serialNo}`.toLowerCase().includes(q)) return false;
     return true;

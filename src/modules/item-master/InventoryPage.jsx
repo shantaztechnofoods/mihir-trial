@@ -446,6 +446,10 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const [sortDir,       setSortDir]       = useState("asc");
   const [showModal,     setShowModal]     = useState(false);
   const [showImport,    setShowImport]    = useState(false);
+  // 2026-12-10 (fix batch #5) — true while an item import is writing rows; the
+  // Import buttons are disabled so the same sheet cannot run twice at once.
+  const [importBusy,    setImportBusy]    = useState(false);
+  const importBusyRef = useRef(false);
   const [showClearDemo, setShowClearDemo] = useState(false);
   const [toast,         setToast]         = useState(null);
   const [lastAddedCode, setLastAddedCode] = useState(null);
@@ -753,9 +757,9 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           XLSX.writeFile(wb, `item-master-${localIsoDate()}.xlsx`);
         }}><LeadIcon e="⬇️" />Export</Btn>
         {canDo("inventory","add") && (
-          <button onClick={() => setShowImport(true)}
+          <button onClick={() => setShowImport(true)} disabled={importBusy} aria-busy={importBusy}
                   className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-all flex items-center gap-1.5">
-            <LeadIcon e="⬆" />Import Items
+            <LeadIcon e="⬆" />{importBusy ? "Importing…" : "Import Items"}
           </button>
         )}
         {/* Trial AND Live, Super Admin / Admin only. Archives (restorable), never deletes;
@@ -991,8 +995,12 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         <SafeBoundary name="item-import" overlay message="Something went wrong, close and try again" onClose={() => setShowImport(false)}>
         <ItemImportModal
           items={items}
+          busy={importBusy}
           onImport={async (importRows /* , readyCount, updateCount */) => {
-            setShowImport(false);
+            if (importBusyRef.current) return;   // already running: never double-run
+            importBusyRef.current = true;
+            setImportBusy(true);
+            try {
             // Delegate to App-side handler (per-row, mirrors handleBulkAddVendors so a
             // single bad row never kills the batch). Falls back to a no-op summary if
             // the parent didn't pass onBulkAddItems (e.g. legacy render).
@@ -1005,8 +1013,13 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
             const summary = `Imported ${r.imported} · Updated ${r.updated}${r.skipped ? ` · ${r.skipped} skipped (already exist)` : ""}${r.unitMissing ? ` · Unit missing on ${r.unitMissing}` : ""} · Failed ${r.failed}`;
             setToast({ status: r.failed > 0 ? "warning" : "safe", name: summary, machine: "Import" });
             setTimeout(() => setToast(null), 4500);
+            } finally {
+              importBusyRef.current = false;
+              setImportBusy(false);
+              setShowImport(false);
+            }
           }}
-          onClose={() => setShowImport(false)}
+          onClose={() => { if (!importBusyRef.current) setShowImport(false); }}
         />
         </SafeBoundary>
       )}

@@ -264,7 +264,7 @@ export function rptCriticalItems({ machine, outwardLog = [], auditLog = [], item
   const outward = (outwardLog || []).filter((e) => (machine.issueId && String(e.id) === String(machine.issueId)) || (e.ref === machine.bomKey && sn && e.serialNo === sn));
   const issueAudit = (auditLog || []).find((a) => a.type === "outward_bom" && a.ref === machine.bomKey && sn && String(a.serialNo || "") === sn) || null;
   const rows = [
-    ...outward.flatMap((e) => (e.items || []).map((it) => ({ src: "outward", code: it.code, name: it.name, unit: it.unit || "", qty: Number(it.issueQty) || 0, ci: it.criticalInput || null,
+    ...outward.flatMap((e) => (e.items || []).map((it) => ({ src: "outward", fit: e.label === "Pending part fitted", code: it.code, name: it.name, unit: it.unit || "", qty: Number(it.issueQty) || 0, ci: it.criticalInput || null,
       when: (issueAudit && issueAudit.ts) || e.date || "", by: (issueAudit && issueAudit.user) || "",
       via: it.criticalInput && it.criticalInput.notIssued ? "Not issued at BOM Outward" : "Issued with BOM" }))),
     ...(auditLog || []).filter((a) => a.type === "pending_fulfilled" && sn && String(a.serialNo || "") === sn)
@@ -289,7 +289,13 @@ export function rptCriticalItems({ machine, outwardLog = [], auditLog = [], item
   });
   // A part left out at BOM Outward is followed up later (pending job or
   // Pending Stock): it prints once, with that later record's live status.
-  return out.filter((r) => !(r.src === "outward" && r.status === "not_issued" && out.some((o) => o !== r && o.code === r.code)));
+  // 2026-12-10 (fix batch #11) — the BOM outward row a pending-part fit writes
+  // (label "Pending part fitted", migration 078 / pending-jobs handlers) is the same
+  // part as its pending job: it carries no serial, so it printed a second, "Not
+  // verified" line (qty 2 for one part). The pending job's row (serial from the
+  // receipt) is the record; the fit row shows only when no such row exists.
+  return out.filter((r) => !(r.src === "outward" && r.status === "not_issued" && out.some((o) => o !== r && o.code === r.code)))
+    .filter((r) => !(r.fit && out.some((o) => o !== r && o.src !== "outward" && o.code === r.code)));
 }
 
 // 2026-12-07 — the lines this machine actually received, read from its own

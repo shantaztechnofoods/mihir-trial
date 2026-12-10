@@ -9,7 +9,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 // Mirrors VendorImportModal. Parsing + classification lives in src/utils/itemImport.js
 // so it's testable from Node. UI surfaces: column guide, drop-zone, preview table with
 // ✓ New / ↻ Update Existing badges, summary footer.
-export function ItemImportModal({ items, onImport, onClose }) {
+export function ItemImportModal({ items, onImport, onClose, busy = false }) {
   const fileRef = useRef(null);
   useEffect(() => {
     const h = (e) => { if (e.key === "Escape") onClose(); };
@@ -64,8 +64,10 @@ export function ItemImportModal({ items, onImport, onClose }) {
 
   const readyCount  = (rows || []).filter((r) => r._status === "ready").length;
   const updateCount = (rows || []).filter((r) => r._status === "update").length;
+  const dupCount    = (rows || []).filter((r) => r._status === "duplicate").length;
 
   const handleImport = () => {
+    if (busy) return;
     const toImport = (rows || []).filter((r) => r._status === "ready" || r._status === "update");
     onImport(toImport, readyCount, updateCount);
   };
@@ -152,6 +154,7 @@ export function ItemImportModal({ items, onImport, onClose }) {
                 <div className="flex items-center gap-3 text-[10px]">
                   {readyCount  > 0 && <span className="font-bold text-green-700">{readyCount} new</span>}
                   {updateCount > 0 && <span className="font-bold text-yellow-300">{updateCount} existing — only blank fields are filled (never stock or unit); the rest are skipped</span>}
+                  {dupCount > 0 && <span className="font-bold text-slate-500">{dupCount} repeated in this sheet — skipped</span>}
                 </div>
               </div>
               <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.08)" }}>
@@ -168,7 +171,9 @@ export function ItemImportModal({ items, onImport, onClose }) {
                       {rows.map((r, i) => (
                         <tr key={i} style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
                           <td className="px-3 py-2.5 whitespace-nowrap">
-                            {r._status === "ready"
+                            {r._status === "duplicate"
+                              ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-slate-500" style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.12)" }}>Repeated — skipped</span>
+                              : r._status === "ready"
                               ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-green-700" style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.22)" }}>✓ New</span>
                               : <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-yellow-300" style={{ background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.25)" }}>↻ Update Existing</span>}
                           </td>
@@ -195,12 +200,12 @@ export function ItemImportModal({ items, onImport, onClose }) {
           </div>
           <div className="flex items-center gap-3">
             <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
-            <button onClick={handleImport} disabled={!rows || (readyCount + updateCount) === 0}
+            <button onClick={handleImport} disabled={busy || !rows || (readyCount + updateCount) === 0} aria-busy={busy}
                     className="text-xs font-black px-5 py-2 rounded-xl text-white transition-opacity"
                     style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)",
-                             opacity: (!rows || (readyCount + updateCount) === 0) ? 0.4 : 1,
-                             cursor: (!rows || (readyCount + updateCount) === 0) ? "not-allowed" : "pointer", color: "#ffffff" }}>
-              {(() => { const total = readyCount + updateCount; return `Import${total > 0 ? ` ${total} Item${total !== 1 ? "s" : ""}` : ""}`; })()}
+                             opacity: (busy || !rows || (readyCount + updateCount) === 0) ? 0.4 : 1,
+                             cursor: (busy || !rows || (readyCount + updateCount) === 0) ? "not-allowed" : "pointer", color: "#ffffff" }}>
+              {busy ? "Importing…" : (() => { const total = readyCount + updateCount; return `Import${total > 0 ? ` ${total} Item${total !== 1 ? "s" : ""}` : ""}`; })()}
             </button>
           </div>
         </div>

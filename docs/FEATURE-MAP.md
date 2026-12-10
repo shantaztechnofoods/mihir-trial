@@ -58,6 +58,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (requests right after "online" can still fail while the Wi-Fi wakes up — that used to reload the page). A browser that
   remembers a failed import (CI Chromium, older Safari / Firefox) gets the chunk named in the error with a fresh `?erp_retry=`
   query (`chunkUrlOf`), and a stylesheet that failed offline is added again. Tests `tests/uxAuditFixes.test.mjs`, e2e `tests/e2e/offline-page-load.mjs`.
+  Since 2026-12-10 no page code is requested while offline (browser offline AND server check fails → the card, no request),
+  and the background page prefetch pauses offline and resumes 2 s after "online" (`runPrefetchQueue`): a shared chunk that
+  failed offline stayed failed in those browsers, and the fresh-URL retry could not reach it. Tests `tests/smallBugBatch1210.test.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
@@ -126,6 +129,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   the Pending PO Approvals card show only for roles that can open Order Pipeline. Counts come from
   `modules/dashboard/dashboardStats.js` (Delayed excludes machines on hold / waiting to accept; On Hold counts each
   machine once; Materials Blocking adds up pending qty per item code, rounded with `roundQty`).
+* **Owner Brief** card (2026-12-10, owner 17:49 "do the first-priority work yourself"; **Super Admin / Admin only**, same
+  gate as the Ready popup and Data health, `utils/readyPopup.js` `isReadyPopupRole`; App passes `ownerBriefUid` only to them).
+  `modules/dashboard/OwnerBrief.jsx` (`OwnerBrief`), above the page body (the Production line stays first inside it). Five
+  lines, each with a change and a tap target that opens its page: (1) machines made Ready today vs yesterday (exact,
+  `readyAtOf`, IST day; opens Machine Tracker "completed"), (2) machines late now (= the "Delayed machines" tile,
+  `productionOverview`) + the worst department (most late, tie → largest overrun; opens "active"), (3) Critical / Low stock items
+  (status critical + warning; opens Item Master), (4) POs waiting for approval or receipt (not received, not rejected /
+  cancelled) with their ₹ total (opens Order Pipeline), (5) ₹ received this week (Mon → today, PO `receivedDate` in IST,
+  short receipts by `receivedQty`) vs last week (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
+  `isCountedPO`). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
+  `erp_owner_brief_snap_<user>`); no such value → "—". Missing data → "—". Hide / Show remembered per login
+  (`erp_owner_brief_collapsed_<user>`, try/catch). Phone: one column of 5 rows (≥ 60 px); desktop: one row of 5.
+  Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
 * **Nine KPI tiles**, each tile opens its page `DashboardPage.jsx:134-142`, `DashboardPage.jsx:186`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
   In Production, Machines Ready, Pending Materials, Pending Approvals, In Follow Up.
 * **Production overview** tiles `DashboardPage.jsx:230-233`: Delayed machines, On Hold, Awaiting acceptance, Open pending jobs.
@@ -236,6 +252,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Archive item** (named confirm modal "Archive item", no typing) `InventoryPage.jsx:1055`; `handleDeleteRequest` `:666`, `handleConfirmDelete` `:674`
   → `handleDeleteItemRow` `handlers.js:77` (archives, never deletes). **Restore** from the Archived section → `handleRestoreItemRow` `:94`.
 * **Import Items from Excel** (`ItemImportModal.jsx`, `handleImport` `:68`) → `handleBulkAddItems` `handlers.js:158` (new + update, failures listed).
+  Same item = same name after trim, case and repeated spaces are ignored (`itemImport.js` `normItemName`); a row repeated
+  inside one sheet shows "Repeated — skipped" and is never imported. While an import runs both Import buttons show
+  "Importing…" and are disabled, so it cannot run twice (2026-12-10).
 * **Export** the table as it is filtered/sorted to Excel `InventoryPage.jsx:743`.
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:741`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
@@ -986,6 +1005,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 80. Haptic tap on phones.
 81. Sentry error reporting.
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
+83. Owner Brief card on the Dashboard (Super Admin / Admin only): Ready today, Late now + worst department, Critical / Low stock, open POs + ₹, ₹ received this week vs last week.
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
