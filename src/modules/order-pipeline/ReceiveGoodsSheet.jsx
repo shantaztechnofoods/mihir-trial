@@ -5,6 +5,7 @@
 import React, { useEffect, useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { buildReceiveRows, clampReceived, receiveTotals, shortNote } from "../../utils/poReceive.js";
+import { SaveLabel } from "../../shared/ui/primitives.jsx";
 
 const stepBtn = "w-11 h-11 shrink-0 rounded-xl border border-slate-200 bg-slate-50 text-lg font-black text-slate-700 hover:bg-slate-100 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed";
 
@@ -104,7 +105,8 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
             <button type="button" onClick={confirm} disabled={busy || nothing}
                     className="h-11 px-5 rounded-xl text-sm font-black text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ background: "#15803d", border: "1px solid rgba(34,197,94,0.5)" }}>
-              {busy ? "Receiving…" : noQty ? "Mark received (no quantities)" : `Receive ${totals.received} of ${totals.ordered}`}
+              {/* big-ui: spinner + "Receiving…" while busy (the sheet closes when the receive is booked) */}
+              <SaveLabel busy={busy} busyLabel="Receiving…">{noQty ? "Mark received (no quantities)" : `Receive ${totals.received} of ${totals.ordered}`}</SaveLabel>
             </button>
           </div>
         </div>

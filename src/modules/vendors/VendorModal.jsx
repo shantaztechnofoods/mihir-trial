@@ -1,12 +1,12 @@
 // src/modules/vendors/VendorModal.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect, useRef } from "react";
-import { Btn } from "../../shared/ui/primitives.jsx";
+import { Btn, SaveLabel } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 
 // ─── VENDOR MODAL ─────────────────────────────────────────────────────────────
 
-export function VendorModal({ initialVendor, onSave, onClose, existingNames = [] }) {
+export function VendorModal({ initialVendor, onSave, onClose, existingNames = [], saving = false }) {
   const isEdit = Boolean(initialVendor);
   // Real dialog for keyboard and screen readers: focus moves in, Tab stays inside, focus returns on close.
   const dlgRef = useRef(null);
@@ -146,10 +146,11 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
 
         <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-end gap-3 flex-shrink-0">
           <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
-          <button onClick={handleSave}
+          <button onClick={handleSave} disabled={saving} aria-busy={saving || undefined}
                   className="text-xs font-black px-5 py-2 rounded-xl text-white"
                   style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-            {isEdit ? "Save Changes" : "Add Vendor"}
+            {/* big-ui: spinner + "Saving…" while VendorsPage's savingVendor is on (the form closes on success) */}
+            <SaveLabel busy={saving}>{isEdit ? "Save Changes" : "Add Vendor"}</SaveLabel>
           </button>
         </div>
       </div>

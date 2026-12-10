@@ -75,48 +75,48 @@ export default class PageErrorBoundary extends Component {
               <div className="text-3xl">⚠️</div>
               <div>
                 <div className="text-sm font-black text-red-400">Something went wrong on this page</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-[12px] text-slate-500 mt-0.5">
                   The rest of the app is still usable — pick a different page from the sidebar, or try again below.
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl p-3 mb-4 text-[11px] text-slate-700 font-mono whitespace-pre-wrap break-words"
+            <div className="rounded-xl p-3 mb-4 text-[12px] text-slate-700 font-mono whitespace-pre-wrap break-words"
                  style={{ background: "rgba(239,68,68,0.05)", border: "1px solid rgba(239,68,68,0.18)", maxHeight: 280, overflow: "auto" }}>
               <div className="font-bold text-red-300 mb-1">{error?.name || "Error"}: {error?.message || String(error)}</div>
               {info?.componentStack && (
-                <div className="text-slate-500 mt-2 text-[10px] leading-relaxed">{info.componentStack.trim()}</div>
+                <div className="text-slate-500 mt-2 text-[12px] leading-relaxed">{info.componentStack.trim()}</div>
               )}
               {!info?.componentStack && error?.stack && (
-                <div className="text-slate-500 mt-2 text-[10px] leading-relaxed">{String(error.stack)}</div>
+                <div className="text-slate-500 mt-2 text-[12px] leading-relaxed">{String(error.stack)}</div>
               )}
             </div>
 
             <div className="flex flex-wrap gap-2">
               <button onClick={onRetry}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-white border transition-all"
+                      className="text-[12px] font-bold px-3 py-1.5 rounded-lg text-white border transition-all"
                       style={{ background: "#2640B0", borderColor: "rgba(38, 64, 176,0.5)", color: "#ffffff" }}>
                 ↻ Try again
               </button>
               {onHome && (
                 <button onClick={() => { this.setState({ error: null, info: null }); onHome(); }}
-                        className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
+                        className="text-[12px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
                   🏠 Go to Dashboard
                 </button>
               )}
               <button onClick={onReload}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
+                      className="text-[12px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
                 🔄 Reload app
               </button>
             </div>
 
-            <div className="text-[9px] text-slate-600 mt-3">
+            <div className="text-[12px] text-slate-600 mt-3">
               Page: <span className="font-mono text-slate-500">{this.props.pageId || "(unknown)"}</span>
               {" · "}Build: <span className="font-mono text-slate-500">{this.props.buildTag || "(unset)"}</span>
             </div>
           </div>
 
-          <div className="text-[10px] text-slate-600 text-center mt-4">
+          <div className="text-[12px] text-slate-600 text-center mt-4">
             A full report has been printed to the browser console (look for <span className="font-mono text-slate-400">[PageErrorBoundary]</span>).
           </div>
         </div>
