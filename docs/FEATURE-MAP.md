@@ -30,6 +30,12 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
   can open its page, `app/layout/notifAccess.js`), with keyboard navigation
   (`handleKeyDown` `app/layout/GlobalSearch.jsx:161`), **voice search** (mic) `:191`, Clear `:190`, Show all `:267`.
+  **Part serial** results (2026-12-10, owner 17:46 IST; Super Admin / Admin only = `canDo("machines","configDept")`, never staff):
+  type a critical part serial (motor, PLC, controller, AC drive …) — case, spaces and dashes ignored, prefix match — and see
+  the machine (S/N, model), item name + code, date and source (Issued with BOM / Given later from Pending Stock / Received on a
+  pending job). Tap → Report Center, Machine journey of that machine (`focusMachine` on `ReportCenterPage`). Read-only, no
+  new database call: `app/layout/partSerialIndex.js` (`buildPartSerialIndex`, `searchPartSerials`) over `rptCriticalItems`,
+  the same rows the machine report and the rack's Critical Serials view use; loaded lazily with the Reports chunk.
 * **Notification panel** `app/layout/NotificationPanel.jsx`: Dismiss one `:70`, Clear all `:44`. Shows (and the bell badge counts)
   only notifications for pages the role can open; dismissed ids are kept per user in localStorage (`app/layout/notifAccess.js`),
   and cleared from memory on logout / user change. A dismissed Pending Materials alert comes back when a pending row is added or its

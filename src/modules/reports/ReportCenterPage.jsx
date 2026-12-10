@@ -1,6 +1,6 @@
 // src/modules/reports/ReportCenterPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, formatDuration, acceptTiming } from "../../utils/handoverLogic.js";
 import { summarizeMachineRatings } from "../../utils/ratingLogic.js";
@@ -29,6 +29,9 @@ export function ReportCenterPage({
   // 2026-11-01 — the full per-machine history (Machine journey) is admin-only.
   // Staff never see another department's timings or ratings here.
   currentUser = null,
+  // 2026-12-10 (owner 17:46 IST) — global search "Part serial" result: open this
+  // machine's Machine journey report. { id, at } — `at` changes on every click.
+  focusMachine = null,
 }) {
   const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
   // 2026-12-07 — every Report Center tab is open to every role that can open
@@ -62,6 +65,13 @@ export function ReportCenterPage({
   const tabs = tabsAll.filter((t) => canOpenReportTab(t.id, currentUser));
   const tab = tabs.some((t) => t.id === tabPick) ? tabPick : (tabs[0]?.id || "");
   const [serialFilter, setSerialFilter] = useState("");
+  // Opened from the global search: Machine journey tab on that machine, with the
+  // shared filters cleared so the picker lists it.
+  useEffect(() => {
+    if (!focusMachine || focusMachine.id == null || !isAdminUser) return;
+    setTab("machine"); setMachineFilter(""); setSerialFilter(""); setDeptFilter(""); setDateFrom(""); setDateTo("");
+    setAtozMachineId(String(focusMachine.id));
+  }, [focusMachine && focusMachine.at]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Filters ──
   // A row without a date is left out once a From / To range is set.
