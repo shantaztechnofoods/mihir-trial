@@ -119,7 +119,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   unchanged. The disabled primary button is solid grey with slate text (was dark red on faded blue). Text floor
   (`shared/ui/consistency.css` "BIG UI v1"): labels never under 12 px, table data and paragraphs 13 px desktop / 14 px
   phone, on every page except Machine Tracker (locked). Phone header actions wrap when there are 3+ (Item Master
-  "+ Add Item" no longer cuts to "Add It" at 428–520 px). Pinned by `tests/btnStates.test.mjs`, `tests/e2e/big-ui.mjs`.
+  "+ Add Item" no longer cuts to "Add It" at 428–520 px). Pinned by `tests/btnStates.test.mjs`, `tests/e2e/big-ui.mjs` (§22 #84).
 
 ---
 
@@ -133,6 +133,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   the Pending PO Approvals card show only for roles that can open Order Pipeline. Counts come from
   `modules/dashboard/dashboardStats.js` (Delayed excludes machines on hold / waiting to accept; On Hold counts each
   machine once; Materials Blocking adds up pending qty per item code, rounded with `roundQty`).
+* **Owner Brief** card (2026-12-10, owner 17:49 "do the first-priority work yourself"; **Super Admin / Admin only**, same
+  gate as the Ready popup and Data health, `utils/readyPopup.js` `isReadyPopupRole`; App passes `ownerBriefUid` only to them).
+  `modules/dashboard/OwnerBrief.jsx` (`OwnerBrief`), above the page body (the Production line stays first inside it). Five
+  lines, each with a change and a tap target that opens its page: (1) machines made Ready today vs yesterday (exact,
+  `readyAtOf`, IST day; opens Machine Tracker "completed"), (2) machines late now (= the "Delayed machines" tile,
+  `productionOverview`) + the worst department (most late, tie → largest overrun; opens "active"), (3) Critical / Low stock items
+  (status critical + warning; opens Item Master), (4) POs waiting for approval or receipt (not received, not rejected /
+  cancelled) with their ₹ total (opens Order Pipeline), (5) ₹ received this week (Mon → today, PO `receivedDate` in IST,
+  short receipts by `receivedQty`) vs last week (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
+  `isCountedPO`). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
+  `erp_owner_brief_snap_<user>`); no such value → "—". Missing data → "—". Hide / Show remembered per login
+  (`erp_owner_brief_collapsed_<user>`, try/catch). Phone: one column of 5 rows (≥ 60 px); desktop: one row of 5.
+  Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
 * **Nine KPI tiles**, each tile opens its page `DashboardPage.jsx:134-142`, `DashboardPage.jsx:186`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
   In Production, Machines Ready, Pending Materials, Pending Approvals, In Follow Up.
 * **Production overview** tiles `DashboardPage.jsx:230-233`: Delayed machines, On Hold, Awaiting acceptance, Open pending jobs.
@@ -993,7 +1006,8 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 80. Haptic tap on phones.
 81. Sentry error reporting.
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
-83. Save buttons say "Saving…" with a spinner, then "Saved ✓" for 1.2 s; bigger 40 / 44 px buttons and a 12 px text floor (§0, 2026-12-10).
+83. Owner Brief card on the Dashboard (Super Admin / Admin only): Ready today, Late now + worst department, Critical / Low stock, open POs + ₹, ₹ received this week vs last week.
+84. Save buttons say "Saving…" with a spinner, then "Saved ✓" for 1.2 s; bigger 40 / 44 px buttons and a 12 px text floor (§0, 2026-12-10).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
