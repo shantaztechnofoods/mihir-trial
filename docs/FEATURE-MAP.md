@@ -457,6 +457,39 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   → `handleFillRack` `handlers.js:223` (reserve that unit, open that rack's BOM; `handleReserveRackSlot` `:216`);
   **Assign here** (pin a machine to a slot) `MachinePage.jsx:5029` → `handleAssignRackSlot` `handlers.js:243`; **Remove from rack (restore materials to stock)** `MachinePage.jsx:5122`;
   R-crate "Issue now (received)" `MachinePage.jsx:3118`; "BOM Ready · N Pending" chip `MachinePage.jsx:2934`.
+* **Critical part serials on the rack** (owner 2026-12-10 11:04 IST: "जो हमने बीओएम करके रैक में रखा है ... क्रिटिकल आइटम ... उसके सीरियल नंबर क्या है ... उसकी फैसिलिटी ही नहीं है। तो वो तो होना चाहिए";
+  preview approved 14:23 IST: "हाँ, रैक सीरियल वाला ठीक है, आप वैसे ही करो और अच्छे से ऑर्गेनाइज लगे"), read-only: a rack card whose machine has critical
+  parts shows a **"🔖 Serials (N)"** chip (`data-rack-serials-chip`); one tap opens the Rack Details panel on its new **Critical Serials** tab
+  ("Serials" on a phone; `RackSerialsChip` / `RackSerialsTabLabel` / `RackSerialsPanel` in `RackCriticalSerials.jsx`, placed by MachinePage on
+  four existing lines — the file is at its size cap; look in `rackSerials.css` on the `--p-*` tokens, light + dark).
+  Summary (critical parts · serials · recorded n/n), **Find serial** box when a machine has more than 8 serials, then one card per part:
+  name + code, qty, every serial numbered in an even grid, "Confirmed" / "Not verified" for a part without a serial, "To be fitted" / "n of m serials"
+  when not complete, and who issued it and when. Rows come from `rptCriticalItems` (`reports/reportFormat.js`, the same rows the machine report
+  prints: BOM Outward `criticalInput.serials`, later hand-outs from Pending Stock, pending-part receipts `receipts[].verification.serials` +
+  `partSerialNo`), joined per item code by `rackCriticalView` (`machine-tracker/rackSerials.js`), so a motor received later on a pending job sits on
+  the same card as the BOM motor with its own "Serial 2 · Received on a pending job · by …" line. Empty rack / no critical part: plain empty state
+  ("No critical parts on this machine"). The view itself saves nothing. Tests: `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`.
+* **Correct a critical serial — Super Admin only** (owner 2026-12-10 14:35 IST: "सुपर एडमिन के पास अथॉरिटी रहनी चाहिए ... किसी ने स्टाफ ने गलती कर
+  दी सीरियल नंबर लिखने में तो ... सुपर एडमिन ये चेंज कर सकता है, जैसे एक ऑप्शन दे देना अच्छे से"): in the Critical Serials tab a small pencil on
+  each serial (`data-serial-fix`; drawn only when MachinePage passes `onCorrect`, i.e. role `super_admin`, and the serial's record is editable) opens
+  the "Correct serial number" sheet: correct serial + required reason → **Review change** → "Are you sure?" old → new → **Save correction**.
+  `handleCorrectCriticalSerial` (`machine-tracker/serialCorrection.js`, wired in `App.jsx` as `onCorrectCriticalSerial`) traces the serial to the
+  record it was written to (`locateSerial`: BOM issue row `outward_log.items[].criticalInput.serials`, pending-part receipt
+  `pending_item_receipts.verification.serials`, or `pending_handover_items.part_serial_no`; a Pending Stock hand-out lives only in the audit trail
+  and is not editable), refuses a duplicate for the same part on any machine (`findSerialElsewhere`, names the machine), then changes only that
+  serial. Supabase: `correct_critical_serial` (migration 084, SECURITY DEFINER, active super_admin only, same checks, audit row in the same
+  transaction; `outwardStore.correctCriticalSerial`). Local mode: the app's copy + `logAudit` type **`critical_serial_corrected`** (old → new,
+  machine, item, source record, reason). Stock and quantities never change; the machine and customer reports read the corrected record.
+  Admin, Production Head and every other role see no pencil. Tests: `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`,
+  `tests/db/084_correct_critical_serial_tests.sql`.
+* **Serials on every Machine Tracker card — any stage, on hold too** (owner 2026-12-10 15:09 IST: "सुपर एडमिन ... मशीन प्रोडक्शन लाइन में से भी
+  किधर भी ... सीरियल नंबर को चेंज कर सकना चाहिए आसानी से ... लाइक मैकेनिकल में है ... ये हटा दिया है, दूसरा सीरियल नंबर का ये माल लगा रहा हूँ, तो मैं
+  चेंज कर पाना चाहूँ ... एकदम इजी सिस्टम"): the board card's action row has **"🔖 Serials (N)"** (`MachineSerialsButton`, `data-machine-serials-btn`,
+  next to the 3D button; only when the machine has critical parts). It opens the same Critical Serials view in its own sheet (portal to `<body>`;
+  header: model · serial · stage · ON HOLD). Everyone sees the serials; the Super Admin also gets the pencil, and the correct-serial sheet has
+  quick reasons **Typing mistake** / **Part replaced (new part fitted)** (`SERIAL_FIX_REASONS`, `composeSerialReason`) plus own words — a quick
+  reason alone is enough. Audit keeps old → new, stage, reason and reason kind. Same handler and DB function (084) as on the rack; a held machine
+  stays on hold. Serials are never cut: full text, wrapping when longer than the cell (one per row with a 44 px pencil on a phone).
 * **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
@@ -888,6 +921,9 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 26. Not-issued parts become jobs owed by Stores; machine can't be Ready until received.
 27. Remove from rack returns materials to stock.
 28. Production Rack View with physical racks, slots, Fill Rack, Assign here.
+28a. Critical part serials of a machine on the rack, one tap from the rack card (read-only; owner 2026-12-10).
+28b. Super Admin corrects a wrongly typed critical serial (reason, duplicate check, audit; owner 2026-12-10 14:35).
+28c. Serials button on every Machine Tracker card (any stage, on hold too) with the same Super Admin correction and quick reasons (owner 2026-12-10 15:09).
 29. Serial-based Start Production with "Before Starting Work" checklist.
 30. Finish & Transfer with checklist, team and late narration.
 31. Accept with signature, team snapshot and optional password.

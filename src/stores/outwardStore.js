@@ -158,3 +158,23 @@ export async function deleteOutwardByIssueId(issueId) {
   console.info("[outward:deleteByIssueId] ok");
   return { success: true };
 }
+
+// 2026-12-10 (owner 14:35 IST) — Super Admin corrects one critical serial in
+// the record it was written to (BOM issue row, pending-part receipt or a
+// pending job's part serial). Migration 084: correct_critical_serial is the
+// only path and the authority (active super_admin, duplicate check, audit row
+// in the same transaction). Local mode needs no call: the caller updates its
+// own copy, which the app saves to localStorage as before.
+export async function correctCriticalSerial({ machineId, source, recordId, itemCode, oldSerial, newSerial, reason }) {
+  if (!isSupabaseEnabled()) return { success: true, local: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "Not connected to the database." };
+  let data, error;
+  try {
+    ({ data, error } = await c.rpc("correct_critical_serial", {
+      p_machine_id: Number(machineId), p_source: source, p_record_id: Number(recordId), p_item_code: itemCode,
+      p_old_serial: oldSerial, p_new_serial: newSerial, p_reason: reason,
+    }));
+  } catch (e) { error = e; }
+  if (error) { console.error("[outward:correctCriticalSerial] failed", error); return { success: false, error: error.message || "Correction failed" }; }
+  return { success: true, result: data || null };
+}
