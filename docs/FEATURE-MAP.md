@@ -230,6 +230,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Archive item** (named confirm modal "Archive item", no typing) `InventoryPage.jsx:1055`; `handleDeleteRequest` `:666`, `handleConfirmDelete` `:674`
   → `handleDeleteItemRow` `handlers.js:77` (archives, never deletes). **Restore** from the Archived section → `handleRestoreItemRow` `:94`.
 * **Import Items from Excel** (`ItemImportModal.jsx`, `handleImport` `:68`) → `handleBulkAddItems` `handlers.js:158` (new + update, failures listed).
+  Same item = same name after trim, case and repeated spaces are ignored (`itemImport.js` `normItemName`); a row repeated
+  inside one sheet shows "Repeated — skipped" and is never imported. While an import runs both Import buttons show
+  "Importing…" and are disabled, so it cannot run twice (2026-12-10).
 * **Export** the table as it is filtered/sorted to Excel `InventoryPage.jsx:743`.
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:741`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
