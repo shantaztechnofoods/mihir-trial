@@ -12,6 +12,7 @@ import { Btn, EmptyState, MetricCard, StatusBadge } from "../../shared/ui/primit
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import ArchivedSection from "../../shared/components/ArchivedSection.jsx";
 import { vendorOnTime } from "../../utils/vendorOnTime.js";
+import { dateSortValue } from "../../utils/parseDate.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
 import { failMessage } from "../../utils/failMessage.js";
 import { posForVendor, poCountsByVendorId } from "./vendorMatch.js";
@@ -355,8 +356,8 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
             const totalValue    = vendorPOs.reduce((s, p) => s + (p.amount || 0), 0);
             const pendingPOs    = vendorPOs.filter((p) => ["pending","approved","ordered"].includes(p.status));
             const receivedPOs   = vendorPOs.filter((p) => p.status === "received");
-            const sortedByDate  = [...vendorPOs].sort((a, b) => b.date.localeCompare(a.date));
-            const lastPoDate    = [...receivedPOs].sort((a, b) => b.date.localeCompare(a.date))[0]?.date || null;
+            const sortedByDate  = [...vendorPOs].sort((a, b) => dateSortValue(b.date) - dateSortValue(a.date));
+            const lastPoDate    = [...receivedPOs].sort((a, b) => dateSortValue(b.date) - dateSortValue(a.date))[0]?.date || null;
 
             // Per-item last rate from PO line items
             const itemRates = linkedItems.map((item) => {

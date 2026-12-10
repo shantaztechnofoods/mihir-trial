@@ -52,6 +52,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (requests right after "online" can still fail while the Wi-Fi wakes up — that used to reload the page). A browser that
   remembers a failed import (CI Chromium, older Safari / Firefox) gets the chunk named in the error with a fresh `?erp_retry=`
   query (`chunkUrlOf`), and a stylesheet that failed offline is added again. Tests `tests/uxAuditFixes.test.mjs`, e2e `tests/e2e/offline-page-load.mjs`.
+  Since 2026-12-10 no page code is requested while offline (browser offline AND server check fails → the card, no request),
+  and the background page prefetch pauses offline and resumes 2 s after "online" (`runPrefetchQueue`): a shared chunk that
+  failed offline stayed failed in those browsers, and the fresh-URL retry could not reach it. Tests `tests/smallBugBatch1210.test.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
@@ -256,6 +259,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Archive item** (named confirm modal "Archive item", no typing) `InventoryPage.jsx:1055`; `handleDeleteRequest` `:666`, `handleConfirmDelete` `:674`
   → `handleDeleteItemRow` `handlers.js:77` (archives, never deletes). **Restore** from the Archived section → `handleRestoreItemRow` `:94`.
 * **Import Items from Excel** (`ItemImportModal.jsx`, `handleImport` `:68`) → `handleBulkAddItems` `handlers.js:158` (new + update, failures listed).
+  Same item = same name after trim, case and repeated spaces are ignored (`itemImport.js` `normItemName`); a row repeated
+  inside one sheet shows "Repeated — skipped" and is never imported. While an import runs both Import buttons show
+  "Importing…" and are disabled, so it cannot run twice (2026-12-10).
 * **Export** the table as it is filtered/sorted to Excel `InventoryPage.jsx:743`.
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:741`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.

@@ -16,6 +16,7 @@
 // browser devtools. Vercel + Sentry-like tooling can pick it up from there.
 
 import { Component } from "react";
+import { reportError } from "../sentry.js";
 
 const TAG = "%c[PageErrorBoundary]";
 const TAG_STYLE = "background:#7f1d1d;color:#fff;padding:2px 6px;border-radius:4px;font-weight:bold";
@@ -42,6 +43,9 @@ export default class PageErrorBoundary extends Component {
     console.error(TAG, TAG_STYLE, "error:", error);
     // eslint-disable-next-line no-console
     console.error(TAG, TAG_STYLE, "componentStack:", info?.componentStack || "(empty)");
+    // 2026-12-10 (fix batch #8) — a page crash is reported to Sentry too, like
+    // AppErrorBoundary (this boundary catches first, so it never reached Sentry).
+    try { reportError(error, { page: this.props.pageId || "(unknown page)", componentStack: info?.componentStack || "" }); } catch { /* never break the fallback */ }
     this.setState({ info });
   }
 

@@ -121,7 +121,43 @@ function markOffline(e) {
   return w;
 }
 
+// Loader functions whose module has loaded (or is loading) in this tab. Offline,
+// such a loader is still tried: its code is already here, nothing is downloaded
+// (e.g. Role Management after User Management — they share one loader).
+const loadedLoaders = new WeakSet();
+const inFlightLoaders = new WeakSet();
+
 export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS, importUrl = importFresh } = {}) {
+  if (typeof load === "function" && (loadedLoaders.has(load) || inFlightLoaders.has(load))) {
+    return importWithReloadRun(load, recoverDelays, importUrl);
+  }
+  // 2026-12-10 — offline: do not ask for the chunk at all. A page chunk's request
+  // also fetches its shared chunks (Vite preloads them); in the CI Chromium (and
+  // older Safari / Firefox) a shared chunk that failed stays failed until a reload,
+  // and the fresh-URL retry below cannot reach it (its import keeps the plain URL).
+  // Only when the browser says offline AND the server check fails; otherwise the
+  // import runs exactly as before (a real bug in the module still surfaces).
+  // The in-app "No internet" card shows as before and loads the page on "online".
+  if (browserSaysOffline()) {
+    return serverReachable().then((up) => {
+      if (up) return importWithReloadRun(load, recoverDelays, importUrl);
+      const off = new Error("Failed to fetch dynamically imported module: not requested, the browser is offline");
+      off.name = "ChunkLoadError";
+      throw markOffline(off);
+    });
+  }
+  return importWithReloadRun(load, recoverDelays, importUrl);
+}
+
+function importWithReloadRun(load, recoverDelays, importUrl) {
+  const track = typeof load === "function";
+  if (track) inFlightLoaders.add(load);
+  const done = (m) => { if (track) { inFlightLoaders.delete(load); loadedLoaders.add(load); } return m; };
+  const failed = (e) => { if (track) inFlightLoaders.delete(load); throw e; };
+  return importWithReloadInner(load, recoverDelays, importUrl).then(done, failed);
+}
+
+function importWithReloadInner(load, recoverDelays, importUrl) {
   return load().then((m) => { try { sessionStorage.removeItem(FLAG); } catch {} return m; }).catch(async (e) => {
     let realBug = null;
     if (!isChunkLoadError(e)) throw e;                 // a real bug: straight to the error boundary
@@ -156,3 +192,39 @@ export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS, impo
     throw e;
   });
 }
+
+// 2026-12-10 (fix/small-bugs-1210, e2e offline-page-load) — the background page
+// prefetch kept running while the internet was down. Each page chunk it asked for
+// failed, and so did the shared chunks it imports (e.g. adminApi, used by Settings
+// AND User Management). The CI Chromium (like older Safari / Firefox) remembers a
+// failed module for the life of the page: the ?erp_retry= retry above gives the
+// page chunk a fresh URL, but its static imports keep their plain URLs and keep
+// failing, so after "online" User Management could only load by a full reload.
+// Now the prefetch never asks for code while the browser says offline: it waits
+// for "online", lets the network settle (PREFETCH_RESUME_DELAY_MS) and carries on
+// with the same queue. Opening a page offline is unchanged (in-app card + retry).
+export const PREFETCH_RESUME_DELAY_MS = 2000;
+
+function waitForOnline(cb) {
+  if (typeof window === "undefined" || !window.addEventListener) return;
+  window.addEventListener("online", () => cb(), { once: true });
+}
+
+/** Fetch the queued ids one at a time with `load`, pausing while offline.
+ *  Pure apart from the injected helpers (tests pass their own). */
+export function runPrefetchQueue(queue, {
+  load,
+  idle = (cb) => setTimeout(cb, 0),
+  offline = () => browserSaysOffline(),
+  onOnline = waitForOnline,
+  resumeDelayMs = PREFETCH_RESUME_DELAY_MS,
+} = {}) {
+  const next = () => {
+    if (!queue.length) return;
+    if (offline()) { onOnline(() => setTimeout(next, resumeDelayMs)); return; }
+    const id = queue.shift();
+    Promise.resolve().then(() => load(id)).catch(() => {}).finally(() => idle(next));
+  };
+  return next;
+}
+

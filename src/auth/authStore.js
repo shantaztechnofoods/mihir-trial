@@ -430,7 +430,9 @@ export async function updateUserDepartments(userId, departments) {
       ? departments.filter((d) => typeof d === "string" && d.trim()).map((d) => d.trim())
       : [],
   };
-  const { error } = await c.from("users").update(payload).eq("id", userId);
+  // 2026-12-10 (fix batch #9) — .select() so a write that RLS silently blocked
+  // (0 rows, no error) is reported as a failure, like updateUserProfile.
+  const { data, error } = await c.from("users").update(payload).eq("id", userId).select("id");
   if (error) {
     if (error.code === "42703" || error.code === "PGRST204" ||
         /column .*departments.* does not exist|schema cache/i.test(error.message || "")) {
@@ -439,6 +441,9 @@ export async function updateUserDepartments(userId, departments) {
     }
     console.warn("[auth:updateUserDepartments] failed", error);
     return { success: false, error: error.message };
+  }
+  if (!Array.isArray(data) || data.length === 0) {
+    return { success: false, error: NO_ROW_UPDATED_ERROR };
   }
   return { success: true };
 }
