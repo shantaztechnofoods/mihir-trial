@@ -5,7 +5,9 @@
   "liveLock": false,
   "requiresCore": 1,
   "exports": [
-    "AnalyticsPage"
+    "AnalyticsPage",
+    "isCountedPO",
+    "poAmount"
   ],
   "dependsOn": {},
   "handlers": [],
