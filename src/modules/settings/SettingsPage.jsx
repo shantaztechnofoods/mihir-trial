@@ -329,6 +329,29 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
             <button type="button" role="switch" aria-checked={hapticOn} aria-labelledby="tap-vibration-label" data-haptic-toggle
                     className="wk-switch" onClick={() => { const v = writeHapticPref(!hapticOn); setHapticOn(v); if (v) tapHaptic(); }}><i aria-hidden="true" /></button>
           </div>
+          {/* 2026-12-10 — Festival decorations (Login + Dashboard header): Auto / Off for everyone.
+              Super Admin only; saved at once through the normal settings save (audit: settings_updated). */}
+          {isSuperAdmin && (
+            <div data-settings-festive className="w-full flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 mt-1" style={{ borderTop: "1px solid var(--p-line)" }}>
+              <div className="min-w-0 flex-1 basis-[220px]">
+                <div id="festive-label" className="text-[13px] font-semibold" style={{ color: "var(--p-tx1)" }}>Festival decorations</div>
+                <div className="text-[12px] mt-0.5" style={{ color: "var(--p-tx3)" }}>Christmas in December, Uttarayan in January, on the Login page and the Dashboard header. Everyone sees it.</div>
+              </div>
+              <div role="radiogroup" aria-labelledby="festive-label" className="inline-flex p-0.5 rounded-lg" style={{ background: "var(--p-s2)", border: "1px solid var(--p-line)" }}>
+                {[["auto", "Auto"], ["off", "Off"]].map(([v, label]) => {
+                  const on = (settings.festiveMode === "off" ? "off" : "auto") === v;
+                  return (
+                    <button key={v} type="button" role="radio" aria-checked={on} data-festive-mode={v}
+                            onClick={() => { if (!on) persistPatch("festiveMode", v); }}
+                            className="min-h-[36px] px-4 rounded-md text-[13px] font-semibold"
+                            style={{ background: on ? "var(--p-s1)" : "transparent", color: on ? "var(--p-tx1)" : "var(--p-tx3)", boxShadow: on ? "0 1px 2px rgba(11,18,32,.12)" : "none" }}>
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

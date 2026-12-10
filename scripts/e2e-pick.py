@@ -65,11 +65,12 @@ COMPONENT_MAP = [
     (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search"]),
-    (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed", "login-ease"]),
+    (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed", "login-ease", "festive-layer"]),
     # 2026-12-09 (H2): the App shell reads every cached list (sidebar badges, local-mode state) -> null-rows too
     (r"^App$", SMOKE + ["null-rows"]),
 ]
 PATH_MAP = [
+    (r"^src/shared/festive/", ["festive-layer", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
     # 2026-12-07 one-submit lock, qty rules, phone-Back guard, issue serial re-check, inward draft → stress-fixes
     (r"^(src/shared/(inFlightLock|qtyRules|components/BackGuard|components/VendorSearchSelect)|src/modules/outward/issueGuards|src/modules/inward/inwardDraft|tests/e2e/stress-fixes)", ["stress-fixes", "store-audit"]),
     # motion / CSS / dialog shells → the ERP-wide frame budget (2026-11-05)

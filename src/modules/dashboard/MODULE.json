@@ -24,6 +24,8 @@
   "shared": [
     "shared/components/DataHealthPanel.jsx",
     "shared/components/LeadIcon.jsx",
+    "shared/festive/FestiveLayer.jsx",
+    "shared/festive/festivals.js",
     "shared/format.js",
     "shared/motion/firstShow.js",
     "shared/settingsDefaults.js",
