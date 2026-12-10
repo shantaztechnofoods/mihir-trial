@@ -71,7 +71,7 @@ export default function UserProfileMenu({ collapsed = false }) {
         {/* Avatar */}
         <div className="relative flex-shrink-0">
           <div
-            className="w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-black select-none"
+            className="w-8 h-8 rounded-full flex items-center justify-center text-[12px] font-black select-none"
             style={{
               background: `linear-gradient(135deg,${roleColor},${roleColor}aa)`,
               color: "#ffffff",
@@ -89,13 +89,13 @@ export default function UserProfileMenu({ collapsed = false }) {
         {!collapsed && (
           <>
             <div className="flex-1 min-w-0 text-left">
-              <div className="text-[11px] font-bold truncate leading-none sb-user-name">{displayName}</div>
-              <div className="text-[9px] font-semibold mt-1 leading-none truncate" style={{ color: roleColor }}>
+              <div className="text-[12px] font-bold truncate leading-none sb-user-name">{displayName}</div>
+              <div className="text-[12px] font-semibold mt-1 leading-none truncate" style={{ color: roleColor }}>
                 {roleLabel}
               </div>
             </div>
             <span
-              className="text-[9px] flex-shrink-0 transition-transform duration-200 sb-user-chevron"
+              className="text-[12px] flex-shrink-0 transition-transform duration-200 sb-user-chevron"
               style={{ transform: isOpen ? "rotate(180deg)" : "rotate(0deg)" }}
             >
               ▲
@@ -140,25 +140,25 @@ export default function UserProfileMenu({ collapsed = false }) {
                 </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[13px] font-bold truncate" style={{ color: "#0f141c" }}>{displayName}</div>
-                  <div className="text-[10px] text-slate-500 truncate font-mono">@{currentUser.username}</div>
+                  <div className="text-[12px] text-slate-500 truncate font-mono">@{currentUser.username}</div>
                 </div>
               </div>
 
               {/* Info rows */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-[10px]">
+                <div className="flex items-center justify-between text-[12px]">
                   <span className="text-slate-500">Role</span>
                   <span className="flex items-center gap-1 font-semibold" style={{ color: roleColor }}>
                     <span>{roleIcon}</span>
                     <span>{roleLabel}</span>
                   </span>
                 </div>
-                <div className="flex items-center justify-between text-[10px]">
+                <div className="flex items-center justify-between text-[12px]">
                   <span className="text-slate-500">Last Login</span>
                   <span className="font-medium" style={{ color: "#334155" }}>{fmtDateTime(currentUser.lastLogin)}</span>
                 </div>
                 {currentUser.mobile && (
-                  <div className="flex items-center justify-between text-[10px]">
+                  <div className="flex items-center justify-between text-[12px]">
                     <span className="text-slate-500">Mobile</span>
                     <span className="font-medium" style={{ color: "#334155" }}>{currentUser.mobile}</span>
                   </div>
@@ -166,7 +166,7 @@ export default function UserProfileMenu({ collapsed = false }) {
               </div>
 
               {isSA && (
-                <div className="mt-3 px-2 py-1 rounded-md text-[9px] font-bold text-center uppercase tracking-wider"
+                <div className="mt-3 px-2 py-1 rounded-md text-[12px] font-bold text-center uppercase tracking-wider"
                      style={{ background: "rgba(106,124,242,0.12)", color: "#3F4FC4", border: "1px solid rgba(236,72,153,0.22)" }}>
                   Super Administrator
                 </div>
@@ -285,9 +285,9 @@ function MenuItem({ icon, label, desc, onClick, danger = false }) {
         <div className="text-[12px] font-semibold leading-tight" style={{ color: danger ? "#dc2626" : "#0f141c" }}>
           {label}
         </div>
-        <div className="text-[9px] mt-0.5 leading-tight truncate" style={{ color: "#6b7280" }}>{desc}</div>
+        <div className="text-[12px] mt-0.5 leading-tight truncate" style={{ color: "#6b7280" }}>{desc}</div>
       </div>
-      <span className="text-[10px] flex-shrink-0 transition-transform group-hover:translate-x-0.5"
+      <span className="text-[12px] flex-shrink-0 transition-transform group-hover:translate-x-0.5"
             style={{ color: danger ? "#dc2626" : "#6b7280" }}>
         →
       </span>
@@ -329,8 +329,8 @@ function ProfileModal({ user, roleLabel, roleColor, onClose, onSave }) {
             </div>
             <div>
               <div className="text-sm font-bold" style={{ color: "#0f141c" }}>{fullName || user.fullName || user.username || "User"}</div>
-              <div className="text-[10px] text-slate-500 font-mono">@{user.username}</div>
-              <div className="text-[10px] font-semibold mt-1" style={{ color: roleColor }}>{roleLabel}</div>
+              <div className="text-[12px] text-slate-500 font-mono">@{user.username}</div>
+              <div className="text-[12px] font-semibold mt-1" style={{ color: roleColor }}>{roleLabel}</div>
             </div>
           </div>
         </div>
@@ -338,26 +338,26 @@ function ProfileModal({ user, roleLabel, roleColor, onClose, onSave }) {
         {/* Body */}
         <div className="p-5 space-y-3.5">
           <div>
-            <label className="block text-[10px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Full Name *</label>
+            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Full Name *</label>
             <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} style={inputStyle} />
-            {errors.fullName && <div className="text-red-600 text-[10px] mt-1">{errors.fullName}</div>}
+            {errors.fullName && <div className="text-red-600 text-[12px] mt-1">{errors.fullName}</div>}
           </div>
           <div>
-            <label className="block text-[10px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Mobile</label>
+            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Mobile</label>
             <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="e.g. 9876543210"
                    className={inputCls} style={inputStyle} />
           </div>
           <div>
-            <label className="block text-[10px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Username</label>
+            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Username</label>
             <input value={user.username} disabled className={inputCls}
                    style={{ ...inputStyle, opacity: 0.6, cursor: "not-allowed" }} />
-            <div className="text-[10px] mt-1" style={{ color: "#6b7280" }}>Username cannot be changed</div>
+            <div className="text-[12px] mt-1" style={{ color: "#6b7280" }}>Username cannot be changed</div>
           </div>
           <div>
-            <label className="block text-[10px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Role</label>
+            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Role</label>
             <input value={roleLabel} disabled className={inputCls}
                    style={{ ...inputStyle, opacity: 0.6, cursor: "not-allowed" }} />
-            <div className="text-[10px] mt-1" style={{ color: "#6b7280" }}>Contact admin to change role</div>
+            <div className="text-[12px] mt-1" style={{ color: "#6b7280" }}>Contact admin to change role</div>
           </div>
         </div>
 
@@ -474,7 +474,7 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
                    style={{ background: "rgba(217,32,40,0.08)", color: "#d92028" }}>🔐</div>
               <div>
                 <h3 className="font-bold text-sm" style={{ color: "#0f141c" }}>Change Password</h3>
-                <p className="text-[10px] mt-0.5" style={{ color: "#64748b" }}>Update your account password</p>
+                <p className="text-[12px] mt-0.5" style={{ color: "#64748b" }}>Update your account password</p>
               </div>
             </div>
             <button onClick={onClose} className="text-lg leading-none transition-colors" style={{ color: "#6b7280" }}>✕</button>
@@ -485,32 +485,32 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
           <div className="px-5 py-10 text-center">
             <div className="text-4xl mb-3">✅</div>
             <div className="text-sm font-bold mb-1" style={{ color: "#15803d" }}>Password Changed</div>
-            <div className="text-[10px]" style={{ color: "#64748b" }}>Your password has been updated successfully</div>
+            <div className="text-[12px]" style={{ color: "#64748b" }}>Your password has been updated successfully</div>
           </div>
         ) : (
           <>
             <div className="p-5 space-y-3.5">
               <div>
-                <label className="block text-[10px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Current Password</label>
+                <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Current Password</label>
                 <div className="relative">
                   <input type={showCur ? "text" : "password"} value={currentPw}
                     onChange={(e) => { setCurrentPw(e.target.value); setError(""); }}
                     placeholder="Enter current password" className={inputCls} style={inputStyle} autoFocus />
                   <button type="button" onClick={() => setShowCur((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px]"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px]"
                     style={{ color: "#64748b" }}>
                     {showCur ? "Hide" : "Show"}
                   </button>
                 </div>
               </div>
               <div>
-                <label className="block text-[10px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>New Password</label>
+                <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>New Password</label>
                 <div className="relative">
                   <input type={showNew ? "text" : "password"} value={newPw}
                     onChange={(e) => { setNewPw(e.target.value); setError(""); }}
                     placeholder="Min 4 characters" className={inputCls} style={inputStyle} />
                   <button type="button" onClick={() => setShowNew((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[10px]"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px]"
                     style={{ color: "#64748b" }}>
                     {showNew ? "Hide" : "Show"}
                   </button>
@@ -521,22 +521,22 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
                       <div className="h-full"
                            style={{ width: `${(strength.score / 3) * 100}%`, background: strength.color }} />
                     </div>
-                    <span className="text-[10px] font-semibold" style={{ color: strength.color }}>{strength.label}</span>
+                    <span className="text-[12px] font-semibold" style={{ color: strength.color }}>{strength.label}</span>
                   </div>
                 )}
               </div>
               <div>
-                <label className="block text-[10px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Confirm New Password</label>
+                <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Confirm New Password</label>
                 <input type={showNew ? "text" : "password"} value={confirmPw}
                   onChange={(e) => { setConfirmPw(e.target.value); setError(""); }}
                   placeholder="Repeat new password" className="w-full px-3 py-2.5 rounded-lg text-sm outline-none transition-all" style={inputStyle} />
                 {confirmPw && confirmPw !== newPw && (
-                  <div className="text-red-600 text-[10px] mt-1">Passwords do not match</div>
+                  <div className="text-red-600 text-[12px] mt-1">Passwords do not match</div>
                 )}
               </div>
 
               {error && (
-                <div className="px-3 py-2 rounded-lg text-[11px]"
+                <div className="px-3 py-2 rounded-lg text-[12px]"
                      style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.22)", color: "#b91c1c" }}>
                   {error}
                 </div>

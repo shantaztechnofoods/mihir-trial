@@ -34,5 +34,6 @@ test("AddItemModal Save has an in-flight guard that is released when the save se
   assert.match(modal, /const savingRef = useRef\(false\);/);
   assert.match(modal, /if \(savingRef\.current\) return;/);
   assert.match(modal, /savingRef\.current = true;\s*Promise\.resolve\(onSave\(form\.machine,/);
-  assert.match(modal, /\}\)\)\.finally\(\(\) => \{ savingRef\.current = false; \}\);/);
+  // big-ui (2026-12-10): the same finally also clears the button's "Saving…" state (setSaving(false))
+  assert.match(modal, /\}\)\)\.finally\(\(\) => \{ savingRef\.current = false;(?: setSaving\(false\);)? \}\);/);
 });

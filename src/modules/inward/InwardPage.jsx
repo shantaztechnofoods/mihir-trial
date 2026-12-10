@@ -8,7 +8,7 @@ import { useProgressiveCount } from "../../shared/components/useProgressiveCount
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { fmtDate, parseStoreQty, recomputeStatus, roundQty } from "../../shared/format.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
-import { Btn, SectionHeader, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
+import { Btn, SaveLabel, SectionHeader, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import "./inward.css";
@@ -276,7 +276,8 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
               <button onClick={handleSubmit} disabled={submitting}
                       className="relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-slate-900 border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
                       style={{ background: "#15803d", borderColor: "rgba(34,197,94,0.5)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                <LeadLabel text={submitting ? "⏳ Submitting…" : "📥 Submit Inward"} />
+                {/* big-ui: spinner + "Submitting…" while it saves, "Saved ✓" for 1.2 s after (done = the existing success toast) */}
+                <SaveLabel busy={submitting} busyLabel="Submitting…" done={toast}><LeadLabel text="📥 Submit Inward" /></SaveLabel>
                 <SuccessTick on={toast} />
               </button>
             )}

@@ -101,6 +101,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
         <VendorModal
           initialVendor={editingVendor}
           existingNames={vendorList.map((v) => v.name)}
+          saving={savingVendor}
           onSave={async (data) => {
             // Wait for the save; say "added"/"updated" only when it really saved.
             // On failure the handler already shows the error and the form stays open.
