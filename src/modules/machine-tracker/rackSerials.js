@@ -193,3 +193,15 @@ export function applyPendingSerialFix(pendingItems = [], loc, oldSerial, newSeri
     return p;
   });
 }
+
+// 2026-12-10 15:09 IST (owner) — quick reasons for a serial correction, plus the
+// Super Admin's own words: "ये हटा दिया है, दूसरा सीरियल नंबर का ये माल लगा रहा हूँ".
+export const SERIAL_FIX_REASONS = [
+  { key: "typo",     label: "Typing mistake" },
+  { key: "replaced", label: "Part replaced (new part fitted)" },
+];
+// The reason saved in the audit trail: "<quick reason> — <own words>", either part optional.
+export function composeSerialReason(kind, text) {
+  const k = SERIAL_FIX_REASONS.find((r) => r.key === kind);
+  return [k ? k.label : "", String(text || "").trim()].filter(Boolean).join(" — ");
+}

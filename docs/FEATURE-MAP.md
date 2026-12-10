@@ -482,6 +482,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   machine, item, source record, reason). Stock and quantities never change; the machine and customer reports read the corrected record.
   Admin, Production Head and every other role see no pencil. Tests: `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`,
   `tests/db/084_correct_critical_serial_tests.sql`.
+* **Serials on every Machine Tracker card — any stage, on hold too** (owner 2026-12-10 15:09 IST: "सुपर एडमिन ... मशीन प्रोडक्शन लाइन में से भी
+  किधर भी ... सीरियल नंबर को चेंज कर सकना चाहिए आसानी से ... लाइक मैकेनिकल में है ... ये हटा दिया है, दूसरा सीरियल नंबर का ये माल लगा रहा हूँ, तो मैं
+  चेंज कर पाना चाहूँ ... एकदम इजी सिस्टम"): the board card's action row has **"🔖 Serials (N)"** (`MachineSerialsButton`, `data-machine-serials-btn`,
+  next to the 3D button; only when the machine has critical parts). It opens the same Critical Serials view in its own sheet (portal to `<body>`;
+  header: model · serial · stage · ON HOLD). Everyone sees the serials; the Super Admin also gets the pencil, and the correct-serial sheet has
+  quick reasons **Typing mistake** / **Part replaced (new part fitted)** (`SERIAL_FIX_REASONS`, `composeSerialReason`) plus own words — a quick
+  reason alone is enough. Audit keeps old → new, stage, reason and reason kind. Same handler and DB function (084) as on the rack; a held machine
+  stays on hold. Serials are never cut: full text, wrapping when longer than the cell (one per row with a 44 px pencil on a phone).
 * **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
@@ -915,6 +923,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 28. Production Rack View with physical racks, slots, Fill Rack, Assign here.
 28a. Critical part serials of a machine on the rack, one tap from the rack card (read-only; owner 2026-12-10).
 28b. Super Admin corrects a wrongly typed critical serial (reason, duplicate check, audit; owner 2026-12-10 14:35).
+28c. Serials button on every Machine Tracker card (any stage, on hold too) with the same Super Admin correction and quick reasons (owner 2026-12-10 15:09).
 29. Serial-based Start Production with "Before Starting Work" checklist.
 30. Finish & Transfer with checklist, team and late narration.
 31. Accept with signature, team snapshot and optional password.

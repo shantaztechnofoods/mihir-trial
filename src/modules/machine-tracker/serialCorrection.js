@@ -1,6 +1,8 @@
 // src/modules/machine-tracker/serialCorrection.js — 2026-12-10 (owner 14:35 IST):
 // "सुपर एडमिन के पास अथॉरिटी रहनी चाहिए ... किसी ने स्टाफ ने गलती कर दी सीरियल नंबर
 // लिखने में तो ... सुपर एडमिन ये चेंज कर सकता है, जैसे एक ऑप्शन दे देना अच्छे से".
+// 15:09 IST: "मशीन प्रोडक्शन लाइन में से भी किधर भी ... सीरियल नंबर को चेंज कर सकना चाहिए" —
+// any machine at any stage (on hold too); quick reasons Typing mistake / Part replaced.
 // handleCorrectCriticalSerial — Super Admin only. Changes ONE critical serial in
 // the record it was written to (BOM issue row / pending-part receipt / pending
 // job part serial); stock, quantities and every other record stay as they are.
@@ -16,7 +18,7 @@ import { locateSerial, findSerialElsewhere, serialCorrectionError, applyOutwardS
 export function createSerialCorrectionHandler(shell) {
   const { currentUser, machineLog, outwardLog, pendingHandoverItems, setOutwardLog, setPendingHandoverItems, logAudit } = shell;
 
-  const handleCorrectCriticalSerial = async ({ machineId, itemCode, itemName = "", oldSerial, newSerial, reason }) => {
+  const handleCorrectCriticalSerial = async ({ machineId, itemCode, itemName = "", oldSerial, newSerial, reason, reasonKind = "" }) => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only a Super Admin can correct a serial number." };
     const m = (machineLog || []).find((x) => x && String(x.id) === String(machineId));
     if (!m) return { success: false, error: "Machine not found" };
@@ -39,7 +41,7 @@ export function createSerialCorrectionHandler(shell) {
         action: `Serial corrected by Super Admin: ${itemCode} ${oldS} → ${newS} on ${m.bomKey}${m.serialNo ? ` [${m.serialNo}]` : ""}`,
         ref: m.bomKey, itemCode, itemName, serialNo: m.serialNo || "",
         oldValue: { serial: oldS }, newValue: { serial: newS },
-        details: { machineId: m.id, source: loc.source, recordId: loc.recordId ?? null, reason: why },
+        details: { machineId: m.id, stage: m.stage || "", source: loc.source, recordId: loc.recordId ?? null, reason: why, reasonKind: reasonKind || null },
       });
     }
     if (loc.source === "outward") setOutwardLog((prev) => applyOutwardSerialFix(prev, loc.recordId, itemCode, oldS, newS));

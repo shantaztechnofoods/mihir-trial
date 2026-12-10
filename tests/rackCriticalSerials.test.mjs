@@ -240,3 +240,43 @@ test("migration 084: Super-Admin-only SECURITY DEFINER function, additive, audit
   assert.doesNotMatch(sql, /stock_movements|public\.items\b|\bstock\s*=/i, "never touches stock");
   assert.match(readSrc("supabase/migrations/084_correct_critical_serial_rollback.sql"), /DROP FUNCTION IF EXISTS public\.correct_critical_serial\(/);
 });
+
+// ── 2026-12-10 15:09 IST (owner) — any machine, any stage (on hold too), quick reasons ──
+// "सुपर एडमिन ... मशीन प्रोडक्शन लाइन में से भी किधर भी ... सीरियल नंबर को चेंज कर सकना चाहिए आसानी से".
+const { SERIAL_FIX_REASONS, composeSerialReason } = await import("../src/modules/machine-tracker/rackSerials.js");
+
+test("quick reasons: Typing mistake / Part replaced, plus own words", () => {
+  assert.deepEqual(SERIAL_FIX_REASONS.map((r) => r.label), ["Typing mistake", "Part replaced (new part fitted)"]);
+  assert.equal(composeSerialReason("typo", ""), "Typing mistake");
+  assert.equal(composeSerialReason("replaced", " old motor burnt "), "Part replaced (new part fitted) — old motor burnt");
+  assert.equal(composeSerialReason("", "label read wrong"), "label read wrong");
+  assert.equal(composeSerialReason("", ""), "");
+  assert.equal(serialCorrectionError({ oldSerial: "A1", newSerial: "A2", reason: composeSerialReason("typo", "") }), "", "a quick reason alone is enough");
+});
+
+test("handler: a Mechanical-stage machine and a held machine are corrected the same way; audit keeps stage + reason kind", async () => {
+  const m204 = { id: 204, bomKey: "M-20", serialNo: "SN-M20-0444", issueId: 9104, stage: "Mechanical" };
+  const m205 = { id: 205, bomKey: "R-20", serialNo: "SN-R20-0441", issueId: 9105, stage: "Electrical", holdActive: true };
+  const ow = [{ id: 9104, ref: "M-20", serialNo: "SN-M20-0444", items: [{ code: "MTR-3HP", name: "Main motor 3 HP", issueQty: 1, criticalInput: { type: "serial", serials: ["KM3-250001"] } }] },
+              { id: 9105, ref: "R-20", serialNo: "SN-R20-0441", items: [{ code: "CTL-24V", name: "Controller card 24V", issueQty: 1, criticalInput: { type: "serial", serials: ["CTL24-2612-901"] } }] }];
+  const log = []; const state = { outward: ow };
+  const h = createSerialCorrectionHandler({ currentUser: { role: "super_admin" }, machineLog: [m204, m205], outwardLog: ow, pendingHandoverItems: [],
+    setOutwardLog: (f) => { state.outward = f(state.outward); }, setPendingHandoverItems: () => {}, logAudit: (e) => log.push(e) }).handleCorrectCriticalSerial;
+  assert.equal((await h({ machineId: 204, itemCode: "MTR-3HP", oldSerial: "KM3-250001", newSerial: "KM3-250777", reason: composeSerialReason("replaced", "old motor burnt"), reasonKind: "replaced" })).success, true);
+  assert.equal((await h({ machineId: 205, itemCode: "CTL-24V", oldSerial: "CTL24-2612-901", newSerial: "CTL24-2612-910", reason: composeSerialReason("typo", ""), reasonKind: "typo" })).success, true);
+  assert.deepEqual(state.outward.map((e) => e.items[0].criticalInput.serials[0]), ["KM3-250777", "CTL24-2612-910"]);
+  assert.deepEqual(log.map((a) => [a.details.stage, a.details.reasonKind, a.details.reason]),
+    [["Mechanical", "replaced", "Part replaced (new part fitted) — old motor burnt"], ["Electrical", "typo", "Typing mistake"]]);
+});
+
+test("wiring: a Serials button on every Machine Tracker board card (any stage), same Super-Admin-only pencil", () => {
+  const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  assert.ok(mp.includes('<MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={currentUser?.role === "super_admin" ? onCorrectCriticalSerial : null} />'));
+  const v = readSrc("src/modules/machine-tracker/RackCriticalSerials.jsx");
+  assert.match(v, /export function MachineSerialsButton\(/);
+  assert.match(v, /createPortal\(/, "the sheet is portalled to <body> (a moving card never clips it)");
+  assert.match(v, /<button type="button" data-rack-serials-chip=/, "the rack chip is a real button (keyboard)");
+  const css = readSrc("src/modules/machine-tracker/rackSerials.css");
+  assert.doesNotMatch(css.match(/\.rcs-sn-text \{[^}]*\}/)[0], /ellipsis|nowrap|overflow:\s*hidden/, "a serial is never cut");
+  assert.match(css, /\.rcs-fix \{ width: 44px; height: 44px; \}/, "44 px pencil on a phone");
+});

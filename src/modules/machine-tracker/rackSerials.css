@@ -7,6 +7,7 @@
 
 /* ── the chip on a rack card (violet = rack) ─────────────────────────────── */
 .rcs-chip {
+  border: 0; font-family: inherit;
   margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%;
   min-height: 30px; padding: 0 6px; border-radius: 8px; cursor: pointer;
   font-size: 10.5px; font-weight: 800; line-height: 1.15; white-space: nowrap;
@@ -15,6 +16,28 @@
 }
 @media (hover: hover) and (pointer: fine) { .rcs-chip:hover { background: color-mix(in srgb, var(--p-infoBg, #ECECFB) 70%, var(--p-infoTx, #3A3FB0) 12%); } }
 .rcs-chip:active { transform: scale(.97); }
+.rcs-chip:focus-visible { outline: none; box-shadow: inset 0 0 0 1px var(--p-infoLine, rgba(58, 63, 176, .35)), 0 0 0 2px var(--p-ring, #007680); }
+
+/* ── the "Serials (N)" button on every Machine Tracker card (owner 15:09 IST) ── */
+.rcs-card-btn {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-family: inherit;
+  font-size: 11px; font-weight: 900; white-space: nowrap; background: var(--p-infoBg, #ECECFB); color: var(--p-infoTx, #3A3FB0);
+  border: 1px solid var(--p-infoLine, rgba(58, 63, 176, .35)); transition: background-color .15s ease-out, transform .12s ease-out;
+}
+.rcs-card-btn:active { transform: scale(.97); }
+.rcs-card-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+.rcs-view-backdrop { position: fixed; inset: 0; z-index: 70 !important; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(12, 27, 30, .45); backdrop-filter: blur(8px); }
+.rcs-view {
+  width: 100%; max-width: 620px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; border-radius: 18px;
+  background: var(--p-s1, #FFFFFF); color: var(--p-tx1, #0C1B1E); box-shadow: 0 0 0 1px var(--p-line, #D9E2E4), 0 24px 70px rgba(12, 27, 30, .25);
+}
+.rcs-view-body { flex: 1; min-height: 0; overflow-y: auto; padding: 0 18px 16px; }
+@media (max-width: 767px) {
+  .rcs-view-backdrop { align-items: flex-end; padding: 0; }
+  .rcs-view { max-width: none; max-height: 92dvh; border-radius: 18px 18px 0 0; }
+  .rcs-view-body { padding: 0 16px max(16px, env(safe-area-inset-bottom)); }
+  .rcs-card-btn { min-height: 44px; padding: 0 14px; font-size: 13px; }
+}
 
 /* ── the tab body ────────────────────────────────────────────────────────── */
 .rcs { padding: 14px 0 6px; display: flex; flex-direction: column; gap: 12px; font-variant-numeric: tabular-nums; }
@@ -62,15 +85,19 @@
 .rcs-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 6px; }
 .rcs-sn {
   min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
-  min-height: 32px; padding: 0 10px; border-radius: 8px; background: var(--p-muted, rgba(12, 27, 30, .035)); box-shadow: inset 0 0 0 1px var(--p-hair, rgba(12, 27, 30, .08));
+  min-height: 32px; padding: 0 10px; border-radius: 8px; align-items: start; background: var(--p-muted, rgba(12, 27, 30, .035)); box-shadow: inset 0 0 0 1px var(--p-hair, rgba(12, 27, 30, .08));
 }
-.rcs-n { font-size: 10.5px; font-weight: 700; color: var(--p-tx3, #56696E); text-align: right; }
-.rcs-sn-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; color: var(--p-tx1, #0C1B1E); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; }
+.rcs-n { font-size: 10.5px; font-weight: 700; color: var(--p-tx3, #56696E); text-align: right; line-height: 1.3; padding-top: 8px; }
+/* A serial is never cut: it uses the full cell and wraps when it is longer than the cell (watcher, 2026-12-10). */
+.rcs-sn-text { min-width: 0; padding: 7px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.3; font-weight: 700; color: var(--p-tx1, #0C1B1E); white-space: normal; overflow-wrap: anywhere; user-select: all; }
 
 /* Super Admin only: the pencil on a serial and the correct-serial sheet (2026-12-10 14:35 IST) */
-.rcs-sn:has(.rcs-fix) { min-height: 40px; padding-right: 3px; }
+.rcs-grid:has(.rcs-fix) { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }   /* room for the pencil: the serial keeps its full width */
+.rcs-sn:has(.rcs-fix) { min-height: 40px; padding-right: 2px; }
+.rcs-sn:has(.rcs-fix) .rcs-sn-text { padding: 10px 0; }
+.rcs-sn:has(.rcs-fix) .rcs-n { padding-top: 11px; }
 .rcs-fix {
-  width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; cursor: pointer;
+  align-self: center; width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; cursor: pointer;
   background: transparent; color: var(--p-tx3, #56696E); transition: background-color .15s ease-out, color .15s ease-out;
 }
 .rcs-fix:hover, .rcs-fix:focus-visible { background: var(--p-priWash, #E0F1F2); color: var(--p-priTx, #00636B); outline: none; }
@@ -99,6 +126,15 @@
 .rcs-fix-input:focus-visible { border-color: var(--p-ring, #007680); box-shadow: 0 0 0 3px var(--p-ringHalo, rgba(0, 118, 128, .22)); }
 .rcs-fix-input[aria-invalid="true"] { border-color: var(--p-badSolid, #C9271C); box-shadow: 0 0 0 3px var(--p-badHalo, rgba(201, 39, 28, .16)); }
 .rcs-fix-reason { min-height: 64px; font-family: inherit; }
+.rcs-fix-reasons { display: flex; flex-direction: column; gap: 8px; border-radius: 12px; }
+.rcs-fix-kinds { display: flex; flex-wrap: wrap; gap: 8px; }
+.rcs-fix-kind {
+  min-height: 44px; padding: 0 14px; border-radius: 999px; cursor: pointer; font-family: inherit; font-size: 13.5px; font-weight: 700;
+  background: var(--p-s1, #FFFFFF); color: var(--p-tx2, #34484C); border: 1px solid var(--p-line2, #B8C7CA);
+  transition: background-color .15s ease-out, border-color .15s ease-out, color .15s ease-out;
+}
+.rcs-fix-kind[aria-pressed="true"] { background: var(--p-priWash, #E0F1F2); color: var(--p-priTx, #00636B); border-color: var(--p-ring, #007680); box-shadow: inset 0 0 0 1px var(--p-ring, #007680); }
+.rcs-fix-kind:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
 .rcs-fix-err { margin-top: 4px; font-size: 12.5px; font-weight: 700; color: var(--p-badTx, #B42318); }
 .rcs-fix-note { margin-top: 6px; font-size: 11.5px; line-height: 1.45; color: var(--p-tx3, #56696E); }
 .rcs-fix-compare {
@@ -136,5 +172,11 @@
   .rack-panel [role="tablist"] > [role="tab"] { flex-shrink: 0; white-space: nowrap; margin-bottom: 0; min-height: 44px; padding-left: 6px; padding-right: 6px; }
   .rcs-stat dd { font-size: 18px; }
   .rcs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* Super Admin on a phone: one serial per row, a 44 px pencil beside the full serial */
+  .rcs-grid:has(.rcs-fix) { grid-template-columns: minmax(0, 1fr); }
+  .rcs-fix { width: 44px; height: 44px; }
+  .rcs-sn:has(.rcs-fix) { min-height: 46px; }
+  .rcs-sn:has(.rcs-fix) .rcs-sn-text { padding: 13px 0; font-size: 13.5px; }
+  .rcs-sn:has(.rcs-fix) .rcs-n { padding-top: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { .rcs-chip, .rcs-fix, .rcs-btn-1, .rcs-btn-2 { transition: none; } .rcs-chip:active, .rcs-btn-1:active, .rcs-btn-2:active { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .rcs-chip, .rcs-fix, .rcs-btn-1, .rcs-btn-2, .rcs-card-btn, .rcs-fix-kind { transition: none; } .rcs-chip:active, .rcs-btn-1:active, .rcs-btn-2:active, .rcs-card-btn:active { transform: none; } }
