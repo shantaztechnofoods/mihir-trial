@@ -23,6 +23,8 @@
     "reportShows",
     "resolveReportMaster",
     "rptCompany",
+    "rptCriticalItems",
+    "rptWhen",
     "serializeReportMaster"
   ],
   "dependsOn": {

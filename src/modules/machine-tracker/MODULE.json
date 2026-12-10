@@ -36,7 +36,9 @@
       "machineReportRef",
       "printWithTitle",
       "resolveReportMaster",
-      "rptCompany"
+      "rptCompany",
+      "rptCriticalItems",
+      "rptWhen"
     ],
     "trial-certificate": [
       "TrialCertificateModal",
@@ -82,6 +84,7 @@
     "stores/handoverStore.js",
     "stores/localDate.js",
     "stores/machinesStore.js",
+    "stores/outwardStore.js",
     "stores/pendingItemsStore.js",
     "stores/ratingsStore.js",
     "stores/signaturesStore.js"

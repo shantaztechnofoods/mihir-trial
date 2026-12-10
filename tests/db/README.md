@@ -138,3 +138,15 @@ BOM Outward jobs, Part received / Work completed updates, caption edits, reading
 and the 082 Release still work; after Release the blocked actions work again; a cascade delete of a
 held machine still removes its attachments). Read-only check after applying:
 `supabase/ops/083_hold_blocks_more_check.sql`.
+
+## 084 — Super Admin corrects a critical serial (owner 2026-12-10 14:35 IST)
+
+`bash tests/db/build_local_db.sh 084` then
+`su postgres -c "psql -q -d erp_test -f tests/db/084_correct_critical_serial_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'`
+(anon / Admin / Production / a disabled Super Admin refused with 42501; reason, empty, same, stale
+and unknown-source inputs refused; a duplicate for the same part on any machine or record refused
+with 23505 naming the machine; the BOM-issue serial, a pending-part receipt serial and a pending
+job's part serial are each corrected in their own record with every other field kept; one
+critical_serial_corrected audit row per correction; outward_log keeps no direct UPDATE and receipts
+stay append-only for app users; stock, items and other machines untouched). Read-only check after
+applying: `supabase/ops/084_correct_critical_serial_check.sql`.

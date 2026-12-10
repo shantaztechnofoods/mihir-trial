@@ -76,6 +76,7 @@ import { createTrialCertificateHandlers } from "../modules/trial-certificate/han
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
 import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
 import { useMachineTrackerHooks } from "../modules/machine-tracker/hooks.js";
+import { createSerialCorrectionHandler } from "../modules/machine-tracker/handlers.js";   // 2026-12-10 (owner 14:35 IST): Super Admin corrects a critical serial
 import { makeShellCall } from "./shellCall.js";
 import { APP_BUILD } from "../shared/buildInfo.js";
 import { fmtDate, recomputeStatus, roundQty } from "../shared/format.js";
@@ -1307,6 +1308,7 @@ export default function App() {
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
   const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
+  const { handleCorrectCriticalSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST), Super Admin only; DB: correct_critical_serial (084)
   repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
   Object.assign(shellRegistry, { "inventory.removeRackMachine": handleRemoveRackMachine, "inventory.addOutward": handleAddOutward });
 
@@ -1440,6 +1442,7 @@ export default function App() {
                               onIssuePendingPart={handleIssuePendingPart}
                               onPullBackHandover={guarded.pullBackHandover}
                               onDeleteMachine={guarded.deleteMachine} onSetMachineHold={guarded.setMachineHold}
+                              onCorrectCriticalSerial={handleCorrectCriticalSerial}
                               /* Phase 1 — raise a fault mid-work */
                               onRaisePendingItem={guarded.raisePending}
                               /* Migration 036 — release a machine off the rack */

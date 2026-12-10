@@ -97,6 +97,8 @@ PATH_MAP = [
     # 2026-12-09 (H2) null rows: rows are cleaned where the stores load (fetchAll / safeList)
     (r"^src/utils/(safeList|fetchAll)\.js", ["null-rows", "store-audit", "go-live-workflows", "inward-outward-stock"]),
     (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle", "null-rows"]),
+    # 2026-12-10 critical serials on the rack (read-only view over reports rptCriticalItems)
+    (r"^(src/modules/machine-tracker/(rackSerials|RackCriticalSerials)|tests/e2e/rack-critical-serials)", MT + ["rack-critical-serials"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes"]),

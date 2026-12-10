@@ -51,7 +51,7 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
-import { installBigMoments } from "../../shared/motion/bigMoments.js";
+import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel } from "./RackCriticalSerials.jsx";   // 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -139,7 +139,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   checklistResponses = [],
   // 2026-10-30 — Item Master, so a pending job can name the missing part by code.
   items = {},
-  onUploadAttachment, onDeleteAttachment, onResolvePendingItem, onReceivePendingItem, onPullBackHandover, onSetMachineHold, onDeleteMachine = null,
+  onUploadAttachment, onDeleteAttachment, onResolvePendingItem, onReceivePendingItem, onPullBackHandover, onSetMachineHold, onDeleteMachine = null, onCorrectCriticalSerial = null,
   // Migration 028 — During-Work checklist handler. Optional; button hides when
   // no template is configured for the machine's current department.
   onSubmitDuringWorkChecklist,
@@ -2952,7 +2952,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     Missing: {niList.slice(0, 2).map(missingLabel).join(", ")}{niN > 2 ? ` +${niN - 2} more` : ""}
                                   </div>
                                 )}
-                                {sl.status === "assembled" && (
+                                <RackSerialsChip slotId={sl.id} machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers }} onOpen={() => { setRackPanelTab("serials"); setRackPanel(sl.id); }} />{sl.status === "assembled" && (
                                   <>
                                     <div className="text-[9px] font-bold mt-1 px-1.5 py-0.5 rounded-full inline-block"
                                          style={{ background: "rgba(21,128,61,0.10)", color: "#15803d" }}>✓ Assembled{niN ? ` · ${niN} part${niN === 1 ? "" : "s"} owed` : ""}</div>
@@ -3142,7 +3142,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     )}
                     <div className="px-4 sm:px-5 pt-3">
                       <div role="tablist" className="flex gap-1 border-b" style={{ borderColor: "var(--border-subtle)" }}>
-                        {[["bom", `BOM Items (${lines.length})`], ["stock", "Stock Status"], ["history", `History (${history.length})`]].map(([k, l]) => (
+                        {[["bom", `BOM Items (${lines.length})`], ["stock", "Stock Status"], ["history", `History (${history.length})`], ["serials", <RackSerialsTabLabel machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers }} />]].map(([k, l]) => (
                           <button key={k} role="tab" aria-selected={rackPanelTab === k} type="button" onClick={() => setRackPanelTab(k)}
                                   className="px-3 py-2 text-[12.5px] font-bold -mb-px"
                                   style={{ color: rackPanelTab === k ? color : "var(--text-muted)", borderBottom: `2px solid ${rackPanelTab === k ? color : "transparent"}` }}>{l}</button>
@@ -3193,7 +3193,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           )}
                         </div>
                       )}
-                      {rackPanelTab === "history" && (
+                      {rackPanelTab === "serials" && <RackSerialsPanel machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={currentUser?.role === "super_admin" ? onCorrectCriticalSerial : null} />}{rackPanelTab === "history" && (
                         <div className="py-2">
                           {history.length === 0 ? <div className="py-6 text-center text-[12px]" style={{ color: "var(--text-muted)" }}>No history for this rack yet.</div> : (
                             <ol className="space-y-1.5">

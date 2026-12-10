@@ -1,0 +1,140 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   RACK — CRITICAL SERIALS (2026-12-10, owner 11:04 IST; preview yes 14:23 IST)
+   The "Critical Serials" tab of the Rack Details panel and the "Serials (N)"
+   chip on a rack card. Read-only view. Colours come from the ERP --p-* tokens
+   (world-ui.css), so light and dark both follow the app theme.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── the chip on a rack card (violet = rack) ─────────────────────────────── */
+.rcs-chip {
+  margin-top: 6px; display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%;
+  min-height: 30px; padding: 0 6px; border-radius: 8px; cursor: pointer;
+  font-size: 10.5px; font-weight: 800; line-height: 1.15; white-space: nowrap;
+  background: var(--p-infoBg, #ECECFB); color: var(--p-infoTx, #3A3FB0); box-shadow: inset 0 0 0 1px var(--p-infoLine, rgba(58, 63, 176, .35));
+  transition: background-color .15s ease-out, transform .12s ease-out;
+}
+@media (hover: hover) and (pointer: fine) { .rcs-chip:hover { background: color-mix(in srgb, var(--p-infoBg, #ECECFB) 70%, var(--p-infoTx, #3A3FB0) 12%); } }
+.rcs-chip:active { transform: scale(.97); }
+
+/* ── the tab body ────────────────────────────────────────────────────────── */
+.rcs { padding: 14px 0 6px; display: flex; flex-direction: column; gap: 12px; font-variant-numeric: tabular-nums; }
+.rcs-head { display: flex; flex-direction: column; gap: 10px; }
+.rcs-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; }
+.rcs-stat { margin: 0; padding: 8px 10px; border-radius: 12px; background: var(--p-s2, #F5F8F9); box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4); }
+.rcs-stat dt { font-size: 10.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--p-tx3, #56696E); letter-spacing: .01em; }
+.rcs-stat dd { margin: 2px 0 0; font-size: 20px; font-weight: 800; line-height: 1.1; color: var(--p-tx1, #0C1B1E); }
+.rcs-stat[data-tone="ok"] dd { color: var(--p-okTx, #11703F); }
+.rcs-stat[data-tone="warn"] dd { color: var(--p-warnTx, #8C4B00); }
+.rcs-of { font-size: 13px; font-weight: 700; color: var(--p-tx3, #56696E); }
+
+.rcs-find { display: flex; flex-direction: column; gap: 4px; }
+.rcs-find-label { font-size: 10.5px; font-weight: 700; color: var(--p-tx3, #56696E); }
+.rcs-find input {
+  width: 100%; min-height: 42px; padding: 0 12px; border-radius: 10px; font-size: 14px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--p-s1, #FFFFFF); color: var(--p-tx1, #0C1B1E); border: 1px solid var(--p-line2, #B8C7CA); outline: none;
+}
+.rcs-find input::placeholder { font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--p-tx3, #56696E); opacity: .8; }
+.rcs-find input:focus-visible { border-color: var(--p-ring, #007680); box-shadow: 0 0 0 3px var(--p-ringHalo, rgba(0, 118, 128, .22)); }
+.rcs-nomatch { padding: 18px 0; text-align: center; font-size: 12.5px; color: var(--p-tx3, #56696E); }
+
+/* one part = one card; the left edge carries its status colour */
+.rcs-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.rcs-part {
+  border-radius: 14px; padding: 12px 14px 10px; background: var(--p-s1, #FFFFFF);
+  box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4), inset 3px 0 0 var(--p-okSolid, #1D8A50);
+}
+.rcs-part[data-tone="warn"] { box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4), inset 3px 0 0 var(--p-warnSolid, #D98A0B); }
+.rcs-part-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.rcs-part-id { min-width: 0; }
+.rcs-name { font-size: 14px; font-weight: 800; line-height: 1.25; color: var(--p-tx1, #0C1B1E); overflow-wrap: anywhere; }
+.rcs-meta { margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--p-tx2, #34484C); }
+.rcs-meta b { font-weight: 800; color: var(--p-tx1, #0C1B1E); }
+.rcs-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--p-muted2, rgba(12, 27, 30, .065)); color: var(--p-tx2, #34484C); }
+.rcs-pill {
+  flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; white-space: nowrap; background: var(--p-okBg, #E3F3E8); color: var(--p-okTx, #11703F);
+}
+.rcs-pill[data-tone="warn"] { background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); }
+.rcs-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* the serial grid: equal columns, number column right-aligned, mono serials */
+.rcs-grid { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 6px; }
+.rcs-sn {
+  min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 8px;
+  min-height: 32px; padding: 0 10px; border-radius: 8px; background: var(--p-muted, rgba(12, 27, 30, .035)); box-shadow: inset 0 0 0 1px var(--p-hair, rgba(12, 27, 30, .08));
+}
+.rcs-n { font-size: 10.5px; font-weight: 700; color: var(--p-tx3, #56696E); text-align: right; }
+.rcs-sn-text { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; font-weight: 700; color: var(--p-tx1, #0C1B1E); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; }
+
+/* Super Admin only: the pencil on a serial and the correct-serial sheet (2026-12-10 14:35 IST) */
+.rcs-sn:has(.rcs-fix) { min-height: 40px; padding-right: 3px; }
+.rcs-fix {
+  width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; border: 0; cursor: pointer;
+  background: transparent; color: var(--p-tx3, #56696E); transition: background-color .15s ease-out, color .15s ease-out;
+}
+.rcs-fix:hover, .rcs-fix:focus-visible { background: var(--p-priWash, #E0F1F2); color: var(--p-priTx, #00636B); outline: none; }
+.rcs-fix:focus-visible { box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+.rcs-sheet-backdrop { position: fixed; inset: 0; z-index: 75 !important; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(12, 27, 30, .45); backdrop-filter: blur(8px); }
+.rcs-sheet {
+  width: 100%; max-width: 440px; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; max-height: calc(100dvh - 32px);
+  background: var(--p-s1, #FFFFFF); color: var(--p-tx1, #0C1B1E); box-shadow: 0 0 0 1px var(--p-line, #D9E2E4), 0 24px 70px rgba(12, 27, 30, .25);
+}
+.rcs-sheet-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--p-hair, rgba(12, 27, 30, .08)); }
+.rcs-sheet-title { font-size: 17px; font-weight: 800; }
+.rcs-sheet-sub { margin-top: 2px; font-size: 12.5px; color: var(--p-tx3, #56696E); }
+.rcs-sheet-x { width: 44px; height: 44px; flex-shrink: 0; margin: -8px -10px 0 0; border: 0; border-radius: 10px; background: transparent; color: var(--p-tx2, #34484C); font-size: 16px; font-weight: 700; cursor: pointer; }
+.rcs-sheet-x:hover { background: var(--p-muted2, rgba(12, 27, 30, .065)); }
+.rcs-sheet-body { padding: 14px 18px 4px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+.rcs-fix-row { display: flex; align-items: baseline; gap: 10px; font-size: 13px; padding: 4px 0 6px; }
+.rcs-fix-k { width: 104px; flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--p-tx3, #56696E); }
+.rcs-fix-old { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: var(--p-badTx, #B42318); text-decoration: line-through; text-decoration-thickness: 1.5px; }
+.rcs-fix-new { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 800; color: var(--p-okTx, #11703F); }
+.rcs-fix-label { margin-top: 6px; font-size: 12px; font-weight: 700; color: var(--p-tx2, #34484C); }
+.rcs-fix-input {
+  width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; font-size: 15px; resize: vertical;
+  background: var(--p-s1, #FFFFFF); color: var(--p-tx1, #0C1B1E); border: 1px solid var(--p-line2, #B8C7CA); outline: none;
+}
+#rcs-fix-serial { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; letter-spacing: .02em; }
+.rcs-fix-input:focus-visible { border-color: var(--p-ring, #007680); box-shadow: 0 0 0 3px var(--p-ringHalo, rgba(0, 118, 128, .22)); }
+.rcs-fix-input[aria-invalid="true"] { border-color: var(--p-badSolid, #C9271C); box-shadow: 0 0 0 3px var(--p-badHalo, rgba(201, 39, 28, .16)); }
+.rcs-fix-reason { min-height: 64px; font-family: inherit; }
+.rcs-fix-err { margin-top: 4px; font-size: 12.5px; font-weight: 700; color: var(--p-badTx, #B42318); }
+.rcs-fix-note { margin-top: 6px; font-size: 11.5px; line-height: 1.45; color: var(--p-tx3, #56696E); }
+.rcs-fix-compare {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; padding: 16px 12px; margin-bottom: 6px; border-radius: 12px;
+  font-size: 17px; background: var(--p-s2, #F5F8F9); box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4);
+}
+.rcs-fix-arrow { font-size: 18px; font-weight: 800; color: var(--p-tx3, #56696E); }
+.rcs-sheet-foot { display: flex; gap: 8px; padding: 12px 18px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--p-hair, rgba(12, 27, 30, .08)); }
+.rcs-btn-1, .rcs-btn-2 { min-height: 48px; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; transition: transform .12s ease-out, background-color .15s ease-out; }
+.rcs-btn-1 { flex: 2; border: 0; color: var(--p-onPri, #FFFFFF); background: var(--p-pri, #007680); box-shadow: var(--p-priShadow, none); }
+.rcs-btn-1:hover:not(:disabled) { background: var(--p-priHov, #00636B); }
+.rcs-btn-2 { flex: 1; background: transparent; color: var(--p-tx2, #34484C); border: 1px solid var(--p-line2, #B8C7CA); }
+.rcs-btn-1:active:not(:disabled), .rcs-btn-2:active:not(:disabled) { transform: scale(.97); }
+.rcs-btn-1:disabled, .rcs-btn-2:disabled { opacity: .7; cursor: default; }
+@media (max-width: 767px) {
+  .rcs-sheet-backdrop { align-items: flex-end; padding: 0; }
+  .rcs-sheet { max-width: none; border-radius: 18px 18px 0 0; max-height: 92dvh; }
+}
+
+.rcs-note { margin-top: 8px; font-size: 12px; line-height: 1.4; color: var(--p-tx2, #34484C); }
+.rcs-note[data-tone="warn"] { color: var(--p-warnTx, #8C4B00); font-weight: 700; }
+.rcs-src { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--p-hair, rgba(12, 27, 30, .08)); display: flex; flex-direction: column; gap: 2px; font-size: 11px; line-height: 1.4; color: var(--p-tx3, #56696E); }
+
+.rcs-empty { padding: 28px 12px; text-align: center; }
+.rcs-empty-title { font-size: 14px; font-weight: 800; color: var(--p-tx1, #0C1B1E); }
+.rcs-empty-sub { margin-top: 4px; font-size: 12.5px; color: var(--p-tx3, #56696E); }
+
+/* ── Rack Details panel on a phone: with the fourth tab ("Serials" on a phone)
+   the four tabs sit closer together; on a very narrow phone the tab row
+   scrolls sideways inside its own row, so the panel never scrolls sideways.
+   Phone only; the desktop tab row is unchanged. ─────────────────────────── */
+@media (max-width: 767px) {
+  .rack-panel [role="tablist"] { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; flex-wrap: nowrap; }
+  .rack-panel [role="tablist"]::-webkit-scrollbar { display: none; }
+  .rack-panel [role="tablist"] > [role="tab"] { flex-shrink: 0; white-space: nowrap; margin-bottom: 0; min-height: 44px; padding-left: 6px; padding-right: 6px; }
+  .rcs-stat dd { font-size: 18px; }
+  .rcs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { .rcs-chip, .rcs-fix, .rcs-btn-1, .rcs-btn-2 { transition: none; } .rcs-chip:active, .rcs-btn-1:active, .rcs-btn-2:active { transform: none; } }
