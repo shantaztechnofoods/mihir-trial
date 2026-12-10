@@ -2,6 +2,7 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
+import { SaveLabel } from "../../shared/ui/primitives.jsx";
 import { Section } from "./settingsUi.jsx";
 
 // ─── Migration 029 — Department-employee assignment row ────────────────────
@@ -217,7 +218,7 @@ export function EmployeeMembersPanel({ members = [], canConfig = false, onSave }
             <button onClick={save} disabled={busy}
                     className="text-[11px] font-black text-slate-900 px-4 py-1.5 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ background: "#15803d", color: "#ffffff" }}>
-              {busy ? "Saving…" : "Save"}
+              <SaveLabel busy={busy}>Save</SaveLabel>
             </button>
             <button onClick={() => { setEditing(null); setErr(""); }} disabled={busy}
                     className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-50">

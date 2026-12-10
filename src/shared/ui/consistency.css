@@ -112,3 +112,113 @@
     min-height: var(--btn-h-primary-lg);
   }
 }
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   BIG UI v1 (2026-12-10, owner approved idea #4 in chat at 17:46).
+   Bigger, readable text and buttons for factory workers. VISUAL ONLY.
+
+     Buttons   every <Btn> (.erp-btn): min 40px desktop, 44px phone (<=768px);
+               text 14px. Compact xs Btn: 32px desktop, 44px phone.
+     Text      small labels never under 12px; table data and paragraphs 13px
+               desktop, 14px phone (labels stay 12px).
+     Save      .erp-btn-label / -spin / -done: the "Saving…" → "Saved ✓" label of
+               a save button (primitives.jsx SaveLabel). The spinner stops and the
+               swap does not move under prefers-reduced-motion.
+
+   The page rules start with `html body .app-shell main:is(<pages>)` so they beat
+   the older 11px !important floor (index.css "Glitch sweep") and the 36px header
+   rule (glass.css D2). Machine Tracker (data-page="machines") is LOCKED and is
+   not in the list. Printed sheets (.mr-paper, .rpt-sheet) are excluded.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --btn-min-h: 40px;
+  --btn-min-h-xs: 32px;
+  --btn-min-h-touch: 44px;
+  --fs-min: 12px;
+  --fs-data: 13px;
+  --fs-data-touch: 14px;
+  --btn-off-bg: #E2E8F0;
+  --btn-off-line: #CBD5E1;
+  --btn-off-ink: #475569;
+}
+:root[data-theme="dark"] {
+  --btn-off-bg: #1E293B;
+  --btn-off-line: #334155;
+  --btn-off-ink: #CBD5E1;
+}
+
+@media screen {
+  /* ── Btn: one readable height, everywhere it is used ── */
+  html body .erp-btn:not([class*="min-h-"]) { min-height: var(--btn-min-h); }
+  html body .erp-btn.erp-btn-xs:not([class*="min-h-"]) { min-height: var(--btn-min-h-xs); }
+
+  /* ── Save label: spinner, "Saving…", "Saved ✓" ── */
+  .erp-btn-label, .erp-btn-swap { display: inline-flex; align-items: center; gap: 6px; }
+  .erp-btn-spin {
+    width: 14px; height: 14px; flex: none; border-radius: 999px;
+    border: 2px solid currentColor; border-right-color: transparent; opacity: .85;
+  }
+  .erp-btn-done { font-weight: 600; }
+  /* A button whose own label already reads "Saved ✓" does not also need the motion3 green ✓ layer
+     (SuccessTick) on top of it: that layer covered the words for its ~1 s. Same meaning, words win. */
+  button:has(> .erp-btn-label[data-btn-state="done"]) > .wu-savetick { display: none; }
+  @media (prefers-reduced-motion: no-preference) {
+    .erp-btn-spin { animation: erp-btn-spin .7s linear infinite; }
+    .erp-btn-swap { animation: erp-btn-swap .16s ease-out both; }
+  }
+  @keyframes erp-btn-spin { to { transform: rotate(360deg); } }
+  @keyframes erp-btn-swap { from { opacity: 0; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+
+  /* ── Text floor: small labels never under 12px ── */
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"])
+    :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .sp-pill):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *),
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"])
+    :is([style*="font-size: 8px"], [style*="font-size: 9px"], [style*="font-size: 9.5px"], [style*="font-size: 10px"], [style*="font-size: 10.5px"], [style*="font-size: 11px"], [style*="font-size: 11.5px"]):not(svg *):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *) {
+    font-size: var(--fs-min) !important;
+  }
+
+  /* ── Data: table cells and paragraphs 13px ── */
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"])
+    :is(table:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\]) td, td:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\]), td :is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\]):not(.wu-status):not(.chip):not(.pill), p:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\])):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *) {
+    font-size: var(--fs-data) !important;
+  }
+
+  /* ── Text buttons: 14px words, 40px tall (buttons inside table rows keep their size) ── */
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"])
+    button:is([class*="px-2.5"], [class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"], .w-full[class*="py-"]):not(td *):not(th *):not([role="tab"]):not(.rounded-full):not([aria-hidden="true"]):not([class*="min-h-"]):is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\], .text-\[13px\]):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *) {
+    font-size: 14px !important;
+  }
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"]) button:is([class*="px-2.5"], [class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"], .w-full[class*="py-"]):not(td *):not(th *):not([role="tab"]):not(.rounded-full):not([aria-hidden="true"]):not([class*="min-h-"]):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *),
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"]) .page-header .page-header-actions > :is(button, a),
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"]) .page-header .page-header-actions > div > button,
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"]) .theme-switch:not(.theme-switch-full) button {
+    min-height: var(--btn-min-h);
+  }
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"]) .theme-switch:not(.theme-switch-full) button { height: var(--btn-min-h); }
+}
+
+/* Phone (<=768px): 44px buttons, 14px data */
+@media screen and (max-width: 768px) {
+  html body .erp-btn:not([class*="min-h-"]), html body .erp-btn.erp-btn-xs:not([class*="min-h-"]) { min-height: var(--btn-min-h-touch); }
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"]) button:is([class*="px-2.5"], [class*="px-3"], [class*="px-4"], [class*="px-5"], [class*="px-6"], .w-full[class*="py-"]):not(td *):not(th *):not([role="tab"]):not(.rounded-full):not([aria-hidden="true"]):not([class*="min-h-"]):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *) { min-height: var(--btn-min-h-touch); }
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"])
+    :is(table:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\], .text-\[13px\]) td, td:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\], .text-\[13px\]), td :is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\], .text-\[13px\]):not(.wu-status):not(.chip):not(.pill), p:is(.text-xs, .text-\[10px\], .text-\[11px\], .text-\[12px\], .text-\[12\.5px\], .text-\[13px\])):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *) {
+    font-size: var(--fs-data-touch) !important;
+  }
+  /* phone popups already read 13px (world-ui.css "Every dialog is a bottom sheet"); never go below it */
+  html body .app-shell main:is([data-page="dashboard"], [data-page="inventory"], [data-page="inward"], [data-page="outward"], [data-page="pending"], [data-page="pipeline"], [data-page="vendors"], [data-page="analytics"], [data-page="ai"], [data-page="whatsapp"], [data-page="history"], [data-page="audit"], [data-page="settings"], [data-page="users"], [data-page="roles"]) .modal-backdrop :is(.text-\[8px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\]):not(.mr-paper *):not(.rpt-sheet *):not(.mt-premium *) { font-size: 13px !important; }
+}
+
+/* Phone header actions (Item Master: Price changes, Export, Import Items, + Add Item).
+   At 428-520px the four buttons shared one nowrap row (world-ui.css "Phone shell"), so
+   "+ Add Item" shrank to 26-78px and read "Add It". With three or more actions the row now
+   wraps: every button keeps its full label and its 44px height. Machine Tracker (locked)
+   keeps its own header rules. */
+@media screen and (max-width: 767.98px) {
+  main:not([data-page="machines"]) .page-header:has(> .page-header-actions > :nth-child(3)) .page-header-actions {
+    flex-wrap: wrap !important;
+  }
+  main:not([data-page="machines"]) .page-header .page-header-actions > button:is(:nth-child(n+3), :nth-last-child(n+3), :nth-child(2):nth-last-child(n+2)):not([aria-label^="Departments called"]) {
+    flex: 1 1 auto; min-width: max-content; min-height: 44px;
+  }
+}

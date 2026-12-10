@@ -29,7 +29,7 @@ function HealthSheet({ problems, onClose, onNavigate, canView }) {
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3" style={{ borderBottom: "1px solid var(--border, rgba(15,23,42,0.08))" }}>
           <div>
             <div className="text-[14px] font-bold" style={{ color: "var(--text-strong)" }}>Data health</div>
-            <div className="text-[11px]" style={{ color: "var(--text-dim)" }}>Show-only check of the data on this screen. Nothing is changed or blocked.</div>
+            <div className="text-[12px]" style={{ color: "var(--text-dim)" }}>Show-only check of the data on this screen. Nothing is changed or blocked.</div>
           </div>
           <button type="button" onClick={onClose} className="btn-ghost text-[12px] px-3 py-2 rounded-lg min-h-[44px]">Close</button>
         </div>
@@ -43,12 +43,12 @@ function HealthSheet({ problems, onClose, onNavigate, canView }) {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>{p.title}</div>
-                  <div className="text-[11px] font-semibold" style={{ color: p.severity === "error" ? "#b91c1c" : "#b45309" }}>
+                  <div className="text-[12px] font-semibold" style={{ color: p.severity === "error" ? "#b91c1c" : "#b45309" }}>
                     {p.severity === "error" ? "Problem" : "Check"} · {p.count}
                   </div>
                 </div>
                 {canOpen(p.where) && (
-                  <button type="button" onClick={() => open(p.where)} className="btn-ghost text-[11px] px-3 py-2 rounded-lg min-h-[44px] flex-shrink-0">
+                  <button type="button" onClick={() => open(p.where)} className="btn-ghost text-[12px] px-3 py-2 rounded-lg min-h-[44px] flex-shrink-0">
                     Open {PAGE_LABEL[p.where] || p.where} →
                   </button>
                 )}
@@ -58,7 +58,7 @@ function HealthSheet({ problems, onClose, onNavigate, canView }) {
                   <li key={`${ex.ref}-${n}`} className="text-[12px] break-words" style={{ color: "var(--text-muted)" }}>• {ex.label}</li>
                 ))}
                 {p.count > p.examples.length && (
-                  <li className="text-[11px]" style={{ color: "var(--text-dim)" }}>and {p.count - p.examples.length} more</li>
+                  <li className="text-[12px]" style={{ color: "var(--text-dim)" }}>and {p.count - p.examples.length} more</li>
                 )}
               </ul>
             </div>
@@ -88,7 +88,7 @@ export function DataHealthPanel({ problems, onNavigate, canView = null, variant 
             className="section-card w-full flex items-center justify-between gap-3 px-5 py-4 text-left min-h-[44px]">
       <span>
         <span className="block text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Data health</span>
-        <span className="block text-[10px]" style={{ color: "var(--text-dim)" }}>Self-check of stock, POs and machines · show only</span>
+        <span className="block text-[12px]" style={{ color: "var(--text-dim)" }}>Self-check of stock, POs and machines · show only</span>
       </span>
       <span className="text-[13px] font-bold" style={{ color: tone }}>{summary}</span>
     </button>

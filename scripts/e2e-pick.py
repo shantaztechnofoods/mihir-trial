@@ -72,6 +72,8 @@ COMPONENT_MAP = [
 PATH_MAP = [
     # 2026-12-10 part-serial search in the global search (admin only; read-only over reports rptCriticalItems)
     (r"^(src/app/layout/(partSerialIndex|GlobalSearch)|tests/e2e/part-serial-search)", ["part-serial-search", "voice-search", "role-visibility"]),
+    # 2026-12-10 big-ui: Btn heights / Saving… Saved ✓ / text floor / phone header wrap (shared primitives + consistency.css)
+    (r"^(src/shared/ui/(primitives\.jsx|consistency\.css)|tests/e2e/big-ui)", ["big-ui", "ui-polish-phone", "role-visibility", "store-audit", "stress-fixes", "inward-outward-stock"]),
     # 2026-12-07 one-submit lock, qty rules, phone-Back guard, issue serial re-check, inward draft → stress-fixes
     (r"^(src/shared/(inFlightLock|qtyRules|components/BackGuard|components/VendorSearchSelect)|src/modules/outward/issueGuards|src/modules/inward/inwardDraft|tests/e2e/stress-fixes)", ["stress-fixes", "store-audit"]),
     # motion / CSS / dialog shells → the ERP-wide frame budget (2026-11-05)

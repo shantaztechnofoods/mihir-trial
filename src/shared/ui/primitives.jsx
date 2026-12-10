@@ -31,7 +31,7 @@ export const StatusBadge = ({ status }) => {
   const cfg = statusConfig[status] || statusConfig.safe;
   const swap = useSwap(status);   // motion3: cross-fades when the status changes
   return (
-    <span key={status} className={`wu-status ${swap} inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold`} data-status={status}
+    <span key={status} className={`wu-status ${swap} inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[12px] font-semibold`} data-status={status}
           style={{ letterSpacing: "0.05em", ...cfg.style }}>
       {cfg.dot && <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: cfg.dot }} />}
       {cfg.label}
@@ -55,9 +55,9 @@ export const CustomTooltip = ({ active, payload, label }) => {
   return (
     <div className="rounded-xl p-3 text-xs"
          style={{ background: "rgba(255,255,255,0.98)", border: "1px solid var(--border-rim)", boxShadow: "0 12px 36px rgba(17,24,39,0.14)", backdropFilter: "blur(8px)" }}>
-      <p className="mb-1.5 font-semibold text-[10px] uppercase tracking-wide" style={{ color: "#64748b" }}>{label}</p>
+      <p className="mb-1.5 font-semibold text-[12px] uppercase tracking-wide" style={{ color: "#64748b" }}>{label}</p>
       {payload.map((p, i) => (
-        <p key={i} style={{ color: p.color }} className="font-bold text-[11px] flex items-center gap-1.5">
+        <p key={i} style={{ color: p.color }} className="font-bold text-[12px] flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: p.color }} />
           {p.name}: <span className="ml-auto pl-3 tabular-nums">{p.value}</span>
         </p>
@@ -68,9 +68,55 @@ export const CustomTooltip = ({ active, payload, label }) => {
 
 // ─── BUTTONS ─────────────────────────────────────────────────────────────────
 
-export const Btn = ({ variant = "ghost", size = "sm", onClick, children, className = "", autoFocus = false, type = "button", title, disabled = false }) => {
-  const base = "inline-flex items-center gap-1.5 font-medium rounded-lg cursor-pointer border select-none whitespace-nowrap spring-tap focus-ring";
-  const sizes = { xs: "text-[11px] px-2.5 py-1 leading-none", sm: "text-[12px] px-3 py-1.5", md: "text-[13px] px-4 py-2" };
+// big-ui (2026-12-10, owner 17:46) — a save button says what it is doing.
+//   busy  true while the save runs → spinner + "Saving…" (or busyLabel); the button is disabled.
+//   done  any value; each time it CHANGES to a new truthy value the label reads "Saved ✓"
+//         for SAVED_MS, then the normal label comes back. The first render never flashes.
+// Both only READ a flag the screen already keeps; they never start or change a save.
+export const SAVED_MS = 1200;
+
+// What a change of `done` means: "start" the Saved ✓ flash, "stop" it, or nothing.
+export const savedFlashStep = (prev, next) => (next === prev ? "none" : next ? "start" : "stop");
+
+export function useSavedFlash(done, ms = SAVED_MS) {
+  const [flash, setFlash] = React.useState(false);
+  const last = React.useRef(done);
+  React.useEffect(() => {
+    const step = savedFlashStep(last.current, done);
+    last.current = done;
+    if (step === "none") return undefined;
+    if (step === "stop") { setFlash(false); return undefined; }
+    setFlash(true);
+    const t = setTimeout(() => setFlash(false), ms);
+    return () => clearTimeout(t);
+  }, [done, ms]);
+  return flash;
+}
+
+// The label part on its own, for an existing save <button> that is not a <Btn>.
+export function SaveLabel({ busy = false, done = null, busyLabel = "Saving…", doneLabel = "Saved ✓", children }) {
+  const flash = useSavedFlash(done);
+  const state = busy ? "busy" : flash ? "done" : "idle";
+  return (
+    <span className="erp-btn-label" data-btn-state={state} aria-live="polite">
+      {state === "busy"
+        ? <span key="busy" className="erp-btn-swap"><span className="erp-btn-spin" aria-hidden="true" />{busyLabel}</span>
+        : state === "done"
+          ? <span key="done" className="erp-btn-swap erp-btn-done">{doneLabel}</span>
+          : children}
+      {/* the action's own words stay in the button's name while it says Saving… / Saved ✓
+          (a quick next entry can still find and press "Submit Inward") */}
+      {state !== "idle" && <span className="sr-only">{children}</span>}
+    </span>
+  );
+}
+
+export const Btn = ({ variant = "ghost", size = "sm", onClick, children, className = "", autoFocus = false, type = "button", title, disabled = false,
+                      busy, done, busyLabel, doneLabel }) => {
+  const stateful = busy !== undefined || done !== undefined;
+  const off = disabled && !busy;   // a busy button is working, not switched off: it keeps its colour
+  const base = "erp-btn inline-flex items-center gap-1.5 font-medium rounded-lg cursor-pointer border select-none whitespace-nowrap spring-tap focus-ring";
+  const sizes = { xs: "erp-btn-xs text-[14px] px-2.5 py-1 leading-none", sm: "text-[14px] px-3 py-1.5", md: "text-[14px] px-4 py-2" };
   const variants = {
     primary:   "border-transparent btn-primary-brand",
     secondary: "btn-secondary",
@@ -84,16 +130,22 @@ export const Btn = ({ variant = "ghost", size = "sm", onClick, children, classNa
     orange:  "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100 hover:border-amber-300",
     purple:  "bg-purple-50 text-purple-700 border-purple-200 hover:bg-purple-100 hover:border-purple-300",
   };
-  const primaryStyle = variant === "primary" && disabled ? {
-    background: "rgba(46, 80, 214,0.35)", boxShadow: "none", color: "#7f1d1d",
+  // big-ui — a switched-off primary button was dark-red #7f1d1d text on 35% blue at 40% opacity
+  // (unreadable). Now: solid grey surface with slate ink, no extra fade (WCAG AA in light and dark).
+  const primaryStyle = variant === "primary" && off ? {
+    background: "var(--btn-off-bg, #E2E8F0)", borderColor: "var(--btn-off-line, #CBD5E1)", boxShadow: "none", color: "var(--btn-off-ink, #475569)",
   } : {};
   const waStyle = variant === "wa" ? { color: "#ffffff" } : {};
+  const offClass = off ? (variant === "primary" ? "cursor-not-allowed" : "opacity-40 cursor-not-allowed") : busy ? "cursor-progress" : "";
   // eslint-disable-next-line jsx-a11y/no-autofocus
   return (
-    <button type={type} onClick={onClick} autoFocus={autoFocus} title={title} disabled={disabled}
-      className={`${base} ${sizes[size]} ${variants[variant]} ${className} ${disabled ? "opacity-40 cursor-not-allowed" : ""}`}
+    <button type={type} onClick={onClick} autoFocus={autoFocus} title={title} disabled={disabled || !!busy}
+      aria-busy={busy ? true : undefined}
+      className={`${base} ${sizes[size]} ${variants[variant]} ${className} ${offClass}`}
       style={{ ...primaryStyle, ...waStyle }}>
-      {children}
+      {stateful
+        ? <SaveLabel busy={!!busy} done={done} busyLabel={busyLabel} doneLabel={doneLabel}>{children}</SaveLabel>
+        : children}
     </button>
   );
 };
@@ -112,7 +164,7 @@ export function MetricCard({ label, value, delta, deltaUp, icon, barPct, barColo
       }}
     >
       <div className="flex items-start justify-between mb-2.5">
-        <div className="text-[11px] font-semibold uppercase tracking-[0.08em]" style={{ color: "var(--text-muted)" }}>{label}</div>
+        <div className="text-[12px] font-semibold uppercase tracking-[0.08em]" style={{ color: "var(--text-muted)" }}>{label}</div>
         {icon && (
           <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base flex-shrink-0 -mt-0.5 -mr-0.5"
                style={{ background: color + "14", color }}>
@@ -125,7 +177,7 @@ export function MetricCard({ label, value, delta, deltaUp, icon, barPct, barColo
         <Count value={value} format={{ useGrouping: false, maximumFractionDigits: 20 }} />
       </div>
       {delta && (
-        <div className={`text-[10px] font-bold flex items-center gap-1 mt-1.5 ${
+        <div className={`text-[12px] font-bold flex items-center gap-1 mt-1.5 ${
           deltaUp !== undefined ? (deltaUp ? "text-emerald-600" : "text-red-600") : ""
         }`} style={deltaUp === undefined ? { color: "var(--text-muted)" } : {}}>
           {deltaUp !== undefined && (deltaUp ? "▲ " : "▼ ")}{delta}
@@ -150,7 +202,7 @@ export function SectionHeader({ children, tag }) {
   return (
     <div className="flex items-center gap-2.5 mb-4">
       <h2 className="text-[13px] font-semibold tracking-tight" style={{ color: "var(--text-strong)" }}>{children}</h2>
-      {tag && <span className="text-[10px] font-medium px-2 py-0.5 rounded-full tracking-wide"
+      {tag && <span className="text-[12px] font-medium px-2 py-0.5 rounded-full tracking-wide"
                      style={{ background: "var(--status-info-bg)", color: "var(--status-info-color)", border: "1px solid var(--status-info-border)" }}>{tag}</span>}
     </div>
   );

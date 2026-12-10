@@ -72,7 +72,7 @@ export default class SafeBoundary extends Component {
         <div style={{ fontWeight: 800, fontSize: 13, color: "#b91c1c" }}>
           {this.props.message ? `⚠️ ${this.props.message}` : <>⚠️ Something went wrong{this.props.label ? ` — ${this.props.label}` : ""}</>}
         </div>
-        <div style={{ fontSize: 11, color: "#6b7280", marginTop: 2, wordBreak: "break-word" }}>{msg}</div>
+        <div style={{ fontSize: 12, color: "#6b7280", marginTop: 2, wordBreak: "break-word" }}>{msg}</div>
         <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           <button type="button" onClick={this.reset}
                   style={{ fontSize: 12, fontWeight: 700, padding: "6px 12px", borderRadius: 8, border: "1px solid #cbd5e1", background: "#fff", color: "#1f2937", cursor: "pointer", minHeight: 36 }}>

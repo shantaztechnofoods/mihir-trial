@@ -60,7 +60,8 @@
     "shared/ui/OrgLayout.jsx",
     "shared/ui/SignaturePad.jsx",
     "shared/ui/ThemeSwitch.jsx",
-    "shared/ui/Topbar.jsx"
+    "shared/ui/Topbar.jsx",
+    "shared/ui/primitives.jsx"
   ],
   "core": {
     "auth": [
