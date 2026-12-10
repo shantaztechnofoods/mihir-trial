@@ -19,10 +19,12 @@ const login = await p.evaluate(() => {
   const btn = [...document.querySelectorAll("button")].find((x) => /Sign In/.test(x.textContent));
   const r = btn.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
   return { aria: fx.getAttribute("aria-hidden"), pe: getComputedStyle(fx).pointerEvents, pos: getComputedStyle(fx).position, greet: (card && card.textContent) || "",
-    cap: !!document.querySelector(".fx--card .fx-cap"), hitOk: btn.contains(hit), snow: document.querySelectorAll(".fx--login .fx-flake").length, sleigh: !!document.querySelector(".fx--login .fx-sleigh") };
+    cap: !!document.querySelector(".fx--card .fx-cap"), hitOk: btn.contains(hit), snow: document.querySelectorAll(".fx--login .fx-flake").length, sleigh: !!document.querySelector(".fx--login .fx-sleigh"),
+    sleighTop: document.querySelector(".fx--login .fx-sleigh").offsetTop / innerHeight };
 });
 ok("login: Christmas layer renders (moon, snow, sleigh, card rim)", login.snow > 0 && login.sleigh && login.cap, JSON.stringify(login));
 ok("login: greeting Merry Christmas on the card", /Merry Christmas/.test(login.greet));
+ok("login: the sleigh flies in the sky band above the logo (its own variables, not the page's --sy)", login.sleighTop < 0.15, String(login.sleighTop));
 ok("login: layer is decorative (aria-hidden, pointer-events none, absolute)", login.aria === "true" && login.pe === "none" && login.pos === "absolute");
 ok("login: Sign In is the element under its own centre (layer never takes the click)", login.hitOk);
 if (SHOTS) await p.screenshot({ path: `${SHOTS}/e2e-christmas-login-1366.png` });

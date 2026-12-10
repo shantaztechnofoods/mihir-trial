@@ -46,7 +46,7 @@
 /* sleigh: an ivory-gold silhouette with a soft static glow. One eased crossing past the moon
    (~11 s) in a 52 s cycle: X glides on an ease-in-out curve, an inner layer draws the arc (rise,
    then settle) and a slight scale gives depth. transform / opacity only, 2 GPU layers. */
-.fx-sleigh { position: absolute; left: 0; top: var(--sy, 9%); width: var(--sw, 240px); --fw: 100cqw; opacity: 0; will-change: transform, opacity; animation: fx-fly 52s 2.5s infinite; }
+.fx-sleigh { position: absolute; left: 0; top: var(--fx-sy, 9%); width: var(--fx-sw, 240px); --fw: 100cqw; opacity: 0; will-change: transform, opacity; animation: fx-fly 52s 2.5s infinite; }
 .fx-sleigh-arc { will-change: transform; animation: fx-arc 52s 2.5s infinite; filter: drop-shadow(0 0 6px rgba(246, 222, 160, .45)); }
 .fx-sleigh svg { width: 100%; height: auto; display: block; overflow: visible; }
 @keyframes fx-fly {
@@ -117,7 +117,7 @@ html:not([data-theme="dark"]) .fx--dash .fx-cap svg { filter: drop-shadow(0 1.5p
 .fx-zone .fx-orb { --ox: 30%; --oy: 52%; --os: 64px; }
 .fx-zone .fx-greet { left: calc(30% + 40px); top: 50%; margin-top: -15px; color: #7A4B00; background: #FFF6E3; border-color: rgba(176, 121, 20, .28); }
 html[data-theme="dark"] .fx-zone .fx-greet { color: #F1DCA7; background: #18292C; border-color: rgba(241, 220, 167, .24); }
-.fx-zone .fx-sleigh { --sy: 4px; --sw: 116px; }
+.fx-zone .fx-sleigh { --fx-sy: 4px; --fx-sw: 116px; }
 .fx-zone .fx-kite.k1 { --x: 24%; --y: 10%; --k: 30px; }
 .fx-zone .fx-kite.k2 { --x: 52%; --y: -4%; --k: 22px; }
 .fx-zone .fx-kite.k3 { --x: 72%; --y: 22%; --k: 18px; }
