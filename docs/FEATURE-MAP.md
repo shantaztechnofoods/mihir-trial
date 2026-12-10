@@ -155,7 +155,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   so it never truncates, the head's name under it, then the status words; rows line up across columns via CSS subgrid),
   a thin status stripe per tile (On hold red, Late / Near amber, on time green, Rack grey), a slim "No machines" note
   (CSS only) for an empty department, flow arrows between columns, "3 ready in total" sits under Ready's words. Status /
-  time words wrap only at their separator (`wrapParts` / `NiceWrap`, joins back to the same text). Line / 3D switch:
+  times never break inside (`wrapParts` / `NiceWrap` keep only a pure time tail like "2 days 4 h" on one line; joins back to
+  the same text); free text — On hold reasons, long head names — always shows in full, wrapped, never clipped or clamped
+  (watcher 2026-12-10; guarded by `tests/e2e/dashboard-v4-text.mjs` at 1280 / 1366 / 1440 / 390). Line / 3D switch:
   equal halves, CSS-only sliding pill (no `useTabIndicator` layout read). Speed: `LineColumns` + `MachineCard` memoised,
   stable open callback, memoised 3D element (a tap no longer re-renders the scene), the content swap runs after the
   tap's frame is painted (`useAfterPaint`), minute clock aligned to the minute and paused while the tab is hidden

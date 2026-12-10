@@ -37,22 +37,22 @@ class Line3DBoundary extends React.Component {
 
 const ICONS = { ok: Check, near: Timer, late: AlertTriangle, hold: PauseCircle, incoming: Inbox };
 
-// dashboard-v4 (owner 2026-12-09 18:12 "organise"): a status / time text breaks only at its
-// own separator ("Near limit ·" | "5h 47m left", "On hold –" | "Motor awaited",
-// "Late by" | "2 days 4 h"), never inside a time. Display only: the pieces join back to
-// exactly the same characters (innerText and every test regex unchanged).
+// dashboard-v4 (owner 2026-12-09 18:12 "organise"): a TIME never breaks in the middle — "Near limit ·" |
+// "5h 47m left", "Late by" | "2 days 4 h". Only a tail made purely of time words is kept on one
+// line; free text (an On hold reason, a rack slot) wraps normally and is never clipped (watcher
+// 2026-12-10). Display only: the pieces join back to exactly the same characters.
+const TIME_WORD = /^(?:\d+(?:h|m)?|h|m|min|day|days|left|ago|of)$/;
+export const isTimeText = (t) => { const w = String(t || "").trim().split(/\s+/); return w.length > 0 && w.length <= 6 && /^\d/.test(w[0]) && w.every((x) => TIME_WORD.test(x)); };
 export function wrapParts(text) {
   const t = String(text == null ? "" : text);
-  let m = /^(.+? [·–])( )(.+)$/.exec(t);
-  if (m) return [m[1], m[2], m[3]];
-  m = /^((?:Late|Over|Due) by)( )(.+)$/.exec(t);
-  if (m) return [m[1], m[2], m[3]];
+  const m = /^(.+? [·–])( )(.+)$/.exec(t) || /^((?:Late|Over|Due) by)( )(.+)$/.exec(t);
+  if (m && isTimeText(m[3])) return [m[1], m[2], m[3]];
   return [t];
 }
 function NiceWrap({ text }) {
   const parts = wrapParts(text);
   if (parts.length === 1) return parts[0];
-  return <><span className="dash-nw">{parts[0]}</span>{parts[1]}<span className="dash-nw">{parts[2]}</span></>;
+  return <>{parts[0]}{parts[1]}<span className="dash-nw">{parts[2]}</span></>;
 }
 
 function StatusLine({ line }) {
