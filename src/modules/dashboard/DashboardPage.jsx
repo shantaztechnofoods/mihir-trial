@@ -137,7 +137,9 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   const blockingMaterials = blockingAll.slice(0, 5);
 
   // Active machines (in-progress builds that need stage updates)
-  const activeMachines = machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").slice(0, 4);
+  // 2026-12-10 — the badge shows the real total; only the list below stays capped at 4.
+  const activeMachinesAll = machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued");
+  const activeMachines = activeMachinesAll.slice(0, 4);
 
   // 2026-10-31 — production overview, computed from live records only
   // (machine log, handovers, pending jobs). Same rules as Machine Tracker
@@ -442,7 +444,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>Production held up</div>
                 </div>
                 {blockingMaterials.length > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(217,119,6,0.08)", color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" }}>{blockingMaterials.length}</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(217,119,6,0.08)", color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" }}>{blockingAll.length}</span>
                 )}
               </div>
               {canOpen("pending") && <button onClick={() => go("pending")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Pending →</button>}
@@ -497,7 +499,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>In production</div>
                 </div>
                 {activeMachines.length > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(37,99,235,0.08)", color: "#2563eb", border: "1px solid rgba(37,99,235,0.22)" }}>{activeMachines.length}</span>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(37,99,235,0.08)", color: "#2563eb", border: "1px solid rgba(37,99,235,0.22)" }}>{activeMachinesAll.length}</span>
                 )}
               </div>
               {canOpen("machines") && <button onClick={() => go("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Tracker →</button>}

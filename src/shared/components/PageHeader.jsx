@@ -30,7 +30,7 @@ export function PageHeader({ title, subtitle, children }) {
       )}
       <div className="flex-1 min-w-[150px]">
         <h1 className="text-[17px] font-extrabold tracking-[-0.02em] leading-tight" style={{ color: "var(--text-strong)" }} title={plainText(title).trim() || undefined}>{title}</h1>
-        {subtitle && <div className="text-[11.5px] mt-1 leading-snug" style={{ color: "var(--text-dim)" }} title={plainText(subtitle).trim() || undefined}>{subtitle}</div>}
+        {subtitle && <div className="text-[12px] mt-1 leading-snug" style={{ color: "var(--text-dim)" }} title={plainText(subtitle).trim() || undefined}>{subtitle}</div>}
       </div>
       <ThemeSwitch className="flex-shrink-0" />
       {children && <div className="page-header-actions flex items-center gap-2 flex-wrap">{children}</div>}

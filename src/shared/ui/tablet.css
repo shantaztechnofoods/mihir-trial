@@ -31,7 +31,7 @@
   html body .app-shell .app-sidebar .sb-user-trigger > .flex-1 * { font-size: 0 !important; line-height: 0 !important; margin: 0 !important; }
   /* the count badge becomes a small corner pill on the icon */
   html body .app-shell .app-sidebar .sb-item > span[class*="rounded-full"]:last-child {
-    position: absolute; top: 2px; right: 2px; min-width: 16px !important; padding: 0 4px !important; font-size: 9px; line-height: 16px;
+    position: absolute; top: 2px; right: 2px; min-width: 16px !important; padding: 0 4px !important; font-size: 12px; line-height: 16px;
   }
   html body .app-shell .app-sidebar .sb-divider-top { padding-left: 8px; padding-right: 8px; }
   html body .app-shell .app-sidebar .sb-user-trigger { justify-content: center; padding-left: 0; padding-right: 0; }

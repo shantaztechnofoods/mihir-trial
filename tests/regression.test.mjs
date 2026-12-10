@@ -362,6 +362,15 @@ const AUDIT_EVENT_TYPES = [
   "work_day_override_set",
   // 2026-12-06 — Settings → Data & Backup full backup (Super Admin / Admin).
   "data_backup_downloaded", "data_backup_failed",
+  // 2026-12-10 (fix batch #10) — every audit type the screen code writes that the
+  // inventory was missing (each verified by grep; added only, none removed).
+  "vendor_add", "vendor_edit",
+  "po_approved", "po_rejected", "po_edited", "po_ordered", "po_receive_reversed", "followup_done",
+  "inventory_add", "inventory_edit", "inventory_correction", "stock_adjust",
+  "outward_bom", "outward_manual", "machine_rack_removed", "pending_cleared", "bom_updated",
+  "user_create", "user_edit", "user_delete", "user_password_reset", "user_disabled", "user_enabled",
+  "role_create", "role_edit", "role_delete", "role_reset",
+  "profile_update", "password_change",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {
@@ -370,6 +379,19 @@ for (const type of AUDIT_EVENT_TYPES) {
     assert.ok(
       has(src, `"${type}"`),
       `Audit event type "${type}" is no longer emitted anywhere in App.jsx.`
+    );
+  });
+}
+
+// 2026-12-10 (fix batch #10) — sign-in audit types are written by src/auth/AuthContext.jsx
+// (outside the screen code), so they are checked in that file.
+const AUTH_AUDIT_EVENT_TYPES = ["login", "logout", "login_failed"];
+for (const type of AUTH_AUDIT_EVENT_TYPES) {
+  test(`regression: auth audit event type "${type}" still emitted`, () => {
+    const src = read("src/auth/AuthContext.jsx");
+    assert.ok(
+      new RegExp(`type:\\s*"${type}"`).test(src),
+      `Audit event type "${type}" is no longer emitted by src/auth/AuthContext.jsx.`
     );
   });
 }

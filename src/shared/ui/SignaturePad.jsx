@@ -128,7 +128,7 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
 
   return (
     <div className="w-full">
-      <div id={hintId} aria-live="polite" className={"sig-pad-hint text-[11px] mb-2 " + (light ? "text-slate-500" : "text-slate-400")}>{hint}</div>
+      <div id={hintId} aria-live="polite" className={"sig-pad-hint text-[12px] mb-2 " + (light ? "text-slate-500" : "text-slate-400")}>{hint}</div>
       <canvas
         ref={canvasRef}
         width={WIDTH} height={HEIGHT}
@@ -139,18 +139,18 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
       />
       <div className="sig-pad-btns flex items-center gap-2 mt-3">
         <button type="button" onClick={clear}
-                className={light ? "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
+                className={light ? "min-h-[44px] text-[12px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "min-h-[44px] text-[12px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
           Clear
         </button>
         <div className="flex-1" />
         {onCancel && (
           <button type="button" onClick={onCancel}
-                  className={light ? "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "min-h-[44px] text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
+                  className={light ? "min-h-[44px] text-[12px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-300 bg-white hover:bg-slate-50 transition-all" : "min-h-[44px] text-[12px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all"}>
             Cancel
           </button>
         )}
         <button type="button" onClick={save} onTouchEnd={saveOnTouchEnd}
-                className="wu-sig-save min-h-[44px] text-[11px] font-black text-white px-4 py-1.5 rounded-lg transition-all"
+                className="wu-sig-save min-h-[44px] text-[12px] font-black text-white px-4 py-1.5 rounded-lg transition-all"
                 style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
           Save Signature
         </button>

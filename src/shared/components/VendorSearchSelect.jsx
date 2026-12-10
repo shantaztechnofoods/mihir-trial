@@ -132,21 +132,21 @@ export default function VendorSearchSelect({
       {!open && value && !disabled && (
         <button type="button" tabIndex={-1}
           onClick={(e) => { e.stopPropagation(); onChange("", null); setQuery(""); inputRef.current?.focus(); }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.08] text-[11px] transition-all"
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.08] text-[12px] transition-all"
           title="Clear">✕</button>
       )}
       {!open && !value && !disabled && (
-        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 text-[9px] pointer-events-none">▾</span>
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 text-[12px] pointer-events-none">▾</span>
       )}
       {open && !disabled && (
         <div className="absolute left-0 right-0 mt-1 rounded-lg overflow-hidden z-50"
              style={{ background: "#ffffff", border: "1px solid rgba(26,31,46,0.12)", boxShadow: "0 16px 48px rgba(15,20,28,0.12)" }}>
           <div ref={listRef} className="overflow-y-auto" style={{ maxHeight: 280 }}>
             {filtered.length === 0 ? (
-              <div className="px-3 py-4 text-center text-[11px] text-slate-500">
+              <div className="px-3 py-4 text-center text-[12px] text-slate-500">
                 <div className="text-2xl mb-1.5 opacity-40">🔍</div>
                 No vendors found
-                {effectiveQuery && <div className="text-[9px] text-slate-700 mt-0.5">for "{effectiveQuery}"</div>}
+                {effectiveQuery && <div className="text-[12px] text-slate-700 mt-0.5">for "{effectiveQuery}"</div>}
               </div>
             ) : (
               filtered.map((v, idx) => {
@@ -162,15 +162,15 @@ export default function VendorSearchSelect({
                       <span className="text-[8.5px] font-bold px-1.5 py-0.5 rounded uppercase tracking-wide flex-shrink-0"
                             style={{ background: "rgba(26,31,46,0.06)", color: "#6b7280" }}>{v.category}</span>
                     )}
-                    <span className="text-[11px] text-slate-900 truncate flex-1">{highlight(v.name, effectiveQuery)}</span>
-                    {v.phone && <span className="text-[9.5px] text-slate-500 font-mono flex-shrink-0 ml-2">{highlight(v.phone, effectiveQuery)}</span>}
-                    {v.city && <span className="text-[9px] text-slate-600 flex-shrink-0">{highlight(v.city, effectiveQuery)}</span>}
+                    <span className="text-[12px] text-slate-900 truncate flex-1">{highlight(v.name, effectiveQuery)}</span>
+                    {v.phone && <span className="text-[12px] text-slate-500 font-mono flex-shrink-0 ml-2">{highlight(v.phone, effectiveQuery)}</span>}
+                    {v.city && <span className="text-[12px] text-slate-600 flex-shrink-0">{highlight(v.city, effectiveQuery)}</span>}
                   </button>
                 );
               })
             )}
             {filtered.length >= maxVisible && (
-              <div className="px-3 py-1.5 text-center text-[9px] text-slate-700 border-t border-slate-200">
+              <div className="px-3 py-1.5 text-center text-[12px] text-slate-700 border-t border-slate-200">
                 Showing first {maxVisible} matches — refine search to narrow further
               </div>
             )}

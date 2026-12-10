@@ -539,10 +539,12 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                       {v?.phone && <a href={`tel:${v.phone}`} className="flex-1 text-center text-[9px] font-bold py-1.5 rounded-lg text-blue-400 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all"><LeadIcon e="📞" />Call</a>}
                       <button onClick={() => sendWA(po || { id: f.poId, vendor: f.vendor })} className="flex-1 text-center text-[9px] font-bold py-1.5 rounded-lg text-green-400 border border-green-500/30 bg-green-500/10 hover:bg-green-500/20 transition-all"><LeadIcon e="💬" />WA</button>
                     </div>
+                    {canDo("pipeline","ordered") && (
                     <button onClick={() => { setFuModal(f); setFuFreq(1); setFuCustom(""); }}
                             className="w-full text-[9px] font-bold py-1.5 rounded-lg text-purple-400 border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 transition-all mb-1.5">
                       ✓ Mark Follow-Up Done
                     </button>
+                    )}
                     <div className="flex gap-1">
                       {canDo("pipeline","receive") && (
                         <button onClick={() => handleReceive(f.poId)}
@@ -892,7 +894,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
               )}
               {["ordered","overdue"].includes(viewPO.status) && (() => {
                 const fu = followUps.find(f => f.poId === viewPO.id);
-                return fu ? (
+                return fu && canDo("pipeline","ordered") ? (
                   <button onClick={() => { setFuModal(fu); setViewPO(null); setFuFreq(1); setFuCustom(""); }}
                           className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-white border transition-all"
                           style={{ background:"#6d28d9", borderColor:"rgba(167,139,250,0.5)", color: "#ffffff" }}>
@@ -1031,7 +1033,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       )}
 
       {/* ── Follow-Up Done Modal ── */}
-      {fuModal && (
+      {fuModal && canDo("pipeline","ordered") && (
         <div className="modal-backdrop fixed inset-0 z-[55] flex items-center justify-center p-4"
              style={{ background:"rgba(17,24,39,0.45)", backdropFilter:"blur(12px)" }}
              onClick={e=>e.target===e.currentTarget&&setFuModal(null)}>

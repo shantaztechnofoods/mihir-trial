@@ -60,13 +60,15 @@
     "shared/ui/OrgLayout.jsx",
     "shared/ui/SignaturePad.jsx",
     "shared/ui/ThemeSwitch.jsx",
-    "shared/ui/Topbar.jsx"
+    "shared/ui/Topbar.jsx",
+    "shared/ui/primitives.jsx"
   ],
   "core": {
     "auth": [
       "auth/AuthContext.jsx",
       "auth/auditStore.js",
-      "auth/authStore.js"
+      "auth/authStore.js",
+      "auth/userEditLogic.js"
     ],
     "config": [
       "config/env.js"

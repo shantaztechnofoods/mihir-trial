@@ -2,6 +2,7 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
+import { SaveLabel } from "../../shared/ui/primitives.jsx";
 import { SLabel, Section } from "./settingsUi.jsx";
 import { CHECKLIST_STAGES, checklistStageLabel, duplicateActiveTemplates } from "../../utils/checklistLogic.js";
 
@@ -230,7 +231,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
             </button>
             {canConfig && (
               <button onClick={save} disabled={busy} className="text-[11px] font-black text-slate-900 px-4 py-1.5 rounded-lg disabled:opacity-50" style={{ background: "#15803d", color: "#fff" }}>
-                {busy ? "⏳ Saving…" : "Save Checklist"}
+                <SaveLabel busy={busy}>Save Checklist</SaveLabel>
               </button>
             )}
           </div>

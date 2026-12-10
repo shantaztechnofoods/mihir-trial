@@ -43,7 +43,9 @@ export default function SaveMorph({ busy = false, saved = null, hold = 1600, sav
           <span className="wu-sm-word">{savedText}</span>
         </span>
       ) : (
-        <span key={state} className={animate ? "wu-sm-in" : undefined}>{state === "saving" ? savingText : children}</span>
+        <span key={state} className={animate ? "wu-sm-in" : undefined}>
+          {state === "saving" ? <span className="erp-btn-swap"><span className="erp-btn-spin" aria-hidden="true" />{savingText}</span> : children}
+        </span>
       )}
     </span>
   );

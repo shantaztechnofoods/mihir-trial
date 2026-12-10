@@ -9,7 +9,7 @@ export function UndoneNote({ kind, entry, undoneMap }) {
   const info = undoneInfo(kind, entry, undoneMap);
   if (!info) return null;
   return (
-    <div className="text-[10px] font-semibold mt-0.5" style={{ color: "#B91C1C", textDecoration: "none" }} data-undone-note>
+    <div className="text-[12px] font-semibold mt-0.5" style={{ color: "#B91C1C", textDecoration: "none" }} data-undone-note>
       Undone by {info.undoneBy || "admin"}{info.reason ? ` · ${info.reason}` : ""}
     </div>
   );
@@ -27,7 +27,7 @@ export default function UndoEntryControl({ kind, entry, onUndo, undoneMap }) {
   if (!open) {
     return (
       <button type="button" onClick={() => { setOpen(true); setError(""); }}
-              className="ml-2 text-[10px] font-bold px-2 py-0.5 rounded-md border"
+              className="ml-2 text-[12px] font-bold px-2 py-0.5 rounded-md border"
               style={{ color: "#B91C1C", borderColor: "rgba(185,28,28,0.3)", background: "rgba(185,28,28,0.05)" }}
               title="Reverse this entry's stock (admin only)">
         Undo
@@ -51,16 +51,16 @@ export default function UndoEntryControl({ kind, entry, onUndo, undoneMap }) {
       <input value={reason} onChange={(e) => setReason(e.target.value)} autoFocus
              onKeyDown={(e) => { if (e.key === "Enter") submit(); if (e.key === "Escape") setOpen(false); }}
              aria-label="Reason for undo" placeholder="Reason (required)"
-             className="text-[10px] px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-slate-900 outline-none"
+             className="text-[12px] px-2 py-1 rounded-md border border-slate-200 bg-slate-50 text-slate-900 outline-none"
              style={{ minWidth: 140 }} />
       <button type="button" onClick={submit} disabled={busy}
-              className="text-[10px] font-bold px-2 py-1 rounded-md disabled:opacity-50"
+              className="text-[12px] font-bold px-2 py-1 rounded-md disabled:opacity-50"
               style={{ background: "#B91C1C", color: "#ffffff" }}>
         {busy ? "Undoing…" : "Undo entry"}
       </button>
       <button type="button" onClick={() => { setOpen(false); setReason(""); setError(""); }}
-              className="text-[10px] px-2 py-1 rounded-md text-slate-500">Cancel</button>
-      {error && <div className="w-full text-[10px] text-red-600">{error}</div>}
+              className="text-[12px] px-2 py-1 rounded-md text-slate-500">Cancel</button>
+      {error && <div className="w-full text-[12px] text-red-600">{error}</div>}
     </div>
   );
 }
