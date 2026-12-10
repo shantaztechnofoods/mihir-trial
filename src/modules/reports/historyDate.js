@@ -15,3 +15,14 @@ export function matchDateRange(dateStr, from, to) {
   if (to   && day > to)   return false;
   return true;
 }
+
+// 2026-12-10 (fix batch #3) — Vendor History and the fulfilled rows of Pending
+// History ignored From/To. Both now keep only rows whose date is in the range,
+// the same check every other History tab uses (screen + CSV/Excel/PDF).
+// A PO is dated by p.date; an audit row by its ts (falls back to date).
+export function posInDateRange(pos, from, to) {
+  return (pos || []).filter((p) => p && matchDateRange(p.date, from, to));
+}
+export function auditInDateRange(entries, from, to) {
+  return (entries || []).filter((a) => a && matchDateRange(a.ts || a.date, from, to));
+}

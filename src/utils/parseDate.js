@@ -42,3 +42,19 @@ export function isoToDisplayDate(value) {
   if (isNaN(d.getTime()) || d.getMonth() !== +m[2] - 1) return value;
   return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
+
+// 2026-12-10 (fix batch #7) — a number to sort dates by. POs carry dates as
+// "9 Dec 2026" (display) or "2026-12-09" (ISO); sorting them as text put
+// "9 Dec" after "10 Dec" and every ISO date before every display date.
+// Unreadable / blank → 0 (sorts oldest).
+export function dateSortValue(value) {
+  if (value == null || value === "") return 0;
+  if (value instanceof Date) return isNaN(value.getTime()) ? 0 : value.getTime();
+  const s = String(value).trim();
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (iso) return new Date(+iso[1], +iso[2] - 1, +iso[3]).getTime();
+  const shown = parseDisplayDate(s);
+  if (shown) return shown.getTime();
+  const t = new Date(s).getTime();
+  return isNaN(t) ? 0 : t;
+}

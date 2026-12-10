@@ -13,6 +13,7 @@ import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPend
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
 import { settle } from "../../utils/settle.js";
+import { sameId } from "../../utils/sameId.js";
 import { checkPOReceive, checkPOStatusChange, followUpForReversedPO, permissionForStatus } from "./poStatus.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
@@ -621,11 +622,19 @@ export function createOrderPipelineHandlers(shell) {
     const dateStr = fmtDate(new Date());
     const fu      = followUps.find((f) => f.id === id);
     if (fu) {
+      const fuEntry = { action: "Follow Up Done", date: dateStr, note: `Next: ${nextDateStr}` };
       setPos((prev) => prev.map((p) => {
         if (p.id !== fu.poId) return p;
         const log = p.activityLog || [];
-        return { ...p, activityLog: [...log, { action: "Follow Up Done", date: dateStr, note: `Next: ${nextDateStr}` }] };
+        return { ...p, activityLog: [...log, fuEntry] };
       }));
+      // 2026-12-10 (fix batch #6) — the history entry was only kept on this screen and
+      // was lost on reload. Saved through poUpdate, the same path as "Order Placed".
+      const fuPo = pos.find((p) => sameId(p.id, fu.poId));
+      if (fuPo && isSupabaseEnabled()) {
+        settle(poUpdate(fu.poId, { activityLog: [...(fuPo.activityLog || []), fuEntry] }))
+          .then((r) => { if (!r?.success) notSaved("PO follow-up history", r?.error); }, (e) => notSaved("PO follow-up history", e));
+      }
       logAudit({
         type: "followup_done", module: "Purchase",
         action: `Follow-Up: ${fu.poId} — Next: ${nextDateStr}`,
