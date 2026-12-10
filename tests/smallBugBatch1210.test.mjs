@@ -102,3 +102,44 @@ test("#8 PageErrorBoundary and SafeBoundary call reportError in componentDidCatc
     assert.match(catchBody, /reportError\(error, \{ (page|area):/, f);
   }
 });
+
+// ── e2e offline-page-load (CI): background prefetch never fetches code while offline ──
+test("prefetch queue pauses while offline and resumes after 'online' with the same queue", async () => {
+  const { runPrefetchQueue, PREFETCH_RESUME_DELAY_MS } = await import("../src/utils/lazyImport.js");
+  assert.ok(PREFETCH_RESUME_DELAY_MS > 0);
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let isOff = false; let onlineCb = null;
+  const loaded = [];
+  const next = runPrefetchQueue(["machines", "settings", "history"], {
+    load: async (id) => { if (isOff) throw new Error("fetched while offline: " + id); loaded.push(id); },
+    idle: (cb) => setTimeout(cb, 0),
+    offline: () => isOff,
+    onOnline: (cb) => { onlineCb = cb; },
+    resumeDelayMs: 5,
+  });
+  isOff = true; next(); await wait(30);
+  assert.deepEqual(loaded, [], "nothing is fetched while offline");
+  assert.equal(typeof onlineCb, "function", "paused, waiting for online");
+  isOff = false; onlineCb(); await wait(60);
+  assert.deepEqual(loaded, ["machines", "settings", "history"], "resumed with the same queue, in order");
+  const pages = read("src/app/lazyPages.js");
+  assert.match(pages, /runPrefetchQueue\(queue,/);
+  assert.match(pages, /if \(browserSaysOffline\(\)\) return;/, "hover / focus warm-up skipped offline");
+});
+
+test("offline + server unreachable: importWithReload does not request the chunk at all (no poisoned shared chunks)", async () => {
+  const lazy = await import("../src/utils/lazyImport.js");
+  const saved = { nav: Object.getOwnPropertyDescriptor(globalThis, "navigator"), win: globalThis.window, fetch: globalThis.fetch };
+  try {
+    Object.defineProperty(globalThis, "navigator", { value: { onLine: false }, configurable: true, writable: true });
+    globalThis.window = { location: { href: "https://erp.example/", reload: () => { throw new Error("must not reload"); } } };
+    globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+    let calls = 0;
+    const out = await lazy.importWithReload(() => { calls++; return Promise.resolve({}); }).then(() => "resolved", (e) => e);
+    assert.equal(calls, 0, "no chunk request while offline");
+    assert.ok(out instanceof Error && lazy.isOfflineChunkError(out), "the in-app No internet card gets an offline error");
+  } finally {
+    if (saved.nav) Object.defineProperty(globalThis, "navigator", saved.nav); else delete globalThis.navigator;
+    globalThis.window = saved.win; globalThis.fetch = saved.fetch;
+  }
+});

@@ -8,7 +8,7 @@
 // Pure loading change: the components, props and behaviour are exactly the same.
 // Every import goes through the module's index.js (folder-replace rule, tests/moduleManifest.test.mjs);
 // pages of one module (e.g. inventory's four) therefore share one chunk.
-import { importWithReload } from "../utils/lazyImport.js";
+import { importWithReload, browserSaysOffline, runPrefetchQueue } from "../utils/lazyImport.js";
 // 2026-12-07 (fix/ux-offline): a page opened while offline shows an in-app
 // "No internet — Try again" card instead of reloading into the browser error page.
 import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
@@ -62,6 +62,9 @@ export const ReadyMachinesPopup = lazyWithOfflineRetry(() => importWithReload(()
 /** Start downloading a page's code (no-op if unknown or already started). Never throws. */
 export function prefetchPage(id) {
   if (!loaders[id]) return;
+  // Offline: never warm code in the background (a failed shared chunk stays failed
+  // in some browsers until a reload). Opening the page handles offline itself.
+  if (browserSaysOffline()) return;
   load(id).catch(() => { /* the real open will retry and show the page error boundary */ });
 }
 
@@ -73,10 +76,7 @@ export function prefetchPagesWhenIdle(order) {
   idleStarted = true;
   const queue = (order && order.length ? order : Object.keys(loaders)).filter((id) => loaders[id]);
   const idle = window.requestIdleCallback || ((cb) => setTimeout(() => cb({ timeRemaining: () => 0 }), 200));
-  const next = () => {
-    const id = queue.shift();
-    if (!id) return;
-    load(id).catch(() => {}).finally(() => idle(next, { timeout: 1000 }));
-  };
+  // Paused while offline, resumed after "online" (utils/lazyImport.js runPrefetchQueue).
+  const next = runPrefetchQueue(queue, { load, idle: (cb) => idle(cb, { timeout: 1000 }) });
   setTimeout(() => idle(next, { timeout: 1000 }), 300);
 }

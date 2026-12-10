@@ -52,6 +52,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (requests right after "online" can still fail while the Wi-Fi wakes up — that used to reload the page). A browser that
   remembers a failed import (CI Chromium, older Safari / Firefox) gets the chunk named in the error with a fresh `?erp_retry=`
   query (`chunkUrlOf`), and a stylesheet that failed offline is added again. Tests `tests/uxAuditFixes.test.mjs`, e2e `tests/e2e/offline-page-load.mjs`.
+  Since 2026-12-10 no page code is requested while offline (browser offline AND server check fails → the card, no request),
+  and the background page prefetch pauses offline and resumes 2 s after "online" (`runPrefetchQueue`): a shared chunk that
+  failed offline stayed failed in those browsers, and the fresh-URL retry could not reach it. Tests `tests/smallBugBatch1210.test.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
