@@ -18,6 +18,11 @@ Each department stage shows its head under the name ("Assembly · Sonu bhai") wh
 Settings → Department Workflow → Department heads (`settings.departmentHeads`, via
 `src/utils/departmentHeads.js`). Display only — hidden when not set; grants no rights.
 
+**Owner Brief** (2026-12-10, Super Admin / Admin only — App passes `ownerBriefUid` only to them): a compact
+card above the page body with 5 lines (Ready today, Late now + worst department, Critical / Low stock, POs to approve /
+receive + ₹, ₹ received this week vs last week), each opening its page. `OwnerBrief.jsx`; maths in
+`src/utils/ownerBrief.js` (reuses `productionOverview`, `readyAtOf`, Analytics `isCountedPO` / `poAmount`). Display only.
+
 ## Screens
 - Dashboard (nav `dashboard`)
 

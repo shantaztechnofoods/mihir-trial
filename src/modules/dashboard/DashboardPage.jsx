@@ -15,6 +15,7 @@ import Count from "../../shared/ui/Count.jsx";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { ProductionLinePanel } from "./ProductionLinePanel.jsx";
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
+import { OwnerBrief } from "./OwnerBrief.jsx";
 import { safeList } from "../../utils/safeList.js";
 import "./dashboard.css";
 
@@ -76,7 +77,9 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // "onRack", "completed", "hold"); falls back to plain navigation.
   onOpenMachines = null, bomDefs = null,
   // 2026-12-05 — data health self-check; App passes null to non-admins.
-  dataHealth = null }) {
+  dataHealth = null,
+  // 2026-12-10 — Owner Brief card: App passes the login id for Super Admin / Admin only, null for everyone else.
+  ownerBriefUid = null }) {
   // 2026-12-07 (hardening) — a null prop, a null category list or a null row used to
   // throw here and blank the first page everyone opens. Valid lists are passed on
   // unchanged (same array), so memoised children do not re-run.
@@ -187,6 +190,15 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
         {/* 2026-12-06 — "WhatsApp Alert" / "Send Report" placeholders (no click action) removed. */}
         {canOpen("pipeline") && <Btn variant="primary" size="sm" onClick={() => go("pipeline")}>+ New PO</Btn>}
       </Topbar>
+
+      {/* ── 2026-12-10 Owner Brief (Super Admin / Admin only) — above the page body so the
+           Production line stays the first block inside it (e2e dashboard-line). ── */}
+      {ownerBriefUid && (
+        <div className="dash-brief-wrap">
+          <OwnerBrief uid={ownerBriefUid} items={items} pos={pos} machineLog={machineLog} handovers={handovers}
+            pendingHandoverItems={pendingHandoverItems} settings={settings} fmtMoney={fmtVal} canOpen={canOpen} go={go} onOpenMachines={onOpenMachines} />
+        </div>
+      )}
 
       <div className="p-6 space-y-6">
 
