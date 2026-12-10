@@ -144,6 +144,10 @@ export default function App() {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const openMobileNav = useCallback(() => setMobileNavOpen(true), []);
   const [showSearch,    setShowSearch]    = useState(false);
+  // 2026-12-10 (owner 17:46 IST) — a global-search "Part serial" result opens that
+  // machine's report in the Report Center. { id, at }; cleared when Reports is left.
+  const [reportFocus,   setReportFocus]   = useState(null);
+  useEffect(() => { if (activePage !== "reports") setReportFocus(null); }, [activePage]);
   const [showNotifs,    setShowNotifs]    = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [dismissedIds,  setDismissedIds]  = useState(() => new Set());
@@ -1473,6 +1477,7 @@ export default function App() {
                               bomDefs={bomDefs} settings={settings}
                               outwardLog={outwardLog} inwardLog={inwardLog} pos={pos} items={items}
                               auditLog={auditLog}
+                              focusMachine={reportFocus}
                               canDo={canDo} currentUser={currentUser} />,
     settings:  <SettingsPage settings={settings} onSave={handleSaveSettings} isSuperAdmin={currentUser?.role === "super_admin"} canDo={canDo} onRegisterSignature={guarded.registerSignature} currentUser={currentUser}
                               dataHealth={dataHealth} onNavigate={goToPage} canView={canOpenPage}
@@ -1565,6 +1570,13 @@ export default function App() {
         <GlobalSearch
           items={items} pos={pos} vendorList={vendorList} machineLog={machineLog}
           canOpen={canOpenPage} currency={settings?.currency}
+          canSeePartSerials={!!canDo("machines", "configDept")}
+          outwardLog={outwardLog} auditLog={auditLog} pendingItems={pendingHandoverItems} allUsers={allUsers}
+          onOpenMachineReport={(id) => {
+            if (canOpenPage("reports")) { setReportFocus({ id, at: Date.now() }); setActivePage("reports"); }
+            else openPageIfAllowed("machines");
+            setMobileNavOpen(false);
+          }}
           onClose={() => setShowSearch(false)}
           onNavigate={(page) => { openPageIfAllowed(page); setMobileNavOpen(false); }}
         />
