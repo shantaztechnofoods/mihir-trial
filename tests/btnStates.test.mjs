@@ -93,7 +93,12 @@ test("CSS: Btn 40px desktop / 44px phone (<=768px), reduced-motion safe spinner,
   const css = readFileSync(new URL("../src/shared/ui/consistency.css", import.meta.url), "utf8");
   assert.match(css, /--btn-min-h: 40px;/);
   assert.match(css, /--btn-min-h-touch: 44px;/);
-  assert.match(css, /@media screen and \(max-width: 768px\) \{\s*html body \.erp-btn, html body \.erp-btn\.erp-btn-xs \{ min-height: var\(--btn-min-h-touch\); \}/);
+  assert.match(css, /@media screen and \(max-width: 768px\) \{\s*html body \.erp-btn:not\(\[class\*="min-h-"\]\), html body \.erp-btn\.erp-btn-xs:not\(\[class\*="min-h-"\]\) \{ min-height: var\(--btn-min-h-touch\); \}/);
+  // a button that asks to be taller (Tailwind min-h-[44px] / min-h-[52px]) is never shrunk by the floor
+  for (const m of css.matchAll(/min-height: var\(--btn-min-h(?:-touch|-xs)?\)/g)) {
+    const sel = css.slice(css.lastIndexOf("}", m.index) + 1, m.index);
+    assert.match(sel, /:not\(\[class\*="min-h-"\]\)/, `floor rule keeps explicit min-h: ${sel.trim().slice(-80)}`);
+  }
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\) \{\s*\.erp-btn-spin \{ animation/, "the spinner only spins when motion is allowed");
   const shared = ["src/shared/ui/primitives.jsx", "src/shared/ui/tablet.css", "src/shared/components/priceHistory.css", "src/shared/components/UserProfileMenu.jsx"];
   for (const f of shared) {
