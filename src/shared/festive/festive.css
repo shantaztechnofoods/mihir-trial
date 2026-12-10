@@ -9,15 +9,16 @@
 @keyframes fx-fade { to { opacity: 1; } }
 @keyframes fx-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* ── login stage: behind the logo, a soft hole where the logo sits ── */
-.fx--login { z-index: 1;
-  -webkit-mask-image: linear-gradient(180deg, #000 7%, transparent 10.5%, transparent 33%, #000 37%);
-          mask-image: linear-gradient(180deg, #000 7%, transparent 10.5%, transparent 33%, #000 37%); }
+/* ── login stage: behind the logo. Nothing animated ever sits over the logo or behind the
+   glass sign-in card (its backdrop blur would re-render every frame): moving things live in a
+   top band (above logo and card) and, on laptops, a low band under the logo. No masks. ── */
+.fx--login { z-index: 1; }
+.fx-band { position: absolute; left: 0; right: 0; overflow: hidden; }
+.fx-band--top { top: 0; height: 9%; }
+.fx-band--low { display: none; }
 @media (min-width: 1024px) {
-  .fx--login {
-    -webkit-mask-image: linear-gradient(90deg, transparent 62%, #000 66%), linear-gradient(180deg, #000 19%, transparent 25%, transparent 73%, #000 79%);
-            mask-image: linear-gradient(90deg, transparent 62%, #000 66%), linear-gradient(180deg, #000 19%, transparent 25%, transparent 73%, #000 79%);
-  }
+  .fx-band--top { height: 21%; }
+  .fx-band--low { display: block; top: 80%; bottom: 0; right: 37%; }
 }
 
 /* sky tint */
@@ -37,9 +38,9 @@
 @media (min-width: 1024px) { .fx--login .fx-orb { --ox: 52%; --oy: 12%; --os: 150px; } }
 
 /* snow: a full-height column slides down; the dot sways inside it */
-.fx-flake { position: absolute; top: 0; left: var(--x); width: 8px; height: 100%; transform: translate3d(0, var(--y), 0); will-change: transform; animation: fx-fall var(--d) linear var(--dl) infinite; }
+.fx-flake { position: absolute; top: 0; left: var(--x); width: 8px; height: 100%; transform: translate3d(0, var(--y), 0); will-change: transform, opacity; animation: fx-fall var(--d) linear var(--dl) infinite; }
 .fx-flake i { position: absolute; top: -8px; left: 0; width: var(--s); height: var(--s); border-radius: 50%; opacity: var(--o); background: radial-gradient(circle, #fff 0 42%, rgba(255, 255, 255, 0) 72%); animation: fx-sway var(--sw) ease-in-out var(--dl) infinite alternate; }
-@keyframes fx-fall { from { transform: translate3d(0, -2%, 0); } to { transform: translate3d(0, 104%, 0); } }
+@keyframes fx-fall { 0% { transform: translate3d(0, -2%, 0); opacity: 0; } 10% { opacity: 1; } 82% { opacity: 1; } 100% { transform: translate3d(0, 104%, 0); opacity: 0; } }
 @keyframes fx-sway { from { transform: translateX(-10px); } to { transform: translateX(10px); } }
 
 /* sleigh: an ivory-gold silhouette with a soft static glow. One eased crossing past the moon
@@ -79,10 +80,10 @@
 .fx--login .fx-kite.k4, .fx--login .fx-kite.k5 { display: none; }
 @media (min-width: 1024px) {
   .fx--login .fx-kite.k1 { --x: 10%; --y: 5%; --k: 56px; }
-  .fx--login .fx-kite.k2 { --x: 31%; --y: 12%; --k: 40px; }
+  .fx--login .fx-kite.k2 { --x: 31%; --y: 5%; --k: 40px; }
   .fx--login .fx-kite.k3 { --x: 44%; --y: 2%; --k: 30px; }
   .fx--login .fx-kite.k4 { display: block; --x: 22%; --y: 0%; --k: 22px; }
-  .fx--login .fx-kite.k5 { display: block; --x: 58%; --y: 17%; --k: 20px; }
+  .fx--login .fx-kite.k5 { display: block; --x: 50%; --y: 1%; --k: 20px; }
 }
 
 /* greeting chip (sign-in card corner, Dashboard header scene) */
@@ -130,7 +131,7 @@ html[data-theme="dark"] .fx--dash[data-fest="kite"] .fx-sky { background: radial
 
 /* ── phones: 10 flakes on the login, no sleigh ── */
 @media (max-width: 767.98px) {
-  .fx-flake:nth-of-type(n+9) { display: none; }
+  .fx-band--top .fx-flake:nth-of-type(n+9) { display: none; }
   .fx-sleigh { display: none; }
 }
 

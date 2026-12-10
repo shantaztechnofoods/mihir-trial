@@ -13,6 +13,7 @@ const cons = []; p.on("console", (m) => { if (m.type() === "error") cons.push(m.
 // 1. Login, Christmas
 await p.goto(url("2026-12-24T10:00"), { waitUntil: "networkidle" });
 await p.locator(".fx--login .fx-orb").waitFor({ timeout: 10000 });
+await p.locator(".fx--card .fx-greet").waitFor({ timeout: 10000 });
 const login = await p.evaluate(() => {
   const fx = document.querySelector(".fx--login"), card = document.querySelector(".fx--card");
   const btn = [...document.querySelectorAll("button")].find((x) => /Sign In/.test(x.textContent));
@@ -29,6 +30,7 @@ if (SHOTS) await p.screenshot({ path: `${SHOTS}/e2e-christmas-login-1366.png` })
 // 2. Login, Uttarayan (14 Jan) + phone
 await p.goto(url("2027-01-14T10:00"), { waitUntil: "networkidle" });
 await p.locator(".fx--login .fx-kite").first().waitFor({ timeout: 10000 });
+await p.locator(".fx--card .fx-greet").waitFor({ timeout: 10000 });
 ok("login: Uttarayan kites + Happy Uttarayan", (await p.locator(".fx--login .fx-kite").count()) >= 3 && /Happy Uttarayan/.test(await p.locator(".fx--card").innerText()));
 await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 800);
 ok("login 390: no sideways scroll", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));

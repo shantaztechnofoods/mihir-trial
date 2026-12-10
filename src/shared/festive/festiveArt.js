@@ -26,11 +26,11 @@ const KITES = [["#FF9933", "#FFF3E0", 0, "11s", "4.2s"], ["#3B3FB6", "#FF9933", 
 // Fixed seed: the same quiet arrangement on every visit.
 const seeded = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
 
-function flakes(n, seed) {
+function flakes(n, seed, dur = [15, 22]) {
   const r = seeded(seed), out = [];
   for (let i = 0; i < n; i++) {
     const far = r() < 0.45;
-    out.push(`<span class="fx-flake" style="--x:${(r() * 100).toFixed(1)}%;--y:${(r() * 100).toFixed(1)}%;--d:${((far ? 22 : 15) + r() * 9).toFixed(1)}s;--dl:-${(r() * 30).toFixed(1)}s;--sw:${(3.5 + r() * 3).toFixed(1)}s;--s:${far ? 3 : (4 + r() * 2.5).toFixed(1)}px;--o:${far ? 0.45 : 0.8}"><i></i></span>`);
+    out.push(`<span class="fx-flake" style="--x:${(r() * 100).toFixed(1)}%;--y:${(r() * 100).toFixed(1)}%;--d:${((far ? dur[1] : dur[0]) + r() * 5).toFixed(1)}s;--dl:-${(r() * 30).toFixed(1)}s;--sw:${(3.5 + r() * 3).toFixed(1)}s;--s:${far ? 3 : (4 + r() * 2.5).toFixed(1)}px;--o:${far ? 0.45 : 0.8}"><i></i></span>`);
   }
   return out.join("");
 }
@@ -44,7 +44,7 @@ export function festiveMarkup(place, fest, dark = false) {
   if (place === "card") return (xmas ? `<div class="fx-cap">${ART.cap(p)}</div>` : "") + greet(fest);
   if (place === "login") {
     return `<div class="fx-sky"></div><div class="fx-orb"><i class="fx-halo"></i>${xmas ? ART.moon(p) : ART.sun(p)}</div>` +
-      (xmas ? flakes(14, 7) + sleigh("#EBD9A8") + `<div class="fx-gifts">${ART.gifts(p)}</div>` : kites(p, fest.highlight ? 5 : 3));
+      (xmas ? `<div class="fx-band fx-band--top">${flakes(14, 7, [9, 13])}</div><div class="fx-band fx-band--low">${flakes(5, 3, [8, 11])}</div>` + sleigh("#EBD9A8") + `<div class="fx-gifts">${ART.gifts(p)}</div>` : kites(p, fest.highlight ? 5 : 3));
   }
   // dash: a rim on the header card + a small scene in the header's free middle
   return (xmas ? `<div class="fx-cap">${ART.cap(p)}</div>` : `<div class="fx-line"></div>`) +
