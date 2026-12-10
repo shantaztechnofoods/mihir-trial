@@ -1,25 +1,24 @@
 /* src/shared/festive/festive.css — festival decorations (lazy chunk with festiveArt.js).
    Rules: decorative only (aria-hidden, pointer-events none), absolutely positioned (zero layout
    shift), transform / opacity animation only, paused while the tab is hidden, a still picture
-   under prefers-reduced-motion, fewer particles and no sleigh on phones. Never over the logo:
-   the login layer has a soft hole where the logo (3D or flat) sits. */
+   under prefers-reduced-motion, fewer particles and no sleigh on phones. Never over the logo or
+   the sign-in card: on the login everything that moves stays in measured bands around them. */
 .fx { --fx-ease: cubic-bezier(.2, .8, .2, 1); container-type: size; }
 .fx * { pointer-events: none; }
 .fx.fx-paused *, .fx-card.fx-paused * { animation-play-state: paused !important; }
 @keyframes fx-fade { to { opacity: 1; } }
 @keyframes fx-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
-/* ── login stage: behind the logo. Nothing animated ever sits over the logo or behind the
-   glass sign-in card (its backdrop blur would re-render every frame): moving things live in a
-   top band (above logo and card) and, on laptops, a low band under the logo. No masks. ── */
+/* ── login stage: behind the logo. Nothing animated ever overlaps the logo or the glass sign-in
+   card (its backdrop blur would re-render every frame): everything that moves lives in the sky band
+   above both (height measured from their rects: festiveArt.js layoutLogin) and, on laptops, a low
+   band under the logo and left of the card. Bands clip (overflow hidden). No masks. ── */
 .fx--login { z-index: 1; }
-.fx-band { position: absolute; left: 0; right: 0; overflow: hidden; }
-.fx-band--top { top: 0; height: 9%; }
-.fx-band--low { display: none; }
-@media (min-width: 1024px) {
-  .fx-band--top { height: 21%; }
-  .fx-band--low { display: block; top: 80%; bottom: 0; right: 37%; }
-}
+.fx-band { position: absolute; left: 0; right: 0; overflow: hidden; container-type: size; }
+.fx-band--top { top: 0; height: var(--fx-top-h, 0px); }
+.fx-band--low { top: var(--fx-low-t, 100%); right: var(--fx-low-r, 0px); bottom: 0; }
+.fx-no-low .fx-band--low, .fx-no-sleigh .fx-sleigh { display: none; }
+@media (max-width: 1023.98px) { .fx-band--low { display: none; } }
 
 /* sky tint */
 .fx-sky { position: absolute; inset: 0; opacity: 0; animation: fx-fade 1200ms var(--fx-ease) 200ms forwards; }
@@ -34,32 +33,36 @@
 .fx--login[data-fest="xmas"] .fx-halo, .fx--dash[data-fest="xmas"] .fx-halo { background: radial-gradient(circle, rgba(220, 230, 255, .42) 0, rgba(185, 201, 240, .12) 22%, rgba(185, 201, 240, 0) 50%); }
 .fx--login[data-fest="kite"] .fx-halo { background: radial-gradient(circle, rgba(255, 197, 107, .55) 0, rgba(255, 153, 51, .14) 25%, rgba(255, 153, 51, 0) 50%); }
 @keyframes fx-breathe { from { opacity: .6; } to { opacity: 1; } }
-.fx--login .fx-orb { --ox: 86%; --oy: 4.5%; --os: 92px; }
-@media (min-width: 1024px) { .fx--login .fx-orb { --ox: 52%; --oy: 12%; --os: 150px; } }
+.fx--login .fx-orb { --ox: 86%; --oy: 50%; --os: min(92px, calc(var(--fx-top-h, 92px) * .95)); }
+@media (min-width: 1024px) { .fx--login .fx-orb { --ox: 52%; --oy: 52%; --os: min(150px, calc(var(--fx-top-h, 150px) * .95)); } }
 
-/* snow: a full-height column slides down; the dot sways inside it */
-.fx-flake { position: absolute; top: 0; left: var(--x); width: 8px; height: 100%; transform: translate3d(0, var(--y), 0); will-change: transform, opacity; animation: fx-fall var(--d) linear var(--dl) infinite; }
-.fx-flake i { position: absolute; top: -8px; left: 0; width: var(--s); height: var(--s); border-radius: 50%; opacity: var(--o); background: radial-gradient(circle, #fff 0 42%, rgba(255, 255, 255, 0) 72%); animation: fx-sway var(--sw) ease-in-out var(--dl) infinite alternate; }
-@keyframes fx-fall { 0% { transform: translate3d(0, -2%, 0); opacity: 0; } 10% { opacity: 1; } 82% { opacity: 1; } 100% { transform: translate3d(0, 104%, 0); opacity: 0; } }
-@keyframes fx-sway { from { transform: translateX(-10px); } to { transform: translateX(10px); } }
+/* snow: two tiled layers (far + near), each slides down by exactly one tile and loops seamlessly.
+   2 nodes per band, transform only, on the compositor. */
+.fx-snow { position: absolute; left: 0; right: 0; bottom: 0; background-repeat: repeat; will-change: transform; }
+.fx-snow--far { top: -180px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%23fff' fill-opacity='.5'%3E%3Ccircle cx='14' cy='22' r='1.1'/%3E%3Ccircle cx='71' cy='64' r='1.3'/%3E%3Ccircle cx='128' cy='12' r='1'/%3E%3Ccircle cx='160' cy='98' r='1.2'/%3E%3Ccircle cx='40' cy='130' r='1.2'/%3E%3Ccircle cx='103' cy='150' r='1'/%3E%3C/g%3E%3C/svg%3E"); animation: fx-snow-far 22s linear infinite; }
+.fx-snow--near { top: -260px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cg fill='%23fff' fill-opacity='.85'%3E%3Ccircle cx='36' cy='40' r='2.1'/%3E%3Ccircle cx='190' cy='90' r='2.4'/%3E%3Ccircle cx='110' cy='176' r='1.9'/%3E%3Ccircle cx='232' cy='224' r='2.2'/%3E%3C/g%3E%3C/svg%3E"); animation: fx-snow-near 15s linear infinite; }
+@keyframes fx-snow-far { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 180px, 0); } }
+@keyframes fx-snow-near { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, 260px, 0); } }
+html:not([data-theme="dark"]) .fx-zone .fx-snow--far { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cg fill='%238FA6BE' fill-opacity='.6'%3E%3Ccircle cx='14' cy='22' r='1.1'/%3E%3Ccircle cx='71' cy='64' r='1.3'/%3E%3Ccircle cx='128' cy='12' r='1'/%3E%3Ccircle cx='160' cy='98' r='1.2'/%3E%3Ccircle cx='40' cy='130' r='1.2'/%3E%3Ccircle cx='103' cy='150' r='1'/%3E%3C/g%3E%3C/svg%3E"); }
+html:not([data-theme="dark"]) .fx-zone .fx-snow--near { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cg fill='%238FA6BE' fill-opacity='.8'%3E%3Ccircle cx='36' cy='40' r='2.1'/%3E%3Ccircle cx='190' cy='90' r='2.4'/%3E%3Ccircle cx='110' cy='176' r='1.9'/%3E%3Ccircle cx='232' cy='224' r='2.2'/%3E%3C/g%3E%3C/svg%3E"); }
 
 /* sleigh: an ivory-gold silhouette with a soft static glow. One eased crossing past the moon
    (~11 s) in a 52 s cycle: X glides on an ease-in-out curve, an inner layer draws the arc (rise,
    then settle) and a slight scale gives depth. transform / opacity only, 2 GPU layers. */
-.fx-sleigh { position: absolute; left: 0; top: var(--fx-sy, 9%); width: var(--fx-sw, 240px); --fw: 100cqw; opacity: 0; will-change: transform, opacity; animation: fx-fly 52s 2.5s infinite; }
+.fx-sleigh { position: absolute; left: 0; top: var(--fx-sy, calc(var(--fx-top-h, 160px) * .14)); width: var(--fx-sw, min(240px, calc(var(--fx-top-h, 160px) * 1.3))); opacity: 0; will-change: transform, opacity; animation: fx-fly 52s 2.5s infinite; }
 .fx-sleigh-arc { will-change: transform; animation: fx-arc 52s 2.5s infinite; filter: drop-shadow(0 0 6px rgba(246, 222, 160, .45)); }
 .fx-sleigh svg { width: 100%; height: auto; display: block; overflow: visible; }
 @keyframes fx-fly {
   0% { transform: translate3d(-280px, 0, 0); opacity: 0; animation-timing-function: cubic-bezier(.45, .05, .35, 1); }
   2% { opacity: 1; }
   19% { opacity: 1; }
-  21% { transform: translate3d(calc(var(--fw) + 80px), 0, 0); opacity: 0; }
-  100% { transform: translate3d(calc(var(--fw) + 80px), 0, 0); opacity: 0; }
+  21% { transform: translate3d(calc(var(--fx-fw, 100vw) + 80px), 0, 0); opacity: 0; }
+  100% { transform: translate3d(calc(var(--fx-fw, 100vw) + 80px), 0, 0); opacity: 0; }
 }
 @keyframes fx-arc {
-  0% { transform: translate3d(0, 34px, 0) rotate(-6deg) scale(.88); animation-timing-function: cubic-bezier(.33, 0, .2, 1); }
-  10% { transform: translate3d(0, -8px, 0) rotate(-2deg) scale(1); animation-timing-function: cubic-bezier(.6, 0, .67, 1); }
-  21%, 100% { transform: translate3d(0, 22px, 0) rotate(-5deg) scale(.94); }
+  0% { transform: translate3d(0, 14px, 0) rotate(-6deg) scale(.9); animation-timing-function: cubic-bezier(.33, 0, .2, 1); }
+  10% { transform: translate3d(0, -2px, 0) rotate(-2deg) scale(1); animation-timing-function: cubic-bezier(.6, 0, .67, 1); }
+  21%, 100% { transform: translate3d(0, 9px, 0) rotate(-4deg) scale(.95); }
 }
 
 /* gift boxes on the floor (laptop login only) */
@@ -74,16 +77,17 @@
 .fx-kite svg { width: 100%; height: auto; display: block; overflow: visible; }
 @keyframes fx-drift { from { transform: translate3d(-10px, 6px, 0); } to { transform: translate3d(12px, -8px, 0); } }
 @keyframes fx-dance { from { transform: rotate(-7deg); } to { transform: rotate(6deg); } }
-.fx--login .fx-kite.k1 { --x: 6%; --y: 0%; --k: 40px; }
-.fx--login .fx-kite.k2 { --x: 62%; --y: 1.5%; --k: 30px; }
-.fx--login .fx-kite.k3 { --x: 36%; --y: -1%; --k: 22px; }
+.fx--login .fx-kite { --kh: var(--fx-top-h, 100px); }
+.fx--login .fx-kite.k1 { --x: 6%; --y: 6%; --k: min(40px, calc(var(--kh) * .4)); }
+.fx--login .fx-kite.k2 { --x: 62%; --y: 18%; --k: min(30px, calc(var(--kh) * .32)); }
+.fx--login .fx-kite.k3 { --x: 36%; --y: 4%; --k: min(22px, calc(var(--kh) * .26)); }
 .fx--login .fx-kite.k4, .fx--login .fx-kite.k5 { display: none; }
 @media (min-width: 1024px) {
-  .fx--login .fx-kite.k1 { --x: 10%; --y: 5%; --k: 56px; }
-  .fx--login .fx-kite.k2 { --x: 31%; --y: 5%; --k: 40px; }
-  .fx--login .fx-kite.k3 { --x: 44%; --y: 2%; --k: 30px; }
-  .fx--login .fx-kite.k4 { display: block; --x: 22%; --y: 0%; --k: 22px; }
-  .fx--login .fx-kite.k5 { display: block; --x: 50%; --y: 1%; --k: 20px; }
+  .fx--login .fx-kite.k1 { --x: 10%; --y: 14%; --k: min(56px, calc(var(--kh) * .34)); }
+  .fx--login .fx-kite.k2 { --x: 31%; --y: 30%; --k: min(40px, calc(var(--kh) * .26)); }
+  .fx--login .fx-kite.k3 { --x: 44%; --y: 8%; --k: min(30px, calc(var(--kh) * .2)); }
+  .fx--login .fx-kite.k4 { display: block; --x: 22%; --y: 4%; --k: min(22px, calc(var(--kh) * .15)); }
+  .fx--login .fx-kite.k5 { display: block; --x: 58%; --y: 10%; --k: min(20px, calc(var(--kh) * .14)); }
 }
 
 /* greeting chip (sign-in card corner, Dashboard header scene) */
@@ -122,25 +126,23 @@ html[data-theme="dark"] .fx-zone .fx-greet { color: #F1DCA7; background: #18292C
 .fx-zone .fx-kite.k2 { --x: 52%; --y: -4%; --k: 22px; }
 .fx-zone .fx-kite.k3 { --x: 72%; --y: 22%; --k: 18px; }
 .fx-zone .fx-kite.k4, .fx-zone .fx-kite.k5 { display: none; }
-html:not([data-theme="dark"]) .fx-zone .fx-flake i { background: radial-gradient(circle, #9DB2C8 0 40%, rgba(157, 178, 200, 0) 72%); }
 html:not([data-theme="dark"]) .fx-zone .fx-orb svg { filter: drop-shadow(0 1px 2px rgba(40, 60, 90, .4)); }
 html:not([data-theme="dark"]) .fx--dash[data-fest="xmas"] .fx-sky { background: radial-gradient(60% 130% at 32% 50%, rgba(110, 140, 195, .20), transparent 72%); }
 html[data-theme="dark"] .fx--dash[data-fest="xmas"] .fx-sky { background: radial-gradient(60% 140% at 32% 50%, rgba(140, 170, 230, .18), transparent 72%); }
 html:not([data-theme="dark"]) .fx--dash[data-fest="kite"] .fx-sky { background: radial-gradient(60% 150% at 40% 20%, rgba(255, 184, 100, .22), transparent 72%), radial-gradient(50% 140% at 70% 90%, rgba(120, 150, 255, .18), transparent 72%); }
 html[data-theme="dark"] .fx--dash[data-fest="kite"] .fx-sky { background: radial-gradient(60% 150% at 40% 20%, rgba(255, 170, 90, .14), transparent 72%), radial-gradient(50% 140% at 70% 90%, rgba(91, 99, 240, .22), transparent 72%); }
 
-/* ── phones: 10 flakes on the login, no sleigh ── */
+/* ── phones: no sleigh, only the far snow layer ── */
 @media (max-width: 767.98px) {
-  .fx-band--top .fx-flake:nth-of-type(n+9) { display: none; }
-  .fx-sleigh { display: none; }
+  .fx-sleigh, .fx--login .fx-snow--near { display: none; }
 }
 
 /* ── reduced motion: one still picture (the sleigh parks in front of the moon) ── */
 @media (prefers-reduced-motion: reduce) {
   .fx *, .fx .fx-greet .shine::after { animation: none !important; }
   .fx-sky, .fx-orb, .fx-cap, .fx-gifts, .fx-kite, .fx-greet { opacity: 1 !important; }
-  .fx-flake i { transform: none !important; }
-  .fx-sleigh { opacity: 1 !important; transform: translate3d(var(--park-x, 6cqw), var(--park-y, 0px), 0) rotate(-3deg) !important; }
+  .fx-snow { transform: translate3d(0, 90px, 0) !important; }
+  .fx-sleigh { opacity: 1 !important; transform: translate3d(var(--park-x, 6cqw), 0, 0) rotate(-3deg) !important; }
   .fx-sleigh-arc { transform: none !important; }
-  .fx--login .fx-sleigh { --park-x: calc(52cqw - 270px); --park-y: -14px; }
+  .fx--login .fx-sleigh { --park-x: calc(52cqw - 280px); }
 }

@@ -23,17 +23,8 @@ const ART = {
 
 const KITES = [["#FF9933", "#FFF3E0", 0, "11s", "4.2s"], ["#3B3FB6", "#FF9933", 1, "13s", "3.6s"], ["#138808", "#F4F1E6", 0, "10s", "4.8s"], ["#C8102E", "#FFD27A", 1, "12s", "3.9s"], ["#FF9933", "#3B3FB6", 0, "14s", "4.4s"]];
 
-// Fixed seed: the same quiet arrangement on every visit.
-const seeded = (seed) => { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
-
-function flakes(n, seed, dur = [15, 22]) {
-  const r = seeded(seed), out = [];
-  for (let i = 0; i < n; i++) {
-    const far = r() < 0.45;
-    out.push(`<span class="fx-flake" style="--x:${(r() * 100).toFixed(1)}%;--y:${(r() * 100).toFixed(1)}%;--d:${((far ? dur[1] : dur[0]) + r() * 5).toFixed(1)}s;--dl:-${(r() * 30).toFixed(1)}s;--sw:${(3.5 + r() * 3).toFixed(1)}s;--s:${far ? 3 : (4 + r() * 2.5).toFixed(1)}px;--o:${far ? 0.45 : 0.8}"><i></i></span>`);
-  }
-  return out.join("");
-}
+// Snow = two tiled layers (far + near) that each slide by exactly one tile: 2 nodes, transform only.
+const snow = () => `<div class="fx-snow fx-snow--far"></div><div class="fx-snow fx-snow--near"></div>`;
 const kites = (p, n) => KITES.slice(0, n).map(([a, b, flip, dd, dn], i) =>
   `<div class="fx-kite k${i + 1}" style="--dd:${dd};--dn:${dn};--dl:-${(i * 1.7).toFixed(1)}s;--in:${300 + i * 140}ms"><div class="fx-kite-drift"><div class="fx-kite-dance">${ART.kite(p, i, a, b, flip)}</div></div></div>`).join("");
 const greet = (fest) => (fest.greeting ? `<span class="fx-greet"><span class="shine"></span>${ART.icon[fest.icon] || ""}<span>${fest.greeting}</span></span>` : "");
@@ -43,20 +34,53 @@ export function festiveMarkup(place, fest, dark = false) {
   const p = `fx${place}`, xmas = fest.theme === "xmas";
   if (place === "card") return (xmas ? `<div class="fx-cap">${ART.cap(p)}</div>` : "") + greet(fest);
   if (place === "login") {
-    return `<div class="fx-sky"></div><div class="fx-orb"><i class="fx-halo"></i>${xmas ? ART.moon(p) : ART.sun(p)}</div>` +
-      (xmas ? `<div class="fx-band fx-band--top">${flakes(14, 7, [9, 13])}</div><div class="fx-band fx-band--low">${flakes(5, 3, [8, 11])}</div>` + sleigh("#EBD9A8") + `<div class="fx-gifts">${ART.gifts(p)}</div>` : kites(p, fest.highlight ? 5 : 3));
+    // Everything that moves lives in the sky band ABOVE the logo and the card (its height is measured
+    // from their rects, layoutLogin), and on laptops a low band under the logo, left of the card.
+    return `<div class="fx-sky"></div><div class="fx-band fx-band--top"><div class="fx-orb"><i class="fx-halo"></i>${xmas ? ART.moon(p) : ART.sun(p)}</div>` +
+      (xmas ? snow() + sleigh("#EBD9A8") : kites(p, fest.highlight ? 5 : 3)) + `</div>` +
+      (xmas ? `<div class="fx-band fx-band--low">${snow()}</div><div class="fx-gifts">${ART.gifts(p)}</div>` : "");
   }
   // dash: a rim on the header card + a small scene in the header's free middle
   return (xmas ? `<div class="fx-cap">${ART.cap(p)}</div>` : `<div class="fx-line"></div>`) +
     `<div class="fx-zone"><div class="fx-sky"></div>` +
-    (xmas ? `<div class="fx-orb"><i class="fx-halo"></i>${ART.moon(p)}</div>${flakes(7, 11)}${sleigh(dark ? "#C9D6DE" : "#3C5468")}` : kites(p, 3)) +
+    (xmas ? `<div class="fx-orb"><i class="fx-halo"></i>${ART.moon(p)}</div>${snow()}${sleigh(dark ? "#C9D6DE" : "#3C5468")}` : kites(p, 3)) +
     `${greet(fest)}</div>`;
+}
+
+// Login: measure the logo (the poster: the 3D logo's exact place and size) and the sign-in card, and
+// size the bands so nothing animated ever overlaps either. Runs on paint and on resize only.
+const GAP = 12;
+export function loginBands(host, logo, card) {
+  const top = Math.max(0, Math.min(logo.top, card.top) - host.top - GAP);
+  const side = card.left > logo.right;                       // laptop: card beside the logo
+  const lowTop = Math.max(logo.bottom, side ? 0 : card.bottom) - host.top + GAP;
+  const lowRight = side ? host.right - card.left + GAP : 0;
+  return { top, lowTop, lowRight, low: side && host.bottom - host.top - lowTop > 60, sleigh: top >= 120 };
+}
+function layoutLogin(host) {
+  const logoEl = document.querySelector(".lg-poster .lg-logo2d") || document.querySelector(".lg-logo2d");
+  const cardEl = document.querySelector(".lg-card");
+  if (!logoEl || !cardEl) return;
+  const b = loginBands(host.getBoundingClientRect(), logoEl.getBoundingClientRect(), cardEl.getBoundingClientRect());
+  const w = host.getBoundingClientRect().width;
+  host.style.cssText += `;--fx-top-h:${Math.round(b.top)}px;--fx-low-t:${Math.round(b.lowTop)}px;--fx-low-r:${Math.round(b.lowRight)}px;--fx-fw:${Math.round(w)}px`;
+  host.classList.toggle("fx-no-low", !b.low);
+  host.classList.toggle("fx-no-sleigh", !b.sleigh);
 }
 
 export function paintFestive(host, place, fest) {
   if (!host || !fest) return () => {};
   const dark = () => document.documentElement.getAttribute("data-theme") === "dark";
   host.innerHTML = festiveMarkup(place, fest, dark());
+  // login: size the bands from the logo + card rects now, after the card's entrance, and on resize
+  let ro = null, settleTimer = 0;
+  if (place === "login") {
+    layoutLogin(host);
+    settleTimer = setTimeout(() => layoutLogin(host), 1200);
+    if (typeof ResizeObserver === "function") { ro = new ResizeObserver(() => layoutLogin(host)); ro.observe(host); }
+  } else if (place === "dash") {
+    const z = host.querySelector(".fx-zone"); if (z) host.style.setProperty("--fx-fw", `${Math.round(z.getBoundingClientRect().width)}px`);
+  }
   // pause every animation while the tab is hidden
   const onVis = () => host.classList.toggle("fx-paused", document.hidden);
   document.addEventListener("visibilitychange", onVis); onVis();
@@ -66,5 +90,5 @@ export function paintFestive(host, place, fest) {
     mo = new MutationObserver(() => { const g = host.querySelector(".fx-sleigh svg > g:nth-of-type(2)"); if (g) { const c = dark() ? "#C9D6DE" : "#3C5468"; g.setAttribute("fill", c); g.setAttribute("stroke", c); host.querySelectorAll(".fx-sleigh svg g[transform]").forEach((d) => { d.setAttribute("fill", c); d.setAttribute("stroke", c); }); } });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
-  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); host.innerHTML = ""; };
+  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); clearTimeout(settleTimer); host.innerHTML = ""; };
 }
