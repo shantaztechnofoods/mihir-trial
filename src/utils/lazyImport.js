@@ -121,7 +121,16 @@ function markOffline(e) {
   return w;
 }
 
+// Loader functions whose module has loaded (or is loading) in this tab. Offline,
+// such a loader is still tried: its code is already here, nothing is downloaded
+// (e.g. Role Management after User Management — they share one loader).
+const loadedLoaders = new WeakSet();
+const inFlightLoaders = new WeakSet();
+
 export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS, importUrl = importFresh } = {}) {
+  if (typeof load === "function" && (loadedLoaders.has(load) || inFlightLoaders.has(load))) {
+    return importWithReloadRun(load, recoverDelays, importUrl);
+  }
   // 2026-12-10 — offline: do not ask for the chunk at all. A page chunk's request
   // also fetches its shared chunks (Vite preloads them); in the CI Chromium (and
   // older Safari / Firefox) a shared chunk that failed stays failed until a reload,
@@ -141,6 +150,14 @@ export function importWithReload(load, { recoverDelays = RECOVER_DELAYS_MS, impo
 }
 
 function importWithReloadRun(load, recoverDelays, importUrl) {
+  const track = typeof load === "function";
+  if (track) inFlightLoaders.add(load);
+  const done = (m) => { if (track) { inFlightLoaders.delete(load); loadedLoaders.add(load); } return m; };
+  const failed = (e) => { if (track) inFlightLoaders.delete(load); throw e; };
+  return importWithReloadInner(load, recoverDelays, importUrl).then(done, failed);
+}
+
+function importWithReloadInner(load, recoverDelays, importUrl) {
   return load().then((m) => { try { sessionStorage.removeItem(FLAG); } catch {} return m; }).catch(async (e) => {
     let realBug = null;
     if (!isChunkLoadError(e)) throw e;                 // a real bug: straight to the error boundary
@@ -210,3 +227,4 @@ export function runPrefetchQueue(queue, {
   };
   return next;
 }
+

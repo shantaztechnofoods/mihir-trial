@@ -87,9 +87,12 @@ import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
 
 // 2026-11-04 (fix/perf-1) — admin-only pages load on first open (smaller first bundle).
-export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.UserManagementPage));
+// 2026-12-10 — User and Role Management share one loader (one chunk): once one has
+// loaded, the other opens at once, also offline (utils/lazyImport.js loadedLoaders).
+const loadUsersRolesModule = () => import("../modules/users-roles/index.js");
+export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(loadUsersRolesModule).then((m) => m.UserManagementPage));
 
-export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(() => import("../modules/users-roles/index.js")).then((m) => m.RoleManagementPage));
+export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(loadUsersRolesModule).then((m) => m.RoleManagementPage));
 
 // 2026-11-04 (fix/harden-2) — sentinels: "no usable local cache" for the
 // local-mode useState initialisers below (corrupt JSON / wrong shape).

@@ -143,3 +143,34 @@ test("offline + server unreachable: importWithReload does not request the chunk 
     globalThis.window = saved.win; globalThis.fetch = saved.fetch;
   }
 });
+
+test("offline: a loader that already loaded (shared chunk) is still tried; an unloaded one is not requested", async () => {
+  const lazy = await import("../src/utils/lazyImport.js");
+  const saved = { nav: Object.getOwnPropertyDescriptor(globalThis, "navigator"), win: globalThis.window, fetch: globalThis.fetch };
+  const setOnline = (on) => Object.defineProperty(globalThis, "navigator", { value: { onLine: on }, configurable: true, writable: true });
+  try {
+    globalThis.window = { location: { href: "https://erp.example/", reload: () => { throw new Error("must not reload"); } } };
+    let calls = 0; const mod = { RoleManagementPage: "R", UserManagementPage: "U" };
+    const usersRoles = () => { calls++; return Promise.resolve(mod); };   // one shared loader (App.jsx)
+    setOnline(true); globalThis.fetch = async () => ({ ok: true });
+    assert.equal((await lazy.importWithReload(usersRoles)).UserManagementPage, "U");   // User Management opened online
+    setOnline(false); globalThis.fetch = async () => { throw new TypeError("Failed to fetch"); };
+    const role = await lazy.importWithReload(usersRoles).then((m) => m.RoleManagementPage, (e) => e);
+    assert.equal(role, "R", "Role Management opens offline: its code is already loaded");
+    assert.equal(calls, 2);
+    let other = 0;
+    const out = await lazy.importWithReload(() => { other++; return Promise.resolve({}); }).then(() => "resolved", (e) => e);
+    assert.equal(other, 0, "a page never loaded is not requested offline");
+    assert.ok(lazy.isOfflineChunkError(out));
+  } finally {
+    if (saved.nav) Object.defineProperty(globalThis, "navigator", saved.nav); else delete globalThis.navigator;
+    globalThis.window = saved.win; globalThis.fetch = saved.fetch;
+  }
+  const app = read("src/app/App.jsx");
+  assert.match(app, /UserManagementPage = lazyWithOfflineRetry\(\(\) => importWithReload\(loadUsersRolesModule\)/);
+  assert.match(app, /RoleManagementPage = lazyWithOfflineRetry\(\(\) => importWithReload\(loadUsersRolesModule\)/);
+  const pages = read("src/app/lazyPages.js");
+  assert.match(pages, /history:\s+loadReportsModule,/);
+  assert.match(pages, /reports:\s+loadReportsModule,/);
+  assert.match(pages, /ReadyMachinesPopup = lazyWithOfflineRetry\(\(\) => importWithReload\(loaders\.machines\)/);
+});
