@@ -1,6 +1,6 @@
 // src/app/layout/GlobalSearch.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Glyph } from "../../shared/components/LeadIcon.jsx";
 import { EmptyState } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
@@ -9,6 +9,10 @@ import { searchTypeAllowed } from "./notifAccess.js";
 
 // Voice search (2026-11-06): the mic code is loaded on the first tap only.
 let voiceModP = null;
+// Part serial search (2026-12-10): admins only; its code (and the report reader it
+// uses) loads with the Reports chunk on first open, never in the main bundle.
+let partModP = null;
+const loadPartSerials = () => (partModP = partModP || import("./partSerialIndex.js").catch((e) => { partModP = null; throw e; }));
 const loadSearchVoice = () => (voiceModP = voiceModP || import("./searchVoice.js").catch((e) => { voiceModP = null; throw e; }));
 
 const MicIcon = () => (
@@ -19,7 +23,10 @@ const MicIcon = () => (
 
 // ─── GLOBAL SEARCH ────────────────────────────────────────────────────────────
 
-export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNavigate, canOpen = null, currency = "INR" }) {
+export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNavigate, canOpen = null, currency = "INR",
+  // 2026-12-10 (owner 17:46 IST) — "Part serial" results: admin only (the App passes
+  // canDo("machines","configDept"), Super Admin / Admin). Read from records already loaded.
+  canSeePartSerials = false, outwardLog = [], auditLog = [], pendingItems = [], allUsers = [], onOpenMachineReport = null }) {
   const [q,         setQ]         = useState("");
   // 2026-12-06 — keyboard focus stays in the search pop-up and returns on close.
   const dlgRef = useRef(null);
@@ -98,6 +105,22 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
     (v.contactPerson || "").toLowerCase().includes(lq) ||
     (v.email || "").toLowerCase().includes(lq)
   );
+  // Part serial index: built once per open of the search, only for admins.
+  const [partMod, setPartMod] = useState(null);
+  useEffect(() => {
+    if (!canSeePartSerials) return undefined;
+    let live = true;
+    loadPartSerials().then((m) => { if (live) setPartMod(m); }).catch(() => {});
+    return () => { live = false; };
+  }, [canSeePartSerials]);
+  const partIndex = useMemo(() => (canSeePartSerials && partMod ? partMod.buildPartSerialIndex({ machineLog, outwardLog, auditLog, items, pendingItems, allUsers }) : []),
+    [canSeePartSerials, partMod, machineLog, outwardLog, auditLog, items, pendingItems, allUsers]);
+  const matchedParts = !canSeePartSerials || !partMod || lq.length < 2 ? [] : partMod.searchPartSerials(partIndex, q);
+  const PART_LIMIT = 8;
+  // The App checks the page (Reports, or Machine Tracker when Reports is closed to the role).
+  const openPart = (e) => { if (onOpenMachineReport) onOpenMachineReport(e.machineId); };
+  const fmtDay = (v) => { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }) : (v ? String(v) : ""); };
+
   const matchedMachines = lq.length < 2 || !allow("machine") ? [] : machineLog.filter((m) =>
     (m.bomKey || "").toLowerCase().includes(lq) ||
     (m.bomLabel || "").toLowerCase().includes(lq) ||
@@ -153,15 +176,28 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
         };
       }),
     },
+    {
+      type: "part", label: "Part serial", color: "#0f766e", limit: PART_LIMIT,
+      total: matchedParts.length,
+      rows: matchedParts.slice(0, PART_LIMIT).map((e) => ({
+        nav: "reports", icon: "⚙️", color: "#0f766e", go: () => openPart(e),
+        part: e,
+        label: e.serial,
+        badge: { text: e.machineSerial ? `S/N ${e.machineSerial}` : e.bomKey, bg: "#0f766e18", color: "#0f766e" },
+        // item first, then how and when it was fitted, then the machine model (S/N is the badge)
+        sub: [`${e.itemName}${e.itemCode ? ` (${e.itemCode})` : ""}`, e.sourceLabel, fmtDay(e.date), [e.bomKey, e.bomLabel].filter(Boolean).join(" — ")].filter(Boolean).join("  ·  "),
+      })),
+    },
   ].filter((c) => c.total > 0);
 
   const flatRows    = CATS.flatMap((c) => c.rows);
-  const totalResults = matchedItems.length + matchedPOs.length + matchedVendors.length + matchedMachines.length;
+  const totalResults = matchedItems.length + matchedPOs.length + matchedVendors.length + matchedMachines.length + matchedParts.length;
+  const pickRow = (r) => { if (r.go) r.go(); else onNavigate(r.nav); onClose(); };
 
   const handleKeyDown = (e) => {
     if (e.key === "ArrowDown") { e.preventDefault(); setActiveIdx((p) => Math.min(p + 1, flatRows.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActiveIdx((p) => Math.max(p - 1, 0)); }
-    else if (e.key === "Enter" && activeIdx >= 0 && flatRows[activeIdx]) { onNavigate(flatRows[activeIdx].nav); onClose(); }
+    else if (e.key === "Enter" && activeIdx >= 0 && flatRows[activeIdx]) { pickRow(flatRows[activeIdx]); }
   };
 
   useEffect(() => {
@@ -212,7 +248,7 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
             <div className="px-5 py-10 text-center">
               <div className="text-slate-600 text-xs mb-4">Search across the entire ERP system</div>
               <div className="flex flex-wrap justify-center gap-2">
-                {["Items","Purchase Orders","Vendors","Machines","Serial Numbers"].map((t) => (
+                {["Items","Purchase Orders","Vendors","Machines","Serial Numbers", ...(canSeePartSerials ? ["Part serials"] : [])].map((t) => (
                   <span key={t} className="text-[10px] px-2.5 py-1 rounded-full text-slate-500" style={{ border: "1px solid rgba(17,24,39,0.08)" }}>{t}</span>
                 ))}
               </div>
@@ -222,9 +258,9 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
           ) : (
             <div className="p-2">
               {CATS.map((cat) => {
-                const showAll = cat.total > LIMIT;
+                const showAll = cat.total > (cat.limit || LIMIT);
                 return (
-                  <div key={cat.type} className="mb-3">
+                  <div key={cat.type} className="mb-3" {...(cat.type === "part" ? { "data-part-serial-results": "" } : {})}>
                     {/* Group header */}
                     <div className="flex items-center justify-between px-3 py-1.5">
                       <span className="text-[10px] font-semibold text-slate-600 uppercase tracking-[0.1em]">{cat.label}</span>
@@ -236,7 +272,8 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
                       const isActive = myIdx === activeIdx;
                       return (
                         <button key={myIdx} data-idx={myIdx}
-                          onClick={() => { onNavigate(r.nav); onClose(); }}
+                          {...(r.part ? { "data-part-serial-row": r.part.serial, "data-part-machine": String(r.part.machineId), "aria-label": `Part serial ${r.part.serial}, ${r.part.itemName}, machine ${r.part.machineSerial || r.part.bomKey}. Open machine report` } : {})}
+                          onClick={() => pickRow(r)}
                           onMouseEnter={() => setActiveIdx(myIdx)}
                           className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all text-left"
                           style={{ background: isActive ? "rgba(17,24,39,0.08)" : "" }}>
@@ -252,13 +289,20 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10px] text-slate-500 truncate mt-0.5">{r.sub}</div>
+                            {r.part
+                              ? <div data-part-serial-sub className="text-[10px] text-slate-500 mt-0.5" style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", overflowWrap: "anywhere" }}>{r.sub}</div>
+                              : <div className="text-[10px] text-slate-500 truncate mt-0.5">{r.sub}</div>}
                           </div>
                           <span className="text-[10px] flex-shrink-0 transition-colors" style={{ color: isActive ? "#6b7280" : "transparent" }}>↵</span>
                         </button>
                       );
                     })}
-                    {showAll && (
+                    {showAll && cat.type === "part" && (
+                      <div data-part-serial-more className="px-3 py-1.5 text-[10px]" style={{ color: cat.color }}>
+                        Showing {cat.rows.length} of {cat.total}. Type more of the serial to narrow down.
+                      </div>
+                    )}
+                    {showAll && cat.type !== "part" && (
                       <button onClick={() => { onNavigate(cat.rows[0]?.nav); onClose(); }}
                         className="w-full text-left px-3 py-1.5 text-[10px] transition-opacity"
                         style={{ color: cat.color }}
