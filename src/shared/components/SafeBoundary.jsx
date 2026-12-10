@@ -20,6 +20,7 @@
 // the thing that broke is shared CSS.
 
 import { Component } from "react";
+import { reportError } from "../sentry.js";
 
 function RenderProp({ render }) {
   return render();
@@ -40,6 +41,8 @@ export default class SafeBoundary extends Component {
       // eslint-disable-next-line no-console
       console.error(`[SafeBoundary:${this.props.name || "block"}]`, error, info?.componentStack || "");
     } catch { /* ignore */ }
+    // 2026-12-10 (fix batch #8) — reported to Sentry like AppErrorBoundary.
+    try { reportError(error, { area: this.props.name || "block", componentStack: info?.componentStack || "" }); } catch { /* ignore */ }
     try { if (typeof this.props.onError === "function") this.props.onError(error); } catch { /* ignore */ }
   }
 

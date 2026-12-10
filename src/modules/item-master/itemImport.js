@@ -169,6 +169,12 @@ export function mapRow(raw) {
 // The fallback is important: rows without HSN have no stable identifier the
 // app can echo back on the second import, so name is the only thing the
 // operator can rely on to mean "this is the same item, please don't duplicate".
+// 2026-12-10 (fix batch #5) — one name rule for "same item": trimmed,
+// case-insensitive, runs of spaces collapsed ("Bolt  M8 " = "bolt m8").
+export function normItemName(name) {
+  return String(name ?? "").trim().replace(/\s+/g, " ").toLowerCase();
+}
+
 export function parseRows(rawRows, existingItems) {
   // existingItems can be the App's grouped state ({Mechanical:[…], Electrical:[…]})
   // OR a flat array (handy for tests). Normalise to flat.
@@ -184,12 +190,17 @@ export function parseRows(rawRows, existingItems) {
   const byName = new Map();
   for (const it of flat) {
     const c = String(it.code || "").trim().toUpperCase();
-    const n = String(it.name || "").trim().toLowerCase();
+    const n = normItemName(it.name);
     if (c) byCode.set(c, it);
     if (n) byName.set(n, it);
   }
 
   const out = [];
+  // Rows already taken in THIS sheet (by normalised name and by code): a later
+  // row for the same item is marked "duplicate" and is never imported, so one
+  // sheet can never create the same item twice.
+  const sheetNames = new Set();
+  const sheetCodes = new Set();
   for (const r of rawRows || []) {
     let mapped;
     try {
@@ -201,9 +212,18 @@ export function parseRows(rawRows, existingItems) {
     // Only Item Name is required (per spec). Blank name → skip silently.
     if (!mapped.name) continue;
 
+    const rowName = normItemName(mapped.name);
+    const rowCode = String(mapped.code || "").trim().toUpperCase();
+    if (sheetNames.has(rowName) || (rowCode && sheetCodes.has(rowCode))) {
+      out.push({ ...mapped, _status: "duplicate" });
+      continue;
+    }
+    sheetNames.add(rowName);
+    if (rowCode) sheetCodes.add(rowCode);
+
     let match = null;
     if (mapped.code) match = byCode.get(mapped.code.toUpperCase()) || null;
-    if (!match)      match = byName.get(mapped.name.toLowerCase()) || null;
+    if (!match)      match = byName.get(rowName) || null;
 
     if (match) {
       out.push({

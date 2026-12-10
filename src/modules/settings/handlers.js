@@ -4,6 +4,7 @@
 // handlers into the pages exactly as before.
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { updateUserDepartments } from "../../auth/authStore.js";
+import { NO_ROW_UPDATED_ERROR } from "../../auth/userEditLogic.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fetchAllAttachments } from "../../stores/attachmentsStore.js";
 import { fetchResponses, createTemplate, updateTemplate } from "../../stores/checklistsStore.js";
@@ -135,7 +136,14 @@ export function createSettingsHandlers(shell) {
   const handleSaveUserDepartments = (userId, departments) => locked(`user-depts:${userId}`, () => saveUserDepartments(userId, departments));
   const saveUserDepartments = async (userId, departments) => {
     const res = await settle(updateUserDepartments(userId, departments));
-    if (!res.success) return res;
+    // 2026-12-10 (fix batch #9) — a refused save (0 rows: RLS lets only a Super Admin
+    // change departments) no longer looks saved: no screen update, no audit row,
+    // a red "Not saved" toast and a clear message for the row.
+    if (!res.success) {
+      const error = res.error === NO_ROW_UPDATED_ERROR ? "Only Super Admin can change departments" : (res.error || "Save failed");
+      saveFailed("Departments", error);
+      return { ...res, error };
+    }
     setAllUsers((prev) => prev.map((u) => u.id === userId ? { ...u, departments: Array.isArray(departments) ? [...departments] : [] } : u));
     const u = allUsers.find((x) => x.id === userId);
     logAudit({

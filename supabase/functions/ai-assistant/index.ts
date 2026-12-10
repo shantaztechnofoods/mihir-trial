@@ -29,6 +29,7 @@
 //     swapping its body to a real Supabase query later needs ZERO change to its name,
 //     its arguments, or how Gemini calls it — the "interface" the AI sees never changes.
 //   - Internet/general-knowledge answers are OFF unless settings.ai?.allowInternet === true
+//     (read server-side through get_org_settings with the caller's JWT)
 //     (an explicit, admin-controlled flag) — default is always grounded-only.
 //   - If nothing grounds an answer, the model is instructed to reply exactly:
 //     "No data found in ERP."
@@ -438,7 +439,17 @@ serve(async (req: Request) => {
   const snapshot = body.snapshot || {};
   const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
 
-  const allowInternet = snapshot.settings?.ai?.allowInternet === true; // admin-controlled, default OFF
+  // Internet mode is an admin setting. Read it on the server with the caller's own
+  // JWT (get_org_settings), never from the browser-sent snapshot, which the caller
+  // controls. Default OFF when the setting cannot be read.
+  let allowInternet = false;
+  try {
+    const { data: orgSettings, error: orgErr } = await userClient.rpc("get_org_settings");
+    if (orgErr) console.error("[ai-assistant] get_org_settings failed (internet mode stays OFF):", orgErr.message);
+    else allowInternet = (orgSettings as any)?.ai?.allowInternet === true;
+  } catch (e) {
+    console.error("[ai-assistant] get_org_settings threw (internet mode stays OFF):", (e as Error).message);
+  }
 
   // 3) Build the tool menu this caller is actually allowed to use
   const allowedTools = TOOLS.filter((t) => canUseTool(t.name, allowedPages, isSuperAdmin));
@@ -501,7 +512,9 @@ serve(async (req: Request) => {
       }
 
       // Record the model's function-call turn, then execute each call and feed results back.
-      contents.push({ role: "model", parts: functionCalls.map((p) => ({ functionCall: p.functionCall })) });
+      // Echo the model's parts back whole (not a rebuilt {functionCall}): Gemini 2.5+/3
+      // attach a thoughtSignature to the part and reject the next round without it.
+      contents.push({ role: "model", parts: functionCalls });
       const responseParts = [];
       for (const p of functionCalls) {
         const name = p.functionCall.name;
