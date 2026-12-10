@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import ItemSearchSelect from "../../shared/components/ItemSearchSelect.jsx";
 import { parseDisplayDate } from "../../utils/parseDate.js";
-import { isoToDisplayDate } from "../../utils/parseDate.js";
+import { isoToDisplayDate, dateSortValue } from "../../utils/parseDate.js";
 import SearchableSelect from "./SearchableSelect.jsx";
 import { PURCHASE_TYPES, DEFAULT_PURCHASE_TYPE_KEY, getPurchaseType, calculateGSTBreakdown, filterPurchaseTypes, todayIso } from "../../utils/gst.js";
 import { normalizePOSettings, PO_TEMPLATE_OPTIONS } from "../../utils/poTemplate.js";
@@ -172,7 +172,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
         if (itemCode) {
           const prev = pos
             .filter((p) => p.vendor === v.name && (p.lineItems || []).some((li) => li.code === itemCode))
-            .sort((a, b) => b.date.localeCompare(a.date))[0];
+            .sort((a, b) => dateSortValue(b.date) - dateSortValue(a.date))[0];
           if (prev) {
             const li = (prev.lineItems || []).find((l) => l.code === itemCode);
             if (li?.rate) lastRate = li.rate;

@@ -88,7 +88,7 @@ export default class RootErrorBoundary extends Component {
               <div style={{ color: "#b91c1c", fontWeight: 800, fontSize: 14 }}>
                 The app hit an unrecoverable render error
               </div>
-              <div style={{ color: "#6b7280", fontSize: 11, marginTop: 2 }}>
+              <div style={{ color: "#6b7280", fontSize: 12, marginTop: 2 }}>
                 Reload the page. If the error repeats, click "Sign out + reload" to clear the
                 cached session and try logging in again.
               </div>
@@ -102,7 +102,7 @@ export default class RootErrorBoundary extends Component {
               borderRadius: 12,
               padding: 12,
               fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
-              fontSize: 11,
+              fontSize: 12,
               whiteSpace: "pre-wrap",
               wordBreak: "break-word",
               maxHeight: 280,
@@ -115,7 +115,7 @@ export default class RootErrorBoundary extends Component {
               {(error?.name || "Error") + ": " + message}
             </div>
             {stack && (
-              <div style={{ color: "#64748b", fontSize: 10, lineHeight: 1.5 }}>{String(stack).trim()}</div>
+              <div style={{ color: "#64748b", fontSize: 12, lineHeight: 1.5 }}>{String(stack).trim()}</div>
             )}
           </div>
 
@@ -123,7 +123,7 @@ export default class RootErrorBoundary extends Component {
             <button
               onClick={this.reload}
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 padding: "6px 12px",
                 borderRadius: 8,
@@ -138,7 +138,7 @@ export default class RootErrorBoundary extends Component {
             <button
               onClick={this.resetAuth}
               style={{
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
                 padding: "6px 12px",
                 borderRadius: 8,
@@ -152,7 +152,7 @@ export default class RootErrorBoundary extends Component {
             </button>
           </div>
 
-          <div style={{ color: "#475569", fontSize: 9, marginTop: 12 }}>
+          <div style={{ color: "#475569", fontSize: 12, marginTop: 12 }}>
             A full report has been printed to the browser console (look for{" "}
             <span style={{ fontFamily: "ui-monospace,monospace", color: "#64748b" }}>
               [RootErrorBoundary]

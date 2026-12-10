@@ -168,13 +168,13 @@ export default function ItemSearchSelect({
           type="button"
           tabIndex={-1}
           onClick={(e) => { e.stopPropagation(); onChange(""); setQuery(""); inputRef.current?.focus(); }}
-          className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.08] text-[11px] transition-all"
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-5 h-5 rounded flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-900/[0.08] text-[12px] transition-all"
           title="Clear selection"
         >✕</button>
       )}
       {/* Chevron when nothing selected */}
       {!open && !value && !disabled && (
-        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 text-[9px] pointer-events-none">▾</span>
+        <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-600 text-[12px] pointer-events-none">▾</span>
       )}
 
       {/* Dropdown */}
@@ -189,10 +189,10 @@ export default function ItemSearchSelect({
         >
           <div ref={listRef} className="overflow-y-auto" style={{ maxHeight: 280 }}>
             {filtered.length === 0 ? (
-              <div className="px-3 py-4 text-center text-[11px] text-slate-500">
+              <div className="px-3 py-4 text-center text-[12px] text-slate-500">
                 <div className="text-2xl mb-1.5 opacity-40">🔍</div>
                 No items found
-                {effectiveQuery && <div className="text-[9px] text-slate-700 mt-0.5">for "{effectiveQuery}"</div>}
+                {effectiveQuery && <div className="text-[12px] text-slate-700 mt-0.5">for "{effectiveQuery}"</div>}
               </div>
             ) : (
               filtered.map((it, idx) => {
@@ -216,14 +216,14 @@ export default function ItemSearchSelect({
                         {it.category}
                       </span>
                     )}
-                    <span className="text-[10.5px] font-mono text-slate-400 flex-shrink-0 min-w-[70px]">
+                    <span className="text-[12px] font-mono text-slate-400 flex-shrink-0 min-w-[70px]">
                       {highlight(it.code, effectiveQuery)}
                     </span>
-                    <span className="text-[11px] text-slate-900 truncate flex-1">
+                    <span className="text-[12px] text-slate-900 truncate flex-1">
                       {highlight(it.name, effectiveQuery)}
                     </span>
                     {showStock && typeof it.stock === "number" && (
-                      <span className="text-[9.5px] text-slate-500 font-mono flex-shrink-0">
+                      <span className="text-[12px] text-slate-500 font-mono flex-shrink-0">
                         {it.stock}{it.unit ? ` ${it.unit}` : ""}
                       </span>
                     )}
@@ -232,7 +232,7 @@ export default function ItemSearchSelect({
               })
             )}
             {filtered.length >= maxVisible && (
-              <div className="px-3 py-1.5 text-center text-[9px] text-slate-700 border-t border-slate-200">
+              <div className="px-3 py-1.5 text-center text-[12px] text-slate-700 border-t border-slate-200">
                 Showing first {maxVisible} matches — refine search to narrow further
               </div>
             )}

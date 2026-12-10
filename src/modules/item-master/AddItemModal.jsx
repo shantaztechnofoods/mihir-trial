@@ -5,7 +5,7 @@ import { LeadIcon, LeadLabel } from "../../shared/components/LeadIcon.jsx";
 import { uploadItemMedia, MAX_UPLOAD_BYTES } from "../../utils/storage.js";
 import { ITEM_GST_RATES } from "../../utils/gst.js";
 import { recomputeStatus } from "../../shared/format.js";
-import { Btn, StatusBadge } from "../../shared/ui/primitives.jsx";
+import { Btn, SaveLabel, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { VENDOR_ROLES, vendorRankShort, vendorRankLabel, vendorRoleOptionLabel } from "../../utils/vendorPreference.js";
 import { useRowKeys } from "../../shared/rowKeys.js";
@@ -186,6 +186,8 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
   // A second Save tap while the first write was still running created the
   // item twice (local) or hit a duplicate-key alert (Supabase).
   const savingRef = useRef(false);
+  // big-ui: the same in-flight flag, as state, so the Save button can show "Saving…"
+  const [saving, setSaving] = useState(false);
   const handleSave = () => {
     if (savingRef.current) return;
     if (!validate()) return;
@@ -193,6 +195,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
     const min   = Number(form.min);
     const preferredLink = vendorLinks.find((l) => l.role === "Preferred") || vendorLinks[0];
     const primaryVendor = preferredLink ? vendorList.find((v) => v.id === preferredLink.vendorId) : null;
+    setSaving(true);
     savingRef.current = true;
     Promise.resolve(onSave(form.machine, {
       code:             form.code.toUpperCase().trim(),
@@ -224,7 +227,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
         const d = cpDraft.trim();
         return d && !checkPoints.includes(d) ? [...checkPoints, d] : checkPoints;
       })(),
-    })).finally(() => { savingRef.current = false; });
+    })).finally(() => { savingRef.current = false; setSaving(false); });
   };
 
   const nameRef  = useRef(null);
@@ -719,7 +722,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
           <div className="text-[10px] text-slate-500">Fields marked <span className="text-red-600">*</span> are required</div>
           <div className="flex gap-2">
             <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
-            <button onClick={handleSave}
+            <button onClick={handleSave} disabled={saving} aria-busy={saving || undefined}
                     className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold rounded-lg px-3 py-1.5 text-white border transition-all duration-200"
                     style={{
                       background: "linear-gradient(135deg, #2E50D6 0%, #2640B0 100%)",
@@ -736,7 +739,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                       e.currentTarget.style.boxShadow = "0 0 12px rgba(46, 80, 214,0.45), 0 2px 8px rgba(17,24,39,0.08)";
                       e.currentTarget.style.borderColor = "rgba(38, 64, 176,0.5)";
                     }}>
-              <LeadLabel text={isEdit ? "💾 Save Changes" : "💾 Save Item"} />
+              <SaveLabel busy={saving}><LeadLabel text={isEdit ? "💾 Save Changes" : "💾 Save Item"} /></SaveLabel>
             </button>
           </div>
         </div>

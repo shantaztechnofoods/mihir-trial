@@ -52,6 +52,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (requests right after "online" can still fail while the Wi-Fi wakes up — that used to reload the page). A browser that
   remembers a failed import (CI Chromium, older Safari / Firefox) gets the chunk named in the error with a fresh `?erp_retry=`
   query (`chunkUrlOf`), and a stylesheet that failed offline is added again. Tests `tests/uxAuditFixes.test.mjs`, e2e `tests/e2e/offline-page-load.mjs`.
+  Since 2026-12-10 no page code is requested while offline (browser offline AND server check fails → the card, no request),
+  and the background page prefetch pauses offline and resumes 2 s after "online" (`runPrefetchQueue`): a shared chunk that
+  failed offline stayed failed in those browsers, and the fresh-URL retry could not reach it. Tests `tests/smallBugBatch1210.test.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
@@ -107,6 +110,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   `onClick` (ignored when the key comes from a button inside). Focus ring = the global `:focus-visible` outline.
   Pinned by `tests/e2e/keyboard-rows-cards.mjs`.
 * **ERP screens are English only** (`tests/englishOnlyUi.test.mjs`).
+* **Big readable UI + save button states** (2026-12-10, owner idea #4 approved 17:46). `shared/ui/primitives.jsx`:
+  every `Btn` is at least 40 px tall on desktop and 44 px on a phone (≤768 px), text 14 px (compact `xs` 32 px desktop);
+  `Btn busy` shows a spinner + "Saving…" (or `busyLabel`) and is disabled; `Btn done` (any value; each change to a new
+  truthy value) shows "Saved ✓" for 1.2 s (`SAVED_MS`, `useSavedFlash`, `savedFlashStep`), then the normal label; the
+  action's own words stay in the button's name. `SaveLabel` is the same label for an existing save `<button>`. They only
+  read flags the screen already keeps. Wired: Item Master Save Item / Save Changes (`AddItemModal` `saving`, mirror of
+  `savingRef`), Submit Inward (`submitting`; "Saved ✓" on the existing success toast), Order Pipeline Receive goods
+  ("Receiving…"), Vendor Add / Save Changes (`savingVendor`), Settings Save Checklist and Employee Save; Settings
+  Save Changes / Save modules (`SaveMorph`) gained the same spinner. The New / Edit PO save has no in-flight flag and is
+  unchanged. The disabled primary button is solid grey with slate text (was dark red on faded blue). Text floor
+  (`shared/ui/consistency.css` "BIG UI v1"): labels never under 12 px, table data and paragraphs 13 px desktop / 14 px
+  phone, on every page except Machine Tracker (locked). Phone header actions wrap when there are 3+ (Item Master
+  "+ Add Item" no longer cuts to "Add It" at 428–520 px). Pinned by `tests/btnStates.test.mjs`, `tests/e2e/big-ui.mjs` (§22 #84).
 
 ---
 
@@ -243,6 +259,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Archive item** (named confirm modal "Archive item", no typing) `InventoryPage.jsx:1055`; `handleDeleteRequest` `:666`, `handleConfirmDelete` `:674`
   → `handleDeleteItemRow` `handlers.js:77` (archives, never deletes). **Restore** from the Archived section → `handleRestoreItemRow` `:94`.
 * **Import Items from Excel** (`ItemImportModal.jsx`, `handleImport` `:68`) → `handleBulkAddItems` `handlers.js:158` (new + update, failures listed).
+  Same item = same name after trim, case and repeated spaces are ignored (`itemImport.js` `normItemName`); a row repeated
+  inside one sheet shows "Repeated — skipped" and is never imported. While an import runs both Import buttons show
+  "Importing…" and are disabled, so it cannot run twice (2026-12-10).
 * **Export** the table as it is filtered/sorted to Excel `InventoryPage.jsx:743`.
 * **Price changes report** (purchase/admin roles: `pipeline.approve`) `:741`, `PriceChangesSheet.jsx`: the biggest rate rises/falls over a period, tap opens the item.
 * **Default purchase rate**: "Save as Default Rate" in the PO wizard → `handleSetItemDefaultRate` `handlers.js:117`; the next PO line auto-fills it.
@@ -994,7 +1013,8 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 81. Sentry error reporting.
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
 83. Owner Brief card on the Dashboard (Super Admin / Admin only): Ready today, Late now + worst department, Critical / Low stock, open POs + ₹, ₹ received this week vs last week.
-84. Machine Tracker Google Sheet mirror (2026-12-10): one-way, read-only copy of Machine Tracker data into the owner's Google Sheet by an Apps Script client approved by hash (migrations 085 + 085d, `tools/mt-sheet/`, `docs/MT-SHEET-SYNC.md`). Not an ERP screen.
+84. Save buttons say "Saving…" with a spinner, then "Saved ✓" for 1.2 s; bigger 40 / 44 px buttons and a 12 px text floor (§0, 2026-12-10).
+85. Machine Tracker Google Sheet mirror (2026-12-10): one-way, read-only copy of Machine Tracker data into the owner's Google Sheet by an Apps Script client approved by hash (migrations 085 + 085d, `tools/mt-sheet/`, `docs/MT-SHEET-SYNC.md`). Not an ERP screen.
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
