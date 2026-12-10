@@ -34,6 +34,7 @@
     "whatsapp-agent"
   ],
   "serverless": [
+    "api/_requireUser.js",
     "api/whatsapp-agent.js",
     "api/whatsapp-chats.js",
     "api/whatsapp-media.js",
@@ -43,6 +44,6 @@
     "api/whatsapp-webhook.js"
   ],
   "notes": [
-    "whatsapp-send, whatsapp-agent (Supabase Edge Functions); Vercel serverless functions in api/whatsapp-*.js (env CHAKRA_WEBHOOK_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)"
+    "whatsapp-send, whatsapp-agent (Supabase Edge Functions); Vercel serverless functions in api/whatsapp-*.js (env CHAKRA_WEBHOOK_SECRET, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY); every browser-called api/whatsapp-* except the webhook requires a signed-in active user (api/_requireUser.js, env SUPABASE_URL + SUPABASE_ANON_KEY or the VITE_ names)"
   ]
 }

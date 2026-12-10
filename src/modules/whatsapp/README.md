@@ -46,6 +46,7 @@ Migrations this module relies on (by file name in `supabase/migrations/`): _none
 Edge Functions / serverless: 
 - `whatsapp-send`, `whatsapp-agent` (Supabase Edge Functions)
 - Vercel serverless functions in `api/whatsapp-*.js` (env `CHAKRA_WEBHOOK_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`)
+- Every browser-called `api/whatsapp-*` (all except `whatsapp-webhook`) needs `Authorization: Bearer <Supabase access token>` of an active user (`api/_requireUser.js`; server env `SUPABASE_URL` + `SUPABASE_ANON_KEY`, or the `VITE_` names). `callWhatsAppFn` sends it and skips the call in offline mode.
 
 ## Permissions (`canDo(module, action)` keys checked here or in its handlers)
 _none checked inside the module — page access is gated by `canView(<nav id>)` in the app shell_

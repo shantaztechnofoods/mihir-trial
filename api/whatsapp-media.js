@@ -13,6 +13,7 @@
 // signed storage URL, and that second request must carry NO auth header or the
 // storage layer rejects it.
 
+import { requireActiveUser } from "./_requireUser.js";
 const WA_API_VERSION = "v21.0";
 
 // A data: URL is base64, which is ~33% larger than the file. Vercel caps a
@@ -23,6 +24,8 @@ const MAX_RAW_BYTES = 3 * 1024 * 1024;
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Sign-in gate: only a signed-in, active ERP user may use this relay.
+  if (!(await requireActiveUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});

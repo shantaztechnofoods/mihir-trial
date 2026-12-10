@@ -15,6 +15,7 @@
 // The key arrives in the request body from the ERP's WhatsApp settings and is
 // used server-side only — never committed, never a browser third-party call.
 
+import { requireActiveUser } from "./_requireUser.js";
 import { SYSTEM_PROMPT as REPLY_PROMPT, GEMINI_MODELS } from "./whatsapp-webhook.js";
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
@@ -113,6 +114,8 @@ ABHI TAK KI SAVED TRAINING:
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Sign-in gate: only a signed-in, active ERP user may use this relay.
+  if (!(await requireActiveUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
