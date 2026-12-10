@@ -150,6 +150,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Owner 2026-12-09 12:09: Late is amber everywhere in the panel (stage words, legend, folded summary), On hold red.
   Owner 2026-12-09 12:12: the Rack column shows its machines as cards too (`productionLine.js` `rackList`, one entry per
   Rack count, "Rack <slot>" via `utils/rackSlots.js` `slotLabel`); a Rack card opens Machine Tracker on "onRack".
+  Dashboard v4 (owner 2026-12-09 18:12 + 18:43 "organise ... never slow", owner yes 2026-12-10 10:06; UI + speed only, same
+  data, counts, words, taps, order): laptop — six aligned head tiles (photo + count, then the department name at full width
+  so it never truncates, the head's name under it, then the status words; rows line up across columns via CSS subgrid),
+  a thin status stripe per tile (On hold red, Late / Near amber, on time green, Rack grey), a slim "No machines" note
+  (CSS only) for an empty department, flow arrows between columns, "3 ready in total" sits under Ready's words. Status /
+  times never break inside (`wrapParts` / `NiceWrap` keep only a pure time tail like "2 days 4 h" on one line; joins back to
+  the same text); free text — On hold reasons, long head names — always shows in full, wrapped, never clipped or clamped
+  (watcher 2026-12-10; guarded by `tests/e2e/dashboard-v4-text.mjs` at 1280 / 1366 / 1440 / 390). Line / 3D switch:
+  equal halves, CSS-only sliding pill (no `useTabIndicator` layout read). Speed: `LineColumns` + `MachineCard` memoised,
+  stable open callback, memoised 3D element (a tap no longer re-renders the scene), the content swap runs after the
+  tap's frame is painted (`useAfterPaint`), minute clock aligned to the minute and paused while the tab is hidden
+  (`useMinuteNow`). Phone: tidier folded header, Line / 3D switch full width, colour stripe on each department card,
+  KPI tiles three-up. KPI tiles and the Data health row right-sized (`dashboard.css` "dashboard-v4" blocks).
 * **3D view** of the production line (optional tap, opens on Line by default, not remembered, hidden below 420 px):
   3D rule change (owner 2026-12-09 12:09 IST "2 नंबर वाला कर दो, 1 नंबर वाला कर दो", perf/dashboard-3d-keep-mounted):
   the shantaz-erp-3d rule "dispose everything when switching back to Line" is dropped for this panel. Once opened, the

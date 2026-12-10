@@ -1,6 +1,6 @@
 // src/modules/dashboard/DashboardPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { Hourglass, Boxes, AlertOctagon, AlertTriangle, Wallet, Cog, CircleCheckBig, ClipboardList, PhoneCall, Clock, AlertCircle } from "lucide-react";
 import { Glyph } from "../../shared/components/LeadIcon.jsx";
 import { readDeptWorkflowSettings, machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
@@ -91,9 +91,11 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // this role can't open are hidden (see `canOpen(...) &&` below).
   const go = (id) => { if (canOpen(id)) onNavigate?.(id); };
   const showPOs = canOpen("pipeline");
-  const allItems = Object.entries(items).flatMap(([cat, list]) =>
+  // dashboard-v4 (perf): the same derived lists are reused while the data is unchanged
+  // (a shell re-render no longer re-flattens every item).
+  const allItems = useMemo(() => Object.entries(items).flatMap(([cat, list]) =>
     safeList(list).map((i) => ({ ...i, category: cat }))
-  );
+  ), [items]);
   const criticalItems = allItems.filter((i) => i.status === "critical");
   const warningItems  = allItems.filter((i) => i.status === "warning");
   const safeItems     = allItems.filter((i) => i.status === "safe");

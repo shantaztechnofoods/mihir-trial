@@ -2,13 +2,12 @@
 // Read-only view of the machines + hand-overs already in app state; all rules
 // live in productionLine.js (pure, unit-tested). Every coloured state also
 // carries an icon + words, so colour never has to be remembered.
-import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, lazy, memo, startTransition, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import { Check, Timer, AlertTriangle, PauseCircle, Inbox, ChevronRight } from "lucide-react";
 import { buildProductionLine, stageStatusLines, lineSummary, visibleOnLine, tagStatus } from "./productionLine.js";
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { slotLabel } from "../../utils/rackSlots.js";
-import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { LinePoster } from "./LinePoster.jsx";
 
 // 3D view (2026-11-06): three.js + the scene load ONLY when "3D view" is tapped
@@ -38,6 +37,24 @@ class Line3DBoundary extends React.Component {
 
 const ICONS = { ok: Check, near: Timer, late: AlertTriangle, hold: PauseCircle, incoming: Inbox };
 
+// dashboard-v4 (owner 2026-12-09 18:12 "organise"): a TIME never breaks in the middle — "Near limit ·" |
+// "5h 47m left", "Late by" | "2 days 4 h". Only a tail made purely of time words is kept on one
+// line; free text (an On hold reason, a rack slot) wraps normally and is never clipped (watcher
+// 2026-12-10). Display only: the pieces join back to exactly the same characters.
+const TIME_WORD = /^(?:\d+(?:h|m)?|h|m|min|day|days|left|ago|of)$/;
+export const isTimeText = (t) => { const w = String(t || "").trim().split(/\s+/); return w.length > 0 && w.length <= 6 && /^\d/.test(w[0]) && w.every((x) => TIME_WORD.test(x)); };
+export function wrapParts(text) {
+  const t = String(text == null ? "" : text);
+  const m = /^(.+? [·–])( )(.+)$/.exec(t) || /^((?:Late|Over|Due) by)( )(.+)$/.exec(t);
+  if (m && isTimeText(m[3])) return [m[1], m[2], m[3]];
+  return [t];
+}
+function NiceWrap({ text }) {
+  const parts = wrapParts(text);
+  if (parts.length === 1) return parts[0];
+  return <>{parts[0]}{parts[1]}<span className="dash-nw">{parts[2]}</span></>;
+}
+
 function StatusLine({ line }) {
   const Icon = line.icon ? ICONS[line.icon] : null;
   // motion3: On time → Late (tone change) cross-fades; the live minutes in the
@@ -46,7 +63,7 @@ function StatusLine({ line }) {
   return (
     <div key={line.tone} className={`dash-line-flag ${swap}`} data-tone={line.tone} data-icon={line.icon || undefined}>
       {Icon && <Icon size={13} strokeWidth={2.25} aria-hidden="true" />}
-      <span>{line.text}</span>
+      <span><NiceWrap text={line.text} /></span>
     </div>
   );
 }
@@ -110,7 +127,7 @@ const CARD_CAP = 4;
 const CARD_ICONS = { late: AlertTriangle, hold: PauseCircle, accept: Inbox, ready: Check, near: Timer };
 // Rack cards (owner 12:12 IST): line.rackList, the rack slot in the shared words ("Rack A-3"),
 // a tap opens Machine Tracker on the Rack stage's own filter (onRack).
-function MachineCard({ it, ready = false, rack = false, stageLabel, onOpen }) {
+const MachineCard = memo(function MachineCard({ it, ready = false, rack = false, stageLabel, onOpen }) {
   const state = rack ? (it.hold ? "hold" : "rack") : ready ? "ready" : it.kind === "incoming" ? "accept" : it.kind;
   const st = ready || rack ? null : tagStatus(it);
   const chip = rack ? (it.hold ? `On hold${it.holdReason ? ` – ${it.holdReason}` : ""}` : "")
@@ -126,27 +143,101 @@ function MachineCard({ it, ready = false, rack = false, stageLabel, onOpen }) {
         <span className="dash-line-m-id">{id}</span>
         {it.serial && <span className="dash-line-m-k">{it.name}</span>}
         {st && st.share != null && <span className="dash-line-m-bar" aria-hidden="true"><i style={{ transform: `scaleX(${st.share})` }} /></span>}
-        {words && <span className="dash-line-m-k">{words}</span>}
-        {chip && <span className="dash-line-m-chip">{Icon && <Icon size={12} strokeWidth={2.5} aria-hidden="true" />}<span>{chip}</span></span>}
+        {words && <span className="dash-line-m-k dash-line-m-w"><NiceWrap text={words} /></span>}
+        {chip && <span className="dash-line-m-chip">{Icon && <Icon size={12} strokeWidth={2.5} aria-hidden="true" />}<span><NiceWrap text={chip} /></span></span>}
       </button>
     </li>
   );
-}
+});
+
 
 // The number rolls in (200 ms, --dur-ui) whenever it changes; key= remounts the span.
 function RollNumber({ value }) {
   return <span className="dash-line-num" key={value} data-count={value}>{value}</span>;
 }
 
-export function ProductionLinePanel({ machines = [], handovers = [], settings = null, bomDefs = null, onOpenMachines }) {
-  // Department timers move on their own: re-read the clock once a minute.
+// dashboard-v4 (perf): the department timers only show minutes, so the panel's clock ticks on
+// the minute boundary (not 60 s after mount, drifting), and not at all while the tab is hidden;
+// coming back re-reads it at once. Same value as before: Date.now() at the tick.
+function useMinuteNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60 * 1000);
-    return () => clearInterval(id);
+    let t = 0;
+    const tick = () => { setNow(Date.now()); arm(); };
+    const arm = () => { clearTimeout(t); if (typeof document !== "undefined" && document.hidden) return; t = setTimeout(tick, 60000 - (Date.now() % 60000) + 50); };
+    const vis = () => { if (!document.hidden) tick(); else clearTimeout(t); };
+    arm();
+    document.addEventListener("visibilitychange", vis);
+    return () => { clearTimeout(t); document.removeEventListener("visibilitychange", vis); };
   }, []);
+  return now;
+}
+
+// dashboard-v4 (perf, INP): a value that follows `value` only AFTER the browser has painted the
+// frame of the change (next frame → task), as a non-blocking transition. The tap's own frame then
+// carries only the small change (the switch), never the heavy content swap under it.
+function useAfterPaint(value) {
+  const [shown, setShown] = useState(value);
+  useEffect(() => {
+    if (shown === value) return undefined;
+    let t = 0;
+    const raf = requestAnimationFrame(() => { t = setTimeout(() => startTransition(() => setShown(value)), 0); });
+    return () => { cancelAnimationFrame(raf); clearTimeout(t); };
+  }, [value, shown]);
+  return shown;
+}
+
+// dashboard-v4 (perf): the six department columns are their own memoised component, so a
+// tap on Line / 3D, Hide / Show or a parent re-render with the same data never re-renders
+// the ~100 column / card components; only a real change of the line (or the minute) does.
+const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise }) {
+  // One photo per stage: the first machine in it whose BOM has a photo.
+  const stagePhoto = (key) => {
+    const list = key === "Ready" ? (line.readyList || []) : (line.onLine || []).filter((o) => o.stage === key);
+    for (const o of list) { const u = photoOf(bomDefs, o.bomKey); if (u) return u; }
+    return "";
+  };
+  return (
+    <div className={`dash-line-strip dash-line-cols${rise ? " wu-line-in" : ""}`} data-line-cols>
+      {line.stages.map((st) => {
+        const lines = stageStatusLines(st);
+        const label = `${st.label}${st.head ? `, head ${st.head}` : ""}: ${st.count}${st.key === "Ready" ? " ready today" : ""}. ${lines.map((l) => l.text).join(". ")}. Open Machine Tracker`;
+        const list = cards.by[st.key] || [];
+        // Stage accent (display only): the worst state already in its words — On hold red, Late / Near amber.
+        const accent = lines.some((l) => l.icon === "hold") ? "hold" : lines.some((l) => l.icon === "late") ? "late" : lines.some((l) => l.icon === "near") ? "near" : st.count > 0 && st.key !== "Rack" ? "ok" : "idle";
+        return (
+          <div key={st.key} className="dash-line-col" data-col={st.key} data-accent={accent} data-empty={list.length === 0 ? "" : undefined}>
+          <button type="button" className="dash-line-stage" data-stage={st.key} data-tone={st.tone} data-zero={st.count === 0 ? "" : undefined}
+                  onClick={() => open(st.filter)} aria-label={label}>
+            <MachinePhoto url={stagePhoto(st.key)} rack={st.key === "Rack"} className="dash-line-photo" />
+            <span className="dash-line-top">
+              <span className="dash-line-label">{st.label}{st.head && <span className="dash-line-head-name" data-dept-head={st.head}><span className="dash-line-head-sep"> · </span>{st.head}</span>}</span>
+              <RollNumber value={st.count} />
+            </span>
+            {/* v4: the Ready total sits with the status words (one block under the head, so all six heads line up). */}
+            <span className="dash-line-flags">{lines.map((l, i) => <StatusLine key={i} line={l} />)}{st.key === "Ready" && <span className="dash-line-sub">{st.readyTotal} ready in total</span>}</span>
+          </button>
+          {list.length > 0 && (
+            <ul className="dash-line-cards" aria-label={`${st.label} machines`}>
+              {list.map((it) => <MachineCard key={it.id} it={it} ready={st.key === "Ready"} rack={st.key === "Rack"} stageLabel={st.label} onOpen={open} />)}
+            </ul>
+          )}
+          {cards.more[st.key] > 0 && <span className="dash-line-m-more">+{cards.more[st.key]} more</span>}
+          </div>
+        );
+      })}
+    </div>
+  );
+});
+
+export function ProductionLinePanel({ machines = [], handovers = [], settings = null, bomDefs = null, onOpenMachines }) {
+  // Department timers move on their own: re-read the clock once a minute.
+  const now = useMinuteNow();
   const line = useMemo(() => buildProductionLine({ machines, handovers, settings, now }), [machines, handovers, settings, now]);
-  const open = (filter) => onOpenMachines?.(filter);
+  // Same navigation as before; one stable function so the memoised columns / cards never
+  // re-render just because the parent made a new callback.
+  const openRef = useRef(onOpenMachines); openRef.current = onOpenMachines;
+  const open = useCallback((filter) => openRef.current?.(filter), []);
   const lg = line.legend;
   const cards = useMemo(() => {
     const { shown, more } = visibleOnLine(line.onLine || [], CARD_CAP);
@@ -160,12 +251,6 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
     if (ready.length > CARD_CAP) more.Ready = ready.length - CARD_CAP;
     return { by, more };
   }, [line]);
-  // One photo per stage: the first machine in it whose BOM has a photo.
-  const stagePhoto = (key) => {
-    const list = key === "Ready" ? (line.readyList || []) : (line.onLine || []).filter((o) => o.stage === key);
-    for (const o of list) { const u = photoOf(bomDefs, o.bomKey); if (u) return u; }
-    return "";
-  };
   // Fold / unfold, same as Machine Tracker's "Issue a BOM" section: open by
   // default on a wide screen, folded on a phone; an explicit choice is
   // remembered per browser.
@@ -177,8 +262,13 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
   const [view, setView] = useState("line");
   const [note3d, setNote3d] = useState("");
   useEffect(() => (isOpen ? preload3dWhenIdle() : undefined), [isOpen]);
-  const show3d = view === "3d" && isOpen;
-  const fail3d = (msg) => { setView("line"); setNote3d(msg); };
+  // dashboard-v4 (perf, INP): the tap answers at once — the Line / 3D switch and its words
+  // change in the tap's own frame; the heavier swap of the content below follows in a
+  // background render right after that frame is painted (useAfterPaint).
+  const want3d = view === "3d" && isOpen;
+  const after = useAfterPaint(want3d);
+  const show3d = isOpen && after;   // folding still closes everything at once
+  const fail3d = (msg) => { setView("line"); setNote3d(msg); };   // calls only stable setters, so any copy of it is the same
   // Keep the 3D view mounted once opened (owner 2026-12-09 12:09, perf/dashboard-3d-keep-mounted):
   // Line only HIDES it (hidden attribute, render loop stopped by line3d.js's visibility observer),
   // so 3D ↔ Line is instant. It is still disposed when the panel folds, the page changes, or 3D failed.
@@ -190,18 +280,27 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
   const lineIn = useRef(null);
   if (isOpen && !show3d && lineIn.current === null) lineIn.current = claimFirstShow("dash-line");
   useEffect(() => { if (!lineIn.current) return undefined; const t = setTimeout(() => { lineIn.current = false; }, 600); return () => clearTimeout(t); }, [isOpen, show3d]);
-  const viewsRef = useRef(null);
-  useTabIndicator(viewsRef, `${isOpen}|${show3d}`, { variant: "pill" });   // motion3: Line ↔ 3D pill slides
   const toggle = () => setIsOpen((v) => { try { localStorage.setItem("erp_dash_line_open", v ? "0" : "1"); } catch {} return !v; });
+  const summary = useMemo(() => lineSummary(line), [line]);
+  // dashboard-v4 (perf): the same 3D element object while the line is unchanged, so a tap on
+  // the switch never re-renders the scene (each scene render asked three.js for a new frame).
+  const defs3d = useMemo(() => bomDefs || {}, [bomDefs]);
+  const scene3d = useMemo(() => (
+    <Line3DBoundary onFail={fail3d}>
+      <Suspense fallback={<LinePoster line={line} />}>
+        <Line3DView line={line} bomDefs={defs3d} onFail={fail3d} onOpenMachine={open} />
+      </Suspense>
+    </Line3DBoundary>
+  ), [line, defs3d, open]); // eslint-disable-line react-hooks/exhaustive-deps -- fail3d only calls stable setters
 
   return (
-    <section className="section-card dash-line" data-production-line aria-labelledby="dash-line-title">
+    <section className="section-card dash-line" data-production-line data-v4 aria-labelledby="dash-line-title">
       <h2 className="dash-line-h">
         <button type="button" className="dash-line-head dash-line-toggle" onClick={toggle} aria-expanded={isOpen}
                 aria-controls="dash-line-body" data-line-toggle>
           <span className="dash-line-head-l">
             <span id="dash-line-title" className="dash-line-title">Production line today</span>
-            {!isOpen && <span className="dash-line-summary" data-line-summary><SummaryWords text={lineSummary(line)} /></span>}
+            {!isOpen && <span className="dash-line-summary" data-line-summary><SummaryWords text={summary} /></span>}
           </span>
           <span className="dash-line-ready" data-ready-today={line.readyToday}>
             <Check size={14} strokeWidth={2.25} aria-hidden="true" />
@@ -213,54 +312,25 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
 
       {isOpen && <div id="dash-line-body" className="dash-line-body" data-line-body>
       <div className="dash-line-meta dash-line-meta-row">
-        <span>{lg.same ? `Target: ${lg.target} in each department` : "Target per department (Settings)"} · {show3d ? "tap a machine" : "tap a stage"}</span>
+        <span className="dash-line-target">{lg.same ? `Target: ${lg.target} in each department` : "Target per department (Settings)"} · {want3d ? "tap a machine" : "tap a stage"}</span>
         {/* 2026-12-09 (owner 11:46 IST): the "Needs attention" list is gone (the colours on the
             line already say it); its "See all in Machine Tracker" link lives here now. */}
         <button type="button" className="dash-line-link" onClick={() => open("active")} aria-label="See all in Machine Tracker" data-line-see-all>See all<span className="dash-line-link-long"> in Machine Tracker</span><ChevronRight size={14} aria-hidden="true" /></button>
-        <span ref={viewsRef} className="dash-line-views" role="group" aria-label="Production line view" data-line-views>
-          <button type="button" aria-pressed={!show3d} data-view="line" onClick={() => setView("line")}>Line</button>
-          <button type="button" aria-pressed={show3d} data-view="3d" onClick={() => { try { performance.mark("dash3d-tap"); } catch { /* old browser */ } setNote3d(""); setView("3d"); }}>3D view</button>
+        {/* dashboard-v4: the white pill slides in CSS only (transform, no layout read in the tap). */}
+        <span className="dash-line-views" role="group" aria-label="Production line view" data-line-views data-at={want3d ? "3d" : "line"}>
+          <button type="button" aria-pressed={!want3d} data-view="line" onClick={() => setView("line")}>Line</button>
+          <button type="button" aria-pressed={want3d} data-view="3d" onClick={() => { try { performance.mark("dash3d-tap"); } catch { /* old browser */ } setNote3d(""); setView("3d"); }}>3D view</button>
         </span>
       </div>
       {note3d && <div className="dash-line-note" role="status" data-line-3d-note>{note3d}</div>}
 
       {(show3d || kept3d) && (
         <div className="dash-line-3d-keep" hidden={!show3d} data-3d-kept={show3d ? undefined : ""}>
-        <Line3DBoundary onFail={fail3d}>
-          <Suspense fallback={<LinePoster line={line} />}>
-            <Line3DView line={line} bomDefs={bomDefs || {}} onFail={fail3d} onOpenMachine={(filter) => open(filter)} />
-          </Suspense>
-        </Line3DBoundary>
+        {scene3d}
         </div>
       )}
       {show3d ? null : (<>
-      <div className={`dash-line-strip dash-line-cols${lineIn.current ? " wu-line-in" : ""}`} data-line-cols>
-        {line.stages.map((st) => {
-          const lines = stageStatusLines(st);
-          const label = `${st.label}${st.head ? `, head ${st.head}` : ""}: ${st.count}${st.key === "Ready" ? " ready today" : ""}. ${lines.map((l) => l.text).join(". ")}. Open Machine Tracker`;
-          const list = cards.by[st.key] || [];
-          return (
-            <div key={st.key} className="dash-line-col" data-col={st.key}>
-            <button type="button" className="dash-line-stage" data-stage={st.key} data-tone={st.tone} data-zero={st.count === 0 ? "" : undefined}
-                    onClick={() => open(st.filter)} aria-label={label}>
-              <MachinePhoto url={stagePhoto(st.key)} rack={st.key === "Rack"} className="dash-line-photo" />
-              <span className="dash-line-top">
-                <span className="dash-line-label">{st.label}{st.head && <span className="dash-line-head-name" data-dept-head={st.head}><span className="dash-line-head-sep"> · </span>{st.head}</span>}</span>
-                <RollNumber value={st.count} />
-              </span>
-              {st.key === "Ready" && <span className="dash-line-sub">{st.readyTotal} ready in total</span>}
-              <span className="dash-line-flags">{lines.map((l, i) => <StatusLine key={i} line={l} />)}</span>
-            </button>
-            {list.length > 0 && (
-              <ul className="dash-line-cards" aria-label={`${st.label} machines`}>
-                {list.map((it) => <MachineCard key={it.id} it={it} ready={st.key === "Ready"} rack={st.key === "Rack"} stageLabel={st.label} onOpen={open} />)}
-              </ul>
-            )}
-            {cards.more[st.key] > 0 && <span className="dash-line-m-more">+{cards.more[st.key]} more</span>}
-            </div>
-          );
-        })}
-      </div>
+      <LineColumns line={line} cards={cards} bomDefs={bomDefs} open={open} rise={!!lineIn.current} />
 
       <div className="dash-line-legend">
         <span data-tone="ok"><Check size={12} strokeWidth={2.5} aria-hidden="true" />On time ({lg.onTime})</span>
