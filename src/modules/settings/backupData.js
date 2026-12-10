@@ -47,7 +47,9 @@ export const BACKUP_TABLES = [
   { key: "backup_files",           table: "backup_files",           label: "Drive backup files", id: "src" },
 ];
 // Tables that must never be in a downloaded file.
-export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings"];
+// sheet_sync_clients (085): Google Sheet mirror pairing-code hashes; no grants to
+// anon/authenticated, so a backup read would fail and the rows are credentials.
+export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients"];
 
 // Backup Now is open to every role that can open Settings (the Data & Backup
 // tab is only reachable from the Settings page), as it was before #406. The

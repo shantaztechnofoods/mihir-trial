@@ -1014,6 +1014,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 82. Clear Demo Data (Super Admin / Admin only, Trial and Live).
 83. Owner Brief card on the Dashboard (Super Admin / Admin only): Ready today, Late now + worst department, Critical / Low stock, open POs + ₹, ₹ received this week vs last week.
 84. Save buttons say "Saving…" with a spinner, then "Saved ✓" for 1.2 s; bigger 40 / 44 px buttons and a 12 px text floor (§0, 2026-12-10).
+85. Machine Tracker Google Sheet mirror (2026-12-10): one-way, read-only copy of Machine Tracker data into the owner's Google Sheet by an Apps Script client approved by hash (migrations 085 + 085d, `tools/mt-sheet/`, `docs/MT-SHEET-SYNC.md`). Not an ERP screen.
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
@@ -1095,6 +1096,9 @@ reason 3+ letters (tabs / newlines trimmed), not Ready, only the hold columns + 
 · 083 `machine_hold_block_write` (a machine ON HOLD also refuses, in the database, a Report Issue / Before-Starting job (`pending_handover_items` INSERT with no hand-over and no source),
 the During-Work / Before-Starting checklist (`checklist_responses` INSERT with no hand-over) and file upload / delete (`machine_attachments` INSERT / DELETE):
 'Machine is on hold — release it first'; hand-over rows, BOM Outward jobs, every UPDATE and Release are not touched).
+· 085 Machine Tracker Google Sheet mirror (`sheet_sync_clients` RLS on / no grants, `mt_sheet_auth` internal, `mt_sheet_version` + `mt_sheet_export`
+the only functions anon/authenticated may call, only for a hash-approved Sheet; index `audit_log_module_id_idx`) · 085d `mt_sheet_export` adds the `recent` part.
+Trial also had one-off 085b (revoked the draft `mt_sheet_pair`) and 085c (export replaced), folded into 085; see `docs/MT-SHEET-SYNC.md`.
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,
