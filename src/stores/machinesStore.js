@@ -65,8 +65,17 @@ function fromRow(r) {
     holdReason:          r.hold_reason || "",
     holdBy:              r.hold_by || null,
     holdAt:              r.hold_at || null,
+    // Migration 081 — set when an aborted BOM issue cancelled (archived) this
+    // empty machine. Kept in the database, left out of the app's machine list.
+    cancelledAt:         r.cancelled_at || null,
   };
 }
+
+// Migration 081 — a cancelled machine (aborted BOM issue) is archived, not
+// deleted. It never counts as an active machine: it is left out of the list
+// every screen reads (Machine Tracker, Rack View, reports, serial checks), so
+// its serial and rack slot can be issued again.
+export const isCancelledMachine = (m) => !!(m && (m.cancelledAt || m.cancelled_at));
 
 // Detects "column does not exist" / schema-cache errors so updateMachine
 // can retry without the migration-021 columns if the operator hasn't run
@@ -89,13 +98,13 @@ function setLocal(a) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a));
 export async function fetchMachines() {
   const mode = isSupabaseEnabled() ? "SUPABASE" : "LOCAL";
   console.info("[machines:load] start", { mode });
-  if (!isSupabaseEnabled()) return getLocal();
-  const c = getSupabase(); if (!c) return getLocal();
+  if (!isSupabaseEnabled()) return getLocal().filter((m) => !isCancelledMachine(m));
+  const c = getSupabase(); if (!c) return getLocal().filter((m) => !isCancelledMachine(m));
   const { data, error } = await fetchAllRows(() => c.from("machine_log").select("*").order("created_at", { ascending: false }).order("id", { ascending: false }), { tag: "machines:load" });
   // 2026-12-06 (weak-wifi) — the cached copy is flagged `stale` so a refetch
   // caller can keep its live list instead of overwriting it with old data.
   if (error) { console.error("[machines:load] failed", error); return markStaleList(getLocal()); }
-  const out = (data || []).map(fromRow);
+  const out = (data || []).filter((r) => !isCancelledMachine(r)).map(fromRow);
   setLocal(out);
   console.info("[machines:load] supabase ok", { count: out.length });
   return out;

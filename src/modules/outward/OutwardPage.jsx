@@ -142,8 +142,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     // commit; Direct Production remains available.
     // Block duplicate serials on ANY active machine for this model (rack OR
     // in-production). Active = status !== "completed"; completed builds with
-    // the same serial are fine because they're history.
-    if (machineLog.some((m) => m.bomKey === key && m.status !== "completed" && (m.serialNo || "").toLowerCase() === sn.toLowerCase())) {
+    // the same serial are fine because they're history. A cancelled machine
+    // (aborted BOM issue, migration 081) is archived, not active.
+    if (machineLog.some((m) => m.bomKey === key && m.status !== "completed" && !m.cancelledAt && (m.serialNo || "").toLowerCase() === sn.toLowerCase())) {
       setSerialErr(`Serial "${sn}" is already active for ${key} (rack or in production).`);
       return;
     }
@@ -943,10 +944,16 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                                     className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
                               <span>📤</span>Open BOM (Issue)
                             </button>
-                            {canDo("outward","editBOM") && (
+                            {/* 2026-12-07 — restored for outward.bom (950a982): Store Manager /
+                                Production open the BOM read-only to see lines and cost. Editing
+                                inside the drawer still needs outward.editBOM (BOMDrawer), and
+                                without a serial Issue Stock stays off. */}
+                            {(canDo("outward","editBOM") || canDo("outward","bom")) && (
                             <button onClick={() => { setActionsKey(null); setActiveSerial(""); setFillTarget(null); setOpenBOM(bomKey); }}
                                     className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
-                              <span><Glyph e="✏️" size={14} /></span>Edit BOM
+                              {canDo("outward","editBOM")
+                                ? <><span><Glyph e="✏️" size={14} /></span>Edit BOM</>
+                                : <><span><Glyph e="📄" size={14} /></span>View BOM</>}
                             </button>
                             )}
                             {onDuplicateBOM && canDo("outward","editBOM") && (
