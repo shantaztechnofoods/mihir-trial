@@ -18,7 +18,8 @@
 //                 any other project → none (Back up now refuses until GITHUB_REPO is set)
 //   APP_URL       (optional) — default follows this project the same way
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.1";
+import { mayBeServiceKey, escapeHtml } from "./serviceKey.js";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -47,11 +48,11 @@ const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
 const page = (status: number, title: string, text: string) =>
   new Response(
-    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title>` +
+    `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>` +
       `<body style="font-family:system-ui,sans-serif;background:#f5f7fb;display:grid;place-items:center;min-height:100vh;margin:0">` +
       `<div style="background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px 32px;max-width:420px;text-align:center">` +
-      `<h1 style="font-size:18px;margin:0 0 8px">${title}</h1><p style="color:#475569;font-size:14px;margin:0 0 18px">${text}</p>` +
-      `<a href="${APP_URL}" style="display:inline-block;background:#2640B0;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:10px">Back to the ERP</a></div></body>`,
+      `<h1 style="font-size:18px;margin:0 0 8px">${escapeHtml(title)}</h1><p style="color:#475569;font-size:14px;margin:0 0 18px">${escapeHtml(text)}</p>` +
+      `<a href="${escapeHtml(APP_URL)}" style="display:inline-block;background:#2640B0;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:10px 18px;border-radius:10px">Back to the ERP</a></div></body>`,
     { status, headers: { "Content-Type": "text/html; charset=utf-8" } },
   );
 
@@ -155,6 +156,9 @@ serve(async (req: Request) => {
   if (body.action === "token") {
     const key = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     if (!key) return json(403, { error: "Service key required" });
+    // Security 2026-12-11 (16-owasp #6): a user or anon JWT is refused before the probe,
+    // so the probe no longer depends only on backup_secrets having no client grants.
+    if (!mayBeServiceKey(key)) return json(403, { error: "Service key required" });
     const probe = await createClient(SUPABASE_URL, key).from("backup_secrets").select("key").limit(1);
     if (probe.error) return json(403, { error: "Service key required" });
     const refresh = await getSecret("google_refresh_token");

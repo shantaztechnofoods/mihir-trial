@@ -5,7 +5,7 @@
 // saves exactly as before. UI only: no data, no handlers of its own.
 import React, { useEffect, useRef } from "react";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
-import { zeroRateMessage, ZERO_RATE_FIX_LABEL, ZERO_RATE_SAVE_LABEL } from "./poZeroRate.js";
+import { zeroRateMessage, ZERO_RATE_FIX_LABEL, ZERO_RATE_SAVE_LABEL, ZERO_RATE_FIX_HINT } from "./poZeroRate.js";
 
 export function ZeroRateConfirm({ lines, onFix, onSaveAnyway }) {
   const ref = useRef(null);
@@ -26,6 +26,7 @@ export function ZeroRateConfirm({ lines, onFix, onSaveAnyway }) {
            style={{ background: "var(--surface-elevated)", border: "1px solid rgba(180,83,9,0.35)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
         <div id="zero-rate-title" className="text-sm font-black" style={{ color: "var(--text-strong)" }}>Rate is ₹0</div>
         <div id="zero-rate-msg" className="text-[13px] leading-relaxed" style={{ color: "var(--text)" }}>{msg}</div>
+        <div data-zero-rate-hint="" className="text-[12px] leading-relaxed" style={{ color: "var(--text-muted, #475569)" }}>{ZERO_RATE_FIX_HINT}</div>
         <div className="flex flex-wrap justify-end gap-2 pt-1">
           <button type="button" data-zero-rate-fix="" onClick={onFix}
                   className="text-xs font-bold px-4 py-2.5 rounded-lg border border-slate-200" style={{ minHeight: 44 }}>

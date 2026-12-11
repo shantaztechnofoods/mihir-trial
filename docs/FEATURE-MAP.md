@@ -486,6 +486,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   user-entered URL goes through `utils/safeUrl.js`: `safeUrl` (http(s) only, for every href) and `safeImageSrc` (http(s) or
   `data:image/*`, for img src). A `javascript:` / `data:text/html` design prints as "Link not available". Item detail photo and
   View Design links use `safeMediaHref` (http(s) or a raster `data:image` from offline uploads; never SVG / html / javascript). Tests: `tests/securityXss.test.mjs`.
+* **Safe CSV and server hardening** (2026-12-11 afternoon, 16-owasp #6–#10): History & Reports, Audit Trail and Settings inventory CSV
+  cells go through `utils/csvSafe.js` `csvCell` (a cell starting `= + - @` gets a leading `'`; plain numbers such as `-5` unchanged).
+  Edge Functions: `drive-backup` refuses a user/anon JWT before the service-key probe (`drive-backup/serviceKey.js`) and escapes
+  its OAuth page; `ai-assistant` caps the question at 4000 characters (413) and each history turn at 8000; every function pins
+  `@supabase/supabase-js@2.106.1`. Tests: `tests/securityHardeningPm.test.mjs`.
 * **PO Search Center** (`POSearchCenter.jsx`): search all POs, paged.
 * **Super Admin corrections**: **Reverse Receive** `OrderPipelinePage.jsx:908` → `handleReverseReceive` `handlers.js:411` (takes back only what the receive added = received − pending filled,
   reopens / re-creates the Pending Stock rows that receive filled, audit `po_receive_reversed` lists `stockTakenBack`,
