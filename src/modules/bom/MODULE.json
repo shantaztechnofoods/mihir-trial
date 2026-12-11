@@ -13,12 +13,19 @@
     "BomLineCheckPointsModal",
     "BomPhotoField",
     "BomPhotoThumb",
+    "BomPickList",
+    "BomPickListButton",
     "DeptDurationFields",
     "RackStatusNote",
     "bomDroppedMessage",
     "bomDroppedToastMs",
+    "buildPickList",
+    "compareNatural",
+    "comparePickLines",
     "durationsFormFrom",
     "durationsStoreFrom",
+    "groupByRack",
+    "splitLocation",
     "validateDurationsForm"
   ],
   "dependsOn": {
@@ -72,12 +79,14 @@
       "utils/checklistLogic.js",
       "utils/handoverLogic.js",
       "utils/rackSlots.js",
+      "utils/safeUrl.js",
       "utils/storage.js"
     ]
   },
   "npm": [
     "lucide-react",
-    "react"
+    "react",
+    "react-dom"
   ],
   "migrations": [
     "028_bom_checklist_scope",

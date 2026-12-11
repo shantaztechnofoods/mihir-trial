@@ -8,6 +8,7 @@ big-ui 23
 bom-checklists 27
 bom-create-dialog 15
 bom-photo 34
+bom-pick-list 30
 bom-unselected 67
 compact-checklist 27
 dashboard-3d-phone 128
