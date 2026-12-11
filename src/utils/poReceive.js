@@ -64,3 +64,51 @@ export function receivedLabel(li) {
   if (got >= ordered) return null;
   return `${got} / ${ordered} received`;
 }
+
+// ── Partly received POs (owner yes 2026-12-11 11:47, item 2) ──
+// A short receive keeps the PO open ("partial") so the rest can be received later. li.receivedQty is the
+// total that arrived over ALL receipts; the next receive works only on what is still to come.
+
+/** What is still to come on a line: ordered − received so far (no receivedQty yet = nothing received). */
+export function remainingQty(li) {
+  const ordered = Math.max(0, num(li?.qty));
+  if (!li || li.receivedQty === undefined || li.receivedQty === null) return ordered;
+  return round3(Math.max(0, ordered - Math.max(0, num(li.receivedQty))));
+}
+
+/** The PO lines with qty = what is still to come (the receive sheet and receive maths use this). */
+export function openLines(lineItems = []) {
+  return (lineItems || []).map((li) => {
+    if (!li) return li;
+    const { receivedQty: _got, ...rest } = li;
+    return { ...rest, qty: remainingQty(li) };
+  });
+}
+
+/** True when any line already got goods on an earlier receipt. */
+export function hasEarlierReceipt(lineItems = []) {
+  return (lineItems || []).some((li) => li && li.receivedQty !== undefined && li.receivedQty !== null);
+}
+
+/** Line items after this receipt: receivedQty = received before + this receipt (rows from buildReceiveRows on openLines). */
+export function addReceivedQty(lineItems = [], rows = []) {
+  return (lineItems || []).map((li, i) => {
+    if (!li || !rows[i]) return li;
+    const before = li.receivedQty === undefined || li.receivedQty === null ? 0 : Math.max(0, num(li.receivedQty));
+    return { ...li, receivedQty: round3(Math.min(Math.max(0, num(li.qty)), before + rows[i].received)) };
+  });
+}
+
+/** "received" when every item line has all its qty, otherwise "partial" (lines without an item code do not count). */
+export function statusAfterReceive(lineItems = []) {
+  return (lineItems || []).every((li) => !li || !li.code || remainingQty(li) <= 0) ? "received" : "partial";
+}
+
+/** Received card: what actually arrived on a line — "6 of 10" when short, else the qty ("10"). */
+export function arrivedText(li) {
+  if (!li) return "";
+  const ordered = num(li.qty);
+  if (li.receivedQty === undefined || li.receivedQty === null) return String(ordered);
+  const got = num(li.receivedQty);
+  return got < ordered ? `${got} of ${ordered}` : String(got);
+}

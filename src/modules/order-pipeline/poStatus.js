@@ -24,10 +24,16 @@ const ALLOWED_FROM = {
 // Statuses a PO can be received from: every Mark Received button is shown only on these
 // (Order Pipeline: ordered / overdue; the older Purchase page: approved / ordered).
 export const RECEIVABLE_STATUSES = Object.freeze(["approved", "ordered", "overdue"]);
+// Owner yes 2026-12-11 11:47 (item 2): a short receive leaves the PO "partial" (partly received); it stays
+// open and "Receive rest" receives what is still to come. A partial PO's status changes only through
+// Receive (→ received when every line is complete) or Super Admin's Reverse Receive.
+export const PARTIAL_STATUS = "partial";
+export const RECEIVE_REST_STATUSES = Object.freeze([PARTIAL_STATUS]);
 
 /** { ok: true } or { ok: false, error } for receiving a PO that is now in `status`. */
 export function checkPOReceive(status) {
   if (status === "received") return { ok: false, error: "already received" };
+  if (RECEIVE_REST_STATUSES.includes(status)) return { ok: true };
   if (!RECEIVABLE_STATUSES.includes(status)) return { ok: false, error: `A ${status || "new"} PO cannot be received — approve and order it first.` };
   return { ok: true };
 }
@@ -40,6 +46,8 @@ export function checkPOStatusChange(from, to) {
   if (to === undefined || to === null || to === from) return { ok: true };
   if (from === "received") return { ok: false, error: "This PO is already received. Use Reverse Receive (Super Admin) to change it." };
   if (to === "received") return { ok: false, error: "Use Receive goods to mark a PO received." };
+  if (from === PARTIAL_STATUS) return { ok: false, error: "This PO is partly received. Receive the rest, or use Reverse Receive (Super Admin) to change it." };
+  if (to === PARTIAL_STATUS) return { ok: false, error: "Use Receive goods to mark a PO partly received." };
   const allowed = ALLOWED_FROM[to];
   if (allowed && !allowed.includes(from)) return { ok: false, error: `A ${from || "new"} PO cannot be marked ${to}.` };
   return { ok: true };

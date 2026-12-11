@@ -80,7 +80,7 @@ export function POSearchCenter({
   const statusColor = (s) => ({
     draft:    "#6b7280", pending:  "#f59e0b", approved: "#2E50D6",
     ordered:  "#8b5cf6", received: "#22c55e", overdue:  "#ef4444",
-    rejected: "#ef4444", review:   "#D97706",
+    rejected: "#ef4444", review:   "#D97706", partial: "#b45309",
   }[s] || "#6b7280");
 
   return (

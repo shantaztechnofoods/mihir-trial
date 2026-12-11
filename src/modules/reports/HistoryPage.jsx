@@ -569,7 +569,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             ) : (
               <div className="space-y-3">
                 {purchaseRows.map((p) => {
-                  const STATUS_COLOR = { pending:"#f59e0b", approved:"#2E50D6", ordered:"#2640B0", received:"#22c55e", rejected:"#ef4444", overdue:"#D97706" };
+                  const STATUS_COLOR = { pending:"#f59e0b", approved:"#2E50D6", ordered:"#2640B0", received:"#22c55e", partial:"#b45309", rejected:"#ef4444", overdue:"#D97706" };
                   const sc = STATUS_COLOR[p.status] || "#64748b";
                   const totalAmt = (p.amount||0).toLocaleString("en-IN");
                   return (
@@ -943,7 +943,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                 report += `── PURCHASE SUMMARY ──\n`;
                 report += `Total POs: ${monthTotals.count}\n`;
                 report += `Total Value: ₹${totalPOValue.toLocaleString("en-IN")}\n`;
-                report += `Status: ${monthPOs.filter(p=>p.status==="approved").length} approved, ${monthPOs.filter(p=>p.status==="ordered").length} ordered, ${monthPOs.filter(p=>p.status==="received").length} received\n`;
+                report += `Status: ${monthPOs.filter(p=>p.status==="approved").length} approved, ${monthPOs.filter(p=>p.status==="ordered").length} ordered, ${monthPOs.filter(p=>p.status==="received").length} received, ${monthPOs.filter(p=>p.status==="partial").length} partly received\n`;
                 if (Object.keys(vendorBreak).length > 0) {
                   report += `Vendor-wise:\n`;
                   Object.entries(vendorBreak).sort((a,b)=>b[1]-a[1]).forEach(([v, amt]) => {
