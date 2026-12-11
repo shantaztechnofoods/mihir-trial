@@ -20,6 +20,7 @@ import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
 import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx";   // 2026-12-07 guard (finding 1): wait for the outward row
+import { BomPickListButton } from "./BomPickList.jsx";   // 2026-12-11 idea 6: read-only pick list, sorted by rack
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
@@ -819,6 +820,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               </button>
             );
           })()}
+          {!editMode && <BomPickListButton bomKey={bomKey} bom={bom} items={items} units={units} serialNo={serialNo} />}
           {!rackSet && canEditBOM && (
           <button onClick={() => { if (editMode) { setEditMode(false); resetEditState(); } else { resetEditState(); setEditMode(true); } }}
                   className={`text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all ${editMode ? "bg-amber-500/10 text-amber-700 border-amber-500/30" : "bg-slate-50 text-slate-400 border-slate-200 hover:text-slate-900"}`}>
