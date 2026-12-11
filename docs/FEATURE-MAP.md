@@ -734,7 +734,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 
 * **History & Reports** (`HistoryPage`, nav `history`): tabs Activity Log, Purchase History, Machine History, Inventory Movement,
   Current Stock, **Low Stock report**, Vendor History, Pending History, Reports Dashboard with an auto monthly report
-  (`HistoryPage.jsx:181-189`, `:924`); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
+  (`HistoryPage.jsx:181-189`, `:924`); Reports Dashboard "Total PO Value" / "Total POs", the Monthly / Vendor-wise Purchase Value charts and the monthly report's PO totals leave
+  rejected / cancelled POs out (`reportPOTotals`, `reportPOValueByVendor`, `reportMonthlyPOValue`, `reportVendorChartRows` in `poTotals.js`, rule = analytics `isCountedPO`; 2026-12-11); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:52-59`); Reset filters `:461`;
   Excel/CSV download `:491` (click = Excel, Shift-click or right-click = a real `.csv`; `reportExportFileName`); Save customer PDF `:500`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
