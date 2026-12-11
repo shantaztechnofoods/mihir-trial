@@ -53,8 +53,8 @@ export const EXPECTED_TABLES = Object.freeze([
   "purchase_orders", "roles", "settings", "stock_movements", "users", "vendors",
 ]);
 
-// Backed up when present, not required: db_backup_runs is created by migration 093, so a
-// project where 093 is not applied yet (e.g. ERP LIVE before promotion) still backs up.
+// Backed up when present, not required: db_backup_runs is created by migration 095, so a
+// project where 095 is not applied yet (e.g. ERP LIVE before promotion) still backs up.
 export const OPTIONAL_TABLES = Object.freeze(["db_backup_runs"]);
 const isRequired = (t) => !OPTIONAL_TABLES.includes(t);
 

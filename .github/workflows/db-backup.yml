@@ -1,7 +1,7 @@
 # ERP database backup — OFF-SITE copy (2026-12-11). Docs: docs/BACKUP-RESTORE.md
 #
 # The daily backup itself is made INSIDE Supabase (edge function db-backup, pg_cron,
-# migration 093; bucket erp-db-backups, newest 30). This job copies the newest of those
+# migration 095; bucket erp-db-backups, newest 30). This job copies the newest of those
 # ZIPs out of Supabase into a GitHub artifact (private to this repository, kept 90 days),
 # adds the stored photos / videos / voice notes / PDFs, and verifies everything. If the
 # Supabase-side copy is missing or older than 26 h it makes a fresh dump itself.

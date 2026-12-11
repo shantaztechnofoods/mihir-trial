@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- 093_db_backup_schedule.sql — automatic daily database backup inside Supabase
+-- 095_db_backup_schedule.sql — automatic daily database backup inside Supabase
 -- (owner 2026-12-11 11:01: "every backup problem must be fixed and run
 -- automatically, as little owner action as possible"). Needs NO typed secret.
 --
@@ -19,7 +19,7 @@
 -- the app (VITE_SUPABASE_URL of THIS deployment) both report their own project
 -- URL; a wrong URL cannot back up the wrong ERP because the token is per DB.
 --
--- Rollback: 093_db_backup_schedule_rollback.sql
+-- Rollback: 095_db_backup_schedule_rollback.sql
 -- ─────────────────────────────────────────────────────────────────────────────
 BEGIN;
 
@@ -130,9 +130,9 @@ BEGIN
     EXECUTE 'CREATE EXTENSION IF NOT EXISTS pg_net WITH SCHEMA extensions';
     EXECUTE 'CREATE EXTENSION IF NOT EXISTS pg_cron';
     PERFORM cron.schedule('shantaz-db-backup-daily', '47 20 * * *', 'SELECT public.db_backup_kick()');
-    RAISE NOTICE '093: daily db backup scheduled (20:47 UTC = 02:17 IST)';
+    RAISE NOTICE '095: daily db backup scheduled (20:47 UTC = 02:17 IST)';
   ELSE
-    RAISE WARNING '093: pg_cron / pg_net not available here — daily schedule NOT created (expected only on a local test DB)';
+    RAISE WARNING '095: pg_cron / pg_net not available here — daily schedule NOT created (expected only on a local test DB)';
   END IF;
 END $$;
 
@@ -148,7 +148,7 @@ BEGIN
   IF has_table_privilege('anon', 'public.db_backup_runs', 'SELECT') THEN
     RAISE EXCEPTION 'anon must not read db_backup_runs';
   END IF;
-  RAISE NOTICE '093 db backup schedule OK';
+  RAISE NOTICE '095 db backup schedule OK';
 END $$;
 
 COMMIT;

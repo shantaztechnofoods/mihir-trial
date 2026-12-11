@@ -3,7 +3,7 @@
 //     instance guard, complete table list, read-only dump with exact counts
 //   * restore tool (scripts/restore-from-backup.mjs): dry run by default + every refusal
 //   * workflow db-backup.yml: a missing secret / variable is RED, never green; names no project
-// Portable: the same file runs in MIHIR TRIAL and ERP LIVE. Trial-only parts (migrations 092/093,
+// Portable: the same file runs in MIHIR TRIAL and ERP LIVE. Trial-only parts (migrations 094/095,
 // edge functions, drive-backup.yml, the bell) are in tests/dbBackupTrial.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -197,7 +197,7 @@ test("db backup: dumpProject reads every table (paged, exact count), skips secre
   assert.ok(calls.some((c) => c.path === "/rest/v1/roles" && /order=key\.asc/.test(c.search)));
 });
 
-test("db backup: an optional table (db_backup_runs, migration 093) may be absent", async () => {
+test("db backup: an optional table (db_backup_runs, migration 095) may be absent", async () => {
   const { fetchFn } = mockProject({ drop: ["db_backup_runs"] });
   const { zip, manifest } = await dumpProject({ url: TRIAL_URL, key: "k", fetch: fetchFn });
   assert.ok(!("db_backup_runs" in manifest.tables));

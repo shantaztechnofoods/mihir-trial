@@ -1,4 +1,4 @@
-// Database backup health — public.db_backup_health() (migration 093, 2026-12-11).
+// Database backup health — public.db_backup_health() (migration 095, 2026-12-11).
 // Read-only for the app: Super Admin gets { last_ok_at, last_status, last_error, ... };
 // anyone else gets null. The RPC also learns this deployment's own Supabase URL
 // (VITE_SUPABASE_URL) the first time, so the daily pg_cron job knows where the
@@ -15,7 +15,7 @@ export async function fetchBackupHealth() {
     const projectUrl = String(SUPABASE_URL || "").replace(/\/$/, "");
     const { data, error } = await c.rpc("db_backup_health", { p_project_url: projectUrl || null });
     if (error) {
-      // RPC missing (migration 093 not applied yet) or not allowed → no alert, just a console note.
+      // RPC missing (migration 095 not applied yet) or not allowed → no alert, just a console note.
       console.warn("[backupHealth] unavailable:", error.message || error);
       return null;
     }

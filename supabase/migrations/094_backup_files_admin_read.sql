@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- 092_backup_files_admin_read.sql — fix "Backup Now" (Settings → Data & Backup)
+-- 094_backup_files_admin_read.sql — fix "Backup Now" (Settings → Data & Backup)
 --
 -- Problem (2026-12-11, notes 11-backup #5): the in-app JSON backup reads every
 -- table in BACKUP_TABLES (src/modules/settings/backupData.js), which includes
@@ -15,7 +15,7 @@
 -- no secrets. INSERT / UPDATE / DELETE stay revoked (service role only).
 -- No existing policy, table, row or function is changed.
 --
--- Rollback: 092_backup_files_admin_read_rollback.sql
+-- Rollback: 094_backup_files_admin_read_rollback.sql
 -- ─────────────────────────────────────────────────────────────────────────────
 BEGIN;
 
@@ -45,7 +45,7 @@ BEGIN
      OR has_table_privilege('authenticated', 'public.backup_files', 'DELETE') THEN
     RAISE EXCEPTION 'authenticated must not write backup_files';
   END IF;
-  RAISE NOTICE '092 backup_files admin read OK';
+  RAISE NOTICE '094 backup_files admin read OK';
 END $$;
 
 COMMIT;

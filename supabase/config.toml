@@ -1,7 +1,7 @@
 # Supabase CLI per-function settings (2026-12-11). Only the keys below are set; everything
 # else keeps the CLI defaults. Used by `supabase functions deploy <name>`.
 #
-# db-backup: called once a day by pg_cron through pg_net (migration 093). That call carries
+# db-backup: called once a day by pg_cron through pg_net (migration 095). That call carries
 #   no user JWT — the function checks its own x-backup-token (or the service-role key).
 # drive-backup: Google's OAuth redirect carries no Supabase JWT; the function checks
 #   Super Admin itself on every POST (docs/DRIVE-BACKUP.md).

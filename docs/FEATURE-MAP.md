@@ -841,12 +841,12 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
   `handlers.js:58` (passed in as `onDone` but never called: the panel has no button; DB function Super Admin only since migration 080); signature registration; build badge.
   Backup Now / Export Excel read fresh data from the database (`backupData.js`).
 * **Daily database backup that really runs** (2026-12-11, `docs/BACKUP-RESTORE.md`): edge function `supabase/functions/db-backup`
-  (pg_cron 02:17 IST, migration 093) writes a dated ZIP + manifest (rows + sha256 per table) into the private bucket
+  (pg_cron 02:17 IST, migration 095) writes a dated ZIP + manifest (rows + sha256 per table) into the private bucket
   `erp-db-backups`, newest 30 kept; workflow `db-backup.yml` (`scripts/db-backup/offsite.mjs`) keeps an off-site GitHub artifact
   (90 days) and fails red when its secret / variables are missing or point at the other ERP; `scripts/restore-from-backup.mjs`
   checks a ZIP (dry run) or restores insert-only into a scratch project (refuses Live without `--live`). Super Admin bell: red
   **"No database backup in the last 26 hours"** (`backupAlert` `src/utils/backupHealth.js`, `fetchBackupHealth`
-  `src/stores/backupHealthStore.js`, RPC `db_backup_health`). Migration 092 lets Backup Now read `backup_files` (was 42501 for everyone).
+  `src/stores/backupHealthStore.js`, RPC `db_backup_health`). Migration 094 lets Backup Now read `backup_files` (was 42501 for everyone).
 * Permission `machines.configDept` gates workflow and checklist edits.
 
 ---
