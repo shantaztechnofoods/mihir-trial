@@ -11,6 +11,12 @@ const LOCAL_KEY = "erp_vendors";
 // are filtered out of the active list by the UI but preserved for PO/item history joins.
 const ARCHIVED_MARKER = "__archived__";
 
+// Migration 086: a blank / non-numeric Lead Days or On-time % is stored as null, never NaN.
+function vendorNum(x) {
+  if (x === "" || x == null) return null;
+  const n = Number(x);
+  return Number.isFinite(n) ? n : null;
+}
 function toRow(v) {
   return {
     id:             v.id || undefined,
@@ -22,6 +28,13 @@ function toRow(v) {
     gst:            v.gst            || null,
     address:        v.address        || null,
     city:           v.city           || null,
+    // Migration 086 (owner 2026-12-11 10:19): the Vendor form fields that had no column.
+    location:       v.location       || null,
+    payment_terms:  v.paymentTerms   || null,
+    status:         v.status         || null,
+    priority:       v.priority       || null,
+    lead_days:      vendorNum(v.leadDays),
+    performance:    vendorNum(v.performance),
     notes:          v.archived
                       ? `${ARCHIVED_MARKER} ${v.notes || ""}`.trim()
                       : (v.notes || null),
@@ -40,6 +53,13 @@ function fromRow(r) {
     gst:           r.gst            || "",
     address:       r.address        || "",
     city:          r.city           || "",
+    // Migration 086 — read the Vendor form fields back (old rows: blank, as before).
+    location:      r.location       || "",
+    paymentTerms:  r.payment_terms  || "",
+    status:        r.status         || "",
+    priority:      r.priority       || "",
+    leadDays:      r.lead_days   == null ? null : Number(r.lead_days),
+    performance:   r.performance == null ? null : Number(r.performance),
     notes:         archived ? notes.slice(ARCHIVED_MARKER.length).trim() : notes,
     archived,
   };
