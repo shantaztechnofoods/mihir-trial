@@ -18,6 +18,7 @@ The Order Pipeline (create / edit / receive / delete POs, GST lines, follow-ups,
 | `OrderPipelinePage.jsx` | the page |
 | `POModal.jsx` | PO wizard |
 | `ZeroRateConfirm.jsx` + `poZeroRate.js` | in-page "rate ₹0 — Save anyway?" question before a PO with a ₹0 / blank rate line is saved (owner 2026-12-11) |
+| `LowStockDraftsSheet.jsx` + `lowStockDrafts.js` | "Create draft POs for low stock": preview vendor → items (qty = the Low Stock card's Recommended, `lowStockRecommendedQty`), then one DRAFT PO per vendor through `handleCreatePO`; Unassigned items never created (IDEA-1, 2026-12-11) |
 | `SearchableSelect.jsx` | keyboard dropdown used by the PO wizard (moved in from `src/shared/components/`; nothing else used it) |
 | `PODetailModal.jsx`, `POSearchCenter.jsx` | PO detail / search + PDF |
 | `POSettings.jsx` | PO template panel (Settings imports it through `index.js`) |
