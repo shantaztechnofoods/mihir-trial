@@ -79,7 +79,7 @@ const local = (role, extra = {}, roles = DEFAULT_ROLES) => fakeLs({
   erp_users: JSON.stringify([{ id: "u1", username: "x", role, ...extra }]),
   ...(roles ? { erp_roles: JSON.stringify(roles) } : {}),
 });
-test("wantsDashboard: only a role that can open the Dashboard preloads it; unknown → old behaviour", () => {
+test("wantsDashboard: only a KNOWN role that can open the Dashboard preloads it; unknown → no preload", () => {
   const machinesOnly = Object.entries(DEFAULT_ROLES).filter(([, r]) => r.pages.length === 1 && r.pages[0] === "machines").map(([k]) => k);
   assert.ok(machinesOnly.length >= 1, "a default role whose only page is machines exists");
   for (const r of machinesOnly) assert.equal(wantsDashboard(local(r)), false, r);
@@ -87,12 +87,13 @@ test("wantsDashboard: only a role that can open the Dashboard preloads it; unkno
   assert.equal(wantsDashboard(local("super_admin")), true);
   assert.equal(wantsDashboard(local(machinesOnly[0], { overrides: { pages: { dashboard: true } } })), true, "per-user override on");
   assert.equal(wantsDashboard(local("Admin", { overrides: { pages: { dashboard: false } } })), false, "per-user override off");
-  // cannot read the role → keep preloading (old behaviour)
-  assert.equal(wantsDashboard(fakeLs({ erp_supabase_session: "{}" })), true, "Supabase mode keeps no role cache");
-  assert.equal(wantsDashboard(local(machinesOnly[0], {}, null)), true, "no saved roles");
-  assert.equal(wantsDashboard(local("NoSuchRole")), true);
-  assert.equal(wantsDashboard(fakeLs({ erp_session: "{bad json" })), true);
-  assert.equal(wantsDashboard({ getItem: () => { throw new Error("blocked"); } }), true);
+  // cannot read the role → no Dashboard preload (the behaviour before this PR)
+  assert.equal(wantsDashboard(fakeLs({ erp_supabase_session: "{}" })), false, "Supabase mode (Trial + Live) keeps no role cache");
+  assert.equal(wantsDashboard(local("Admin", {}, null)), false, "no saved roles");
+  assert.equal(wantsDashboard(local("NoSuchRole")), false);
+  assert.equal(wantsDashboard(fakeLs({ erp_session: JSON.stringify({ userId: "u9" }), erp_users: "[]" })), false, "user not found");
+  assert.equal(wantsDashboard(fakeLs({ erp_session: "{bad json" })), false);
+  assert.equal(wantsDashboard({ getItem: () => { throw new Error("blocked"); } }), false);
 });
 
 test("head script: a machines-only phone login preloads App + Machine Tracker, never the Dashboard JS / CSS", () => {
@@ -110,5 +111,5 @@ test("head script: a machines-only phone login preloads App + Machine Tracker, n
   const admin = run(local("Admin"));
   assert.ok(admin.includes("modulepreload:/a/dash.js") && admin.includes("preload:/a/dash.css") && admin.includes("modulepreload:/a/mt.js"), admin.join(" "));
   const supa = run(fakeLs({ erp_supabase_session: "{}" }));
-  assert.ok(supa.includes("modulepreload:/a/dash.js"), "unknown role → old behaviour");
+  assert.ok(!supa.some((h) => /dash/.test(h)) && supa.includes("modulepreload:/a/App.js") && supa.includes("preload:/a/App.css"), "unknown role (Supabase) → no Dashboard preload: " + supa.join(" "));
 });

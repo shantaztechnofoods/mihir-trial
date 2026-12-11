@@ -91,26 +91,27 @@ if(hero==="webgl"&&!document.documentElement.hasAttribute("data-has-session")){v
 // CSS, one after the other). Stylesheets are preload-only (rel=preload as=style, crossorigin like Vite's own link): the
 // app still applies them itself, in the same order, so nothing looks different. On a
 // phone the Machine Tracker chunks still follow once these have arrived.
-// Watcher on #572: the Dashboard is preloaded only for a role that can open it. Read
+// Watcher on #572: the Dashboard is preloaded only for a KNOWN role that can open it. Read
 // from what the app itself stores (local mode: erp_session → erp_users → erp_roles, same
-// rule as resolveCanView in src/auth/authStore.js). Anything unreadable (Supabase mode
-// keeps no role cache, a parse error, no saved roles) → true = the old behaviour.
+// rule as resolveCanView in src/auth/authStore.js). Role unknown — Supabase mode
+// (Trial + Live) keeps no role / pages cache in the browser, a parse error, no saved
+// roles — → false = no Dashboard preload (as before this PR). Known + has it → true.
 // Plain ES5: embedded as-is in the head script (headJs) and unit-tested directly.
 export function wantsDashboard(ls) {
   try {
     var s = JSON.parse(ls.getItem("erp_session") || "null");
-    if (!s || !s.userId) return true;
+    if (!s || !s.userId) return false;
     var users = JSON.parse(ls.getItem("erp_users") || "null"), u = null, i;
     for (i = 0; users && i < users.length; i++) if (users[i] && users[i].id === s.userId) u = users[i];
-    if (!u || !u.role) return true;
+    if (!u || !u.role) return false;
     if (u.role === "super_admin") return true;
     var o = u.overrides && u.overrides.pages ? u.overrides.pages.dashboard : undefined;
     if (o === true) return true;
     if (o === false) return false;
     var roles = JSON.parse(ls.getItem("erp_roles") || "null"), rc = roles && roles[u.role];
-    if (!rc || !rc.pages || typeof rc.pages.indexOf !== "function") return true;
+    if (!rc || !rc.pages || typeof rc.pages.indexOf !== "function") return false;
     return rc.pages.indexOf("dashboard") >= 0;
-  } catch (e) { return true; }
+  } catch (e) { return false; }
 }
 
 export const headJs = (files) => `window.__LOGIN_BOOT_FILES=${JSON.stringify(files)};try{if(localStorage.getItem("erp_supabase_session")||localStorage.getItem("erp_session")){document.documentElement.setAttribute("data-has-session","");var F=window.__LOGIN_BOOT_FILES,D=(${wantsDashboard.toString()})(localStorage),A=(F.app||[]).concat((D?F.dash||[]:[]).filter(function(h){return (F.app||[]).indexOf(h)<0;})),c=navigator.connection,M=window.matchMedia&&matchMedia("(max-width: 768px)").matches&&!(c&&c.saveData)?(F.mt||[]).filter(function(h){return A.indexOf(h)<0;}):[],L=function(h,d){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.fetchPriority="low";l.href=h;if(d)l.onload=l.onerror=d;document.head.appendChild(l);},n=A.length,mt=function(){if(--n===0)M.forEach(function(h){L(h);});};A.forEach(function(h){L(h,mt);});(D?F.css||[]:(F.css||[]).filter(function(h){return (F.appCss||[]).indexOf(h)>=0;})).forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="style";l.crossOrigin="";l.href=h;document.head.appendChild(l);});}}catch(e){}`;
