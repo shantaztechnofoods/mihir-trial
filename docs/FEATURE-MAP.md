@@ -662,6 +662,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   screen, accept handler, cards, bell, Dashboard). Releasing the hold still asks for its reason (rule 49). Reports of past accepts keep the old clock.
 * **Phone keyboard** (owner 2026-12-11, K2): on a phone a Machine Tracker box being typed in (Report Issue and every other tracker form)
   is scrolled above the soft keyboard; a bottom sheet sits above it (`mtKeyboard.js`, installed by `useMtMotion`; `--mt-kb`, phone only).
+  Since 2026-12-11 (owner item 10) the Critical serials sheets, portaled to `<body>`, install the same lift (`RackCriticalSerials.jsx`).
+* **Report screens on demand + phone text floor** (owner approved item 10, 2026-12-11 11:47): the Company / Customer / On-hold /
+  Pending-jobs report screens load when a report opens (warmed when idle; `lazyReports.jsx`, skeleton while loading), so the
+  Machine Tracker download no longer carries them (CI "Bundle budget" checks it, `scripts/lib/chunk-graph.mjs`). On a phone
+  tracker text is never under 12px and sentences / form labels never under 13px (`mtMotion.css`, size only; print previews keep their scale).
+  Phone taps (audit 01-phone #1/#3/#7/#9/#11): sheet boxes scroll clear of the sticky action row, the Departments Called ✕ and report ✕
+  are 44 × 44, "Completed jobs" is 44px tall, and the ON HOLD sheet has a header ✕ (closes like Cancel, saves nothing).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
   which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
   `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
@@ -1119,6 +1126,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 86. Pending part job with qty 0 can be closed; Issue now add-back is checked; Part received retry is recorded once (2026-12-11, E1-E3).
 87. Accept clock stops while the machine is ON HOLD (2026-12-11, J3).
 88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
+89. Machine Tracker report screens load on demand; phone text floor 12 / 13 px in the tracker (2026-12-11, item 10).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
