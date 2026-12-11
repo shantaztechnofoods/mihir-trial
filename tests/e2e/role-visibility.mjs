@@ -306,6 +306,13 @@ const rvCheck = async (specs) => {
     if (R - L < 2 || B - T < 2) return `clipped / collapsed / off screen (${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)})`;
     return "";
   };
+  // Let every finite animation / transition that is still running finish first (capped at 1.5 s), so
+  // nothing is measured mid-slide. The phone nav drawer's slide is a `.app-sidebar { transition: … !important }`
+  // rule that beats the `*` reset in calm(): the bell inside it was caught at x=-171 (CI 2026-12-11,
+  // Production @390). Endless loops (spinners, pulses) are ignored.
+  const finite = (a) => { try { return a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming?.().endTime); } catch { return false; } };
+  await Promise.race([Promise.all((document.getAnimations?.() || []).filter(finite).map((a) => a.finished.catch(() => {}))), wait(1500)]);
+  await frame();
   document.querySelectorAll("[data-rv-hit]").forEach((e) => e.removeAttribute("data-rv-hit"));
   const out = [];
   for (let k = 0; k < specs.length; k++) {
@@ -338,8 +345,9 @@ const runOne = async (role, user, pass, W) => {
   await p.locator("#login-username").fill(user); await p.locator("#login-password").click(); await p.locator("#login-password").fill(pass);
   await p.getByRole("button", { name: "Sign In" }).click(); await waitSignedIn(p);
   ok(`${role} @${W}: signed in`, !(await p.locator("#login-username").count()));
-  // the local-only "Live database not connected" strip; motion off so what we measure is at rest
-  const calm = () => p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important} *,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}" });
+  // the local-only "Live database not connected" strip; motion off so what we measure is at rest (the phone
+  // nav drawer has its own `!important` transition in world-ui.css, so it is switched off by name too)
+  const calm = () => p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important} *,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important} html body .app-sidebar,html body .app-sidebar.is-open{transition:none!important}" });
   await calm();
   const anyDialog = () => p.evaluate(() => [...document.querySelectorAll(".modal-backdrop, [role=dialog], [aria-modal=true]")].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden" && !e.closest("aside, .nav-backdrop"); }));
   const closeAll = async () => {
