@@ -710,6 +710,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   // Compile every shader before the first draw, off the critical path where the
   // browser supports parallel compile (KHR_parallel_shader_compile).
   {
+    const SLICE_MS = 12; // perf/dashboard-3d-lcp: work per task before yielding to the page
     const go = () => { if (!run || compiled) return; compiled = true; try { performance.mark("dash3d-compiled"); } catch { /* old browser */ } kick(); };
     // Own poll instead of compileAsync(): that one throws from a timer if the scene is
     // disposed mid-compile (leaving the 3D view early). Without the parallel-compile
@@ -729,8 +730,12 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
       const progs = par ? [] : [...new Set([...mats].map((m) => r.properties.get(m).currentProgram).filter((pg) => pg && pg.getUniforms))];
       const linkNext = () => {
         if (!run) return;
-        const pg = progs.shift();
-        if (pg) { try { pg.getUniforms(); } catch { /* the first frame links it */ } setTimeout(linkNext, 0); return; }
+        const t0 = performance.now();
+        while (progs.length) { // a few programs per task while each is quick; a slow driver gets one per task
+          const pg = progs.shift();
+          try { pg.getUniforms(); } catch { /* the first frame links it */ }
+          if (progs.length && performance.now() - t0 > SLICE_MS) { setTimeout(linkNext, 0); return; }
+        }
         go();
       };
       setTimeout(par ? check : linkNext, 0);
@@ -741,8 +746,11 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     const steps = [makeEnv, mergeLite, mergeStatic, ...textures.map((t) => () => { if (t !== envTex) r.initTexture(t); })];
     const nextStep = () => {
       if (!run || compiled) return;
-      const st = steps.shift();
-      try { if (st) { st(); setTimeout(nextStep, 0); return; } compileAll(); } catch { try { makeEnv(); } catch { /* no env */ } go(); }
+      const t0 = performance.now();
+      try {
+        while (steps.length) { steps.shift()(); if (performance.now() - t0 > SLICE_MS) { setTimeout(nextStep, 0); return; } } // quick steps share a task
+        compileAll();
+      } catch { try { makeEnv(); } catch { /* no env */ } go(); }
     };
     setTimeout(nextStep, 0);
   }

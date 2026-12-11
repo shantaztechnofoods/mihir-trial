@@ -22,8 +22,9 @@ test("3D open: the drawing buffer is sized before the GPU gets work, and never r
 
 test("3D open: environment, merges, texture uploads, compile and each program link run as separate short tasks", () => {
   assert.match(line3d, /const steps = \[makeEnv, mergeLite, mergeStatic, \.\.\.textures\.map\(\(t\) => \(\) => \{ if \(t !== envTex\) r\.initTexture\(t\); \}\)\];/);
-  assert.match(line3d, /if \(st\) \{ st\(\); setTimeout\(nextStep, 0\); return; \} compileAll\(\);/);
-  assert.match(line3d, /if \(pg\) \{ try \{ pg\.getUniforms\(\); \} catch \{ \/\* the first frame links it \*\/ \} setTimeout\(linkNext, 0\); return; \}/);
+  assert.match(line3d, /while \(steps\.length\) \{ steps\.shift\(\)\(\); if \(performance\.now\(\) - t0 > SLICE_MS\) \{ setTimeout\(nextStep, 0\); return; \} \}/);
+  assert.match(line3d, /try \{ pg\.getUniforms\(\); \} catch \{ \/\* the first frame links it \*\/ \}\n\s*if \(progs\.length && performance\.now\(\) - t0 > SLICE_MS\) \{ setTimeout\(linkNext, 0\); return; \}/);
+  assert.match(line3d, /const SLICE_MS = 12;/);
   assert.match(line3d, /setTimeout\(par \? check : linkNext, 0\);/);
   // the environment comes first (the shaders compiled after it read scene.environment); a failure still makes it
   assert.match(line3d, /catch \{ try \{ makeEnv\(\); \} catch \{ \/\* no env \*\/ \} go\(\); \}/);

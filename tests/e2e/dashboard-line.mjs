@@ -276,6 +276,8 @@ const makeKeptChecks = (p, ok) => async (tag) => {
       ok(`phone 3d ${w}: no page sideways scroll`, await noOverflow(p));
       const inf = await p.evaluate(() => window.__dash3d.info());
       ok(`phone 3d ${w}: pixel ratio <= 1.5, no shadow map`, inf.dpr <= 1.5 && inf.shadows === false, JSON.stringify(inf));
+      // idle = after the first frame (perf/dashboard-3d-lcp: setup now runs in short tasks, so the first frame can land after settle)
+      await p.waitForFunction(() => window.__dash3d && window.__dash3d.frames > 0, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
       const f0 = await p.evaluate(() => window.__dash3d.frames); await p.waitForTimeout(1200);
       ok(`phone 3d ${w}: idle draws 0 frames`, await p.evaluate(() => window.__dash3d.frames) === f0);
       const f1 = await p.evaluate(() => window.__dash3d.frames);
