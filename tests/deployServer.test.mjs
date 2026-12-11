@@ -40,8 +40,9 @@ test("api: Vercel-style handler answers through the wrapper", async () => {
   await withServer(async (b) => {
     let r = await fetch(`${b}/api/whatsapp-send`, { method: "GET" });
     assert.equal(r.status, 405); assert.deepEqual(await r.json(), { error: "POST only" });
+    // Security 2026-12-11: no signed-in user token -> 401 before any body check (api/_auth.js).
     r = await fetch(`${b}/api/whatsapp-send`, { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
-    assert.equal(r.status, 400); assert.match((await r.json()).error, /Missing 'to'/);
+    assert.equal(r.status, 401); assert.match((await r.json()).error, /Sign in/);
     r = await fetch(`${b}/api/nope`, { method: "POST" }); assert.equal(r.status, 404);
   });
 });

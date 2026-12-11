@@ -455,6 +455,10 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   "Mark received (no quantities)" (`ReceiveGoodsSheet.jsx`).
 * **WhatsApp the PO to the vendor** (WA `OrderPipelinePage.jsx:479`, `utils/whatsapp.js:78`), **PO PDF** `OrderPipelinePage.jsx:715` (`utils/poTemplate.js:308`), View PO / PO detail
   (`PODetailModal.jsx`: Edit, Delete, Approve, Mark Ordered, Mark Received).
+* **Safe links** (2026-12-11, 16-owasp #1/#2): the PO print escapes `& < > " '` (`esc` in `utils/poTemplate.js`), and every
+  user-entered URL goes through `utils/safeUrl.js`: `safeUrl` (http(s) only, for every href) and `safeImageSrc` (http(s) or
+  `data:image/*`, for img src). A `javascript:` / `data:text/html` design prints as "Link not available". Item detail photo and
+  View Design links use `safeMediaHref` (http(s) or a raster `data:image` from offline uploads; never SVG / html / javascript). Tests: `tests/securityXss.test.mjs`.
 * **PO Search Center** (`POSearchCenter.jsx`): search all POs, paged.
 * **Super Admin corrections**: **Reverse Receive** `OrderPipelinePage.jsx:908` → `handleReverseReceive` `handlers.js:411` (takes back only what the receive added = received − pending filled,
   reopens / re-creates the Pending Stock rows that receive filled, audit `po_receive_reversed` lists `stockTakenBack`,
@@ -788,6 +792,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * Settings: connection keys `:1678`, who gets alerts `:1713`, alert switches Machine issue / Transfer complete / Deadline exceeded `:1788-1790`,
   auto-reply `:1808`; Save (`handleSave` `:184`). Sending via `supabase/functions/whatsapp-send`.
 * Owner: head alerts on WhatsApp are wanted **later** (max one message per head per day + one daily overview).
+* **Relay security** (2026-12-11, 16-owasp #3/#4): every Vercel `api/whatsapp-*` route except the Chakra webhook calls
+  `requireUser` (`api/_auth.js`): a Supabase access token verified on the server with the project URL + anon key from env,
+  then `is_active_user()`; no token = 401, disabled user = 403, env missing = 500 (fails closed). `callWhatsAppFn`
+  (`stores/adminApi.js`) adds the token via `whatsAppAuthHeaders`. `whatsapp-media` fetches a caller URL only when it is https on
+  `chakrahq.com` (or a host in env `WA_MEDIA_HOSTS`). Tests: `tests/whatsappApiAuth.test.mjs`.
 
 ---
 

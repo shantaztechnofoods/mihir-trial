@@ -13,6 +13,7 @@
 // signed storage URL, and that second request must carry NO auth header or the
 // storage layer rejects it.
 
+import { requireUser, isAllowedMediaUrl } from "./_auth.js";
 const WA_API_VERSION = "v21.0";
 
 // A data: URL is base64, which is ~33% larger than the file. Vercel caps a
@@ -23,6 +24,8 @@ const MAX_RAW_BYTES = 3 * 1024 * 1024;
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Security 2026-12-11: signed-in, active ERP users only (api/_auth.js).
+  if (!(await requireUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
@@ -55,7 +58,13 @@ export default async function handler(req, res) {
       resp = await get(`https://api.chakrahq.com/v2/whatsapp/${WA_API_VERSION}/media/${encodeURIComponent(mediaId)}/show`, true);
       tried.push(`media:${resp?.status ?? "no-redirect"}`);
     }
-    if ((!resp || !resp.ok) && fileUrl) {
+    // Security 2026-12-11 (SSRF): a caller-supplied URL is fetched only when it is
+    // https on the WhatsApp provider's host (chakrahq.com, or WA_MEDIA_HOSTS).
+    if (fileUrl && !isAllowedMediaUrl(fileUrl) && !mediaId) {
+      res.status(400).json({ error: "This file link is not from WhatsApp and cannot be opened here" });
+      return;
+    }
+    if ((!resp || !resp.ok) && fileUrl && isAllowedMediaUrl(fileUrl)) {
       const isChakra = /(^|\.)chakrahq\.com$/i.test(new URL(fileUrl).hostname);
       resp = await get(fileUrl, isChakra);
       tried.push(`url:${resp?.status ?? "no-redirect"}`);
