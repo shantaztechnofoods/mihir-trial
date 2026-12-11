@@ -146,6 +146,13 @@ const nav = async (p, mobile, label) => {
   const addItem = p.locator("button").filter({ hasText: "+ Add Item" }).first();
   await gate("1440 Item Master: + Add Item opens", p, () => addItem.click(), async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(400); });
   await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+  // perf/list-render (04-speed 04-7): "+ Add Vendor" answers in the next frame. The page used to
+  // rebuild every derived list (400 flattened items, PO counts, on-time per vendor) and paint a
+  // full-screen blur on each open; the audit measured 104–496 ms.
+  await nav(p, false, "Vendors"); await settle(p, 1500, 300);
+  const addVendor = p.locator("button").filter({ hasText: "+ Add Vendor" }).first();
+  await gate("1440 Vendors: + Add Vendor opens", p, () => addVendor.click(), async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(400); });
+  await p.keyboard.press("Escape"); await p.waitForTimeout(400);
   ok("1440: no browser errors", errs.length === 0, errs.join(" ; "));
   await ctx.close();
 }
