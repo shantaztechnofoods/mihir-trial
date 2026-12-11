@@ -358,6 +358,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Outward history** list `OutwardPage.jsx:1189`. Manual rows have an admin **Undo** (same handler as Inward, `handleUndoStockEntry`).
 * `handleRemoveRackMachine` `handlers.js:383`: Remove from rack returns that machine's issued materials to stock (only while still on the rack).
 * Permissions: `outward.bom`, `outward.manual`, `outward.editBOM`, `outward.delete`.
+* **Store Manager BOM issue in Supabase mode** (migration 089, owner 2026-12-11 10:36): a holder of `outward.bom` sees the machines he
+  created (`created_by` is now stamped by the DB, trigger `machine_log_stamp_creator`) and, with no departments (store keeper), the sets in
+  'BOM Issued' (policy `machine_select_bom_issuer`), so `createMachine`'s INSERT … RETURNING no longer fails with "Machine not saved".
+  The serial rule of `activeSerialClash` is also enforced by the database (`machine_log_serial_guard`, same BOM + same serial refused,
+  active or Ready) for every role, so it is no longer blind for a user who cannot see every machine. Test `tests/db/087_089_db_security_tests.sql`.
 
 ---
 
@@ -453,7 +458,7 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Safe links** (2026-12-11, 16-owasp #1/#2): the PO print escapes `& < > " '` (`esc` in `utils/poTemplate.js`), and every
   user-entered URL goes through `utils/safeUrl.js`: `safeUrl` (http(s) only, for every href) and `safeImageSrc` (http(s) or
   `data:image/*`, for img src). A `javascript:` / `data:text/html` design prints as "Link not available". Item detail photo and
-  View Design use the same helpers. Tests: `tests/securityXss.test.mjs`.
+  View Design links use `safeMediaHref` (http(s) or a raster `data:image` from offline uploads; never SVG / html / javascript). Tests: `tests/securityXss.test.mjs`.
 * **PO Search Center** (`POSearchCenter.jsx`): search all POs, paged.
 * **Super Admin corrections**: **Reverse Receive** `OrderPipelinePage.jsx:908` → `handleReverseReceive` `handlers.js:411` (takes back only what the receive added = received − pending filled,
   reopens / re-creates the Pending Stock rows that receive filled, audit `po_receive_reversed` lists `stockTakenBack`,
@@ -801,6 +806,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 
 * Search, filters by user, module, action type, PO/ref, vendor (`AuditHistoryPage`, `AuditHistoryPage.jsx:338-372`), CSV / Excel export `:302-307`,
   page size and paging `:485-506`. Audit rows are stamped with the user's name by the DB (migration 074).
+* **Production Head sees only his departments** (migration 088, owner 2026-12-11 10:36): a restrictive policy
+  `audit_select_production_head_scope` limits a `Production Head` to his own actions, rows about his departments (details
+  department / toDepartment / fromDepartment / assignedDepartment / stage / from / to, or a machineId in his scope) and rows by users of his
+  departments. A Production Head with no departments sees only his own actions. Super Admin, Admin and every other role are unchanged.
   With Supabase the page shows the DB rows (read by `auditFetch.js`) plus every local row that is not yet in the DB (still syncing or a
   failed save), matched as the same action by type + ref + action within ±2 min (`mergeAuditRows` in `auditMerge.js`, 2026-12-07).
 * **Audit save safety** (2026-12-07, data safety C-4, `auth/auditStore.js`): an audit row the database refuses (or a full device
@@ -950,6 +959,12 @@ Dashboard · Reports · Analytics · AI Assistant · Audit Trail (read)   WhatsA
 
 Database rules (migration 074): stock changes only through `record_stock_movement` (trigger `items_stock_guard`), and each movement type is
 checked against the user's permission (`stock_movement_allowed`). Stock never goes below 0 in the UI.
+Since migration 087 (owner 2026-12-11 10:36, "stock goes up only through Inward / PO, and Super Admin may") a POSITIVE movement from an app
+user is allowed only for: `purchase_in` (inward.submit / pipeline.receive / inventory.adjust), `manual_adjustment` (inventory.adjust), any type
+for Super Admin or an `inventory.adjust` holder (Admin, Store Manager), `return_in` from `rack_remove_machine` (Remove from rack),
+`purchase_in` from `receive_pending_part` (Part received), and an **undo of the caller's own issue** (BOM rollback, "Fulfill undone (not saved)",
+Pending Jobs "Issue now" undo): the caller's own net issue/return movement on that item in the last 30 minutes must stay ≤ 0. A department
+user's positive `production_issue` / `return_in` is refused (trigger `stock_movements_increase_guard`, helper `stock_increase_allowed`).
 There is **no physical stock-count (cycle count / rack-wise count) screen** today; counting is done outside and corrected with Add/Remove Stock.
 
 ---
@@ -1136,6 +1151,9 @@ the During-Work / Before-Starting checklist (`checklist_responses` INSERT with n
 · 085 Machine Tracker Google Sheet mirror (`sheet_sync_clients` RLS on / no grants, `mt_sheet_auth` internal, `mt_sheet_version` + `mt_sheet_export`
 the only functions anon/authenticated may call, only for a hash-approved Sheet; index `audit_log_module_id_idx`) · 085d `mt_sheet_export` adds the `recent` part.
 Trial also had one-off 085b (revoked the draft `mt_sheet_pair`) and 085c (export replaced), folded into 085; see `docs/MT-SHEET-SYNC.md`.
+· 087 stock goes up only through Inward / PO / Super Admin / adjust or an undo of the caller's own issue (`stock_movements_increase_guard`)
+· 088 Production Head reads only his departments' audit rows (restrictive `audit_select_production_head_scope`)
+· 089 Store Manager BOM issue: `machine_select_bom_issuer` policy, `created_by` stamp, DB serial-duplicate guard (`machine_log_serial_guard`).
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,

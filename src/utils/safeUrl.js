@@ -12,7 +12,10 @@
 //                       offline upload and the logo/signature pickers store), else "".
 //                       An <img> never runs script, so a data:image URL is safe there;
 //                       it is NOT allowed as an href.
-// Neither function escapes HTML: string templates must still escape the result.
+//   safeMediaHref(u) -> safeUrl(u), or a RASTER data:image URL (png/jpeg/gif/webp/bmp) —
+//                       what offline mode stores for an item photo/drawing. Never SVG
+//                       (an SVG opened as a page can run script), never data:text/html.
+// None of these functions escapes HTML: string templates must still escape the result.
 
 const HTTP_RE = /^https?:$/i;
 const DATA_IMAGE_RE = /^data:image\/(?:png|jpe?g|gif|webp|bmp|svg\+xml)[;,]/i;
@@ -40,4 +43,16 @@ export function safeImageSrc(u) {
   // eslint-disable-next-line no-control-regex
   if (/[\u0000-\u001F\u007F]/.test(s)) return "";
   return DATA_IMAGE_RE.test(s) ? s : "";
+}
+
+const DATA_RASTER_RE = /^data:image\/(?:png|jpe?g|gif|webp|bmp)[;,]/i;
+
+export function safeMediaHref(u) {
+  const http = safeUrl(u);
+  if (http) return http;
+  if (typeof u !== "string") return "";
+  const s = u.trim();
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001F\u007F]/.test(s)) return "";
+  return DATA_RASTER_RE.test(s) ? s : "";
 }

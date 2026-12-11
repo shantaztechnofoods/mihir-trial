@@ -2,7 +2,7 @@
 // names in the PO print window and the Item detail links. Each test fails on the old code.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { safeUrl, safeImageSrc } from "../src/utils/safeUrl.js";
+import { safeUrl, safeImageSrc, safeMediaHref } from "../src/utils/safeUrl.js";
 import { buildPOHtml, esc } from "../src/utils/poTemplate.js";
 import { readSrc } from "./helpers/source.mjs";
 
@@ -29,6 +29,14 @@ test("safeImageSrc adds inline data:image only (never data:text/html or javascri
   assert.equal(safeImageSrc("https://cdn.example.com/a.png"), "https://cdn.example.com/a.png");
   assert.equal(safeImageSrc("data:text/html;base64,PHNjcmlwdD4="), "");
   assert.equal(safeImageSrc("javascript:alert(1)"), "");
+});
+
+test("safeMediaHref: http(s) or raster data:image only (offline photo/drawing links keep working)", () => {
+  assert.equal(safeMediaHref("data:image/png;base64,iVBO"), "data:image/png;base64,iVBO");
+  assert.equal(safeMediaHref("https://x.co/a.pdf"), "https://x.co/a.pdf");
+  for (const bad of ["data:image/svg+xml,<svg onload=alert(1)>", "data:text/html,<script>", "javascript:alert(1)", "data:application/pdf;base64,AA"]) {
+    assert.equal(safeMediaHref(bad), "", bad);
+  }
 });
 
 test("PO print: a quote in a design URL or design name cannot break out of the attribute", () => {
@@ -71,6 +79,6 @@ test("Item detail: photo and design links go through safeUrl / safeImageSrc", ()
   const s = readSrc("src/modules/item-master/ItemDetailModal.jsx");
   assert.doesNotMatch(s, /href=\{item\.(designFile|photo)\}/, "raw user URL used as an href again");
   assert.doesNotMatch(s, /src=\{item\.photo\}/);
-  assert.match(s, /href=\{safeUrl\(item\.designFile\) \|\| undefined\}/);
-  assert.match(s, /href=\{safeUrl\(item\.photo\) \|\| undefined\}/);
+  assert.match(s, /href=\{safeMediaHref\(item\.designFile\) \|\| undefined\}/);
+  assert.match(s, /href=\{safeMediaHref\(item\.photo\) \|\| undefined\}/);
 });

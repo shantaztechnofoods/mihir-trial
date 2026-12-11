@@ -30,11 +30,13 @@ on:
 permissions:
   contents: read
 
-# One run per workflow + ref at a time: a newer push cancels the superseded
+# One run per workflow + ref at a time: on a branch/PR a newer push cancels the superseded
 # in-flight run (its result no longer matters; the newer commit gets a full run).
+# main is never cancelled: every merge commit keeps its full e2e verdict (efb8e45 was
+# cancelled mid-run on 2026-12-11). Runs on main queue instead.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   ci:
@@ -313,6 +315,12 @@ jobs:
         if: steps.deps.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
+      - name: Runner OS release (cache key)
+        # Keeps the Playwright/.deb caches per OS release, so .deb files saved on one Ubuntu
+        # release are never copied into apt on the next one.
+        id: osrel
+        run: . /etc/os-release && echo "id=${ID}-${VERSION_ID}" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright (package + browsers)
         id: pw
         uses: actions/cache@v4
@@ -320,7 +328,7 @@ jobs:
           path: |
             ~/.cache/ms-playwright
             ${{ runner.temp }}/pw
-          key: pw2-${{ runner.os }}-${{ env.PW_VERSION }}
+          key: pw2-${{ runner.os }}-${{ steps.osrel.outputs.id }}-${{ env.PW_VERSION }}
 
       - name: Cache Playwright OS packages (.deb)
         # The Ubuntu package mirror is sometimes very slow (measured 6 Nov:
@@ -331,29 +339,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.apt-pw
-          key: aptpw-${{ runner.os }}-${{ env.PW_VERSION }}
+          key: aptpw-${{ runner.os }}-${{ steps.osrel.outputs.id }}-${{ env.PW_VERSION }}
 
       - name: Install Playwright where the suites import it
-        # The suites import /usr/local/lib/node_modules_global/playwright/index.js
-        # (the dev box's global install); recreate that path here. One frozen
-        # suite also saves a screenshot under /home/claude/work. On a cache hit
-        # the package + browsers come from the cache; the OS libraries/fonts are
-        # always installed (--with-deps) so rendering matches every run.
-        run: |
-          if [ "${{ steps.pw.outputs.cache-hit }}" != "true" ]; then
-            npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" "playwright@$PW_VERSION" >/dev/null
-          fi
-          sudo mkdir -p /usr/local/lib/node_modules_global /home/claude/work
-          sudo ln -sfn "$RUNNER_TEMP/pw/node_modules/playwright" /usr/local/lib/node_modules_global/playwright
-          sudo chown -R "$USER" /home/claude
-          if ls "$HOME"/.apt-pw/*.deb >/dev/null 2>&1; then
-            sudo cp -n "$HOME"/.apt-pw/*.deb /var/cache/apt/archives/ || true
-          fi
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-          if [ "${{ steps.aptpw.outputs.cache-hit }}" != "true" ] && ls /var/cache/apt/archives/*.deb >/dev/null 2>&1; then
-            mkdir -p "$HOME/.apt-pw" && cp /var/cache/apt/archives/*.deb "$HOME/.apt-pw/"
-            echo "kept $(ls "$HOME"/.apt-pw | wc -l) .deb files for the next runs"
-          fi
+        # scripts/ci-install-playwright.sh (shared by e2e-shard and e2e-perf): links the package
+        # where the suites import it, installs chromium --with-deps, and on a runner whose apt has
+        # no Ubuntu archive (ubuntu-26.04, 2026-12-10) adds the archive and retries once.
+        env:
+          PW_CACHE_HIT: ${{ steps.pw.outputs.cache-hit }}
+          APT_CACHE_HIT: ${{ steps.aptpw.outputs.cache-hit }}
+        run: bash scripts/ci-install-playwright.sh
 
       - name: Wait for the e2e build job
         env:
@@ -426,6 +421,12 @@ jobs:
         if: steps.deps.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
+      - name: Runner OS release (cache key)
+        # Keeps the Playwright/.deb caches per OS release, so .deb files saved on one Ubuntu
+        # release are never copied into apt on the next one.
+        id: osrel
+        run: . /etc/os-release && echo "id=${ID}-${VERSION_ID}" >> "$GITHUB_OUTPUT"
+
       - name: Cache Playwright (package + browsers)
         id: pw
         uses: actions/cache@v4
@@ -433,7 +434,7 @@ jobs:
           path: |
             ~/.cache/ms-playwright
             ${{ runner.temp }}/pw
-          key: pw2-${{ runner.os }}-${{ env.PW_VERSION }}
+          key: pw2-${{ runner.os }}-${{ steps.osrel.outputs.id }}-${{ env.PW_VERSION }}
 
       - name: Cache Playwright OS packages (.deb)
         # The Ubuntu package mirror is sometimes very slow (measured 6 Nov:
@@ -444,29 +445,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.apt-pw
-          key: aptpw-${{ runner.os }}-${{ env.PW_VERSION }}
+          key: aptpw-${{ runner.os }}-${{ steps.osrel.outputs.id }}-${{ env.PW_VERSION }}
 
       - name: Install Playwright where the suites import it
-        # The suites import /usr/local/lib/node_modules_global/playwright/index.js
-        # (the dev box's global install); recreate that path here. One frozen
-        # suite also saves a screenshot under /home/claude/work. On a cache hit
-        # the package + browsers come from the cache; the OS libraries/fonts are
-        # always installed (--with-deps) so rendering matches every run.
-        run: |
-          if [ "${{ steps.pw.outputs.cache-hit }}" != "true" ]; then
-            npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/pw" "playwright@$PW_VERSION" >/dev/null
-          fi
-          sudo mkdir -p /usr/local/lib/node_modules_global /home/claude/work
-          sudo ln -sfn "$RUNNER_TEMP/pw/node_modules/playwright" /usr/local/lib/node_modules_global/playwright
-          sudo chown -R "$USER" /home/claude
-          if ls "$HOME"/.apt-pw/*.deb >/dev/null 2>&1; then
-            sudo cp -n "$HOME"/.apt-pw/*.deb /var/cache/apt/archives/ || true
-          fi
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
-          if [ "${{ steps.aptpw.outputs.cache-hit }}" != "true" ] && ls /var/cache/apt/archives/*.deb >/dev/null 2>&1; then
-            mkdir -p "$HOME/.apt-pw" && cp /var/cache/apt/archives/*.deb "$HOME/.apt-pw/"
-            echo "kept $(ls "$HOME"/.apt-pw | wc -l) .deb files for the next runs"
-          fi
+        # scripts/ci-install-playwright.sh (shared by e2e-shard and e2e-perf): links the package
+        # where the suites import it, installs chromium --with-deps, and on a runner whose apt has
+        # no Ubuntu archive (ubuntu-26.04, 2026-12-10) adds the archive and retries once.
+        env:
+          PW_CACHE_HIT: ${{ steps.pw.outputs.cache-hit }}
+          APT_CACHE_HIT: ${{ steps.aptpw.outputs.cache-hit }}
+        run: bash scripts/ci-install-playwright.sh
 
       - name: Wait for the e2e build job
         env:

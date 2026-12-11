@@ -78,7 +78,7 @@ test("Item detail: shows the photo and a View Design link", () => {
   const s = readSrc("src/modules/item-master/ItemDetailModal.jsx");
   // Security 2026-12-11: both now pass through the shared URL allow-list (tests/securityXss.test.mjs).
   assert.match(s, /<img src=\{safeImageSrc\(item\.photo\)\}/);
-  assert.match(s, /href=\{safeUrl\(item\.designFile\) \|\| undefined\}/);
+  assert.match(s, /href=\{safeMediaHref\(item\.designFile\) \|\| undefined\}/);
   assert.ok(s.includes("View Design"));
 });
 
