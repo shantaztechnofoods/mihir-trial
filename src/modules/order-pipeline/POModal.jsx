@@ -17,6 +17,8 @@ import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { vendorRankShort } from "../../utils/vendorPreference.js";
 import { useRowKeys } from "../../shared/rowKeys.js";
+import { zeroRateLines } from "./poZeroRate.js";
+import { ZeroRateConfirm } from "./ZeroRateConfirm.jsx";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
 
@@ -81,6 +83,9 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // Price history (read-only): every earlier PO line for the picked item. The
   // hint only informs — it never blocks Add or Save; rates do go up and down.
   const [phOpen, setPhOpen] = useState(false);
+  // 2026-12-11 (owner 10:36) — a line with rate ₹0 (or blank) asks in-page before saving.
+  // Holds the status ("draft" / "pending") the user pressed while the question is open.
+  const [zeroAsk, setZeroAsk] = useState(null);
   // 2026-12-07 (F1) — phone Back: closes an untouched PO; asks "Discard this
   // entry?" (in-page) when something was typed, instead of leaving the ERP.
   const poDirty = JSON.stringify(form) !== initialFormJsonRef.current || !!addCode || String(addQty).trim() !== "";
@@ -238,10 +243,14 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   const { cgst, sgst, igst, gst, total } = taxBreakdown;
   const purchaseTypeMeta = getPurchaseType(form.purchaseType);
 
-  const handleSave = (status) => {
+  const handleSave = (status, zeroRateOk = false) => {
     if (!form.vendor) { setVendorErr(true); return; }
     if (form.lineItems.length === 0) return;
     setVendorErr(false);
+    // Rate ₹0 guard (owner 2026-12-11 10:36): every save path of the PO wizard comes through here
+    // (new PO, Low Stock Create PO, Vendor PO wizard, Edit PO; Save Draft and Submit for Approval).
+    if (!zeroRateOk && zeroRateLines(form.lineItems).length > 0) { setZeroAsk(status); return; }
+    setZeroAsk(null);
     onSave({
       ...form,
       // The PO keeps the vendor's id (purchase_orders.vendor_id), so a renamed vendor keeps its POs
@@ -737,6 +746,11 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
       </div>
     </div>
     <DiscardEntryConfirm guard={backGuard} what="purchase order" />
+    {zeroAsk && (
+      <ZeroRateConfirm lines={zeroRateLines(form.lineItems)}
+                       onFix={() => setZeroAsk(null)}
+                       onSaveAnyway={() => handleSave(zeroAsk, true)} />
+    )}
     </>
   );
 

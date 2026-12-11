@@ -427,6 +427,12 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   Ticked "Attach" is ≥ 4.5:1 in light + dark (`.po-attach-on`); on a phone the ✕ remove-line column stays pinned at the right edge of
   the swipeable lines table, 44px — e2e `ui-polish-phone.mjs`.
   Save Draft `POModal.jsx:720`, Submit for Approval `POModal.jsx:724` → `handleCreatePO` `handlers.js:41` / `handleUpdatePO` `:89` (PO number from the DB, migration 074).
+* **Rate ₹0 check before saving a PO** (owner 2026-12-11 10:36): Save Draft or Submit for Approval with any line at rate ₹0
+  (or blank = 0) first shows an in-page question `ZeroRateConfirm.jsx` ("2 lines have rate ₹0: Bearing 6204, Belt A-42. Save anyway?",
+  **Go back and fix** focused / Esc / tap outside, **Save with ₹0** saves exactly as before). Never `window.confirm`. Guarded in
+  `POModal.jsx` `handleSave`, the one save path for every PO screen: + New PO, Low Stock card Create PO, Create Vendor PO wizard,
+  low-stock "Add All", and Edit PO (`PurchasePage.jsx`). Helpers `zeroRateLines` / `zeroRateMessage` in `poZeroRate.js`.
+  Tests `tests/poZeroRate.test.mjs`, e2e `tests/e2e/po-zero-rate.mjs` (1366 + 390).
 * **Approval column**: Approve `OrderPipelinePage.jsx:447` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:133`, Confirm Reject `:987`).
   **Costlier-than-last-time flag** `:437`: one amber line on the approval card when any line's rate is above the last price paid
   ("2 items costlier than last time · up to +32%", hover lists each item) — `costlierLines` / `costlierLabel` in `utils/priceHistory.js`.
