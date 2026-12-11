@@ -130,6 +130,8 @@ export function ChecklistRows({ answers, onToggle, onRemark, voice = null, place
                        onChange={(e) => {
                          const v = e.target.checked;
                          onToggle(i, v);
+                         // 2026-12-11 (owner-approved item 10) — a ticked point drops the red "fix this" outline at once.
+                         if (v) { try { e.currentTarget.closest("[data-check-row]")?.classList.remove("field-bad"); } catch { /* ignore */ } }
                          if (v) setOpen((prev) => { if (!prev.has(i)) return prev; const n = new Set(prev); n.delete(i); return n; });
                        }}
                        className="ck-box" />
