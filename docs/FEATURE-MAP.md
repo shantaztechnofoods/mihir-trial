@@ -445,6 +445,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `POModal.jsx` `handleSave`, the one save path for every PO screen: + New PO, Low Stock card Create PO, Create Vendor PO wizard,
   low-stock "Add All", and Edit PO (`PurchasePage.jsx`). Helpers `zeroRateLines` / `zeroRateMessage` in `poZeroRate.js`.
   Tests `tests/poZeroRate.test.mjs`, e2e `tests/e2e/po-zero-rate.mjs` (1366 + 390).
+  **Fix in place** (2026-12-11, audit 08 #7): a ₹0 line has its own Rate box in the lines table (`data-po-line-rate`,
+  "Rate (₹) for <item>"); **Go back and fix** / Esc puts the cursor in the first one (`fixZeroRate`). Amount = qty × rate
+  (`withLineRate` in `poZeroRate.js`). Tests `tests/poWizardDeadends.test.mjs` + the same e2e.
+* **Vendor terms in the PO form** (2026-12-11, audit 08 #9): under the vendor, "Payment: 45 days · Rajkot" (`vendorTermsText`,
+  `data-po-vendor-terms`); hidden when the vendor has neither.
 * **Approval column**: Approve `OrderPipelinePage.jsx:447` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:133`, Confirm Reject `:987`).
   **Costlier-than-last-time flag** `:437`: one amber line on the approval card when any line's rate is above the last price paid
   ("2 items costlier than last time · up to +32%", hover lists each item) — `costlierLines` / `costlierLabel` in `utils/priceHistory.js`.
