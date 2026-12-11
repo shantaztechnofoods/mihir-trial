@@ -1,5 +1,10 @@
 # Google Drive backup
 
+> Since 2026-12-11 the main database backup is the daily Supabase-side backup plus the off-site GitHub copy:
+> see **docs/BACKUP-RESTORE.md**. This Drive backup is an extra, human-readable copy. Its workflow now
+> fails (red) when `SUPABASE_SERVICE_ROLE_KEY` or the variable `SUPABASE_URL` is missing; it no longer
+> defaults to the Trial project.
+
 Every day at **1:00 PM and 9:00 PM IST**, and whenever a Super Admin presses
 **Settings → Data & Backup → Back up now**, the ERP copies all its data into a
 private Google Drive folder. The ERP data is only read, never changed.

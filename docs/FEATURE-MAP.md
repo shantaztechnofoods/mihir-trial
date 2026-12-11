@@ -885,6 +885,13 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
 * Admin cleanup panel (`AdminCleanupPanel.jsx`, inside Data & Backup; shows only "Data Cleanup is disabled.") → `handleAdminCleanupDone`
   `handlers.js:58` (passed in as `onDone` but never called: the panel has no button; DB function Super Admin only since migration 080); signature registration; build badge.
   Backup Now / Export Excel read fresh data from the database (`backupData.js`).
+* **Daily database backup that really runs** (2026-12-11, `docs/BACKUP-RESTORE.md`): edge function `supabase/functions/db-backup`
+  (pg_cron 02:17 IST, migration 095) writes a dated ZIP + manifest (rows + sha256 per table) into the private bucket
+  `erp-db-backups`, newest 30 kept; workflow `db-backup.yml` (`scripts/db-backup/offsite.mjs`) keeps an off-site GitHub artifact
+  (90 days) and fails red when its secret / variables are missing or point at the other ERP; `scripts/restore-from-backup.mjs`
+  checks a ZIP (dry run) or restores insert-only into a scratch project (refuses Live without `--live`). Super Admin bell: red
+  **"No database backup in the last 26 hours"** (`backupAlert` `src/utils/backupHealth.js`, `fetchBackupHealth`
+  `src/stores/backupHealthStore.js`, RPC `db_backup_health`). Migration 094 lets Backup Now read `backup_files` (was 42501 for everyone).
 * Permission `machines.configDept` gates workflow and checklist edits.
 
 ---
@@ -1088,6 +1095,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 70. Department checklists admin + BOM-specific checklists + per-line check points.
 71. Department employees and heads in Settings.
 72. Google Drive backup twice a day + Back up now + ZIP download.
+72a. Daily database backup inside Supabase (30 copies) + off-site GitHub copy + restore tool + Super Admin red bell alert after 26 h without a backup (2026-12-11).
 73. WhatsApp inbox, templates, AI auto-reply agent and alert switches (OFF in Live).
 74. AI Assistant chat on ERP data (Gemini).
 75. Global search with voice search.

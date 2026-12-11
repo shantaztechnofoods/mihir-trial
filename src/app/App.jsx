@@ -48,6 +48,8 @@ import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
 import { isReadyPopupRole, newReadySince, readyAtOf, trialSignedBy, readLastSeenReady } from "../utils/readyPopup.js";
 import { runHealthChecks } from "../utils/dataHealth.js";
+import { backupAlert } from "../utils/backupHealth.js";
+import { fetchBackupHealth } from "../stores/backupHealthStore.js";
 import { firstFreeSlot, rackViewLog, freeSlotsFor } from "../utils/rackSlots.js";
 // 2026-11-04 (fix/perf-1) — recharts loads on demand (Analytics / History & Reports only).
 import { loadCharts } from "../shared/components/LazyCharts.jsx";
@@ -343,6 +345,18 @@ export default function App() {
   const [workDayDismissed, setWorkDayDismissed] = useState(() => new Set());
   const [workDaySheet, setWorkDaySheet] = useState(null);
   useEffect(() => { setWorkDayDismissed(workDayUid ? readWorkDayDismissed(workDayUid) : new Set()); }, [workDayUid]);
+  // 2026-12-11 — Super Admin bell: red alert when no database backup was saved in 26 h
+  // (db_backup_health, migration 095). Online mode only; re-checked every 30 minutes.
+  const backupWatch = !!currentUser && currentUser.role === "super_admin" && isSupabaseEnabled();
+  const [backupHealth, setBackupHealth] = useState(null);
+  useEffect(() => {
+    if (!backupWatch) { setBackupHealth(null); return undefined; }
+    let alive = true;
+    const load = () => { fetchBackupHealth().then((h) => { if (alive) setBackupHealth(h); }).catch(() => {}); };
+    load();
+    const t = setInterval(load, 30 * 60 * 1000);
+    return () => { alive = false; clearInterval(t); };
+  }, [backupWatch]);
   // 2026-11-04 (fix/perf-1) — warm the charts chunk in the background once the
   // app is idle, only for people who can open a page with charts.
   useEffect(() => {
@@ -961,7 +975,9 @@ export default function App() {
     ? workDayReminders(Date.now(), readDeptWorkflowSettings(settings), activityDates(handovers)).filter((r) => !workDayDismissed.has(reminderId(r)))
     : [];
   const bellNowMs = Date.now();   // low-stock ids carry the IST day (dismissal lasts that day)
+  const backupNotif = backupWatch ? backupAlert(backupHealth, bellNowMs) : null;
   const notifications = [
+    ...(backupNotif ? [backupNotif] : []),
     ...workDayRows.map((r) => ({
       id: reminderId(r), type: r.kind === "past" ? "workday_past" : "workday", ...reminderText(r),
       onOpen: () => { setMobileNavOpen(false); setWorkDaySheet(r); },

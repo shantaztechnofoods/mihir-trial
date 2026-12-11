@@ -49,10 +49,12 @@ export const BACKUP_TABLES = [
 // Tables that must never be in a downloaded file.
 // sheet_sync_clients (085): Google Sheet mirror pairing-code hashes; no grants to
 // anon/authenticated, so a backup read would fail and the rows are credentials.
+// db_backup_runs (095, 2026-12-11): the daily server backup's own log, not ERP data;
+// kept out so Backup Now also works on a database where 095 is not applied yet.
 // pending_receipt_requests (090): retry keys of "Part received" dialogs; no grants to
 // anon/authenticated (only receive_pending_part_once reads it), so a backup read would
 // fail. The receipts themselves are backed up in pending_item_receipts.
-export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "pending_receipt_requests"];
+export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "pending_receipt_requests", "db_backup_runs"];
 
 // Backup Now is open to every role that can open Settings (the Data & Backup
 // tab is only reachable from the Settings page), as it was before #406. The
