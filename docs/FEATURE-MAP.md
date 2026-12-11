@@ -662,6 +662,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Pending-jobs report screens load when a report opens (warmed when idle; `lazyReports.jsx`, skeleton while loading), so the
   Machine Tracker download no longer carries them (CI "Bundle budget" checks it, `scripts/lib/chunk-graph.mjs`). On a phone
   tracker text is never under 12px and sentences / form labels never under 13px (`mtMotion.css`, size only; print previews keep their scale).
+  Phone taps (audit 01-phone #1/#3/#7/#9/#11): sheet boxes scroll clear of the sticky action row, the Departments Called ✕ and report ✕
+  are 44 × 44, "Completed jobs" is 44px tall, and the ON HOLD sheet has a header ✕ (closes like Cancel, saves nothing).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
   which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
   `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,

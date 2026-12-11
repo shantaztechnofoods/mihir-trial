@@ -2608,7 +2608,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                onClick={(e) => e.target === e.currentTarget && setShowCalled(false)}>
             <div className="w-full max-w-4xl max-h-[82vh] overflow-y-auto rounded-2xl relative"
                  style={{ background: "var(--surface-card)", boxShadow: "0 30px 80px rgba(17,24,39,0.25)" }}>
-              <button type="button" onClick={() => setShowCalled(false)} aria-label="Close"
+              <button type="button" onClick={() => setShowCalled(false)} aria-label="Close" data-called-close
                       className="absolute top-3 right-3 z-10 w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 text-xs font-bold">✕</button>
         {(() => {
           const openAssigned = (pendingHandoverItems || [])
@@ -4479,8 +4479,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div data-hold-modal className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && !holdModal.busy && setHoldModal(null)}>
-            <FocusDialog aria-labelledby="mt-hold-title" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
-              <h3 id="mt-hold-title" className="text-base font-black text-slate-800 mb-1">{holdModal.release ? "Release ON HOLD" : "Put machine ON HOLD"}</h3>
+            <FocusDialog aria-labelledby="mt-hold-title" className="relative w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
+              <ModalX disabled={!!holdModal.busy} onClose={() => setHoldModal(null)} /><h3 id="mt-hold-title" className="text-base font-black text-slate-800 mb-1 pr-12">{holdModal.release ? "Release ON HOLD" : "Put machine ON HOLD"}</h3>
               <p className="text-[11px] text-slate-500 mb-3">{m.bomKey}{m.serialNo ? ` · S/N ${m.serialNo}` : ""} · now in {m.currentDepartment || m.stage}</p>
               {holdModal.release ? (
                 <p className="text-[11px] text-slate-600 mb-3">On hold since {m.holdAt ? new Date(m.holdAt).toLocaleString() : "—"}: {m.holdReason || "no reason recorded"}. Releasing lets the machine be finished, transferred and accepted again.</p>

@@ -271,3 +271,25 @@ html.wu-lite .wu-confetti { display: none !important; }
     font-size: max(13px, 1em) !important;
   }
 }
+
+/* 2026-12-11 (owner approved item 10, 11:47) — phone taps and keyboard, audit
+   01-phone #1 / #3 / #7 / #9. Layout and tap size only; phone only.
+   #1 / #3: when a box inside a sheet gets focus, the browser scrolls it clear of
+   the sticky Cancel / Send row (scroll-padding = that row's height) — this
+   backs up the keyboard lift (mtKeyboard.js) on every sheet.
+   #7: the Departments Called ✕ (28px wide) and the report viewer ✕ (36px) are
+   44 × 44. #9: the "Completed jobs" disclosure in Pending Jobs is 44px tall. */
+@media screen and (max-width: 767.98px) {
+  .mt-premium .modal-backdrop > div,
+  .mt-premium .modal-backdrop > div > .overflow-y-auto {
+    scroll-padding-bottom: 96px;
+  }
+  .mt-premium [data-called-close],
+  .mt-premium button[aria-label="Close report"] {
+    min-width: 44px !important; min-height: 44px !important;
+  }
+  .mt-premium [data-called-close] { top: 4px !important; right: 4px !important; }
+  .mt-premium [data-jobs-board] > details > summary {
+    min-height: 44px; padding-top: 12px !important; padding-bottom: 12px !important; box-sizing: border-box;
+  }
+}
