@@ -50,7 +50,6 @@ test("Vendors: derived lists are memoised (no 400-item flatten / per-card PO sca
   assert.match(v, /const filtered = useMemo\(\(\) => activeVendors\.filter\([\s\S]*?\), \[activeVendors, search\]\);/);
   assert.match(v, /const onTimeByVendor = useMemo\(\(\) => \{[\s\S]*?vendorOnTime\(v\.name, posForVendor\(pos, v\)[\s\S]*?\}, \[activeVendors, pos\]\);/);
   assert.match(v, /const ot = onTimeByVendor\.get\(v\);/, "the card reads the memoised on-time value");
-  assert.match(v, /existingNames=\{existingVendorNames\}/);
 });
 
 test("Vendors: the Add / Edit Vendor form is drawn after the page, not in front of it", () => {

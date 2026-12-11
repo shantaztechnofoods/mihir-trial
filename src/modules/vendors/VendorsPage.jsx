@@ -73,7 +73,6 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
     for (const v of activeVendors) m.set(v, vendorOnTime(v.name, posForVendor(pos, v).map((p) => (p.vendor === v.name ? p : { ...p, vendor: v.name }))));
     return m;
   }, [activeVendors, pos]);
-  const existingVendorNames = useMemo(() => vendorList.map((v) => v.name), [vendorList]);
 
   // Pre-compute usage so the delete-confirm modal can choose archive vs hard delete.
   const usageFor = (v) => {
@@ -576,7 +575,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
       {showModal && (
         <VendorModal
           initialVendor={editingVendor}
-          existingNames={existingVendorNames}
+          existingNames={vendorList.map((v) => v.name)}
           saving={savingVendor}
           onSave={async (data) => {
             // Wait for the save; say "added"/"updated" only when it really saved.
