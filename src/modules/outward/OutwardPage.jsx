@@ -449,7 +449,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             </div>
             <div className="px-6 py-5 space-y-4">
               <div>
-                <div className="text-[11px] font-medium text-blue-300 mb-2">Serial Number <span className="text-red-600">*</span></div>
+                <div className="text-[11px] font-medium text-blue-300 mb-2">Serial no. <span className="text-red-600">*</span></div>
                 <input
                   autoFocus
                   value={pendingSerial}

@@ -175,7 +175,7 @@ ok("360px: no sideways scroll", await p.evaluate(() => document.documentElement.
 await p.setViewportSize({ width: 1200, height: 1000 }); await settle(p, 300);
 
 // Settings → Department Checklists: switched-off fold
-await p.getByRole("button", { name: /Discard Changes/ }).click().catch(() => {});
+await p.getByRole("button", { name: /Discard changes/i }).click().catch(() => {});
 await p.keyboard.press("Escape").catch(() => {});
 await p.goto(p.url()); await settle(p, 1200);
 await p.locator("button, a").filter({ hasText: /^Settings/ }).first().click(); await settle(p, 800);

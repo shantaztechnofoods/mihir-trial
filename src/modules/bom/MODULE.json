@@ -70,6 +70,7 @@
       "utils/bomCost.js",
       "utils/bomPaste.js",
       "utils/checklistLogic.js",
+      "utils/failMessage.js",
       "utils/handoverLogic.js",
       "utils/rackSlots.js",
       "utils/storage.js"
