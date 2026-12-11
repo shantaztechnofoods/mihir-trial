@@ -54,7 +54,9 @@ export const BACKUP_TABLES = [
 // pending_receipt_requests (090): retry keys of "Part received" dialogs; no grants to
 // anon/authenticated (only receive_pending_part_once reads it), so a backup read would
 // fail. The receipts themselves are backed up in pending_item_receipts.
-export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "pending_receipt_requests", "db_backup_runs"];
+// mt_emergency_imports (100, 2026-12-11): Super Admin read only, and missing on a database
+// where 100 is not applied yet; the daily server backup (dbBackupCore) keeps it.
+export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "pending_receipt_requests", "db_backup_runs", "mt_emergency_imports"];
 
 // Backup Now is open to every role that can open Settings (the Data & Backup
 // tab is only reachable from the Settings page), as it was before #406. The
