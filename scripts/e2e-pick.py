@@ -105,6 +105,8 @@ PATH_MAP = [
     (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle", "null-rows"]),
     # 2026-12-10 critical serials on the rack (read-only view over reports rptCriticalItems)
     (r"^(src/modules/machine-tracker/(rackSerials|RackCriticalSerials)|tests/e2e/rack-critical-serials)", MT + ["rack-critical-serials"]),
+    # 2026-12-11 idea 6: read-only BOM pick list (button in the BOM drawer)
+    (r"^(src/modules/bom/(pickList|BomPickList|bomPickList)|tests/e2e/bom-pick-list)", ["bom-pick-list", "bom-unselected"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes"]),
