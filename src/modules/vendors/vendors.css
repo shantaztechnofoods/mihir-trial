@@ -1,0 +1,9 @@
+/* perf/list-render (04-speed 04-7): the Vendor popups dim the page instead of blurring it.
+   A full-screen backdrop blur re-paints the whole Vendors page under the popup on every frame
+   of its fade-in ("+ Add Vendor" INP 104–496 ms in the audit). `!important` because the
+   shared backdropIn animation (index.css) animates backdrop-filter, and an animation beats
+   inline styles. Same popups, same fade-in, same layer. */
+.modal-backdrop.vendor-dim {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

@@ -638,11 +638,24 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   // screen and a half. Still every row on scroll / Show all / Print.
   const masterRows = useProgressiveCount(sorted.length, `${deferredSearch}|${listStatus}|${listCat}|${listSortCol}|${listSortDir}`, { initial: 30, step: 40, margin: "600px 0px" });
   const filteredVal = useMemo(() => sorted.reduce((s, i) => s + (i.stock * (i.lastPurchaseRate || 0)), 0), [sorted]);
+  // perf/list-render (04-speed 04-2): the row elements are built once per list change.
+  // Opening a popup, a toast or any other page state no longer walks the drawn rows
+  // (up to 400 with Show all): React sees the same row elements and skips them at once.
+  // Same rows, same order, same props (setters from useState never change).
+  const masterRowsShown = masterRows.shown;
+  const masterRowEls = useMemo(() => sorted.slice(0, masterRowsShown).map((item) => (
+    <ItemMasterRow key={`${item.category}-${item.code}`} item={item} idleDays={idleByKey.get(`${item.category}-${item.code}`) ?? null}
+      isNew={lastAddedCode === item.code} canAdjust={canAdjust} canEdit={canEdit}
+      setSelectedItem={setSelectedItem} setQuickAdjust={setQuickAdjust} setEditingItem={setEditingItem} />
+  )), [sorted, masterRowsShown, idleByKey, lastAddedCode, canAdjust, canEdit]);
   const filtersActive = search || statusFilter !== "all" || catFilter !== "all";
   const clearFilters  = () => { setSearch(""); setStatusFilter("all"); setCatFilter("all"); };
 
 
-  const SortIcon = ({ col }) =>
+  // perf/list-render (04-speed 04-2): a plain function, not a component made inside the page.
+  // A component created on every render is a NEW type each time, so React threw away and
+  // re-created all 10 header arrows on every page render (e.g. "+ Add Item"). Same arrows.
+  const sortIcon = (col) =>
     sortCol !== col
       ? <span className="ml-0.5 text-slate-700 text-[9px]">⇅</span>
       : <span className="ml-0.5 text-blue-600 text-[9px]">{sortDir === "asc" ? "↑" : "↓"}</span>;
@@ -921,7 +934,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                     <th key={label}
                         onClick={col ? () => toggleSort(col) : undefined}
                         className={`text-left text-[10px] font-semibold text-slate-600 uppercase tracking-[0.06em] px-4 py-3 ${col ? "cursor-pointer hover:text-slate-900 select-none" : ""}`}>
-                      {label}{col && <SortIcon col={col} />}
+                      {label}{col && sortIcon(col)}
                     </th>
                   ))}
                 </tr>
@@ -935,11 +948,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                       {filtersActive && <button onClick={clearFilters} className="text-blue-600 font-bold ml-1 hover:underline">Clear filters</button>}
                     </td>
                   </tr>
-                ) : sorted.slice(0, masterRows.shown).map((item) => (
-                  <ItemMasterRow key={`${item.category}-${item.code}`} item={item} idleDays={idleByKey.get(`${item.category}-${item.code}`) ?? null}
-                    isNew={lastAddedCode === item.code} canAdjust={canAdjust} canEdit={canEdit}
-                    setSelectedItem={setSelectedItem} setQuickAdjust={setQuickAdjust} setEditingItem={setEditingItem} />
-                ))}
+                ) : masterRowEls}
                 {masterRows.more > 0 && (
                   <tr ref={masterRows.sentinelRef} data-more-rows={masterRows.more}>
                     <td colSpan={11} className="px-4 py-3 text-center text-[11px]" style={{ color: "var(--text-muted)" }}>
