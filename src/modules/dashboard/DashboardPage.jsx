@@ -5,7 +5,7 @@ import { Hourglass, Boxes, AlertOctagon, AlertTriangle, Wallet, Cog, CircleCheck
 import { Glyph } from "../../shared/components/LeadIcon.jsx";
 import { readDeptWorkflowSettings, machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
-import { productionOverview, blockingMaterialRows } from "./dashboardStats.js";
+import { productionOverview, blockingMaterialRows, dashboardPOCounts, machineCounts } from "./dashboardStats.js";
 import { fetchRecentMovements, MOVEMENT_META } from "../../stores/stockMovementsStore.js";
 import { getCurrSymbol } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
@@ -120,6 +120,10 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   }, [moveSignal]);
 
   const pendingPOs  = pos.filter((p) => ["pending","review","draft"].includes(p.status));
+  // 2026-12-11 — each PO tile counts its own statuses (dashboardStats.js dashboardPOCounts).
+  const poCounts    = dashboardPOCounts(pos);
+  // One Ready / in-progress definition for the tiles and the overview line (dashboardStats.js machineCounts).
+  const mCounts     = machineCounts(machineLog);
   // Open = not received and not rejected (a rejected PO will never be paid).
   const openPOs     = pos.filter((p) => !["received", "rejected"].includes(p.status));
   const openPOValue = openPOs.reduce((s, p) => s + (Number(p.amount) || 0), 0);
@@ -156,12 +160,12 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   const kpis = [
     { label: "Total SKUs",        value: totalSKUs,                                              Icon: Boxes,        color: "#2E50D6", nav: "inventory",  sub: `${safeItems.length} safe`,        alert: false },
     { label: "Critical Stock",    value: criticalN,                                              Icon: AlertOctagon, color: "#b91c1c", nav: "inventory",  sub: `${warningItems.length} warning`,  alert: criticalN > 0 },
-    { label: "Pending POs",       value: pendingPOs.length,                                      Icon: AlertTriangle,color: "#b45309", nav: "pipeline",   sub: "awaiting approval",               alert: pendingPOs.length > 0 },
+    { label: "Pending POs",       value: poCounts.approvedNotReceived,                           Icon: AlertTriangle,color: "#b45309", nav: "pipeline",   sub: "approved, not received",          alert: poCounts.approvedNotReceived > 0 },
     { label: "Open PO Value",     value: fmtVal(openPOValue),                                    Icon: Wallet,       color: "#15803d", nav: "pipeline",   sub: `${openPOs.length} open` },
-    { label: "In Production",     value: machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length, Icon: Cog, color: "#2640B0", nav: "machines",   sub: "machines active" },
-    { label: "Machines Ready",    value: machineLog.filter((m) => m.status === "completed").length, Icon: CircleCheckBig, color: "#15803d", nav: "machines", sub: "completed" },
+    { label: "In Production",     value: mCounts.inProgress,                                     Icon: Cog,          color: "#2640B0", nav: "machines",   sub: "BOM issued + in departments" },
+    { label: "Machines Ready",    value: mCounts.ready,                                          Icon: CircleCheckBig, color: "#15803d", nav: "machines", sub: "Ready or completed" },
     { label: "Pending Materials", value: pendingLog.length,                                      Icon: Hourglass,    color: "#b45309", nav: "pending",    sub: "items pending",                   alert: pendingLog.length > 0 },
-    { label: "Pending Approvals", value: pos.filter((p) => p.status === "pending").length,       Icon: ClipboardList,color: "#2E50D6", nav: "pipeline",   sub: "awaiting review",                 alert: pos.filter((p) => p.status === "pending").length > 0 },
+    { label: "Pending Approvals", value: poCounts.awaitingApproval,                              Icon: ClipboardList,color: "#2E50D6", nav: "pipeline",   sub: "awaiting approval",               alert: poCounts.awaitingApproval > 0 },
     { label: "In Follow Up",      value: followUps.length,                                       Icon: PhoneCall,    color: "#6d28d9", nav: "pipeline",   sub: "orders tracked" },
   ];
 
@@ -251,7 +255,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               </div>
               <div>
                 <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Production Overview</div>
-                <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>{production.live} machine{production.live === 1 ? "" : "s"} in progress · {production.completed} completed</div>
+                <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>{mCounts.inProgress} machine{mCounts.inProgress === 1 ? "" : "s"} in progress · {mCounts.ready} ready</div>
               </div>
             </div>
             {canOpen("machines") && <button onClick={() => go("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Open Machine Tracker →</button>}

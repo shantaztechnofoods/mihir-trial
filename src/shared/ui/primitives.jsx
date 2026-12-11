@@ -20,6 +20,7 @@ export const statusConfig = {
   draft:    { label: "DRAFT",     bg: "", text: "", border: "",                   style: { background: "rgba(17,24,39,0.05)",    color: "#64748b", border: "1px solid rgba(17,24,39,0.14)" } },
   ordered:  { label: "ORDERED",   bg: "", text: "", border: "",                   style: { background: "rgba(124,58,237,0.08)",  color: "#6d28d9", border: "1px solid rgba(124,58,237,0.22)" } },
   received: { label: "RECEIVED",  bg: "", text: "", border: "",                   style: { background: "rgba(22,163,74,0.08)",   color: "#15803d", border: "1px solid rgba(22,163,74,0.22)" } },
+  partial:  { label: "PART RECEIVED", bg: "", text: "", border: "",               style: { background: "rgba(217,119,6,0.08)",   color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" } },
   rejected: { label: "REJECTED",  bg: "", text: "", border: "",                   style: { background: "rgba(220,38,38,0.08)",   color: "#dc2626", border: "1px solid rgba(220,38,38,0.22)" } },
   "fu-pending":  { label: "PENDING",   bg: "", text: "", border: "", style: { background: "rgba(217,119,6,0.08)",   color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" } },
   "fu-due":      { label: "DUE TODAY", bg: "", text: "", border: "", style: { background: "rgba(217,119,6,0.10)",   color: "#92400e", border: "1px solid rgba(217,119,6,0.28)" } },

@@ -13,6 +13,14 @@ import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { localDateKey } from "../../utils/handoverLogic.js";
 
 const DASH = "—";
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// " (Mon–Thu)" for a last-week span that ends on a Thursday; " (Mon)" on a Monday; "" if unknown.
+function sameDaysLabel(lastWeekEndKey) {
+  const t = Date.parse(`${lastWeekEndKey || ""}T00:00:00Z`);
+  if (Number.isNaN(t)) return "";
+  const d = new Date(t).getUTCDay();
+  return d === 1 ? " (Mon)" : ` (Mon–${WEEKDAYS[d]})`;
+}
 
 // ↑ / ↓ number; `goodWhen` says which direction is good news ("up" | "down" | null = neutral).
 // Meaning is the arrow + words for screen readers, never colour alone.
@@ -58,7 +66,8 @@ export function OwnerBrief({ uid, items, pos, machineLog, handovers, pendingHand
       sub: brief.pos.amount == null ? DASH : `${money(brief.pos.amount)} to approve / receive`,
       delta: brief.pos.delta, good: null, vs: "vs yesterday", page: "pipeline", open: () => go("pipeline") },
     { id: "received", Icon: Wallet, label: "Received this week", value: brief.received.value == null ? null : money(brief.received.value),
-      sub: brief.received.prev == null ? DASH : `Last week ${money(brief.received.prev)}`,
+      // 2026-12-11 — last week counts the same days (Mon → today's weekday), and says so.
+      sub: brief.received.prev == null ? DASH : `Last week ${money(brief.received.prev)}${sameDaysLabel(brief.received.lastWeekEnd)}`,
       delta: withMoney(brief.received.delta), good: "up", vs: "vs last week", page: "pipeline", open: () => go("pipeline") },
   ];
   const lateN = brief.late.value || 0, stockN = brief.stock.value || 0;

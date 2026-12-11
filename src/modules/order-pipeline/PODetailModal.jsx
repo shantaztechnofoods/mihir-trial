@@ -20,7 +20,7 @@ export function PODetailModal({ po, pos = [], onClose, onApprove, onMarkOrdered,
   }, [onClose]);
 
   const steps = ["Draft","Pending","Approved","Ordered","Received"];
-  const stepMap = { draft: 0, pending: 1, approved: 2, ordered: 3, received: 4, overdue: 2, review: 1 };
+  const stepMap = { draft: 0, pending: 1, approved: 2, ordered: 3, received: 4, overdue: 2, review: 1, partial: 3 };
   const cur = stepMap[po.status] ?? 0;
 
   return (

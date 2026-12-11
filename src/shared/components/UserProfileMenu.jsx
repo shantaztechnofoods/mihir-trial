@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { hashPassword, checkPassword } from "../../auth/authStore.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
+import { changePasswordError, MIN_PASSWORD_LENGTH } from "../../auth/userEditLogic.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 
@@ -428,7 +429,8 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
     if (saving) return;
     setError("");
     if (!currentPw) { setError("Enter your current password"); return; }
-    if (!newPw || newPw.length < 4) { setError("New password must be at least 4 characters"); return; }
+    // 2026-12-11 — same 6-character minimum as Create user / Reset password (owner yes 11:47, item 6).
+    { const pwErr = changePasswordError({ currentPw, newPw, confirmPw }); if (pwErr) { setError(pwErr); return; } }
     if (newPw !== confirmPw) { setError("New passwords do not match"); return; }
     if (newPw === currentPw) { setError("New password must differ from current"); return; }
 
@@ -508,7 +510,7 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
                 <div className="relative">
                   <input type={showNew ? "text" : "password"} value={newPw}
                     onChange={(e) => { setNewPw(e.target.value); setError(""); }}
-                    placeholder="Min 4 characters" className={inputCls} style={inputStyle} />
+                    placeholder={`Min ${MIN_PASSWORD_LENGTH} characters`} className={inputCls} style={inputStyle} />
                   <button type="button" onClick={() => setShowNew((v) => !v)}
                     className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px]"
                     style={{ color: "#64748b" }}>

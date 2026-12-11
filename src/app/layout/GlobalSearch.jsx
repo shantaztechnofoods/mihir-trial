@@ -144,7 +144,7 @@ export function GlobalSearch({ items, pos, vendorList, machineLog, onClose, onNa
       type: "po", label: "Purchase Orders", color: "#2E50D6",
       total: matchedPOs.length,
       rows: matchedPOs.slice(0, LIMIT).map((p) => {
-        const stClr = { pending:"#f59e0b", approved:"#2E50D6", ordered:"#8b5cf6", received:"#22c55e", rejected:"#ef4444" }[p.status] || "#64748b";
+        const stClr = { pending:"#f59e0b", approved:"#2E50D6", ordered:"#8b5cf6", received:"#22c55e", partial:"#b45309", rejected:"#ef4444" }[p.status] || "#64748b";
         return {
           nav: "pipeline", icon: "🛒", color: "#2E50D6",
           label: p.id,

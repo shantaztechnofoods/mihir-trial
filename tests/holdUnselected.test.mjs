@@ -69,8 +69,9 @@ test("App: manual ON HOLD / Release on the machine card, permission-gated, audit
   assert.match(app, /This machine is ON HOLD — release the hold before transferring it/);
   assert.match(app, /This machine is ON HOLD — release the hold before accepting it/);
   assert.match(app, /!machine\.pendingHandoverId && !machine\.holdActive && canFinishTransfer\(canDo\)/);
-  // the automatic overdue logic is untouched and still feeds On HOLD
-  assert.match(app, /isHoldOverdue\(handoverClockStart\(h\), h\.acceptTimeoutMinutes, nowTick\)/);
+  // the automatic overdue logic still feeds On HOLD (2026-12-11, owner J3: its clock leaves out manual ON HOLD time)
+  assert.match(app, /return h && !isAwaitingRelease\(h\) && acceptLateNow\(h\);/);
+  assert.match(app, /acceptClockFor\(machineLog, nowTick\)/);
   assert.match(app, /if \(m\.holdActive\) return true;/);
 });
 

@@ -57,3 +57,26 @@ export function monthlyPOValue(pos) {
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     .map((r) => ({ ...r, value: Math.round(r.amount / 1000) }));
 }
+
+// 2026-12-11 (owner 11:47, numbers audit #6) — "Avg PO Value" divided by every counted PO, so a PO
+// saved without a price (amount empty / ₹0) pulled the average down (₹1,425 instead of ₹1,943 on
+// Trial). The average is now over PRICED POs only, and the unpriced ones are counted for the caption.
+export function avgPricedPOValue(pos) {
+  const list = countedPOs(pos);
+  const priced = list.filter((p) => poAmount(p) > 0);
+  const total = priced.reduce((s, p) => s + poAmount(p), 0);
+  return { avg: priced.length ? Math.round(total / priced.length) : 0, priced: priced.length, unpriced: list.length - priced.length };
+}
+
+// 2026-12-11 (numbers audit #7) — "Inventory Value" = stock × last purchase rate (unchanged). An item
+// with stock but no rate adds ₹0 silently; `noRate` counts those so the card can say so.
+export function inventoryValue(allItems) {
+  let value = 0, noRate = 0;
+  for (const i of Array.isArray(allItems) ? allItems : []) {
+    if (!i) continue;
+    const stock = Number(i.stock) || 0, rate = Number(i.lastPurchaseRate) || 0;
+    value += stock * rate;
+    if (stock > 0 && rate <= 0) noRate += 1;
+  }
+  return { value, noRate };
+}

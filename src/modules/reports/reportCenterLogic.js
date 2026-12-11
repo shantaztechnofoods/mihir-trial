@@ -75,6 +75,17 @@ export function reportExportFileName(name, type = "xlsx") {
 /** Open pending item — the old rule (status "open"), the same in every Report Center table. */
 export const isOpenPendingItem = (p) => p?.status === "open";
 
+/**
+ * "Now" numbers of the Owner summary (2026-12-11, owner 11:47, numbers audit #10): active machines and
+ * open pending items TODAY. The caller passes lists that are NOT cut by the From / To date filter.
+ */
+export function reportNowCounts(machines = [], pending = []) {
+  return {
+    active: (machines || []).filter((m) => m && m.status !== "completed").length,
+    openPending: (pending || []).filter(isOpenPendingItem).length,
+  };
+}
+
 /** A received handover accepted after its window — the same working-minute clock as Held handovers. */
 export const acceptedLate = (h, nowMs = Date.now()) => !!h?.acceptedAt && acceptTiming(h, nowMs).late;
 

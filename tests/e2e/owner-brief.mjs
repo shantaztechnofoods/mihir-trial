@@ -13,9 +13,9 @@ const seed = () => {
   const key = (ms) => new Date(ms + IST).toISOString().slice(0, 10);
   const now = Date.now(), today = key(now), yday = key(now - DAY);
   const istNoon = (k) => new Date(`${k}T12:00:00+05:30`).toISOString();
-  // Monday of this IST week and a day of last week.
+  // Monday of this IST week and last Monday.
   const dow = new Date(`${today}T00:00:00Z`).getUTCDay(), mon = Date.parse(`${today}T00:00:00Z`) - ((dow + 6) % 7) * DAY;
-  const thisWk = new Date(mon).toISOString().slice(0, 10), lastWk = new Date(mon - 3 * DAY).toISOString().slice(0, 10);
+  const thisWk = new Date(mon).toISOString().slice(0, 10), lastWk = new Date(mon - 7 * DAY).toISOString().slice(0, 10);   // last Monday: inside "same days last week" on any weekday (2026-12-11)
   const h = (n) => new Date(now - n * 3600e3).toISOString();
   localStorage.clear();
   localStorage.setItem("erp_users", JSON.stringify([

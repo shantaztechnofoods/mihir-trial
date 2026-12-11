@@ -78,7 +78,9 @@ test("Vendor-wise Purchase Value chart uses counted value only; rejected-only ve
 test("HistoryPage charts are built from the counted-PO helpers", () => {
   const src = read("src/modules/reports/HistoryPage.jsx");
   assert.match(src, /const monthlyPurchase = reportMonthlyPOValue\(pos, isCountedPO\);/);
-  assert.match(src, /const vendorPurchase = reportVendorChartRows\(vendorRows, 8\);/);
+  // 2026-12-11 (owner 11:47): the vendor chart is all-time from the POs, not from the filtered vendorRows.
+  assert.match(src, /const vendorPurchase = reportVendorChartFromPOs\(pos, isCountedPO, 8\);/);
+  assert.doesNotMatch(src, /reportVendorChartRows\(vendorRows/);
   assert.match(src, /if \(isCountedPO\(p\)\) \{ vendorMap\[vk\]\.countedOrders\+\+; vendorMap\[vk\]\.countedValue \+= Number\(p\.amount\) \|\| 0; \}/);
   assert.doesNotMatch(src, /vendorRows\.slice\(0, 8\)\.map/);
   assert.doesNotMatch(src, /map\[key\] = \(map\[key\] \|\| 0\) \+ \(p\.amount \|\| 0\)/);

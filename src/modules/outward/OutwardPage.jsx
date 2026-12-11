@@ -1090,12 +1090,15 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           {/* 2026-11-05 — archived BOMs (never deleted): collapsed, Restore guarded
               by the same permission as Archive. Not on the embedded Machine
               Tracker strip. KM10/KM15/KM20 (replaced by M-10/M-15/M-20) are
-              listed for reference but not restorable. */}
+              listed for reference but not restorable.
+              2026-12-11 — the gate is editBOM (as Archive uses): bom_update needs
+              outward.editBOM, so Store Manager / Production saw Restore and the
+              database refused it (owner yes 11:47, item 4). */}
           {!embedded && (
             <ArchivedSection kind="BOM" testId="boms" rows={archivedBomEntries(bomDefs)}
                              getKey={([k]) => k} getName={([k, b]) => `${k}${b?.label && b.label !== k ? ` · ${b.label}` : ""}`}
                              getMeta={([, b]) => `${b?.replacedBy ? `Replaced by ${b.replacedBy} · ` : ""}Archived ${b?.retiredAt ? fmtDate(new Date(b.retiredAt)) : ""} · ${countOf((b?.items || []).length, "component")}`}
-                             canRestore={!!onRestoreBOM && canDo("outward","bom")} canRestoreRow={([, b]) => !b?.replacedBy}
+                             canRestore={!!onRestoreBOM && canDo("outward","editBOM")} canRestoreRow={([, b]) => !b?.replacedBy}
                              onRestore={async ([k]) => {
                                const res = await onRestoreBOM(k);
                                if (res?.success) { setBomActionToast({ text: `BOM Restored: ${k}`, sub: "Back in the BOM list" }); setTimeout(() => setBomActionToast(null), 3500); }

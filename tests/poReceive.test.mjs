@@ -85,14 +85,16 @@ test("handleReceivePO uses the received qty everywhere stock moves (planned once
   assert.match(h, /const dbRowIndex = new Map\(inwardRowsAfterFill\(po\.lineItems \|\| \[\], rpcRes\?\.inward_qty === "arrived" \? arrivedByCode : netAdded\)/); // inward_ids mapped by line (079 arrived, 075 net)
   assert.doesNotMatch(h, /lineDeductions\[li\.code\] = /);
   assert.match(h, /type: "po_short_received"/);
-  assert.match(h, /return \{ success: true \};\n  \};\n\n  const handleDeletePO/);
+  // 2026-12-11 (owner yes 11:47): the receive also answers the status it left ("partial" / "received").
+  assert.match(h, /return \{ success: true, status: finalStatus \};\n  \};\n\n  const handleDeletePO/);
 });
 
 test("Reverse Receive takes back only what the receive added and gives the pending rows back", () => {
   const h = read("src/modules/order-pipeline/handlers.js");
   const r = h.slice(h.indexOf("const handleReverseReceive"));
   assert.match(r, /const gotQty = \(li\) => \(li\.receivedQty !== undefined/);
-  assert.match(r, /const rec = lastReceiveRecord\(po\.activityLog\);/);
+  // 2026-12-11: every receipt since the last reverse (a partly received PO may have had several), else the last one.
+  assert.match(r, /const rec = receiveRecordSinceReverse\(po\.activityLog\) \|\| lastReceiveRecord\(po\.activityLog\);/);
   assert.match(r, /item\.stock - qty/);
   assert.match(r, /updateStockAndHistory\(codeCat\[code\], code, -qty,/);
   assert.match(r, /planPendingRestore\(rec\?\.fills \|\| \[\], pendingLog\)/);

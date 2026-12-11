@@ -50,6 +50,7 @@ export const EXPECTED_TABLES = Object.freeze([
   "checklist_templates", "db_backup_runs", "department_ratings", "employee_signatures", "follow_ups",
   "handover_events", "inward_log", "item_history", "items", "machine_attachments", "machine_log",
   "outward_log", "pending_handover_items", "pending_item_fits", "pending_item_receipts", "pending_log",
+  "pending_receipt_requests",
   "purchase_orders", "roles", "settings", "stock_movements", "users", "vendors",
 ]);
 

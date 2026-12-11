@@ -161,13 +161,17 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   `productionOverview`) + the worst department (most late, tie → largest overrun; opens "active"), (3) Critical / Low stock items
   (status critical + warning; opens Item Master), (4) POs waiting for approval or receipt (not received, not rejected /
   cancelled) with their ₹ total (opens Order Pipeline), (5) ₹ received this week (Mon → today, PO `receivedDate` in IST,
-  short receipts by `receivedQty`) vs last week (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
+  short receipts by `receivedQty`) vs the SAME days of last week, Mon → today's weekday (2026-12-11, owner 11:47; the sub-line
+  says e.g. "Last week ₹10.0K (Mon–Thu)") (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
   `isCountedPO`). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
   `erp_owner_brief_snap_<user>`); no such value → "—". Missing data → "—". Hide / Show remembered per login
   (`erp_owner_brief_collapsed_<user>`, try/catch). Phone: one column of 5 rows (≥ 60 px); desktop: one row of 5.
   Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
 * **Nine KPI tiles**, each tile opens its page `DashboardPage.jsx:134-142`, `DashboardPage.jsx:186`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
   In Production, Machines Ready, Pending Materials, Pending Approvals, In Follow Up.
+  Since 2026-12-11 (owner 11:47) each PO tile counts its own statuses (`dashboardPOCounts` in `dashboardStats.js`): Pending Approvals =
+  pending / review / draft ("awaiting approval"), Pending POs = approved / ordered ("approved, not received"). In Production / Machines Ready
+  and the Production overview line use one rule (`machineCounts`: Ready = completed or at stage Ready, `isReadyMachine`; in progress = the rest, BOM Issued included).
 * **Production overview** tiles `DashboardPage.jsx:230-233`: Delayed machines, On Hold, Awaiting acceptance, Open pending jobs.
 * **Actionable lists** `DashboardPage.jsx:289`: (1) Critical stock needing purchase, (2) PO approvals pending, (3) pending materials blocking production,
   (4) machines ready for the next stage. Each has an empty state with a link.
@@ -342,6 +346,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `shortToPending` in `BOMDrawer.jsx`, `raiseNotIssuedJobs`) and NO Pending Stock row, so nothing is counted twice. It shows as
   "Missing: <part> × qty" on the rack face and the production card and is received later via Part received
   (e2e `tests/e2e/direct-production-rack-full.mjs`, `tests/e2e/fill-rack-pending-item.mjs`).
+  Since 2026-12-11 (owner 11:47, item 8) a rack issue where a part that IS on the shelf was typed as 0 first shows
+  "N parts are set to 0" listing them (`bom/RackZeroWarn.jsx`, gate `rackZeroGate` in `bom/rackZeroLines.js`, run right
+  before any stock moves): **Go back and fix** or **Issue anyway** (then the flow above, unchanged).
 * **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
   on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
   BOM rollback names any part that was NOT returned to stock.
@@ -453,6 +460,20 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `utils/poReceive.js`; 0-qty lines skipped, `inward_ids` mapped by line index). The "Received" activity entry keeps `added` + `fills`.
   The page waits for the receive and shows "Received" only when it worked. A PO whose ordered total is 0 can still be closed:
   "Mark received (no quantities)" (`ReceiveGoodsSheet.jsx`).
+* **Partly received PO** (owner yes 2026-12-11 11:47, item 2; migration 096): a short receive (e.g. 6 of 10) sets status `partial`
+  ("PART RECEIVED" badge), keeps the PO open with its follow-up (one is made if missing) and the Follow Up card / View PO offer
+  **Receive rest**. `li.receivedQty` is the total over all receipts; the next receive (sheet title "Receive rest", column "Still to come")
+  works only on what is still to come (`openLines` / `remainingQty` / `addReceivedQty` / `statusAfterReceive`, `utils/poReceive.js`),
+  and the PO becomes `received` when every coded line is complete. Stock, inward rows and the pending fill use the remaining qty, so
+  nothing is received twice; a second device that has not seen the partial receipt is refused (fresh status check, and `receive_po`
+  096 refuses a stale `before`). A `partial` PO changes status only through Receive or Super Admin **Reverse Receive**, which takes back
+  every receipt since the last reverse (`receiveRecordSinceReverse`, `receiveMath.js`). The **Received** card shows what arrived
+  (`arrivedText`: "+6 of 10 Nos"), not the ordered qty. Reports: Owner Brief counts the arrived value of partial POs as received and
+  keeps them open; Pending Stock's order chip treats them as on order; History & Reports lists "partly received" in the monthly report.
+  Tests `tests/poPartialReceive.test.mjs`, `tests/poPartialReceiveLocal.test.mjs`, `tests/db/096_po_partial_receive_tests.sql`.
+* **Send for approval** (owner yes 2026-12-11 11:47, item 3): a draft PO's card in PO Approval and its View PO footer show
+  **Send for approval** (only with `pipeline.create`) → `handleUpdatePO(id, { status: "pending" })`: history entry "Sent for approval",
+  audit `po_submitted`. A new draft is audited `po_created` with `details.status: "draft"` (was always "pending").
 * **WhatsApp the PO to the vendor** (WA `OrderPipelinePage.jsx:479`, `utils/whatsapp.js:78`), **PO PDF** `OrderPipelinePage.jsx:715` (`utils/poTemplate.js:308`), View PO / PO detail
   (`PODetailModal.jsx`: Edit, Delete, Approve, Mark Ordered, Mark Received).
 * **Safe links** (2026-12-11, 16-owasp #1/#2): the PO print escapes `& < > " '` (`esc` in `utils/poTemplate.js`), and every
@@ -631,6 +652,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Acceptance timeout** (default 120 min, `handoverLogic.js:41`): a machine not accepted in time is shown **ON HOLD (overdue)** (`isHoldOverdue` `:239`).
   The acceptance clock starts at `handoverClockStart(h)` = `releasedAt || sentAt`; on a rack hop it does not run while the machine
   waits on the rack (migration 036), so a released rack machine is not "Late" at once (2026-12-06).
+  **The accept clock stops while the machine is ON HOLD** (owner 2026-12-11 10:36, J3): hold time never makes an accept late or
+  asks for a late-acceptance reason (`acceptClockMinutes` / `isAcceptOverdue` / `acceptOverdueMinutes` / `acceptClockFor`; Accept
+  screen, accept handler, cards, bell, Dashboard). Releasing the hold still asks for its reason (rule 49). Reports of past accepts keep the old clock.
+* **Phone keyboard** (owner 2026-12-11, K2): on a phone a Machine Tracker box being typed in (Report Issue and every other tracker form)
+  is scrolled above the soft keyboard; a bottom sheet sits above it (`mtKeyboard.js`, installed by `useMtMotion`; `--mt-kb`, phone only).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
   which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
   `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
@@ -703,6 +729,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   keeps the part in stock with a plain message instead of calling it. The actor's own department is recorded
   (`pendingJobActorDepartment`; an admin without one records the machine's department, never "Admin"). **Close job** for a fully received part job still
   open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
+* **2026-12-11 (owner 10:36, locked module):** a part job saved with **quantity 0** gets **Close job** too (nothing left to receive; E1).
+  **Issue now**: when the receipt is refused the stock add-back is tried once and checked; a failed add-back says
+  "…could NOT be put back into stock. Ask Stores to add N back.", is a failed save and audit `pending_item_issue_undo_failed` (E2,
+  `pendingStockSafety.js` `returnIssuedStock`). **Part received** sends one key per dialog (`newReceiptKey`): a retry after a lost
+  answer is not recorded twice (E3; DB `receive_pending_part_once`, migration 090; falls back to `receive_pending_part` without 090).
 
 ---
 
@@ -744,13 +775,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **History & Reports** (`HistoryPage`, nav `history`): tabs Activity Log, Purchase History, Machine History, Inventory Movement,
   Current Stock, **Low Stock report**, Vendor History, Pending History, Reports Dashboard with an auto monthly report
   (`HistoryPage.jsx:181-189`, `:924`); Reports Dashboard "Total PO Value" / "Total POs", the Monthly / Vendor-wise Purchase Value charts and the monthly report's PO totals leave
-  rejected / cancelled POs out (`reportPOTotals`, `reportPOValueByVendor`, `reportMonthlyPOValue`, `reportVendorChartRows` in `poTotals.js`, rule = analytics `isCountedPO`; 2026-12-11); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
+  rejected / cancelled POs out (`reportPOTotals`, `reportPOValueByVendor`, `reportMonthlyPOValue`, `reportVendorChartRows` in `poTotals.js`, rule = analytics `isCountedPO`; 2026-12-11); since owner 11:47 (2026-12-11) both charts read oldest → newest, the Vendor-wise chart is all-time from the POs (`reportVendorChartFromPOs`, the filter bar is hidden on that tab), Inward by Month shows **entries per month** with the quantity per unit in the tooltip (`reportNumbers.js`), the monthly report "Completed" counts machines completed that month, and Activity Log / "Fulfilled" / "Total Actions Logged" say **(this device)** (they read this device's audit copy); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:52-59`); Reset filters `:461`;
   Excel/CSV download `:491` (click = Excel, Shift-click or right-click = a real `.csv`; `reportExportFileName`); Save customer PDF `:500`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
   Who sees what (`reportCenterLogic.js`, restored 2026-12-07): every role that can open Reports sees every tab (Machine journey: admins only);
   Report Master does **not** gate tabs, only the PDF buttons. Department logins see only their departments' rows; admins, Production Head
-  and users with no department see all rows. "Open pending" = status open in every table; "Accepted late", Held handovers and the
+  and users with no department see all rows. "Open pending" = status open in every table; Owner summary "Active" and "Open pending items" are now-numbers, not cut by the date range (`reportNowCounts`, 2026-12-11); "Accepted late", Held handovers and the
   scoreboard share one clock (`acceptTiming`: working minutes from the release).
 * **Machine reports** (`AtoZMachineReport` in `AtoZMachineReport.jsx`: company full report BOM → Ready; `MachineReports.jsx`:
   `CustomerMachineReport`, `OnHoldReport`, `PendingJobsReport`; opened from Machine Tracker → Reports chooser, §9): letterhead with
@@ -763,7 +794,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 
 **Purpose:** charts of purchases, stock and spend.
 
-* Cards: Total PO Spend, Avg PO Value, Inventory Value, Active SKUs (`AnalyticsPage`, `AnalyticsPage.jsx:111-114`) and recharts charts
+* Cards: Total PO Spend, Avg PO Value, Inventory Value, Active SKUs (`AnalyticsPage`, `AnalyticsPage.jsx:111-114`) and recharts charts.
+  Since 2026-12-11: Avg PO Value is over priced POs only ("N priced POs · M without price", `avgPricedPOValue`); Inventory Value says
+  "N items have no rate" when in-stock items have no purchase rate (`inventoryValue` in `poAnalytics.js`)
   (only real data; "Inventory Turnover" is shown honestly).
 * Header buttons "All time", "Email Report", "Download PDF" had no click action and are now **hidden** (`tests/deadButtons.test.mjs` keeps them out until a handler exists).
 
@@ -791,6 +824,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * AI Training: interview, test and rules for the **auto-reply agent** (`supabase/functions/whatsapp-agent`) `:1456-1557`; Test (`handleTest` `:236`).
 * Settings: connection keys `:1678`, who gets alerts `:1713`, alert switches Machine issue / Transfer complete / Deadline exceeded `:1788-1790`,
   auto-reply `:1808`; Save (`handleSave` `:184`). Sending via `supabase/functions/whatsapp-send`.
+* Sidebar unread badge (`app/App.jsx`, only when a key is set): polls `api/whatsapp-chats.js` every **5 minutes** (`WA_UNREAD_POLL_MS`,
+  was 1 minute), only on a visible tab, one request at a time; the API gives up after 8 s (504) and, once the full body got a 400,
+  sends the minimal body first instead of paying the 400 on every call (2026-12-11, owner 11:47, item 11).
 * Owner: head alerts on WhatsApp are wanted **later** (max one message per head per day + one daily overview).
 * **Relay security** (2026-12-11, 16-owasp #3/#4): every Vercel `api/whatsapp-*` route except the Chakra webhook calls
   `requireUser` (`api/_auth.js`): a Supabase access token verified on the server with the project URL + anon key from env,
@@ -1075,6 +1111,9 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 83. Owner Brief card on the Dashboard (Super Admin / Admin only): Ready today, Late now + worst department, Critical / Low stock, open POs + ₹, ₹ received this week vs last week.
 84. Save buttons say "Saving…" with a spinner, then "Saved ✓" for 1.2 s; bigger 40 / 44 px buttons and a 12 px text floor (§0, 2026-12-10).
 85. Machine Tracker Google Sheet mirror (2026-12-10): one-way, read-only copy of Machine Tracker data into the owner's Google Sheet by an Apps Script client approved by hash (migrations 085 + 085d, `tools/mt-sheet/`, `docs/MT-SHEET-SYNC.md`). Not an ERP screen.
+86. Pending part job with qty 0 can be closed; Issue now add-back is checked; Part received retry is recorded once (2026-12-11, E1-E3).
+87. Accept clock stops while the machine is ON HOLD (2026-12-11, J3).
+88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
@@ -1162,6 +1201,9 @@ Trial also had one-off 085b (revoked the draft `mt_sheet_pair`) and 085c (export
 · 087 stock goes up only through Inward / PO / Super Admin / adjust or an undo of the caller's own issue (`stock_movements_increase_guard`)
 · 088 Production Head reads only his departments' audit rows (restrictive `audit_select_production_head_scope`)
 · 089 Store Manager BOM issue: `machine_select_bom_issuer` policy, `created_by` stamp, DB serial-duplicate guard (`machine_log_serial_guard`).
+· 090 `receive_pending_part_once` (2026-12-11, E3): Part received with a per-dialog key; a retry of the same dialog returns the first
+receipt (`duplicate`), no second receipt and no second stock-in. Keys in `pending_receipt_requests` (RLS on, no grants; kept out of the backup).
+· 096 PO partly received: status `partial` in the CHECK, `receive_po` receives the rest (row lock, `before` check, saves `receivedQty`, returns `po_status`), status guard + `purchase_orders_received_qty_guard`.
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,

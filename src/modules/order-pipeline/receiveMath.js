@@ -118,3 +118,31 @@ export function planPendingRestore(fills = [], pendingLog = []) {
   }
   return { reopen, restore, skipped };
 }
+
+/**
+ * Partly received POs (owner yes 2026-12-11): a PO can be received in several receipts, each with its own
+ * "Received" entry. Reverse Receive must take back ALL of them since the last "Receive Reversed", not only
+ * the last one. Returns { added: { code: qty }, fills } summed over those receipts (fills of the same
+ * pending row are merged, keeping the row as the FIRST receipt saw it), or null when none of them carries
+ * the record (POs received before the record existed → the caller falls back to the received qty).
+ */
+export function receiveRecordSinceReverse(activityLog = []) {
+  const list = Array.isArray(activityLog) ? activityLog : [];
+  let start = 0;
+  for (let i = list.length - 1; i >= 0; i--) if (list[i] && list[i].action === "Receive Reversed") { start = i + 1; break; }
+  const recs = list.slice(start).filter((e) => e && e.action === "Received" && e.added && typeof e.added === "object");
+  if (!recs.length) return null;
+  const added = {};
+  const byKey = new Map();
+  for (const r of recs) {
+    for (const [c, q] of Object.entries(r.added)) added[c] = round3((added[c] || 0) + num(q));
+    for (const f of Array.isArray(r.fills) ? r.fills : []) {
+      if (!f) continue;
+      const k = f.id != null ? `id:${f.id}` : `key:${f.key}`;
+      const prev = byKey.get(k);
+      if (prev) prev.qty = round3(num(prev.qty) + num(f.qty));
+      else byKey.set(k, { ...f, qty: num(f.qty) });
+    }
+  }
+  return { ...recs[recs.length - 1], added, fills: [...byKey.values()] };
+}

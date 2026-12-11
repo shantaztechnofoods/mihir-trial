@@ -10,7 +10,7 @@ import { getActiveCompany, normalizePOSettings } from "../../utils/poTemplate.js
 import { POModal } from "./POModal.jsx";
 import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
-import { receivedLabel } from "../../utils/poReceive.js";
+import { receivedLabel, arrivedText, remainingQty } from "../../utils/poReceive.js";
 import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
 import { fmtDate, parseDate } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
@@ -36,6 +36,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   const [showCreatePO, setShowCreatePO] = useState(false);
   const [createPrefill,setCreatePrefill]= useState(null);
   const [receiveToast, setReceiveToast] = useState(null);
+  const [receiveToastRest, setReceiveToastRest] = useState(false); // true: the receive left the PO partly received
   const [receiveSheet, setReceiveSheet] = useState(null); // po object: "Receive goods" sheet
   const [qtyModal,     setQtyModal]     = useState(null); // { item } — Low Stock order qty picker
   const [reverseModal, setReverseModal] = useState(null); // poId — Super Admin reverse-receive
@@ -101,7 +102,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   // Rejected and received POs do NOT cover an item — rejected items must return to Low Stock.
   const coveredByActivePO = new Set(
     pos
-      .filter(p => ["pending","review","draft","approved","ordered","overdue"].includes(p.status))
+      .filter(p => ["pending","review","draft","approved","ordered","overdue","partial"].includes(p.status))
       .flatMap(p => (p.lineItems || []).map(li => li.code))
   );
 
@@ -159,6 +160,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     setReceiveSheet(null);
     if (!res || res.success !== true) return;
     setReceiveToast(poId); setTimeout(() => setReceiveToast(null), 3000);
+    setReceiveToastRest(res.status === "partial");
   };
   const openCreatePO = (item, overrideQty) => {
     const suggestedQty  = overrideQty ?? Math.max(item.min * 2 - item.stock, item.min);
@@ -260,8 +262,8 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(34,197,94,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg">📦</span>
           <div>
-            <div className="text-xs font-black text-slate-900">Received — {receiveToast}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Stock updated · Pipeline closed</div>
+            <div className="text-xs font-black text-slate-900">{receiveToastRest ? "Partly received" : "Received"} — {receiveToast}</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">{receiveToastRest ? "Stock updated · PO stays open for the rest" : "Stock updated · Pipeline closed"}</div>
           </div>
         </div>
       )}
@@ -445,6 +447,10 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   {po.priority && <div className={`text-[9px] font-bold mb-2 ${po.priority==="urgent"?"text-red-400":po.priority==="high"?"text-amber-700":"text-slate-600"}`}><LeadIcon e="⚡" />{po.priority.toUpperCase()}</div>}
                   {po.notes && <div className="text-[9px] text-slate-500 mb-2 truncate italic">"{po.notes}"</div>}
                   {po.rejectReason && <div className="text-[9px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-2 py-1.5 mb-2"><LeadIcon e="❌" />{po.rejectReason}</div>}
+                  {po.status === "draft" && canDo("pipeline","create") && (
+                    <button onClick={() => onUpdatePO(po.id, { status:"pending" })}
+                            className="w-full text-[10px] font-bold py-1.5 rounded-lg text-blue-700 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all mb-1.5"><LeadIcon e="📨" />Send for approval</button>
+                  )}
                   <div className="flex gap-1 mb-1.5">
                     {canDo("pipeline","approve") && (
                       <button onClick={() => onUpdatePO(po.id, { status:"approved", rejectReason:null })}
@@ -545,11 +551,16 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                       ✓ Mark Follow-Up Done
                     </button>
                     )}
+                    {po?.status === "partial" && (
+                      <div className="text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mb-1.5">
+                        Partly received · {(po.lineItems || []).filter((li) => li && li.code && remainingQty(li) > 0).map((li) => `${li.name}: ${remainingQty(li)} ${li.unit || ""} still to come`.trim()).join(", ")}
+                      </div>
+                    )}
                     <div className="flex gap-1">
                       {canDo("pipeline","receive") && (
                         <button onClick={() => handleReceive(f.poId)}
                                 className="flex-1 text-[9px] font-bold py-1.5 rounded-lg text-green-400 border border-green-500/30 bg-green-500/10 hover:bg-green-500/20 transition-all">
-                          <LeadIcon e="📦" />Mark Received
+                          <LeadIcon e="📦" />{po?.status === "partial" ? "Receive rest" : "Mark Received"}
                         </button>
                       )}
                       {po && <ViewBtn po={po} />}
@@ -587,7 +598,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                         <div key={i} className="flex items-center justify-between px-2 py-1 rounded-lg"
                              style={{ background: "rgba(34,197,94,0.05)", border: "1px solid rgba(34,197,94,0.12)" }}>
                           <div className="text-[9px] text-slate-400 truncate flex-1 mr-2">{li.name}</div>
-                          <div className="text-[9px] font-bold font-mono text-green-400 flex-shrink-0">+{li.qty} {li.unit}</div>
+                          <div className="text-[9px] font-bold font-mono text-green-400 flex-shrink-0">+{arrivedText(li)} {li.unit}</div>
                         </div>
                       ))}
                     </div>
@@ -690,7 +701,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
         const poGst    = viewPO.gst != null ? viewPO.gst : Math.round(subtotal * 0.18);
         const poTotal  = viewPO.amount || (subtotal + poGst);
         const steps    = ["Draft", "Pending", "Approved", "Ordered", "Received"];
-        const stepMap  = { draft:0, pending:1, approved:2, ordered:3, received:4, overdue:2, review:1 };
+        const stepMap  = { draft:0, pending:1, approved:2, ordered:3, received:4, overdue:2, review:1, partial:3 };
         const cur      = stepMap[viewPO.status] ?? 0;
         return (
         <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
@@ -879,6 +890,9 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
             <div className="px-5 py-3.5 border-t border-slate-200 flex gap-2 flex-wrap flex-shrink-0" style={{ background:"#f8f9fb" }}>
               <Btn variant="ghost" size="sm" onClick={() => setViewPO(null)}>Close</Btn>
               <div className="flex-1" />
+              {viewPO.status === "draft" && canDo("pipeline","create") && (
+                <Btn variant="primary" size="sm" onClick={() => { onUpdatePO(viewPO.id, { status:"pending" }); setViewPO(null); }}><LeadIcon e="📨" />Send for approval</Btn>
+              )}
               {["pending","review","draft"].includes(viewPO.status) && canDo("pipeline","approve") && (
                 <Btn variant="green" size="sm" onClick={() => { onUpdatePO(viewPO.id, { status:"approved" }); setViewPO(null); }}><LeadIcon e="✅" />Approve</Btn>
               )}
@@ -907,6 +921,22 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                         className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-slate-900 border transition-all"
                         style={{ background:"#15803d", borderColor:"rgba(34,197,94,0.5)", color: "#ffffff" }}>
                   <LeadIcon e="📦" />Mark Received
+                </button>
+              )}
+              {/* Owner yes 2026-12-11 (item 2): a partly received PO receives what is still to come. */}
+              {viewPO.status === "partial" && canDo("pipeline","receive") && (
+                <button onClick={() => { handleReceive(viewPO.id); setViewPO(null); }}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-slate-900 border transition-all"
+                        style={{ background:"#15803d", borderColor:"rgba(34,197,94,0.5)", color: "#ffffff" }}>
+                  <LeadIcon e="📦" />Receive rest
+                </button>
+              )}
+              {viewPO.status === "partial" && isSuperAdmin && onReverseReceive && (
+                <button onClick={() => { setReverseModal(viewPO.id); setReverseReason(""); setReverseErr(""); }}
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-slate-900 border transition-all"
+                        style={{ background:"#b45309", borderColor:"rgba(251,191,36,0.5)", color: "#ffffff" }}
+                        title="Super Admin only: reverts stock and PO status">
+                  ↩ Reverse Receive
                 </button>
               )}
               {viewPO.status === "received" && isSuperAdmin && onReverseReceive && (
