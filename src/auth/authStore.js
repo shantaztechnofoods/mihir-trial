@@ -13,7 +13,9 @@ export const DEFAULT_ROLES = {
     actions: {
       inventory: { add: true,  edit: true,  delete: true,  adjust: true  },
       pipeline:  { create: true,  approve: true,  reject: true,  ordered: true,  receive: true,  delete: true  },
-      outward:   { bom: true,  manual: true,  editBOM: true  },
+      // 2026-12-11 — delete added (owner yes 11:47, item 9): Remove From Rack, and
+      // Archive BOM / Clear Demo Data on a BOM with machines on its rack, need it.
+      outward:   { bom: true,  manual: true,  editBOM: true, delete: true },
       // Phase A: finishTransfer + accept + configDept are additive; existing
       // updateStage callers continue to work.
       machines:  { updateStage: true,  finishTransfer: true,  accept: true,  configDept: true, release: true },
