@@ -63,7 +63,7 @@ import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
-import { AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, prefetchPage, prefetchPagesWhenIdle } from "./lazyPages.js";
+import { AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, prefetchPage, prefetchPagesWhenIdle, saveDataConnection } from "./lazyPages.js";
 import { waDispatch, waReadSeen, waUnreadCount } from "../modules/whatsapp/index.js";
 import { createSettingsHandlers } from "../modules/settings/handlers.js";
 import { createOrderPipelineHandlers } from "../modules/order-pipeline/handlers.js";
@@ -312,12 +312,14 @@ export default function App() {
   // Jumps from inside pages / search / notifications: a switched-OFF module is
   // a no-op (with every module ON this is exactly setActivePage).
   const goToPage    = useCallback((id) => { if (moduleOn(id)) setActivePage(id); }, [moduleOn]);
+  // perf/role-aware-prefetch (audit 04-8): the idle warm-up asks the LATEST role gate.
+  const canOpenPageRef = useRef(canOpenPage); canOpenPageRef.current = canOpenPage;
   // perf/lazy-pages — signed in: warm the other pages' code in the background
   // (idle time, one at a time), and start a page's download as soon as the
   // pointer / keyboard focus reaches its sidebar button. Loading only.
   useEffect(() => {
     if (!currentUser) return undefined;
-    prefetchPagesWhenIdle(["machines", "dashboard", "reports", "inventory", "inward", "outward", "pending", "pipeline", "settings", "history", "vendors", "analytics", "whatsapp", "ai"]);
+    prefetchPagesWhenIdle(["machines", "dashboard", "reports", "inventory", "inward", "outward", "pending", "pipeline", "settings", "history", "vendors", "analytics", "whatsapp", "ai"], (id) => canOpenPageRef.current(id));
     const warm = (e) => {
       const btn = e.target && e.target.closest && e.target.closest(".app-sidebar button");
       if (!btn) return;
@@ -360,7 +362,7 @@ export default function App() {
   // 2026-11-04 (fix/perf-1) — warm the charts chunk in the background once the
   // app is idle, only for people who can open a page with charts.
   useEffect(() => {
-    if (!currentUser || !(canOpenPage("analytics") || canOpenPage("history"))) return undefined;
+    if (!currentUser || saveDataConnection() || !(canOpenPage("analytics") || canOpenPage("history"))) return undefined;
     const ric = window.requestIdleCallback || ((f) => setTimeout(f, 3000));
     const cic = window.cancelIdleCallback || clearTimeout;
     const id = ric(() => { loadCharts().catch(() => {}); }, { timeout: 8000 });
