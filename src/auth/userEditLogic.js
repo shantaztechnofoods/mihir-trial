@@ -96,6 +96,38 @@ export function canManageLogins({ supabase, isSuperAdmin }) {
   return !supabase || !!isSuperAdmin;
 }
 
+/**
+ * 2026-12-11 (owner yes 11:47, item 4) — tables whose write policies allow
+ * ONLY a Super Admin: public.roles (roles_insert/update/delete) and another
+ * user's public.users row (users_update: is_super_admin() OR id = auth.uid()).
+ * With Supabase on, a button that writes them is shown to a Super Admin only,
+ * so Admin no longer sees Edit / New Role / Delete or the department-member
+ * pickers that the database then refuses. Offline mode keeps canDo-only.
+ */
+export function canWriteSuperAdminOnly({ supabase, isSuperAdmin }) {
+  return !supabase || !!isSuperAdmin;
+}
+
+export const ROLES_SUPER_ADMIN_ONLY_NOTE = "Only Super Admin can create, edit or delete roles.";
+export const DEPT_MEMBERS_SUPER_ADMIN_ONLY_NOTE = "Only Super Admin can change who is in a department.";
+
+/**
+ * 2026-12-11 (owner yes 11:47, item 6) — the "Change Password" form in the
+ * profile menu used a 4-character minimum while Create user, Reset password,
+ * Supabase Auth and the admin-* Edge Functions all need MIN_PASSWORD_LENGTH (6).
+ * One rule everywhere now.
+ * @returns {string|null} the message to show, or null when the form is fine.
+ */
+export function changePasswordError({ currentPw = "", newPw = "", confirmPw = "" } = {}) {
+  if (!currentPw) return "Enter your current password";
+  const p = String(newPw || "");
+  if (p.length < MIN_PASSWORD_LENGTH) return `New password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+  if (p.length > 72) return "New password can be at most 72 characters";
+  if (p !== String(confirmPw || "")) return "New passwords do not match";
+  if (p === currentPw) return "New password must differ from current";
+  return null;
+}
+
 /** Message for an UPDATE that the users_update policy silently filtered out. */
 export const NO_ROW_UPDATED_ERROR =
   "Not saved: the database changed nothing. Only a Super Admin can edit another user's login (policy users_update).";

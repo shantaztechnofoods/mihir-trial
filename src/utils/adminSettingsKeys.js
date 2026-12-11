@@ -42,3 +42,18 @@ export function adminSettingsPatch(before = {}, next = {}, reportDefaults = {}) 
   }
   return writes;
 }
+
+// 2026-12-11 (owner yes 11:47, item 4) — with Supabase on, public.settings
+// accepts whole-row writes from Super Admin only (settings_upsert/update).
+// Admin's other Save Changes (company name, GST, PO template, department
+// deadlines, employee names…) used to be sent anyway and come back
+// "Not saved". settingsSaveRefusal() says so BEFORE anything is sent, in
+// plain English, and the form keeps the typed values.
+export const SETTINGS_SUPER_ADMIN_ONLY =
+  "Only Super Admin can save these settings. Admin can save Report Master and Department heads.";
+
+export function settingsSaveRefusal({ supabase = false, role = "", adminWrites = null } = {}) {
+  if (!supabase || role === "super_admin") return null;
+  if (ADMIN_SETTINGS_ROLES.includes(role) && Array.isArray(adminWrites)) return null;
+  return SETTINGS_SUPER_ADMIN_ONLY;
+}
