@@ -652,6 +652,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Acceptance timeout** (default 120 min, `handoverLogic.js:41`): a machine not accepted in time is shown **ON HOLD (overdue)** (`isHoldOverdue` `:239`).
   The acceptance clock starts at `handoverClockStart(h)` = `releasedAt || sentAt`; on a rack hop it does not run while the machine
   waits on the rack (migration 036), so a released rack machine is not "Late" at once (2026-12-06).
+  **The accept clock stops while the machine is ON HOLD** (owner 2026-12-11 10:36, J3): hold time never makes an accept late or
+  asks for a late-acceptance reason (`acceptClockMinutes` / `isAcceptOverdue` / `acceptOverdueMinutes` / `acceptClockFor`; Accept
+  screen, accept handler, cards, bell, Dashboard). Releasing the hold still asks for its reason (rule 49). Reports of past accepts keep the old clock.
+* **Phone keyboard** (owner 2026-12-11, K2): on a phone a Machine Tracker box being typed in (Report Issue and every other tracker form)
+  is scrolled above the soft keyboard; a bottom sheet sits above it (`mtKeyboard.js`, installed by `useMtMotion`; `--mt-kb`, phone only).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
   which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
   `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
@@ -724,6 +729,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   keeps the part in stock with a plain message instead of calling it. The actor's own department is recorded
   (`pendingJobActorDepartment`; an admin without one records the machine's department, never "Admin"). **Close job** for a fully received part job still
   open (`pendingJobNeedsClose`). A refused (RLS, 0-row) update says "You can't change this job." (`explainZeroRowUpdate`).
+* **2026-12-11 (owner 10:36, locked module):** a part job saved with **quantity 0** gets **Close job** too (nothing left to receive; E1).
+  **Issue now**: when the receipt is refused the stock add-back is tried once and checked; a failed add-back says
+  "…could NOT be put back into stock. Ask Stores to add N back.", is a failed save and audit `pending_item_issue_undo_failed` (E2,
+  `pendingStockSafety.js` `returnIssuedStock`). **Part received** sends one key per dialog (`newReceiptKey`): a retry after a lost
+  answer is not recorded twice (E3; DB `receive_pending_part_once`, migration 090; falls back to `receive_pending_part` without 090).
 
 ---
 
@@ -1093,6 +1103,9 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 83. Owner Brief card on the Dashboard (Super Admin / Admin only): Ready today, Late now + worst department, Critical / Low stock, open POs + ₹, ₹ received this week vs last week.
 84. Save buttons say "Saving…" with a spinner, then "Saved ✓" for 1.2 s; bigger 40 / 44 px buttons and a 12 px text floor (§0, 2026-12-10).
 85. Machine Tracker Google Sheet mirror (2026-12-10): one-way, read-only copy of Machine Tracker data into the owner's Google Sheet by an Apps Script client approved by hash (migrations 085 + 085d, `tools/mt-sheet/`, `docs/MT-SHEET-SYNC.md`). Not an ERP screen.
+86. Pending part job with qty 0 can be closed; Issue now add-back is checked; Part received retry is recorded once (2026-12-11, E1-E3).
+87. Accept clock stops while the machine is ON HOLD (2026-12-11, J3).
+88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
@@ -1180,6 +1193,8 @@ Trial also had one-off 085b (revoked the draft `mt_sheet_pair`) and 085c (export
 · 087 stock goes up only through Inward / PO / Super Admin / adjust or an undo of the caller's own issue (`stock_movements_increase_guard`)
 · 088 Production Head reads only his departments' audit rows (restrictive `audit_select_production_head_scope`)
 · 089 Store Manager BOM issue: `machine_select_bom_issuer` policy, `created_by` stamp, DB serial-duplicate guard (`machine_log_serial_guard`).
+· 090 `receive_pending_part_once` (2026-12-11, E3): Part received with a per-dialog key; a retry of the same dialog returns the first
+receipt (`duplicate`), no second receipt and no second stock-in. Keys in `pending_receipt_requests` (RLS on, no grants; kept out of the backup).
 · 096 PO partly received: status `partial` in the CHECK, `receive_po` receives the rest (row lock, `before` check, saves `receivedQty`, returns `po_status`), status guard + `purchase_orders_received_qty_guard`.
 (`*_rollback.sql` files are never applied.)
 

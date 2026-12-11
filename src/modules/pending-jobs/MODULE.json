@@ -15,6 +15,7 @@
     "emptyPendingJob",
     "fitToastTitle",
     "flagField",
+    "newReceiptKey",
     "normalizePendingJob",
     "pendingItemsProblem",
     "pendingJobActorDepartment",
@@ -68,7 +69,8 @@
     "052_pending_item_outward",
     "054_pending_item_receipts",
     "056_pending_item_critical_checks",
-    "078_pending_part_fit"
+    "078_pending_part_fit",
+    "090_pending_receipt_once"
   ],
   "edgeFunctions": [],
   "serverless": [],

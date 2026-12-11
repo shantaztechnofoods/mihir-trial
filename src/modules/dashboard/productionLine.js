@@ -15,7 +15,7 @@
 //   * department time = working minutes (closed days pause it), via
 //     computeOverrun; target = the machine's snapshot, else Settings →
 //     department workflow, else 1 day.
-import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, formatDuration, localDateKey } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, heldMinutes, isAcceptOverdue, acceptOverdueMinutes, handoverClockStart, machineDeptTimer, formatDuration, localDateKey } from "../../utils/handoverLogic.js";
 import { readyAtOf } from "../../utils/readyPopup.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 
@@ -148,14 +148,14 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
       if (!to) continue;
       const st = stages[to];
       st.count += 1; st.incoming += 1;
-      const overdue = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, now);
+      const overdue = isAcceptOverdue(h, m, now);   // 2026-12-11 (owner, J3): ON HOLD time is not late
       if (m.holdActive || overdue) {
         const reason = m.holdActive ? (m.holdReason || "") : "Not accepted in time";
         st.hold += 1;
         if (!st.holdReason) st.holdReason = reason;
         // Time shown = how long it has waited for the next department.
         const waited = computeOverrun(handoverClockStart(h), h.acceptTimeoutMinutes, now).actualMinutes;
-        const row = attnRow(m, h.toDepartment, "hold", waited, null, reason, "hold", overdue ? heldMinutes(handoverClockStart(h), h.acceptTimeoutMinutes, now) : null);
+        const row = attnRow(m, h.toDepartment, "hold", waited, null, reason, "hold", overdue ? acceptOverdueMinutes(h, m, now) : null);
         row.waitingAccept = true;
         attention.push(row);
         if (to !== "Rack" && to !== "Ready") placed(m, to, "hold", `On hold${reason ? ` – ${reason}` : ""}`, waited, null);

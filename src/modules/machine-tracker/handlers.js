@@ -10,7 +10,7 @@ import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, releaseMachineHold as machineReleaseHold, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration } from "../../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration, isAcceptOverdue } from "../../utils/handoverLogic.js";
 import { createResponse, fetchResponsesForHandover } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
 import { uploadAttachment, deleteAttachment } from "../../stores/attachmentsStore.js";
@@ -921,7 +921,7 @@ export function createMachineTrackerHandlers(shell) {
     // Step 4: promote the machine (awaited + retried — see promoteAcceptedMachine).
     const newStage = handover.toDepartment;
     const isComplete = newStage === "Ready";
-    const lateNow = isHoldOverdue(handoverClockStart(handover), handover.acceptTimeoutMinutes, Date.now());
+    const lateNow = isAcceptOverdue(handover, machine, Date.now());   // 2026-12-11 (owner, J3): ON HOLD time is not counted
     // Refresh handovers list locally (the accepted row is the database truth
     // whether or not the machine half below succeeds).
     setHandovers((prev) => prev.map((h) => h.id === handoverId ? accRes.handover : h));
@@ -936,7 +936,7 @@ export function createMachineTrackerHandlers(shell) {
     const promote = await promoteAcceptedMachine(handover, machine, { historyEntry, dateStr, nowIso });
     // 2026-12-06 (review #4) — the same working-minutes clock as the late
     // check above (closed days do not count), not the wall clock.
-    const acceptClock = acceptTiming(accRes.handover);
+    const acceptClock = acceptTiming(accRes.handover, Date.now(), undefined, machine);   // 2026-12-11 (J3): minus ON HOLD time
     const timeToAcceptMin = acceptClock.minutes;
     const wasOverdue = acceptClock.late;
     // alreadyMoved: another device / the repair already moved it and logged it.
@@ -1258,7 +1258,7 @@ export function createMachineTrackerHandlers(shell) {
       type: "handover_pulled_back", module: "Machine",
       action: `${senderUndo && !isAdmin ? "Taken back by sender (Undo)" : "Pulled back by admin"}: ${machine?.bomKey || h.bomKey || ""}${(machine?.serialNo || h.serialNo) ? ` [${machine?.serialNo || h.serialNo}]` : ""} — ${h.fromDepartment} → ${h.toDepartment} cancelled`,
       ref: machine?.bomKey || h.bomKey || "", serialNo: machine?.serialNo || h.serialNo || "",
-      details: { handoverId, machineId: h.machineId, from: h.fromDepartment, to: h.toDepartment, reason: why, wasOnHold: isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now()),
+      details: { handoverId, machineId: h.machineId, from: h.fromDepartment, to: h.toDepartment, reason: why, wasOnHold: isAcceptOverdue(h, machine || null, Date.now()),
                  ...(senderUndo ? { senderUndo: true, sentAt: h.sentAt || null } : {}) },
     });
     return res;

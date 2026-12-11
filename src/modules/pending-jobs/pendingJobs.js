@@ -158,6 +158,10 @@ export const pendingJobNeedsClose = (p) => {
   if (!isPart) return false;
   if (p.receivedAt) return true;
   const qty = p.qty == null || p.qty === "" ? null : Number(p.qty);
+  // 2026-12-11 (owner, E1) — a part job saved with quantity 0 has nothing left
+  // to receive (Part received refuses any quantity), so it used to stay open
+  // forever. Nothing left = it gets the same "Close job" as a fully received part.
+  if (qty != null && Number.isFinite(qty) && qty <= 0) return true;
   return qty != null && Number.isFinite(qty) && qty > 0 && (Number(p.receivedQty) || 0) >= qty;
 };
 

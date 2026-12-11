@@ -34,6 +34,7 @@
 //     than 40 cards on screen → no card animation at all.
 
 import { useEffect, useLayoutEffect, useRef } from "react";
+import { installKeyboardLift } from "./mtKeyboard.js";
 
 // motion-mt (2026-11-27): popups / sheets / rack drawer exit on the Motion v2
 // timing system (world-ui.css --m-*): exits 140-160 ms ease-in, dim 140 ms.
@@ -282,6 +283,10 @@ export function useMtMotion(rootRef) {
     const t = setTimeout(() => root.classList.remove("mt-enter"), 800);
     return () => { clearTimeout(t); root.classList.remove("mt-enter"); };
   }, [rootRef]);
+
+  // 2026-12-11 (owner, K2) — on a phone the box being typed in comes up above
+  // the soft keyboard (mtKeyboard.js). Layout / scroll only, phone only.
+  useEffect(() => installKeyboardLift(rootRef.current), [rootRef]);
 
   // After every commit: NO layout read here (it used to force a synchronous
   // layout of the whole page inside the commit).

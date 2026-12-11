@@ -8,6 +8,7 @@ import { fmtDate } from "../../shared/format.js";
 import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { slotLabel } from "../../utils/rackSlots.js";
 import { refuseIfHeld } from "../../utils/holdRule.js";
+import { returnIssuedStock } from "./pendingStockSafety.js";
 import { createPendingItem, resolvePendingItem, receivePendingItem, receivePendingPart, fitPendingPart, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { canActOnPendingJob, pendingJobActorDepartment, planFitOnReceipt, fitCanIssue, fitRpcErrorMessage, fitAllowedByDb, dbUnscopedBy } from "./pendingJobs.js";
 import { waAlertTime } from "../whatsapp/index.js";
@@ -107,7 +108,7 @@ export function createPendingJobsHandlers(shell) {
   // 2026-10-30 — the responsible department records that the missing part has
   // arrived. 2026-11-03: the receipt that completes the quantity also completes
   // the job (no separate "Work completed" for part jobs).
-  const handleReceivePendingItem = async (id, { qty, notes, verification = null }) => {
+  const handleReceivePendingItem = async (id, { qty, notes, verification = null, clientRef = "" }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     const p = pendingHandoverItems.find((x) => x.id === id);
     if (!p) return { success: false, error: "Pending job not found." };
@@ -125,7 +126,7 @@ export function createPendingJobsHandlers(shell) {
     // part is in the Item Master), keeps the remainder pending and writes the
     // receipt row. A double click / second device cannot inward twice — the
     // second call sees the new running total.
-    const recvQty = Number(qty);
+    let recvQty = Number(qty);
     if (!Number.isFinite(recvQty) || recvQty <= 0) return { success: false, error: "Enter the quantity that was actually received." };
     if (receivePartRef.current.has(id)) return { success: false, error: "This receipt is already being saved." };
     receivePartRef.current.add(id);
@@ -137,8 +138,15 @@ export function createPendingJobsHandlers(shell) {
       // recorded with the job's department, as in 950a982 (not "Admin").
       const receivedInDepartment = (myDepts().length ? pendingJobActorDepartment({ currentUser, job: p, machine }) : "") || p.assignedDepartment || machine?.currentDepartment || machine?.stage || "";
       const byName = currentUser.fullName || currentUser.username || "";
-      const res = await receivePendingPart(id, { qty: recvQty, notes: String(notes || "").trim(), verification, department: receivedInDepartment, receivedBy: currentUser.id, receivedByName: byName });
+      const res = await receivePendingPart(id, { qty: recvQty, notes: String(notes || "").trim(), verification, department: receivedInDepartment, receivedBy: currentUser.id, receivedByName: byName, clientRef });
       if (!res.success) return res;
+      // 2026-12-11 (owner, E3) — a retry of the same dialog whose first save
+      // already landed: the store / database handed back that first receipt
+      // and recorded nothing new. Local mode: nothing more to do. Database: go
+      // on with the SAME receipt (its qty) so the fit (fit_pending_part is
+      // once per receipt) and the job completion still happen exactly once.
+      if (res.duplicate && !isSupabaseEnabled()) return { ...res, alreadyRecorded: true, completed: false, fitted: false, fitError: "", machineLabel: "" };
+      if (res.duplicate && Number(res.receipt?.qtyReceived) > 0) recvQty = Number(res.receipt.qtyReceived);
       // Local mode keeps stock in the browser: move it here. With Supabase the
       // database function already did, so just re-read the items.
       const cat = p.itemCode ? Object.keys(items || {}).find((c) => (items[c] || []).some((i) => i && i.code === p.itemCode)) : null;
@@ -150,7 +158,7 @@ export function createPendingJobsHandlers(shell) {
         reconcileItems();
       }
       const receipt = { ...res.receipt, stockInwarded };
-      setPendingHandoverItems((prev) => prev.map((x) => x.id === id
+      setPendingHandoverItems((prev) => prev.map((x) => x.id === id && !(receipt.id != null && (x.receipts || []).some((r) => r && String(r.id) === String(receipt.id)))
         ? { ...x,
             receivedQty: (Number(x.receivedQty) || 0) + recvQty,
             receipts: [...(x.receipts || []), receipt],
@@ -160,7 +168,7 @@ export function createPendingJobsHandlers(shell) {
         type: "pending_item_received", module: "Machine",
         action: `Part received × ${recvQty}${p.itemCode ? ` (${p.itemCode})` : p.itemName ? ` (${p.itemName})` : ""}${res.remainingQty != null ? ` · ${res.remainingQty} still pending` : ""}${machine ? ` for ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}` : ""}`,
         ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
-        details: { itemId: id, receiptId: receipt.id, itemCode: p.itemCode || undefined, itemName: p.itemName || undefined, qtyReceived: recvQty, qtyPendingBefore: p.qty ?? undefined, remainingQty: res.remainingQty ?? undefined, fullyReceived: !!res.fullyReceived, stockInwarded, assignedDepartment: p.assignedDepartment || undefined, receivedInDepartment, notes: String(notes || "").trim(), originalReason: p.reason || undefined, verification: verification || undefined },
+        details: { itemId: id, receiptId: receipt.id, itemCode: p.itemCode || undefined, itemName: p.itemName || undefined, qtyReceived: recvQty, qtyPendingBefore: p.qty ?? undefined, remainingQty: res.remainingQty ?? undefined, fullyReceived: !!res.fullyReceived, stockInwarded, assignedDepartment: p.assignedDepartment || undefined, receivedInDepartment, notes: String(notes || "").trim(), originalReason: p.reason || undefined, verification: verification || undefined, ...(res.duplicate ? { retryOfSameReceipt: true } : {}) },
       });
       // 2026-12-06 — "Part received" means the part arrived AND was fitted to
       // this machine. receive_pending_part books it INTO stock (purchase_in,
@@ -314,7 +322,20 @@ export function createPendingJobsHandlers(shell) {
       if (mv && mv.success === false) return { success: false, error: mv.error || "Stock movement rejected" };
       const rec = await receivePendingItem(id, { receivedBy: currentUser.id, notes: `Issued from store × ${qty}`, receivedInDepartment: p.assignedDepartment || "Stores" });
       if (!rec.success) {
-        await handleUpdateStock(cat, p.itemCode, +qty, `${ref} — undo (already received elsewhere)`);
+        // 2026-12-11 (owner, E2) — the add-back is checked: exactly one try
+        // (a blind retry could add the stock twice), and a failure is never
+        // silent — it is logged and the message says how much Stores must add back.
+        const back = await returnIssuedStock(() => handleUpdateStock(cat, p.itemCode, +qty, `${ref} — undo (already received elsewhere)`));
+        if (!back.success) {
+          saveFailed("Pending part issue — stock add-back", back.error);
+          logAudit({
+            type: "pending_item_issue_undo_failed", module: "Machine",
+            action: `Stock NOT returned after a refused pending-part issue: ${inv.name} × ${qty} (${p.itemCode}) — ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`,
+            ref: machine.bomKey, serialNo: machine.serialNo || "",
+            details: { itemId: id, machineId: machine.id, itemCode: p.itemCode, qty, receiptError: rec.error || "", undoError: back.error },
+          });
+          return { success: false, stockNotReturned: true, error: `${rec.error || "Could not record the receipt"} — and ${qty} × ${inv.name} could NOT be put back into stock. Ask Stores to add ${qty} back.` };
+        }
         return { success: false, error: rec.error || "Could not record the receipt — stock returned." };
       }
       const receivedAt = rec.item?.receivedAt || new Date().toISOString();
