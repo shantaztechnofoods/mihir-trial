@@ -28,6 +28,9 @@
     "serializeReportMaster"
   ],
   "dependsOn": {
+    "analytics": [
+      "isCountedPO"
+    ],
     "trial-certificate": [
       "TC_SHEET_CSS",
       "TrialCertificateSheet",

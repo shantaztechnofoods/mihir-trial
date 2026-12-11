@@ -24,6 +24,7 @@ Report Center (KPIs, tables, department scoreboard, exports), the four printable
 | `reportParts.jsx` | 203 |
 | `historyDate.js` | 17 — History filters compare the row's local (IST) day with From/To (`matchDateRange`) |
 | `historyExport.js` | 32 — History & Reports CSV / Excel text: CSV starts with a UTF-8 mark (₹ and — read right in Excel); Excel cells are HTML-escaped so "<" / "&" never drop text or split rows (2026-12-07) |
+| `poTotals.js` | 29 — Reports Dashboard "Total PO Value" / "Total POs" and the Auto Monthly Report PO totals; rejected / cancelled POs are not spend (analytics `isCountedPO`, 2026-12-11) |
 | `reportCenterLogic.js` | 120 — pure Report Center rules: which tabs a role opens (not Report Master), own-department rows for department logins, date-range filters, open pending items, one acceptance clock (`acceptedLate`, `reportScoreboard`) |
 | `reportFlow.jsx` | 222 — visual pieces of the Company / Customer machine reports (letterhead, glance tiles, journey ribbon, From → To chips) |
 | `reportMaster.js` | 106 — Report Master: which sections each machine report prints and which roles may open it (stored in settings) |

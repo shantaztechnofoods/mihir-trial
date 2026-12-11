@@ -15,6 +15,9 @@ import { matchDateRange, posInDateRange, auditInDateRange } from "./historyDate.
 import { hrCsvText, hrExcelHtml } from "./historyExport.js";
 import "./history.css";
 import { parseReportDate } from "./reportCenterLogic.js";
+// 2026-12-11 — rejected / cancelled POs are not spend (same rule as Analytics and the Owner Brief).
+import { isCountedPO } from "../analytics/index.js";
+import { reportPOTotals, reportPOValueByVendor } from "./poTotals.js";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
 
@@ -934,9 +937,10 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                 const monthAudit = auditLog.filter(a => new Date(a.ts) >= monthStart);
                 const completedMachines = monthMachines.filter(m => m.status === "completed");
                 const activeMachines = monthMachines.filter(m => m.status !== "completed");
-                const totalPOValue = monthPOs.reduce((s, p) => s + (p.amount || 0), 0);
-                const vendorBreak = {};
-                monthPOs.forEach(p => { vendorBreak[p.vendor || "Unknown"] = (vendorBreak[p.vendor || "Unknown"] || 0) + (p.amount || 0); });
+                // Rejected / cancelled POs are left out of the count, the value and the vendor split.
+                const monthTotals = reportPOTotals(monthPOs, isCountedPO);
+                const totalPOValue = monthTotals.value;
+                const vendorBreak = reportPOValueByVendor(monthPOs, isCountedPO);
 
                 let report = `SHANTAZ TECHNOFOODS — MONTHLY REPORT\n`;
                 report += `${"═".repeat(50)}\n`;
@@ -944,7 +948,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                 report += `Generated: ${now.toLocaleString("en-IN")}\n\n`;
 
                 report += `── PURCHASE SUMMARY ──\n`;
-                report += `Total POs: ${monthPOs.length}\n`;
+                report += `Total POs: ${monthTotals.count}\n`;
                 report += `Total Value: ₹${totalPOValue.toLocaleString("en-IN")}\n`;
                 report += `Status: ${monthPOs.filter(p=>p.status==="approved").length} approved, ${monthPOs.filter(p=>p.status==="ordered").length} ordered, ${monthPOs.filter(p=>p.status==="received").length} received\n`;
                 if (Object.keys(vendorBreak).length > 0) {
@@ -1000,8 +1004,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             {/* KPI summary */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label:"Total PO Value",  value:`₹${pos.reduce((s,p)=>s+(Number(p.amount)||0),0).toLocaleString("en-IN")}`, icon:"💰", color:"#2E50D6" },
-                { label:"Total POs",       value:pos.length,                                                           icon:"📋", color:"#2640B0" },
+                { label:"Total PO Value",  value:`₹${reportPOTotals(pos, isCountedPO).value.toLocaleString("en-IN")}`, icon:"💰", color:"#2E50D6" },
+                { label:"Total POs",       value:reportPOTotals(pos, isCountedPO).count,                                                           icon:"📋", color:"#2640B0" },
                 { label:"Machines Tracked",value:machineLog.length,                                                    icon:"🔧", color:"#15803d" },
                 { label:"Inward Entries",  value:inwardLog.length,                                                     icon:"📥", color:"#047857" },
               ].map((k) => (
