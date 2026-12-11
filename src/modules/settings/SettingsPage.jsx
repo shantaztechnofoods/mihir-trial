@@ -17,6 +17,7 @@ import { DriveBackupPanel } from "./DriveBackupPanel.jsx";
 import { ReportMasterPanel } from "./ReportMasterPanel.jsx";
 import { SLabel, Section, Toggle } from "./settingsUi.jsx";
 import { APP_BUILD } from "../../shared/buildInfo.js";
+import { csvCell } from "../../utils/csvSafe.js"; // no spreadsheet formulas in CSV (16-owasp #9)
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { OrgGroup } from "../../shared/ui/OrgLayout.jsx";
@@ -241,7 +242,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
         return;
       }
     }
-    const csv = [headers, ...rows].map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\r\n");
+    const csv = [headers, ...rows].map((r) => r.map(csvCell).join(",")).join("\r\n");
     downloadBlob(new Blob(["\ufeff" + csv], { type: "text/csv;charset=utf-8;" }), `Inventory_Export_${localIsoDate()}.csv`);
     setExcelOk(true); setTimeout(() => setExcelOk(false), 2500);
   };

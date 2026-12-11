@@ -78,6 +78,7 @@
     ],
     "utils": [
       "utils/checklistLogic.js",
+      "utils/csvSafe.js",
       "utils/departmentHeads.js",
       "utils/fetchAll.js",
       "utils/handoverLogic.js",

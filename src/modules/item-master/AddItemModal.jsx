@@ -4,7 +4,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { LeadIcon, LeadLabel } from "../../shared/components/LeadIcon.jsx";
 import { uploadItemMedia, MAX_UPLOAD_BYTES } from "../../utils/storage.js";
 import { ITEM_GST_RATES } from "../../utils/gst.js";
-import { recomputeStatus } from "../../shared/format.js";
+import { recomputeStatus, PLAIN_QTY_RE } from "../../shared/format.js";
+import { qtyProblem } from "../../shared/qtyRules.js";
 import { Btn, SaveLabel, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { VENDOR_ROLES, vendorRankShort, vendorRankLabel, vendorRoleOptionLabel } from "../../utils/vendorPreference.js";
@@ -177,6 +178,10 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
     }
     if (form.stock === "" || isNaN(Number(form.stock)))  e.stock = "Enter a valid number";
     else if (!isEdit && Number(form.stock) < 0)          e.stock = "Stock cannot be negative";
+    // 2026-12-11 (stock-flow audit 07 #2) — Opening Stock skipped the quantity rules Inward,
+    // Outward and BOM use: 999999999999999999 was saved as 1e18 and 2.5 on a "Nos" item.
+    else if (!isEdit && !PLAIN_QTY_RE.test(String(form.stock).trim())) e.stock = "Enter digits only";
+    else if (!isEdit && qtyProblem(Number(form.stock), form.unit))     e.stock = qtyProblem(Number(form.stock), form.unit);
     if (form.min   === "" || isNaN(Number(form.min)))    e.min   = "Enter a valid number";
     else if (Number(form.min) < 0)                       e.min   = "Minimum cannot be negative";
     setErrors(e);
