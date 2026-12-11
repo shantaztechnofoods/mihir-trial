@@ -91,7 +91,7 @@ export function paintFestive(host, place, fest) {
   const dark = () => document.documentElement.getAttribute("data-theme") === "dark";
   host.innerHTML = festiveMarkup(place, fest, dark());
   // login: size the bands from the logo + card rects now, after the card's entrance, and on resize
-  let ro = null, settleTimer = 0, phaseTimer = 0, onFlightEnd = null;
+  let ro = null, settleTimer = 0, phaseTimer = 0, onFlightEnd = null, holdMo = null, holdTimer = 0, capTimer = 0, released = false;
   if (place === "login") {
     host.style.setProperty("--fx-flight", `${flightSeconds(host.getBoundingClientRect().width)}s`);
     layoutLogin(host);
@@ -103,10 +103,32 @@ export function paintFestive(host, place, fest) {
     const settle = () => { host.dataset.fxPhase = "settled"; host.classList.add("fx-settled"); };
     if (still) settle();
     else {
-      host.dataset.fxPhase = "flight";
-      onFlightEnd = (e) => { if (e.target === sl) settle(); };
-      sl.addEventListener("animationend", onFlightEnd);
-      phaseTimer = setTimeout(settle, 10000);   // safety net: a hidden tab may never fire animationend
+      // hold → flight: the 3D logo compiles its shaders and draws its first frames right after load; that
+      // work also stalls the compositor, so snow or a sleigh already moving would freeze for a moment (the
+      // "pause" the owner saw). The sky, moon and stars paint at once; the snow and Santa start only when
+      // the logo is up (data-logo3d="started"), when there is no 3D logo, or after 6 s at the latest.
+      host.dataset.fxPhase = "hold"; host.classList.add("fx-hold");
+      const fly = () => {
+        if (released) return; released = true;
+        if (holdMo) holdMo.disconnect(); clearTimeout(holdTimer); clearTimeout(capTimer);
+        host.classList.remove("fx-hold"); host.dataset.fxPhase = "flight";
+        onFlightEnd = (e) => { if (e.target === sl) settle(); };
+        sl.addEventListener("animationend", onFlightEnd);
+        phaseTimer = setTimeout(settle, 10000);   // safety net: a hidden tab may never fire animationend
+      };
+      const root = host.closest("[data-login-screen]");
+      const ready = () => {
+        if (!root) return true;
+        if (root.getAttribute("data-logo3d") === "started") return true;
+        const po = root.querySelector(".lg-poster");
+        return !po || po.getAttribute("data-hero") !== "webgl";   // flat logo (reduced motion, low-end, no WebGL, or the 3D gave up)
+      };
+      const check = () => { if (!released && ready()) { holdTimer = setTimeout(fly, 300); if (holdMo) holdMo.disconnect(); holdMo = null; } };
+      if (ready()) fly();
+      else {
+        if (typeof MutationObserver === "function" && root) { holdMo = new MutationObserver(check); holdMo.observe(root, { attributes: true, subtree: true, attributeFilter: ["data-logo3d", "data-hero"] }); }
+        capTimer = setTimeout(fly, 6000);
+      }
     }
   } else if (place === "dash") {
     const z = host.querySelector(".fx-zone"); if (z) host.style.setProperty("--fx-fw", `${Math.round(z.getBoundingClientRect().width)}px`);
@@ -121,5 +143,5 @@ export function paintFestive(host, place, fest) {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
   if (t0) host.dataset.fxPaintMs = String(Math.round(performance.now() - t0));   // measured by tests/e2e/login-festival.mjs
-  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); clearTimeout(settleTimer); clearTimeout(phaseTimer); host.innerHTML = ""; };
+  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); clearTimeout(settleTimer); clearTimeout(phaseTimer); clearTimeout(holdTimer); clearTimeout(capTimer); if (holdMo) holdMo.disconnect(); host.innerHTML = ""; };
 }

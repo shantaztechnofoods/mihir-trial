@@ -26,6 +26,12 @@ await p.addInitScript(() => {
   obs("longtask", (e) => window.__fx.long.push([Math.round(e.startTime), Math.round(e.duration)]));
   obs("event", (e) => window.__fx.ev.push([e.name, Math.round(e.startTime), Math.round(e.duration)]), { durationThreshold: 16 });
   obs("layout-shift", (e) => { if (!e.hadRecentInput) window.__fx.cls.push([Math.round(e.startTime), e.value]); });
+  // when the 3D logo starts and when the festive phase changes (for the report)
+  new MutationObserver((ms) => ms.forEach((m) => {
+    const v = m.target.getAttribute(m.attributeName);
+    if (m.attributeName === "data-logo3d" && v) window.__fx.logo3d = Math.round(performance.now());
+    if (m.attributeName === "data-fx-phase") window.__fx[`phase_${v}`] = Math.round(performance.now());
+  })).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-logo3d", "data-fx-phase"] });
 });
 
 const rectOf = (sel) => p.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
@@ -45,12 +51,17 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   await p.setViewportSize({ width: w, height: h });
   await p.goto(URL, { waitUntil: "load" });
   await p.locator(".fx--login[data-fx-phase]").waitFor({ state: "attached", timeout: 15000 });
-  const t0 = await p.evaluate(() => performance.now());
   await p.screenshot({ path: `${SHOTS}/login-fx-${w}-0s.png` });
   const logo0 = await rectOf(".lg-poster .lg-logo2d");
   const paint = await p.evaluate(() => { const fx = document.querySelector(".fx--login"); return { ms: Number(fx.dataset.fxPaintMs), phase: fx.dataset.fxPhase, noSleigh: fx.classList.contains("fx-no-sleigh"), band: getComputedStyle(fx).getPropertyValue("--fx-top-h") }; });
   ok(`${w}: the festive scene paints in one short step (< 50 ms)`, paint.ms >= 0 && paint.ms < 50, JSON.stringify(paint));
-  ok(`${w}: Santa's sleigh is flying (phase "flight", sky band ${paint.band})`, paint.phase === "flight" && !paint.noSleigh, JSON.stringify(paint));
+  ok(`${w}: the scene waits for the logo (hold) or is already flying`, ["hold", "flight"].includes(paint.phase) && !paint.noSleigh, JSON.stringify(paint));
+  // Santa takes off once the 3D logo is up (its shader compile would otherwise freeze a moving sleigh)
+  await p.locator(".fx--login[data-fx-phase=flight]").waitFor({ state: "attached", timeout: 30000 });
+  const t0 = await p.evaluate(() => window.__fx.phase_flight || performance.now());
+  const order = await p.evaluate(() => ({ logo3d: window.__fx.logo3d || null, hero: document.querySelector(".lg-poster").getAttribute("data-hero"), flight: window.__fx.phase_flight || null }));
+  ok(`${w}: Santa takes off only after the 3D logo is up (or there is no 3D logo)`, order.hero !== "webgl" || (order.logo3d && order.flight >= order.logo3d), JSON.stringify(order));
+  await p.screenshot({ path: `${SHOTS}/login-fx-${w}-takeoff.png` });
 
   // The form is usable at once: type while the sleigh flies
   await p.locator("#login-username").click();
@@ -98,10 +109,11 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   // Input never blocked: long tasks and typing latency between the paint and the settled frame
   const perf = await p.evaluate((t0) => {
     const now = performance.now(), fx = window.__fx;
-    const longs = fx.long.filter(([s]) => s >= t0 - 100 && s <= now);
-    const keys = fx.ev.filter(([n, s]) => /^key|input|pointer|click/.test(n) && s >= t0 - 100);
+    const longs = fx.long.filter(([s, d]) => s + d > t0 && s <= now);   // tasks running during the flight + settle
+    const keys = fx.ev.filter(([n, s]) => /^key|input|pointer|click/.test(n) && s >= t0);
     const cls = fx.cls.filter(([s]) => s >= t0 - 100).reduce((a, [, v]) => a + v, 0);
-    return { maxLong: Math.max(0, ...longs.map(([, d]) => d)), longs: longs.slice(0, 6), maxInput: Math.max(0, ...keys.map(([, , d]) => d)), cls: Math.round(cls * 1000) / 1000 };
+    return { maxLong: Math.max(0, ...longs.map(([, d]) => d)), longs: longs.slice(0, 6), before: fx.long.filter(([s]) => s < t0).slice(-6), maxInput: Math.max(0, ...keys.map(([, , d]) => d)), cls: Math.round(cls * 1000) / 1000,
+      logo3d: fx.logo3d || null, hold: fx.phase_hold || null, flight: fx.phase_flight || null, settled: fx.phase_settled || null };
   }, t0);
   console.log(`perf ${w}: ${JSON.stringify(perf)}`);
   ok(`${w}: no long task blocks input during the animation (max ${perf.maxLong} ms < ${LONG_MS})`, perf.maxLong < LONG_MS, JSON.stringify(perf.longs));

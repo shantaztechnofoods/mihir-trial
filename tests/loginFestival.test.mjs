@@ -82,3 +82,10 @@ test("the logo never jumps: when the 3D logo gives up, the flat logo stays in th
   assert.match(page, /heroFellBack \? " is-back" : ""/);
   assert.match(read("src/world-ui.css"), /\.lg-poster\.is-back \{ transition: none; \}/);
 });
+
+test("no stutter at the start: snow and Santa wait (hold) until the 3D logo is up, at most 6 s", () => {
+  assert.match(css, /\.fx--login\.fx-hold \.fx-sleigh, \.fx--login\.fx-hold \.fx-sleigh-arc, \.fx--login\.fx-hold \.fx-snow \{ animation-play-state: paused; \}/);
+  assert.match(art, /host\.dataset\.fxPhase = "hold"; host\.classList\.add\("fx-hold"\);/);
+  assert.match(art, /root\.getAttribute\("data-logo3d"\) === "started"/);
+  assert.match(art, /capTimer = setTimeout\(fly, 6000\)/);
+});

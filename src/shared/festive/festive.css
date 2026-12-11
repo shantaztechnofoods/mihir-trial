@@ -79,6 +79,8 @@ html:not([data-theme="dark"]) .fx-zone .fx-snow--near { background-image: url("d
   68% { transform: translate3d(0, 10%, 0) rotate(-2deg) scale(1); animation-timing-function: cubic-bezier(.5, 0, .8, .45); }
   100% { transform: translate3d(0, -130%, 0) rotate(-10deg) scale(.94); }
 }
+/* hold: while the 3D logo compiles and draws its first frames, the snow and Santa wait at their first frame */
+.fx--login.fx-hold .fx-sleigh, .fx--login.fx-hold .fx-sleigh-arc, .fx--login.fx-hold .fx-snow { animation-play-state: paused; }
 .fx--login.fx-settled .fx-sleigh { visibility: hidden; }   /* flown away: no layer left behind */
 @media (max-width: 767.98px) { .fx--login .fx-sleigh { --fx-sw: min(150px, calc(var(--fx-top-h, 90px) * 1.45)); } }
 /* soft entrances: snow fades in while already falling (no pop, no pause) */
