@@ -4,13 +4,15 @@
 // On a phone each row is a stacked card. Confirm calls onConfirm(receivedQtyPerLine) in line order.
 import React, { useEffect, useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
-import { buildReceiveRows, clampReceived, receiveTotals, shortNote } from "../../utils/poReceive.js";
+import { buildReceiveRows, clampReceived, receiveTotals, shortNote, openLines, hasEarlierReceipt } from "../../utils/poReceive.js";
 import { SaveLabel } from "../../shared/ui/primitives.jsx";
 
 const stepBtn = "w-11 h-11 shrink-0 rounded-xl border border-slate-200 bg-slate-50 text-lg font-black text-slate-700 hover:bg-slate-100 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed";
 
 export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
-  const lines = po?.lineItems || [];
+  // Owner yes 2026-12-11 (item 2): on a partly received PO ("Receive rest") each line offers only what is still to come.
+  const rest  = hasEarlierReceipt(po?.lineItems || []);
+  const lines = openLines(po?.lineItems || []);
   // Text per line so the box can be empty while typing; the clamped number is what counts.
   const [vals, setVals] = useState(() => lines.map((li) => String(Number(li.qty) || 0)));
   const [busy, setBusy] = useState(false);
@@ -47,13 +49,13 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
            style={{ background: "var(--surface-elevated)", border: "1px solid rgba(34,197,94,0.35)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)", animation: "slideUp 0.25s ease both" }}>
         {/* Header */}
         <div className="px-5 pt-5 pb-3 border-b border-slate-200">
-          <div id="rcv-title" className="text-base font-black text-slate-900"><LeadIcon e="📦" />Receive goods</div>
+          <div id="rcv-title" className="text-base font-black text-slate-900"><LeadIcon e="📦" />{rest ? "Receive rest" : "Receive goods"}</div>
           <div className="text-xs text-slate-500 mt-0.5">{po.id} · {po.vendor || "—"} · Count what arrived and enter it below.</div>
         </div>
 
         {/* Column heads (desktop only) */}
         <div className="hidden sm:grid grid-cols-[1fr_90px_190px] gap-3 px-5 pt-3 pb-1 text-[10px] font-bold text-slate-500 uppercase tracking-[0.08em]">
-          <div>Item</div><div className="text-right">Ordered</div><div className="text-center">Received</div>
+          <div>Item</div><div className="text-right">{rest ? "Still to come" : "Ordered"}</div><div className="text-center">Received</div>
         </div>
 
         {/* Rows */}
@@ -67,7 +69,7 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
                   <div className="text-[10px] font-mono text-slate-500">{r.code}</div>
                 </div>
                 <div className="flex sm:block justify-between items-center sm:text-right">
-                  <span className="sm:hidden text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em]">Ordered</span>
+                  <span className="sm:hidden text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em]">{rest ? "Still to come" : "Ordered"}</span>
                   <span className="text-sm font-mono font-semibold text-slate-700">{r.ordered} <span className="text-[11px] text-slate-500">{r.unit}</span></span>
                 </div>
                 <div>
@@ -95,7 +97,7 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
         <div className="px-5 py-4 border-t border-slate-200 space-y-2">
           {totals.anyShort && !nothing && (
             <div className="text-[11px] text-amber-800 rounded-lg px-3 py-2" style={{ background: "rgba(245,158,11,0.10)", border: "1px solid rgba(245,158,11,0.35)" }}>
-              Only what arrived is added to stock. The short qty is noted on the PO.
+              Only what arrived is added to stock. The short qty is noted on the PO. The PO stays open, so the rest can be received later with "Receive rest".
             </div>
           )}
           {nothing && <div className="text-[11px] text-red-700">Enter at least one received qty.</div>}
