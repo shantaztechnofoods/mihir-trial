@@ -54,6 +54,7 @@ part-serial-search 183
 pending-blocks-ready 22
 pending-part-or-comment 56
 perf-budget 27
+phone-fit 90
 po-full-cycle 25
 po-receive-local 16
 po-reverse-receive 40
