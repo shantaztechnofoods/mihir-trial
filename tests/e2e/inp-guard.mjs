@@ -163,6 +163,66 @@ const nav = async (p, mobile, label) => {
   await ctx.close();
 }
 
+// ── Report-only: first open of Outward and Order Pipeline (perf WP8, audit 04-5 / 04-6) ──
+// A fresh sign-in at the same CPU throttle, then the page is clicked at once (its
+// code may still be loading). Printed, never gated: "open" = click until the
+// page's main control is painted, "LoAF" = long animation frames (> 50 ms) in the
+// 3 s after the click (count / total / longest). Then, on the same page, the
+// wizard's open time ("+ New PO" / "+ New BOM": click until the dialog is drawn).
+const loafObserver = () => {
+  window.__loaf = [];
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__loaf.push({ s: e.startTime, d: e.duration }); }).observe({ type: "long-animation-frame", buffered: true }); } catch { /* not supported */ }
+};
+const median = (a) => { const v = a.filter((x) => Number.isFinite(x)).sort((x, y) => x - y); return v.length ? v[Math.floor(v.length / 2)] : NaN; };
+const firstOpen = [];
+async function coldOpen(page, ready, dialogBtn, dialog) {
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } });
+  await ctx.addInitScript(loafObserver);
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(String(e).slice(0, 200)));
+  try {
+    await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(`(${seedSrc})()`); await p.evaluate(bulk); await p.reload({ waitUntil: "networkidle" });
+    await p.locator("#login-username").waitFor({ timeout: 15000 });
+    await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
+    const rate = Math.min(4, Math.max(1, TARGET_BENCH / (benchMs || TARGET_BENCH / 4)));
+    const cdp = await ctx.newCDPSession(p); await cdp.send("Emulation.setCPUThrottlingRate", { rate });
+    await p.locator("#login-username").fill("admin"); await p.locator("#login-password").click(); await p.locator("#login-password").fill("admin123");
+    await p.getByRole("button", { name: "Sign In" }).click();
+    await p.locator("#login-username").waitFor({ state: "detached", timeout: 20000 });
+    const item = p.locator("aside button.sb-item").filter({ hasText: page }).first();
+    await item.waitFor({ timeout: 15000 });
+    const t0 = await p.evaluate(() => performance.now());
+    await item.click();
+    await ready(p).waitFor({ timeout: 20000 });
+    const open = Math.round(await p.evaluate(() => performance.now()) - t0);
+    await p.waitForTimeout(3000);
+    const lo = await p.evaluate((t0) => window.__loaf.filter((e) => e.s >= t0 - 5 && e.s <= t0 + 3000).map((e) => e.d), t0);
+    await settle(p, 3000, 400);
+    const btn = dialogBtn(p); let dlg = NaN;
+    if (await btn.count()) {
+      const t1 = await p.evaluate(() => performance.now());
+      await btn.click(); await dialog(p).waitFor({ timeout: 15000 });
+      dlg = Math.round(await p.evaluate(() => performance.now()) - t1);
+    }
+    firstOpen.push({ page, open, n: lo.length, total: Math.round(lo.reduce((x, y) => x + y, 0)), max: Math.round(Math.max(0, ...lo)), dlg, errs: errs.length });
+  } catch (e) {
+    console.log(`first open ${page}: not measured (${String(e).slice(0, 120)})`);
+  }
+  await ctx.close();
+}
+for (let k = 0; k < 3; k++) {
+  await coldOpen("Outward", (p) => p.getByRole("heading", { name: /BOM Outward/ }).first(),
+    (p) => p.locator("button").filter({ hasText: "+ New BOM" }).first(), (p) => p.getByRole("dialog").first());
+  await coldOpen("Order Pipeline", (p) => p.locator("button").filter({ hasText: "+ New PO" }).first(),
+    (p) => p.locator("button").filter({ hasText: "+ New PO" }).first(), (p) => p.getByRole("dialog", { name: "Create purchase order" }).first());
+}
+console.log("\nfirst open (report-only, 1440) | open ms | LoAF n / total / max ms | dialog open ms | errors");
+for (const r of firstOpen) console.log(`${r.page} | ${r.open} | ${r.n} / ${r.total} / ${r.max} | ${r.dlg} | ${r.errs}`);
+for (const page of ["Outward", "Order Pipeline"]) {
+  const rs = firstOpen.filter((r) => r.page === page);
+  if (rs.length) console.log(`MEDIAN ${page}: open ${median(rs.map((r) => r.open))} ms · LoAF total ${median(rs.map((r) => r.total))} ms · longest ${median(rs.map((r) => r.max))} ms · dialog ${median(rs.map((r) => r.dlg))} ms`);
+}
+ok("first open: no browser errors on Outward / Order Pipeline", firstOpen.every((r) => r.errs === 0), firstOpen.filter((r) => r.errs).map((r) => r.page).join(", "));
+
 console.log("\ncontrol | best ms | tries");
 for (const [l, ms, all] of rows) console.log(`${l} | ${ms} | ${all}`);
 await done(b);
