@@ -1,6 +1,6 @@
--- Tests for migration 092 (PO partly received). Run against erp_test built with 001..092:
---   bash tests/db/build_local_db.sh 092
---   su postgres -c "psql -q -d erp_test -f tests/db/092_po_partial_receive_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'
+-- Tests for migration 096 (PO partly received). Run against erp_test built with 001..096:
+--   bash tests/db/build_local_db.sh 096
+--   su postgres -c "psql -q -d erp_test -f tests/db/096_po_partial_receive_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'
 -- Users: super admin, Admin, Store Manager, Purchase Manager, Production (Mechanical),
 -- a department user (dept_staff, Mechanical), a disabled Admin, anon and the service role.
 \set ON_ERROR_STOP off

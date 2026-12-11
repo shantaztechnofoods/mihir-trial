@@ -94,7 +94,7 @@ test("FIX 08-po #1: a short receive (6 of 10) leaves the PO partly received and 
   assert.equal(h.st.inward[0].qty, 6);
   assert.equal(called("deleteFollowUpsByPO").length, 0, "the follow-up stays: the rest is still to come");
   assert.equal(h.st.followUps.length, 1);
-  assert.equal(called("updatePO").length, 0, "092 saved line_items itself — no second write of receivedQty");
+  assert.equal(called("updatePO").length, 0, "096 saved line_items itself — no second write of receivedQty");
   const a = h.audits.find((x) => x.type === "po_received");
   assert.match(a.action, /PO Partly Received: PO-2 \(6 of 10\)/);
   assert.equal(a.details.status, "partial");

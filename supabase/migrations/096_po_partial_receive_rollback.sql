@@ -1,4 +1,4 @@
--- Reverses 092 (documentation only — never applied by the builder; the owner decides).
+-- Reverses 096 (documentation only — never applied by the builder; the owner decides).
 --
 -- BEFORE running it: no PO may still be 'partial', or step 1 fails (the old CHECK
 -- does not allow it). Find them with
@@ -18,7 +18,7 @@ ALTER TABLE public.purchase_orders DROP CONSTRAINT IF EXISTS purchase_orders_sta
 ALTER TABLE public.purchase_orders ADD CONSTRAINT purchase_orders_status_check CHECK (status IN
   ('draft','review','pending','approved','rejected','ordered','overdue','received'));
 
--- 2. received qty guard (new in 092).
+-- 2. received qty guard (new in 096).
 DROP TRIGGER IF EXISTS purchase_orders_received_qty_guard ON public.purchase_orders;
 DROP FUNCTION IF EXISTS public.purchase_orders_received_qty_guard();
 
@@ -28,6 +28,6 @@ COMMIT;
 --    same signature and grants).
 -- 4. status guard: re-run section A of supabase/migrations/080_db_hardening.sql
 --    (CREATE OR REPLACE FUNCTION public.purchase_orders_status_guard … only that function;
---    the trigger itself was not changed by 092).
+--    the trigger itself was not changed by 096).
 -- 5. Then: DROP FUNCTION IF EXISTS public.po_received_by_code(jsonb);
 --    (only after step 3/4, nothing else uses it).

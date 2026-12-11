@@ -1,5 +1,5 @@
 -- ─────────────────────────────────────────────────────────────────────────────
--- 092 — PO partly received: a short receive keeps the PO open for the rest
+-- 096 — PO partly received: a short receive keeps the PO open for the rest
 -- Owner approval: 2026-12-11 11:47 "हाँ, तो आपको जो भी करने जैसा लग रहा है ना, सब कर दो"
 -- (item 2 of the 11:45 list: partial receive keeps the PO open so the rest can be received later).
 --
@@ -32,7 +32,7 @@
 --
 -- Additive: one CHECK widened, CREATE OR REPLACE of two functions (same
 -- signatures), one new function + trigger. No column, RLS policy or data
--- change. Rollback steps: 092_po_partial_receive_rollback.sql.
+-- change. Rollback steps: 096_po_partial_receive_rollback.sql.
 -- Owner applies it; never applied by the builder.
 -- ─────────────────────────────────────────────────────────────────────────────
 SET lock_timeout = '5s';
@@ -89,7 +89,7 @@ DECLARE
   v_date      date := COALESCE(p_received_date, (now() AT TIME ZONE 'Asia/Kolkata')::date);
   v_lines     jsonb;
   v_po_qty    jsonb := '{}'::jsonb;   -- code -> qty STILL TO COME on the PO (ordered − received before)
-  v_prev      jsonb := '{}'::jsonb;   -- 092: code -> qty received by earlier receipts (partial PO only)
+  v_prev      jsonb := '{}'::jsonb;   -- 096: code -> qty received by earlier receipts (partial PO only)
   v_req_qty   jsonb := '{}'::jsonb;   -- code -> total qty requested in p_lines
   li          jsonb;
   v_code      text;
@@ -104,7 +104,7 @@ DECLARE
   v_left      jsonb;                  -- code -> arrived qty not yet put on an inward row
   v_rcv_qty   jsonb := '{}'::jsonb;   -- code -> qty that ARRIVED in this receipt
   v_rcv       numeric;
-  v_new_lines jsonb := '[]'::jsonb;   -- 092: line_items with the new receivedQty
+  v_new_lines jsonb := '[]'::jsonb;   -- 096: line_items with the new receivedQty
   v_complete  boolean := true;
   v_status    text;
 BEGIN
@@ -119,7 +119,7 @@ BEGIN
   END IF;
   SELECT COALESCE(full_name, username) INTO v_name FROM public.users WHERE id = v_uid;
 
-  -- 092: lock the row first. A second receipt (double tap, other device) waits here
+  -- 096: lock the row first. A second receipt (double tap, other device) waits here
   -- and then sees what this one saved.
   SELECT * INTO v_po FROM public.purchase_orders WHERE id = p_po_id FOR UPDATE;
   IF NOT FOUND THEN
@@ -156,7 +156,7 @@ BEGIN
     IF v_code IS NULL OR NOT (v_po_qty ? v_code) THEN
       RAISE EXCEPTION 'Item % is not on %', COALESCE(v_code, '(none)'), p_po_id USING ERRCODE = '22023';
     END IF;
-    -- 092: the screen saw a different "received before" → someone received in between.
+    -- 096: the screen saw a different "received before" → someone received in between.
     IF NULLIF(li ->> 'before', '') IS NOT NULL
        AND (li ->> 'before')::numeric IS DISTINCT FROM COALESCE((v_prev ->> v_code)::numeric, 0) THEN
       RAISE EXCEPTION '% changed on another device: % of % has % received now, this screen showed % — refresh and try again',

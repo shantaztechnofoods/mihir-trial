@@ -192,7 +192,7 @@ export function createOrderPipelineHandlers(shell) {
       flashStockError(`${id}: already received by another operator. Refresh to see current status.`);
       return { success: false, error: "already received" };
     }
-    // 092: another device already received part of this PO, and this screen has not seen it yet — receiving
+    // 096: another device already received part of this PO, and this screen has not seen it yet — receiving
     // now could count the same goods twice. Refresh first (the database also refuses it).
     if (freshStatus === PARTIAL_STATUS && po.status !== PARTIAL_STATUS) {
       flashStockError(`${id}: part of this PO was just received on another device. Refresh to see what is still to come.`);
@@ -230,7 +230,7 @@ export function createOrderPipelineHandlers(shell) {
     if (isSupabaseEnabled()) {
       // One line per item code: qty = received − filled into pending (the stock to add; receive_po adds the
       // lines up per code anyway), received = what arrived (079: the inward row is written with this).
-      // 090: `before` = what this screen believes was received of that code earlier; receive_po refuses when the
+      // 096: `before` = what this screen believes was received of that code earlier; receive_po refuses when the
       // database has a different number (another device received in between), so nothing is received twice.
       const before = earlier ? receivedByCode(fullPo.lineItems || [], (li) => li.receivedQty ?? 0) : null;
       const lines = Object.entries(netAdded).map(([code, qty]) => ({ code, qty: roundQty(qty), received: roundQty(arrivedByCode[code] ?? qty) }));
@@ -369,7 +369,7 @@ export function createOrderPipelineHandlers(shell) {
     }
 
     // (074: status, received date and activity log were saved by receive_po.)
-    // 090: receive_po answers the status it saved ("partial" / "received") and saves line_items itself; a database
+    // 096: receive_po answers the status it saved ("partial" / "received") and saves line_items itself; a database
     // still on 079 answers no status — it closed the PO as "received", and the screen follows the database.
     const dbSaysStatus = isSupabaseEnabled() && rpcRes && typeof rpcRes.po_status === "string";
     const finalStatus = !isSupabaseEnabled() ? localStatus : dbSaysStatus ? rpcRes.po_status : "received";

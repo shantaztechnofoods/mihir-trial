@@ -128,13 +128,13 @@ test("FIX 08-po #5 screen: drafts get Send for approval, only for pipeline creat
   assert.equal(src.split(">Send for approval<").length - 1, 2);
 });
 
-test("FIX DB: migration 092 adds 'partial' additively, with a rollback doc", () => {
-  const sql = read("supabase/migrations/092_po_partial_receive.sql");
+test("FIX DB: migration 096 adds 'partial' additively, with a rollback doc", () => {
+  const sql = read("supabase/migrations/096_po_partial_receive.sql");
   assert.match(sql, /'received','partial'\)\)/);
   assert.match(sql, /CREATE OR REPLACE FUNCTION public\.receive_po\(/);
   assert.match(sql, /FOR UPDATE/);
   assert.match(sql, /HINT = 'stale_receipt'/);
   assert.match(sql, /'po_status', v_status/);
   assert.doesNotMatch(sql, /DROP TABLE|TRUNCATE|DELETE FROM|DROP COLUMN/i);
-  assert.ok(fs.existsSync(new URL("../supabase/migrations/092_po_partial_receive_rollback.sql", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../supabase/migrations/096_po_partial_receive_rollback.sql", import.meta.url)));
 });
