@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { Btn } from "../../shared/ui/primitives.jsx";
+import { countOf } from "../../shared/format.js";
 
 // ─── OUTWARD PAGE ─────────────────────────────────────────────────────────────
 
@@ -93,7 +94,7 @@ export function BomLineCheckPointsModal({ code, itemName = "", bomLabel = "", cu
             <button type="button" onClick={() => setPoints([...tmpl])}
                     className="w-full px-4 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 transition-all"
                     style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.12)" }}>
-              ↺ Reset to Item Master template ({tmpl.length} points)
+              ↺ Reset to Item Master template ({countOf(tmpl.length, "point")})
             </button>
           )}
         </div>

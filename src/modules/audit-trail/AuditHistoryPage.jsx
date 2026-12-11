@@ -307,7 +307,7 @@ export default function AuditHistoryPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <PageHeader title="Audit Trail" subtitle={<>
-        {sorted.length.toLocaleString("en-IN")} of {logs.length.toLocaleString("en-IN")} entries
+        {sorted.length.toLocaleString("en-IN")} of {logs.length.toLocaleString("en-IN")} {logs.length === 1 ? "entry" : "entries"}
         {sorted.length !== logs.length && <span className="text-amber-700 ml-1">· filtered</span>}
       </>}>
           <button onClick={() => exportCSV(sorted)}

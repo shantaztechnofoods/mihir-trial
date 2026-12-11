@@ -79,6 +79,7 @@
     "utils": [
       "utils/checklistLogic.js",
       "utils/departmentHeads.js",
+      "utils/failMessage.js",
       "utils/fetchAll.js",
       "utils/handoverLogic.js",
       "utils/haptics.js",

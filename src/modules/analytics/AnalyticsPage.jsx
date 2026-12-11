@@ -3,7 +3,7 @@
 import React from "react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { ChartSlot } from "../../shared/components/LazyCharts.jsx";
-import { getCurrSymbol } from "../../shared/format.js";
+import { countOf, getCurrSymbol } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { CustomTooltip, MetricCard, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -111,7 +111,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
       {/* 2026-12-05 — the "All time", "Email Report" and "Download PDF" header
           buttons had no click action (no handler exists), so they are hidden
           until a real feature backs them. A dead button confuses workers. */}
-      <Topbar title="Analytics & Reports" subtitle={`${activePOs.length} POs · ${totalItems} SKUs tracked`} />
+      <Topbar title="Analytics & Reports" subtitle={activePOs.length || totalItems ? `${countOf(activePOs.length, "PO")} · ${countOf(totalItems, "SKU")} tracked` : "No POs or items yet"} />
 
       <div className="p-6 space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">

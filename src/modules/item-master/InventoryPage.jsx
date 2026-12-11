@@ -9,7 +9,7 @@ import { AddItemModal } from "./AddItemModal.jsx";
 import { ItemDetailModal } from "./ItemDetailModal.jsx";
 import { ItemImportModal } from "./ItemImportModal.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
-import { fmtDate, parseStoreQty, recomputeStatus, roundQty } from "../../shared/format.js";
+import { countOf, fmtDate, parseStoreQty, recomputeStatus, roundQty } from "../../shared/format.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { Btn, MetricCard, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -305,7 +305,7 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
               <div className="px-4 py-3 rounded-xl" style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.3)" }}>
                 <div className="text-[13px] font-bold text-emerald-700"><LeadIcon e="✅" />Done</div>
                 <div className="text-[12px] text-slate-700 mt-1">
-                  {result.boms} BOMs and {result.items} items archived.
+                  {countOf(result.boms, "BOM")} and {countOf(result.items, "item")} archived.
                 </div>
               </div>
               {result.failed.length > 0 && (

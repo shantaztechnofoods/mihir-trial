@@ -64,7 +64,7 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
           <div>
             <div className="text-sm font-black text-slate-900">{isEdit ? "Edit Vendor" : "Add New Vendor"}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Supplier details &amp; terms</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Vendor details &amp; terms</div>
           </div>
           <button onClick={onClose} aria-label="Close" className="text-slate-500 hover:text-slate-900 text-lg leading-none">✕</button>
         </div>

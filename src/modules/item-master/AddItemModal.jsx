@@ -473,7 +473,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             </div>
           </div>
 
-          {/* Row 4 — Multi-vendor combobox (Vendor Master only) */}
+          {/* Row 4 — Multi-vendor combobox (Vendors list only) */}
           <div>
             <Label text={`Linked Vendors · 1st / 2nd / 3rd Preference${vendorLinks.length ? ` (${vendorLinks.length})` : ""}`} />
             <div className="relative" ref={vendorDropRef}>
@@ -515,7 +515,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                   onKeyDown={(e) => e.key === "Escape" && (setDropOpen(false), setVendorSearch(""))}
                   placeholder={
                     vendorLinks.length === 0
-                      ? "Click to select vendors from Vendor Master…"
+                      ? "Click to select vendors from Vendors…"
                       : unlinkedVendors.length > 0 ? "Add more vendors…" : ""
                   }
                   className="flex-1 min-w-[140px] bg-transparent outline-none text-xs placeholder-slate-400"
@@ -531,8 +531,8 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                      style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.4)", boxShadow: "0 20px 50px rgba(17,24,39,0.18)", maxHeight: 224 }}>
                   {vendorList.length === 0 ? (
                     <div className="px-4 py-5 text-center">
-                      <div className="text-[11px] text-slate-500 mb-1">No vendors in Vendor Master yet.</div>
-                      <div className="text-[10px] text-slate-700">Go to Vendor Master to add vendors first.</div>
+                      <div className="text-[11px] text-slate-500 mb-1">No vendors yet.</div>
+                      <div className="text-[10px] text-slate-700">Add vendors in Vendors first.</div>
                     </div>
                   ) : vendorDropItems.length === 0 ? (
                     <div className="px-4 py-3 text-[11px] text-slate-600">
@@ -542,7 +542,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                     <>
                       <div className="px-3.5 py-2 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
                         <span className="text-[9px] font-bold text-slate-600 uppercase tracking-wider">
-                          Vendor Master · {unlinkedVendors.length} available
+                          Vendors · {unlinkedVendors.length} available
                         </span>
                         {vendorSearch && (
                           <button onClick={() => setVendorSearch("")}

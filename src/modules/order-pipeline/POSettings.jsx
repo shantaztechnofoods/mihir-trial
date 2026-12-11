@@ -250,7 +250,7 @@ export default function POSettings({ value, onChange, onPersist, isSuperAdmin = 
                       title="Save all companies to Supabase"
                       className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-white border border-blue-500/50 transition-all"
                       style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                <LeadIcon e="💾" />Save Company
+                <LeadIcon e="💾" />Save company
               </button>
             )}
             {po.activeCompanyId === active.id
@@ -258,7 +258,7 @@ export default function POSettings({ value, onChange, onPersist, isSuperAdmin = 
               : <button onClick={() => setActive(active.id)}
                         className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-white border border-emerald-500/50 transition-all"
                         style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                  Set as Active
+                  Set as active
                 </button>}
             {po.companies.length > 1 && (
               <button onClick={() => deleteCompany(active.id)}

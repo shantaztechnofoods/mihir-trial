@@ -5,6 +5,7 @@ import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { changePasswordError, MIN_PASSWORD_LENGTH } from "../../auth/userEditLogic.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
+import { failMessage } from "../../utils/failMessage.js";
 
 function fmtDateTime(iso) {
   if (!iso) return "Never";
@@ -155,7 +156,7 @@ export default function UserProfileMenu({ collapsed = false }) {
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-[12px]">
-                  <span className="text-slate-500">Last Login</span>
+                  <span className="text-slate-500">Last login</span>
                   <span className="font-medium" style={{ color: "#334155" }}>{fmtDateTime(currentUser.lastLogin)}</span>
                 </div>
                 {currentUser.mobile && (
@@ -437,7 +438,7 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
     if (isSupabaseEnabled()) {
       // Supabase mode: verify + update through Supabase auth.
       const c = getSupabase();
-      if (!c) { setError("Supabase client not available. Please refresh."); return; }
+      if (!c) { setError("Can't reach the server. Reload the page and try again."); return; }
       setSaving(true);
       try {
         // 1) Verify current password by re-signing in with it. Uses the same email
@@ -448,7 +449,7 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
         if (verifyErr) { setError("Current password is incorrect"); return; }
         // 2) Update the auth password for the currently-signed-in user.
         const { error: updateErr } = await c.auth.updateUser({ password: newPw });
-        if (updateErr) { setError(`Password update failed: ${updateErr.message}`); return; }
+        if (updateErr) { setError(failMessage("change the password", updateErr)); return; }
         onSupabaseSaved && onSupabaseSaved();
         setSuccess(true);
         setTimeout(() => onClose(), 900);

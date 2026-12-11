@@ -70,7 +70,7 @@ export default class AppErrorBoundary extends Component {
               background: "#2640B0", border: "none", borderRadius: 12, cursor: "pointer",
             }}
           >
-            Reload
+            Reload page
           </button>
           <button
             type="button"
