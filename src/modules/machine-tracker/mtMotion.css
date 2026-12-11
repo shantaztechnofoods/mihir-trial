@@ -253,21 +253,18 @@ html.wu-lite .wu-confetti { display: none !important; }
 @media screen and (max-width: 767.98px) {
   :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
     :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
-        .mt-kpi-label, .mt-chip, .sp-pill, .rcs-chip, .rcs-card-btn, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-pill, .rcs-n, .rcs-src, .m3d-text-btn)
-    :not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
+        .mt-kpi-label, .mt-chip, .sp-pill, .rcs-chip, .rcs-card-btn, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-pill, .rcs-n, .rcs-src, .m3d-text-btn):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
     font-size: 12px !important;
   }
   :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
     :is(p, li, label, textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .rcs-fix-note,
-        .leading-snug, .leading-relaxed):is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs, .rcs-fix-note)
-    :not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
+        .leading-snug, .leading-relaxed):is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs, .rcs-fix-note):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
     font-size: 13px !important;
   }
   /* Body elements with no class of their own inherit their size: at least 13px,
      never smaller than what they would inherit (1em = the parent's size). */
   :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
-    :is(p, li, label, textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])):not([class])
-    :not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
+    :is(p, li, label, textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])):not([class]):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
     font-size: max(13px, 1em) !important;
   }
 }
