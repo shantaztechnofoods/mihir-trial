@@ -133,7 +133,7 @@ export function PODetailModal({ po, pos = [], onClose, onApprove, onMarkOrdered,
               <div className="text-xs font-bold text-red-600 mb-1">Delete this PO?</div>
               <div className="text-[10px] text-slate-500 mb-3">This cannot be undone.</div>
               <div className="flex gap-2">
-                <button onClick={onDelete} className="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-900" style={{ background: "rgba(239,68,68,0.8)", border: "1px solid rgba(239,68,68,0.5)", color: "#fff" }}>Yes, Delete</button>
+                <button onClick={onDelete} className="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-900" style={{ background: "rgba(239,68,68,0.8)", border: "1px solid rgba(239,68,68,0.5)", color: "#fff" }}>Delete PO</button>
                 <button onClick={() => setConfirmDelete(false)} className="px-4 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 transition-all">Cancel</button>
               </div>
             </div>

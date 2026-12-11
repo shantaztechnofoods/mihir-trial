@@ -35,6 +35,7 @@ import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText,
 import { mergeFormOntoLive, parseBase } from "./settingsMerge.js";
 import { imageFileProblem } from "./imageUpload.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
+import { failReason } from "../../utils/failMessage.js";
 
 export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, onSave, isSuperAdmin = false, canDo = () => true, onRegisterSignature, currentUser = null,
   // Phase B — checklist admin props (optional)
@@ -916,8 +917,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                       phoneId: settings.waPhoneId,
                     });
                     if (res && !res.error) alert("✅ Test message sent! Check WhatsApp.");
-                    else alert("❌ Failed: " + (res?.error || "Unknown error"));
-                  } catch (err) { alert("❌ Error: " + err.message); }
+                    else alert("❌ Test message not sent. Check the WhatsApp details above. " + failReason(res?.error));
+                  } catch (err) { alert("❌ Test message not sent. Check the WhatsApp details above. " + failReason(err)); }
                 }}
                   className="w-full py-3 rounded-lg text-[13px] font-bold text-white spring-tap focus-ring"
                   style={{ background: "#128c7e", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>

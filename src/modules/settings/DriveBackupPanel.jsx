@@ -7,6 +7,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { driveBackup } from "../../stores/adminApi.js";
 import { shouldStopPolling } from "./driveBackupPoll.js";
+import { countOf } from "../../shared/format.js";
 
 const fmt = (iso) => {
   if (!iso) return "";
@@ -126,7 +127,7 @@ export function DriveBackupPanel() {
               <span className="font-semibold">{fmt(last.finished_at || last.started_at || last.requested_at)}</span>
               <Pill status={last.status} />
               {lastDone?.summary?.rows != null && last.status !== "failed" && (
-                <span className="text-slate-500">{Number(lastDone.summary.rows).toLocaleString("en-IN")} rows · {lastDone.summary.files || 0} files</span>
+                <span className="text-slate-500">{Number(lastDone.summary.rows).toLocaleString("en-IN")} rows · {countOf(lastDone.summary.files || 0, "file")}</span>
               )}
             </div>
           )}
@@ -177,7 +178,7 @@ export function DriveBackupPanel() {
                 <span className="w-[120px] text-slate-700">{fmt(r.finished_at || r.started_at || r.requested_at)}</span>
                 <span className="text-slate-500 w-[110px] truncate">{r.kind === "manual" ? (r.requested_by_name || "Back up now") : "Automatic"}</span>
                 <Pill status={r.status} />
-                {r.summary?.rows != null && <span className="text-slate-500">{Number(r.summary.rows).toLocaleString("en-IN")} rows · {r.summary.files || 0} files</span>}
+                {r.summary?.rows != null && <span className="text-slate-500">{Number(r.summary.rows).toLocaleString("en-IN")} rows · {countOf(r.summary.files || 0, "file")}</span>}
               </li>
             ))}
           </ul>

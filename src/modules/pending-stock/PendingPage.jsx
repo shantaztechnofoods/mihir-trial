@@ -479,7 +479,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                                                next[idx] = e.target.value;
                                                setLine(lineKey, { serials: next });
                                              }}
-                                             placeholder={`Serial #${idx + 1}`}
+                                             placeholder={`Serial no. ${idx + 1}`}
                                              className="bg-slate-50 rounded-md px-2 py-1.5 text-[11px] text-slate-900 outline-none modal-input"
                                              style={{ fontFamily: "'Inter',system-ui,sans-serif",
                                                       border: (alreadyUsed || dupeInBatch) ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(17,24,39,0.10)" }} />
@@ -563,7 +563,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
         );
       })()}
 
-      <Topbar title="Pending Stock" subtitle="BOM shortfall tracking — linked with Machine Tracker and Inventory" />
+      <Topbar title="Pending Stock" subtitle="BOM shortfall tracking — linked with Machine Tracker and Item Master" />
 
       <div className="p-6 space-y-5">
 

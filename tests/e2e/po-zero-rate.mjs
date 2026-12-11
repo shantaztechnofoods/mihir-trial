@@ -63,12 +63,12 @@ await fix.click(); await settle(p, 400);
 ok("Go back and fix closes the question and keeps the PO form open", await ask.count() === 0 && await dlg.count() === 1);
 ok("still no PO saved after Go back and fix", (await pos()).length === 0);
 
-await dlg.getByRole("button", { name: /Save Draft/ }).click(); await settle(p, 400);
+await dlg.getByRole("button", { name: /Save draft/i }).click(); await settle(p, 400);
 ok("Save Draft with ₹0 lines asks too", await ask.count() === 1);
 await p.keyboard.press("Escape"); await settle(p, 400);
 ok("Esc = Go back and fix (question gone, PO form still open, nothing saved)", await ask.count() === 0 && await dlg.count() === 1 && (await pos()).length === 0);
 
-await dlg.getByRole("button", { name: /Save Draft/ }).click(); await settle(p, 400);
+await dlg.getByRole("button", { name: /Save draft/i }).click(); await settle(p, 400);
 await ask.getByRole("button", { name: "Save with ₹0" }).click(); await settle(p, 1000);
 let all = await pos();
 ok("Save with ₹0 saves the draft with both ₹0 lines", all.length === 1 && all[0].status === "draft" && all[0].lineItems?.length === 2 && all[0].lineItems.every((l) => Number(l.rate) === 0), JSON.stringify(all.map((x) => ({ s: x.status, li: x.lineItems?.map((l) => l.rate) }))));

@@ -16,6 +16,7 @@ import { dateSortValue } from "../../utils/parseDate.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
 import { failMessage } from "../../utils/failMessage.js";
 import { posForVendor, poCountsByVendorId } from "./vendorMatch.js";
+import { countOf } from "../../shared/format.js";
 
 // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
 
@@ -215,7 +216,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
         );
       })()}
 
-      <Topbar title="Vendor Management" subtitle={`${activeVendors.length} suppliers · ${activeVendors.filter((v) => v.status === "preferred").length} preferred`}>
+      <Topbar title="Vendors" subtitle={`${countOf(activeVendors.length, "vendor")} · ${activeVendors.filter((v) => v.status === "preferred").length} preferred`}>
         <DebouncedSearchInput ref={searchRef} value={search} onChange={setSearch}
                aria-label="Search vendors" placeholder="Search vendors..." className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 outline-none min-w-0 flex-1 w-auto md:flex-none md:w-44 focus:border-[#2E50D6]/40 focus:outline-none transition-colors" />
         {canDo("vendors","add") && (
@@ -301,7 +302,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
                   {/* Tags */}
                   <div className="flex flex-wrap gap-1 mb-3">
-                    {[v.category, v.leadDays != null ? `Lead: ${v.leadDays}d` : null, v.annualValue || null, `${vendorPOCounts[v.id] || 0} POs`].filter(Boolean).map((tag) => (
+                    {[v.category, v.leadDays != null ? `Lead: ${v.leadDays}d` : null, v.annualValue || null, countOf(vendorPOCounts[v.id] || 0, "PO")].filter(Boolean).map((tag) => (
                       <span key={tag} className="text-[9px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">{tag}</span>
                     ))}
                   </div>
@@ -334,7 +335,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
             <div className="col-span-full">
               <ArchivedSection kind="vendor" testId="vendors" rows={vendorList.filter((v) => v.archived)}
                                getKey={(v) => v.id} getName={(v) => v.name}
-                               getMeta={(v) => `${v.category || "—"} · ${vendorPOCounts[v.id] || 0} POs`}
+                               getMeta={(v) => `${v.category || "—"} · ${countOf(vendorPOCounts[v.id] || 0, "PO")}`}
                                canRestore={!!onRestoreVendor && canDo("vendors","delete")}
                                onRestore={async (v) => { const r = await onRestoreVendor(v); if (r?.success) showToast(`${v.name} restored`); return r; }} />
             </div>

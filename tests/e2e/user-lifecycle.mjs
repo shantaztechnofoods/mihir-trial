@@ -119,14 +119,14 @@ ok("Reset: Generate fills both boxes", /^[A-Z][a-z]+-[A-Z][a-z]+-\d{4}$/.test(rg
 await dlg.getByRole("button", { name: "Hide password" }).click();
 let rp = await dlg.locator("input[type=password]").all();
 await rp[0].fill("second-pass2"); await rp[1].fill("second-passX");
-await dlg.getByRole("button", { name: "Continue" }).click(); await p.waitForTimeout(200);
+await dlg.getByRole("button", { name: "Next: confirm" }).click(); await p.waitForTimeout(200);
 ok("Reset: mismatch stops at step 1", (await dlg.getByText("Passwords do not match").count()) === 1);
 await rp[1].fill("second-pass2");
-await dlg.getByRole("button", { name: "Continue" }).click(); await p.waitForTimeout(200);
+await dlg.getByRole("button", { name: "Next: confirm" }).click(); await p.waitForTimeout(200);
 ok("Reset confirm step names the user and changes nothing yet", /Change kiran's password\?/.test(await dlg.innerText()) && (await tryLogin(p, "kiran", "first-pass1")).in);
 await dlg.getByRole("button", { name: "Back" }).click(); await p.waitForTimeout(150);
 ok("Back returns to the password step with the password kept", (await dlg.locator("#um-rpw-1").inputValue()) === "second-pass2");
-await dlg.getByRole("button", { name: "Continue" }).click(); await p.waitForTimeout(150);
+await dlg.getByRole("button", { name: "Next: confirm" }).click(); await p.waitForTimeout(150);
 await dlg.getByRole("button", { name: "Yes, change password" }).dblclick(); await p.waitForTimeout(500);
 ok("Reset done: new login details shown once", /Password changed/.test(await dlg.innerText()) && (await dlg.locator("[data-cred=password]").innerText()) === "second-pass2");
 await dlg.getByRole("button", { name: "Copy username + password" }).click(); await p.waitForTimeout(200);

@@ -960,7 +960,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                   {criticalItemsInBom.length === 0 ? (
                     <div className="rounded-lg px-3 py-2.5 text-[11px]"
                          style={{ background: "rgba(17,24,39,0.03)", color: "#6b7280", border: "1px dashed rgba(17,24,39,0.10)" }}>
-                      No components in this BOM are flagged <strong>Critical</strong>. To mark one, open <strong>Inventory → Edit Item</strong> and set <em>Critical Item = Yes</em>.
+                      No components in this BOM are flagged <strong>Critical</strong>. To mark one, open <strong>Item Master → Edit item</strong> and set <em>Critical Item = Yes</em>.
                     </div>
                   ) : (
                     <div className="rounded-lg overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
@@ -996,12 +996,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                   )}
                   <div className="mt-3 flex items-center justify-between gap-2 flex-wrap">
                     <div className="text-[10px] text-slate-500">
-                      Critical Items are configured per item in the Inventory module (Items master). This panel is a view-only summary scoped to <strong>{bomKey}</strong>.
+                      Critical Items are set per item in Item Master. This panel is a view-only summary scoped to <strong>{bomKey}</strong>.
                     </div>
                     <button onClick={() => onNavigate("inventory")}
                             className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all"
                             style={{ background: "#B45309", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                      → Open Inventory to edit
+                      → Open Item Master to edit
                     </button>
                   </div>
                 </div>
@@ -1201,7 +1201,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             ) : null; })()}
             <div className="org-edit-footer">
               <button onClick={() => { setEditMode(false); resetEditState(); }}
-                      className="text-xs font-bold text-slate-400 px-5 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Discard Changes</button>
+                      className="text-xs font-bold text-slate-400 px-5 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Discard changes</button>
               <button onClick={saveBOMEdit} disabled={editSaving}
                       className="text-xs font-black text-slate-900 px-8 py-2.5 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>{editSaving ? "⏳ Saving…" : "✓ Save BOM"}</button>
@@ -1341,7 +1341,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                   ? <span className="text-[10px] font-bold" style={{color:"#b45309"}}><LeadIcon e="⚠" />Confirm over-issue?</span>
                   : <span className="text-[10px] font-bold text-amber-700">Confirm issue?</span>
                 }
-                <button onClick={() => setConfirmIssue(false)} className="text-xs font-bold text-slate-500 px-3 py-2 rounded-lg border border-slate-200 hover:text-slate-900 transition-all">No</button>
+                <button onClick={() => setConfirmIssue(false)} className="text-xs font-bold text-slate-500 px-3 py-2 rounded-lg border border-slate-200 hover:text-slate-900 transition-all">Keep editing</button>
                 <button onClick={() => doIssue()} disabled={issuing}
                         className="text-xs font-black text-slate-900 px-5 py-2 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                         style={{ background: hasOverIssue ? "#b45309" : "linear-gradient(135deg,#16a34a,#15803d)", boxShadow: hasOverIssue ? "0 0 14px rgba(217,119,6,0.4)" : "0 0 14px rgba(34,197,94,0.3)", color: "#ffffff" }}>
@@ -1517,7 +1517,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                               <div key={idx} className="flex flex-col gap-0.5">
                                 <input value={val}
                                        onChange={(e) => { const next = (state.serials || []).slice(); next[idx] = e.target.value; setLine({ serials: next, choice: "verified" }); }}
-                                       placeholder={`Serial #${idx + 1}`}
+                                       placeholder={`Serial no. ${idx + 1}`}
                                        className="bg-slate-50 rounded-md px-2 py-1 text-[11px] text-slate-900 outline-none modal-input"
                                        style={{ border: (alreadyUsed || dupeInBatch) ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(17,24,39,0.10)" }} />
                                 {alreadyUsed && <span className="text-[9px] text-red-500 font-semibold">Already issued</span>}
@@ -1596,7 +1596,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             <div className="text-sm font-black" style={{ color: "#b91c1c" }}><LeadIcon e="⚠" />Cannot issue</div>
             <div className="text-[12px] leading-relaxed" style={{ color: "var(--text-muted)" }}>{destError}</div>
             <div className="flex justify-end">
-              <button onClick={() => setMaterialBlock(false)} className="text-xs font-bold px-4 py-2 rounded-lg border border-slate-200">OK</button>
+              <button onClick={() => setMaterialBlock(false)} className="text-xs font-bold px-4 py-2 rounded-lg border border-slate-200">Close</button>
             </div>
           </div>
         </div>
