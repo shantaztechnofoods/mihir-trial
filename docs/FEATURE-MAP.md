@@ -476,6 +476,10 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * WhatsApp the vendor (WA) `VendorsPage.jsx:306`. A vendor marked *preferred* on an item drives the Vendor PO wizard.
 * Permissions `vendors.add/edit/delete`.
 * The handlers check `vendors.add/edit/delete` themselves too, and Add / Edit hold an in-flight lock (a double tap adds one vendor).
+* **Vendor details are saved** (migration 086, owner 2026-12-11 10:19): Location, Payment Terms, Status, Vendor Priority,
+  Lead Days and On-time Delivery % have their own `vendors` columns (`location`, `payment_terms`, `status`, `priority`,
+  `lead_days`, `performance`; nullable, old rows read as before) and `stores/vendorsStore.js` `toRow`/`fromRow` write and
+  read them, so Add, Edit, Archive/Restore and Vendor import keep them. Test `tests/vendorExtraFields086.test.mjs`.
 
 ---
 
