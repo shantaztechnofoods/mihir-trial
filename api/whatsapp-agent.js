@@ -16,6 +16,7 @@
 // used server-side only — never committed, never a browser third-party call.
 
 import { SYSTEM_PROMPT as REPLY_PROMPT, GEMINI_MODELS } from "./whatsapp-webhook.js";
+import { requireUser } from "./_auth.js";
 
 const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions";
 const MODEL      = "gemini-3-flash-preview";
@@ -113,6 +114,8 @@ ABHI TAK KI SAVED TRAINING:
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Security 2026-12-11: signed-in, active ERP users only (api/_auth.js).
+  if (!(await requireUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});

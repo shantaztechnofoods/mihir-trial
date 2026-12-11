@@ -8,7 +8,7 @@ import { dashboardPOCounts, machineCounts, PO_AWAITING_APPROVAL, PO_APPROVED_OPE
 import { avgPricedPOValue, inventoryValue } from "../src/modules/analytics/poAnalytics.js";
 import { reportNowCounts } from "../src/modules/reports/reportCenterLogic.js";
 import { rackZeroLines, rackZeroLineText, rackZeroGate } from "../src/modules/bom/rackZeroLines.js";
-import handler, { CHAKRA_TIMEOUT_MS, _resetChakraBodyMemory } from "../api/whatsapp-chats.js";
+import handler, { listChats, CHAKRA_TIMEOUT_MS, _resetChakraBodyMemory } from "../api/whatsapp-chats.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -140,10 +140,10 @@ test("item 11: whatsapp-chats does not pay the 400 → retry on every call", asy
     return new Response(JSON.stringify(okBody), { status: 200 });
   };
   try {
-    const r1 = fakeRes(); await handler({ method: "POST", body: { apiKey: "k" } }, r1);
+    const r1 = fakeRes(); await listChats({ method: "POST", body: { apiKey: "k" } }, r1);
     assert.equal(r1.code, 200); assert.equal(r1.body.chats[0].name, "Ramesh");
     assert.equal(sent.length, 2);                         // first call: 400 then the minimal body (as before)
-    const r2 = fakeRes(); await handler({ method: "POST", body: { apiKey: "k" } }, r2);
+    const r2 = fakeRes(); await listChats({ method: "POST", body: { apiKey: "k" } }, r2);
     assert.equal(r2.code, 200); assert.equal(r2.body.chats.length, 1);
     assert.equal(sent.length, 3);                         // next call: ONE request, no 400 first
   } finally { globalThis.fetch = realFetch; _resetChakraBodyMemory(); }
@@ -157,8 +157,18 @@ test("item 11: whatsapp-chats gives up after 8 s with a 504", async () => {
     opts.signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
   });
   try {
-    const r = fakeRes(); await handler({ method: "POST", body: { apiKey: "k" } }, r);
+    const r = fakeRes(); await listChats({ method: "POST", body: { apiKey: "k" } }, r);
     assert.equal(r.code, 504);
     assert.match(r.body.error, /did not answer within 8 s/);
   } finally { globalThis.fetch = realFetch; globalThis.setTimeout = realSet; _resetChakraBodyMemory(); }
+});
+
+test("item 11: the sign-in check (#570 requireUser) still runs before any Chakra call", async () => {
+  const realFetch = globalThis.fetch; let fetched = 0;
+  globalThis.fetch = async () => { fetched++; return new Response("{}", { status: 200 }); };
+  try {
+    const r = fakeRes(); await handler({ method: "POST", headers: {}, body: { apiKey: "k" } }, r);
+    assert.equal(r.code, 401); assert.equal(fetched, 0);
+  } finally { globalThis.fetch = realFetch; }
+  assert.match(read("api/whatsapp-chats.js"), /if \(!\(await requireUser\(req, res\)\)\) return;\n  return listChats\(req, res\);/);
 });

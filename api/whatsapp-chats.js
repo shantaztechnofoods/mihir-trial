@@ -18,6 +18,8 @@
 // settings and is used server-side only — it is never committed here and never
 // becomes a third-party request from the browser.
 
+import { requireUser } from "./_auth.js";
+
 // 2026-12-11 (owner 11:47, item 11; Sentry: avg 6.2 s, p95 13.3 s, max 72 s) —
 //  * every Chakra call shares one 8 s deadline (AbortController); past it the
 //    ERP gets a 504 instead of a request that hangs for a minute;
@@ -31,7 +33,13 @@ export function _resetChakraBodyMemory() { minimalBodyFirst = false; }   // test
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Security 2026-12-11: signed-in, active ERP users only (api/_auth.js).
+  if (!(await requireUser(req, res))) return;
+  return listChats(req, res);
+}
 
+// The Chakra part of the handler, after the sign-in check (exported for tests).
+export async function listChats(req, res) {
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
     const { apiKey, limit, page, orderField, debug } = body;

@@ -19,6 +19,8 @@
 //   2. Session message (free-form text, within 24h of user's last message):
 //        { to, message, apiKey, pluginId, phoneId }
 
+import { requireUser } from "./_auth.js";
+
 // Meta refuses a template parameter that contains a newline, a tab or more
 // than four spaces in a row — and refuses the WHOLE message, not just that
 // slot. An issue description typed on the floor can easily contain any of
@@ -47,6 +49,8 @@ export function buildTemplatePayload(phone, tpl) {
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Security 2026-12-11: signed-in, active ERP users only (api/_auth.js).
+  if (!(await requireUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});

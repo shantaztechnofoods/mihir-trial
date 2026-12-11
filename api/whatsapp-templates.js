@@ -14,6 +14,7 @@
 //
 // The API key arrives from the ERP's WhatsApp settings and stays server-side.
 
+import { requireUser } from "./_auth.js";
 const DEFAULT_VERSION = "v21.0";
 
 const bodyOf = (t) => (Array.isArray(t?.components) ? t.components : [])
@@ -22,6 +23,8 @@ const bodyOf = (t) => (Array.isArray(t?.components) ? t.components : [])
 export default async function handler(req, res) {
   if (req.method === "OPTIONS") { res.status(200).end(); return; }
   if (req.method !== "POST")    { res.status(405).json({ error: "POST only" }); return; }
+  // Security 2026-12-11: signed-in, active ERP users only (api/_auth.js).
+  if (!(await requireUser(req, res))) return;
 
   try {
     const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body || {});
