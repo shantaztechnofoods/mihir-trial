@@ -27,6 +27,7 @@ import { ThemeSwitch } from "../../shared/ui/ThemeSwitch.jsx";
 import SaveMorph from "./SaveMorph.jsx";
 import { readHapticPref, writeHapticPref, tapHaptic } from "../../utils/haptics.js";
 import "./settings.css";
+import { extraLocalBackupKeys } from "./backupData.js"; // fix/backup-residuals (11-7)
 import { localIsoDate } from "../../stores/localDate.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
@@ -210,6 +211,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       return;
     }
     const keys = ["erp_items","erp_pos","erp_vendors","erp_bomdefs","erp_outward","erp_inward","erp_pending","erp_followups","erp_machines","erp_audit","erp_settings"];
+    keys.push(...extraLocalBackupKeys(localStorage, keys)); // audit 11-7: Machine Tracker history, signatures, archived items
     const backup = { exportedAt: new Date().toISOString(), version: "1.0", data: {} };
     keys.forEach((k) => {
       try { backup.data[k] = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
