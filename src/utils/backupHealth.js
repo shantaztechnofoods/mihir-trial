@@ -1,7 +1,7 @@
 // src/utils/backupHealth.js — "no database backup in 26 hours" bell alert (2026-12-11).
 // Pure, unit-tested in tests/dbBackup.test.mjs. No React, no DOM, no network.
 //
-// The daily backup is made inside Supabase (edge function db-backup + pg_cron, migration 091).
+// The daily backup is made inside Supabase (edge function db-backup + pg_cron, migration 093).
 // public.db_backup_health() returns { last_ok_at, last_status, last_error, ... } to a Super
 // Admin only. When no ok backup exists, or the newest is older than BACKUP_STALE_HOURS, the
 // bell shows Super Admin one red alert that opens Settings (Data & Backup). Its id carries the

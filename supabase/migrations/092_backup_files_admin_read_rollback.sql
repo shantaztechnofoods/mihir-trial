@@ -1,4 +1,4 @@
--- Rollback of 090_backup_files_admin_read.sql — back to "service role only".
+-- Rollback of 092_backup_files_admin_read.sql — back to "service role only".
 -- Effect: Backup Now (Settings → Data & Backup) fails again in Supabase mode
 -- (permission denied for table backup_files). Never run this on Live without the owner.
 BEGIN;

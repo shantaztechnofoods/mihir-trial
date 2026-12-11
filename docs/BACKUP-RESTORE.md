@@ -8,7 +8,7 @@ or Supabase settings pages.
 
 | # | Backup | Where it is saved | Needs a typed secret? | Runs |
 |---|---|---|---|---|
-| 1 | **Daily database backup inside Supabase** (edge function `db-backup`, migration 091) | private bucket `erp-db-backups` in the same Supabase project, newest **30** kept | **No** | every day 02:17 IST (pg_cron) |
+| 1 | **Daily database backup inside Supabase** (edge function `db-backup`, migration 093) | private bucket `erp-db-backups` in the same Supabase project, newest **30** kept | **No** | every day 02:17 IST (pg_cron) |
 | 2 | **Off-site copy on GitHub** (workflow `db-backup.yml`) | GitHub Actions artifact, **private to the repository**, kept 90 days | Yes: one secret | every day 03:53 IST, plus "Run workflow" |
 | 3 | Google Drive backup (workflow `drive-backup.yml`, older) | your Google Drive | Yes: secret + Drive connection | 1 PM and 9 PM IST |
 | 4 | "Backup Now" in Settings → Data & Backup | a JSON file on the PC of the person who presses it | No | by hand |
@@ -23,8 +23,9 @@ every stored photo, video, voice note and PDF). The GitHub copy also has a `-med
 stored files themselves, up to 400 MB (variable `BACKUP_MEDIA_MAX_MB`).
 
 **Not in a backup (by design):** logins and passwords (`auth.users`); the table `backup_secrets`
-(Google Drive token, cron token); WhatsApp / AI keys in Settings (shown as `•••• hidden in backup`).
-After a restore, people get new passwords and the keys are typed in again.
+(Google Drive token, cron token); the table `sheet_sync_clients` (Google Sheet pairing-key hashes,
+also left out of "Backup Now"); WhatsApp / AI keys in Settings (shown as `•••• hidden in backup`).
+After a restore, people get new passwords, the keys are typed in again and the Sheet is paired again.
 
 **Red alert:** when no backup 1 was saved in the last 26 hours, Super Admin sees a red bell
 alert, "No database backup in the last 26 hours". It opens Settings. The same check also starts
@@ -36,13 +37,13 @@ one backup by itself (at most once every 6 hours).
 
 **On MIHIR TRIAL first. On ERP LIVE only after Trial has a green backup and the owner says "haan".**
 
-1. **Apply migration 090** (`supabase/migrations/090_backup_files_admin_read.sql`) in the
+1. **Apply migration 092** (`supabase/migrations/092_backup_files_admin_read.sql`) in the
    Supabase SQL editor. This fixes "Backup Now" (permission denied for table backup_files).
-2. **Apply migration 091** (`supabase/migrations/091_db_backup_schedule.sql`). It adds the
+2. **Apply migration 093** (`supabase/migrations/093_db_backup_schedule.sql`). It adds the
    table `db_backup_runs`, the private bucket `erp-db-backups`, the daily pg_cron job and the
    health check. It turns on the `pg_cron` and `pg_net` extensions if they are off.
-   It should print `091: daily db backup scheduled` and `091 db backup schedule OK`.
-3. **Deploy the edge function `db-backup` with JWT verification OFF.** The deploy must include
+   It should print `093: daily db backup scheduled` and `093 db backup schedule OK`.
+3. **Deploy the edge function `db-backup` with JWT verification OFF** (set in `supabase/config.toml`). The deploy must include
    `supabase/functions/_shared/dbBackupCore.js`:
    `supabase functions deploy db-backup --no-verify-jwt --project-ref <ref>`
    (or the Management API / MCP `deploy_edge_function` with both files `db-backup/index.ts` and
@@ -53,8 +54,8 @@ one backup by itself (at most once every 6 hours).
    address and the first backup starts at once. After that it runs every night by itself.
    The coordinator can also start one in the SQL editor: `select public.db_backup_kick();`
 
-Rollback files (never run on Live without the owner): `090_backup_files_admin_read_rollback.sql`,
-`091_db_backup_schedule_rollback.sql`. The 091 rollback stops the schedule and leaves the
+Rollback files (never run on Live without the owner): `092_backup_files_admin_read_rollback.sql`,
+`093_db_backup_schedule_rollback.sql`. The 093 rollback stops the schedule and leaves the
 bucket and its ZIPs in place.
 
 ## B. Owner: add the GitHub secret and variables (about 3 minutes per repository)
@@ -133,9 +134,9 @@ owner's written "haan" first, and the scratch drill must have passed.
 |---|---|
 | `supabase/functions/_shared/dbBackupCore.js` | the backup format: ZIP, manifest, sha256, verify, instance guard, table list (shared by everything below) |
 | `supabase/functions/db-backup/index.ts` | daily backup inside Supabase |
-| `supabase/migrations/091_db_backup_schedule.sql` | table, bucket, pg_cron job, `db_backup_kick()`, `db_backup_health()` |
-| `supabase/migrations/090_backup_files_admin_read.sql` | fixes "Backup Now" |
+| `supabase/migrations/093_db_backup_schedule.sql` | table, bucket, pg_cron job, `db_backup_kick()`, `db_backup_health()` |
+| `supabase/migrations/092_backup_files_admin_read.sql` | fixes "Backup Now" |
 | `.github/workflows/db-backup.yml`, `scripts/db-backup/offsite.mjs` | off-site GitHub copy |
 | `scripts/restore-from-backup.mjs` | dry run / restore |
 | `src/utils/backupHealth.js`, `src/stores/backupHealthStore.js` | red bell alert for Super Admin |
-| `tests/dbBackup.test.mjs`, `tests/dbBackupTrial.test.mjs`, `tests/db/091_db_backup_tests.sql` | tests |
+| `tests/dbBackup.test.mjs`, `tests/dbBackupTrial.test.mjs`, `tests/db/093_db_backup_tests.sql` | tests |

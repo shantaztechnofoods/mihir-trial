@@ -1,6 +1,6 @@
 // Database backup — MIHIR TRIAL-only parts (2026-12-11, notes 11-backup; owner 10:40 + 11:01):
 //   * drive-backup.yml: a missing secret / URL is RED (it used to exit 0 = fake green), no Trial default
-//   * migrations 090 (Backup Now can read backup_files) / 091 (daily Supabase-side backup): additive
+//   * migrations 092 (Backup Now can read backup_files) / 093 (daily Supabase-side backup): additive
 //   * edge function db-backup: own project only, token or service key, private bucket, keeps 30
 //   * drive-backup function: repo / app defaults follow its own project
 //   * bell: Super Admin red alert when no ok backup in 26 h
@@ -24,19 +24,19 @@ test("workflows: drive-backup turns RED when the secret or URL is missing (was e
   assert.ok(!/skipped\."\s*\n\s*exit 0/.test(wf));
 });
 
-test("migration 090: Backup Now can read backup_files (SELECT only, RLS decides rows)", () => {
-  const sql = read("supabase/migrations/090_backup_files_admin_read.sql");
+test("migration 092: Backup Now can read backup_files (SELECT only, RLS decides rows)", () => {
+  const sql = read("supabase/migrations/092_backup_files_admin_read.sql");
   assert.match(sql, /GRANT SELECT ON public\.backup_files TO authenticated/);
   assert.match(sql, /FOR SELECT TO authenticated/);
   assert.match(sql, /role_key IN \('super_admin', 'Admin'\)/);
   assert.ok(!/GRANT (INSERT|UPDATE|DELETE|ALL)/i.test(sql));
   assert.ok(!/\b(DROP TABLE|TRUNCATE|DELETE FROM)\b/i.test(sql));
-  assert.ok(fs.existsSync(new URL("supabase/migrations/090_backup_files_admin_read_rollback.sql", ROOT)));
-  assert.ok(fs.existsSync(new URL("tests/db/091_db_backup_tests.sql", ROOT)), "local DB role tests exist");
+  assert.ok(fs.existsSync(new URL("supabase/migrations/092_backup_files_admin_read_rollback.sql", ROOT)));
+  assert.ok(fs.existsSync(new URL("tests/db/093_db_backup_tests.sql", ROOT)), "local DB role tests exist");
 });
 
-test("migration 091: additive, private bucket, service-side kick, daily cron, Super Admin health", () => {
-  const sql = read("supabase/migrations/091_db_backup_schedule.sql");
+test("migration 093: additive, private bucket, service-side kick, daily cron, Super Admin health", () => {
+  const sql = read("supabase/migrations/093_db_backup_schedule.sql");
   assert.ok(!/\b(DROP TABLE|TRUNCATE|DELETE FROM|ALTER TABLE public\.(?!db_backup_runs))/i.test(sql), "additive only");
   assert.match(sql, /'erp-db-backups', 'erp-db-backups', false/);
   assert.match(sql, /REVOKE ALL ON FUNCTION public\.db_backup_kick\(\) FROM PUBLIC, anon, authenticated/);
@@ -47,7 +47,7 @@ test("migration 091: additive, private bucket, service-side kick, daily cron, Su
   assert.match(sql, /\^https:\/\/\[a-z0-9\]\{20\}\\\.supabase\\\.co\$/, "only a real project URL is stored");
   assert.match(sql, /interval '26 hours'/);
   for (const ref of [INSTANCES.trial.ref, INSTANCES.live.ref]) assert.ok(!sql.includes(ref), "no project baked in");
-  const rb = read("supabase/migrations/091_db_backup_schedule_rollback.sql");
+  const rb = read("supabase/migrations/093_db_backup_schedule_rollback.sql");
   assert.match(rb, /cron\.unschedule/); assert.match(rb, /LEFT IN PLACE/);
 });
 
@@ -60,6 +60,13 @@ test("edge function db-backup: own project only, token or service key, private b
   assert.match(fn, /return json\(401/);
   assert.match(fn, /EdgeRuntime\.waitUntil/);
   assert.match(fn, /pruneList\(/); assert.match(fn, /KEEP_COPIES/);
+  assert.ok(!/old\.length \/ 2/.test(fn), "pruned is a count of deleted ZIPs, never a fraction");
+  assert.match(fn, /pruned: prunedZips/);
+  const cfg = read("supabase/config.toml");
+  assert.match(cfg, /\[functions\.db-backup\]\s*\nverify_jwt = false/, "pg_cron sends no user JWT");
+  // the app's Backup Now and the server backup leave out the same credential tables
+  const app = read("src/modules/settings/backupData.js");
+  assert.match(app, /BACKUP_EXCLUDED_TABLES = \[[^\]]*"sheet_sync_clients"/);
   assert.match(fn, /status: "failed"/);
   assert.match(fn, /from "\.\.\/_shared\/dbBackupCore\.js"/);
   assert.equal(DB_BACKUP_BUCKET, "erp-db-backups");

@@ -31,8 +31,13 @@ export const INSTANCES = Object.freeze({
 });
 export const LIVE_REF = INSTANCES.live.ref;
 
-// Never in a backup file: Google Drive refresh token + the cron token live here.
-export const SKIP_TABLES = Object.freeze(["backup_secrets"]);
+// Never in a backup file, each with the reason recorded in the manifest:
+//   backup_secrets      Google Drive refresh token + the cron token
+//   sheet_sync_clients  Google Sheet mirror pairing-key hashes (migration 085) — credentials;
+//                       also left out of the app's Backup Now (BACKUP_EXCLUDED_TABLES). After a
+//                       restore the Sheet client is simply paired again.
+export const SKIP_REASONS = Object.freeze({ backup_secrets: "secrets", sheet_sync_clients: "pairing-key hashes" });
+export const SKIP_TABLES = Object.freeze(Object.keys(SKIP_REASONS));
 // Buckets that hold backups themselves (copying them would grow every backup).
 export const SKIP_BUCKETS = Object.freeze(["erp-backups", DB_BACKUP_BUCKET]);
 
@@ -45,11 +50,11 @@ export const EXPECTED_TABLES = Object.freeze([
   "checklist_templates", "db_backup_runs", "department_ratings", "employee_signatures", "follow_ups",
   "handover_events", "inward_log", "item_history", "items", "machine_attachments", "machine_log",
   "outward_log", "pending_handover_items", "pending_item_fits", "pending_item_receipts", "pending_log",
-  "purchase_orders", "roles", "settings", "sheet_sync_clients", "stock_movements", "users", "vendors",
+  "purchase_orders", "roles", "settings", "stock_movements", "users", "vendors",
 ]);
 
-// Backed up when present, not required: db_backup_runs is created by migration 091, so a
-// project where 091 is not applied yet (e.g. ERP LIVE before promotion) still backs up.
+// Backed up when present, not required: db_backup_runs is created by migration 093, so a
+// project where 093 is not applied yet (e.g. ERP LIVE before promotion) still backs up.
 export const OPTIONAL_TABLES = Object.freeze(["db_backup_runs"]);
 const isRequired = (t) => !OPTIONAL_TABLES.includes(t);
 
@@ -295,7 +300,7 @@ export async function buildBackupZip({ tables, storageObjects = [], meta = {} })
     storage: { file: "storage/objects.json", objects: storageObjects.length, bytes: storageObjects.reduce((n, o) => n + (Number(o.size) || 0), 0), sha256: await sha256Hex(sdata) },
     skipped: meta.skipped || [],
     redacted: ["settings: secret keys hidden"],
-    not_included: ["auth.users (logins / passwords)", "storage file contents (see the -media ZIP of the GitHub copy)", ...SKIP_TABLES.map((t) => `${t} (secrets)`)],
+    not_included: ["auth.users (logins / passwords)", "storage file contents (see the -media ZIP of the GitHub copy)", ...SKIP_TABLES.map((t) => `${t} (${SKIP_REASONS[t]})`)],
     restore_order: restoreOrder(Object.keys(mt)),
   };
   entries.unshift({ name: "manifest.json", data: utf8(JSON.stringify(manifest, null, 1)) });
@@ -337,7 +342,7 @@ export function tablesFromOpenApi(spec) {
   const tables = [];
   const skipped = [];
   for (const [name, def] of Object.entries(defs)) {
-    if (SKIP_TABLES.includes(name)) { skipped.push(`${name} (secrets)`); continue; }
+    if (SKIP_TABLES.includes(name)) { skipped.push(`${name} (${SKIP_REASONS[name]})`); continue; }
     if (name.startsWith("v_")) { skipped.push(`${name} (view)`); continue; }
     const pk = Object.entries(def.properties || {}).filter(([, p]) => /<pk\/>/.test(p?.description || "")).map(([c]) => c);
     tables.push({ name, pk, columns: Object.keys(def.properties || {}) });

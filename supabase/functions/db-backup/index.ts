@@ -1,6 +1,6 @@
 // db-backup — daily database backup INSIDE Supabase (2026-12-11). No owner-typed secret.
 //
-// Called once a day by pg_cron (migration 091: cron job "shantaz-db-backup-daily" →
+// Called once a day by pg_cron (migration 093: cron job "shantaz-db-backup-daily" →
 // public.db_backup_kick() → pg_net POST here with header x-backup-token). It:
 //   1. reads EVERY public table (except backup_secrets) and the list of stored files,
 //      with this project's own auto-injected SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY
@@ -16,7 +16,7 @@
 // Deploy with JWT verification OFF (pg_cron sends no user JWT):
 //   supabase functions deploy db-backup --no-verify-jwt
 // Auth: header x-backup-token = backup_secrets.db_backup_cron_token (made by migration
-// 091, never leaves the database), or Authorization: Bearer <service-role key>.
+// 093, never leaves the database), or Authorization: Bearer <service-role key>.
 // Format + helpers: ../_shared/dbBackupCore.js (shared with the restore tool + tests).
 import {
   DB_BACKUP_BUCKET, KEEP_COPIES, dumpProject, pruneList, refFromUrl, utf8,
@@ -90,7 +90,9 @@ async function runBackup(source: string) {
     if (old.length) {
       await rest(`/storage/v1/object/${DB_BACKUP_BUCKET}`, { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prefixes: old }) });
     }
-    await finish({ status: "ok", file_path: name, bytes: zip.length, tables: manifest.table_count, rows: manifest.row_count, storage_objects: manifest.storage.objects, pruned: old.length / 2 });
+    // pruned = number of backup ZIPs deleted (an integer; each ZIP's .manifest.json goes with it)
+    const prunedZips = old.filter((n: string) => n.endsWith(".zip")).length;
+    await finish({ status: "ok", file_path: name, bytes: zip.length, tables: manifest.table_count, rows: manifest.row_count, storage_objects: manifest.storage.objects, pruned: prunedZips });
     console.log("db-backup ok", name, zip.length, "bytes", manifest.table_count, "tables", manifest.row_count, "rows");
   } catch (e) {
     const msg = String((e as Error)?.message || e).slice(0, 1000);

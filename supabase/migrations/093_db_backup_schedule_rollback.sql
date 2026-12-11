@@ -1,4 +1,4 @@
--- Rollback of 091_db_backup_schedule.sql. Stops the daily Supabase-side backup.
+-- Rollback of 093_db_backup_schedule.sql. Stops the daily Supabase-side backup.
 -- Never run on Live without the owner's yes. The bucket erp-db-backups and its ZIPs
 -- are LEFT IN PLACE on purpose (they are the backups); remove them by hand only if
 -- the owner asks (Dashboard → Storage).

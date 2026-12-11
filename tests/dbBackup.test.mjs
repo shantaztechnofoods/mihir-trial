@@ -3,7 +3,7 @@
 //     instance guard, complete table list, read-only dump with exact counts
 //   * restore tool (scripts/restore-from-backup.mjs): dry run by default + every refusal
 //   * workflow db-backup.yml: a missing secret / variable is RED, never green; names no project
-// Portable: the same file runs in MIHIR TRIAL and ERP LIVE. Trial-only parts (migrations 090/091,
+// Portable: the same file runs in MIHIR TRIAL and ERP LIVE. Trial-only parts (migrations 092/093,
 // edge functions, drive-backup.yml, the bell) are in tests/dbBackupTrial.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -46,7 +46,7 @@ test("db backup: EXPECTED_TABLES = every table the migrations create (minus secr
   for (const t of fromMigrations) assert.ok(EXPECTED_TABLES.includes(t), `migration table ${t} must be added to EXPECTED_TABLES (dbBackupCore.js)`);
   for (const t of EXPECTED_TABLES) assert.ok(fromMigrations.includes(t) || OPTIONAL_TABLES.includes(t), `EXPECTED_TABLES lists ${t}, which no migration creates`);
   assert.ok(fromMigrations.includes("machine_log") && fromMigrations.includes("items"));
-  assert.ok(!EXPECTED_TABLES.includes("backup_secrets"), "secrets never go into a backup file");
+  for (const t of ["backup_secrets", "sheet_sync_clients"]) assert.ok(!EXPECTED_TABLES.includes(t) && SKIP_TABLES.includes(t), `${t} never goes into a backup file`);
 });
 
 test("db backup: parseMigrationTables follows create → drop → re-create order, ignores rollbacks", () => {
@@ -155,7 +155,7 @@ test("db backup: retention keeps the newest 30 zips (+ their manifests); newest/
 function mockProject({ rows = {}, drop = [], lie = {} } = {}) {
   const calls = [];
   const defs = {};
-  for (const t of [...EXPECTED_TABLES, "backup_secrets", "v_dept_roster"]) {
+  for (const t of [...EXPECTED_TABLES, "backup_secrets", "sheet_sync_clients", "v_dept_roster"]) {
     if (drop.includes(t)) continue;
     defs[t] = { properties: { [t === "roles" ? "key" : "id"]: { description: "Note:\nThis is a Primary Key.<pk/>" }, name: {} } };
   }
@@ -185,7 +185,9 @@ test("db backup: dumpProject reads every table (paged, exact count), skips secre
   assert.equal(manifest.tables.audit_log.rows, 2345);
   assert.equal(manifest.project_ref, INSTANCES.trial.ref);
   assert.ok(!("backup_secrets" in manifest.tables) && !("v_dept_roster" in manifest.tables));
-  assert.deepEqual(manifest.skipped.sort(), ["backup_secrets (secrets)", "v_dept_roster (view)"]);
+  assert.ok(!("sheet_sync_clients" in manifest.tables), "Sheet pairing-key hashes never in a backup");
+  assert.deepEqual(manifest.skipped.sort(), ["backup_secrets (secrets)", "sheet_sync_clients (pairing-key hashes)", "v_dept_roster (view)"]);
+  assert.ok(!calls.some((c) => c.path === "/rest/v1/sheet_sync_clients"), "skipped tables are not even read");
   assert.equal(manifest.storage.objects, 2, "nested folder walked, backup buckets skipped");
   const v = await verifyBackupZip(zip);
   assert.equal(v.ok, true, v.errors.join());
@@ -195,7 +197,7 @@ test("db backup: dumpProject reads every table (paged, exact count), skips secre
   assert.ok(calls.some((c) => c.path === "/rest/v1/roles" && /order=key\.asc/.test(c.search)));
 });
 
-test("db backup: an optional table (db_backup_runs, migration 091) may be absent", async () => {
+test("db backup: an optional table (db_backup_runs, migration 093) may be absent", async () => {
   const { fetchFn } = mockProject({ drop: ["db_backup_runs"] });
   const { zip, manifest } = await dumpProject({ url: TRIAL_URL, key: "k", fetch: fetchFn });
   assert.ok(!("db_backup_runs" in manifest.tables));

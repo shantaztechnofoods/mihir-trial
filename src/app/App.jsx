@@ -343,7 +343,7 @@ export default function App() {
   const [workDaySheet, setWorkDaySheet] = useState(null);
   useEffect(() => { setWorkDayDismissed(workDayUid ? readWorkDayDismissed(workDayUid) : new Set()); }, [workDayUid]);
   // 2026-12-11 — Super Admin bell: red alert when no database backup was saved in 26 h
-  // (db_backup_health, migration 091). Online mode only; re-checked every 30 minutes.
+  // (db_backup_health, migration 093). Online mode only; re-checked every 30 minutes.
   const backupWatch = !!currentUser && currentUser.role === "super_admin" && isSupabaseEnabled();
   const [backupHealth, setBackupHealth] = useState(null);
   useEffect(() => {
