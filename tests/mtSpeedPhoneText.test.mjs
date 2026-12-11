@@ -105,6 +105,9 @@ test("(2) every text size under 12px used in Machine Tracker / Pending Jobs / Tr
   const missing = [...used].filter((px) => !meta.includes(esc(px)));
   assert.deepEqual(missing, [], `small sizes with no phone floor: ${missing.map((x) => x + "px")}`);
   assert.match(meta, /:is\(\.mt-premium, \.rcs-view-backdrop, \.rcs-sheet-backdrop\)/, "the portaled Critical serials sheets too");
+  // CI caught this once: a line break before ":not(" is a DESCENDANT combinator, and the rule then
+  // matched nothing. The exclusions must sit on the same compound selector.
+  assert.doesNotMatch(block, /\)\s+:not\(\.mt-report-sheet/, "no whitespace before the :not() exclusions");
 });
 
 test("(2) Machine Tracker's own CSS classes under 12px are lifted too (print previews keep their scale)", () => {
