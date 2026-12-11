@@ -55,7 +55,7 @@ export function monthlyPOValue(pos) {
   }
   return [...map.values()]
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
-    .map((r) => ({ ...r, value: Math.round(r.amount / 1000) }));
+    .map((r) => ({ ...r, value: Math.round(r.amount / 100) / 10 }));   // ₹K to 1 decimal: a ₹295 month was a 0 bar
 }
 
 // 2026-12-11 (owner 11:47, numbers audit #6) — "Avg PO Value" divided by every counted PO, so a PO

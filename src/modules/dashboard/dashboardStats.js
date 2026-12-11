@@ -18,7 +18,8 @@ import { isReadyMachine } from "../../utils/readyPopup.js";
 //   Pending Approvals = waiting for someone to approve (pending / review / draft)
 //   Pending POs       = approved or ordered, goods not received yet
 export const PO_AWAITING_APPROVAL = ["pending", "review", "draft"];
-export const PO_APPROVED_OPEN = ["approved", "ordered"];
+// "partial" (PR #575, owner 11:47): a partly received PO is approved and the rest has not come yet.
+export const PO_APPROVED_OPEN = ["approved", "ordered", "partial"];
 export function dashboardPOCounts(pos = []) {
   const st = (p) => String(p?.status || "").toLowerCase();
   const list = (Array.isArray(pos) ? pos : []).filter(Boolean);
