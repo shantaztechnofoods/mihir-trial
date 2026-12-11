@@ -63,10 +63,8 @@ const makeKeptChecks = (p, ok) => async (tag) => {
     built: performance.getEntriesByName("dash3d-built").length, frames: window.__dash3d ? window.__dash3d.frames : -1 }));
   ok(`${tag}: Line hides the scene (kept mounted, hidden), Line strip back`, k.kept && k.api && !(await p.locator("[data-floor-3d]").isVisible())
     && await p.locator("[data-production-line] [data-stage]").count() === 6, JSON.stringify(k));
-  await frameSettle(p);
-  const kf = await p.evaluate(() => window.__dash3d.frames);
   await p.waitForTimeout(800);
-  ok(`${tag}: the hidden scene draws no frames`, await p.evaluate(() => window.__dash3d.frames) === kf, `${k.frames} at hide, ${kf} settled`);
+  ok(`${tag}: the hidden scene draws no frames`, await p.evaluate(() => window.__dash3d.frames) === k.frames);
   await p.evaluate(() => { window.__keptApi = window.__dash3d; });
   await p.locator('[data-line-views] [data-view="3d"]').click(); await settle(p, 600);
   const back = await p.evaluate(() => ({ same: window.__keptApi === window.__dash3d, built: performance.getEntriesByName("dash3d-built").length,
