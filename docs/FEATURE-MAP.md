@@ -432,6 +432,12 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   Ticked "Attach" is ≥ 4.5:1 in light + dark (`.po-attach-on`); on a phone the ✕ remove-line column stays pinned at the right edge of
   the swipeable lines table, 44px — e2e `ui-polish-phone.mjs`.
   Save Draft `POModal.jsx:720`, Submit for Approval `POModal.jsx:724` → `handleCreatePO` `handlers.js:41` / `handleUpdatePO` `:89` (PO number from the DB, migration 074).
+* **Rate ₹0 check before saving a PO** (owner 2026-12-11 10:36): Save Draft or Submit for Approval with any line at rate ₹0
+  (or blank = 0) first shows an in-page question `ZeroRateConfirm.jsx` ("2 lines have rate ₹0: Bearing 6204, Belt A-42. Save anyway?",
+  **Go back and fix** focused / Esc / tap outside, **Save with ₹0** saves exactly as before). Never `window.confirm`. Guarded in
+  `POModal.jsx` `handleSave`, the one save path for every PO screen: + New PO, Low Stock card Create PO, Create Vendor PO wizard,
+  low-stock "Add All", and Edit PO (`PurchasePage.jsx`). Helpers `zeroRateLines` / `zeroRateMessage` in `poZeroRate.js`.
+  Tests `tests/poZeroRate.test.mjs`, e2e `tests/e2e/po-zero-rate.mjs` (1366 + 390).
 * **Approval column**: Approve `OrderPipelinePage.jsx:447` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:133`, Confirm Reject `:987`).
   **Costlier-than-last-time flag** `:437`: one amber line on the approval card when any line's rate is above the last price paid
   ("2 items costlier than last time · up to +32%", hover lists each item) — `costlierLines` / `costlierLabel` in `utils/priceHistory.js`.
@@ -733,7 +739,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 
 * **History & Reports** (`HistoryPage`, nav `history`): tabs Activity Log, Purchase History, Machine History, Inventory Movement,
   Current Stock, **Low Stock report**, Vendor History, Pending History, Reports Dashboard with an auto monthly report
-  (`HistoryPage.jsx:181-189`, `:924`); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
+  (`HistoryPage.jsx:181-189`, `:924`); Reports Dashboard "Total PO Value" / "Total POs", the Monthly / Vendor-wise Purchase Value charts and the monthly report's PO totals leave
+  rejected / cancelled POs out (`reportPOTotals`, `reportPOValueByVendor`, `reportMonthlyPOValue`, `reportVendorChartRows` in `poTotals.js`, rule = analytics `isCountedPO`; 2026-12-11); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:52-59`); Reset filters `:461`;
   Excel/CSV download `:491` (click = Excel, Shift-click or right-click = a real `.csv`; `reportExportFileName`); Save customer PDF `:500`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).

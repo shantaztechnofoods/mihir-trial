@@ -58,7 +58,7 @@ COMPONENT_MAP = [
     (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "keyboard-rows-cards"]),
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
-    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference"]),
+    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference", "po-zero-rate"]),
     (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
     (r"^(OwnerBrief|computeOwnerBrief)$", ["owner-brief"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
@@ -113,7 +113,7 @@ PATH_MAP = [
     (r"^src/modules/inward/", ["store-audit", "part-received-completes", "inward-outward-stock", "stress-fixes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
-    (r"^src/modules/(order-pipeline|vendors|analytics)/", ["ui-polish-phone", "perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media"]),
+    (r"^src/modules/(order-pipeline|vendors|analytics)/", ["ui-polish-phone", "perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "po-zero-rate"]),
     (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^src/modules/dashboard/", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
     # 2026-12-10 Owner Brief card: its pure maths + the Analytics money rules it reuses
@@ -153,6 +153,10 @@ def shard(k, n, only=None):
     t = timings()
     par = max(1, int(os.environ.get("E2E_PAR", "2")))
     suites = sorted(functional(only if only is not None else all_suites()), key=lambda s: (-t.get(s, 30.0), s))   # unknown suites count as 30 s
+    missing = [s for s in suites if s not in t]
+    if missing:   # say so, so timing drift shows in the log instead of hiding behind the 30 s default
+        print("::warning title=e2e timings::no CI timing in tests/e2e/timings.txt for: " + " ".join(missing)
+              + " (each counted as 30 s; shards may be unbalanced)", file=sys.stderr)
     bins = [[[0.0] * par, []] for _ in range(n)]
 
     def after(b, secs):
