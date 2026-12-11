@@ -129,8 +129,11 @@ test("(2) Machine Tracker's own CSS classes under 12px are lifted too (print pre
 test("(2) body text (sentences, labels, typed text) is 13px on a phone; nothing gets smaller", () => {
   const block = phoneBlock();
   const bodyRule = block.slice(block.indexOf("font-size: 12px !important;"), block.indexOf("font-size: 13px !important;"));
-  for (const el of ["p, li, label, textarea, select", ".leading-snug", String.raw`.text-\[12px\]`, ".text-xs"]) assert.ok(bodyRule.includes(el), `body rule covers ${el}`);
+  for (const el of ["p, li, label, .rcs-fix-note", ".leading-snug", String.raw`.text-\[12px\]`, ".text-xs"]) assert.ok(bodyRule.includes(el), `body rule covers ${el}`);
   assert.match(block, /font-size: 13px !important;/);
+  // CI caught this once: fields are 16px on a touch phone (shared/ui/touch.css, no iPhone zoom); a 13px
+  // !important rule made the SRM certificate boxes SMALLER. The floor never targets typed-text fields.
+  assert.doesNotMatch(block, /\b(input|textarea|select)\b/, "no field selectors in the phone text floor");
   assert.match(block, /:not\(\[class\]\)[\s\S]*?font-size: max\(13px, 1em\) !important;/, "class-less body text: at least 13px, never below what it inherits");
   // size only: the block sets nothing but font-size
   const decls = [...block.slice(0, block.lastIndexOf("}")).matchAll(/([a-z-]+)\s*:\s*[^;{}]+;/g)].map((m) => m[1]).filter((p) => !/^(not|is)$/.test(p));

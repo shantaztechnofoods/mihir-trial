@@ -64,8 +64,9 @@ const smallText = (p, scope) => p.evaluate((scope) => {
       const fs = parseFloat(cs.fontSize);
       const label = `${el.tagName.toLowerCase()}${el.className && typeof el.className === "string" ? "." + el.className.trim().split(/\s+/).slice(0, 3).join(".") : ""} ${fs}px "${(el.textContent || el.value || "").trim().slice(0, 30)}"`;
       if (fs < 11.95) out.meta.push(label);
-      const body = /^(P|LI|LABEL|TEXTAREA|INPUT|SELECT)$/.test(el.tagName);
-      if (body && fs < 12.95) out.body.push(label);
+      const body = /^(P|LI|LABEL)$/.test(el.tagName);
+      // typed text: 16px on a touch phone (shared/ui/touch.css) — never under 13px
+      if ((body || field) && fs < 12.95) out.body.push(label);
     }
   }
   return out;
