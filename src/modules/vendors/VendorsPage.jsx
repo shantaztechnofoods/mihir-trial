@@ -313,7 +313,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                       <Btn variant="mail"  size="xs" title={`Email ${v.name}`}
                            onClick={() => { window.location.href = `mailto:${String(v.email).trim()}`; }}><Glyph e="✉️" size={14} /></Btn>
                     )}
-                    {canDo("vendors","edit")   && <Btn variant="ghost" size="xs" onClick={() => { setEditingVendor(v); setShowModal(true); }}><Glyph e="✏️" size={14} /></Btn>}
+                    {canDo("vendors","edit")   && <Btn variant="ghost" size="xs" title={`Edit ${v.name}`} onClick={() => { setEditingVendor(v); setShowModal(true); }}><Glyph e="✏️" size={14} /></Btn>}
                     {canDo("vendors","delete") && <Btn variant="orange" size="xs" title={`Archive ${v.name}`} onClick={() => setConfirmDelete(v)}><Glyph e="🗄" size={14} /></Btn>}
                   </div>
                 </div>
@@ -354,7 +354,8 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
             // All POs for this vendor
             const vendorPOs     = posForVendor(pos, v);
             const totalValue    = vendorPOs.reduce((s, p) => s + (p.amount || 0), 0);
-            const pendingPOs    = vendorPOs.filter((p) => ["pending","approved","ordered"].includes(p.status));
+            // 2026-12-11 (residuals) — a partly received PO ("partial", PR #575) is still an open order for the rest.
+            const pendingPOs    = vendorPOs.filter((p) => ["pending","approved","ordered","partial"].includes(p.status));
             const receivedPOs   = vendorPOs.filter((p) => p.status === "received");
             const sortedByDate  = [...vendorPOs].sort((a, b) => dateSortValue(b.date) - dateSortValue(a.date));
             const lastPoDate    = [...receivedPOs].sort((a, b) => dateSortValue(b.date) - dateSortValue(a.date))[0]?.date || null;
@@ -512,7 +513,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                       <select value={vendorPOStatus} onChange={(e) => setVendorPOStatus(e.target.value)}
                               className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-[#111827] outline-none">
                         <option value="all">All statuses</option>
-                        {["draft","pending","approved","ordered","received","overdue","rejected","review"].map((s) => <option key={s} value={s}>{s}</option>)}
+                        {["draft","pending","approved","ordered","partial","received","overdue","rejected","review"].map((s) => <option key={s} value={s}>{s}</option>)}
                       </select>
                     </div>
                   )}
