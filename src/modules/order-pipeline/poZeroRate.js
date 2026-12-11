@@ -28,3 +28,10 @@ export function zeroRateMessage(lines) {
 
 export const ZERO_RATE_FIX_LABEL = "Go back and fix";
 export const ZERO_RATE_SAVE_LABEL = "Save with ₹0";
+// 2026-12-11 (PO audit 08 #7) — after "Go back and fix" the line's rate cannot be typed in place,
+// and nothing said how to fix it. This line says how.
+export const ZERO_RATE_FIX_HINT = "To fix it: remove the line with ✕, then add it again with its rate.";
+
+// 2026-12-11 (PO audit 08 #8) — shown under the item search when the chosen vendor has no linked
+// items (a vendor added just now). The filter itself is unchanged; this only says how to recover.
+export const PO_NO_LINKED_ITEMS_HINT = "No items are linked to this vendor yet. Open the item in Item Master, edit it and add this vendor under Linked Vendors.";
