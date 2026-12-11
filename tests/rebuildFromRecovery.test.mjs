@@ -57,6 +57,10 @@ test("every forward migration, in number order, never a rollback", () => {
   assert.ok(list.length > 50);
   assert.deepEqual(list, [...list].sort());
   assert.ok(list.every((f) => !/rollback/i.test(f)));
+  // letter-suffixed migrations (079b_, 085d_) are real forward migrations: none may be skipped
+  const all = fs.readdirSync(dir.pathname).filter((f) => f.endsWith(".sql") && !/rollback/i.test(f));
+  assert.deepEqual(list, [...all].sort());
+  assert.ok(list.includes("079b_advisor_indexes.sql") && list.includes("085d_mt_sheet_recent_details.sql"));
   assert.ok(migrationList(dir.pathname, "010").every((f) => f.slice(0, 3) <= "010"));
   assert.equal(fixMigrationSql("036_x.sql", "a\nRELEASE FROM THE RACK\nb"), "a\n-- RELEASE FROM THE RACK\nb");
   assert.equal(fixMigrationSql("037_x.sql", "RELEASE FROM THE RACK"), "RELEASE FROM THE RACK");

@@ -240,8 +240,10 @@ the new project's first own backup.
 ## 5. Recovery drill (run 2026-12-11; isolated, nothing written to Live or Trial)
 
 * **Environment:** local PostgreSQL 16 in a disposable container, database `erp_recovery_demo`.
-* **Schema:** `rebuild-from-recovery.mjs --schema --local-stubs` applied all 92 forward migrations
-  (`001` … `096`) in 3.5 s. Result: 30 tables (RLS on for all 30), 158 functions, 80 policies,
+* **Schema:** `rebuild-from-recovery.mjs --schema --local-stubs` applied 92 forward migrations
+  (`001` … `096`) in 3.5 s. Review found that this drill skipped the two letter-suffixed migrations
+  `079b_advisor_indexes.sql` and `085d_mt_sheet_recent_details.sql`; the script now includes them
+  (94 forward migrations), and a test fails if any forward migration is left out. Result: 30 tables (RLS on for all 30), 158 functions, 80 policies,
   52 triggers.
 * **Data:** a service key cannot be used here, so the real ZIP
   `shantaz-erp-db-kneklzurkwayfpawtdvf-20261211-0756Z.zip` could not be downloaded from the private

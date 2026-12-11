@@ -87,7 +87,7 @@ export function planRebuild(a) {
 
 /** Migration files to apply, in order, rollbacks excluded. */
 export function migrationList(dir, upTo = null) {
-  return fs.readdirSync(dir).filter((f) => /^\d{3}_.*\.sql$/.test(f) && !/rollback/i.test(f)).sort()
+  return fs.readdirSync(dir).filter((f) => /^\d{3}[a-z]?_.*\.sql$/.test(f) && !/rollback/i.test(f)).sort()
     .filter((f) => !upTo || f.slice(0, 3) <= String(upTo).padStart(3, "0"));
 }
 
