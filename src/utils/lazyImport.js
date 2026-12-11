@@ -228,3 +228,30 @@ export function runPrefetchQueue(queue, {
   return next;
 }
 
+
+// 2026-12-11 (perf/role-aware-prefetch, audit 04-8) — background warm-up used to
+// download every page chunk (and the charts chunk) for every role, also on
+// "Data saver" / 2G phones. Loading only: opening a page still loads its code
+// on demand exactly as before, and hover / focus warm-up is unchanged.
+
+/** True when the browser asks us to save data (Data saver on, or a 2G link).
+ *  Background prefetch is skipped then; nothing else changes. */
+export function saveDataConnection(nav = typeof navigator !== "undefined" ? navigator : undefined) {
+  const c = nav && nav.connection;
+  if (!c) return false;
+  if (c.saveData === true) return true;
+  return /(^|-)2g$/i.test(String(c.effectiveType || ""));
+}
+
+/** Wrap a page loader so background prefetch only fetches pages the signed-in
+ *  role may open. `canOpen(id)` is asked when the page's turn comes (not when
+ *  the queue is built), so a role that finishes loading late is still honoured.
+ *  No `canOpen` = old behaviour (every page). A throwing `canOpen` = skip. */
+export function roleAwareLoad(load, canOpen) {
+  if (typeof canOpen !== "function") return load;
+  return (id) => {
+    let ok = false;
+    try { ok = !!canOpen(id); } catch { ok = false; }
+    return ok ? load(id) : undefined;
+  };
+}
