@@ -102,7 +102,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
   const fmtVal = (v) => {
     if (v >= 10000000) return `${curr}${(v / 10000000).toFixed(1)}Cr`;
     if (v >= 100000)   return `${curr}${(v / 100000).toFixed(1)}L`;
-    if (v >= 1000)     return `${curr}${(v / 1000).toFixed(0)}K`;
+    if (v >= 1000)     return `${curr}${Number((v / 1000).toFixed(1))}K`;   // residuals 2026-12-11: toFixed(0) showed ₹1,500 as ₹2K (₹4,000 still "₹4K")
     return `${curr}${Math.round(Number(v) || 0).toLocaleString("en-IN")}`;
   };
 
