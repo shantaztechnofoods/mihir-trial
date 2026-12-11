@@ -34,6 +34,7 @@
     "shared/components/DebouncedSearchInput.jsx",
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
+    "shared/components/OfflineRetry.jsx",
     "shared/components/PriceHistory.jsx",
     "shared/components/SafeBoundary.jsx",
     "shared/format.js",
@@ -51,6 +52,7 @@
     "utils": [
       "utils/gst.js",
       "utils/inFlight.js",
+      "utils/lazyImport.js",
       "utils/parseDate.js",
       "utils/poReceive.js",
       "utils/poTemplate.js",

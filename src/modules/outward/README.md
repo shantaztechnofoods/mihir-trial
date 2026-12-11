@@ -19,6 +19,8 @@ Stock movements: Outward (manual issue and BOM issue to a rack or straight to pr
 | `historyQty.js` | 19 — Outward History "Qty" cell: never adds different units together (`historyQtyLabel`) |
 | `toastDuration.js` | 7 — how long an Outward toast stays: only a finite number above 0 sets it, else 3.5 s (`toastDurationMs`) |
 | `issueGuards.js` | 29 — BOM issue: the serial is checked again right before the machine is created (`activeSerialClash`, 2026-12-07) |
+| `lazyBom.jsx` | BOM editor parts (BOMDrawer, Paste from Excel, line check points, checklist slots) load from their own chunk after the page draws, through `../bom/index.js` (perf WP8, 2026-12-11) |
+| `outwardDraft.js` | Manual Outward draft: a half-filled entry survives a refresh, one per user, never issued by itself (audit 07-6, 2026-12-11) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `OutwardPage`
