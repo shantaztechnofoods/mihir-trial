@@ -15,7 +15,8 @@ const code = mig.split("\n").filter((l) => !/^\s*--/.test(l)).join("\n");
 test("100: the entry point is a dry run unless told otherwise, and uses the sheet pairing-key auth", () => {
   assert.match(code, /function public\.mt_emergency_import\(\s*p_key\s+text,\s*p_entries\s+jsonb,\s*p_dry_run\s+boolean default true\s*\)/);
   assert.match(code, /v_client := public\.mt_sheet_auth\(p_key\);/);
-  assert.match(code, /if v_dry then\s+raise exception using errcode = 'P0D01'/);
+  assert.match(code, /if v_dry then\s+raise exception using errcode = 'P0D02'/);
+  assert.match(code, /when sqlstate 'P0D02' then\s+null;/);
 });
 
 test("100: only the entry point is callable by anon; helpers are revoked", () => {

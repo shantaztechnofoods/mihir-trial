@@ -180,6 +180,19 @@ SELECT pg_temp.chk('5 the same line twice in ONE call is applied once',
      '[{"id":"EM-202612111040-bb0001","action":"📝 Note","machine":"SN-E1","detail":"twice","who":"👤 Ravi Kumar"},{"id":"EM-202612111040-bb0001","action":"📝 Note","machine":"SN-E1","detail":"twice","who":"👤 Ravi Kumar"}]'))::jsonb
      -> 'counts') = '{"applied":1,"needs_review":0,"refused":0,"duplicate":1}'::jsonb);
 
+-- ── 5b. a dry run sees the batch as a whole (Release after a Hold of the same machine) ──
+INSERT INTO t_fp SELECT 'before_5b', pg_temp.fp();
+INSERT INTO t_out SELECT 'dry_seq', pg_temp.q_anon(format($q$SELECT public.mt_emergency_import(%L, %L::jsonb, true)::text$q$, :KEY,
+  '[{"id":"EM-202612111050-cc0001","action":"⛔ Hold","machine":"SN-E2","detail":"qc","who":"👤 Ravi Kumar","at":"2026-12-11T05:20:00.000Z"},{"id":"EM-202612111051-cc0002","action":"▶️ Release hold","machine":"SN-E2","detail":"qc done","who":"👤 Ravi Kumar","at":"2026-12-11T05:21:00.000Z"}]'))::jsonb;
+SELECT pg_temp.chk('5b dry run predicts Hold then Release of the same machine both applied',
+  pg_temp.st('dry_seq', 'EM-202612111050-cc0001') = 'applied' AND pg_temp.st('dry_seq', 'EM-202612111051-cc0002') = 'applied');
+SELECT pg_temp.chk('5b that dry run wrote nothing', (SELECT v FROM t_fp WHERE name = 'before_5b') = pg_temp.fp());
+INSERT INTO t_out SELECT 'live_seq', pg_temp.q_anon(format($q$SELECT public.mt_emergency_import(%L, %L::jsonb, false)::text$q$, :KEY,
+  '[{"id":"EM-202612111050-cc0001","action":"⛔ Hold","machine":"SN-E2","detail":"qc","who":"👤 Ravi Kumar","at":"2026-12-11T05:20:00.000Z"},{"id":"EM-202612111051-cc0002","action":"▶️ Release hold","machine":"SN-E2","detail":"qc done","who":"👤 Ravi Kumar","at":"2026-12-11T05:21:00.000Z"}]'))::jsonb;
+SELECT pg_temp.chk('5b the live run does exactly what the dry run said',
+  (SELECT v -> 'results' FROM t_out WHERE name = 'dry_seq') = (SELECT v -> 'results' FROM t_out WHERE name = 'live_seq')
+  AND (SELECT NOT hold_active FROM public.machine_log WHERE id = 1002));
+
 -- ── 6. the record is append-only and Super Admin read only ───────────────────
 -- UPDATE / DELETE refused even as the superuser (reject_immutable_change, 012)
 DO $$ BEGIN
@@ -191,7 +204,7 @@ DO $$ BEGIN
   EXCEPTION WHEN check_violation THEN PERFORM pg_temp.chk('6 DELETE refused', true); END;
 END $$;
 SELECT pg_temp.chk('6 Super Admin reads every import row',
-  pg_temp.q_user(:SA, $q$SELECT count(*)::text FROM public.mt_emergency_imports$q$) = '11');
+  pg_temp.q_user(:SA, $q$SELECT count(*)::text FROM public.mt_emergency_imports$q$) = '13');
 SELECT pg_temp.chk('6 a Production user reads none',
   pg_temp.q_user(:PRD, $q$SELECT count(*)::text FROM public.mt_emergency_imports$q$) = '0');
 
@@ -207,7 +220,7 @@ SELECT pg_temp.chk('8 rollback drops the three functions',
   to_regprocedure('public.mt_emergency_import(text,jsonb,boolean)') IS NULL
   AND to_regprocedure('public.mt_emergency_who(text)') IS NULL
   AND to_regprocedure('public.mt_emergency_apply_one(uuid,bigint,text,text,text,timestamptz)') IS NULL);
-SELECT pg_temp.chk('8 rollback keeps the import record', (SELECT count(*) FROM public.mt_emergency_imports) = 11);
+SELECT pg_temp.chk('8 rollback keeps the import record', (SELECT count(*) FROM public.mt_emergency_imports) = 13);
 
 SELECT CASE WHEN count(*) FILTER (WHERE NOT ok) = 0 THEN 'PASSED ' ELSE 'FAILED ' END || count(*) FILTER (WHERE ok) || '/' || count(*) FROM t_results;
 SELECT 'FAIL ' || name FROM t_results WHERE NOT ok;

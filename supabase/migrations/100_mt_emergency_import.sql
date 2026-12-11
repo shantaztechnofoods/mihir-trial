@@ -38,10 +38,11 @@
 --   * Idempotent: an Entry ID already in mt_emergency_imports is skipped
 --     ('duplicate'); a per-ID advisory lock stops two parallel runs applying it twice.
 --   * Lines are processed oldest first (by "at", then by position).
---   * p_dry_run (DEFAULT true) runs every check AND the real operation inside a
---     sub-transaction that is always rolled back: the answer is exactly what a
---     live run would do, and nothing is written (no import row, no audit row,
---     no machine change).
+--   * p_dry_run (DEFAULT true) runs the WHOLE batch exactly like a live run
+--     (every check, the real operations, import rows, audit rows) and then rolls
+--     the whole batch back in one go: the answer is exactly what a live run would
+--     do (a Release after a Hold in the same batch included), and nothing is
+--     written (no import row, no audit row, no machine change, no last_seen_at).
 --
 -- Security
 --   * Same pairing-key auth as 085/097 (public.mt_sheet_auth): an unapproved or
@@ -251,6 +252,7 @@ begin
   v_old_claims := current_setting('request.jwt.claims', true);
   v_old_role   := current_setting('request.jwt.claim.role', true);
 
+  begin   -- whole batch; a dry run rolls it all back at the end (P0D02)
   for v_e in
     select e.v from jsonb_array_elements(v_list) with ordinality e(v, n)
      order by (case when jsonb_typeof(e.v) = 'object' and coalesce(e.v ->> 'at', '') ~ '^\d{4}-\d{2}-\d{2}'
@@ -306,13 +308,8 @@ begin
         perform pg_catalog.set_config('request.jwt.claims',
           jsonb_build_object('sub', v_uid::text, 'role', 'authenticated')::text, true);
         v_res := public.mt_emergency_apply_one(v_uid, v_mid, v_act, v_detail, v_id, v_at);
-        if v_dry then
-          raise exception using errcode = 'P0D01', message = 'mt_emergency_import dry run';
-        end if;
       exception
-        when sqlstate 'P0D01' then
-          null;                                       -- dry run: everything above rolled back, v_res kept
-        when others then
+        when others then                              -- an ERP rule refused it: this line's changes are rolled back
           v_err := sqlerrm;
           v_res := jsonb_build_object('status', 'needs_review', 'op', 'none',
                                       'note', 'The ERP refused it: ' || left(v_err, 300));
@@ -328,8 +325,8 @@ begin
     v_results := v_results || jsonb_build_array(v_out);
     v_counts := jsonb_set(v_counts, array[v_status], to_jsonb((v_counts ->> v_status)::int + 1));
 
-    -- 5. record + audit (live only)
-    if not v_dry then
+    -- 5. record + audit (a dry run rolls these back with the batch)
+    begin
       insert into public.mt_emergency_imports (entry_id, payload, status, result, imported_by)
       values (v_id, v_e, v_status, v_out, 'sheet client #' || v_client);
 
@@ -343,12 +340,17 @@ begin
               v_bom, nullif(v_serial, ''),
               jsonb_build_object('entryId', v_id, 'status', v_status, 'machineId', v_mid, 'sheetClient', v_client,
                                  'line', v_e, 'result', v_out, 'via', 'mt_emergency_import'));
-    end if;
+    end;
   end loop;
 
-  if not v_dry then
-    update public.sheet_sync_clients set last_seen_at = now() where id = v_client;
+  update public.sheet_sync_clients set last_seen_at = now() where id = v_client;
+  if v_dry then
+    raise exception using errcode = 'P0D02', message = 'mt_emergency_import dry run';
   end if;
+  exception
+    when sqlstate 'P0D02' then
+      null;   -- dry run: the whole batch is rolled back; v_results / v_counts are kept
+  end;
 
   return jsonb_build_object('ok', true, 'dry_run', v_dry, 'client', v_client,
                             'counts', v_counts, 'results', v_results, 'server_time', now());
