@@ -94,6 +94,9 @@ export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(lo
 
 export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(loadUsersRolesModule).then((m) => m.RoleManagementPage));
 
+// WhatsApp unread badge poll (2026-12-11, owner 11:47 item 11): every 5 minutes, not every minute.
+export const WA_UNREAD_POLL_MS = 5 * 60 * 1000;
+
 // 2026-11-04 (fix/harden-2) — sentinels: "no usable local cache" for the
 // local-mode useState initialisers below (corrupt JSON / wrong shape).
 export const NO_LOCAL_LIST = Object.freeze([]);
@@ -360,21 +363,28 @@ export default function App() {
   // sidebar that shows it, rather than inside the WhatsApp page — which only
   // exists while someone is already looking at it.
   //
-  // Deliberately cheap: nothing at all unless a key is configured, once a
-  // minute, paused on a hidden tab, and silent on failure — a sidebar number
+  // Deliberately cheap: nothing at all unless a key is configured, every
+  // 5 minutes, paused on a hidden tab, and silent on failure — a sidebar number
   // is never worth an error message.
+  // 2026-12-11 (owner 11:47, item 11; Sentry: /api/whatsapp-chats avg 6.2 s,
+  // 1,360 calls in 14 days) — every 5 minutes instead of every minute, and
+  // never a second request while one is still running.
   const [waUnread, setWaUnread] = useState(0);
   useEffect(() => {
     if (!settings.waApiKey) { setWaUnread(0); return; }
     let stop = false;
+    let inFlight = false, again = false;
     const poll = async () => {
       if (document.hidden) return;
+      if (inFlight) { again = true; return; }   // one request at a time; recount once it is back
+      inFlight = true;
       try {
         const { callWhatsAppFn } = await import("../stores/adminApi.js");
         const res = await callWhatsAppFn("whatsapp-chats", { apiKey: settings.waApiKey });
         if (stop || !res?.success) return;
         setWaUnread(waUnreadCount(res.chats || [], waReadSeen()));
       } catch { /* a sidebar count is not worth surfacing a failure for */ }
+      finally { inFlight = false; if (again && !stop) { again = false; poll(); } }
     };
     // Recount the moment a thread is read, instead of waiting out the
     // interval — a badge still showing "1" over an opened chat is worse than
@@ -382,7 +392,7 @@ export default function App() {
     const onSeen = () => { poll(); };
     window.addEventListener("erp-wa-seen", onSeen);
     poll();
-    const t = setInterval(poll, 60000);
+    const t = setInterval(poll, WA_UNREAD_POLL_MS);
     return () => { stop = true; clearInterval(t); window.removeEventListener("erp-wa-seen", onSeen); };
   }, [settings.waApiKey]);
 

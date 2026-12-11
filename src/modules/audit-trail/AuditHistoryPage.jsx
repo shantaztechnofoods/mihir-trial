@@ -48,6 +48,7 @@ const TYPE_META = {
   po_ordered:            { label: "Order Placed",         color: "#2640B0" },
   po_received:           { label: "PO Received",          color: "#047857" },
   po_short_received:     { label: "PO Short Received",    color: "#b45309" },
+  po_submitted:          { label: "PO Sent for Approval", color: "#2563eb" },
   po_receive_reversed:   { label: "Receive Reversed",     color: "#b45309" },
   po_deleted:            { label: "PO Deleted",           color: "#64748b" },
   po_deleted_received:   { label: "PO Deleted (Received)",color: "#b91c1c" },

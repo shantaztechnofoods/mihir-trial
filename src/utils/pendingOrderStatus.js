@@ -9,7 +9,8 @@ import { localIsoDate } from "../stores/localDate.js";
 import { parseDisplayDate } from "./parseDate.js";
 
 // Status values used by the Order Pipeline (OrderPipelinePage coveredByActivePO).
-const OPEN_STATUSES = ["pending", "review", "approved", "ordered", "overdue"];
+// "partial" (owner yes 2026-12-11): a partly received PO is still on order for what has not come yet.
+const OPEN_STATUSES = ["pending", "review", "approved", "ordered", "overdue", "partial"];
 const DRAFT_STATUSES = ["draft"];
 
 // "12 Dec 2026" (what Confirm Order stores) or "2026-12-12" → "2026-12-12"; else null.

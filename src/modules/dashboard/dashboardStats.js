@@ -10,6 +10,34 @@
 //     DO block), rounded with roundQty.
 import { readDeptWorkflowSettings, isHoldOverdue, isAcceptOverdue, handoverClockStart, machineDeptTimer } from "../../utils/handoverLogic.js";
 import { roundQty } from "../../shared/format.js";
+import { isReadyMachine } from "../../utils/readyPopup.js";
+
+// 2026-12-11 (owner 11:47, numbers audit #5) — the two PO tiles counted one number twice:
+// "Pending POs" (pending/review/draft, captioned "awaiting approval") and "Pending Approvals"
+// (pending, "awaiting review"). Each tile now counts its OWN statuses:
+//   Pending Approvals = waiting for someone to approve (pending / review / draft)
+//   Pending POs       = approved or ordered, goods not received yet
+export const PO_AWAITING_APPROVAL = ["pending", "review", "draft"];
+export const PO_APPROVED_OPEN = ["approved", "ordered"];
+export function dashboardPOCounts(pos = []) {
+  const st = (p) => String(p?.status || "").toLowerCase();
+  const list = (Array.isArray(pos) ? pos : []).filter(Boolean);
+  return {
+    awaitingApproval: list.filter((p) => PO_AWAITING_APPROVAL.includes(st(p))).length,
+    approvedNotReceived: list.filter((p) => PO_APPROVED_OPEN.includes(st(p))).length,
+  };
+}
+
+// 2026-12-11 (owner 11:47, numbers audit #9) — ONE definition of "Ready" and "in progress" for the
+// Dashboard tiles and the Production overview line. Ready = isReadyMachine (completed, or at stage
+// Ready — the Owner Brief, the Ready popup and the Ready stage tile use the same rule). In progress =
+// every other machine, BOM Issued included. The "In Production" tile used to leave BOM Issued out
+// while the overview line counted it, and "Machines Ready" left stage-Ready machines out.
+export function machineCounts(machineLog = []) {
+  const list = (Array.isArray(machineLog) ? machineLog : []).filter(Boolean);
+  const ready = list.filter(isReadyMachine).length;
+  return { ready, inProgress: list.length - ready };
+}
 
 // isOpenJob: pendingItemIsOpen from stores/pendingItemsStore.js (passed in so this file stays store-free).
 export function productionOverview({ machineLog = [], handovers = [], pendingHandoverItems = [], settings = {}, now = Date.now(), isOpenJob = Boolean } = {}) {

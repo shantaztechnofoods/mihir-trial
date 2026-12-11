@@ -18,7 +18,7 @@ import { OrgStep } from "../../shared/ui/OrgLayout.jsx";
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
-import { applyIssueQtyInput } from "./issueQtyInput.js";
+import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
 import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx";   // 2026-12-07 guard (finding 1): wait for the outward row
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
@@ -56,7 +56,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const canIssueStock = canDo("outward", "bom") && !!(serialNo && String(serialNo).trim());
   const [editSaving,    setEditSaving]    = useState(false);
   const [showCostPanel, setShowCostPanel] = useState(false);
-  const [materialBlock, setMaterialBlock] = useState(false);
+  const [materialBlock, setMaterialBlock] = useState(false); const [zeroWarn, setZeroWarn] = useState(null);   // zeroWarn: rack issue with parts at 0 (item 8)
   // Pre-issue check — which rows have their checklist / serials open, and
   // whether only the items still to resolve are listed.
   const [cpOpen, setCpOpen] = useState({});
@@ -398,7 +398,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   // becomes a "Part not issued at BOM Outward" pending job (shortToPending
   // below). Only an unticked, unexplained line still blocks.
   const rackIncomplete = () => enriched.filter((i) => !skippedCodes.has(i.code) && !isItemChecked(i.code));
-  const doIssue = async (chosenDest, { durationConfirmed = false, slot = null } = {}) => {
+  const doIssue = async (chosenDest, { durationConfirmed = false, slot = null, zeroConfirmed = false } = {}) => {
     if (issuing || issueLock.held) return;  // duplicate production-issue guard (state + sync lock)
     if (!canIssueStock) return;             // no permission, or no serial → no machine record
     // 2026-10-31 M/R sets — a rack is filled only with its OWN BOM complete:
@@ -539,7 +539,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       return;
     }
 
-    if (!issueLock.tryAcquire()) return;
+    if (rackZeroGate({ zeroConfirmed, finalDest, serialNo, rackSet, checkedE, skippedCodes, chosenDest, slot, setZeroWarn, closeOthers: () => { setShowDestChoice(false); setShowCPBrief(false); } }) || !issueLock.tryAcquire()) return;
     setShowDestChoice(false);
     setDestError("");
     setCriticalErr("");
@@ -1607,7 +1607,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           modal. Triggered by doIssue() when there's a serial number and no
           destination has been chosen yet. Either button commits the issue
           with the chosen destination. */}
-      {showDestChoice && (
+      <RackZeroWarn warn={zeroWarn} issuing={issuing} onClose={() => setZeroWarn(null)} onConfirm={() => doIssue(zeroWarn.dest, { durationConfirmed: true, slot: zeroWarn.slot, zeroConfirmed: true })} />{showDestChoice && (
         <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={(e) => e.target === e.currentTarget && !issuing && setShowDestChoice(false)}>

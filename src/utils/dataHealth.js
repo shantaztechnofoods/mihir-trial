@@ -21,7 +21,7 @@ export const MAX_EXAMPLES = 5;
 export const STUCK_FACTOR = 3;
 
 // POs whose lines must be complete: approved onwards.
-const APPROVED_PO_STATUSES = ["approved", "ordered", "received"];
+const APPROVED_PO_STATUSES = ["approved", "ordered", "received", "partial"];
 
 const str = (v) => (v == null ? "" : String(v)).trim();
 const normCode = (v) => str(v).toUpperCase().replace(/\s+/g, "");

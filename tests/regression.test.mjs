@@ -319,6 +319,8 @@ const AUDIT_EVENT_TYPES = [
   "po_created", "po_received", "po_deleted", "po_deleted_received",
   // 2026-12-05 — partial PO receive: one event per line that came in short.
   "po_short_received",
+  // 2026-12-11 (owner yes 11:47, item 3) — a draft PO sent for approval (draft → pending).
+  "po_submitted",
   "inward_manual",
   // 2026-12-05 — admin Undo of a wrong Inward or Manual Outward entry.
   "stock_entry_undone",
