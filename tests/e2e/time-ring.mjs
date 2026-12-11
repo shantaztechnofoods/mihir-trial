@@ -38,7 +38,12 @@ await p.locator("#login-username").waitFor({ timeout: 15000 }).catch(() => {});
 await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
 await login(p, "mech", "mech123");
 await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click().catch(() => {});
-await p.waitForTimeout(1200);
+// Wait for the rings themselves, not a fixed 1200 ms (CI flake on main fabf604: getComputedStyle(null) because
+// .mt-tring-val was not rendered yet). The suite expects 5 working cards, each ring with its value arc + track.
+await p.waitForFunction(() => {
+  const rings = document.querySelectorAll("[data-time-ring]");
+  return rings.length >= 5 && [...rings].every((r) => r.querySelector(".mt-tring-val") && r.querySelector(".mt-tring-track"));
+}, null, { timeout: 15000 }).catch(() => {});
 const read = () => p.evaluate(() => {
   const rings = [...document.querySelectorAll("[data-time-ring]")].map((r) => {
     const v = r.querySelector(".mt-tring-val"); const rr = r.getBoundingClientRect();
