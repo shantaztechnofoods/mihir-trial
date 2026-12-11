@@ -27,3 +27,32 @@ export function reportPOValueByVendor(pos, isCounted) {
   });
   return out;
 }
+
+// 2026-12-11 (same approval) — the Reports Dashboard charts used every PO too: the tile showed the
+// counted value while "Monthly Purchase Value" / "Vendor-wise Purchase Value" added rejected ones in.
+
+/** [{ month, amount }] for the "Monthly Purchase Value" chart, counted POs only (same keys and order as before). */
+export function reportMonthlyPOValue(pos, isCounted) {
+  const map = {};
+  reportPOs(pos, isCounted).forEach((p) => {
+    if (!p.date) return;
+    const d = new Date(p.date);
+    if (isNaN(d)) return;
+    const key = d.toLocaleString("en-IN", { month: "short", year: "2-digit" });
+    map[key] = (map[key] || 0) + amountOf(p);
+  });
+  return Object.entries(map).map(([month, amount]) => ({ month, amount }));
+}
+
+/**
+ * Bars for the "Vendor-wise Purchase Value" chart from the Vendor History rows (already filtered by
+ * date / vendor / search). Uses each row's countedValue / countedOrders, so a vendor whose only POs
+ * were rejected or cancelled has no bar. Top `limit` by counted value.
+ */
+export function reportVendorChartRows(vendorRows, limit = 8) {
+  return (Array.isArray(vendorRows) ? vendorRows : [])
+    .filter((v) => v && (v.countedOrders || 0) > 0)
+    .sort((a, b) => (b.countedValue || 0) - (a.countedValue || 0))
+    .slice(0, limit)
+    .map((v) => ({ name: v.vendor.length > 14 ? v.vendor.slice(0, 13) + "…" : v.vendor, value: v.countedValue || 0 }));
+}
