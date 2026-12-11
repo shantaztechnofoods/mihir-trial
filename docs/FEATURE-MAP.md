@@ -78,7 +78,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   with a Close button instead of a blank page.
 * **Offline banner** (`shared/components/OfflineBanner.jsx`, `utils/online.js`): shows "no internet", and buttons
   marked `data-needs-net` refuse to save while offline (no offline queue; owner decision 3 Nov).
-* **Sentry** error reporting (`shared/sentry.js`), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
+* **Sentry** error reporting (`shared/sentry.js`; env-driven: `VITE_SENTRY_DSN`, release = build tag, environment = `VITE_ERP_INSTANCE`; see `docs/DEPLOY.md` §7), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
   **motion** (count-ups, view transitions, celebrate tick; `shared/motion/*`, `utils/worldMotion.js`).
 * **Motion 4** (2026-12-09, owner "logic badalna nahi … jitna accha touch de pao", visual only; `shared/ui/motion4.css`,
   imported once in `main.jsx`): named tokens `--dur-fast/base/slow`, `--ease-in-out`, `--ease-spring`, `--stagger`; stat
