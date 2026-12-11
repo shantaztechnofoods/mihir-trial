@@ -55,6 +55,7 @@
       "utils/inFlight.js",
       "utils/parseDate.js",
       "utils/priceHistory.js",
+      "utils/safeUrl.js",
       "utils/settle.js",
       "utils/storage.js",
       "utils/vendorPreference.js"
