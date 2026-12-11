@@ -17,7 +17,8 @@ import "./history.css";
 import { parseReportDate } from "./reportCenterLogic.js";
 // 2026-12-11 — rejected / cancelled POs are not spend (same rule as Analytics and the Owner Brief).
 import { isCountedPO } from "../analytics/index.js";
-import { reportPOTotals, reportPOValueByVendor, reportMonthlyPOValue, reportVendorChartRows } from "./poTotals.js";
+import { reportPOTotals, reportPOValueByVendor, reportMonthlyPOValue, reportVendorChartFromPOs } from "./poTotals.js";
+import { inwardEntriesByMonth, unitsLabel, machinesCompletedSince, THIS_DEVICE } from "./reportNumbers.js";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
 
@@ -431,8 +432,9 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
 
   // ── REPORTS: computed ──
   // Rejected / cancelled POs are left out of both charts, same as the Total PO Value tile (2026-12-11).
+  // Both are all-time (the filter bar is hidden on this tab), months oldest → newest (owner 11:47).
   const monthlyPurchase = reportMonthlyPOValue(pos, isCountedPO);
-  const vendorPurchase = reportVendorChartRows(vendorRows, 8);
+  const vendorPurchase = reportVendorChartFromPOs(pos, isCountedPO, 8);
   const machineStatus = (() => {
     const c = { completed: 0, active: 0 };
     machineLog.forEach((m) => { c[m.status] = (c[m.status] || 0) + 1; });
@@ -452,17 +454,9 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     });
     return Object.values(map).sort((a,b) => b.qty - a.qty).slice(0, 10);
   })();
-  const inwardByMonth = (() => {
-    const map = {};
-    inwardLog.forEach((e) => {
-      if (!e.date) return;
-      const d = new Date(e.date);
-      if (isNaN(d)) return;
-      const key = d.toLocaleString("en-IN", { month: "short", year: "2-digit" });
-      map[key] = (map[key] || 0) + (e.qty || 0);
-    });
-    return Object.entries(map).map(([month, qty]) => ({ month, qty }));
-  })();
+  // 2026-12-11 (owner 11:47) — entries per month, oldest → newest. Nos, Meter and Pcs are never
+  // added together; the quantity per unit shows in the tooltip (reportNumbers.js).
+  const inwardByMonth = inwardEntriesByMonth(inwardLog).map((r) => ({ ...r, unitsText: unitsLabel(r.units) }));
 
   const CARD_STYLE = { background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)", borderRadius: 12 };
 
@@ -514,7 +508,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Activity Log</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(activityRows.length, "record")} — every ERP action is permanently logged here</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(activityRows.length, "record")} {THIS_DEVICE} — every ERP action is permanently logged here</div>
               </div>
               <HRExportBar onCSV={()=>hrExportCSV(activityExport,activityCols,"activity-log")} onExcel={()=>hrExportExcel(activityExport,activityCols,"activity-log")} onPDF={()=>hrExportPDF("Activity Log",activityExport,activityCols,rptCompany(settings))} />
             </div>
@@ -928,7 +922,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                 const monthInward = inwardLog.filter(r => new Date(r.date || r.receivedAt) >= monthStart);
                 const monthOutward = outwardLog.filter(r => new Date(r.date || r.issuedAt) >= monthStart);
                 const monthAudit = auditLog.filter(a => new Date(a.ts) >= monthStart);
-                const completedMachines = monthMachines.filter(m => m.status === "completed");
+                // 2026-12-11 (owner 11:47) — completed THIS month by completedDate, wherever it started.
+                const completedMachines = machinesCompletedSince(machineLog, monthStart.getTime());
                 const activeMachines = monthMachines.filter(m => m.status !== "completed");
                 // Rejected / cancelled POs are left out of the count, the value and the vendor split.
                 const monthTotals = reportPOTotals(monthPOs, isCountedPO);
@@ -967,7 +962,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                 report += `Outward Issues: ${monthOutward.length}\n`;
 
                 report += `\n── AUDIT ACTIVITY ──\n`;
-                report += `Total Actions Logged: ${monthAudit.length}\n`;
+                report += `Total Actions Logged ${THIS_DEVICE}: ${monthAudit.length}\n`;
                 const moduleCounts = {};
                 monthAudit.forEach(a => { moduleCounts[a.module || "other"] = (moduleCounts[a.module || "other"] || 0) + 1; });
                 if (Object.keys(moduleCounts).length > 0) {
@@ -1109,16 +1104,16 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
 
               {/* Inward Report */}
               <div className="rounded-xl p-4" style={CARD_STYLE}>
-                <div className="text-xs font-bold text-slate-900 mb-3">Inward Report — Monthly Volume</div>
+                <div className="text-xs font-bold text-slate-900 mb-3">Inward Report — Entries per Month</div>
                 {inwardByMonth.length === 0 ? <div className="text-center text-slate-600 py-8 text-xs">No inward data</div> : (
                   <ChartSlot height={160} drawIn="history-inward">{({ ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip }) => (
                   <ResponsiveContainer width="100%" height={160}>
                     <BarChart data={inwardByMonth} margin={{top:4,right:4,left:0,bottom:4}}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.04)" />
                       <XAxis dataKey="month" tick={{fill:"#475569",fontSize:9}} axisLine={false} tickLine={false} />
-                      <YAxis tick={{fill:"#475569",fontSize:9}} axisLine={false} tickLine={false} />
-                      <Tooltip contentStyle={{background:"var(--surface-elevated)",border:"1px solid var(--border-rim)",borderRadius:8,fontSize:11}} />
-                      <Bar isAnimationActive={false} dataKey="qty" fill="#10b981" radius={[4,4,0,0]} name="Qty" />
+                      <YAxis allowDecimals={false} tick={{fill:"#475569",fontSize:9}} axisLine={false} tickLine={false} />
+                      <Tooltip formatter={(v, n, it) => [it?.payload?.unitsText ? `${v} (${it.payload.unitsText})` : v, n]} contentStyle={{background:"var(--surface-elevated)",border:"1px solid var(--border-rim)",borderRadius:8,fontSize:11}} />
+                      <Bar isAnimationActive={false} dataKey="entries" fill="#10b981" radius={[4,4,0,0]} name="Inward entries" />
                     </BarChart>
                   </ResponsiveContainer>
                   )}</ChartSlot>
@@ -1135,7 +1130,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                   </div>
                   <div className="rounded-lg px-3 py-2 text-center" style={{background:"rgba(34,197,94,0.08)"}}>
                     <div className="text-lg font-black text-green-400">{pendingFulfilled.length}</div>
-                    <div className="text-[9px] text-slate-500">Fulfilled</div>
+                    <div className="text-[9px] text-slate-500">Fulfilled {THIS_DEVICE}</div>
                   </div>
                   <div className="rounded-lg px-3 py-2 text-center" style={{background:"rgba(46, 80, 214,0.08)"}}>
                     <div className="text-lg font-black text-blue-400">{[...new Set(pendingLog.map(p=>p.issueId).filter(Boolean))].length}</div>

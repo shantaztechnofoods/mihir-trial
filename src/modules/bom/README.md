@@ -21,6 +21,8 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `bomDurations.js` | 87 |
 | `bomDroppedLines.js` | 37 — Create BOM: names the lines with no valid quantity that the save drops, shown in the "BOM Created" toast for 8 s instead of 3.5 s (owner 2026-12-09) |
 | `issueQtyInput.js` | 20 — BOM issue box: negative / decimal-Nos / too-large value → inline error instead of a silent 0 (2026-12-07) |
+| `rackZeroLines.js` | 41 — rack BOM issue: in-stock parts typed as 0 are listed before confirming (`rackZeroLines`, `rackZeroGate`, owner 2026-12-11 11:47, item 8) |
+| `RackZeroWarn.jsx` | 36 — the "parts set to 0" warning shown by `doIssue` (Go back and fix / Issue anyway) |
 | `OutwardSaveGuard.jsx` | 74 — 2026-12-07 guard (hunt finding 1): BOMDrawer waits for the outward_log save and stays open with a red "Not saved — retry" until it is saved |
 | `handlers.js` | 249 |
 | `index.js` | 9 |

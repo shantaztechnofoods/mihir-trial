@@ -14,8 +14,10 @@
 //                         (owner rule 40: recomputeStatus decides the status, not this file).
 //   4. Open POs         — not received and not rejected (the Open PO Value tile): waiting for
 //                         approval or for receipt. ₹ = poAmount() of those POs.
-//   5. ₹ received       — received POs by their receivedDate (IST), this week (Mon → today) vs last
-//                         week (Mon → Sun). Rejected / cancelled POs are never money (isCountedPO,
+//   5. ₹ received       — received POs by their receivedDate (IST), this week (Mon → today) vs the
+//                         SAME days of last week (last Mon → the same weekday). 2026-12-11 (owner
+//                         11:47, numbers audit #4): last week used to run Mon → Sun, so on a Monday
+//                         1 day was compared with 7 and the line nearly always showed "down". Rejected / cancelled POs are never money (isCountedPO,
 //                         Analytics). A short receipt counts only what arrived (line receivedQty).
 // Lines 2-4 are "now" numbers: the history to rebuild yesterday's value does not exist, so their
 // "vs yesterday" is the value this login last saw yesterday on this device (a small snapshot in
@@ -145,7 +147,7 @@ export function computeOwnerBrief({ items, pos, machineLog, handovers, pendingHa
   const open = poList && poFns ? openPOs(poList, poFns) : null;
 
   const wk = weekStartKey(today);
-  const lastWkStart = shiftDayKey(wk, -7), lastWkEnd = shiftDayKey(wk, -1);
+  const lastWkStart = shiftDayKey(wk, -7), lastWkEnd = shiftDayKey(today, -7);   // same span: Mon → same weekday
   const thisWeek = poList && poFns ? receivedBetween(poList, wk, today, poFns) : null;
   const lastWeek = poList && poFns ? receivedBetween(poList, lastWkStart, lastWkEnd, poFns) : null;
 
@@ -159,7 +161,7 @@ export function computeOwnerBrief({ items, pos, machineLog, handovers, pendingHa
                 prev: num("stock"), delta: briefDelta(stock ? stock.count : null, num("stock")) },
     pos:      { value: open ? open.count : null, amount: open ? open.amount : null,
                 prev: num("pos"), delta: briefDelta(open ? open.count : null, num("pos")) },
-    received: { value: thisWeek, prev: lastWeek, delta: briefDelta(thisWeek, lastWeek), weekStart: wk },
+    received: { value: thisWeek, prev: lastWeek, delta: briefDelta(thisWeek, lastWeek), weekStart: wk, lastWeekEnd: lastWkEnd },
   };
 }
 

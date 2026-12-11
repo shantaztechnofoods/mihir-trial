@@ -49,7 +49,10 @@ test("3 — one 'open pending' rule (status open, the old definition) in Product
   assert.equal(RC.isOpenPendingItem({ status: "open", receivedAt: "2026-12-01T10:00:00Z" }), true);
   assert.equal(RC.isOpenPendingItem({ status: "resolved" }), false);
   const src = page();
-  assert.match(src, /const openPending = filteredPending\.filter\(isOpenPendingItem\)\.length;/);
+  // 2026-12-11 (owner 11:47, numbers audit #10): the Owner-summary count is a NOW number (not cut by
+  // the date range) but still uses the same isOpenPendingItem rule.
+  assert.match(src, /const openPending = nowCounts\.openPending;/);
+  assert.equal(RC.reportNowCounts([], [{ status: "open", qty: 4, receivedQty: 4 }, { status: "resolved" }]).openPending, 1);
   assert.match(src, /const openJobs = jobs\.filter\(isOpenPendingItem\);/);
   assert.match(src, /openIssues=\{filteredPending\.filter\(isOpenPendingItem\)\}/);
 });
