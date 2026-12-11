@@ -85,11 +85,11 @@ test("4. POs waiting for approval or receipt + ₹ total — rejected / cancelle
   assert.deepEqual(b.pos.delta, { dir: "flat", n: 0 });
 });
 
-test("5. ₹ received this week (Mon → today) vs last week (Mon → Sun), IST, rejected never counted", () => {
+test("5. ₹ received this week (Mon → today) vs the same days last week (Mon → same weekday), IST, rejected never counted", () => {
   const pos = [
     { id: "R1", status: "received", amount: 1000, receivedDate: "2026-12-07" },               // this week (Monday)
     { id: "R2", status: "received", amount: 500, receivedDate: "10 Dec 2026" },               // this week, display date
-    { id: "R3", status: "received", amount: 400, receivedDate: "2026-12-06T20:00:00+05:30" }, // Sunday → last week
+    { id: "R3", status: "received", amount: 400, receivedDate: "2026-12-06T20:00:00+05:30" }, // last Sunday: after Thursday → not compared
     { id: "R4", status: "received", amount: 300, receivedDate: "2026-11-30" },                // last week (Monday)
     { id: "R5", status: "received", amount: 9999, receivedDate: "2026-11-29" },               // two weeks ago
     { id: "R6", status: "rejected", amount: 7777, receivedDate: "2026-12-08" },               // rejected: not money
@@ -98,8 +98,9 @@ test("5. ₹ received this week (Mon → today) vs last week (Mon → Sun), IST,
   ];
   const b = brief({ pos });
   assert.equal(b.received.value, 1500);
-  assert.equal(b.received.prev, 700);
-  assert.deepEqual(b.received.delta, { dir: "up", n: 800 });
+  assert.equal(b.received.prev, 300);
+  assert.deepEqual(b.received.delta, { dir: "up", n: 1200 });
+  assert.equal(b.received.lastWeekEnd, "2026-12-03");
   assert.equal(b.received.weekStart, "2026-12-07");
 });
 
@@ -158,4 +159,28 @@ test("the card is wired for Super Admin / Admin only (same gate as the Ready pop
   assert.match(app, /const readyAdmin = isReadyPopupRole\(currentUser\)/);
   const dash = readFileSync(new URL("../src/modules/dashboard/DashboardPage.jsx", import.meta.url), "utf8");
   assert.match(dash, /\{ownerBriefUid && \(/);
+});
+
+// 2026-12-11 (owner 11:47, numbers audit #4) — a part week was compared with a whole week.
+test("5c. 'vs last week' compares the same span: Monday → today's weekday, never a full week", () => {
+  const MON = Date.parse("2026-12-07T10:00:00+05:30");          // a Monday, IST
+  const pos = [
+    { id: "A", status: "received", amount: 100, receivedDate: "2026-12-07" },   // today (Monday)
+    { id: "B", status: "received", amount: 100, receivedDate: "2026-11-30" },   // last Monday → compared
+    { id: "C", status: "received", amount: 900, receivedDate: "2026-12-01" },   // last Tuesday → after the span
+    { id: "D", status: "received", amount: 900, receivedDate: "2026-12-06" },   // last Sunday → after the span
+  ];
+  const b = computeOwnerBrief({ ...DEPS, now: MON, pos });
+  assert.equal(b.received.value, 100);
+  assert.equal(b.received.prev, 100);                            // was 1900 (Mon → Sun) → always "down"
+  assert.deepEqual(b.received.delta, { dir: "flat", n: 0 });
+  assert.equal(b.received.lastWeekEnd, "2026-11-30");
+  const sun = computeOwnerBrief({ ...DEPS, now: Date.parse("2026-12-13T10:00:00+05:30"), pos });
+  assert.equal(sun.received.lastWeekEnd, "2026-12-06");           // Sunday → the whole of last week
+  assert.equal(sun.received.prev, 1900);
+});
+
+test("5d. the Owner Brief says which days of last week it compares", () => {
+  const src = readFileSync(new URL("../src/modules/dashboard/OwnerBrief.jsx", import.meta.url), "utf8");
+  assert.match(src, /`Last week \$\{money\(brief\.received\.prev\)\}\$\{sameDaysLabel\(brief\.received\.lastWeekEnd\)\}`/);
 });

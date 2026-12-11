@@ -161,13 +161,17 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   `productionOverview`) + the worst department (most late, tie → largest overrun; opens "active"), (3) Critical / Low stock items
   (status critical + warning; opens Item Master), (4) POs waiting for approval or receipt (not received, not rejected /
   cancelled) with their ₹ total (opens Order Pipeline), (5) ₹ received this week (Mon → today, PO `receivedDate` in IST,
-  short receipts by `receivedQty`) vs last week (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
+  short receipts by `receivedQty`) vs the SAME days of last week, Mon → today's weekday (2026-12-11, owner 11:47; the sub-line
+  says e.g. "Last week ₹10.0K (Mon–Thu)") (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
   `isCountedPO`). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
   `erp_owner_brief_snap_<user>`); no such value → "—". Missing data → "—". Hide / Show remembered per login
   (`erp_owner_brief_collapsed_<user>`, try/catch). Phone: one column of 5 rows (≥ 60 px); desktop: one row of 5.
   Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
 * **Nine KPI tiles**, each tile opens its page `DashboardPage.jsx:134-142`, `DashboardPage.jsx:186`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
   In Production, Machines Ready, Pending Materials, Pending Approvals, In Follow Up.
+  Since 2026-12-11 (owner 11:47) each PO tile counts its own statuses (`dashboardPOCounts` in `dashboardStats.js`): Pending Approvals =
+  pending / review / draft ("awaiting approval"), Pending POs = approved / ordered ("approved, not received"). In Production / Machines Ready
+  and the Production overview line use one rule (`machineCounts`: Ready = completed or at stage Ready, `isReadyMachine`; in progress = the rest, BOM Issued included).
 * **Production overview** tiles `DashboardPage.jsx:230-233`: Delayed machines, On Hold, Awaiting acceptance, Open pending jobs.
 * **Actionable lists** `DashboardPage.jsx:289`: (1) Critical stock needing purchase, (2) PO approvals pending, (3) pending materials blocking production,
   (4) machines ready for the next stage. Each has an empty state with a link.
@@ -342,6 +346,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `shortToPending` in `BOMDrawer.jsx`, `raiseNotIssuedJobs`) and NO Pending Stock row, so nothing is counted twice. It shows as
   "Missing: <part> × qty" on the rack face and the production card and is received later via Part received
   (e2e `tests/e2e/direct-production-rack-full.mjs`, `tests/e2e/fill-rack-pending-item.mjs`).
+  Since 2026-12-11 (owner 11:47, item 8) a rack issue where a part that IS on the shelf was typed as 0 first shows
+  "N parts are set to 0" listing them (`bom/RackZeroWarn.jsx`, gate `rackZeroGate` in `bom/rackZeroLines.js`, run right
+  before any stock moves): **Go back and fix** or **Issue anyway** (then the flow above, unchanged).
 * **Issue aborted** (`handleAbortMachineCreate`): rack machine → `rack_remove_machine`; Direct production (or refused) → put
   on hold "ask Super Admin to delete <serial>" (`abortMachine.js`); local state changes only after the database confirms.
   BOM rollback names any part that was NOT returned to stock.
@@ -758,13 +765,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **History & Reports** (`HistoryPage`, nav `history`): tabs Activity Log, Purchase History, Machine History, Inventory Movement,
   Current Stock, **Low Stock report**, Vendor History, Pending History, Reports Dashboard with an auto monthly report
   (`HistoryPage.jsx:181-189`, `:924`); Reports Dashboard "Total PO Value" / "Total POs", the Monthly / Vendor-wise Purchase Value charts and the monthly report's PO totals leave
-  rejected / cancelled POs out (`reportPOTotals`, `reportPOValueByVendor`, `reportMonthlyPOValue`, `reportVendorChartRows` in `poTotals.js`, rule = analytics `isCountedPO`; 2026-12-11); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
+  rejected / cancelled POs out (`reportPOTotals`, `reportPOValueByVendor`, `reportMonthlyPOValue`, `reportVendorChartRows` in `poTotals.js`, rule = analytics `isCountedPO`; 2026-12-11); since owner 11:47 (2026-12-11) both charts read oldest → newest, the Vendor-wise chart is all-time from the POs (`reportVendorChartFromPOs`, the filter bar is hidden on that tab), Inward by Month shows **entries per month** with the quantity per unit in the tooltip (`reportNumbers.js`), the monthly report "Completed" counts machines completed that month, and Activity Log / "Fulfilled" / "Total Actions Logged" say **(this device)** (they read this device's audit copy); filters; CSV / Excel / PDF `:173-175` (text built in `historyExport.js`: CSV with a UTF-8 mark, Excel cells escaped); Print / Save as PDF `:115`.
 * **Report Center** (`ReportCenterPage`): Production, Owner summary, Department-wise, **Where it sticks** (delays, holds, pending),
   Comments and work jobs, Machine journey, Monthly, Customer (`ReportCenterPage.jsx:52-59`); Reset filters `:461`;
   Excel/CSV download `:491` (click = Excel, Shift-click or right-click = a real `.csv`; `reportExportFileName`); Save customer PDF `:500`; department scoreboard (`utils/ratingLogic.js:100`, held time via `reportScoreboard`).
   Who sees what (`reportCenterLogic.js`, restored 2026-12-07): every role that can open Reports sees every tab (Machine journey: admins only);
   Report Master does **not** gate tabs, only the PDF buttons. Department logins see only their departments' rows; admins, Production Head
-  and users with no department see all rows. "Open pending" = status open in every table; "Accepted late", Held handovers and the
+  and users with no department see all rows. "Open pending" = status open in every table; Owner summary "Active" and "Open pending items" are now-numbers, not cut by the date range (`reportNowCounts`, 2026-12-11); "Accepted late", Held handovers and the
   scoreboard share one clock (`acceptTiming`: working minutes from the release).
 * **Machine reports** (`AtoZMachineReport` in `AtoZMachineReport.jsx`: company full report BOM → Ready; `MachineReports.jsx`:
   `CustomerMachineReport`, `OnHoldReport`, `PendingJobsReport`; opened from Machine Tracker → Reports chooser, §9): letterhead with
@@ -777,7 +784,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 
 **Purpose:** charts of purchases, stock and spend.
 
-* Cards: Total PO Spend, Avg PO Value, Inventory Value, Active SKUs (`AnalyticsPage`, `AnalyticsPage.jsx:111-114`) and recharts charts
+* Cards: Total PO Spend, Avg PO Value, Inventory Value, Active SKUs (`AnalyticsPage`, `AnalyticsPage.jsx:111-114`) and recharts charts.
+  Since 2026-12-11: Avg PO Value is over priced POs only ("N priced POs · M without price", `avgPricedPOValue`); Inventory Value says
+  "N items have no rate" when in-stock items have no purchase rate (`inventoryValue` in `poAnalytics.js`)
   (only real data; "Inventory Turnover" is shown honestly).
 * Header buttons "All time", "Email Report", "Download PDF" had no click action and are now **hidden** (`tests/deadButtons.test.mjs` keeps them out until a handler exists).
 
@@ -805,6 +814,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * AI Training: interview, test and rules for the **auto-reply agent** (`supabase/functions/whatsapp-agent`) `:1456-1557`; Test (`handleTest` `:236`).
 * Settings: connection keys `:1678`, who gets alerts `:1713`, alert switches Machine issue / Transfer complete / Deadline exceeded `:1788-1790`,
   auto-reply `:1808`; Save (`handleSave` `:184`). Sending via `supabase/functions/whatsapp-send`.
+* Sidebar unread badge (`app/App.jsx`, only when a key is set): polls `api/whatsapp-chats.js` every **5 minutes** (`WA_UNREAD_POLL_MS`,
+  was 1 minute), only on a visible tab, one request at a time; the API gives up after 8 s (504) and, once the full body got a 400,
+  sends the minimal body first instead of paying the 400 on every call (2026-12-11, owner 11:47, item 11).
 * Owner: head alerts on WhatsApp are wanted **later** (max one message per head per day + one daily overview).
 * **Relay security** (2026-12-11, 16-owasp #3/#4): every Vercel `api/whatsapp-*` route except the Chakra webhook calls
   `requireUser` (`api/_auth.js`): a Supabase access token verified on the server with the project URL + anon key from env,

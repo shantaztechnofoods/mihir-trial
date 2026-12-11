@@ -31,17 +31,38 @@ export function reportPOValueByVendor(pos, isCounted) {
 // 2026-12-11 (same approval) — the Reports Dashboard charts used every PO too: the tile showed the
 // counted value while "Monthly Purchase Value" / "Vendor-wise Purchase Value" added rejected ones in.
 
-/** [{ month, amount }] for the "Monthly Purchase Value" chart, counted POs only (same keys and order as before). */
+/**
+ * [{ month, amount }] for the "Monthly Purchase Value" chart, counted POs only, OLDEST → NEWEST.
+ * 2026-12-11 (owner 11:47, numbers audit #1): the months used to come out in the order they first
+ * appeared in the list — the stores load newest first, so the axis ran Dec → May (right to left).
+ * They are now sorted by a year-month key, as Analytics' monthlyPOValue already does.
+ */
 export function reportMonthlyPOValue(pos, isCounted) {
-  const map = {};
+  const map = new Map();
   reportPOs(pos, isCounted).forEach((p) => {
     if (!p.date) return;
     const d = new Date(p.date);
     if (isNaN(d)) return;
-    const key = d.toLocaleString("en-IN", { month: "short", year: "2-digit" });
-    map[key] = (map[key] || 0) + amountOf(p);
+    const sortKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    if (!map.has(sortKey)) map.set(sortKey, { month: d.toLocaleString("en-IN", { month: "short", year: "2-digit" }), amount: 0 });
+    map.get(sortKey).amount += amountOf(p);
   });
-  return Object.entries(map).map(([month, amount]) => ({ month, amount }));
+  return [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, r]) => r);
+}
+
+/**
+ * Bars for the "Vendor-wise Purchase Value" chart from ALL counted POs (all-time, like the
+ * "Total PO Value" tile beside it). 2026-12-11 (owner 11:47, numbers audit #2): the chart was built
+ * from the Vendor History rows, which still obeyed the date / vendor / search filters set on another
+ * tab while the filter bar is hidden on the Reports tab — so the bars could silently not add up.
+ * Top `limit` by value; vendors with ₹0 counted value have no bar.
+ */
+export function reportVendorChartFromPOs(pos, isCounted, limit = 8) {
+  return Object.entries(reportPOValueByVendor(pos, isCounted))
+    .filter(([, value]) => value > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, limit)
+    .map(([vendor, value]) => ({ name: vendor.length > 14 ? vendor.slice(0, 13) + "…" : vendor, value }));
 }
 
 /**
