@@ -7,7 +7,7 @@ import { getCurrSymbol } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { CustomTooltip, MetricCard, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
-import { countedPOs, monthlyPOValue } from "./poAnalytics.js";
+import { countedPOs, monthlyPOValue, avgPricedPOValue, inventoryValue } from "./poAnalytics.js";
 
 export const monthlyPOData = [
   { month: "Nov", value: 280, orders: 12 },
@@ -68,8 +68,11 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
   // Live PO spend metrics — rejected / cancelled POs are not spend (poAnalytics.js).
   const activePOs = countedPOs(pos);
   const totalSpend = activePOs.reduce((s, p) => s + (Number(p.amount || p.subtotal) || 0), 0);
-  const avgPOValue = activePOs.length > 0 ? Math.round(totalSpend / activePOs.length) : 0;
+  // 2026-12-11 — average over priced POs only; Inventory Value says how many items have no rate.
+  const avgInfo = avgPricedPOValue(pos);
+  const avgPOValue = avgInfo.avg;
   const totalInvValue = allItems.reduce((s, i) => s + (Number(i.stock) || 0) * (Number(i.lastPurchaseRate) || 0), 0);
+  const invInfo = inventoryValue(allItems);   // .noRate = in-stock items with no rate (the value above is unchanged)
 
   // Monthly PO trend — grouped by year-month, oldest first, exact sums rounded once.
   const monthlyPOTrend = monthlyPOValue(pos);
@@ -113,8 +116,8 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
       <div className="p-6 space-y-6">
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <MetricCard label="Total PO Spend"  value={fmtVal(totalSpend)}   delta="Live from POs" />
-          <MetricCard label="Avg PO Value"    value={fmtVal(avgPOValue)}   delta={`${activePOs.length} POs`} />
-          <MetricCard label="Inventory Value" value={fmtVal(totalInvValue)} delta="Live stock × rate" />
+          <MetricCard label="Avg PO Value"    value={fmtVal(avgPOValue)}   delta={`${avgInfo.priced} priced POs${avgInfo.unpriced ? ` · ${avgInfo.unpriced} without price` : ""}`} />
+          <MetricCard label="Inventory Value" value={fmtVal(totalInvValue)} delta={invInfo.noRate ? `${invInfo.noRate} item${invInfo.noRate === 1 ? " has" : "s have"} no rate` : "Live stock × rate"} />
           <MetricCard label="Active SKUs"     value={totalItems.toString()} delta={critCount > 0 ? `${critCount} critical` : "All healthy"} />
         </div>
 

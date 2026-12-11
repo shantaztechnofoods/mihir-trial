@@ -329,13 +329,17 @@ export async function receivePendingItem(id, { receivedBy, notes, receivedInDepa
 // stock when the part is in the Item Master, and updates the running total.
 // Local mode keeps the same rules on the localStorage copy (stock is moved by
 // the caller there).
-export async function receivePendingPart(id, { qty, notes = "", verification = null, department = "", receivedBy = null, receivedByName = "" }) {
+export async function receivePendingPart(id, { qty, notes = "", verification = null, department = "", receivedBy = null, receivedByName = "", clientRef = "" }) {
   const n = Number(qty);
   if (!Number.isFinite(n) || n <= 0) return { success: false, error: "Enter the quantity that was actually received." };
+  const ref = String(clientRef || "").trim();
   if (!isSupabaseEnabled()) {
     const all = getLocal();
     const job = all.find((p) => p.id === id);
     if (!job) return { success: false, error: "Pending job not found." };
+    // 2026-12-11 (E3) — the same dialog key again: hand back the first receipt, record nothing.
+    const prior = ref ? (job.receipts || []).find((r) => r && r.clientRef === ref) : null;
+    if (prior) return { success: true, duplicate: true, item: job, receipt: prior, remainingQty: prior.remainingQty ?? null, fullyReceived: !!job.receivedAt, stockInwarded: !!prior.stockInwarded };
     if (job.status !== "open") return { success: false, error: "This pending job is already completed." };
     if (job.receivedAt) return { success: false, error: "This part is already fully received." };
     const remaining = pendingItemRemaining(job);
@@ -346,16 +350,23 @@ export async function receivePendingPart(id, { qty, notes = "", verification = n
     const full = job.qty == null || newRem <= 0;
     const receipt = { id: Date.now(), pendingItemId: id, machineId: job.machineId, itemCode: job.itemCode || "", itemName: job.itemName || "",
       qtyReceived: n, remainingQty: newRem, receivedAt: nowIso, receivedBy, receivedByName, receivedInDepartment: department || "",
-      notes: notes || "", verification, stockInwarded: false, stockAfter: null };
+      notes: notes || "", verification, stockInwarded: false, stockAfter: null, ...(ref ? { clientRef: ref } : {}) };
     const next = { ...job, receivedQty: newRecv, receipts: [...(job.receipts || []), receipt],
       ...(full ? { receivedAt: nowIso, receivedBy, receivedNotes: notes || "", receivedInDepartment: department || "" } : {}) };
     setLocal(all.map((p) => (p.id === id ? next : p)));
     return { success: true, item: next, receipt, remainingQty: newRem, fullyReceived: full, stockInwarded: false };
   }
   const c = getSupabase(); if (!c) return { success: false, error: "no client" };
-  const { data, error } = await c.rpc("receive_pending_part", {
-    p_item_id: id, p_qty: n, p_notes: notes || null, p_verification: verification || null, p_department: department || null,
-  });
+  const args = { p_item_id: id, p_qty: n, p_notes: notes || null, p_verification: verification || null, p_department: department || null };
+  // 2026-12-11 (E3, migration 090) — with a dialog key the retry-safe wrapper
+  // is used; a database without 090 falls back to the original function.
+  let { data, error } = ref
+    ? await c.rpc("receive_pending_part_once", { ...args, p_client_ref: ref })
+    : await c.rpc("receive_pending_part", args);
+  if (ref && error && isMissingRpcError(error, "receive_pending_part_once")) {
+    console.warn("[pending_items:receive_part] 090 not applied yet — using receive_pending_part");
+    ({ data, error } = await c.rpc("receive_pending_part", args));
+  }
   if (error) { console.error("[pending_items:receive_part] failed", error); return { success: false, error: error.message }; }
   const r = data || {};
   return {
@@ -365,7 +376,17 @@ export async function receivePendingPart(id, { qty, notes = "", verification = n
       notes: notes || "", verification, stockInwarded: r.stock_inwarded === true, stockAfter: r.stock_after == null ? null : Number(r.stock_after) },
     receivedQty: Number(r.received_qty), remainingQty: r.remaining_qty == null ? null : Number(r.remaining_qty),
     fullyReceived: r.fully_received === true, stockInwarded: r.stock_inwarded === true,
+    duplicate: r.duplicate === true,
   };
+}
+
+// A function that is not on this database yet (PostgREST PGRST202 / Postgres 42883).
+export function isMissingRpcError(error, fnName = "") {
+  if (!error) return false;
+  const code = String(error.code || "");
+  const msg = `${error.message || ""} ${error.details || ""} ${error.hint || ""}`;
+  if (code === "PGRST202" || code === "42883") return true;
+  return !!fnName && msg.includes(fnName) && /(could not find|does not exist)/i.test(msg);
 }
 
 // Migration 078 — issue a received pending part OUT to its machine in ONE

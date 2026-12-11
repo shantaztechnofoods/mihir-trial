@@ -23,7 +23,7 @@ import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE, applySavedInwardRow }
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
 import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
-import { adminSettingsPatch } from "../utils/adminSettingsKeys.js";
+import { adminSettingsPatch, settingsSaveRefusal } from "../utils/adminSettingsKeys.js";
 import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel, withLiveWorkCalendar } from "../utils/workDays.js";
 import { listVendors } from "../stores/vendorsStore.js";
 import { fetchItems, fetchArchivedItems, updateStockAndHistory, fetchItemStock } from "../stores/itemsStore.js";
@@ -37,7 +37,7 @@ import { fetchFollowUps } from "../stores/followupsStore.js";
 import { fetchMachines, fetchMachineLockState, appendMachineHistory as machineAppendHistory } from "../stores/machinesStore.js";
 import { fetchHandovers, fetchHandoverById } from "../stores/handoverStore.js";
 import { saveMySignature } from "../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, handoverClockStart, canAcceptHandover, findStuckAccepts, shouldAutoRepairStuckAccept } from "../utils/handoverLogic.js";
+import { readDeptWorkflowSettings, setWorkCalendar, isHoldOverdue, isAcceptOverdue, handoverClockStart, canAcceptHandover, findStuckAccepts, shouldAutoRepairStuckAccept } from "../utils/handoverLogic.js";
 // Phase B
 import { fetchTemplates, fetchResponses } from "../stores/checklistsStore.js";
 import { fetchPendingItems } from "../stores/pendingItemsStore.js";
@@ -93,6 +93,9 @@ const loadUsersRolesModule = () => import("../modules/users-roles/index.js");
 export const UserManagementPage = lazyWithOfflineRetry(() => importWithReload(loadUsersRolesModule).then((m) => m.UserManagementPage));
 
 export const RoleManagementPage = lazyWithOfflineRetry(() => importWithReload(loadUsersRolesModule).then((m) => m.RoleManagementPage));
+
+// WhatsApp unread badge poll (2026-12-11, owner 11:47 item 11): every 5 minutes, not every minute.
+export const WA_UNREAD_POLL_MS = 5 * 60 * 1000;
 
 // 2026-11-04 (fix/harden-2) — sentinels: "no usable local cache" for the
 // local-mode useState initialisers below (corrupt JSON / wrong shape).
@@ -360,21 +363,28 @@ export default function App() {
   // sidebar that shows it, rather than inside the WhatsApp page — which only
   // exists while someone is already looking at it.
   //
-  // Deliberately cheap: nothing at all unless a key is configured, once a
-  // minute, paused on a hidden tab, and silent on failure — a sidebar number
+  // Deliberately cheap: nothing at all unless a key is configured, every
+  // 5 minutes, paused on a hidden tab, and silent on failure — a sidebar number
   // is never worth an error message.
+  // 2026-12-11 (owner 11:47, item 11; Sentry: /api/whatsapp-chats avg 6.2 s,
+  // 1,360 calls in 14 days) — every 5 minutes instead of every minute, and
+  // never a second request while one is still running.
   const [waUnread, setWaUnread] = useState(0);
   useEffect(() => {
     if (!settings.waApiKey) { setWaUnread(0); return; }
     let stop = false;
+    let inFlight = false, again = false;
     const poll = async () => {
       if (document.hidden) return;
+      if (inFlight) { again = true; return; }   // one request at a time; recount once it is back
+      inFlight = true;
       try {
         const { callWhatsAppFn } = await import("../stores/adminApi.js");
         const res = await callWhatsAppFn("whatsapp-chats", { apiKey: settings.waApiKey });
         if (stop || !res?.success) return;
         setWaUnread(waUnreadCount(res.chats || [], waReadSeen()));
       } catch { /* a sidebar count is not worth surfacing a failure for */ }
+      finally { inFlight = false; if (again && !stop) { again = false; poll(); } }
     };
     // Recount the moment a thread is read, instead of waiting out the
     // interval — a badge still showing "1" over an opened chat is worse than
@@ -382,7 +392,7 @@ export default function App() {
     const onSeen = () => { poll(); };
     window.addEventListener("erp-wa-seen", onSeen);
     poll();
-    const t = setInterval(poll, 60000);
+    const t = setInterval(poll, WA_UNREAD_POLL_MS);
     return () => { stop = true; clearInterval(t); window.removeEventListener("erp-wa-seen", onSeen); };
   }, [settings.waApiKey]);
 
@@ -419,6 +429,10 @@ export default function App() {
     // an unrelated "Save Changes" switch modules back on or off.
     if (Object.prototype.hasOwnProperty.call(before, "enabledModules")) newSettings.enabledModules = before.enabledModules;
     else delete newSettings.enabledModules;
+    // 2026-12-11 — refuse up front what the database would refuse (Admin, non-Admin keys).
+    const refusal = settingsSaveRefusal({ supabase: isSupabaseEnabled(), role: currentUser?.role,
+      adminWrites: currentUser?.role === "Admin" ? adminSettingsPatch(before, newSettings, SETTINGS_DEFAULTS.report) : null });
+    if (refusal) return { success: false, error: refusal };
     setSettings(newSettings);                            // optimistic UI
     // Migration 072 — Admin may save only Report Master + Department heads, one
     // key at a time through save_org_setting(); the settings table itself stays
@@ -955,7 +969,7 @@ export default function App() {
     ...waitingForMe.map((h) => {
       const m = safeMachines.find((x) => String(x?.id) === String(h.machineId)) || null;
       const onRack = !!(h.releaseRequired && !h.releasedAt);
-      const late = !onRack && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now());
+      const late = !onRack && isAcceptOverdue(h, m, Date.now());   // 2026-12-11 (owner, J3): ON HOLD time is not late
       return {
         id: `machine_waiting-${h.id}`, type: "machine_waiting",
         title: `${late ? "Late · " : ""}${onRack ? "On the rack for you" : "Waiting for you to accept"}: ${(m && m.bomKey) || h.bomKey || "Machine"}`,
@@ -1421,7 +1435,7 @@ export default function App() {
                               settings={settings}
                               isSuperAdmin={currentUser?.role === "super_admin"}
                               onReverseReceive={handleReverseReceive}
-                              onSetItemDefaultRate={handleSetItemDefaultRate} />,
+                              onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined} />,
     machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown

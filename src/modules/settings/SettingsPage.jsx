@@ -29,6 +29,7 @@ import "./settings.css";
 import { localIsoDate } from "../../stores/localDate.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
+import { canWriteSuperAdminOnly, DEPT_MEMBERS_SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
 import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText, canBackupData } from "./backupData.js";
 import { mergeFormOntoLive, parseBase } from "./settingsMerge.js";
 import { imageFileProblem } from "./imageUpload.js";
@@ -640,12 +641,23 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                 {onSaveUserDepartments && (() => {
                   const active       = (allUsers || []).filter((u) => u && u.status !== "disabled");
                   const totalAssigned = active.reduce((n, u) => n + (Array.isArray(u.departments) && u.departments.length ? 1 : 0), 0);
+                  // 2026-12-11 — users_update lets only a Super Admin change ANOTHER
+                  // user's departments, so with Supabase on Admin's Add / Remove here
+                  // always failed. Show the pickers only when the save can succeed
+                  // (owner yes 11:47, item 4).
+                  const deptMembersWritable = canWriteSuperAdminOnly({ supabase: isSupabaseEnabled(), isSuperAdmin });
                   return (
                   <div className="pt-5 border-t border-slate-200">
                     <SLabel text="👥 Department Employees"
                             hint="Assign existing users to one or more departments. During Finish & Transfer, only this list shows up in the Workers / Main Employee pickers for that department. Reuses the existing user records — no new login or role is created." />
                     {/* Prominent empty-state banner so admins immediately know
                         this is where to set up the Finish & Transfer picker. */}
+                    {canConfig && !deptMembersWritable && (
+                      <div className="mb-3 px-3 py-2 rounded-lg text-[11px] font-semibold" role="note"
+                           style={{ background: "rgba(217, 119, 6,0.08)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+                        {DEPT_MEMBERS_SUPER_ADMIN_ONLY_NOTE}
+                      </div>
+                    )}
                     {canConfig && totalAssigned === 0 && (
                       <div className="mb-3 px-3 py-2.5 rounded-lg text-[11px] font-semibold"
                            style={{ background: "rgba(217, 119, 6,0.1)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.4)" }}>
@@ -668,7 +680,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                             dept={dept}
                             assigned={assigned}
                             notAssigned={notAssigned}
-                            canConfig={canConfig}
+                            canConfig={canConfig && deptMembersWritable}
                             onSaveUserDepartments={onSaveUserDepartments}
                           />
                         );

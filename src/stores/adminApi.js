@@ -117,12 +117,28 @@ async function callFn(name, body) {
 // callFn(), so the WhatsApp call sites switch over by name only. The endpoint
 // is same-origin (/api/...), so no CORS and the API key never leaves our server
 // as a third-party browser request.
+// Security 2026-12-11: the /api/whatsapp-* relays now refuse callers without a
+// signed-in user's access token (api/_auth.js). Returns the header, or {} when
+// there is no session (offline mode) — the server then answers 401.
+export async function whatsAppAuthHeaders() {
+  try {
+    const c = isSupabaseEnabled() ? getSupabase() : null;
+    if (!c) return {};
+    const { data } = await c.auth.getSession();
+    const token = data?.session?.access_token;
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
 export async function callWhatsAppFn(name, body) {
   console.info(`[whatsappFn:${name}] start`, body && Object.keys(body));
   try {
+    const authHeaders = await whatsAppAuthHeaders();
     const resp = await fetch(`/api/${name}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", ...authHeaders },
       body: JSON.stringify(body || {}),
     });
     let data = {};

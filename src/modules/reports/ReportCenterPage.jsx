@@ -9,7 +9,7 @@ import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
-import { acceptedLate, canOpenReportTab, reportExportFileName, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
+import { acceptedLate, canOpenReportTab, reportExportFileName, reportNowCounts, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { sameId } from "../../utils/sameId.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
@@ -96,6 +96,15 @@ export function ReportCenterPage({
   const filteredMachines = scopedMachineLog.filter((m) => machineVisibleTo(myDepts, m, handovers)).filter(machineMatches).filter(serialMatches).filter((m) =>
     machineInDateRange(m, dateFrom, dateTo)
   );
+  // 2026-12-11 (owner 11:47, numbers audit #10) — "Active" and "Open pending items" are NOW numbers:
+  // a machine started before the From date that is still active, or a job raised before the range
+  // that is still open, must be counted. Same scope and filters as above, without the date range.
+  const nowMachines = scopedMachineLog.filter((m) => machineVisibleTo(myDepts, m, handovers)).filter(machineMatches).filter(serialMatches);
+  const nowPending = (pendingHandoverItems || [])
+    .filter((p) => notTest(p.machineId))
+    .filter((p) => pendingVisibleTo(myDepts, p))
+    .filter((p) => deptMatches(p.raisedInDepartment) || deptMatches(p.resolvedInDepartment))
+    .filter((p) => !machineFilter || machineMatches((machineLog || []).find((m) => sameId(m.id, p.machineId)) || {}));
   const filteredHandovers = (handovers || [])
     .filter((h) => notTest(h.machineId))
     .filter((h) => handoverVisibleTo(myDepts, h))
@@ -141,9 +150,10 @@ export function ReportCenterPage({
 
   // ── Per-report rows ──
   // SUMMARY KPIs
+  const nowCounts = reportNowCounts(nowMachines, nowPending);
   const summary = (() => {
     const total = filteredMachines.length;
-    const active = filteredMachines.filter((m) => m.status !== "completed").length;
+    const active = nowCounts.active;   // not cut by the date filter (2026-12-11)
     const completed = filteredMachines.filter((m) => m.status === "completed").length;
     const delayedHandovers = filteredHandovers.filter((h) => (h.overrunMinutes || 0) > 0).length;
     // 2026-12-06 (review #4) — working minutes (closed days do not count),
@@ -153,7 +163,7 @@ export function ReportCenterPage({
         ? isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, Date.now())
         : (!!h.acceptedAt && acceptTiming(h).late)
     ).length;
-    const openPending = filteredPending.filter(isOpenPendingItem).length;
+    const openPending = nowCounts.openPending;   // not cut by the date filter (2026-12-11)
     const resolvedPending = filteredPending.filter((p) => p.status === "resolved").length;
     const avgRating = filteredRatings.length
       ? Math.round((filteredRatings.reduce((s, r) => s + (Number(r.rating) || 0), 0) / filteredRatings.length) * 10) / 10

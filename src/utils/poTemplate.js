@@ -1,6 +1,7 @@
 // Purchase Order template engine — company profiles, template presets, and PDF/HTML builder.
 // All data lives in settings.po (persisted to Supabase via the settings store).
 import { poTaxLines } from "./gst.js";
+import { safeUrl, safeImageSrc } from "./safeUrl.js";
 
 // ── Template presets ──────────────────────────────────────────────────────────
 // Each preset is a visual style; the layout/sections are controlled by `show` toggles.
@@ -96,7 +97,11 @@ export function getTemplate(id) {
   return PO_TEMPLATES[id] || PO_TEMPLATES.default;
 }
 
-const esc = (s) => String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// Escapes for HTML text AND quoted attribute values (security 2026-12-11: quotes were
+// not escaped, so a design name with a " broke out of alt="..." in the print window).
+export const esc = (s) => String(s == null ? "" : s)
+  .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+  .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const nl2br = (s) => esc(s).replace(/\n/g, "<br>");
 
 // ── HTML builder ────────────────────────────────────────────────────────────────
@@ -122,8 +127,9 @@ export function buildPOHtml(po, vendor = {}, company = {}, opts = {}) {
       <td style="text-align:right"><strong>₹${(li.amount || 0).toLocaleString("en-IN")}</strong></td>
     </tr>`).join("");
 
-  const logoHtml = (show.logo && company.logo)
-    ? `<img src="${company.logo}" alt="logo" style="max-height:54px;max-width:160px;object-fit:contain;margin-bottom:8px;display:block">`
+  const logoSrc = safeImageSrc(company.logo);
+  const logoHtml = (show.logo && logoSrc)
+    ? `<img src="${esc(logoSrc)}" alt="logo" style="max-height:54px;max-width:160px;object-fit:contain;margin-bottom:8px;display:block">`
     : "";
 
   const coInfo = [
@@ -150,8 +156,9 @@ export function buildPOHtml(po, vendor = {}, company = {}, opts = {}) {
   const declHtml = (show.declaration && declaration)
     ? `<div style="margin-top:12px;font-size:10px;color:#555;font-style:italic">${nl2br(declaration)}</div>` : "";
 
-  const sigImg = (show.signature && company.signature)
-    ? `<img src="${company.signature}" alt="sign" style="max-height:46px;max-width:150px;object-fit:contain;margin-bottom:4px;display:block">` : "";
+  const sigSrc = safeImageSrc(company.signature);
+  const sigImg = (show.signature && sigSrc)
+    ? `<img src="${esc(sigSrc)}" alt="sign" style="max-height:46px;max-width:150px;object-fit:contain;margin-bottom:4px;display:block">` : "";
   const sigHtml = show.signature
     ? `<div class="footer">
          <div><div class="sig-lbl">Prepared By</div><div class="sig-line">Name &amp; Signature</div></div>
@@ -173,20 +180,27 @@ export function buildPOHtml(po, vendor = {}, company = {}, opts = {}) {
   const designAttachments = (po.lineItems || []).filter((li) => li && li.attachDesign && li.designFile);
   const designPagesHtml = designAttachments.map((li, i) => {
     const url   = li.designFile;
+    // Only http(s) links may be opened, and only http(s) or data:image may be inlined;
+    // anything else (javascript:, data:text/html, …) prints as plain text, never as a link.
+    const imgSrc = safeImageSrc(url);
+    const href   = safeUrl(url);
+    const linkHtml = (text) => href
+      ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" style="color:${tpl.accent};font-weight:700">${text}</a>`
+      : `<span style="color:#888">Link not available: only http(s) links can be opened.</span>`;
     const label = esc(li.name) + (li.code ? ` <span style="color:#888;font-family:monospace;font-size:10px">(${esc(li.code)})</span>` : "");
-    const body  = isImageUrl(url)
-      ? `<img src="${url}" alt="${esc(li.designName || li.name)}" style="max-width:100%;max-height:78vh;object-fit:contain;display:block;margin:0 auto" />`
+    const body  = (isImageUrl(url) && imgSrc)
+      ? `<img src="${esc(imgSrc)}" alt="${esc(li.designName || li.name)}" style="max-width:100%;max-height:78vh;object-fit:contain;display:block;margin:0 auto" />`
       : isPdfUrl(url)
         ? `<div style="margin-top:30px;padding:20px;border:1px dashed #aaa;border-radius:8px;background:#fafbfd;font-size:12px;color:#444">
              <div style="font-weight:700;margin-bottom:6px;color:${tpl.accent}">📄 Attached PDF design</div>
              <div style="margin-bottom:10px">${esc(li.designName || "design.pdf")}</div>
-             <a href="${url}" target="_blank" style="color:${tpl.accent};font-weight:700">Open PDF design →</a>
+             ${linkHtml("Open PDF design →")}
              <div style="margin-top:10px;font-size:10px;color:#888">Browsers can't always inline PDFs inside a print window. Open the link above to view/print the design.</div>
            </div>`
         : `<div style="margin-top:30px;padding:20px;border:1px dashed #aaa;border-radius:8px;background:#fafbfd;font-size:12px;color:#444">
              <div style="font-weight:700;margin-bottom:6px;color:${tpl.accent}">📎 Attached design</div>
              <div style="margin-bottom:10px">${esc(li.designName || "design")}</div>
-             <a href="${url}" target="_blank" style="color:${tpl.accent};font-weight:700">Open attached design →</a>
+             ${linkHtml("Open attached design →")}
            </div>`;
     return `<div style="page-break-before:always;padding-top:12px">
               <div style="border-bottom:2px solid ${tpl.accent};padding-bottom:8px;margin-bottom:18px;display:flex;justify-content:space-between;align-items:baseline">

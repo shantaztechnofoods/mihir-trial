@@ -13,6 +13,7 @@ import { mergeItemHistory } from "./itemHistory.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fetchItemHistory } from "../../stores/itemsStore.js";
 import { vendorRankLabel } from "../../utils/vendorPreference.js";
+import { safeMediaHref, safeImageSrc } from "../../utils/safeUrl.js";
 
 // Rows fetched per item; when this many come back there may be older ones.
 const HISTORY_LIMIT = 200;
@@ -118,11 +119,11 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
              style={{ background: "linear-gradient(90deg,rgba(46, 80, 214,0.1),rgba(38, 64, 176,0.05))" }}>
           <div className="flex-1 min-w-0 pr-3 flex items-start gap-3">
             {/* Optional item photo (Phase 1 item media) */}
-            {item.photo && (
-              <a href={item.photo} target="_blank" rel="noreferrer" title="Open photo"
+            {safeImageSrc(item.photo) && (
+              <a href={safeMediaHref(item.photo) || undefined} target="_blank" rel="noopener noreferrer" title="Open photo"
                  className="w-12 h-12 rounded-lg overflow-hidden flex-shrink-0"
                  style={{ border: "1px solid rgba(17,24,39,0.12)" }}>
-                <img src={item.photo} alt={item.name} className="w-full h-full object-cover" />
+                <img src={safeImageSrc(item.photo)} alt={item.name} className="w-full h-full object-cover" />
               </a>
             )}
             <div className="flex-1 min-w-0">
@@ -134,7 +135,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                 <span className="text-slate-700">·</span>
                 <span className="text-[10px] text-slate-500">{category}</span>
                 {item.designFile && (
-                  <a href={item.designFile} target="_blank" rel="noreferrer" title={item.designName || "Open design"}
+                  <a href={safeMediaHref(item.designFile) || undefined} target="_blank" rel="noopener noreferrer" title={item.designName || "Open design"}
                      className="text-[10px] font-bold text-violet-300 bg-violet-500/10 border border-violet-500/30 px-2 py-0.5 rounded-full hover:bg-violet-500/20 transition-all">
                     <LeadIcon e="📐" />View Design
                   </a>

@@ -215,3 +215,16 @@ html.wu-lite .wu-confetti { display: none !important; }
 @media print {
   .mt-premium .mt-list-card { content-visibility: visible; contain-intrinsic-size: none; }
 }
+
+/* 2026-12-11 (owner, K2) — keyboard lift (mtKeyboard.js). While a box in the
+   tracker is being typed in on a phone, the keyboard's height is --mt-kb: a
+   bottom sheet sits above the keyboard and fits in what is left of the
+   screen. Phone only; --mt-kb is set only while the keyboard is open. */
+@media (max-width: 767.98px) {
+  .mt-premium[data-kb-open] .modal-backdrop {
+    padding-bottom: var(--mt-kb, 0px) !important;
+  }
+  .mt-premium[data-kb-open] .modal-backdrop > div {
+    max-height: calc(100dvh - var(--mt-kb, 0px) - 12px) !important;
+  }
+}
