@@ -13,8 +13,10 @@
 // Secrets (Supabase → Edge Functions → Secrets):
 //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   Google Cloud OAuth client (Web application)
 //   GITHUB_BACKUP_TOKEN                      fine-grained token: this repo, Actions = Read and write
-//   GITHUB_REPO   (optional, default shantaztechnofoods/mihir-trial)
-//   APP_URL       (optional, default https://mihir-trial.vercel.app)
+//   GITHUB_REPO   (optional) — default follows THIS project (2026-12-11, instance safety):
+//                 Trial project → shantaztechnofoods/mihir-trial, Live project → mihirshantaz-afk/erp-live,
+//                 any other project → none (Back up now refuses until GITHUB_REPO is set)
+//   APP_URL       (optional) — default follows this project the same way
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -24,8 +26,14 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const GOOGLE_CLIENT_ID = Deno.env.get("GOOGLE_CLIENT_ID") || "";
 const GOOGLE_CLIENT_SECRET = Deno.env.get("GOOGLE_CLIENT_SECRET") || "";
 const GITHUB_BACKUP_TOKEN = Deno.env.get("GITHUB_BACKUP_TOKEN") || "";
-const GITHUB_REPO = Deno.env.get("GITHUB_REPO") || "shantaztechnofoods/mihir-trial";
-const APP_URL = Deno.env.get("APP_URL") || "https://mihir-trial.vercel.app";
+// Defaults come from the project this function runs in, so Live can never start Trial's job.
+const OWN_REF = (/^https:\/\/([a-z0-9]{20})\.supabase\.co/.exec(SUPABASE_URL || "") || [])[1] || "";
+const BY_REF: Record<string, { repo: string; app: string }> = {
+  kneklzurkwayfpawtdvf: { repo: "shantaztechnofoods/mihir-trial", app: "https://mihir-trial.vercel.app" },
+  nwjlbrwqwdmrijnqeojy: { repo: "mihirshantaz-afk/erp-live", app: "https://erp-live-two.vercel.app" },
+};
+const GITHUB_REPO = Deno.env.get("GITHUB_REPO") || BY_REF[OWN_REF]?.repo || "";
+const APP_URL = Deno.env.get("APP_URL") || BY_REF[OWN_REF]?.app || "/";
 const REDIRECT_URI = `${SUPABASE_URL}/functions/v1/drive-backup`;
 const SCOPE = "openid email https://www.googleapis.com/auth/drive.file";
 const ZIP_BUCKET = "erp-backups";
@@ -120,6 +128,7 @@ async function latestRuns() {
 }
 
 async function dispatchJob(runId: number) {
+  if (!GITHUB_REPO) throw new Error("GITHUB_REPO is not set for this project — refusing to guess which repository to start");
   const r = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/actions/workflows/drive-backup.yml/dispatches`, {
     method: "POST",
     headers: {

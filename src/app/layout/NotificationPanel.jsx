@@ -20,6 +20,7 @@ export function NotificationPanel({ notifications, dismissed, onClose, onNavigat
     machine_ready: { label: "Machine Ready",      icon: "🏆", color: "#15803d", nav: "machines" },
     workday:       { label: "Off day coming",     icon: "📅", color: "#4338ca", nav: "machines" },
     workday_past:  { label: "Working day?",       icon: "📅", color: "#4338ca", nav: "machines" },
+    backup_stale:  { label: "Backup missing",     icon: "🛑", color: "#b91c1c", nav: "settings" },
   };
   const active = notifications.filter((n) => !dismissed.has(n.id));
   const byType = {};

@@ -49,7 +49,9 @@ export const BACKUP_TABLES = [
 // Tables that must never be in a downloaded file.
 // sheet_sync_clients (085): Google Sheet mirror pairing-code hashes; no grants to
 // anon/authenticated, so a backup read would fail and the rows are credentials.
-export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients"];
+// db_backup_runs (091, 2026-12-11): the daily server backup's own log, not ERP data;
+// kept out so Backup Now also works on a database where 091 is not applied yet.
+export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "db_backup_runs"];
 
 // Backup Now is open to every role that can open Settings (the Data & Backup
 // tab is only reachable from the Settings page), as it was before #406. The

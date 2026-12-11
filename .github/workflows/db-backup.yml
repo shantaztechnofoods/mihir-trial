@@ -1,0 +1,78 @@
+# ERP database backup — OFF-SITE copy (2026-12-11). Docs: docs/BACKUP-RESTORE.md
+#
+# The daily backup itself is made INSIDE Supabase (edge function db-backup, pg_cron,
+# migration 091; bucket erp-db-backups, newest 30). This job copies the newest of those
+# ZIPs out of Supabase into a GitHub artifact (private to this repository, kept 90 days),
+# adds the stored photos / videos / voice notes / PDFs, and verifies everything. If the
+# Supabase-side copy is missing or older than 26 h it makes a fresh dump itself.
+# READ-ONLY on the ERP (GET / LIST / download only).
+#
+# Same file in MIHIR TRIAL and ERP LIVE — nothing in it names a project. Settings
+# (repo → Settings → Secrets and variables → Actions):
+#   variable BACKUP_INSTANCE              trial   (in mihirshantaz-afk/erp-live: live)
+#   variable SUPABASE_URL                 https://<this ERP's project ref>.supabase.co
+#   secret   SUPABASE_SERVICE_ROLE_KEY    service-role (secret) key of that same project
+#   variable BACKUP_RETENTION_DAYS        optional, default 90
+#   variable BACKUP_MEDIA_MAX_MB          optional, default 400
+# Missing or mismatched settings FAIL the run (red) — a skipped backup never looks green.
+name: db-backup
+
+on:
+  schedule:
+    - cron: "23 22 * * *"   # 03:53 IST, ~1.5 h after the Supabase-side backup (02:17 IST)
+  workflow_dispatch:
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BACKUP_INSTANCE: ${{ vars.BACKUP_INSTANCE }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      BACKUP_MEDIA_MAX_MB: ${{ vars.BACKUP_MEDIA_MAX_MB || '400' }}
+      OUT_DIR: out
+    steps:
+      - name: Checkout (backup scripts only)
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            scripts/db-backup
+            scripts/restore-from-backup.mjs
+            supabase/functions/_shared
+          sparse-checkout-cone-mode: false
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check settings (fails when a secret or variable is missing)
+        run: node scripts/db-backup/offsite.mjs --check
+
+      - name: Copy the newest backup out of Supabase (+ stored files)
+        run: node scripts/db-backup/offsite.mjs
+
+      - name: Verify the ZIP with the restore tool (dry run)
+        run: |
+          set -e
+          z=$(ls out/shantaz-erp-db-*.zip | grep -v -- '-media.zip$' | head -1)
+          test -n "$z"
+          node scripts/restore-from-backup.mjs "$z"
+          echo "BACKUP_NAME=$(basename "$z" .zip)" >> "$GITHUB_ENV"
+
+      - name: Store as artifact (private to this repository)
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_NAME }}
+          path: out/
+          if-no-files-found: error
+          retention-days: ${{ vars.BACKUP_RETENTION_DAYS || 90 }}
+          compression-level: 0
