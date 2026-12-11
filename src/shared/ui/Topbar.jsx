@@ -30,12 +30,15 @@ const TopbarClock = React.memo(function TopbarClock() {
   return CLOCK_FMT ? CLOCK_FMT.format(time) : time.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 });
 
-export function Topbar({ title, subtitle, children, themeSwitch = true }) {
+export function Topbar({ title, subtitle, children, themeSwitch = true, decor = null }) {
   const onMenu = React.useContext(MobileNavContext);
 
   return (
     <div className="page-header flex-shrink-0 no-print flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-2.5 px-4 sm:px-6 py-3.5"
          style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>
+      {/* 2026-12-10 — optional decoration (Dashboard festival strip): absolutely positioned
+          behind the header content, pointer-events none; absent on every other page. */}
+      {decor}
       {/* Opens the navigation drawer. Hidden from md up, where the sidebar is
           a permanent column and this would be a button to nothing. */}
       {onMenu && (

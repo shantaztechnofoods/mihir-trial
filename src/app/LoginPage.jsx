@@ -4,6 +4,8 @@ import ShantazLogoSVG from "../shared/components/ShantazLogoSVG.jsx";
 import { MadeInIndia } from "../shared/components/IndiaFlag.jsx";
 import { useAuth } from "../auth/AuthContext.jsx";
 import { loadApp, prefetchApp } from "./loadApp.js";
+import { FestiveLayer } from "../shared/festive/FestiveLayer.jsx";
+import { cachedFestiveMode } from "../shared/festive/festivals.js";
 
 // Login (rewritten 2026-10-31 — login field bug).
 //
@@ -256,6 +258,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
     return () => clearTimeout(id);
   }, [hero]);
   const company = cachedCompany();
+  const [festiveMode] = useState(cachedFestiveMode);   // Settings → Festival decorations (Super Admin), cached on this device
   const line = "Purchase, stock and production, on one floor.";
   const flat = hero === "still" || hero === "css";
 
@@ -272,6 +275,9 @@ export default function LoginPage({ notice = "", onRetry = null }) {
             <LoginBrand3D fullBleed onFail={onHeroFail} onStart={onHeroStart} />
           </Suspense>
         )}
+        {/* 2026-12-10 — festival decorations (Dec: Christmas, Jan: Uttarayan): behind the logo,
+            never over it (festive.css keeps a soft hole where the logo sits). Lazy, decorative. */}
+        <FestiveLayer place="login" mode={festiveMode} delay={1200} />
         <div className={`lg-brand2d lg-poster${flat ? "" : " lg-poster--3d"}${logo3dOn ? " is-off" : ""}`} data-hero={hero || undefined}>
           <ShantazLogoSVG tone="dark" shine={hero === "css"} className="lg-logo2d" />
         </div>
@@ -284,6 +290,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
 
       <main className="lg-panel">
         <div className="lg-card" ref={cardRef}>
+          <FestiveLayer place="card" mode={festiveMode} delay={1200} />
           <div className="lg-card-head">
             {company && <p className="lg-eyebrow">{company}</p>}
             <h2 className="lg-title">Sign in</h2>

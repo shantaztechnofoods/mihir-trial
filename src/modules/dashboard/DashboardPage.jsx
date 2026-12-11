@@ -17,6 +17,8 @@ import { ProductionLinePanel } from "./ProductionLinePanel.jsx";
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
 import { OwnerBrief } from "./OwnerBrief.jsx";
 import { safeList } from "../../utils/safeList.js";
+import { FestiveLayer } from "../../shared/festive/FestiveLayer.jsx";
+import { festiveMode } from "../../shared/festive/festivals.js";
 import "./dashboard.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
@@ -186,7 +188,8 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
 
   return (
     <div className="flex-1 overflow-y-auto">
-      <Topbar title={greeting} subtitle={`${settings.companyName || "Shantaz Technofoods"} — real-time overview`}>
+      <Topbar title={greeting} subtitle={`${settings.companyName || "Shantaz Technofoods"} — real-time overview`}
+              decor={<FestiveLayer place="dash" mode={festiveMode(settings)} />}>
         {/* 2026-12-06 — "WhatsApp Alert" / "Send Report" placeholders (no click action) removed. */}
         {canOpen("pipeline") && <Btn variant="primary" size="sm" onClick={() => go("pipeline")}>+ New PO</Btn>}
       </Topbar>
