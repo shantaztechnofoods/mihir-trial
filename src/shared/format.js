@@ -10,8 +10,13 @@ import { monthIndex, parseDisplayDate } from "../utils/parseDate.js";
 // columns are numeric and BOM lines already allow 0.5). parseInt silently
 // turned "2.5" into 2 and refused "0.5". Positive number rounded to 4
 // decimals, or NaN when the text is not a usable quantity.
+// 2026-12-11 (stock-flow audit 07 #1) — a number box accepts "e", so "1e3" was booked
+// silently as 1000 (and Number() also reads "0x10" as 16). Only plain digits with an
+// optional decimal point are a quantity; anything else is NaN ("enter a valid quantity").
+export const PLAIN_QTY_RE = /^(?:\d+(?:\.\d*)?|\.\d+)$/;
 export const parseStoreQty = (v) => {
   const t = String(v ?? "").trim();
+  if (t !== "" && !PLAIN_QTY_RE.test(t)) return NaN;
   const n = Number(t);
   return t !== "" && Number.isFinite(n) && n > 0 ? Math.round(n * 10000) / 10000 : NaN;
 };
