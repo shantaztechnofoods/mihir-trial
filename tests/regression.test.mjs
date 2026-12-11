@@ -321,6 +321,8 @@ const AUDIT_EVENT_TYPES = [
   "po_short_received",
   // 2026-12-11 (owner yes 11:47, item 3) — a draft PO sent for approval (draft → pending).
   "po_submitted",
+  // 2026-12-11 (IDEA-1) — summary row after "Create draft POs for low stock" (each draft also writes po_created).
+  "po_low_stock_drafts",
   "inward_manual",
   // 2026-12-05 — admin Undo of a wrong Inward or Manual Outward entry.
   "stock_entry_undone",
