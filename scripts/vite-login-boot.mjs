@@ -85,7 +85,13 @@ if(hero==="webgl"&&!document.documentElement.hasAttribute("data-has-session")){v
 //     first anyway; now they no longer wait for the app to run + sign-in);
 //   * BOOT_JS does not preload the 3D login logo (three.js, ~150 KB gz).
 // Nothing runs early: modulepreload only downloads + compiles.
-const headJs = (files) => `window.__LOGIN_BOOT_FILES=${JSON.stringify(files)};try{if(localStorage.getItem("erp_supabase_session")||localStorage.getItem("erp_session")){document.documentElement.setAttribute("data-has-session","");var F=window.__LOGIN_BOOT_FILES,A=F.app||[],c=navigator.connection,M=window.matchMedia&&matchMedia("(max-width: 768px)").matches&&!(c&&c.saveData)?(F.mt||[]).filter(function(h){return A.indexOf(h)<0;}):[],L=function(h,d){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.fetchPriority="low";l.href=h;if(d)l.onload=l.onerror=d;document.head.appendChild(l);},n=A.length,mt=function(){if(--n===0)M.forEach(function(h){L(h);});};A.forEach(function(h){L(h,mt);});}}catch(e){}`;
+// perf/dashboard-3d-lcp (2026-12-11), preloading only: the Dashboard (the page every
+// sign-in lands on) and the app + Dashboard stylesheets are fetched beside the app
+// chunk, not after the app has run (phone LCP waited on app → Dashboard chunk → its
+// CSS, one after the other). Stylesheets are preload-only (rel=preload as=style, crossorigin like Vite's own link): the
+// app still applies them itself, in the same order, so nothing looks different. On a
+// phone the Machine Tracker chunks still follow once these have arrived.
+const headJs = (files) => `window.__LOGIN_BOOT_FILES=${JSON.stringify(files)};try{if(localStorage.getItem("erp_supabase_session")||localStorage.getItem("erp_session")){document.documentElement.setAttribute("data-has-session","");var F=window.__LOGIN_BOOT_FILES,A=(F.app||[]).concat((F.dash||[]).filter(function(h){return (F.app||[]).indexOf(h)<0;})),c=navigator.connection,M=window.matchMedia&&matchMedia("(max-width: 768px)").matches&&!(c&&c.saveData)?(F.mt||[]).filter(function(h){return A.indexOf(h)<0;}):[],L=function(h,d){var l=document.createElement("link");l.rel="modulepreload";l.crossOrigin="";l.fetchPriority="low";l.href=h;if(d)l.onload=l.onerror=d;document.head.appendChild(l);},n=A.length,mt=function(){if(--n===0)M.forEach(function(h){L(h);});};A.forEach(function(h){L(h,mt);});(F.css||[]).forEach(function(h){var l=document.createElement("link");l.rel="preload";l.as="style";l.crossOrigin="";l.href=h;document.head.appendChild(l);});}}catch(e){}`;
 
 async function renderMarkup(root, server) {
   // quiet: the app modules log their config when they load
@@ -119,6 +125,17 @@ export function bootMarkup(html) {
   if (!/id="login-username"[^>]*autofocus/.test(m)) swap(/id="login-username"/, 'id="login-username" autofocus=""', "#login-username");
   if (!/class="[^"]*lg-poster/.test(m)) throw new Error("login-boot: the logo poster is missing from the rendered LoginPage");
   return m;
+}
+
+// The stylesheets those chunks bring (Vite adds them when the chunk is imported),
+// minus the entry's own (already in index.html).
+export function chunkCss(bundle, jsFiles, base) {
+  const chunks = Object.values(bundle).filter((c) => c.type === "chunk");
+  const entryCss = new Set(chunks.filter((c) => c.isEntry).flatMap((c) => [...(c.viteMetadata?.importedCss || [])]));
+  const want = new Set(jsFiles.map((f) => f.slice(base.length)));
+  const css = new Set();
+  for (const c of chunks) if (want.has(c.fileName)) for (const f of c.viteMetadata?.importedCss || []) if (!entryCss.has(f)) css.add(base + f);
+  return [...css];
 }
 
 // chunk + every chunk it imports, minus what the entry already loads
@@ -159,6 +176,11 @@ export default function loginBoot() {
         const fontHref = { latin: assetHref(INTER.latin.file), ext: assetHref(INTER.ext.file) };
         const files = bundle ? { three: chunkFiles(bundle, "/src/shared/components/LoginBrand3D.jsx", base), app: chunkFiles(bundle, "/src/app/App.jsx", base), mt: chunkFiles(bundle, "/src/modules/machine-tracker/index.js", base) } : { three: [], app: [], mt: [] };
         if (bundle && (!files.three.length || !files.app.length || !files.mt.length)) throw new Error("login-boot: the 3D logo / app / Machine Tracker chunks were not found in the build");
+        if (bundle) {
+          files.dash = chunkFiles(bundle, "/src/modules/dashboard/index.js", base);
+          files.css = chunkCss(bundle, [...files.app, ...files.dash], base);
+          if (!files.dash.length) throw new Error("login-boot: the Dashboard chunk was not found in the build");
+        }
         const head = [
           bundle ? `<link rel="preload" as="font" type="font/woff2" crossorigin href="${fontHref.latin}">` : "",
           `<style id="login-critical">${criticalCss(root, fontHref)}</style>`,

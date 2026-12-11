@@ -158,15 +158,26 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = dark ? 1.05 : 1.12;
   r.outputColorSpace = THREE.SRGBColorSpace;
   r.shadowMap.enabled = !noShadow; r.shadowMap.type = THREE.PCFSoftShadowMap; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = true; // static floor: re-draw shadows only when a machine moves
+  // perf/dashboard-3d-lcp (2026-12-11): size the drawing buffer FIRST, while the context
+  // is still idle. Resizing a canvas waits for every queued GPU command; sized after the
+  // environment pass and the texture uploads it stalled the tap's task (~0.4 s headless).
+  // resize() below skips setSize when the size is already right (same buffer, same look).
+  if (host.clientWidth > 0) r.setSize(host.clientWidth, Math.max(1, host.clientHeight));
   host.appendChild(r.domElement);
   const maxAniso = r.capabilities.getMaxAnisotropy ? r.capabilities.getMaxAnisotropy() : 4;
   const sc = new THREE.Scene();
   // Phone: no image-based light (the PMREM pass + its shaders cost most of a second on a
   // mid phone); the hemisphere + key + a soft front fill light the scene instead.
+  // perf/dashboard-3d-lcp (2026-12-11): the environment pass (first 3D view of the page only)
+  // runs in its own task after the scene is built, before the shaders are compiled (they
+  // read scene.environment), instead of inside the tap's task. Same texture, same look.
   let envTex = null;
-  if (!noEnv) { const pmrem = own && own.envTex ? null : new THREE.PMREMGenerator(r); if (pmrem) { envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose(); if (own) own.envTex = envTex; } else envTex = own.envTex; sc.environment = envTex; } // shared: the PMREM pass runs once
+  const makeEnv = () => {
+    if (envTex) return;
+    if (!noEnv) { const pmrem = own && own.envTex ? null : new THREE.PMREMGenerator(r); if (pmrem) { envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture; pmrem.dispose(); if (own) own.envTex = envTex; else textures.push(envTex); } else envTex = own.envTex; sc.environment = envTex; } // shared: the PMREM pass runs once
+    mark("dash3d-env");
+  };
   const mark = (n) => { try { performance.mark(n); } catch { /* old browser */ } };
-  mark("dash3d-env");
   const cam = new THREE.PerspectiveCamera(8, 6, 1, 2000);
   const baseCam = new THREE.PerspectiveCamera(8, 6, 1, 2000); // never zooms: zone chips stay put
   sc.add(new THREE.HemisphereLight(0xffffff, dark ? 0x0d2224 : 0xdfe5ee, noEnv ? (dark ? 1.1 : 1.5) : dark ? 0.55 : 0.75));
@@ -174,14 +185,18 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   const key = new THREE.DirectionalLight(0xffffff, dark ? 1.5 : 1.9);
   key.castShadow = !noShadow; sc.add(key, key.target);
 
-  const textures = envTex && !own ? [envTex] : []; // the shared environment texture stays with the shared renderer
+  const textures = []; // makeEnv() adds a private environment texture; the shared one stays with the shared renderer
   const tex = (w, h, draw, srgb = true) => {
     const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h);
     const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso; textures.push(t); return t;
   };
   const radial = (inner, outer, mid) => tex(128, 128, (g, w, h) => { const rg = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2); rg.addColorStop(0, inner); if (mid) rg.addColorStop(0.35, mid); rg.addColorStop(1, outer); g.fillStyle = rg; g.fillRect(0, 0, w, h); });
   const rr = (g, x, y, w, h, rad) => { g.beginPath(); if (g.roundRect) g.roundRect(x, y, w, h, rad); else g.rect(x, y, w, h); };
-  const RB = (w, h, d, rad = 0.05, seg = 3) => new RoundedBoxGeometry(w, h, d, lite ? 1 : seg, /* phone: a corner is ~1 px, one segment reads the same */ Math.min(rad, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
+  // perf/dashboard-3d-lcp: one geometry per distinct size (posts, rails, legs, silhouettes
+  // repeat), never mutated, disposed once with the scene — less CPU on the tap, same shapes.
+  const geoCache = new Map();
+  const cachedGeo = (k, make) => { let g = geoCache.get(k); if (!g) { g = make(); geoCache.set(k, g); } return g; };
+  const RB = (w, h, d, rad = 0.05, seg = 3) => cachedGeo(`rb${w},${h},${d},${rad},${seg}`, () => new RoundedBoxGeometry(w, h, d, lite ? 1 : seg, /* phone: a corner is ~1 px, one segment reads the same */ Math.min(rad, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001)));
   const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
   const font = "Inter, system-ui, sans-serif";
   const M = {
@@ -225,9 +240,15 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     LAMPS.forEach((k, i) => {
       const y = poleH + (LAMPS.length - 1 - i) * (LH + 0.008 * s) + LH / 2 + 0.012 * s;
       const l = mesh(lampGeo, lampOff[k], 0, y, 0); l.scale.set(R, LH, R); l.castShadow = true; g.add(l); lamps[k] = l;
-      const ring = mesh(capGeo, M.dark, 0, y - LH / 2 - 0.004 * s, 0); ring.scale.set(R * 1.04, 0.008 * s, R * 1.04); g.add(ring);
     });
-    const top = mesh(capGeo, M.dark, 0, poleH + LAMPS.length * (LH + 0.008 * s) + 0.02 * s, 0); top.scale.set(R * 1.05, 0.03 * s, R * 1.05); g.add(top);
+    // perf/dashboard-3d-lcp: the 4 dark lamp rings + the top cap (same material, never
+    // change) are one mesh — one draw call instead of five; same positions and sizes.
+    g.add(mesh(cachedGeo(`andon-dark${s},${poleH}`, () => {
+      const at = (y, sx, sy) => capGeo.clone().applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(0, y, 0), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sx)));
+      const parts = LAMPS.map((_, i) => at(poleH + (LAMPS.length - 1 - i) * (LH + 0.008 * s) + LH / 2 + 0.012 * s - LH / 2 - 0.004 * s, R * 1.04, 0.008 * s));
+      parts.push(at(poleH + LAMPS.length * (LH + 0.008 * s) + 0.02 * s, R * 1.05, 0.03 * s));
+      const one = mergeGeometries(parts, false); parts.forEach((x) => x.dispose()); return one;
+    }), M.dark));
     const halo = new THREE.Sprite(haloMat.ok); halo.scale.setScalar(0.62 * s); halo.renderOrder = 6; halo.visible = false; g.add(halo);
     const set = (state) => {
       const on = lampOf(state);
@@ -277,8 +298,8 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     const add = (m) => { m.castShadow = true; s.add(m); return m; };
     add(mesh(RB(bw, 0.55, 0.66, 0.06), M.body, 0, 0.33, 0));
     add(mesh(RB(bw * 0.96, 0.08, 0.64, 0.03), M.dim, 0, 0.04, 0));
-    if (family === "R") { const drum = add(mesh(new THREE.CylinderGeometry(0.19, 0.19, bw * 0.7, 28), M.metal, 0, 0.74, 0)); drum.rotation.z = Math.PI / 2; }
-    else { add(mesh(RB(bw * 0.42, 0.38, 0.44, 0.05), M.body, -bw * 0.12, 0.8, 0)); add(mesh(new THREE.CylinderGeometry(0.16, 0.1, 0.22, 24), M.metal, -bw * 0.12, 1.09, 0)); }
+    if (family === "R") { const drum = add(mesh(cachedGeo(`cy-drum${bw}`, () => new THREE.CylinderGeometry(0.19, 0.19, bw * 0.7, 28)), M.metal, 0, 0.74, 0)); drum.rotation.z = Math.PI / 2; }
+    else { add(mesh(RB(bw * 0.42, 0.38, 0.44, 0.05), M.body, -bw * 0.12, 0.8, 0)); add(mesh(cachedGeo("cy-hop", () => new THREE.CylinderGeometry(0.16, 0.1, 0.22, 24)), M.metal, -bw * 0.12, 1.09, 0)); }
     add(mesh(RB(0.26, 0.32, 0.05, 0.02), M.dim, bw * 0.3, 0.46, 0.35));
     const hint = mesh(new THREE.PlaneGeometry(1.1, 0.205), new THREE.MeshBasicMaterial({ map: hintTex, transparent: true, depthWrite: false, toneMapped: false }), 0, 0.14, 0.56);
     hint.rotation.x = -0.6; hint.renderOrder = 4; s.add(hint);
@@ -483,8 +504,10 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   plate.rotation.x = -0.5; readyG.add(plate);
 
   // ---- phone: one draw call per material (static scene) ----
-  const merged = [];
-  if (lite) {
+  const merged = []; let joinedFrom = 0; // laptop: meshes joined into merged (info(), e2e)
+  // perf/dashboard-3d-lcp: runs in its own task before the shaders are compiled (first-frame chain).
+  const mergeLite = () => {
+    if (!lite || !run) return;
     sc.updateMatrixWorld(true);
     const groups = new Map();
     sc.traverse((o) => {
@@ -507,7 +530,43 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
       sc.add(mm); merged.push(mm);
       for (const m of list) m.visible = false; // kept (hidden) for tap picking; raycasts ignore visibility
     }
-  }
+  };
+
+  // ---- laptop / TV (perf/dashboard-3d-lcp, 2026-12-11): the static line (plinths, rails,
+  // posts, conveyor legs, rack, LED lips, bay andon parts) is joined into one draw call per
+  // opaque material + shadow setting. The machines (they glide, fade, change lamps) and
+  // every see-through part (glass, shadows, glows — drawn back to front) stay as they are,
+  // so the picture is the same. The originals stay, hidden (dispose path unchanged).
+  // Runs in its own task before the shaders are compiled (see the first-frame chain).
+  const mergeStatic = () => {
+    if (lite || !run) return;
+    sc.updateMatrixWorld(true);
+    const groups = new Map();
+    const walk = (o) => {
+      if (o === holder || !o.visible) return; // machines: never joined
+      if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh && o.material && !Array.isArray(o.material) && !o.material.transparent && o.material.depthWrite !== false) {
+        const k = `${o.material.uuid}|${o.renderOrder}|${o.castShadow ? 1 : 0}${o.receiveShadow ? 1 : 0}`;
+        if (!groups.has(k)) groups.set(k, []);
+        groups.get(k).push(o);
+      }
+      for (const c of o.children) walk(c);
+    };
+    walk(sc);
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const geos = list.map((m) => {
+        const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+        for (const a of Object.keys(g.attributes)) if (a !== "position" && a !== "normal" && a !== "uv") g.deleteAttribute(a);
+        g.clearGroups(); g.applyMatrix4(m.matrixWorld); return g;
+      });
+      if (geos.some((g) => !g.attributes.normal || !g.attributes.uv)) { geos.forEach((g) => g.dispose()); continue; }
+      const one = mergeGeometries(geos, false); geos.forEach((g) => g.dispose());
+      if (!one) continue;
+      const mm = new THREE.Mesh(one, list[0].material); mm.renderOrder = list[0].renderOrder; mm.castShadow = list[0].castShadow; mm.receiveShadow = list[0].receiveShadow; mm.matrixAutoUpdate = false; mm.userData.noPick = true;
+      sc.add(mm); merged.push(mm); joinedFrom += list.length;
+      for (const m of list) m.visible = false;
+    }
+  };
 
   mark("dash3d-scene");
   // ---- shadow camera fitted tightly to the floor ----
@@ -526,7 +585,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   let dBase = 30, offY = 0, W = 1, H = 1;
   const corners = [];
   for (const x of [-TOT / 2, TOT / 2]) for (const z of [-PAD_D / 2, PAD_D / 2]) for (const y of [0, TOPY]) corners.push(new THREE.Vector3(x, y, z));
-  const v = new THREE.Vector3();
+  const v = new THREE.Vector3(), sizeV = new THREE.Vector2();
   const place = (c, look, d) => { c.position.copy(look).addScaledVector(DIR, d); c.lookAt(look); c.updateMatrixWorld(); };
   const extent = (c) => { let x0 = 9, x1 = -9, y0 = 9, y1 = -9; for (const p of corners) { v.copy(p).project(c); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); } return { x0, x1, y0, y1 }; };
   // zoom state: 0 = whole line, 1 = dolly in on one machine
@@ -540,7 +599,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
   const resize = () => {
     if (!host.clientWidth && W > 1) return; // hidden behind Line (kept mounted, 2026-12-09): keep the sized drawing buffer
     W = Math.max(1, host.clientWidth); H = Math.max(1, host.clientHeight);
-    r.setSize(W, H);
+    { const cur = r.getSize(sizeV); if (cur.x !== W || cur.y !== H || r.domElement.width !== Math.floor(W * r.getPixelRatio()) || r.domElement.height !== Math.floor(H * r.getPixelRatio())) r.setSize(W, H); } // same size → no buffer realloc
     for (const c of [cam, baseCam]) { c.aspect = W / H; c.fov = THREE.MathUtils.clamp(2 * THREE.MathUtils.radToDeg(Math.atan(Math.tan(THREE.MathUtils.degToRad(12)) / c.aspect)), 3.5, 10); c.clearViewOffset(); c.updateProjectionMatrix(); }
     // distance: the smallest that keeps the line inside 96% of the width and ~62% of the height
     let lo = 1, hi = 600;
@@ -655,15 +714,37 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     // Own poll instead of compileAsync(): that one throws from a timer if the scene is
     // disposed mid-compile (leaving the 3D view early). Without the parallel-compile
     // extension the driver links on first use, so the first draw just follows a yield.
-    try {
+    const compileAll = () => {
+      if (!run || compiled) return;
       const mats = r.compile(sc, cam), par = r.extensions.has("KHR_parallel_shader_compile");
       const check = () => {
         if (!run) return;
         for (const m of mats) { const pg = r.properties.get(m).currentProgram; if (pg && pg.isReady && !pg.isReady()) { setTimeout(check, 16); return; } }
         go();
       };
-      setTimeout(par ? check : go, 0);
-    } catch { go(); }
+      // perf/dashboard-3d-lcp (2026-12-11): without the parallel-compile extension the
+      // driver linked all ~16 programs inside the first frame (one ~0.35 s freeze headless).
+      // Now each program is linked in its own short task (getUniforms() = the link the
+      // first draw does anyway), then the first frame draws. Same programs, same look.
+      const progs = par ? [] : [...new Set([...mats].map((m) => r.properties.get(m).currentProgram).filter((pg) => pg && pg.getUniforms))];
+      const linkNext = () => {
+        if (!run) return;
+        const pg = progs.shift();
+        if (pg) { try { pg.getUniforms(); } catch { /* the first frame links it */ } setTimeout(linkNext, 0); return; }
+        go();
+      };
+      setTimeout(par ? check : linkNext, 0);
+    };
+    // perf/dashboard-3d-lcp: one short task per step (environment, static join, compile,
+    // each texture upload), so the tap never waits on one long freeze. Any failure → the
+    // old path (draw at once; three.js does the same work inside the first frame).
+    const steps = [makeEnv, mergeLite, mergeStatic, ...textures.map((t) => () => { if (t !== envTex) r.initTexture(t); })];
+    const nextStep = () => {
+      if (!run || compiled) return;
+      const st = steps.shift();
+      try { if (st) { st(); setTimeout(nextStep, 0); return; } compileAll(); } catch { try { makeEnv(); } catch { /* no env */ } go(); }
+    };
+    setTimeout(nextStep, 0);
   }
 
   const api = {
@@ -680,7 +761,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
     },
     setHover: (sn) => setHover(sn ? units.get(String(sn)) || null : null),
     isZoomed: () => zoomTarget === 1,
-    info: () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures, dpr: r.getPixelRatio(), shadows: r.shadowMap.enabled, safe, programs: (r.info.programs || []).length }),
+    info: () => ({ calls: r.info.render.calls, triangles: r.info.render.triangles, geometries: r.info.memory.geometries, textures: r.info.memory.textures, dpr: r.getPixelRatio(), shadows: r.shadowMap.enabled, safe, programs: (r.info.programs || []).length, joined: lite ? 0 : merged.length, joinedFrom }),
     stop() {
       if (!run) return;
       run = false; cancelAnimationFrame(raf); raf = 0;
@@ -696,7 +777,7 @@ export function mountLine(host, { zones, machines, ready = [], rackCount = 0, da
       for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
       for (const m of [...Object.values(M), ...Object.values(lampOn), ...Object.values(lampOff), ...Object.values(haloMat), ...Object.values(arcMat), trackMat, ...shadowMats.values(), ...Object.values(glowMats)]) m.dispose();
       for (const t of textures) t.dispose();
-      for (const g of [lampGeo, capGeo, poleGeo, trackGeo]) g.dispose();
+      for (const g of [lampGeo, capGeo, poleGeo, trackGeo, ...geoCache.values()]) g.dispose();
       if (key.shadow.map) key.shadow.map.dispose();
       sc.environment = null; sc.clear();
       if (own && shared === own) {
