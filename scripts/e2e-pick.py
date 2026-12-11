@@ -120,6 +120,8 @@ PATH_MAP = [
     (r"^src/(utils/(ownerBrief|readyPopup|vendorOnTime)\.js|modules/analytics/poAnalytics\.js)", ["owner-brief"]),
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),
     # 2026-12-09 motion4: the shared motion layer must never change a Machine Tracker animation
+    # 2026-12-11 phone audit 01: phone fit (keyboard scroll-padding, title wrap, header height, 44px targets, badge)
+    (r"^(src/shared/ui/phone-fit\.css|tests/e2e/phone-fit)", ["phone-fit", "mobile-sweep", "big-ui", "ui-polish-phone", "overlap-guard", "visible-ui-guard", "role-visibility"]),
     (r"^src/shared/(ui/motion4\.css|ui/Count\.jsx|motion/)", ["motion4-mt-lock", "motion3-moments", "dashboard-line"]),
     (r"^(src/|index\.html|vite\.config|package(-lock)?\.json|public/)", SMOKE),   # shared shell, styles, deps
 ]
