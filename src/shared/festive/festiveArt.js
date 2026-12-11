@@ -25,6 +25,8 @@ const KITES = [["#FF9933", "#FFF3E0", 0, "11s", "4.2s"], ["#3B3FB6", "#FF9933", 
 
 // Snow = two tiled layers (far + near) that each slide by exactly one tile: 2 nodes, transform only.
 const snow = () => `<div class="fx-snow fx-snow--far"></div><div class="fx-snow fx-snow--near"></div>`;
+// A few stars that twinkle softly in the login sky (1 node, opacity only).
+const stars = () => `<div class="fx-stars"></div>`;
 const kites = (p, n) => KITES.slice(0, n).map(([a, b, flip, dd, dn], i) =>
   `<div class="fx-kite k${i + 1}" style="--dd:${dd};--dn:${dn};--dl:-${(i * 1.7).toFixed(1)}s;--in:${300 + i * 140}ms"><div class="fx-kite-drift"><div class="fx-kite-dance">${ART.kite(p, i, a, b, flip)}</div></div></div>`).join("");
 const greet = (fest) => (fest.greeting ? `<span class="fx-greet"><span class="shine"></span>${ART.icon[fest.icon] || ""}<span>${fest.greeting}</span></span>` : "");
@@ -37,7 +39,7 @@ export function festiveMarkup(place, fest, dark = false) {
     // Everything that moves lives in the sky band ABOVE the logo and the card (its height is measured
     // from their rects, layoutLogin), and on laptops a low band under the logo, left of the card.
     return `<div class="fx-sky"></div><div class="fx-band fx-band--top"><div class="fx-orb"><i class="fx-halo"></i>${xmas ? ART.moon(p) : ART.sun(p)}</div>` +
-      (xmas ? snow() + sleigh("#EBD9A8") : kites(p, fest.highlight ? 5 : 3)) + `</div>` +
+      (xmas ? stars() + snow() + sleigh("#EBD9A8") : kites(p, fest.highlight ? 5 : 3)) + `</div>` +
       (xmas ? `<div class="fx-band fx-band--low">${snow()}</div><div class="fx-gifts">${ART.gifts(p)}</div>` : "");
   }
   // dash: a rim on the header card + a small scene in the header's free middle
@@ -55,29 +57,57 @@ export function loginBands(host, logo, card) {
   const side = card.left > logo.right;                       // laptop: card beside the logo
   const lowTop = Math.max(logo.bottom, side ? 0 : card.bottom) - host.top + GAP;
   const lowRight = side ? host.right - card.left + GAP : 0;
-  return { top, lowTop, lowRight, low: side && host.bottom - host.top - lowTop > 60, sleigh: top >= 120 };
+  // login-fx (owner 2026-12-11): Santa flies on phones too, so the sleigh needs only a 64 px sky band (was 120)
+  return { top, lowTop, lowRight, low: side && host.bottom - host.top - lowTop > 60, sleigh: top >= SLEIGH_MIN_BAND };
 }
+export const SLEIGH_MIN_BAND = 64;
+// A rect without the element's running entrance translate (the sign-in card rises 14 px on load):
+// the bands are sized from where the card RESTS, so they never change size mid-flight.
+const restingRect = (el) => {
+  const r = el.getBoundingClientRect();
+  let dx = 0, dy = 0;
+  try { const t = getComputedStyle(el).transform; if (t && t !== "none" && typeof DOMMatrixReadOnly === "function") { const m = new DOMMatrixReadOnly(t); dx = m.m41; dy = m.m42; } } catch { /* no DOMMatrix: use the rect as is */ }
+  return { left: r.left - dx, right: r.right - dx, top: r.top - dy, bottom: r.bottom - dy };
+};
 function layoutLogin(host) {
   const logoEl = document.querySelector(".lg-poster .lg-logo2d") || document.querySelector(".lg-logo2d");
   const cardEl = document.querySelector(".lg-card");
   if (!logoEl || !cardEl) return;
-  const b = loginBands(host.getBoundingClientRect(), logoEl.getBoundingClientRect(), cardEl.getBoundingClientRect());
-  const w = host.getBoundingClientRect().width;
-  host.style.cssText += `;--fx-top-h:${Math.round(b.top)}px;--fx-low-t:${Math.round(b.lowTop)}px;--fx-low-r:${Math.round(b.lowRight)}px;--fx-fw:${Math.round(w)}px`;
+  const hr = host.getBoundingClientRect();
+  const b = loginBands(hr, restingRect(logoEl), restingRect(cardEl));
+  const vars = { "--fx-top-h": Math.round(b.top), "--fx-low-t": Math.round(b.lowTop), "--fx-low-r": Math.round(b.lowRight), "--fx-fw": Math.round(hr.width) };
+  // write only what changed (no style churn, no band that twitches by a pixel mid-flight)
+  Object.keys(vars).forEach((k) => { const v = `${vars[k]}px`; if (host.style.getPropertyValue(k) !== v) host.style.setProperty(k, v); });
   host.classList.toggle("fx-no-low", !b.low);
   host.classList.toggle("fx-no-sleigh", !b.sleigh);
 }
+// Santa's flight across the login sky: one crossing, its length set from the screen width once at paint
+// (a calm ~220 px/s on every screen), then the scene settles (data-fx-phase="settled").
+export const flightSeconds = (width) => Math.min(8, Math.max(4.5, (Number(width) || 0) / 210));
 
 export function paintFestive(host, place, fest) {
   if (!host || !fest) return () => {};
+  const t0 = typeof performance !== "undefined" ? performance.now() : 0;
   const dark = () => document.documentElement.getAttribute("data-theme") === "dark";
   host.innerHTML = festiveMarkup(place, fest, dark());
   // login: size the bands from the logo + card rects now, after the card's entrance, and on resize
-  let ro = null, settleTimer = 0;
+  let ro = null, settleTimer = 0, phaseTimer = 0, onFlightEnd = null;
   if (place === "login") {
+    host.style.setProperty("--fx-flight", `${flightSeconds(host.getBoundingClientRect().width)}s`);
     layoutLogin(host);
     settleTimer = setTimeout(() => layoutLogin(host), 1200);
     if (typeof ResizeObserver === "function") { ro = new ResizeObserver(() => layoutLogin(host)); ro.observe(host); }
+    // flight → settled: snow keeps falling, the moon and the greeting keep breathing, the logo never moves
+    const sl = host.querySelector(".fx-sleigh");
+    const still = !sl || host.classList.contains("fx-no-sleigh") || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const settle = () => { host.dataset.fxPhase = "settled"; host.classList.add("fx-settled"); };
+    if (still) settle();
+    else {
+      host.dataset.fxPhase = "flight";
+      onFlightEnd = (e) => { if (e.target === sl) settle(); };
+      sl.addEventListener("animationend", onFlightEnd);
+      phaseTimer = setTimeout(settle, 10000);   // safety net: a hidden tab may never fire animationend
+    }
   } else if (place === "dash") {
     const z = host.querySelector(".fx-zone"); if (z) host.style.setProperty("--fx-fw", `${Math.round(z.getBoundingClientRect().width)}px`);
   }
@@ -90,5 +120,6 @@ export function paintFestive(host, place, fest) {
     mo = new MutationObserver(() => { const g = host.querySelector(".fx-sleigh svg > g:nth-of-type(2)"); if (g) { const c = dark() ? "#C9D6DE" : "#3C5468"; g.setAttribute("fill", c); g.setAttribute("stroke", c); host.querySelectorAll(".fx-sleigh svg g[transform]").forEach((d) => { d.setAttribute("fill", c); d.setAttribute("stroke", c); }); } });
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
-  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); clearTimeout(settleTimer); host.innerHTML = ""; };
+  if (t0) host.dataset.fxPaintMs = String(Math.round(performance.now() - t0));   // measured by tests/e2e/login-festival.mjs
+  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); clearTimeout(settleTimer); clearTimeout(phaseTimer); host.innerHTML = ""; };
 }

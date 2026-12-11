@@ -1,0 +1,154 @@
+// Login festival animation (owner 2026-12-11 13:5x, task LOGIN-FX). Christmas on the login, at 390 and 1366:
+//   * the scene paints at once (no idle wait) and Santa's sleigh flies across the sky ONCE on a smooth path
+//     (dives in from above, glides, climbs out) — on phones too — then the scene settles (data-fx-phase);
+//   * settled = snow still falling, the moon halo and the greeting glow still breathing, the sleigh gone;
+//   * the SHANTAZ logo stays visible and in the same place from 0 s to settled, and when the 3D logo gives
+//     up (WebGL context lost) the flat logo is back at once in the SAME place (no jump, no blink);
+//   * the sleigh never touches the logo or the sign-in card; the form takes typing during the flight;
+//     no long task blocks input; no layout shift; reduced motion = one still premium frame.
+// Screenshots (0 s, mid-flight, settled, reduced motion) go to $E2E_LOGS/login-festival-shots, which CI
+// uploads with the shard logs (artifact e2e-logs-shard-N). LOCAL TEST DATA ONLY (?festive-date= works only
+// in a local-mode build).
+import { mkdirSync } from "node:fs";
+import { launch, seedBase, makeOk, BASE } from "./lib/helpers.mjs";
+
+const { ok, done } = makeOk();
+const SHOTS = process.env.LOGIN_FX_SHOTS || `${process.env.E2E_LOGS || "e2e-logs"}/login-festival-shots`;
+mkdirSync(SHOTS, { recursive: true });
+const URL = `${BASE}?festive-date=2026-12-24T10:00`;
+const LONG_MS = 250;   // a main-thread task this long would make typing feel stuck
+
+const { b, p, errs } = await launch(seedBase, { width: 1366, height: 768 });
+const cons = []; p.on("console", (m) => { if (m.type() === "error") cons.push(m.text().slice(0, 160)); });
+await p.addInitScript(() => {
+  window.__fx = { long: [], ev: [], cls: [] };
+  const obs = (type, fn, extra = {}) => { try { new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({ type, buffered: true, ...extra }); } catch { /* not supported */ } };
+  obs("longtask", (e) => window.__fx.long.push([Math.round(e.startTime), Math.round(e.duration)]));
+  obs("event", (e) => window.__fx.ev.push([e.name, Math.round(e.startTime), Math.round(e.duration)]), { durationThreshold: 16 });
+  obs("layout-shift", (e) => { if (!e.hadRecentInput) window.__fx.cls.push([Math.round(e.startTime), e.value]); });
+});
+
+const rectOf = (sel) => p.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) }; }, sel);
+const same = (a, b2, tol = 2) => !!a && !!b2 && ["x", "y", "w", "h"].every((k) => Math.abs(a[k] - b2[k]) <= tol);
+// Is a SHANTAZ logo on screen: the 3D canvas (started, opaque) or the flat poster (opacity 1, visible)?
+const logoVisible = () => p.evaluate(() => {
+  const root = document.querySelector("[data-login-screen]");
+  const cv = document.querySelector(".lg-3d canvas");
+  // (during the 600 ms cross-fade from poster to 3D the two opacities add up to ~1)
+  const threeOp = root && root.getAttribute("data-logo3d") === "started" && cv ? Number(getComputedStyle(cv).opacity) : 0;
+  const po = document.querySelector(".lg-poster"); const cs = po && getComputedStyle(po);
+  const flatOp = po && cs.visibility === "visible" && po.querySelector("svg").getBoundingClientRect().width > 100 ? Number(cs.opacity) : 0;
+  return { three: threeOp >= 0.99, flat: flatOp >= 0.99, any: threeOp + flatOp >= 0.9, threeOp, flatOp, cls: po ? po.className : "" };
+});
+
+for (const [w, h] of [[390, 844], [1366, 768]]) {
+  await p.setViewportSize({ width: w, height: h });
+  await p.goto(URL, { waitUntil: "load" });
+  await p.locator(".fx--login[data-fx-phase]").waitFor({ state: "attached", timeout: 15000 });
+  const t0 = await p.evaluate(() => performance.now());
+  await p.screenshot({ path: `${SHOTS}/login-fx-${w}-0s.png` });
+  const logo0 = await rectOf(".lg-poster .lg-logo2d");
+  const paint = await p.evaluate(() => { const fx = document.querySelector(".fx--login"); return { ms: Number(fx.dataset.fxPaintMs), phase: fx.dataset.fxPhase, noSleigh: fx.classList.contains("fx-no-sleigh"), band: getComputedStyle(fx).getPropertyValue("--fx-top-h") }; });
+  ok(`${w}: the festive scene paints in one short step (< 50 ms)`, paint.ms >= 0 && paint.ms < 50, JSON.stringify(paint));
+  ok(`${w}: Santa's sleigh is flying (phase "flight", sky band ${paint.band})`, paint.phase === "flight" && !paint.noSleigh, JSON.stringify(paint));
+
+  // The form is usable at once: type while the sleigh flies
+  await p.locator("#login-username").click();
+  await p.keyboard.type("admin", { delay: 40 });
+  ok(`${w}: typing works during the flight`, (await p.locator("#login-username").inputValue()).endsWith("admin"));
+
+  // Mid-flight
+  await p.waitForFunction(() => { const sl = document.querySelector(".fx--login .fx-sleigh"); const a = sl && sl.getAnimations()[0]; const pr = a && a.effect.getComputedTiming().progress; return pr != null && pr >= 0.45; }, null, { timeout: 15000 });
+  await p.screenshot({ path: `${SHOTS}/login-fx-${w}-mid-flight.png` });
+  const mid = await p.evaluate(() => {
+    const sl = document.querySelector(".fx--login .fx-sleigh svg"), band = document.querySelector(".fx--login .fx-band--top").getBoundingClientRect();
+    const r = sl.getBoundingClientRect(), logo = document.querySelector(".lg-poster .lg-logo2d").getBoundingClientRect(), card = document.querySelector(".lg-card").getBoundingClientRect();
+    const hit = (a, c) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top;
+    const v = { left: Math.max(r.left, band.left), right: Math.min(r.right, band.right), top: Math.max(r.top, band.top), bottom: Math.min(r.bottom, band.bottom) };
+    const u = document.getElementById("login-username").getBoundingClientRect();
+    const under = document.elementFromPoint(u.x + u.width / 2, u.y + u.height / 2);
+    return { onScreen: v.right - v.left > 20 && v.bottom - v.top > 8, hitsLogo: hit(v, logo), hitsCard: hit(v, card), userOnTop: under && under.id === "login-username", sl: [Math.round(r.left), Math.round(r.top), Math.round(r.width)] };
+  });
+  ok(`${w}: mid-flight the sleigh is on screen, in the sky`, mid.onScreen, JSON.stringify(mid));
+  ok(`${w}: mid-flight the sleigh touches neither the logo nor the sign-in card`, !mid.hitsLogo && !mid.hitsCard, JSON.stringify(mid));
+  ok(`${w}: the Username box is the element under its own centre (the layer never takes a click)`, mid.userOnTop);
+  const midLogo = await logoVisible();
+  ok(`${w}: the logo is on screen mid-flight`, midLogo.any, JSON.stringify(midLogo));
+
+  // Settled
+  await p.locator(".fx--login[data-fx-phase=settled]").waitFor({ state: "attached", timeout: 15000 });
+  await p.waitForTimeout(700);
+  await p.screenshot({ path: `${SHOTS}/login-fx-${w}-settled.png` });
+  const st = await p.evaluate(() => {
+    const fx = document.querySelector(".fx--login");
+    const running = (sel) => [...document.querySelectorAll(sel)].some((el) => el.getAnimations().some((a) => a.playState === "running"));
+    const greet = document.querySelector(".fx--card .fx-greet");
+    return { snow: running(".fx--login .fx-snow"), halo: running(".fx--login .fx-halo"), stars: running(".fx--login .fx-stars"),
+      glow: !!greet && greet.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.animationName === "fx-glow"),
+      sleighGone: getComputedStyle(fx.querySelector(".fx-sleigh")).visibility === "hidden" };
+  });
+  ok(`${w}: settled — snow keeps falling, stars twinkle, the moon halo breathes`, st.snow && st.stars && st.halo, JSON.stringify(st));
+  ok(`${w}: settled — the greeting sign keeps a gentle breathing glow`, st.glow, JSON.stringify(st));
+  ok(`${w}: settled — the sleigh has flown away (no layer left)`, st.sleighGone);
+  const endLogo = await logoVisible();
+  ok(`${w}: the SHANTAZ logo is still visible after the animation`, endLogo.any, JSON.stringify(endLogo));
+  const logoEnd = await rectOf(".lg-poster .lg-logo2d");
+  ok(`${w}: the logo has not moved from 0 s to settled`, same(logo0, logoEnd), `${JSON.stringify(logo0)} → ${JSON.stringify(logoEnd)}`);
+
+  // Input never blocked: long tasks and typing latency between the paint and the settled frame
+  const perf = await p.evaluate((t0) => {
+    const now = performance.now(), fx = window.__fx;
+    const longs = fx.long.filter(([s]) => s >= t0 - 100 && s <= now);
+    const keys = fx.ev.filter(([n, s]) => /^key|input|pointer|click/.test(n) && s >= t0 - 100);
+    const cls = fx.cls.filter(([s]) => s >= t0 - 100).reduce((a, [, v]) => a + v, 0);
+    return { maxLong: Math.max(0, ...longs.map(([, d]) => d)), longs: longs.slice(0, 6), maxInput: Math.max(0, ...keys.map(([, , d]) => d)), cls: Math.round(cls * 1000) / 1000 };
+  }, t0);
+  console.log(`perf ${w}: ${JSON.stringify(perf)}`);
+  ok(`${w}: no long task blocks input during the animation (max ${perf.maxLong} ms < ${LONG_MS})`, perf.maxLong < LONG_MS, JSON.stringify(perf.longs));
+  ok(`${w}: typing during the animation responds quickly (max input ${perf.maxInput} ms < ${LONG_MS})`, perf.maxInput < LONG_MS);
+  ok(`${w}: no layout shift from the animation (CLS ${perf.cls})`, perf.cls < 0.01);
+  ok(`${w}: no sideways scroll`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+
+  // The 3D logo gives up (lost WebGL context, as on a weak GPU after the intro): the flat logo is back
+  // at once, in the same place.
+  if (w === 1366) {
+    const lost = await p.evaluate(() => {
+      const cv = document.querySelector(".lg-3d canvas"); if (!cv) return "no-3d";
+      const gl = cv.getContext("webgl2") || cv.getContext("webgl"); const ext = gl && gl.getExtension("WEBGL_lose_context");
+      if (!ext) return "no-ext"; ext.loseContext(); return "lost";
+    });
+    await p.waitForTimeout(120);
+    const back = await logoVisible();
+    const logoBack = await rectOf(".lg-poster .lg-logo2d");
+    await p.screenshot({ path: `${SHOTS}/login-fx-${w}-3d-fallback.png` });
+    ok(`${w}: 3D logo gone (${lost}) → the flat logo shows at once`, back.flat, JSON.stringify(back));
+    ok(`${w}: …in exactly the same place (no jump)`, same(logo0, logoBack) && back.cls.includes("lg-poster--3d"), `${JSON.stringify(logo0)} → ${JSON.stringify(logoBack)} ${back.cls}`);
+  }
+}
+
+// Reduced motion: one still premium frame — the sleigh parked in the sky, snow still, settled at once.
+for (const [w, h] of [[390, 844], [1366, 768]]) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, reducedMotion: "reduce" });
+  const q = await ctx.newPage();
+  await q.goto(URL, { waitUntil: "load" });
+  await q.locator(".fx--login[data-fx-phase]").waitFor({ state: "attached", timeout: 15000 });
+  await q.waitForTimeout(600);
+  await q.screenshot({ path: `${SHOTS}/login-fx-${w}-reduced-motion.png` });
+  const r = await q.evaluate(() => {
+    const fx = document.querySelector(".fx--login"), sl = fx.querySelector(".fx-sleigh svg");
+    const band = fx.querySelector(".fx-band--top").getBoundingClientRect(), s = sl.getBoundingClientRect();
+    const logo = document.querySelector(".lg-poster .lg-logo2d").getBoundingClientRect(), card = document.querySelector(".lg-card").getBoundingClientRect();
+    const hit = (a, c) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top;
+    const moving = [...fx.querySelectorAll("*")].some((el) => el.getAnimations().some((a) => a.playState === "running"));
+    return { phase: fx.dataset.fxPhase, parked: getComputedStyle(fx.querySelector(".fx-sleigh")).visibility === "visible" && s.left >= band.left - 1 && s.right <= band.right + 1 && s.top >= band.top - 1,
+      apart: !hit(s, logo) && !hit(s, card), moving };
+  });
+  ok(`reduced motion ${w}: settled at once, nothing moves`, r.phase === "settled" && !r.moving, JSON.stringify(r));
+  ok(`reduced motion ${w}: the sleigh is parked in the sky, clear of the logo and the card`, r.parked && r.apart, JSON.stringify(r));
+  await ctx.close();
+}
+
+ok("no page errors", errs.length === 0, errs.join(" | "));
+ok("no console errors", cons.filter((c) => !/Failed to load resource|favicon|\[BOOT\] Supabase NOT configured|WebGL|context lost/i.test(c)).length === 0, cons.join(" | "));
+console.log(`screenshots: ${SHOTS}`);
+await done(b);

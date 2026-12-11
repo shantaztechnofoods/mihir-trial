@@ -17,7 +17,9 @@ const HOST_STYLE = {
   dash:  { position: "absolute", inset: 0, pointerEvents: "none", zIndex: -1, overflow: "hidden" },
 };
 
-export function FestiveLayer({ place = "dash", mode = "auto", delay = 600 }) {
+// eager (login-fx, owner 2026-12-11): paint on the next frame instead of waiting for an idle moment, so
+// the scene is in place BEFORE the 3D logo intro starts (painting it mid-intro was the visible stutter).
+export function FestiveLayer({ place = "dash", mode = "auto", delay = 600, eager = false }) {
   const [fest, setFest] = useState(null);
   const hostRef = useRef(null);
 
@@ -40,7 +42,7 @@ export function FestiveLayer({ place = "dash", mode = "auto", delay = 600 }) {
       const go = () => import("./festiveArt.js")
         .then((m) => { if (!cancelled && hostRef.current) dispose = m.paintFestive(hostRef.current, place, fest); })
         .catch(() => { /* decoration only: a failed chunk shows nothing */ });
-      if (typeof window.requestIdleCallback === "function") idleId = window.requestIdleCallback(go, { timeout: 1500 });
+      if (!eager && typeof window.requestIdleCallback === "function") idleId = window.requestIdleCallback(go, { timeout: 1500 });
       else go();
     }, delay);
     return () => {
@@ -48,7 +50,7 @@ export function FestiveLayer({ place = "dash", mode = "auto", delay = 600 }) {
       if (idleId && typeof window.cancelIdleCallback === "function") window.cancelIdleCallback(idleId);
       if (dispose) { try { dispose(); } catch { /* ignore */ } }
     };
-  }, [fest, place, delay]);
+  }, [fest, place, delay, eager]);
 
   if (!fest) return null;
   return <div ref={hostRef} aria-hidden="true" className={`fx fx--${place}`} data-festive={fest.id} data-fest={fest.theme} style={HOST_STYLE[place] || HOST_STYLE.dash} />;

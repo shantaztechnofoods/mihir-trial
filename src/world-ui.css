@@ -336,6 +336,8 @@
      centred on the box, lifted by 5 % of the logo height (the camera looks slightly down). */
   .lg-poster { transition: opacity 600ms var(--ease-enter); }
   .lg-poster.is-off { opacity: 0; visibility: hidden; transition: opacity 600ms var(--ease-enter), visibility 0s linear 600ms; }
+  /* login-fx (2026-12-11): the 3D logo gave up → the flat logo is back at once, in the same place (no blink) */
+  .lg-poster.is-back { transition: none; }
   /* The slow spotlight breathe repaints the whole screen under the frosted card; on a weak
      phone that work held the app back by seconds. It waits (at its first keyframe) while the
      boot copy is up — the live screen starts it from the same opacity — and rests while the
