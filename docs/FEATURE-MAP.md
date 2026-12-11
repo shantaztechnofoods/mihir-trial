@@ -1211,6 +1211,8 @@ Trial also had one-off 085b (revoked the draft `mt_sheet_pair`) and 085c (export
 · 090 `receive_pending_part_once` (2026-12-11, E3): Part received with a per-dialog key; a retry of the same dialog returns the first
 receipt (`duplicate`), no second receipt and no second stock-in. Keys in `pending_receipt_requests` (RLS on, no grants; kept out of the backup).
 · 096 PO partly received: status `partial` in the CHECK, `receive_po` receives the rest (row lock, `before` check, saves `receivedQty`, returns `po_status`), status guard + `purchase_orders_received_qty_guard`.
+· 097 `mt_sheet_export_recovery(p_key, p_table, p_after, p_limit, p_since)` (Sheet v5 recovery copy): SECURITY DEFINER, `search_path` '', same `mt_sheet_auth` key check as 085,
+writes nothing; internal helpers `mt_recovery_catalog` / `mt_recovery_scrub` have no grants; credential, mobile and phone keys are scrubbed. `mt_sheet_export` / `mt_sheet_version` unchanged.
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,
