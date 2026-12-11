@@ -173,6 +173,7 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   await q.locator(".fx--login[data-fx-phase=flight]").waitFor({ state: "attached", timeout: 15000 });
   const t0 = await q.evaluate(() => performance.now());
   const hero = await q.locator(".lg-poster").getAttribute("data-hero");
+  await q.waitForTimeout(1500);   // same settle time as the control (the page's own first paints are not the festival's)
   await q.locator("#login-username").click();
   await q.keyboard.type("admin", { delay: 60 });
   await q.locator(".fx--login[data-fx-phase=settled]").waitFor({ state: "attached", timeout: 15000 });
