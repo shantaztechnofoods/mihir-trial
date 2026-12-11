@@ -18,6 +18,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory, costlierLines, costlierLabel } from "../../utils/priceHistory.js";
 import { sortVendorLinks } from "../../utils/vendorPreference.js";
+import { sameId } from "../../utils/sameId.js";
 import { LowStockDraftsSheet } from "./LowStockDraftsSheet.jsx";
 import { LOW_STOCK_DRAFTS_BUTTON, canCreateLowStockDrafts, groupLowStockByVendor, createLowStockDrafts, lowStockDraftsAuditEntry } from "./lowStockDrafts.js";
 
@@ -205,7 +206,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   };
   const closeLowStockDrafts = () => { if (draftBusy) return; setDraftPlan(null); setDraftResult(null); };
   const waitForPO = async (id) => {
-    for (let t = 0; t < 100 && !(posRef.current || []).some((p) => p.id === id); t++) await new Promise((r) => setTimeout(r, 30));
+    for (let t = 0; t < 100 && !(posRef.current || []).some((p) => sameId(p.id, id)); t++) await new Promise((r) => setTimeout(r, 30));
   };
   const confirmLowStockDrafts = async (selectedGroups) => {
     if (draftBusy) return;
