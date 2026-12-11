@@ -153,6 +153,10 @@ def shard(k, n, only=None):
     t = timings()
     par = max(1, int(os.environ.get("E2E_PAR", "2")))
     suites = sorted(functional(only if only is not None else all_suites()), key=lambda s: (-t.get(s, 30.0), s))   # unknown suites count as 30 s
+    missing = [s for s in suites if s not in t]
+    if missing:   # say so, so timing drift shows in the log instead of hiding behind the 30 s default
+        print("::warning title=e2e timings::no CI timing in tests/e2e/timings.txt for: " + " ".join(missing)
+              + " (each counted as 30 s; shards may be unbalanced)", file=sys.stderr)
     bins = [[[0.0] * par, []] for _ in range(n)]
 
     def after(b, secs):
