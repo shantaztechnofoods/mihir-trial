@@ -1330,7 +1330,9 @@ export function createMachineTrackerHandlers(shell) {
     if (m.status === "completed") return { success: false, error: "A finished machine cannot be put on hold." };
     const now = new Date().toISOString();
     const dateStr = fmtDate(new Date());
-    const who = currentUser?.name || currentUser?.email || "user";
+    // 2026-12-11 (owner-approved item 10) — user objects carry fullName / username
+    // (authStore maps full_name → fullName); `name` / `email` are only fallbacks.
+    const who = currentUser?.fullName || currentUser?.username || currentUser?.name || currentUser?.email || "user";
     const note = hold ? `Put ON HOLD by ${who}: ${why}` : `Released from ON HOLD by ${who}${why ? `: ${why}` : ""}`;
     // 2026-12-06 — `at` + `kind` let the department timer leave out time on
     // hold; a release also keeps when the hold began (holdFrom), so a hold
