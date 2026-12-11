@@ -139,6 +139,8 @@ const makeKeptChecks = (p, ok) => async (tag) => {
   ok("3d: the 3D chunks are preloaded on idle after the Dashboard shows", pre, lazy3d().join(" "));
   ok("3d: preloading built no scene (no canvas, no WebGL until the tap)", await p.locator("[data-floor-3d], .f3-gl canvas").count() === 0 && await p.evaluate(() => !window.__dash3d));
   const jsBefore = new Set(reqs.filter((u) => /\.js(\?|$)/.test(u)));
+  // perf/dashboard-3d-lcp (2026-12-11): longest main-thread task while 3D opens (logged; CI CPU varies, not gated)
+  await p.evaluate(() => { window.__lt3 = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt3.push(Math.round(e.duration)); }).observe({ type: "longtask" }); } catch { /* no longtask API */ } });
   const posterMs = await p.evaluate(() => new Promise((res) => { const t0 = performance.now(); document.querySelector('[data-line-views] [data-view="3d"]').click();
     const tick = () => { if (document.querySelector("[data-3d-poster], [data-floor-3d] canvas")) res(Math.round(performance.now() - t0)); else if (performance.now() - t0 > 5000) res(-1); else requestAnimationFrame(tick); }; tick(); }));
   ok("3d: something useful on screen right after the tap (CSS poster of the line, <= 300 ms)", posterMs >= 0 && posterMs <= 300, `${posterMs} ms`);
@@ -149,6 +151,11 @@ const makeKeptChecks = (p, ok) => async (tag) => {
   const hasGl = await p.locator("[data-floor-3d] canvas").count() === 1;
   if (hasGl) {
     ok("3d: the three.js scene is running after the tap", await p.evaluate(() => !!(window.__dash3d && window.__dash3d.info().calls >= 0)));
+    // perf/dashboard-3d-lcp: the static line (plinths, rails, posts, legs, rack, bay andons) is joined into
+    // fewer draw calls on a laptop; the machines and see-through parts stay separate (same picture).
+    const inf3 = await p.evaluate(() => ({ ...window.__dash3d.info(), lt: Math.max(0, ...(window.__lt3 || [])) }));
+    console.log(`MEASURE dash3d-open-longest-task ${inf3.lt}ms calls ${inf3.calls} joined ${inf3.joined}<-${inf3.joinedFrom}`);
+    ok("3d perf: static line joined into fewer draw calls (machines untouched)", inf3.joined > 0 && inf3.joinedFrom >= inf3.joined * 2, JSON.stringify(inf3));
     ok("3d: Line strip hidden, scene shown", await p.locator("[data-production-line] [data-stage]").count() === 0);
     await p.waitForTimeout(400);
     ok("3d: the poster is gone once the real 3D frame is drawn", await p.locator("[data-3d-poster]").count() === 0);
@@ -278,6 +285,8 @@ const makeKeptChecks = (p, ok) => async (tag) => {
       ok(`phone 3d ${w}: no page sideways scroll`, await noOverflow(p));
       const inf = await p.evaluate(() => window.__dash3d.info());
       ok(`phone 3d ${w}: pixel ratio <= 1.5, no shadow map`, inf.dpr <= 1.5 && inf.shadows === false, JSON.stringify(inf));
+      // idle = after the first frame (perf/dashboard-3d-lcp: setup runs in short tasks, so the first frame can land after settle)
+      await p.waitForFunction(() => window.__dash3d && window.__dash3d.frames > 0, null, { timeout: 15000 }).catch(() => {});
       await frameSettle(p);
       const f0 = await p.evaluate(() => window.__dash3d.frames); await p.waitForTimeout(1200);
       ok(`phone 3d ${w}: idle draws 0 frames`, await p.evaluate(() => window.__dash3d.frames) === f0);
