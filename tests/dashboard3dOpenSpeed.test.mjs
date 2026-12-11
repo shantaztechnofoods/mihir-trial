@@ -8,7 +8,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chunkCss } from "../scripts/vite-login-boot.mjs";
+import vm from "node:vm";
+import { chunkCss, wantsDashboard, headJs } from "../scripts/vite-login-boot.mjs";
+import { DEFAULT_ROLES } from "../src/auth/authStore.js";
 
 const line3d = readFileSync(new URL("../src/modules/dashboard/line3d.js", import.meta.url), "utf8");
 const boot = readFileSync(new URL("../scripts/vite-login-boot.mjs", import.meta.url), "utf8");
@@ -50,8 +52,8 @@ test("3D open: andon rings + cap are one mesh; repeated rounded boxes share one 
 
 test("phone first paint: a stored sign-in preloads the Dashboard chunk and the app + Dashboard CSS (preload only)", () => {
   const head = boot.slice(boot.indexOf("const headJs"), boot.indexOf("async function renderMarkup"));
-  assert.match(head, /A=\(F\.app\|\|\[\]\)\.concat\(\(F\.dash\|\|\[\]\)/);
-  assert.match(head, /\(F\.css\|\|\[\]\)\.forEach\(function\(h\)\{var l=document\.createElement\("link"\);l\.rel="preload";l\.as="style";l\.crossOrigin="";l\.href=h;/);
+  assert.match(head, /A=\(F\.app\|\|\[\]\)\.concat\(\(D\?F\.dash\|\|\[\]:\[\]\)/);
+  assert.match(head, /\.forEach\(function\(h\)\{var l=document\.createElement\("link"\);l\.rel="preload";l\.as="style";l\.crossOrigin="";l\.href=h;/);
   assert.doesNotMatch(head, /l\.rel="stylesheet"/, "never applies a stylesheet early (CSS order stays the app's)");
   assert.match(boot, /files\.dash = chunkFiles\(bundle, "\/src\/modules\/dashboard\/index\.js", base\);/);
   // Machine Tracker (phones) still waits for every preloaded app / Dashboard chunk
@@ -68,4 +70,45 @@ test("chunkCss: lists the CSS the given chunks bring, minus the entry's own", ()
   };
   assert.deepEqual(chunkCss(bundle, ["/assets/App.js", "/assets/dash.js"], "/"), ["/assets/App.css", "/assets/dash.css"]);
   assert.deepEqual(chunkCss(bundle, [], "/"), []);
+});
+
+// Watcher on #572: Production / Department Staff (pages: ["machines"]) must not download the Dashboard.
+const fakeLs = (o) => ({ getItem: (k) => (k in o ? o[k] : null) });
+const local = (role, extra = {}, roles = DEFAULT_ROLES) => fakeLs({
+  erp_session: JSON.stringify({ userId: "u1", loginTime: 1 }),
+  erp_users: JSON.stringify([{ id: "u1", username: "x", role, ...extra }]),
+  ...(roles ? { erp_roles: JSON.stringify(roles) } : {}),
+});
+test("wantsDashboard: only a role that can open the Dashboard preloads it; unknown → old behaviour", () => {
+  const machinesOnly = Object.entries(DEFAULT_ROLES).filter(([, r]) => r.pages.length === 1 && r.pages[0] === "machines").map(([k]) => k);
+  assert.ok(machinesOnly.length >= 1, "a default role whose only page is machines exists");
+  for (const r of machinesOnly) assert.equal(wantsDashboard(local(r)), false, r);
+  for (const [k, r] of Object.entries(DEFAULT_ROLES)) if (r.pages.includes("dashboard")) assert.equal(wantsDashboard(local(k)), true, k);
+  assert.equal(wantsDashboard(local("super_admin")), true);
+  assert.equal(wantsDashboard(local(machinesOnly[0], { overrides: { pages: { dashboard: true } } })), true, "per-user override on");
+  assert.equal(wantsDashboard(local("Admin", { overrides: { pages: { dashboard: false } } })), false, "per-user override off");
+  // cannot read the role → keep preloading (old behaviour)
+  assert.equal(wantsDashboard(fakeLs({ erp_supabase_session: "{}" })), true, "Supabase mode keeps no role cache");
+  assert.equal(wantsDashboard(local(machinesOnly[0], {}, null)), true, "no saved roles");
+  assert.equal(wantsDashboard(local("NoSuchRole")), true);
+  assert.equal(wantsDashboard(fakeLs({ erp_session: "{bad json" })), true);
+  assert.equal(wantsDashboard({ getItem: () => { throw new Error("blocked"); } }), true);
+});
+
+test("head script: a machines-only phone login preloads App + Machine Tracker, never the Dashboard JS / CSS", () => {
+  const files = { three: [], app: ["/a/App.js"], mt: ["/a/mt.js", "/a/App.js"], dash: ["/a/dash.js", "/a/App.js", "/a/shared.js"], css: ["/a/App.css", "/a/dash.css"], appCss: ["/a/App.css"] };
+  const run = (ls) => {
+    const links = [];
+    const document = { documentElement: { setAttribute() {} }, createElement: () => ({}), head: { appendChild: (l) => links.push(l) } };
+    vm.runInNewContext(headJs(files), { window: { matchMedia: () => ({ matches: true }) }, localStorage: ls, document, navigator: {}, matchMedia: () => ({ matches: true }) });
+    for (const l of links) if (l.rel === "modulepreload" && l.onload) l.onload(); // app chunks arrived → Machine Tracker follows
+    return links.map((l) => `${l.rel}:${l.href}`);
+  };
+  const prod = run(local(Object.entries(DEFAULT_ROLES).find(([, r]) => r.pages.join() === "machines")[0]));
+  assert.ok(!prod.some((h) => /dash/.test(h)), prod.join(" "));
+  assert.ok(prod.includes("modulepreload:/a/App.js") && prod.includes("modulepreload:/a/mt.js") && prod.includes("preload:/a/App.css"), prod.join(" "));
+  const admin = run(local("Admin"));
+  assert.ok(admin.includes("modulepreload:/a/dash.js") && admin.includes("preload:/a/dash.css") && admin.includes("modulepreload:/a/mt.js"), admin.join(" "));
+  const supa = run(fakeLs({ erp_supabase_session: "{}" }));
+  assert.ok(supa.includes("modulepreload:/a/dash.js"), "unknown role → old behaviour");
 });
