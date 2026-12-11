@@ -50,13 +50,14 @@ export const EXPECTED_TABLES = Object.freeze([
   "checklist_templates", "db_backup_runs", "department_ratings", "employee_signatures", "follow_ups",
   "handover_events", "inward_log", "item_history", "items", "machine_attachments", "machine_log",
   "outward_log", "pending_handover_items", "pending_item_fits", "pending_item_receipts", "pending_log",
-  "pending_receipt_requests",
+  "pending_receipt_requests", "mt_emergency_imports",
   "purchase_orders", "roles", "settings", "stock_movements", "users", "vendors",
 ]);
 
 // Backed up when present, not required: db_backup_runs is created by migration 095, so a
 // project where 095 is not applied yet (e.g. ERP LIVE before promotion) still backs up.
-export const OPTIONAL_TABLES = Object.freeze(["db_backup_runs"]);
+// mt_emergency_imports (100): which Google Sheet emergency lines were already imported.
+export const OPTIONAL_TABLES = Object.freeze(["db_backup_runs", "mt_emergency_imports"]);
 const isRequired = (t) => !OPTIONAL_TABLES.includes(t);
 
 // Parents before children, for a restore (rows reference these by id).

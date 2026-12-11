@@ -164,3 +164,34 @@ Admin / Super Admin see all; dept_staff unchanged. 089: a Store Manager's INSERT
 Direct Production machine works and he sees it, created_by is the real caller, he sees others' 'BOM Issued'
 sets but not department machines, a duplicate BOM + serial (active or Ready) is refused with 23505 for every
 role). Against a 086 build the suite fails (31 of 46).
+
+## 100 — emergency re-import from the Google Sheet v5
+
+`bash tests/db/build_local_db.sh 100` then
+`su postgres -c "psql -q -d erp_test -f tests/db/100_mt_emergency_import_tests.sql"`: wrong / revoked key refused;
+anon cannot reach `mt_emergency_who`, `mt_emergency_apply_one`, `mt_sheet_auth` or the `mt_emergency_imports`
+table; a dry run (the default) changes nothing yet predicts exactly what the live run does; a live run applies
+Note / Hold / Release through `machine_append_history` / `machine_release_hold` as the named user (department
+rule still refuses another department's machine), records Accept / Finish & Transfer / unmapped actions as
+`needs_review`, refuses a bad serial or unknown / disabled Who; a second run with the same Entry IDs changes
+nothing; the record is append-only and Super Admin read only; the rollback keeps the record.
+
+## 090 — a retried "Part received" adds stock once
+
+`bash tests/db/build_local_db.sh 090` (or any later build) then
+`su postgres -c "psql -q -d erp_test -f tests/db/090_pending_receipt_once_tests.sql"`: `receive_pending_part_once`
+is SECURITY DEFINER with a pinned search_path, anon cannot call it, its key table is closed; a first save adds
+stock and one receipt, a retry with the same key returns the first answer (`duplicate: true`) and adds NO stock,
+receipt or stock movement (for Production and dept_staff); another user or another job using that key is refused
+(22023); a new key is a new real receipt; no key = the old `receive_pending_part` path; anon and a disabled user
+are refused. Against an 089 build every check fails (0 of 12).
+
+## 101 — the sheet can never act as a Super Admin or an Admin
+
+`bash tests/db/build_local_db.sh 101` then
+`su postgres -c "psql -q -d erp_test -f tests/db/101_mt_emergency_who_no_admin_tests.sql"`: `mt_emergency_who`
+keeps its signature, STABLE, SECURITY DEFINER, `search_path=''` and its revokes; a Super Admin (full name or
+log-in) or an Admin resolves to NULL, a department / Production user still resolves; through
+`mt_emergency_import` a Note, Hold or Release naming a Super Admin / Admin is refused with the existing
+"is not exactly one active ERP user" message and changes nothing, a Note naming a department user is applied.
+Against a 100 build the suite fails (6 of 15).
