@@ -46,6 +46,15 @@ const seed = () => {
 const { ok, done } = makeOk();
 const shots = process.env.SHOT_DIR || "/tmp";
 const noOverflow = (p) => p.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+// Deterministic settle (CI flake 2026-12-10, main 8ea25e1): wait until the 3D scene has drawn no frame for
+// quietMs (max maxMs) instead of a fixed sleep — a 2-core CI runner with a 2nd suite in parallel can still be
+// easing. Never fails by itself: if the scene keeps drawing, the frame-count assertion that follows fails.
+const frameSettle = (p, quietMs = 600, maxMs = 5000) => p.waitForFunction((q) => {
+  const d = window.__dash3d; if (!d) return true;
+  const n = d.frames, now = performance.now();
+  if (window.__fsN !== n) { window.__fsN = n; window.__fsT = now; }
+  return now - window.__fsT > q;
+}, quietMs, { timeout: maxMs, polling: 100 }).catch(() => {});
 const openDashboard = async (p) => { await p.locator("button, a").filter({ hasText: /^Dashboard/ }).first().click(); await settle(p, 1200); };
 // 3D kept mounted while Line shows (owner 2026-12-09 12:09): checks after tapping Line from the 3D view.
 let keptChecks;
@@ -165,7 +174,7 @@ const makeKeptChecks = (p, ok) => async (tag) => {
     ok("3d: header strip with the four counts in words", /^\d+ in production, 1 late, 1 on hold, \d+ ready today$/.test(await p.locator("[data-3d-kpis]").getAttribute("aria-label") || ""), await p.locator("[data-3d-kpis]").getAttribute("aria-label"));
     const over = await p.locator("[data-floor-3d] .f3-tag:not([data-hidden])").evaluateAll((els) => { const r = els.map((e) => e.getBoundingClientRect()); for (let i = 0; i < r.length; i++) for (let j = i + 1; j < r.length; j++) { const a = r[i], c = r[j]; if (a.left < c.right - 1 && c.left < a.right - 1 && a.top < c.bottom - 1 && c.top < a.bottom - 1) return true; } return false; });
     ok("3d: tags never overlap", !over);
-    await p.mouse.move(0, 0); await p.waitForTimeout(400);
+    await p.mouse.move(0, 0); await frameSettle(p);
     await p.screenshot({ path: `${shots}/dashboard-3d-1440x900.png` });
     // Review 2026-11-06: idle = no render loop; DPR capped; tap → in-place summary → Open in Machine Tracker.
     const f0 = await p.evaluate(() => window.__dash3d.frames); await p.waitForTimeout(1500);
@@ -276,8 +285,9 @@ const makeKeptChecks = (p, ok) => async (tag) => {
       ok(`phone 3d ${w}: no page sideways scroll`, await noOverflow(p));
       const inf = await p.evaluate(() => window.__dash3d.info());
       ok(`phone 3d ${w}: pixel ratio <= 1.5, no shadow map`, inf.dpr <= 1.5 && inf.shadows === false, JSON.stringify(inf));
-      // idle = after the first frame (perf/dashboard-3d-lcp: setup now runs in short tasks, so the first frame can land after settle)
-      await p.waitForFunction(() => window.__dash3d && window.__dash3d.frames > 0, null, { timeout: 15000 }).catch(() => {}); await p.waitForTimeout(300);
+      // idle = after the first frame (perf/dashboard-3d-lcp: setup runs in short tasks, so the first frame can land after settle)
+      await p.waitForFunction(() => window.__dash3d && window.__dash3d.frames > 0, null, { timeout: 15000 }).catch(() => {});
+      await frameSettle(p);
       const f0 = await p.evaluate(() => window.__dash3d.frames); await p.waitForTimeout(1200);
       ok(`phone 3d ${w}: idle draws 0 frames`, await p.evaluate(() => window.__dash3d.frames) === f0);
       const f1 = await p.evaluate(() => window.__dash3d.frames);

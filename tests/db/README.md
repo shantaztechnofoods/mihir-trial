@@ -150,3 +150,17 @@ job's part serial are each corrected in their own record with every other field 
 critical_serial_corrected audit row per correction; outward_log keeps no direct UPDATE and receipts
 stay append-only for app users; stock, items and other machines untouched). Read-only check after
 applying: `supabase/ops/084_correct_critical_serial_check.sql`.
+
+## 087 / 088 / 089 — stock up only via Inward / PO, Production Head audit scope, Store Manager BOM issue (owner 2026-12-11 10:36 IST)
+
+`bash tests/db/build_local_db.sh 089` then
+`su postgres -c "psql -q -d erp_test -f tests/db/087_089_db_security_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'`
+(087: a dept_staff / Production positive production_issue, return_in, production_output, sales_out, return_out
+is refused with 42501; negatives still work; a user may put back only his own issue of the last 30 minutes
+(BOM rollback, Fulfill undone, Issue-now undo) and never above the start; Inward / PO (purchase_in), Store
+Manager / Admin adjust, Super Admin, the service role, receive_pending_part and rack_remove_machine still add
+stock. 088: a Production Head reads his own rows and his departments' rows only, none with no departments;
+Admin / Super Admin see all; dept_staff unchanged. 089: a Store Manager's INSERT … RETURNING of a new rack or
+Direct Production machine works and he sees it, created_by is the real caller, he sees others' 'BOM Issued'
+sets but not department machines, a duplicate BOM + serial (active or Ready) is refused with 23505 for every
+role). Against a 086 build the suite fails (31 of 46).
