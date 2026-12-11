@@ -1,0 +1,91 @@
+// Login festival animation (login-fx, owner 2026-12-11 13:5x): Santa flies across the login sky ONCE, on
+// phones too, starting at once; the scene then settles; the logo never jumps when the 3D logo gives up.
+// The browser proof (screenshots, long tasks, logo place) is tests/e2e/login-festival.mjs.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+
+const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+// festiveArt.js imports its CSS (a Vite chunk); load the JS alone for the pure helpers.
+const art = read("src/shared/festive/festiveArt.js").replace(/^import "\.\/festive\.css";$/m, "");
+const dir = mkdtempSync(join(tmpdir(), "loginfx-"));
+writeFileSync(join(dir, "festiveArt.mjs"), art);
+const { loginBands, flightSeconds, SLEIGH_MIN_BAND, festiveMarkup } = await import(pathToFileURL(join(dir, "festiveArt.mjs")).href);
+const css = read("src/shared/festive/festive.css");
+const page = read("src/app/LoginPage.jsx");
+
+test("phone 390x844: the sky band above the logo (~86 px) is big enough for Santa's sleigh", () => {
+  const host = { top: 0, left: 0, right: 390, bottom: 844 };
+  const logo = { top: 98, bottom: 256, left: 28, right: 362 };
+  const card = { top: 350, bottom: 760, left: 16, right: 374 };
+  const b = loginBands(host, logo, card);
+  assert.equal(b.top, 86);
+  assert.equal(b.sleigh, true);
+  assert.ok(SLEIGH_MIN_BAND <= 64);
+});
+
+test("laptop 1366x768: the sleigh flies in the band above the logo and the card", () => {
+  const b = loginBands({ top: 0, left: 0, right: 1366, bottom: 768 }, { top: 168, bottom: 510, left: 60, right: 800 }, { top: 144, bottom: 624, left: 862, right: 1318 });
+  assert.equal(b.top, 132); assert.equal(b.sleigh, true);
+});
+
+test("a very short sky (360x640) parks no sleigh over the logo", () => {
+  const b = loginBands({ top: 0, left: 0, right: 360, bottom: 640 }, { top: 62, bottom: 205, left: 28, right: 332 }, { top: 260, bottom: 600, left: 16, right: 344 });
+  assert.equal(b.sleigh, false);
+});
+
+test("the flight is calm on every screen (4.5-8 s)", () => {
+  assert.equal(flightSeconds(390), 4.5);
+  assert.ok(flightSeconds(1366) > 6 && flightSeconds(1366) < 7);
+  assert.equal(flightSeconds(1920), 8);
+  assert.equal(flightSeconds(undefined), 4.5);
+});
+
+test("the login sleigh flies once (not a 52 s loop) and starts at once, transform only", () => {
+  const rule = css.match(/\.fx--login \.fx-sleigh \{[^}]*animation:\s*([^;]+);/);
+  assert.ok(rule, "login sleigh has its own flight animation");
+  assert.match(rule[1], /fx-flight/);
+  assert.match(rule[1], /\s1\s+both$/, "one iteration, held at the end");
+  assert.doesNotMatch(rule[1], /infinite/);
+  const flight = css.match(/@keyframes fx-flight \{([^]*?)\}\s*\n/)[1] + css.match(/@keyframes fx-swoop \{([^]*?)\n\}/)[1];
+  assert.doesNotMatch(flight.replace(/animation-timing-function:[^;]+;/g, ""), /\b(left|top|width|height|margin)\s*:/, "only transform in the flight keyframes");
+});
+
+test("phones keep the login sleigh (only the Dashboard sleigh hides on phones)", () => {
+  const phone = css.match(/@media \(max-width: 767\.98px\) \{\n([^]*?)\n\}/g).join("\n");
+  assert.doesNotMatch(phone, /(^|,)\s*\.fx-sleigh\s*[,{]/m, "no bare .fx-sleigh display:none on phones");
+  assert.match(phone, /\.fx--dash \.fx-sleigh/);
+});
+
+test("settled scene: snow, stars, moon halo and the greeting glow keep breathing; reduced motion is one still frame", () => {
+  assert.match(css, /\.fx--login\.fx-settled \.fx-sleigh \{ visibility: hidden; \}/);
+  assert.match(css, /\.fx-stars \{[^}]*fx-twinkle[^}]*infinite/);
+  assert.match(css, /\.fx-greet::before \{[^}]*fx-glow[^}]*infinite/);
+  const reduce = css.slice(css.indexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(reduce, /\.fx \*[^{]*\{ animation: none !important; \}/);
+  assert.match(reduce, /\.fx--login\.fx-settled \.fx-sleigh \{ visibility: visible; \}/);
+  const m = festiveMarkup("login", { theme: "xmas", greeting: "Merry Christmas" });
+  assert.match(m, /fx-stars/); assert.match(m, /fx-sleigh/);
+});
+
+test("the login scene paints eagerly (before the 3D intro), not on an idle callback", () => {
+  assert.match(page, /<FestiveLayer place="login" mode=\{festiveMode\} delay=\{0\} eager \/>/);
+  assert.match(page, /<FestiveLayer place="card" mode=\{festiveMode\} delay=\{0\} eager \/>/);
+});
+
+test("the logo never jumps: when the 3D logo gives up, the flat logo stays in the 3D place and shows at once", () => {
+  assert.match(page, /setHeroFellBack\(true\)/);
+  assert.match(page, /const flat = \(hero === "still" \|\| hero === "css"\) && !heroFellBack;/);
+  assert.match(page, /heroFellBack \? " is-back" : ""/);
+  assert.match(read("src/world-ui.css"), /\.lg-poster\.is-back \{ transition: none; \}/);
+});
+
+test("no stutter at the start: snow and Santa wait (hold) until the 3D logo is up, at most 6 s", () => {
+  assert.match(css, /\.fx--login\.fx-hold \.fx-sleigh, \.fx--login\.fx-hold \.fx-sleigh-arc, \.fx--login\.fx-hold \.fx-snow \{ animation-play-state: paused; \}/);
+  assert.match(art, /host\.dataset\.fxPhase = "hold"; host\.classList\.add\("fx-hold"\);/);
+  assert.match(art, /root\.getAttribute\("data-logo3d"\) === "started"/);
+  assert.match(art, /capTimer = setTimeout\(fly, 6000\)/);
+});

@@ -21,6 +21,7 @@ dept-heads 104
 dept-staff-create 52
 direct-production-rack-full 46
 festive-layer 34
+login-festival 60
 fill-rack-pending-item 27
 fill-rack-shortage 40
 frame-budget 104

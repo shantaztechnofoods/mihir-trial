@@ -229,7 +229,11 @@ export default function LoginPage({ notice = "", onRetry = null }) {
   // browser to preload it right after first paint).
   const [hero, setHero] = useState(() => heroMode());
   const [logo3dOn, setLogo3dOn] = useState(false);
-  const onHeroFail = React.useCallback(() => { setLogo3dOn(false); setHero("still"); }, []);
+  // login-fx (owner 2026-12-11): when the 3D logo gives up (no WebGL, lost context, or the fps guard
+  // after the intro), the flat logo takes over IN THE SAME PLACE at once: it keeps the 3D poster
+  // geometry and skips the fade, so the logo never jumps or blinks out.
+  const [heroFellBack, setHeroFellBack] = useState(false);
+  const onHeroFail = React.useCallback(() => { setLogo3dOn(false); setHero("still"); setHeroFellBack(true); }, []);
   const onHeroStart = React.useCallback(() => setLogo3dOn(true), []);
   // The app chunk is fetched + parsed once the intro choreography has played
   // (~3.4 s) — or soon when there is no 3D — so it never competes with the logo.
@@ -260,7 +264,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
   const company = cachedCompany();
   const [festiveMode] = useState(cachedFestiveMode);   // Settings → Festival decorations (Super Admin), cached on this device
   const line = "Purchase, stock and production, on one floor.";
-  const flat = hero === "still" || hero === "css";
+  const flat = (hero === "still" || hero === "css") && !heroFellBack;
 
   return (
     <div data-login-screen className="lg-root" ref={rootRef} data-logo3d={logo3dOn ? "started" : undefined}>
@@ -277,8 +281,8 @@ export default function LoginPage({ notice = "", onRetry = null }) {
         )}
         {/* 2026-12-10 — festival decorations (Dec: Christmas, Jan: Uttarayan): behind the logo,
             never over it (festive.css keeps a soft hole where the logo sits). Lazy, decorative. */}
-        <FestiveLayer place="login" mode={festiveMode} delay={1200} />
-        <div className={`lg-brand2d lg-poster${flat ? "" : " lg-poster--3d"}${logo3dOn ? " is-off" : ""}`} data-hero={hero || undefined}>
+        <FestiveLayer place="login" mode={festiveMode} delay={0} eager />
+        <div className={`lg-brand2d lg-poster${flat ? "" : " lg-poster--3d"}${logo3dOn ? " is-off" : ""}${heroFellBack ? " is-back" : ""}`} data-hero={hero || undefined}>
           <ShantazLogoSVG tone="dark" shine={hero === "css"} className="lg-logo2d" />
         </div>
         <div className="lg-grain" />
@@ -290,7 +294,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
 
       <main className="lg-panel">
         <div className="lg-card" ref={cardRef}>
-          <FestiveLayer place="card" mode={festiveMode} delay={1200} />
+          <FestiveLayer place="card" mode={festiveMode} delay={0} eager />
           <div className="lg-card-head">
             {company && <p className="lg-eyebrow">{company}</p>}
             <h2 className="lg-title">Sign in</h2>
