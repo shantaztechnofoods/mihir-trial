@@ -371,6 +371,8 @@ const AUDIT_EVENT_TYPES = [
   "user_create", "user_edit", "user_delete", "user_password_reset", "user_disabled", "user_enabled",
   "role_create", "role_edit", "role_delete", "role_reset",
   "profile_update", "password_change",
+  // 2026-12-11 (owner, E2) — Issue now: the stock add-back after a refused receipt failed.
+  "pending_item_issue_undo_failed",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {

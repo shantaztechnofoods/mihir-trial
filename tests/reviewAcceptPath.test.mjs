@@ -138,7 +138,8 @@ test("#4 rack hop: the clock starts at the release; not released = not running",
 
 test("#4 the audit, rating and Report Center use acceptTiming, not the wall clock", () => {
   const h = read("src/modules/machine-tracker/handlers.js");
-  assert.match(h, /const acceptClock = acceptTiming\(accRes\.handover\);/);
+  // 2026-12-11 (owner, J3) — same working-minutes clock, minus the machine's ON HOLD time.
+  assert.match(h, /const acceptClock = acceptTiming\(accRes\.handover, Date\.now\(\), undefined, machine\);/);
   assert.match(h, /const wasOverdue = acceptClock\.late;/);
   assert.match(h, /const heldMinutesForRating = acceptClock\.heldMinutes;/);
   assert.doesNotMatch(h, /Date\.parse\(accRes\.handover\.acceptedAt\) - Date\.parse/);
@@ -146,7 +147,7 @@ test("#4 the audit, rating and Report Center use acceptTiming, not the wall cloc
   assert.doesNotMatch(rc, /Date\.parse\(h\.acceptedAt\) - Date\.parse/);
   assert.doesNotMatch(rc, /until - Date\.parse/);
   assert.match(rc, /acceptTiming\(h\)\.late/);
-  assert.match(read("src/modules/machine-tracker/MachinePage.jsx"), /formatDuration\(acceptTiming\(h, nowTick\)\.minutes\)/);
+  assert.match(read("src/modules/machine-tracker/MachinePage.jsx"), /formatDuration\(acceptTiming\(h, nowTick, undefined, machineOfHandover\(h\)\)\.minutes\)/);
 });
 
 // ── #5 — rows that differ in serial or notes stay separate ──────────────────

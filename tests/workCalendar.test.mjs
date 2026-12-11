@@ -67,7 +67,8 @@ import { appSource } from "./helpers/source.mjs";
 const app = appSource();
 test("app keeps the calendar in sync and uses working time on the acceptance list and card timers", () => {
   assert.match(app, /useEffect\(\(\) => \{ setWorkCalendar\(readDeptWorkflowSettings\(settings\)\); \}, \[settings\]\)/);
-  assert.match(app, /const sentMin\s+= computeElapsedMinutes\(handoverClockStart\(h\), nowTick\)/);
+  // 2026-12-11 (owner, J3) — still working minutes, now minus the machine's ON HOLD time.
+  assert.match(app, /const sentMin\s+= acceptClockMinutes\(h, machineOfHandover\(h\), nowTick\)/);
   assert.match(app, / · Late by \$\{formatDuration\(t\.overrunMinutes\)\}/);
   assert.match(app, /paused — closed day/);
 });

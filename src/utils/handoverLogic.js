@@ -256,6 +256,44 @@ export function heldMinutes(sentAtIso, acceptTimeoutMinutes, nowMs = Date.now(),
   return Math.max(0, diffMinutes - timeout);
 }
 
+// 2026-12-11 (owner, J3: "होल्ड के समय ही घड़ी रुकी, बेवजह लेट नहीं दिखाया") —
+// THE ACCEPT CLOCK STOPS WHILE THE MACHINE IS ON HOLD. A machine put ON HOLD
+// (migration 055) while its hand-over waits to be accepted cannot be accepted
+// (owner rule 17), so that time must not make the accept "late" and must not
+// force a late-acceptance reason. Same hold periods as the department timer
+// (holdIntervals / holdPausedMinutes). Without a machine the result is exactly
+// isHoldOverdue / heldMinutes. Releasing the hold still needs its own reason
+// (owner rule 49) — unchanged.
+export function acceptClockMinutes(h, machine = null, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  const start = handoverClockStart(h);
+  if (!start) return 0;
+  const t = typeof start === "number" ? start : Date.parse(start);
+  if (!Number.isFinite(t) || !Number.isFinite(nowMs)) return 0;
+  const raw = workingMinutesBetween(t, nowMs, calendar);
+  const paused = machine ? holdPausedMinutes(machine, t, nowMs, calendar) : 0;
+  return Math.max(0, raw - paused);
+}
+export function isAcceptOverdue(h, machine = null, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  if (!handoverClockStart(h)) return false;
+  const timeout = Math.max(0, Math.floor(Number(h && h.acceptTimeoutMinutes) || 0));
+  return acceptClockMinutes(h, machine, nowMs, calendar) > timeout;
+}
+// One machine list + clock for a screen: (h) → machine / late? / minutes past the window.
+export function acceptClockFor(machines, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  const list = Array.isArray(machines) ? machines : [];
+  const machineOfHandover = (h) => (h ? list.find((x) => x && String(x.id) === String(h.machineId)) || null : null);
+  return {
+    machineOfHandover,
+    acceptLateNow: (h) => isAcceptOverdue(h, machineOfHandover(h), nowMs, calendar),
+    acceptHeldNow: (h) => acceptOverdueMinutes(h, machineOfHandover(h), nowMs, calendar),
+  };
+}
+export function acceptOverdueMinutes(h, machine = null, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+  if (!isAcceptOverdue(h, machine, nowMs, calendar)) return 0;
+  const timeout = Math.max(0, Math.floor(Number(h && h.acceptTimeoutMinutes) || 0));
+  return Math.max(0, acceptClockMinutes(h, machine, nowMs, calendar) - timeout);
+}
+
 // 2026-12-06 — ACCEPTANCE CLOCK START. Migration 036: on a rack-release hop
 // (Assembly → rack → Mechanical) the acceptance clock does not run while the
 // machine waits on the rack (released_at null); it starts at the release.
@@ -688,13 +726,15 @@ export async function moveAcceptedMachineOnce({ handoverId, toDepartment = null,
 // do not count) from the clock start (the release on a rack hop, else sent_at)
 // to the acceptance, or to `nowMs` while it is still pending. The late check,
 // the audit "(OVERDUE)", the department rating and Report Center all use it.
-export function acceptTiming(h, nowMs = Date.now(), calendar = ACTIVE_CALENDAR) {
+export function acceptTiming(h, nowMs = Date.now(), calendar = ACTIVE_CALENDAR, machine = null) {
   const timeoutMinutes = Math.max(0, Math.floor(Number(h && h.acceptTimeoutMinutes) || 0));
   const start = h ? (handoverClockStart(h) || (h.releaseRequired && !h.releasedAt ? null : h.sentAt) || null) : null;
   const startMs = start == null ? NaN : (typeof start === "number" ? start : Date.parse(start));
   const endRaw = h && h.acceptedAt ? Date.parse(h.acceptedAt) : nowMs;
   if (!Number.isFinite(startMs) || !Number.isFinite(endRaw)) return { minutes: 0, timeoutMinutes, late: false, heldMinutes: 0 };
-  const minutes = workingMinutesBetween(startMs, endRaw, calendar);
+  // 2026-12-11 (owner, J3) — with the machine given, its ON HOLD time is not counted.
+  const paused = machine ? holdPausedMinutes(machine, startMs, endRaw, calendar) : 0;
+  const minutes = Math.max(0, workingMinutesBetween(startMs, endRaw, calendar) - paused);
   const late = minutes > timeoutMinutes;
   return { minutes, timeoutMinutes, late, heldMinutes: late ? minutes - timeoutMinutes : 0 };
 }

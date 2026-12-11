@@ -9,7 +9,7 @@ import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming, acceptClockMinutes, acceptClockFor } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, hasChecklistResponse } from "../../utils/checklistLogic.js";
@@ -27,7 +27,7 @@ import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
-import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle } from "../pending-jobs/index.js";
+import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey } from "../pending-jobs/index.js";
 import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -378,9 +378,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // pulled-back (cancelled) or released one must not keep the rack showing
   // "Assembled · Ready" with an active Transfer button.
   const isAwaitingRelease = (h) => !!(h && h.status === "pending" && h.releaseRequired && !h.releasedAt);
+  const { machineOfHandover, acceptLateNow, acceptHeldNow } = acceptClockFor(machineLog, nowTick);   // 2026-12-11 (owner, J3): the accept clock stops while the machine is ON HOLD
   const askableHandovers  = pendingHandovers.filter((h) => !isAwaitingRelease(h));
-  const overdueHandovers = pendingHandovers.filter((h) =>
-    !isAwaitingRelease(h) && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick));
+  const overdueHandovers = pendingHandovers.filter((h) => !isAwaitingRelease(h) && acceptLateNow(h));
 
   // ── WhatsApp trigger: deadline exceeded (once per handover) ──
   const waDeadlineAlertedRef = React.useRef(new Set());
@@ -748,7 +748,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // 2026-10-30 — a machine accepted after its acceptance window (ON HOLD)
     // needs the reason for the late acceptance; it goes into the machine's
     // permanent history and the audit trail.
-    const acceptingLate = isHoldOverdue(handoverClockStart(handover), handover.acceptTimeoutMinutes, nowTick);
+    const acceptingLate = acceptLateNow(handover);
     if (acceptingLate && !holdReason.trim()) {
       setAcceptModal((prev) => prev ? { ...prev, error: "This machine is ON HOLD — write why it is being accepted late.", errorField: "This machine is ON HOLD — write why it is being accepted late." } : prev); flagField("[data-late-reasons]");
       return;
@@ -1058,7 +1058,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // for days and that is normal, not late.
   const pendingAccept   = started.filter((m) => {
     const h = machineHandover(m);
-    return !m.holdActive && h && !isAwaitingRelease(h) && !isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+    return !m.holdActive && h && !isAwaitingRelease(h) && !acceptLateNow(h);
   });
   // ON HOLD = a hand-over nobody accepted in time (automatic) OR a machine
   // somebody put on hold by hand from its card (2026-11-02, migration 055).
@@ -1066,7 +1066,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (m.status === "completed") return false;
     if (m.holdActive) return true;
     const h = machineHandover(m);
-    return h && !isAwaitingRelease(h) && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+    return h && !isAwaitingRelease(h) && acceptLateNow(h);
   });
   const onRackMachines  = started.filter((m) => {
     const h = machineHandover(m);
@@ -1166,7 +1166,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       const m = (machineLog || []).find((x) => String(x.id) === String(h.machineId));
       if (!m || m.status === "completed" || seen.has(String(m.id))) continue;
       seen.add(String(m.id));
-      const late = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+      const late = acceptLateNow(h);
       rows.push({ key: `a${h.id}`, m, h, dept: h.toDepartment, toAccept: true, late, held: !!m.holdActive,
         status: m.holdActive ? "On hold" : late ? `Accept overdue · from ${h.fromDepartment}` : `To accept · from ${h.fromDepartment}`,
         tone: m.holdActive || late ? "bad" : "wait", step: stepForAccept(m, h) });
@@ -1194,7 +1194,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const todayScope = isAdminUser ? null : hasDepartments ? myDepartments : isFloorLogin ? [] : null;
   const todayLate = (m) => {
     const h = machineHandover(m);
-    if (h) return !isAwaitingRelease(h) && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+    if (h) return !isAwaitingRelease(h) && acceptLateNow(h);
     const t = deptTimerOf(m).t;
     return !!(t && t.isOverrun);
   };
@@ -2114,8 +2114,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     {toAccept.map((h) => {
                       const m = machineOf(h);
-                      const late = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
-                      const waited = handoverClockStart(h) ? formatDuration(acceptTiming(h, nowTick).minutes) : "";   // working minutes (review #4)
+                      const late = acceptLateNow(h);
+                      const waited = handoverClockStart(h) ? formatDuration(acceptTiming(h, nowTick, undefined, machineOfHandover(h)).minutes) : "";   // working minutes (review #4)
                       return (
                         <Card key={h.id} tone={late ? "bad" : "wait"} mid={(m && m.id) || h.machineId}>
                           {withPhoto(m, h, <div>
@@ -2360,9 +2360,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             <div className="space-y-2.5">
               {askableHandovers.map((h) => {
                 // Working minutes only (Tuesdays / holidays pause the clock).
-                const sentMin   = computeElapsedMinutes(handoverClockStart(h), nowTick);
-                const overdue   = isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
-                const heldMin   = heldMinutes(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+                const sentMin   = acceptClockMinutes(h, machineOfHandover(h), nowTick);   // 2026-12-11 (J3): hold time not counted
+                const overdue   = acceptLateNow(h);
+                const heldMin   = acceptHeldNow(h);
                 const minsLeft  = (h.acceptTimeoutMinutes || 0) - sentMin;
                 const approaching = !overdue && minsLeft >= 0 && minsLeft <= 15;   // within 15 min of deadline
                 const canAccept = canAcceptHandover(canDo, h.toDepartment);
@@ -3714,7 +3714,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             </div>
                           );
                         }
-                        const machineOverdue = h && isHoldOverdue(handoverClockStart(h), h.acceptTimeoutMinutes, nowTick);
+                        const machineOverdue = h && acceptLateNow(h);
                         // 2026-10-31 — direct acceptance: the receiving
                         // department accepts from the machine card itself.
                         // Same modal, same checks (checklist, team, password,
@@ -4711,7 +4711,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           if (isReceive && !receiveReady) { setJobAction((prev) => prev ? { ...prev, error: receiveWhy } : prev); flagMissing(); return; }
           if (partNotReceived) { setJobAction((prev) => prev ? { ...prev, error: "A part job is completed by receiving the part — use Part received." } : prev); return; }
           if (remarkMissing) { flagMissing(); return; }
-          setJobAction((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
+          const recvKey = jobAction.recvKey || newReceiptKey(); setJobAction((prev) => prev ? { ...prev, busy: true, error: "", recvKey } : prev);   // 2026-12-11 (owner, E3): one key per dialog — a retry after a lost answer is not recorded twice
           const filledSerials = serials.slice(0, serialCount).filter(Boolean);
           const verification = isReceive && !p.receivedAt
             ? (critical && inputType === "serial"
@@ -4719,7 +4719,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 : { kind: "checkbox", critical, verified: true, checkPoints, ...(filledSerials.length ? { serials: filledSerials } : {}) })
             : null;
           const r = isReceive
-            ? await onReceivePendingItem(p.id, { qty: recvQty, notes: jobAction.notes.trim(), verification })
+            ? await onReceivePendingItem(p.id, { qty: recvQty, notes: jobAction.notes.trim(), verification, clientRef: recvKey })
             : await onResolvePendingItem(p.id, { notes: jobAction.notes.trim() });
           if (r && r.success === false) { setJobAction((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setJobAction(null);
@@ -5494,10 +5494,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     <div className="text-[12px] text-amber-900 italic">"{handover.overrunNarration}"</div>
                   </div>
                 )}
-                {isHoldOverdue(handoverClockStart(handover), handover.acceptTimeoutMinutes, nowTick) && (
+                {acceptLateNow(handover) && (
                   <div className="rounded-lg px-3 py-2.5" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)" }}>
                     <div className="text-[10px] font-bold uppercase tracking-wide mb-1" style={{ color: "#b91c1c" }}>
-                      <LeadIcon e="🚦" />On hold · {formatDuration(heldMinutes(handoverClockStart(handover), handover.acceptTimeoutMinutes, nowTick))} past the acceptance window
+                      <LeadIcon e="🚦" />On hold · {formatDuration(acceptHeldNow(handover))} past the acceptance window
                     </div>
                     <label className="text-[11px] font-bold text-slate-700 block mb-1">Reason for late acceptance <span className="text-red-500">*</span></label>
                     <div className="grid grid-cols-2 gap-2 mb-2" data-late-reasons>

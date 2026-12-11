@@ -421,8 +421,9 @@ test("App: Part received asks for the item's configured verification and gates t
   // 2026-11-03 — the refused save also turns the missing box red (flagMissing)
   assert.match(app, /if \(isReceive && !receiveReady\) \{ setJobAction\(\(prev\) => prev \? \{ \.\.\.prev, error: receiveWhy \} : prev\); flagMissing\(\); return; \}/);
   assert.match(app, /data-job-submit onClick=\{submit\} disabled=\{jobAction\.busy \|\| \(isReceive && !receiveReady\) \|\| remarkMissing \|\| partNotReceived\}/);
-  assert.match(app, /await onReceivePendingItem\(p\.id, \{ qty: recvQty, notes: jobAction\.notes\.trim\(\), verification \}\)/);
-  assert.match(app, /const handleReceivePendingItem = async \(id, \{ qty, notes, verification = null \}\) => \{/);
+  // 2026-12-11 (owner, E3) — plus the dialog's retry key, so a retried save is not recorded twice.
+  assert.match(app, /await onReceivePendingItem\(p\.id, \{ qty: recvQty, notes: jobAction\.notes\.trim\(\), verification, clientRef: recvKey \}\)/);
+  assert.match(app, /const handleReceivePendingItem = async \(id, \{ qty, notes, verification = null, clientRef = "" \}\) => \{/);
   // popup above the Pending Jobs drawer (z-66) and the rack panel (z-65)
   const i = app.indexOf("{jobAction && (() => {");
   assert.ok(/className="modal-backdrop fixed inset-0 z-\[96\]/.test(app.slice(i, i + 9000)), "job action modal is top-most");
