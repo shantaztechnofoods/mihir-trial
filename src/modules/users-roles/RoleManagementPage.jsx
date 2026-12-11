@@ -470,7 +470,7 @@ export default function RoleManagementPage({ canDo }) {
               <button onClick={() => handleDelete(deleteConfirm)}
                 className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
                 style={{ background: "#dc2626", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                Delete Role
+                Delete role
               </button>
             </div>
           </div>

@@ -12,7 +12,7 @@ import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { receivedLabel, arrivedText, remainingQty } from "../../utils/poReceive.js";
 import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
-import { fmtDate, parseDate } from "../../shared/format.js";
+import { countOf, fmtDate, parseDate } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
@@ -274,7 +274,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           <span className="text-lg">⚠️</span>
           <div>
             <div className="text-xs font-black text-slate-900">{waToast}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Add a valid mobile number in Vendor Master.</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Add a valid mobile number in Vendors.</div>
           </div>
           <button onClick={() => setWaToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
@@ -438,7 +438,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <StatusBadge status={po.status} />
                   </div>
                   <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                  <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} items · {po.date}</div>
+                  <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {countOf(po.lineItems?.length||0, "item")} · {po.date}</div>
                   {(() => { const c = costlierLines(po, pos); return c.count > 0 && (
                     <div className="text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mb-1 truncate"
                          title={c.lines.map((l) => `${l.name}: ₹${l.last.toLocaleString("en-IN")} → ₹${l.rate.toLocaleString("en-IN")} (+${Math.round(l.pct)}%)`).join("\n")}>
@@ -481,7 +481,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                       <StatusBadge status={po.status} />
                     </div>
                     <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                    <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} items</div>
+                    <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {countOf(po.lineItems?.length||0, "item")}</div>
                     <div className="text-[9px] text-slate-500 mb-2">ETA: {po.delivery||"—"}</div>
                     <div className="flex gap-1 mb-1.5">
                       {v?.phone && <a href={`tel:${v.phone}`} className="flex-1 text-center text-[9px] font-bold py-1.5 rounded-lg text-blue-400 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all"><LeadIcon e="📞" />Call</a>}
@@ -773,7 +773,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <span className="text-slate-500 pr-3">ETA</span><span className="font-semibold text-slate-500">{isoToDisplayDate(viewPO.eta) || viewPO.delivery || "—"}</span>
                     <span className="text-slate-500 pr-3">Priority</span>
                     <span className={`font-bold uppercase text-[9px] ${viewPO.priority==="urgent"?"text-red-400":viewPO.priority==="high"?"text-amber-700":"text-slate-400"}`}>{viewPO.priority||"normal"}</span>
-                    <span className="text-slate-500 pr-3">Items</span><span className="font-semibold text-slate-500">{viewPO.lineItems?.length||0} line items</span>
+                    <span className="text-slate-500 pr-3">Items</span><span className="font-semibold text-slate-500">{countOf(viewPO.lineItems?.length||0, "line item")}</span>
                     <span className="text-slate-500 pr-3">Grand Total</span><span className="font-black text-green-400 font-mono">₹{poTotal.toLocaleString("en-IN")}</span>
                   </div>
                 </div>
@@ -952,7 +952,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                         className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-red-400 border transition-all"
                         style={{ background:"rgba(239,68,68,0.1)", borderColor:"rgba(239,68,68,0.35)" }}
                         title="Super Admin only: delete test/incorrect record">
-                  <LeadIcon e="🗑️" />Delete Record
+                  <LeadIcon e="🗑️" />Delete record
                 </button>
               )}
             </div>

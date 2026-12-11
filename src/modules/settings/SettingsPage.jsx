@@ -27,6 +27,7 @@ import { ThemeSwitch } from "../../shared/ui/ThemeSwitch.jsx";
 import SaveMorph from "./SaveMorph.jsx";
 import { readHapticPref, writeHapticPref, tapHaptic } from "../../utils/haptics.js";
 import "./settings.css";
+import { extraLocalBackupKeys } from "./backupData.js"; // fix/backup-residuals (11-7)
 import { localIsoDate } from "../../stores/localDate.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
@@ -35,6 +36,7 @@ import { collectSupabaseBackup, readActiveItems, itemRowsToCsvRows, failureText,
 import { mergeFormOntoLive, parseBase } from "./settingsMerge.js";
 import { imageFileProblem } from "./imageUpload.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
+import { failReason } from "../../utils/failMessage.js";
 
 export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, onSave, isSuperAdmin = false, canDo = () => true, onRegisterSignature, currentUser = null,
   // Phase B — checklist admin props (optional)
@@ -210,6 +212,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       return;
     }
     const keys = ["erp_items","erp_pos","erp_vendors","erp_bomdefs","erp_outward","erp_inward","erp_pending","erp_followups","erp_machines","erp_audit","erp_settings"];
+    keys.push(...extraLocalBackupKeys(localStorage, keys)); // audit 11-7: Machine Tracker history, signatures, archived items
     const backup = { exportedAt: new Date().toISOString(), version: "1.0", data: {} };
     keys.forEach((k) => {
       try { backup.data[k] = JSON.parse(localStorage.getItem(k) || "null"); } catch {}
@@ -916,8 +919,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                       phoneId: settings.waPhoneId,
                     });
                     if (res && !res.error) alert("✅ Test message sent! Check WhatsApp.");
-                    else alert("❌ Failed: " + (res?.error || "Unknown error"));
-                  } catch (err) { alert("❌ Error: " + err.message); }
+                    else alert("❌ Test message not sent. Check the WhatsApp details above. " + failReason(res?.error));
+                  } catch (err) { alert("❌ Test message not sent. Check the WhatsApp details above. " + failReason(err)); }
                 }}
                   className="w-full py-3 rounded-lg text-[13px] font-bold text-white spring-tap focus-ring"
                   style={{ background: "#128c7e", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>

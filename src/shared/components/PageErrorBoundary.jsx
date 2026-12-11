@@ -106,7 +106,7 @@ export default class PageErrorBoundary extends Component {
               )}
               <button onClick={onReload}
                       className="text-[12px] font-bold px-3 py-1.5 rounded-lg text-slate-600 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
-                🔄 Reload app
+                🔄 Reload page
               </button>
             </div>
 

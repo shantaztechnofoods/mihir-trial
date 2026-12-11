@@ -137,13 +137,13 @@ export function CustomerMachineReport({ machineId, machineLog = [], bomDefs = {}
              extra={critical.length ? <span className={`r4-pill ${/not yet/.test(critSummary) ? "r4-p-warn" : "r4-p-ok"}`} data-report-critical-summary><R4Icon name={/not yet/.test(critSummary) ? "clock" : "check"} />{critSummary}</span> : null}>
         {critical.length === 0 ? <p className="mr-empty">No critical components are listed for this machine.</p> : (
           <table className="r4-t">
-            <thead><tr><th>Component</th><th className="num">Qty</th><th>Serial number</th><th>Verified</th></tr></thead>
+            <thead><tr><th>Component</th><th className="num">Qty</th><th>Serial no.</th><th>Verified</th></tr></thead>
             <tbody>
               {critical.map((c, i) => (
                 <tr key={`${c.code}-${i}`} data-report-critical-row={c.code}>
                   <td data-l="Component"><div><b>{c.name || c.code}</b><div className="s r4-mono">{c.code}</div></div></td>
                   <td data-l="Qty" className="num r4-mono">{c.qty}</td>
-                  <td data-l="Serial number">{c.serials.length ? <div><span className="r4-mono">{c.serials.join(", ")}</span>{c.status === "serial_partial" ? <div className="r4-t-warn s">{c.serials.length} of {c.qty} serials recorded</div> : null}</div> : c.status === "verified" ? "Verified — this part carries no serial number" : c.status === "not_issued" ? <span className="r4-t-warn">To be fitted</span> : <span className="r4-t-warn">Not yet recorded</span>}</td>
+                  <td data-l="Serial no.">{c.serials.length ? <div><span className="r4-mono">{c.serials.join(", ")}</span>{c.status === "serial_partial" ? <div className="r4-t-warn s">{c.serials.length} of {c.qty} serials recorded</div> : null}</div> : c.status === "verified" ? "Verified — this part carries no serial number" : c.status === "not_issued" ? <span className="r4-t-warn">To be fitted</span> : <span className="r4-t-warn">Not yet recorded</span>}</td>
                   <td data-l="Verified">{c.status === "serial" || c.status === "verified" ? <R4Pill tone="ok" icon="check">{rptFmtD(c.when) || "Yes"}</R4Pill> : <R4Pill tone="mute" icon="clock">Not yet verified</R4Pill>}</td>
                 </tr>
               ))}

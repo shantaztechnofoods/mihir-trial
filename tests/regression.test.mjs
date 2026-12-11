@@ -531,7 +531,7 @@ const USER_FACING_STRINGS = [
   // BOM Edit — Checklist + Critical Items review chips (2026-10-22)
   "Critical Items in this BOM",
   "Department Checklists for ",
-  "Open Inventory to edit",
+  "Open Item Master to edit",
   // 2026-11-05 — BOM screen → Checklists + Settings switched-off fold.
   "Make a list for this BOM",
   "Copy to other BOMs…",

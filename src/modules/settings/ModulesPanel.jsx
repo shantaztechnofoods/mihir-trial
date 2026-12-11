@@ -6,6 +6,7 @@ import { MODULES, ALWAYS_ON_MODULES, effectiveEnabledModules, isModuleOn, envLoc
 import { Section, Toggle } from "./settingsUi.jsx";
 import SaveMorph from "./SaveMorph.jsx";
 import { LeadLabel } from "../../shared/components/LeadIcon.jsx";
+import { failMessage } from "../../utils/failMessage.js";
 
 // Go-live 2026-11-04 — Settings → Modules (super admin only). One switch per
 // module; turning one OFF asks "Are you sure?". Saves through onSaveModules
@@ -34,7 +35,7 @@ export function ModulesPanel({ settings, onSaveModules }) {
     setBusy(true); setMsg("");
     const res = await onSaveModules(on);
     setBusy(false);
-    setMsg(res?.success ? "Saved. Everyone sees the new module list now." : `Save failed: ${res?.error || "unknown error"}`);
+    setMsg(res?.success ? "Saved. Everyone sees the new module list now." : failMessage("save the module list", res?.error));
   };
   return (
     <Section icon="🧩" title="Modules (on / off)">
