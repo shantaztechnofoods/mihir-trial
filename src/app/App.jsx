@@ -1395,6 +1395,8 @@ export default function App() {
     rackFreeSlotFor: (k) => firstFreeSlot(k, rackViewLog(machineLog, handovers), new Set((handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).map((h) => String(h.machineId))), rackSlotReservationRef.current && rackSlotReservationRef.current.bomKey === k ? rackSlotReservationRef.current.slotId : null),
     bomOpenRequest,
     bomDefs, onUpdateBOM: handleUpdateBOM,
+    // 2026-12-11 (audit 07-6) — one Manual Outward draft per signed-in user.
+    userKey: currentUser?.id || "",
     onCreateBOM: handleCreateBOM, onRenameBOM: handleRenameBOM,
     outwardLog, onAddOutward: handleAddOutward, onRaiseNotIssued: raiseNotIssuedJobs,
     onUndoEntry: canUndoStockEntries ? handleUndoStockEntry : null, undoneEntryMap,

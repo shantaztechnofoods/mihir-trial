@@ -357,6 +357,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
 * **Pending Stock banner** linking to Pending Stock `OutwardPage.jsx:1083`.
 * **Manual Outward** `OutwardPage.jsx:1101` (`handleManualSubmit` `OutwardPage.jsx:225`): item, qty, department/machine, notes, Issue Stock `:1179`.
+  Draft (2026-12-11, audit 07-6): the half-filled form survives a refresh, per user, a day at most, the department alone is not a
+  draft (`outward/outwardDraft.js`, "Restored your unsaved entry from earlier"); removed after Issue Stock or Clear; nothing is issued
+  from a draft. Speed (perf WP8): the BOM editor parts (`BOMDrawer`, Paste from Excel, line check points, checklist slots) load from
+  their own chunk after the page draws (`outward/lazyBom.jsx`); Order Pipeline's PO wizard likewise (`order-pipeline/lazyPOModal.jsx`).
+  Test `tests/outwardPipelineFirstOpen.test.mjs`.
   The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
   2026-12-07: a burst of Issue Stock clicks issues once and the stock is re-checked inside the lock; max 1,000,000 and whole numbers for Nos.
 * **BOM issue safety** (2026-12-07): a burst of Rack / Direct Production clicks commits once (`BOMDrawer` sync lock) and the serial is checked
