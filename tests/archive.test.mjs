@@ -106,7 +106,9 @@ test("screens say Archive, list Archived (N) and offer Restore", () => {
   const out = read("src/modules/outward/OutwardPage.jsx");
   assert.match(out, /Archive BOM/); assert.doesNotMatch(code(out), />\s*Delete BOM\s*</);
   assert.match(out, /<ArchivedSection kind="BOM"/);
-  assert.match(out, /canRestore=\{!!onRestoreBOM && canDo\("outward","bom"\)\}/);
+  // 2026-12-11 — Restore uses editBOM, the same gate as Archive: bom_update needs
+  // outward.editBOM (owner yes 11:47, item 4; tests/rolesButtonsPassword.test.mjs).
+  assert.match(out, /canRestore=\{!!onRestoreBOM && canDo\("outward","editBOM"\)\}/);
   const inv = read("src/modules/item-master/InventoryPage.jsx");
   assert.match(inv, /<ArchivedSection kind="item"/);
   assert.match(inv, /canRestore=\{!!onRestoreItem && canDo\("inventory","delete"\)\}/);
