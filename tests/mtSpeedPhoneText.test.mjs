@@ -87,7 +87,7 @@ const phoneBlock = () => {
   assert.ok(i > 0, "the phone text floor block exists");
   const at = css.indexOf("@media screen and (max-width: 767.98px) {", i);
   assert.ok(at > 0, "it is phone only (screen, max-width 767.98px) — desktop and print untouched");
-  return css.slice(at);
+  return css.slice(at, css.indexOf("\n}\n", at) + 2);   // this @media block only
 };
 const esc = (px) => `.text-\\[${px.replace(".", "\\.")}px\\]`;
 
