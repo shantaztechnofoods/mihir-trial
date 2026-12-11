@@ -97,6 +97,28 @@ async function gate(label, p, act, undo) {
   rows.push([label, best, all.join("/")]);
   ok(`${label}: ${best} ms to next paint (≤ ${MAX})${all.length > 1 ? `  tries ${all.join("/")}` : ""}`, best <= MAX && best !== Infinity);
 }
+// perf/list-render: report-only samples for a popup button. Each sample = the click's INP
+// (input → next paint) and "open" = click → the dialog is on screen and painted (a frame after
+// it attaches), which also counts work React does in a transition after the click. Median of
+// SAMPLES, printed for the before / after comparison; never fails the run.
+const SAMPLES = Number(process.env.INP_SAMPLES || 5);
+const samples = [];
+async function sample(label, p, open, dialog, close) {
+  const inps = [], opens = [];
+  for (let k = 0; k < SAMPLES; k++) {
+    const t0 = await p.evaluate(() => performance.now());
+    await open();
+    await dialog.waitFor({ state: "visible", timeout: 10000 });
+    const shown = await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now())))));
+    await p.waitForTimeout(500);
+    inps.push(await p.evaluate((t0) => Math.round(Math.max(0, ...window.__ev.filter((e) => e.s >= t0 - 5).map((e) => e.d))), t0));
+    opens.push(Math.round(shown - t0));
+    await close(); await p.waitForTimeout(500);
+  }
+  const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
+  samples.push([label, med(inps), med(opens), inps.join("/"), opens.join("/")]);
+  console.log(`SAMPLE ${label}: INP median ${med(inps)} ms (${inps.join("/")}), open median ${med(opens)} ms (${opens.join("/")})`);
+}
 const nav = async (p, mobile, label) => {
   if (mobile) { await p.locator('[aria-label="All pages"]').first().click(); await p.waitForTimeout(400); }
   await p.locator("aside button.sb-item").filter({ hasText: label }).first().click();
@@ -146,6 +168,20 @@ const nav = async (p, mobile, label) => {
   const addItem = p.locator("button").filter({ hasText: "+ Add Item" }).first();
   await gate("1440 Item Master: + Add Item opens", p, () => addItem.click(), async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(400); });
   await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+  // perf/list-render (04-speed 04-7): "+ Add Vendor" answers in the next frame. The page used to
+  // rebuild every derived list (400 flattened items, PO counts, on-time per vendor) and paint a
+  // full-screen blur on each open; the audit measured 104–496 ms.
+  await nav(p, false, "Vendors"); await settle(p, 1500, 300);
+  const addVendor = p.locator("button").filter({ hasText: "+ Add Vendor" }).first();
+  await gate("1440 Vendors: + Add Vendor opens", p, () => addVendor.click(), async () => { await p.keyboard.press("Escape"); await p.waitForTimeout(400); });
+  await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+  const esc = async () => { await p.keyboard.press("Escape"); };
+  await sample("1440 Vendors: + Add Vendor", p, () => addVendor.click(), p.getByRole("dialog", { name: "Add new vendor" }), esc);
+  await nav(p, false, "Item Master"); await settle(p, 1500, 300);
+  await sample("1440 Item Master: + Add Item", p, () => addItem.click(), p.getByRole("dialog", { name: "Add inventory item" }), esc);
+  // perf/item-master-popup-dim: the Edit Item popup (same AddItemModal, dimmed instead of blurred).
+  const editItem = p.locator('button[aria-label^="Edit item: "]').first();
+  await sample("1440 Item Master: Edit item", p, () => editItem.click(), p.getByRole("dialog", { name: "Edit inventory item" }), esc);
   ok("1440: no browser errors", errs.length === 0, errs.join(" ; "));
   await ctx.close();
 }
@@ -163,6 +199,8 @@ const nav = async (p, mobile, label) => {
   await ctx.close();
 }
 
+console.log("\nsample | INP median ms | open median ms | INP all | open all");
+for (const r of samples) console.log(r.join(" | "));
 console.log("\ncontrol | best ms | tries");
 for (const [l, ms, all] of rows) console.log(`${l} | ${ms} | ${all}`);
 await done(b);

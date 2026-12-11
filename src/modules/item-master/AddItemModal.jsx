@@ -268,8 +268,10 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
   const selectStyle = { background: "var(--surface-input)", color: "var(--text)" };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(14px)" }}
+    // perf/item-master-popup-dim: the Add / Edit Item popup dims the page instead of blurring it
+    // (same as the Vendor popups, PR #594); `.item-dim` in item-master.css turns the blur off.
+    <div className="modal-backdrop item-dim fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgba(17,24,39,0.55)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dlgRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Edit inventory item" : "Add inventory item"} className="w-full max-w-2xl flex flex-col rounded-2xl overflow-hidden"
            style={{
