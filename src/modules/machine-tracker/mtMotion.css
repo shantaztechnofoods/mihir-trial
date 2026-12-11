@@ -244,7 +244,9 @@ html.wu-lite .wu-confetti { display: none !important; }
    (10px "Assembly complete", 11px "SN-104", 9px KPI labels): too small for
    the shop floor. On a phone screen only:
      - meta (chips, captions, times, serials): never under 12px;
-     - body (sentences, form labels, typed text): never under 13px.
+     - body (sentences, form labels): never under 13px.
+   Typed text is left alone: on a touch phone every box is already 16px
+   (shared/ui/touch.css, no iPhone zoom) and must never be made smaller.
    Size only — no colour, weight, spacing or layout rule changes; desktop,
    tablet and printing are untouched. The A4 report / certificate previews keep
    their print scale (.mt-report-sheet, .mr-paper, .mr-doc, .r4-doc, .tc-sheet).
@@ -257,14 +259,14 @@ html.wu-lite .wu-confetti { display: none !important; }
     font-size: 12px !important;
   }
   :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
-    :is(p, li, label, textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), .rcs-fix-note,
+    :is(p, li, label, .rcs-fix-note,
         .leading-snug, .leading-relaxed):is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs, .rcs-fix-note):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
     font-size: 13px !important;
   }
   /* Body elements with no class of their own inherit their size: at least 13px,
      never smaller than what they would inherit (1em = the parent's size). */
   :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
-    :is(p, li, label, textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"])):not([class]):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
+    :is(p, li, label):not([class]):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
     font-size: max(13px, 1em) !important;
   }
 }
