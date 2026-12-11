@@ -1,12 +1,12 @@
 // tests/lowStockDrafts.test.mjs — IDEA-1 (2026-12-11) "Create draft POs for low stock".
-// Grouping by default vendor, suggested qty = reorder level − stock (rounded up), Unassigned items never
+// Grouping by default vendor, suggested qty = the Low Stock card's Recommended max(2×min − stock, min), Unassigned items never
 // created, drafts only through the existing PO-create handler, the permission guard and the summary audit.
 // Browser half: tests/e2e/low-stock-drafts.mjs.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  suggestedDraftQty, draftTargetLevel, draftLineRate, resolveDefaultVendor, groupLowStockByVendor,
+  lowStockRecommendedQty, suggestedDraftQty, draftLineRate, resolveDefaultVendor, groupLowStockByVendor,
   buildDraftPO, createLowStockDrafts, canCreateLowStockDrafts, lowStockDraftsAuditEntry, zeroRateDraftLines,
   LOW_STOCK_DRAFTS_BUTTON, LOW_STOCK_DRAFTS_AUDIT,
 } from "../src/modules/order-pipeline/lowStockDrafts.js";
@@ -18,16 +18,27 @@ const V = [
 const link = (vendorId, vendorName, role = "Preferred") => ({ vendorId, vendorName, role });
 const it = (code, extra = {}) => ({ code, name: `Item ${code}`, unit: "Nos", stock: 0, min: 10, status: "critical", ...extra });
 
-test("suggested qty = reorder level − current stock, rounded up", () => {
-  assert.equal(suggestedDraftQty(it("A", { stock: 3, min: 0, reorderLevel: 10 })), 7);
-  assert.equal(suggestedDraftQty(it("B", { stock: 2.4, min: 0, reorderLevel: 10 })), 8, "7.6 rounds up to 8");
-  assert.equal(suggestedDraftQty(it("C", { stock: 0.5, min: 4, reorderLevel: 0 })), 4, "no reorder level → minimum stock is the level");
-  assert.equal(suggestedDraftQty(it("D", { stock: 1, min: 12, reorderLevel: 5 })), 11, "minimum stock wins when it is higher");
-  assert.equal(suggestedDraftQty(it("E", { stock: -2, min: 5 })), 7, "negative stock is ordered back up to the level");
-  assert.equal(suggestedDraftQty(it("F", { stock: 10, min: 10 })), 0, "at the level → 0, never negative");
-  assert.equal(suggestedDraftQty(it("G", { stock: 20, min: 10 })), 0);
-  assert.equal(suggestedDraftQty({ code: "H", stock: "x", min: "6" }), 6, "bad numbers count as 0");
-  assert.equal(draftTargetLevel({ min: 3, reorderLevel: 9 }), 9);
+test("suggested qty = the Low Stock card's Recommended qty, max(2×min − stock, min) — one source, no new number", () => {
+  assert.equal(lowStockRecommendedQty({ stock: 2, min: 10 }), 18, "2×10 − 2");
+  assert.equal(lowStockRecommendedQty({ stock: 9, min: 10 }), 11, "2×10 − 9");
+  assert.equal(lowStockRecommendedQty({ stock: 15, min: 10 }), 10, "never below min");
+  assert.equal(lowStockRecommendedQty({ stock: -2, min: 5 }), 12, "negative stock: 2×5 + 2");
+  assert.equal(lowStockRecommendedQty({ stock: 2.5, min: 4 }), 5.5, "no rounding (card shows the same)");
+  assert.equal(lowStockRecommendedQty({ stock: 3, min: 0, reorderLevel: 10 }), 0, "reorder level is NOT used");
+  for (const x of [{ stock: 2, min: 10 }, { stock: 0, min: 4, reorderLevel: 6 }, { stock: 1, min: 5 }, { stock: -2, min: 5 }, { stock: 2.5, min: 4 }]) {
+    assert.equal(suggestedDraftQty(it("Q", x)), lowStockRecommendedQty(x), `draft qty === card Recommended for ${JSON.stringify(x)}`);
+  }
+  assert.equal(suggestedDraftQty(it("Z", { stock: 0, min: 0 })), 0, "Recommended 0 → nothing to order");
+  assert.equal(suggestedDraftQty({ code: "H", stock: "x", min: "6" }), 0, "not a number → 0, never NaN on a PO");
+});
+
+test("the card, the order-qty modal, + Create PO and the drafts read Recommended from the one helper", () => {
+  const page = readFileSync(new URL("../src/modules/order-pipeline/OrderPipelinePage.jsx", import.meta.url), "utf8");
+  assert.equal((page.match(/const recommendedQty = lowStockRecommendedQty\(item\);/g) || []).length, 2, "card + qty modal use the helper");
+  assert.match(page, /const suggestedQty  = overrideQty \?\? lowStockRecommendedQty\(item\);/, "+ Create PO prefill uses the helper");
+  assert.doesNotMatch(page, /Math\.max\(item\.min \* 2 - item\.stock, item\.min\)/, "no second copy of the formula");
+  const helpers = readFileSync(new URL("../src/modules/order-pipeline/lowStockDrafts.js", import.meta.url), "utf8");
+  assert.match(helpers, /return Math\.max\(item\.min \* 2 - item\.stock, item\.min\);/, "the card's exact expression, unchanged");
 });
 
 test("line rate: last purchase rate, else default rate, else 0", () => {
@@ -53,14 +64,14 @@ test("grouping: one group per default vendor, Unassigned and nothing-to-order ke
     it("A2", { vendorLinks: [link("v-acme", "Acme Tools")], stock: 0, min: 5, lastPurchaseRate: 7 }),
     it("U1", { stock: 1, min: 6 }),
     it("U2", { vendor: "Nobody Pvt Ltd", stock: 0, min: 2 }),
-    it("Z1", { vendorLinks: [link("v-acme", "Acme Tools")], stock: 5, min: 5, status: "warning" }),
+    it("Z1", { vendorLinks: [link("v-acme", "Acme Tools")], stock: 0, min: 0, status: "warning" }),
     it("A1", { vendorLinks: [link("v-acme", "Acme Tools")], stock: 2, min: 10 }), // duplicate code
   ];
   const { groups, unassigned, nothingToOrder } = groupLowStockByVendor(low, V);
   assert.deepEqual(groups.map((g) => g.vendor.name), ["Acme Tools", "Bharat Steel"], "most items first");
-  assert.deepEqual(groups[0].items.map((l) => [l.item.code, l.qty, l.rate]), [["A1", 8, 0], ["A2", 5, 7]]);
-  assert.deepEqual(groups[1].items.map((l) => [l.item.code, l.qty]), [["B1", 3]]);
-  assert.deepEqual(unassigned.map((u) => [u.item.code, u.qty]), [["U1", 5], ["U2", 2]]);
+  assert.deepEqual(groups[0].items.map((l) => [l.item.code, l.qty, l.rate]), [["A1", 18, 0], ["A2", 10, 7]]);
+  assert.deepEqual(groups[1].items.map((l) => [l.item.code, l.qty]), [["B1", 7]]);
+  assert.deepEqual(unassigned.map((u) => [u.item.code, u.qty]), [["U1", 11], ["U2", 4]]);
   assert.deepEqual(nothingToOrder.map((n) => n.item.code), ["Z1"]);
   assert.deepEqual(zeroRateDraftLines(groups[0]).map((l) => l.item.code), ["A1"]);
   assert.deepEqual(groupLowStockByVendor(null, V), { groups: [], unassigned: [], nothingToOrder: [] });
@@ -77,8 +88,8 @@ test("a draft is shaped like the PO wizard's Save Draft: status draft, vendor id
   assert.equal(po.vendorId, "v-acme");
   assert.equal(po.priority, "urgent", "a critical item makes the draft urgent (same as + Create PO)");
   assert.equal(po.lineItems.length, 2);
-  assert.deepEqual(po.lineItems.map((l) => [l.code, l.qty, l.rate, l.amount, l.category]), [["A1", 8, 10, 80, "Mechanical"], ["A2", 1, 100, 100, "Electrical"]]);
-  assert.equal(po.subtotal, 180);
+  assert.deepEqual(po.lineItems.map((l) => [l.code, l.qty, l.rate, l.amount, l.category]), [["A1", 18, 10, 180, "Mechanical"], ["A2", 6, 100, 600, "Electrical"]]);
+  assert.equal(po.subtotal, 780);
   assert.ok(po.amount >= po.subtotal, "amount includes GST");
   assert.equal(po.lineItems.every((l) => l.attachDesign === false), true);
   assert.equal("id" in po, false, "the PO number is left to the existing handler");

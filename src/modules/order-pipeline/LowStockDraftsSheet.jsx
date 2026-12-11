@@ -58,7 +58,7 @@ export function LowStockDraftsSheet({ plan, busy = false, result = null, onConfi
           <div className="min-w-0">
             <div id="lsd-title" className="text-[15px] font-semibold text-slate-900">{LOW_STOCK_DRAFTS_TITLE}</div>
             <div className="text-[11px] text-slate-500 mt-0.5">
-              {groups.length} vendor{groups.length !== 1 ? "s" : ""} · {groups.reduce((s, g) => s + g.items.length, 0)} items · qty = reorder level − stock
+              {groups.length} vendor{groups.length !== 1 ? "s" : ""} · {groups.reduce((s, g) => s + g.items.length, 0)} items · qty = Recommended on the Low Stock card
             </div>
           </div>
           <button type="button" onClick={onClose} disabled={busy} aria-label="Close"
@@ -128,7 +128,7 @@ export function LowStockDraftsSheet({ plan, busy = false, result = null, onConfi
               )}
               {nothingToOrder.length > 0 && (
                 <div className="text-[11px] text-slate-500">
-                  At reorder level, nothing to order: {nothingToOrder.map(({ item }) => item.name).join(", ")}
+                  Nothing to order: {nothingToOrder.map(({ item }) => item.name).join(", ")}
                 </div>
               )}
             </>

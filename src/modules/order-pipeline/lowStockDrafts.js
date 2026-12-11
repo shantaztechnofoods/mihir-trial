@@ -4,8 +4,9 @@
 //     (the 1st linked vendor in preference order, the same one "+ Create PO" pre-selects).
 //     An item with no vendor, or whose vendor is not in the Vendor list, goes to `unassigned`
 //     and is never ordered. An item whose suggested qty is 0 goes to `nothingToOrder`.
-//   * suggestedDraftQty     — reorder level − current stock, rounded up (existing fields only;
-//     the reorder level is the item's Reorder Level, or its Minimum Stock when that is higher / unset).
+//   * lowStockRecommendedQty — the Low Stock card's "Recommended" qty, max(2×min − stock, min). ONE source:
+//     the card, the order-qty modal, "+ Create PO" and the drafts all use it (manager decision 2026-12-11: no new number).
+//   * suggestedDraftQty     — the draft line qty = that same Recommended qty (0 when it is not a positive number).
 //   * buildDraftPO          — one DRAFT PO (status "draft") shaped exactly like the PO wizard's
 //     Save Draft; it is saved through the existing handleCreatePO path, so PO numbering, the
 //     po_created audit and approval stay as they are. Drafts are never sent or approved here.
@@ -30,15 +31,19 @@ export function canCreateLowStockDrafts(canDo) {
   return typeof canDo === "function" && canDo("pipeline", "create") === true;
 }
 
-/** The stock level a draft orders up to: Reorder Level, or Minimum Stock when that is higher / unset. */
-export function draftTargetLevel(item) {
-  return Math.max(num(item?.reorderLevel), num(item?.min));
+/**
+ * The Low Stock card's "Recommended" order qty: max(2×min − stock, min).
+ * Kept exactly as the card has always worked it out (same expression, no rounding, no coercion), so the
+ * number on the card does not change. The card, the order-qty modal, "+ Create PO" and the draft POs all call this.
+ */
+export function lowStockRecommendedQty(item) {
+  return Math.max(item.min * 2 - item.stock, item.min);
 }
 
-/** Suggested qty = reorder level − current stock, rounded up; never below 0. */
+/** Draft line qty = the card's Recommended qty; 0 when that is not a positive number (nothing to order). */
 export function suggestedDraftQty(item) {
-  const q = Math.ceil(draftTargetLevel(item) - num(item?.stock));
-  return q > 0 ? q : 0;
+  const q = lowStockRecommendedQty(item || {});
+  return Number.isFinite(q) && q > 0 ? q : 0;
 }
 
 /** Rate for the draft line: last purchase rate, else the item's default rate, else 0 (same order as the PO wizard). */

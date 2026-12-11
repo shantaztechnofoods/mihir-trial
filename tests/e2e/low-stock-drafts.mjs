@@ -1,5 +1,5 @@
 // IDEA-1 (2026-12-11) "Create draft POs for low stock" on the Order Pipeline Low Stock column.
-// Preview groups low-stock items by default vendor (qty = reorder level − stock, rounded up), lists items
+// Preview groups low-stock items by default vendor (qty = the Low Stock card's Recommended, max(2×min − stock, min)), lists items
 // without a vendor as Unassigned (never created), asks in-page about ₹0 rates, then saves one DRAFT PO per
 // vendor through the existing PO-create path (unique PO numbers, po_created + po_low_stock_drafts audit).
 // Nothing is sent or approved. A login without Order Pipeline → Create never sees the button.
@@ -54,9 +54,9 @@ ok("the preview sheet opens", await dlg.count() === 1 && await dlg.isVisible());
 const acme = dlg.locator("[data-lsd-vendor='Acme Tools']"), bharat = dlg.locator("[data-lsd-vendor='Bharat Steel']");
 ok("one group per default vendor (Acme Tools, Bharat Steel)", await acme.count() === 1 && await bharat.count() === 1 && await dlg.locator("[data-lsd-vendor]").count() === 2);
 const qtyOf = async (code) => ((await dlg.locator(`[data-lsd-item='${code}'] [data-lsd-qty]`).innerText().catch(() => "")) || "").trim();
-ok("Bearing 6204: reorder level 10 − stock 2 = 8", (await qtyOf("BEARING-6204")) === "8 Nos", await qtyOf("BEARING-6204"));
-ok("Belt A-42: reorder level 6 − stock 0 = 6", (await qtyOf("BELT-A42")) === "6 Nos", await qtyOf("BELT-A42"));
-ok("Steel Rod goes to its 1st vendor Bharat Steel (4)", await bharat.locator("[data-lsd-item='ROD-12']").count() === 1 && (await qtyOf("ROD-12")) === "4 Nos");
+ok("Bearing 6204: Recommended 2×10 − 2 = 18", (await qtyOf("BEARING-6204")) === "18 Nos", await qtyOf("BEARING-6204"));
+ok("Belt A-42: Recommended 2×4 − 0 = 8 (reorder level 6 not used)", (await qtyOf("BELT-A42")) === "8 Nos", await qtyOf("BELT-A42"));
+ok("Steel Rod goes to its 1st vendor Bharat Steel (9)", await bharat.locator("[data-lsd-item='ROD-12']").count() === 1 && (await qtyOf("ROD-12")) === "9 Nos");
 ok("an item that already has an active PO is not in the preview", await dlg.locator("[data-lsd-item='CHAIN-08']").count() === 0);
 const un = dlg.locator("[data-lsd-unassigned]");
 ok("item with no vendor is listed as Unassigned (not created)", await un.count() === 1 && /Unassigned \(no vendor\) — not created/.test(await un.innerText()) && await un.locator("[data-lsd-unassigned-item='GASKET-KIT']").count() === 1);
@@ -80,8 +80,8 @@ const drafts = all.filter((x) => x.id !== "PO-5");
 ok("two new POs saved, both DRAFT", drafts.length === 2 && drafts.every((x) => x.status === "draft"), JSON.stringify(all.map((x) => [x.id, x.status])));
 ok("unique, new PO numbers", new Set(all.map((x) => x.id)).size === all.length, all.map((x) => x.id).join(","));
 const dAcme = drafts.find((x) => x.vendor === "Acme Tools"), dBh = drafts.find((x) => x.vendor === "Bharat Steel");
-ok("Acme draft has Bearing 8 + Belt 6", dAcme && JSON.stringify(dAcme.lineItems.map((l) => [l.code, l.qty]).sort()) === JSON.stringify([["BEARING-6204", 8], ["BELT-A42", 6]]));
-ok("Bharat draft has Steel Rod 4 @ ₹80", dBh && dBh.lineItems.length === 1 && dBh.lineItems[0].code === "ROD-12" && dBh.lineItems[0].qty === 4 && Number(dBh.lineItems[0].rate) === 80);
+ok("Acme draft has Bearing 18 + Belt 8", dAcme && JSON.stringify(dAcme.lineItems.map((l) => [l.code, l.qty]).sort()) === JSON.stringify([["BEARING-6204", 18], ["BELT-A42", 8]]));
+ok("Bharat draft has Steel Rod 9 @ ₹80", dBh && dBh.lineItems.length === 1 && dBh.lineItems[0].code === "ROD-12" && dBh.lineItems[0].qty === 9 && Number(dBh.lineItems[0].rate) === 80);
 ok("Unassigned item never ordered", !all.some((x) => (x.lineItems || []).some((l) => l.code === "GASKET-KIT")));
 ok("no extra PO for the item that already had one", all.filter((x) => (x.lineItems || []).some((l) => l.code === "CHAIN-08")).length === 1);
 const audit = JSON.stringify((await ls(p, "erp_audit")) || []);

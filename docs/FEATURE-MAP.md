@@ -433,14 +433,14 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Create draft POs for low stock** (IDEA-1, 2026-12-11; button at the top of the Low Stock column, only for
   `canDo("pipeline","create")`): groups every Low Stock card's item by its **default vendor** (1st linked vendor by preference,
   else the legacy vendorId / vendor name; never "first vendor in the list") and opens a preview sheet `LowStockDraftsSheet.jsx`:
-  vendor → items, **suggested qty = reorder level − current stock, rounded up** (reorder level = the item's Reorder Level or its
-  Minimum Stock, whichever is higher), rate = last purchase rate else default rate. Each vendor has a tick (all ticked).
+  vendor → items, **suggested qty = the Low Stock card's "Recommended" qty, max(2×min − stock, min)** (manager decision
+  2026-12-11: no new number; one helper `lowStockRecommendedQty` feeds the card, the order-qty modal and the drafts), rate = last purchase rate else default rate. Each vendor has a tick (all ticked).
   Items with no vendor (or a vendor not in the Vendor list) are listed as **"Unassigned (no vendor) — not created"**; items
-  already at the level are listed as "nothing to order". **Create draft POs** saves one PO per ticked vendor with
+  with no positive Recommended qty are listed as "nothing to order". **Create draft POs** saves one PO per ticked vendor with
   **status draft**, one after another, through the existing `onCreatePO` = `handleCreatePO` (PO number, `po_created` audit,
   approval all unchanged; nothing is sent to a vendor or approved). A ₹0 rate asks in-page first (same words as the PO wizard).
   After the batch the page calls `handleLowStockDraftsDone` (`src/app/App.jsx`) → one summary audit `po_low_stock_drafts`.
-  Pure helpers `modules/order-pipeline/lowStockDrafts.js` (`groupLowStockByVendor`, `suggestedDraftQty`, `buildDraftPO`,
+  Pure helpers `modules/order-pipeline/lowStockDrafts.js` (`lowStockRecommendedQty`, `groupLowStockByVendor`, `suggestedDraftQty`, `buildDraftPO`,
   `createLowStockDrafts`). Tests `tests/lowStockDrafts.test.mjs`, e2e `tests/e2e/low-stock-drafts.mjs` (1366 + 390).
 * **Create Vendor PO wizard** `OrderPipelinePage.jsx:293`, `OrderPipelinePage.jsx:624`: pick a vendor that has preferred low-stock items, items are pre-filled.
   This is the closest thing to "auto-PO": **no PO is ever created without a person pressing save.**
@@ -1040,7 +1040,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 6. Recommended order quantity on a low-stock item (max(2×min − stock, min)).
 7. Rejected PO puts the item back in Low Stock automatically.
 8. Vendor PO wizard pre-filled with that vendor's preferred low-stock items.
-8a. "Create draft POs for low stock": one draft PO per default vendor for all Low Stock items (qty = reorder level − stock), Unassigned items not created (2026-12-11, §7).
+8a. "Create draft POs for low stock": one draft PO per default vendor for all Low Stock items (qty = the Low Stock card's Recommended, max(2×min − stock, min)), Unassigned items not created (2026-12-11, §7).
 9. Low Stock report tab in History & Reports.
 10. AI Assistant greeting that lists critical and warning items.
 11. "Can this rack crate be filled from current stock?" check on the Production Rack View.

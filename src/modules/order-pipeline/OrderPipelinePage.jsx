@@ -20,7 +20,7 @@ import { buildPriceHistory, costlierLines, costlierLabel } from "../../utils/pri
 import { sortVendorLinks } from "../../utils/vendorPreference.js";
 import { sameId } from "../../utils/sameId.js";
 import { LowStockDraftsSheet } from "./LowStockDraftsSheet.jsx";
-import { LOW_STOCK_DRAFTS_BUTTON, canCreateLowStockDrafts, groupLowStockByVendor, createLowStockDrafts, lowStockDraftsAuditEntry } from "./lowStockDrafts.js";
+import { LOW_STOCK_DRAFTS_BUTTON, canCreateLowStockDrafts, lowStockRecommendedQty, groupLowStockByVendor, createLowStockDrafts, lowStockDraftsAuditEntry } from "./lowStockDrafts.js";
 
 // ─── ORDER PIPELINE PAGE ─────────────────────────────────────────────────────
 
@@ -174,7 +174,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     setReceiveToastRest(res.status === "partial");
   };
   const openCreatePO = (item, overrideQty) => {
-    const suggestedQty  = overrideQty ?? Math.max(item.min * 2 - item.stock, item.min);
+    const suggestedQty  = overrideQty ?? lowStockRecommendedQty(item);
     // Resolve preferred vendor: vendorLinks → single vendorId → legacy vendor name → first in list
     // Links by preference: 1st (Preferred) → 2nd (Approved) → 3rd (Backup); with no 1st the 2nd
     // is pre-selected, never whichever link happened to be saved first (2026-12-07).
@@ -382,7 +382,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
               {(lowStockExpanded ? lowStock : lowStock.slice(0, LOW_STOCK_COLLAPSED_LIMIT)).map(item => {
                 const poPct          = item.min > 0 ? Math.min(100, Math.round((item.stock / item.min) * 100)) : 0;
                 const shortage       = Math.max(0, item.min - item.stock);
-                const recommendedQty = Math.max(item.min * 2 - item.stock, item.min);
+                const recommendedQty = lowStockRecommendedQty(item);
                 return (
                   <div key={item.code}
                        className={`${card} ${item.status === "critical" ? "border-red-500/30" : "border-amber-500/20"}`}
@@ -1151,7 +1151,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       {qtyModal && (() => {
         const item           = qtyModal.item;
         const shortage       = Math.max(0, item.min - item.stock);
-        const recommendedQty = Math.max(item.min * 2 - item.stock, item.min);
+        const recommendedQty = lowStockRecommendedQty(item);
         const parsedQty      = Math.max(1, parseInt(qtyInput, 10) || 0);
         const poValue        = parsedQty * (item.lastPurchaseRate || 0);
         return (
