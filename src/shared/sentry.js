@@ -41,7 +41,37 @@ export function sentrySettings(env = viteEnv, nav = typeof navigator !== "undefi
   return {
     enabled: prod && supabase && !disabled && !automated && !!dsn,
     dsn,
-    environment: trial ? "trial" : (String(env.VITE_SENTRY_ENVIRONMENT || "").trim() || "live"),
+    environment: trial ? "trial" : (String(env.VITE_SENTRY_ENVIRONMENT || "").trim() || instanceName(env) || "live"),
+  };
+}
+
+// 2026-12-11 (feat/sentry-wiring): the Sentry environment follows VITE_ERP_INSTANCE
+// when it is set (ERP LIVE leaves it unset, so Live stays "live").
+function instanceName(env) {
+  return String(env.VITE_ERP_INSTANCE || "").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 64);
+}
+
+// The release is the build tag (APP_BUILD / APP_BUILD_TAG, "<IST date>-<commit>",
+// scripts/vite-build-id.mjs). The dev placeholder "auto" is never sent as a release.
+export function sentryRelease(release) {
+  const r = String(release || "").trim();
+  return r && r !== "auto" ? r : undefined;
+}
+
+/** The exact options passed to Sentry.init — pure, so tests can check release / environment. */
+export function sentryInitOptions(S, s, release) {
+  return {
+    dsn: s.dsn,
+    environment: s.environment,
+    release: sentryRelease(release),
+    sendDefaultPii: false,
+    tracesSampleRate: 0.05,
+    integrations: S && S.browserTracingIntegration ? [S.browserTracingIntegration()] : [],
+    ignoreErrors: IGNORE_ERRORS,
+    denyUrls: DENY_URLS,
+    beforeSend: scrubEvent,
+    beforeSendTransaction: scrubEvent,
+    beforeBreadcrumb: scrubBreadcrumb,
   };
 }
 
@@ -158,19 +188,7 @@ function wantsTestEvent() {
 async function load(release) {
   if (loading) return loading;
   loading = import("./sentrySdk.js").then((S) => {
-    S.init({
-      dsn: settings.dsn,
-      environment: settings.environment,
-      release,
-      sendDefaultPii: false,
-      tracesSampleRate: 0.05,
-      integrations: [S.browserTracingIntegration()],
-      ignoreErrors: IGNORE_ERRORS,
-      denyUrls: DENY_URLS,
-      beforeSend: scrubEvent,
-      beforeSendTransaction: scrubEvent,
-      beforeBreadcrumb: scrubBreadcrumb,
-    });
+    S.init(sentryInitOptions(S, settings, release));
     sdk = S;
     applyScope(S);
     try { window.removeEventListener("error", onEarlyError); window.removeEventListener("unhandledrejection", onEarlyRejection); } catch {}
@@ -185,14 +203,19 @@ async function load(release) {
 }
 
 /** Called once from src/main.jsx. Cheap: the SDK itself loads after first paint. */
-export function startSentry(release) {
-  if (settings) return;
-  settings = sentrySettings();
-  if (!settings.enabled || typeof window === "undefined") return;
+// Returns true when reporting was started, false when it is a no-op (no DSN, dev, CI, ...).
+export function startSentry(release, env = viteEnv) {
+  if (settings) return !!settings.enabled;
+  settings = sentrySettings(env);
+  if (!settings.enabled || typeof window === "undefined") return false;
   try { window.addEventListener("error", onEarlyError); window.addEventListener("unhandledrejection", onEarlyRejection); } catch {}
   const go = () => { load(release); };
-  if (wantsTestEvent()) { go(); return; }
+  if (wantsTestEvent()) { go(); return true; }
   const later = () => setTimeout(go, 1500);
   if (document.readyState === "complete") later();
   else window.addEventListener("load", later, { once: true });
+  return true;
 }
+
+/** Test hook: true once startSentry decided to report. */
+export const isSentryActive = () => !!(settings && settings.enabled);
