@@ -1,0 +1,62 @@
+-- ROLLBACK for 098. Run ONLY with the owner's yes. Drops only the indexes 098 added
+-- (indexes hold no data) and puts the 29 policies back to their exact pre-098 expressions.
+-- The boolean meaning is the same either way; only the per-row helper evaluation returns.
+
+DROP INDEX IF EXISTS public.bom_definitions_updated_by_idx;
+DROP INDEX IF EXISTS public.settings_updated_by_idx;
+DROP INDEX IF EXISTS public.purchase_orders_created_by_idx;
+DROP INDEX IF EXISTS public.inward_log_created_by_idx;
+DROP INDEX IF EXISTS public.outward_log_created_by_idx;
+DROP INDEX IF EXISTS public.machine_log_created_by_idx;
+DROP INDEX IF EXISTS public.machine_log_hold_by_idx;
+DROP INDEX IF EXISTS public.handover_events_accepted_by_idx;
+DROP INDEX IF EXISTS public.handover_events_main_employee_id_idx;
+DROP INDEX IF EXISTS public.handover_events_released_by_idx;
+DROP INDEX IF EXISTS public.handover_events_sent_by_idx;
+DROP INDEX IF EXISTS public.handover_events_accepted_by_signature_id_idx;
+DROP INDEX IF EXISTS public.handover_events_main_employee_signature_id_idx;
+DROP INDEX IF EXISTS public.handover_events_sent_by_signature_id_idx;
+DROP INDEX IF EXISTS public.checklist_templates_created_by_idx;
+DROP INDEX IF EXISTS public.checklist_responses_submitted_by_idx;
+DROP INDEX IF EXISTS public.checklist_responses_template_id_idx;
+DROP INDEX IF EXISTS public.pending_handover_items_raised_by_idx;
+DROP INDEX IF EXISTS public.pending_handover_items_received_by_idx;
+DROP INDEX IF EXISTS public.pending_handover_items_resolved_by_idx;
+DROP INDEX IF EXISTS public.machine_attachments_uploaded_by_idx;
+DROP INDEX IF EXISTS public.department_ratings_handover_id_idx;
+DROP INDEX IF EXISTS public.department_ratings_overridden_by_idx;
+DROP INDEX IF EXISTS public.pending_item_receipts_received_by_idx;
+DROP INDEX IF EXISTS public.pending_item_fits_fitted_by_idx;
+DROP INDEX IF EXISTS public.pending_log_bom_key_idx;
+DROP INDEX IF EXISTS public.item_history_created_by_idx;
+DROP INDEX IF EXISTS public.items_deactivated_by_idx;
+
+ALTER POLICY audit_insert ON public.audit_log WITH CHECK (is_active_user());
+ALTER POLICY fu_delete ON public.follow_ups USING ((has_permission('pipeline'::text, 'receive'::text) OR has_permission('pipeline'::text, 'delete'::text)));
+ALTER POLICY fu_insert ON public.follow_ups WITH CHECK (has_permission('pipeline'::text, 'ordered'::text));
+ALTER POLICY fu_select ON public.follow_ups USING (is_active_user());
+ALTER POLICY fu_update ON public.follow_ups USING (has_permission('pipeline'::text, 'ordered'::text));
+ALTER POLICY inward_insert ON public.inward_log WITH CHECK ((has_permission('inward'::text, 'submit'::text) OR has_permission('pipeline'::text, 'receive'::text)));
+ALTER POLICY inward_select ON public.inward_log USING (is_active_user());
+ALTER POLICY item_history_insert ON public.item_history WITH CHECK (is_active_user());
+ALTER POLICY item_history_select ON public.item_history USING (is_active_user());
+ALTER POLICY items_delete ON public.items USING (has_permission('inventory'::text, 'delete'::text));
+ALTER POLICY items_insert ON public.items WITH CHECK (has_permission('inventory'::text, 'add'::text));
+ALTER POLICY items_select ON public.items USING (is_active_user());
+ALTER POLICY items_update ON public.items USING ((has_permission('inventory'::text, 'edit'::text) OR has_permission('inventory'::text, 'adjust'::text)));
+ALTER POLICY pos_delete ON public.purchase_orders USING ((is_super_admin() OR has_permission('pipeline'::text, 'delete'::text)));
+ALTER POLICY pos_insert ON public.purchase_orders WITH CHECK (has_permission('pipeline'::text, 'create'::text));
+ALTER POLICY pos_update ON public.purchase_orders USING ((has_permission('pipeline'::text, 'approve'::text) OR has_permission('pipeline'::text, 'reject'::text) OR has_permission('pipeline'::text, 'ordered'::text) OR has_permission('pipeline'::text, 'receive'::text) OR has_permission('pipeline'::text, 'create'::text)));
+ALTER POLICY roles_delete ON public.roles USING ((is_super_admin() AND (is_system = false)));
+ALTER POLICY roles_insert ON public.roles WITH CHECK (is_super_admin());
+ALTER POLICY roles_select ON public.roles USING (is_active_user());
+ALTER POLICY roles_update ON public.roles USING (is_super_admin());
+ALTER POLICY settings_select ON public.settings USING (is_super_admin());
+ALTER POLICY settings_update ON public.settings USING (is_super_admin());
+ALTER POLICY settings_upsert ON public.settings WITH CHECK (is_super_admin());
+ALTER POLICY stock_movements_select ON public.stock_movements USING (is_active_user());
+ALTER POLICY users_delete ON public.users USING (is_super_admin());
+ALTER POLICY users_insert ON public.users WITH CHECK (is_super_admin());
+ALTER POLICY vendors_delete ON public.vendors USING (has_permission('vendors'::text, 'delete'::text));
+ALTER POLICY vendors_insert ON public.vendors WITH CHECK (has_permission('vendors'::text, 'add'::text));
+ALTER POLICY vendors_update ON public.vendors USING (has_permission('vendors'::text, 'edit'::text));
