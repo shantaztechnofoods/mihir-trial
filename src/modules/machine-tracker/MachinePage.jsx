@@ -2246,7 +2246,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
               {/* Pending jobs for your department */}
               {!isProdHead && (
-                <Section title="Pending jobs for your department" count={myJobs.length} hint="parts and work still open — never blocks a transfer">
+                <Section title="Pending jobs for your department" count={myJobs.length} hint="parts and work still open — never blocks a transfer, except Trial → Ready (Ready needs every job closed)">
                   {myJobs.length === 0 && <Empty text="No open job for your department." />}
                   <div className="flex flex-col gap-2">
                     {myJobs.map((p) => {
@@ -4967,7 +4967,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             </select>
 
             <p className="text-[11px] text-slate-500 mt-3">
-              Tracked until fixed — it never blocks Finish &amp; Transfer.
+              Tracked until fixed — it never blocks Finish &amp; Transfer, except Trial → Ready (Ready needs every job closed).
             </p>
 
             {raiseErr && (
@@ -5468,7 +5468,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 <div className="text-[11px] text-slate-400 mt-0.5">{handover.bomKey}{handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}</div>
                 {(() => {
                   // World UI: how far along the required steps are (display only).
-                  const steps = [
+                  const steps = [...(acceptLateNow(handover) ? [!!String(acceptModal.holdReason || "").trim()] : []),   // 2026-12-11 (owner-approved item 10): a late accept counts its reason as a step
                     ...(acceptDeptEmps.length > 0 ? [selectedTeam.filter(Boolean).length > 0] : []),
                     !!sigSvg,
                     ...(hasChecklist ? [validateChecklistAnswers(acceptModal.checklistAnswers || []).ok] : []),
@@ -5651,7 +5651,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 )}
               </div>
               <LeftToDo data-accept-left style={{ background: "#f8f9fb", borderTop: "1px solid #e2e8f0" }} text={busy || !online ? "" : leftToDoText({
-                needPeople: acceptDeptEmps.length > 0 && selectedTeam.filter(Boolean).length === 0,
+                needPeople: acceptDeptEmps.length > 0 && selectedTeam.filter(Boolean).length === 0, needLateReason: acceptLateNow(handover) && !String(acceptModal.holdReason || "").trim(),
                 checksLeft: hasChecklist ? validateChecklistAnswers(acceptModal.checklistAnswers || []).missing.length : 0,
                 signLeft: !sigSvg,
               })} />

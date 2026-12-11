@@ -132,6 +132,7 @@
       "utils/rackSlots.js",
       "utils/ratingLogic.js",
       "utils/readyPopup.js",
+      "utils/safeUrl.js",
       "utils/stockEntryUndo.js",
       "utils/teamMemory.js",
       "utils/voiceNote.js"
