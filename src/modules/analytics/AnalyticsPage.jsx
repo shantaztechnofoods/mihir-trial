@@ -7,7 +7,7 @@ import { getCurrSymbol } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { CustomTooltip, MetricCard, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
-import { countedPOs, monthlyPOValue, avgPricedPOValue, inventoryValue } from "./poAnalytics.js";
+import { countedPOs, monthlyPOValueWithGaps, avgPricedPOValue, inventoryValue } from "./poAnalytics.js";
 
 export const monthlyPOData = [
   { month: "Nov", value: 280, orders: 12 },
@@ -75,7 +75,8 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
   const invInfo = inventoryValue(allItems);   // .noRate = in-stock items with no rate (the value above is unchanged)
 
   // Monthly PO trend — grouped by year-month, oldest first, exact sums rounded once.
-  const monthlyPOTrend = monthlyPOValue(pos);
+  // 2026-12-11 (numbers audit 10 #12) — months with no PO show as a 0 bar, not left out.
+  const monthlyPOTrend = monthlyPOValueWithGaps(pos);
 
   // Spend by category from PO line items
   const catSpend = {};

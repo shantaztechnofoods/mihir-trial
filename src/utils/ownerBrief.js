@@ -99,7 +99,9 @@ export function stockAlerts(items) {
 export function openPOs(pos, { isCountedPO, poAmount }) {
   const open = pos.filter((p) => isCountedPO(p) && String(p.status || "").toLowerCase() !== "received");
   const amount = open.reduce((s, p) => s + poAmount(p), 0);
-  return { count: open.length, amount: Math.round(amount * 100) / 100 };
+  // 2026-12-11 (numbers audit 10 #14) — how many of these POs have no price (they add ₹0); display note only.
+  const unpriced = open.filter((p) => !(poAmount(p) > 0)).length;
+  return { count: open.length, amount: Math.round(amount * 100) / 100, unpriced };
 }
 
 // What a received PO brought in, in ₹. Lines with receivedQty (short receipt) count only what
@@ -131,6 +133,20 @@ export function receivedBetween(pos, fromKey, toKey, { isCountedPO, poAmount }) 
   return Math.round(sum * 100) / 100;
 }
 
+// 2026-12-11 (numbers audit 10 #14) — received / part-received POs in the same span as
+// receivedBetween that have no price (they add ₹0 to "Received this week"). Display note only.
+export function unpricedReceivedBetween(pos, fromKey, toKey, { isCountedPO, poAmount }) {
+  let n = 0;
+  for (const p of pos) {
+    const st = String(p.status || "").toLowerCase();
+    if (!isCountedPO(p) || (st !== "received" && st !== "partial")) continue;
+    const day = toIstIsoDate(p.receivedDate);
+    if (!day || day < fromKey || day > toKey) continue;
+    if (!(poAmount(p) > 0)) n += 1;
+  }
+  return n;
+}
+
 // The whole card. `yesterday` = the snapshot this login saved yesterday (or null).
 // A list that is not loaded (not an array) gives null → the card shows "—".
 export function computeOwnerBrief({ items, pos, machineLog, handovers, pendingHandoverItems, settings, now = Date.now(), isOpenJob = Boolean, yesterday = null, productionOverview = null, isCountedPO = null, poAmount = null } = {}) {
@@ -152,6 +168,7 @@ export function computeOwnerBrief({ items, pos, machineLog, handovers, pendingHa
   const lastWkStart = shiftDayKey(wk, -7), lastWkEnd = shiftDayKey(today, -7);   // same span: Mon → same weekday
   const thisWeek = poList && poFns ? receivedBetween(poList, wk, today, poFns) : null;
   const lastWeek = poList && poFns ? receivedBetween(poList, lastWkStart, lastWkEnd, poFns) : null;
+  const thisWeekUnpriced = poList && poFns ? unpricedReceivedBetween(poList, wk, today, poFns) : 0;
 
   const num = (k) => (Number.isFinite(Number(snap[k])) && snap[k] !== null && snap[k] !== "" ? Number(snap[k]) : null);
   return {
@@ -161,9 +178,9 @@ export function computeOwnerBrief({ items, pos, machineLog, handovers, pendingHa
                 prev: num("late"), delta: briefDelta(late ? late.count : null, num("late")) },
     stock:    { value: stock ? stock.count : null, critical: stock ? stock.critical : null, low: stock ? stock.low : null,
                 prev: num("stock"), delta: briefDelta(stock ? stock.count : null, num("stock")) },
-    pos:      { value: open ? open.count : null, amount: open ? open.amount : null,
+    pos:      { value: open ? open.count : null, amount: open ? open.amount : null, unpriced: open ? open.unpriced : 0,
                 prev: num("pos"), delta: briefDelta(open ? open.count : null, num("pos")) },
-    received: { value: thisWeek, prev: lastWeek, delta: briefDelta(thisWeek, lastWeek), weekStart: wk, lastWeekEnd: lastWkEnd },
+    received: { value: thisWeek, prev: lastWeek, delta: briefDelta(thisWeek, lastWeek), weekStart: wk, lastWeekEnd: lastWkEnd, unpriced: thisWeekUnpriced },
   };
 }
 

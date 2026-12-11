@@ -8,6 +8,7 @@ import { Btn, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { poLineAmount } from "./poMath.js";
+import { rupees } from "../../shared/format.js";
 
 // ─── PO DETAIL MODAL ──────────────────────────────────────────────────────────
 
@@ -69,7 +70,7 @@ export function PODetailModal({ po, pos = [], onClose, onApprove, onMarkOrdered,
             {[
               { label: "Date",     value: po.date },
               { label: "Delivery", value: po.delivery || "—" },
-              { label: "Total",    value: `₹${po.amount.toLocaleString("en-IN")}`, mono: true },
+              { label: "Total",    value: `${rupees(po.amount)}`, mono: true },
               { label: "Items",    value: `${po.lineItems?.length || 0} line item${po.lineItems?.length !== 1 ? "s" : ""}` },
             ].map(({ label, value, mono }) => (
               <div key={label} className="px-3.5 py-3 rounded-xl" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
@@ -106,17 +107,17 @@ export function PODetailModal({ po, pos = [], onClose, onApprove, onMarkOrdered,
                           <div className="text-[9px] text-slate-500 font-mono">{li.code}</div>
                         </td>
                         <td className="px-3 py-2 text-[11px] font-mono text-slate-500">{li.qty} {li.unit}{receivedLabel(li) && <div className="text-[10px] font-bold text-amber-700">{receivedLabel(li)}</div>}</td>
-                        <td className="px-3 py-2 text-[11px] font-mono text-slate-400">₹{(Number(li.rate) || 0).toLocaleString("en-IN")}
+                        <td className="px-3 py-2 text-[11px] font-mono text-slate-400">{rupees((Number(li.rate) || 0))}
                           <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: po.id })} rate={li.rate} upOnly /></td>
-                        <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-700">₹{poLineAmount(li).toLocaleString("en-IN")}</td>
+                        <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-700">{rupees(poLineAmount(li))}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
               <div className="mt-2 px-3 flex justify-between text-[10px]">
-                <span className="text-slate-500">{poTaxLines(po).map((t) => `${t.label}: ₹${t.amount.toLocaleString("en-IN")}`).join(" · ")}</span>
-                <span className="font-bold text-green-700">Total: ₹{po.amount.toLocaleString("en-IN")}</span>
+                <span className="text-slate-500">{poTaxLines(po).map((t) => `${t.label}: ${rupees(t.amount)}`).join(" · ")}</span>
+                <span className="font-bold text-green-700">Total: {rupees(po.amount)}</span>
               </div>
             </div>
           )}

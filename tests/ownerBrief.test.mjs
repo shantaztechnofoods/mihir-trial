@@ -182,5 +182,6 @@ test("5c. 'vs last week' compares the same span: Monday → today's weekday, nev
 
 test("5d. the Owner Brief says which days of last week it compares", () => {
   const src = readFileSync(new URL("../src/modules/dashboard/OwnerBrief.jsx", import.meta.url), "utf8");
-  assert.match(src, /`Last week \$\{money\(brief\.received\.prev\)\}\$\{sameDaysLabel\(brief\.received\.lastWeekEnd\)\}`/);
+  // 2026-12-11 (WP4, numbers audit 10 #14): a "· n this week without price" note may follow the label.
+  assert.match(src, /`Last week \$\{money\(brief\.received\.prev\)\}\$\{sameDaysLabel\(brief\.received\.lastWeekEnd\)\}(\$\{withoutPriceNote\([^`]*\)\})?`/);
 });
