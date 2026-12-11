@@ -28,7 +28,7 @@ import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey } from "../pending-jobs/index.js";
-import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport, RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js";
+import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
 import { fmtDate, svgDataUri } from "../../shared/format.js";

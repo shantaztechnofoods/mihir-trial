@@ -32,6 +32,7 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { builtinModules } from "node:module";
 import { writeFileSync } from "node:fs";
+import { mtReportsCheck } from "./lib/chunk-graph.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const t0 = Date.now();
@@ -451,6 +452,15 @@ if (ONLY.includes("bundle")) {
         for (const [name, re] of UI_LIBS) if (re.test(txt)) uiProblems.push(`${name} found in ${u}`);
       }
       report("bundle", "motion / sonner / number-flow / tanstack stay out of the first download", uiProblems);
+      // 2026-12-11 (owner item 10, MT speed): the Machine Tracker chunk loads the report
+      // screens on demand (machine-tracker/lazyReports.jsx), never through a static import.
+      const assetDir = join(DIST, "assets");
+      const jsFiles = {};
+      if (existsSync(assetDir)) for (const f of readdirSync(assetDir)) if (f.endsWith(".js")) jsFiles[f] = readFileSync(join(assetDir, f), "utf8");
+      const mt = mtReportsCheck(jsFiles);
+      report("bundle", "Machine Tracker report screens load on demand (not in its static chunks)",
+        !mt ? ["Machine Tracker chunk not found (marker data-report-doc-print)"] : mt.leaked.map((l) => `${l.chunk} (statically loaded with ${mt.mtChunk}) holds report screen text "${l.marker}"`),
+        { detail: mt ? `${mt.mtChunk}: ${mt.closure.length} static chunks, ${kb(mt.raw)} raw / ${kb(mt.gz)} gzip` : "" });
     }
   }
 }
