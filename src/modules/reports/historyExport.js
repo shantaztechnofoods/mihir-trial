@@ -12,7 +12,9 @@
 export const CSV_BOM = "﻿";
 
 const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
-const csvCell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+// 2026-12-11 (security, 16-owasp #9): csvCell lives in utils/csvSafe.js; a cell that would
+// start a spreadsheet formula (= + - @) gets a leading ' — plain numbers are unchanged.
+import { csvCell } from "../../utils/csvSafe.js";
 
 /** CSV text: one header row of labels, then one row per record, in the given order. */
 export function hrCsvText(rows = [], cols = []) {

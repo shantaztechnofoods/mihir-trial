@@ -59,6 +59,7 @@
   "core": {
     "utils": [
       "utils/brandLogo.js",
+      "utils/csvSafe.js",
       "utils/handoverLogic.js",
       "utils/parseDate.js",
       "utils/poTemplate.js",
