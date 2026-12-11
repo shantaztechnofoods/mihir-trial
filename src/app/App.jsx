@@ -23,7 +23,7 @@ import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE, applySavedInwardRow }
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
 import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
-import { adminSettingsPatch } from "../utils/adminSettingsKeys.js";
+import { adminSettingsPatch, settingsSaveRefusal } from "../utils/adminSettingsKeys.js";
 import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel, withLiveWorkCalendar } from "../utils/workDays.js";
 import { listVendors } from "../stores/vendorsStore.js";
 import { fetchItems, fetchArchivedItems, updateStockAndHistory, fetchItemStock } from "../stores/itemsStore.js";
@@ -429,6 +429,10 @@ export default function App() {
     // an unrelated "Save Changes" switch modules back on or off.
     if (Object.prototype.hasOwnProperty.call(before, "enabledModules")) newSettings.enabledModules = before.enabledModules;
     else delete newSettings.enabledModules;
+    // 2026-12-11 — refuse up front what the database would refuse (Admin, non-Admin keys).
+    const refusal = settingsSaveRefusal({ supabase: isSupabaseEnabled(), role: currentUser?.role,
+      adminWrites: currentUser?.role === "Admin" ? adminSettingsPatch(before, newSettings, SETTINGS_DEFAULTS.report) : null });
+    if (refusal) return { success: false, error: refusal };
     setSettings(newSettings);                            // optimistic UI
     // Migration 072 — Admin may save only Report Master + Department heads, one
     // key at a time through save_org_setting(); the settings table itself stays
@@ -1431,7 +1435,7 @@ export default function App() {
                               settings={settings}
                               isSuperAdmin={currentUser?.role === "super_admin"}
                               onReverseReceive={handleReverseReceive}
-                              onSetItemDefaultRate={handleSetItemDefaultRate} />,
+                              onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined} />,
     machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown

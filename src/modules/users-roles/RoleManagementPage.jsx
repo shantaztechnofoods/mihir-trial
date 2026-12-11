@@ -14,6 +14,8 @@ import {
   ROLE_PAGE_ROWS, ROLE_MODULE_ACTIONS, ACTION_LABELS, lockedPagesFor, normalizeRoleForm, applyLocks,
   setPage, setAction, setRow, rowState, copyPermissionsFrom, pageSummary, previewPages, filterRows, isDirty,
 } from "../../utils/roleEditor.js";
+import { isSupabaseEnabled } from "../../config/env.js";
+import { canWriteSuperAdminOnly, ROLES_SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
 
 // Rows, action keys and labels live in utils/roleEditor.js (pure, unit-tested).
 const PAGE_LABELS = Object.fromEntries(ROLE_PAGE_ROWS.map((r) => [r.page, r.label]));
@@ -63,6 +65,13 @@ export default function RoleManagementPage({ canDo }) {
   const canEdit = isSuperAdmin || canDo?.("roles", "edit");
   const canCreate = isSuperAdmin || canDo?.("roles", "create");
   const canDelete = isSuperAdmin || canDo?.("roles", "delete");
+  // 2026-12-11 — with Supabase on, roles_insert/update/delete allow only a
+  // Super Admin, so Admin's New Role / Edit / Delete always failed. Show them
+  // only when the database will accept the save (owner yes 11:47, item 4).
+  const rolesWritable = canWriteSuperAdminOnly({ supabase: isSupabaseEnabled(), isSuperAdmin });
+  const showEdit = canEdit && rolesWritable;
+  const showCreate = canCreate && rolesWritable;
+  const showDelete = canDelete && rolesWritable;
 
   // Snapshot taken when the editor opens: drives the "Unsaved changes" bar and Discard.
   const [initialForm, setInitialForm] = useState(null);
@@ -178,7 +187,7 @@ export default function RoleManagementPage({ canDo }) {
               Reset to Defaults
             </button>
           )}
-          {canCreate && (
+          {showCreate && (
             <button onClick={openAdd}
               className="um-act px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all"
               style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
@@ -186,6 +195,13 @@ export default function RoleManagementPage({ canDo }) {
             </button>
           )}
         </PageHeader>
+
+      {!rolesWritable && (canEdit || canCreate || canDelete) && (
+        <div className="mx-6 mt-4 px-3 py-2 rounded-lg text-[11px] font-semibold" role="note"
+             style={{ background: "rgba(217, 119, 6,0.08)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+          {ROLES_SUPER_ADMIN_ONLY_NOTE}
+        </div>
+      )}
 
       {/* Role Cards */}
       <div className="rm-grid flex-1 overflow-y-auto px-6 py-5">
@@ -216,14 +232,14 @@ export default function RoleManagementPage({ canDo }) {
                   </div>
                 </div>
                 <div className="flex gap-1.5">
-                  {canEdit && (
+                  {showEdit && (
                     <button onClick={() => openEdit(key, role)}
                       className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-slate-600 hover:text-slate-900 transition-all"
                       style={{ background: "rgba(26,31,46,0.06)", border: "1px solid rgba(26,31,46,0.1)" }}>
                       Edit
                     </button>
                   )}
-                  {canDelete && (
+                  {showDelete && (
                     <button onClick={() => setDeleteConfirm(key)}
                       className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-red-700 hover:text-red-900 transition-all"
                       style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>
