@@ -119,7 +119,9 @@ export function receivedValue(p, poAmount) {
 export function receivedBetween(pos, fromKey, toKey, { isCountedPO, poAmount }) {
   let sum = 0;
   for (const p of pos) {
-    if (!isCountedPO(p) || String(p.status || "").toLowerCase() !== "received") continue;
+    // A partly received PO (owner yes 2026-12-11) counts what has arrived so far (receivedValue uses li.receivedQty).
+    const st = String(p.status || "").toLowerCase();
+    if (!isCountedPO(p) || (st !== "received" && st !== "partial")) continue;
     const day = toIstIsoDate(p.receivedDate);
     if (!day || day < fromKey || day > toKey) continue;
     sum += receivedValue(p, poAmount);

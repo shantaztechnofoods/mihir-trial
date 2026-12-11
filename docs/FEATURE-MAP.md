@@ -453,6 +453,20 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `utils/poReceive.js`; 0-qty lines skipped, `inward_ids` mapped by line index). The "Received" activity entry keeps `added` + `fills`.
   The page waits for the receive and shows "Received" only when it worked. A PO whose ordered total is 0 can still be closed:
   "Mark received (no quantities)" (`ReceiveGoodsSheet.jsx`).
+* **Partly received PO** (owner yes 2026-12-11 11:47, item 2; migration 092): a short receive (e.g. 6 of 10) sets status `partial`
+  ("PART RECEIVED" badge), keeps the PO open with its follow-up (one is made if missing) and the Follow Up card / View PO offer
+  **Receive rest**. `li.receivedQty` is the total over all receipts; the next receive (sheet title "Receive rest", column "Still to come")
+  works only on what is still to come (`openLines` / `remainingQty` / `addReceivedQty` / `statusAfterReceive`, `utils/poReceive.js`),
+  and the PO becomes `received` when every coded line is complete. Stock, inward rows and the pending fill use the remaining qty, so
+  nothing is received twice; a second device that has not seen the partial receipt is refused (fresh status check, and `receive_po`
+  092 refuses a stale `before`). A `partial` PO changes status only through Receive or Super Admin **Reverse Receive**, which takes back
+  every receipt since the last reverse (`receiveRecordSinceReverse`, `receiveMath.js`). The **Received** card shows what arrived
+  (`arrivedText`: "+6 of 10 Nos"), not the ordered qty. Reports: Owner Brief counts the arrived value of partial POs as received and
+  keeps them open; Pending Stock's order chip treats them as on order; History & Reports lists "partly received" in the monthly report.
+  Tests `tests/poPartialReceive.test.mjs`, `tests/poPartialReceiveLocal.test.mjs`, `tests/db/092_po_partial_receive_tests.sql`.
+* **Send for approval** (owner yes 2026-12-11 11:47, item 3): a draft PO's card in PO Approval and its View PO footer show
+  **Send for approval** (only with `pipeline.create`) → `handleUpdatePO(id, { status: "pending" })`: history entry "Sent for approval",
+  audit `po_submitted`. A new draft is audited `po_created` with `details.status: "draft"` (was always "pending").
 * **WhatsApp the PO to the vendor** (WA `OrderPipelinePage.jsx:479`, `utils/whatsapp.js:78`), **PO PDF** `OrderPipelinePage.jsx:715` (`utils/poTemplate.js:308`), View PO / PO detail
   (`PODetailModal.jsx`: Edit, Delete, Approve, Mark Ordered, Mark Received).
 * **Safe links** (2026-12-11, 16-owasp #1/#2): the PO print escapes `& < > " '` (`esc` in `utils/poTemplate.js`), and every
@@ -1154,6 +1168,7 @@ Trial also had one-off 085b (revoked the draft `mt_sheet_pair`) and 085c (export
 · 087 stock goes up only through Inward / PO / Super Admin / adjust or an undo of the caller's own issue (`stock_movements_increase_guard`)
 · 088 Production Head reads only his departments' audit rows (restrictive `audit_select_production_head_scope`)
 · 089 Store Manager BOM issue: `machine_select_bom_issuer` policy, `created_by` stamp, DB serial-duplicate guard (`machine_log_serial_guard`).
+· 092 PO partly received: status `partial` in the CHECK, `receive_po` receives the rest (row lock, `before` check, saves `receivedQty`, returns `po_status`), status guard + `purchase_orders_received_qty_guard`.
 (`*_rollback.sql` files are never applied.)
 
 **Edge Functions (`supabase/functions/`):** `admin-create-user`, `admin-deactivate-user`, `admin-delete-user`, `admin-reset-password`,

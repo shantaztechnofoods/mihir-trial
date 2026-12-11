@@ -8,13 +8,13 @@ import { deleteFollowUpsByPO, createFollowUp as followupCreate, updateFollowUp a
 import { deleteInwardByPO } from "../../stores/inwardStore.js";
 import { updateStockAndHistory } from "../../stores/itemsStore.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete, bulkCreatePending } from "../../stores/pendingStore.js";
-import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty } from "../../utils/poReceive.js";
-import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPendingFill, planPendingRestore, receivedByCode } from "./receiveMath.js";
+import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty, openLines, hasEarlierReceipt, addReceivedQty, statusAfterReceive } from "../../utils/poReceive.js";
+import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPendingFill, planPendingRestore, receivedByCode, receiveRecordSinceReverse } from "./receiveMath.js";
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
 import { settle } from "../../utils/settle.js";
 import { sameId } from "../../utils/sameId.js";
-import { checkPOReceive, checkPOStatusChange, followUpForReversedPO, permissionForStatus } from "./poStatus.js";
+import { checkPOReceive, checkPOStatusChange, followUpForReversedPO, permissionForStatus, PARTIAL_STATUS } from "./poStatus.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
@@ -82,7 +82,8 @@ export function createOrderPipelineHandlers(shell) {
         setPos((prev) => prev.map((p) => (p.id === fromId ? { ...p, id: nextId } : p)));
       }
     }
-    logAudit({ type: "po_created", module: "Purchase", action: `PO Created: ${po.id}`, ref: po.id, vendor: data.vendor, amount: data.amount || 0, details: { items: count, status: "pending" } });
+    // 08-po #6 (owner yes 2026-12-11): the audit says the status the PO was really saved with ("draft" for a draft).
+    logAudit({ type: "po_created", module: "Purchase", action: `PO Created: ${po.id}${po.status === "draft" ? " (draft)" : ""}`, ref: po.id, vendor: data.vendor, amount: data.amount || 0, details: { items: count, status: po.status } });
     return { success: true, id: po.id };
   };
 
@@ -105,6 +106,9 @@ export function createOrderPipelineHandlers(shell) {
       newLog.push({ action: "Approved", date: dateStr });
     if (updates.status === "rejected" && po?.status !== "rejected")
       newLog.push({ action: "Rejected", date: dateStr, note: updates.rejectReason || "No reason given" });
+    // Owner yes 2026-12-11 (item 3): a draft sent for approval ("Send for approval") gets its own history entry + audit.
+    const submitted = updates.status === "pending" && po?.status === "draft";
+    if (submitted) newLog.push({ action: "Sent for approval", date: dateStr });
     const supabaseUpdates = { ...updates, activityLog: newLog };
     const before = po ? Object.fromEntries(Object.keys(supabaseUpdates).map((k) => [k, po[k]])) : null;
     setPos((prev) => prev.map((p) => (p.id !== id ? p : { ...p, ...updates, activityLog: newLog })));
@@ -120,6 +124,8 @@ export function createOrderPipelineHandlers(shell) {
       logAudit({ type: "po_approved", module: "Purchase", action: `PO Approved: ${id}`, ref: id, vendor: po?.vendor, amount: po?.amount || 0 });
     else if (updates.status === "rejected" && po?.status !== "rejected")
       logAudit({ type: "po_rejected", module: "Purchase", action: `PO Rejected: ${id}`, ref: id, vendor: po?.vendor, amount: po?.amount || 0, details: { reason: updates.rejectReason } });
+    else if (submitted)
+      logAudit({ type: "po_submitted", module: "Purchase", action: `PO Sent for approval: ${id}`, ref: id, vendor: po.vendor, amount: po.amount || 0, oldValue: { status: "draft" }, newValue: { status: "pending" } });
     else if (po) {
       // Generic edit (priority, notes, line items, etc.) — log diff of changed fields only
       const ignored = new Set(["activityLog"]);
@@ -167,8 +173,14 @@ export function createOrderPipelineHandlers(shell) {
       receivingRef.current.delete(id);
     }
   };
-  const receivePO = async (id, po, receivedLines) => {
-    const rcvRows = Array.isArray(receivedLines) ? buildReceiveRows(po.lineItems || [], receivedLines) : null;
+  const receivePO = async (id, fullPo, receivedLines) => {
+    // Owner yes 2026-12-11 (item 2): a partly received PO is received again for what is STILL TO COME only.
+    // Inside this receive `po.lineItems` = the PO lines with qty = remaining (ordered − received so far,
+    // openLines); on a PO with no earlier receipt they equal the real lines, so the first receive works
+    // exactly as before. `fullPo` keeps the real lines (receivedQty is saved on those).
+    const earlier = hasEarlierReceipt(fullPo.lineItems || []);
+    const po = { ...fullPo, lineItems: openLines(fullPo.lineItems || []) };
+    const rcvRows = Array.isArray(receivedLines) ? buildReceiveRows(po.lineItems || [], receivedLines) : (earlier ? buildReceiveRows(po.lineItems || []) : null);
     const rcvQty  = (li, i) => (rcvRows ? rcvRows[i].received : li.qty);
     const shortRows = rcvRows ? rcvRows.filter((r) => r.short > 0) : [];
     // Cross-user race guard: another operator may have received this PO moments
@@ -180,9 +192,17 @@ export function createOrderPipelineHandlers(shell) {
       flashStockError(`${id}: already received by another operator. Refresh to see current status.`);
       return { success: false, error: "already received" };
     }
+    // 092: another device already received part of this PO, and this screen has not seen it yet — receiving
+    // now could count the same goods twice. Refresh first (the database also refuses it).
+    if (freshStatus === PARTIAL_STATUS && po.status !== PARTIAL_STATUS) {
+      flashStockError(`${id}: part of this PO was just received on another device. Refresh to see what is still to come.`);
+      return { success: false, error: "partly received elsewhere" };
+    }
     const dateStr = fmtDate(new Date());
     const rcvTot = rcvRows ? receiveTotals(rcvRows) : null;
-    const receivedLineItems = rcvRows ? withReceivedQty(po.lineItems || [], rcvRows) : null;
+    const receivedLineItems = rcvRows ? (earlier ? addReceivedQty(fullPo.lineItems || [], rcvRows) : withReceivedQty(fullPo.lineItems || [], rcvRows)) : null;
+    // "partial" while any item line still has qty to come; the PO then stays open for "Receive rest".
+    const localStatus = receivedLineItems ? statusAfterReceive(receivedLineItems) : "received";
 
     // Pending auto-fill, planned ONCE PER ITEM CODE (receiveMath.js): an item on two lines of the
     // same PO is added up first, so the fill is neither overwritten nor subtracted once per line.
@@ -198,7 +218,7 @@ export function createOrderPipelineHandlers(shell) {
       ...(po.activityLog || []),
       // `added` / `fills` let Reverse Receive take back only what this receive put into stock
       // and reopen the pending rows it filled.
-      { action: "Received", date: dateStr, note: rcvTot && rcvTot.anyShort ? `Stock updated with what arrived: ${rcvTot.received} of ${rcvTot.ordered}` : "Stock updated automatically", added: netAdded, fills },
+      { action: "Received", date: dateStr, note: `${rcvTot && rcvTot.anyShort ? `Stock updated with what arrived: ${rcvTot.received} of ${rcvTot.ordered}` : "Stock updated automatically"}${localStatus === PARTIAL_STATUS ? " · PO stays open for the rest" : ""}`, added: netAdded, fills },
       ...shortRows.map((r) => ({ action: "Short received", date: dateStr, note: shortLineText(r) })),
     ];
 
@@ -210,7 +230,11 @@ export function createOrderPipelineHandlers(shell) {
     if (isSupabaseEnabled()) {
       // One line per item code: qty = received − filled into pending (the stock to add; receive_po adds the
       // lines up per code anyway), received = what arrived (079: the inward row is written with this).
+      // 090: `before` = what this screen believes was received of that code earlier; receive_po refuses when the
+      // database has a different number (another device received in between), so nothing is received twice.
+      const before = earlier ? receivedByCode(fullPo.lineItems || [], (li) => li.receivedQty ?? 0) : null;
       const lines = Object.entries(netAdded).map(([code, qty]) => ({ code, qty: roundQty(qty), received: roundQty(arrivedByCode[code] ?? qty) }));
+      if (before) lines.forEach((l) => { l.before = roundQty(before[l.code] || 0); });
       rpcRes = await poReceive(id, { lines, receivedDate: dateStr, activityLog: newLog });
       if (!rpcRes.success) {
         if (rpcRes.alreadyReceived) {
@@ -345,12 +369,27 @@ export function createOrderPipelineHandlers(shell) {
     }
 
     // (074: status, received date and activity log were saved by receive_po.)
-    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: "received", receivedDate: dateStr, activityLog: newLog, ...(receivedLineItems ? { lineItems: receivedLineItems } : {}) }));
-    // receive_po does not touch line_items — save what arrived per line (li.receivedQty) so View PO shows "80 / 100 received".
-    if (receivedLineItems && isSupabaseEnabled()) poUpdate(id, { lineItems: receivedLineItems }).then((r) => { if (!r?.success) notSaved("PO receive: received qty", r?.error); }, (e) => notSaved("PO receive: received qty", e));
-    setFollowUps((prev) => prev.filter((f) => f.poId !== id));
-    if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r?.success) notSaved("FollowUp delete", r?.error); }, (e) => notSaved("FollowUp delete", e));
-    logAudit({ type: "po_received", module: "Purchase", action: `PO Received: ${id}${rcvTot && rcvTot.anyShort ? ` (${rcvTot.received} of ${rcvTot.ordered})` : ""}`, ref: id, vendor: po.vendor, amount: po.amount || 0, details: { items: (po.lineItems || []).length, ...(rcvTot ? { received: rcvTot.received, ordered: rcvTot.ordered } : {}) } });
+    // 090: receive_po answers the status it saved ("partial" / "received") and saves line_items itself; a database
+    // still on 079 answers no status — it closed the PO as "received", and the screen follows the database.
+    const dbSaysStatus = isSupabaseEnabled() && rpcRes && typeof rpcRes.po_status === "string";
+    const finalStatus = !isSupabaseEnabled() ? localStatus : dbSaysStatus ? rpcRes.po_status : "received";
+    const finalLines = dbSaysStatus && Array.isArray(rpcRes.line_items) ? rpcRes.line_items : receivedLineItems;
+    setPos((prev) => prev.map((p) => p.id !== id ? p : { ...p, status: finalStatus, receivedDate: dateStr, activityLog: newLog, ...(finalLines ? { lineItems: finalLines } : {}) }));
+    // receive_po (079) does not touch line_items — save what arrived per line (li.receivedQty) so View PO shows "80 / 100 received".
+    if (receivedLineItems && isSupabaseEnabled() && !dbSaysStatus) poUpdate(id, { lineItems: receivedLineItems }).then((r) => { if (!r?.success) notSaved("PO receive: received qty", r?.error); }, (e) => notSaved("PO receive: received qty", e));
+    if (finalStatus === PARTIAL_STATUS) {
+      // The PO stays open: it keeps (or gets back) its follow-up so it shows in the Follow Up column with "Receive rest".
+      const fu = followUpForReversedPO(po, "ordered", followUps, { today: dateStr });
+      if (fu) {
+        setFollowUps((prev) => (prev.some((f) => sameId(f.poId, id)) ? prev : [...prev, fu]));
+        if (isSupabaseEnabled()) settle(followupCreate(fu)).then((r) => { if (!r.success) notSaved("FollowUp create", r.error); }, (e) => notSaved("FollowUp create", e));
+      }
+    } else {
+      setFollowUps((prev) => prev.filter((f) => f.poId !== id));
+      if (isSupabaseEnabled()) deleteFollowUpsByPO(id).then((r) => { if (!r?.success) notSaved("FollowUp delete", r?.error); }, (e) => notSaved("FollowUp delete", e));
+    }
+    const partlyText = finalStatus === PARTIAL_STATUS ? "Partly Received" : "Received";
+    logAudit({ type: "po_received", module: "Purchase", action: `PO ${partlyText}: ${id}${rcvTot && rcvTot.anyShort ? ` (${rcvTot.received} of ${rcvTot.ordered})` : ""}`, ref: id, vendor: po.vendor, amount: po.amount || 0, details: { items: (po.lineItems || []).length, status: finalStatus, ...(earlier ? { receipt: "rest" } : {}), ...(rcvTot ? { received: rcvTot.received, ordered: rcvTot.ordered } : {}) } });
     shortRows.forEach((r) => logAudit({
       type: "po_short_received", module: "Purchase", action: shortLineText(r), ref: id, vendor: po.vendor,
       itemCode: r.code, itemName: r.name, qty: r.received,
@@ -376,7 +415,7 @@ export function createOrderPipelineHandlers(shell) {
     }));
     setInwardLog((prev) => [...inwardEntries, ...prev]);
     // (074: the inward rows were written by receive_po in the same transaction.)
-    return { success: true };
+    return { success: true, status: finalStatus };
   };
 
   const handleDeletePO = (id) => locked(`po-delete:${id}`, () => deletePO(id));
@@ -424,10 +463,11 @@ export function createOrderPipelineHandlers(shell) {
   const reverseReceive = async (id, reason = "") => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only Super Admin can reverse received POs" };
     const po = pos.find((p) => p.id === id);
-    if (!po || po.status !== "received") return { success: false, error: "PO is not in 'received' state" };
+    // Owner yes 2026-12-11 (item 2): a partly received PO can be reversed too (all its receipts).
+    if (!po || (po.status !== "received" && po.status !== PARTIAL_STATUS)) return { success: false, error: "PO is not in 'received' state" };
     if (isSupabaseEnabled()) {
       const fresh = await fetchPOStatus(id);
-      if (fresh && fresh !== "received") return refuse(`${id} was already reversed on another device — refresh to see its status.`);
+      if (fresh && fresh !== "received" && fresh !== PARTIAL_STATUS) return refuse(`${id} was already reversed on another device — refresh to see its status.`);
     }
 
     const dateStr = fmtDate(new Date());
@@ -438,7 +478,8 @@ export function createOrderPipelineHandlers(shell) {
 
     // Take back only what the receive ADDED to stock (received − filled into Pending Stock), per item
     // code. POs received before this was recorded fall back to the received qty (old behaviour).
-    const rec = lastReceiveRecord(po.activityLog);
+    // Every receipt since the last reverse (a partly received PO may have had several); one receipt = as before.
+    const rec = receiveRecordSinceReverse(po.activityLog) || lastReceiveRecord(po.activityLog);
     const takeBack = rec ? Object.fromEntries(Object.entries(rec.added).map(([c, q]) => [c, Number(q) || 0])) : receivedByCode(po.lineItems || [], gotQty);
     const codeCat = {};
     (po.lineItems || []).forEach((li) => { if (li && li.code && !codeCat[li.code]) codeCat[li.code] = li.category; });
@@ -558,7 +599,7 @@ export function createOrderPipelineHandlers(shell) {
       type: "po_receive_reversed", module: "Purchase",
       action: `Receive Reversed: ${id}${reason ? ` — ${reason}` : ""}`,
       ref: id, vendor: po.vendor, amount: po.amount || 0,
-      oldValue: { status: "received", receivedDate: po.receivedDate },
+      oldValue: { status: po.status, receivedDate: po.receivedDate },
       newValue: { status: revertStatus, receivedDate: null },
       details: {
         reason, lineItems: (po.lineItems || []).length,
