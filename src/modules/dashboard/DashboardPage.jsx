@@ -7,7 +7,7 @@ import { readDeptWorkflowSettings, machineDeptTimer, formatDuration } from "../.
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { productionOverview, blockingMaterialRows, dashboardPOCounts, machineCounts } from "./dashboardStats.js";
 import { fetchRecentMovements, MOVEMENT_META } from "../../stores/stockMovementsStore.js";
-import { getCurrSymbol } from "../../shared/format.js";
+import { getCurrSymbol, withoutPriceNote } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -161,7 +161,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     { label: "Total SKUs",        value: totalSKUs,                                              Icon: Boxes,        color: "#2E50D6", nav: "inventory",  sub: `${safeItems.length} safe`,        alert: false },
     { label: "Critical Stock",    value: criticalN,                                              Icon: AlertOctagon, color: "#b91c1c", nav: "inventory",  sub: `${warningItems.length} warning`,  alert: criticalN > 0 },
     { label: "Pending POs",       value: poCounts.approvedNotReceived,                           Icon: AlertTriangle,color: "#b45309", nav: "pipeline",   sub: "approved, not received",          alert: poCounts.approvedNotReceived > 0 },
-    { label: "Open PO Value",     value: fmtVal(openPOValue),                                    Icon: Wallet,       color: "#15803d", nav: "pipeline",   sub: `${openPOs.length} open` },
+    { label: "Open PO Value",     value: fmtVal(openPOValue),                                    Icon: Wallet,       color: "#15803d", nav: "pipeline",   sub: `${openPOs.length} open` + withoutPriceNote(openPOs.filter((p) => !((Number(p.amount) || 0) > 0)).length) },
     { label: "In Production",     value: mCounts.inProgress,                                     Icon: Cog,          color: "#2640B0", nav: "machines",   sub: "BOM issued + in departments" },
     { label: "Machines Ready",    value: mCounts.ready,                                          Icon: CircleCheckBig, color: "#15803d", nav: "machines", sub: "Ready or completed" },
     { label: "Pending Materials", value: pendingLog.length,                                      Icon: Hourglass,    color: "#b45309", nav: "pending",    sub: "items pending",                   alert: pendingLog.length > 0 },

@@ -11,6 +11,7 @@ import { productionOverview } from "./dashboardStats.js";
 import { isCountedPO, poAmount } from "../analytics/index.js";
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { localDateKey } from "../../utils/handoverLogic.js";
+import { withoutPriceNote } from "../../shared/format.js";
 
 const DASH = "—";
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -63,11 +64,12 @@ export function OwnerBrief({ uid, items, pos, machineLog, handovers, pendingHand
       sub: brief.stock.value == null ? DASH : `${brief.stock.critical} critical · ${brief.stock.low} low`,
       delta: brief.stock.delta, good: "down", vs: "vs yesterday", page: "inventory", open: () => go("inventory") },
     { id: "pos", Icon: ClipboardList, label: "Open POs", value: brief.pos.value,
-      sub: brief.pos.amount == null ? DASH : `${money(brief.pos.amount)} to approve / receive`,
+      // 2026-12-11 (numbers audit 10 #14) — "₹0 to approve / receive · 1 without price": say when ₹0 is only missing prices.
+      sub: brief.pos.amount == null ? DASH : `${money(brief.pos.amount)} to approve / receive${withoutPriceNote(brief.pos.unpriced)}`,
       delta: brief.pos.delta, good: null, vs: "vs yesterday", page: "pipeline", open: () => go("pipeline") },
     { id: "received", Icon: Wallet, label: "Received this week", value: brief.received.value == null ? null : money(brief.received.value),
       // 2026-12-11 — last week counts the same days (Mon → today's weekday), and says so.
-      sub: brief.received.prev == null ? DASH : `Last week ${money(brief.received.prev)}${sameDaysLabel(brief.received.lastWeekEnd)}`,
+      sub: brief.received.prev == null ? DASH : `Last week ${money(brief.received.prev)}${sameDaysLabel(brief.received.lastWeekEnd)}${withoutPriceNote(brief.received.unpriced, "this week without price")}`,
       delta: withMoney(brief.received.delta), good: "up", vs: "vs last week", page: "pipeline", open: () => go("pipeline") },
   ];
   const lateN = brief.late.value || 0, stockN = brief.stock.value || 0;

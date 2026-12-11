@@ -21,6 +21,26 @@ export const parseStoreQty = (v) => {
   return t !== "" && Number.isFinite(n) && n > 0 ? Math.round(n * 10000) / 10000 : NaN;
 };
 
+// 2026-12-11 (PO audit 08 #11, numbers WP4) — money showed "₹932.2" on one screen and "₹2,879" on
+// another for the same kind of number (toLocaleString("en-IN") prints 0–3 decimals). One format:
+// whole rupees print with no decimals ("₹2,879"), anything else with exactly 2 ("₹932.20").
+// Display only: the number itself is never rounded or changed. Missing / not a number → "—".
+export const rupees = (v) => {
+  if (v === null || v === undefined || v === "") return "—";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return "—";
+  const paise = Math.round(n * 100);
+  const whole = paise % 100 === 0;
+  return "₹" + (paise / 100).toLocaleString("en-IN", whole ? { maximumFractionDigits: 0 } : { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+// 2026-12-11 (numbers audit 10 #14) — a PO saved without a price adds ₹0 to a total. The total is
+// unchanged; this note says how many such POs are inside it: " · 2 without price" ("" when none).
+export const withoutPriceNote = (n, words = "without price") => {
+  const c = Number(n) || 0;
+  return c > 0 ? ` · ${c} ${words}` : "";
+};
+
 export const roundQty = (n) => Math.round((Number(n) || 0) * 10000) / 10000;
 
 // 2026-12-07 (fix/ux-plurals, UX audit 06) — "1 BOM", "2 BOMs"; never "1 BOMs".

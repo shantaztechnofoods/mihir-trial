@@ -12,7 +12,7 @@ import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { receivedLabel, arrivedText, remainingQty } from "../../utils/poReceive.js";
 import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
-import { fmtDate, parseDate } from "../../shared/format.js";
+import { fmtDate, parseDate, rupees } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
@@ -438,10 +438,10 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <StatusBadge status={po.status} />
                   </div>
                   <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                  <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} items · {po.date}</div>
+                  <div className="text-[9px] text-slate-500 mb-0.5">{rupees((po.amount||0))} · {po.lineItems?.length||0} items · {po.date}</div>
                   {(() => { const c = costlierLines(po, pos); return c.count > 0 && (
                     <div className="text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mb-1 truncate"
-                         title={c.lines.map((l) => `${l.name}: ₹${l.last.toLocaleString("en-IN")} → ₹${l.rate.toLocaleString("en-IN")} (+${Math.round(l.pct)}%)`).join("\n")}>
+                         title={c.lines.map((l) => `${l.name}: ${rupees(l.last)} → ${rupees(l.rate)} (+${Math.round(l.pct)}%)`).join("\n")}>
                       ↑ {costlierLabel(c)}
                     </div>); })()}
                   {po.priority && <div className={`text-[9px] font-bold mb-2 ${po.priority==="urgent"?"text-red-400":po.priority==="high"?"text-amber-700":"text-slate-600"}`}><LeadIcon e="⚡" />{po.priority.toUpperCase()}</div>}
@@ -481,7 +481,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                       <StatusBadge status={po.status} />
                     </div>
                     <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                    <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} items</div>
+                    <div className="text-[9px] text-slate-500 mb-0.5">{rupees((po.amount||0))} · {po.lineItems?.length||0} items</div>
                     <div className="text-[9px] text-slate-500 mb-2">ETA: {po.delivery||"—"}</div>
                     <div className="flex gap-1 mb-1.5">
                       {v?.phone && <a href={`tel:${v.phone}`} className="flex-1 text-center text-[9px] font-bold py-1.5 rounded-lg text-blue-400 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all"><LeadIcon e="📞" />Call</a>}
@@ -585,7 +585,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <StatusBadge status="received" />
                   </div>
                   <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                  <div className="text-[9px] text-slate-500 mb-1">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} item{(po.lineItems?.length||0)!==1?"s":""}</div>
+                  <div className="text-[9px] text-slate-500 mb-1">{rupees((po.amount||0))} · {po.lineItems?.length||0} item{(po.lineItems?.length||0)!==1?"s":""}</div>
                   {po.receivedDate && (
                     <div className="flex items-center gap-1.5 mb-2">
                       <span className="text-[9px] font-bold text-green-500"><LeadIcon e="📦" />Received</span>
@@ -774,7 +774,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <span className="text-slate-500 pr-3">Priority</span>
                     <span className={`font-bold uppercase text-[9px] ${viewPO.priority==="urgent"?"text-red-400":viewPO.priority==="high"?"text-amber-700":"text-slate-400"}`}>{viewPO.priority||"normal"}</span>
                     <span className="text-slate-500 pr-3">Items</span><span className="font-semibold text-slate-500">{viewPO.lineItems?.length||0} line items</span>
-                    <span className="text-slate-500 pr-3">Grand Total</span><span className="font-black text-green-400 font-mono">₹{poTotal.toLocaleString("en-IN")}</span>
+                    <span className="text-slate-500 pr-3">Grand Total</span><span className="font-black text-green-400 font-mono">{rupees(poTotal)}</span>
                   </div>
                 </div>
               </div>
@@ -808,9 +808,9 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                               {li.qty}
                               {receivedLabel(li) && <div className="text-[10px] font-bold text-amber-700 whitespace-nowrap">{receivedLabel(li)}</div>}
                             </td>
-                            <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">₹{li.rate?.toLocaleString("en-IN")}
+                            <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">{rupees(li.rate)}
                               <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: viewPO.id })} rate={li.rate} upOnly /></td>
-                            <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">₹{li.amount?.toLocaleString("en-IN")}</td>
+                            <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">{rupees(li.amount)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -819,17 +819,17 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <div style={{ background:"rgba(17,24,39,0.03)", borderTop:"1px solid rgba(17,24,39,0.06)" }}>
                       <div className="flex justify-between px-3 py-1.5 text-[10px]">
                         <span className="text-slate-500">Subtotal</span>
-                        <span className="font-mono font-semibold text-slate-500">₹{subtotal.toLocaleString("en-IN")}</span>
+                        <span className="font-mono font-semibold text-slate-500">{rupees(subtotal)}</span>
                       </div>
                       {poTaxLines(viewPO).map((t) => (
                         <div key={t.key} data-po-tax={t.key} className="flex justify-between px-3 py-1.5 text-[10px]">
                           <span className="text-slate-500">{t.label}</span>
-                          <span className="font-mono font-semibold text-amber-700">₹{t.amount.toLocaleString("en-IN")}</span>
+                          <span className="font-mono font-semibold text-amber-700">{rupees(t.amount)}</span>
                         </div>
                       ))}
                       <div className="flex justify-between px-3 py-2.5" style={{ borderTop:"1px solid rgba(17,24,39,0.06)" }}>
                         <span className="text-[12px] font-bold text-slate-900">Grand Total</span>
-                        <span className="text-[13px] font-black font-mono text-green-400">₹{poTotal.toLocaleString("en-IN")}</span>
+                        <span className="text-[13px] font-black font-mono text-green-400">{rupees(poTotal)}</span>
                       </div>
                     </div>
                   </div>
@@ -1033,7 +1033,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           <div className="w-full max-w-sm rounded-2xl p-6 space-y-4" style={{ background:"var(--surface-elevated)", border:"1px solid rgba(46, 80, 214,0.4)", boxShadow:"0 40px 80px rgba(17,24,39,0.22)", animation:"slideUp 0.25s ease both" }}>
             <div>
               <div className="text-sm font-black text-slate-900"><LeadIcon e="📋" />Confirm Order</div>
-              <div className="text-[10px] text-slate-500 mt-1">{moModal.id} · {moModal.vendor} · ₹{(moModal.amount||0).toLocaleString("en-IN")}</div>
+              <div className="text-[10px] text-slate-500 mt-1">{moModal.id} · {moModal.vendor} · {rupees((moModal.amount||0))}</div>
             </div>
             <div>
               <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] mb-2">ETA — Delivery in <span className="text-red-600">*</span></div>
@@ -1147,7 +1147,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   <div className="mt-2 px-3 py-2 rounded-xl flex justify-between items-center"
                        style={{ background: "rgba(34,197,94,0.05)", border: "1px solid rgba(34,197,94,0.2)" }}>
                     <span className="text-[10px] text-slate-500">Est. PO Value</span>
-                    <span className="text-xs font-bold text-green-400">₹{poValue.toLocaleString("en-IN")}</span>
+                    <span className="text-xs font-bold text-green-400">{rupees(poValue)}</span>
                   </div>
                 )}
               </div>

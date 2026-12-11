@@ -163,7 +163,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   cancelled) with their ₹ total (opens Order Pipeline), (5) ₹ received this week (Mon → today, PO `receivedDate` in IST,
   short receipts by `receivedQty`) vs the SAME days of last week, Mon → today's weekday (2026-12-11, owner 11:47; the sub-line
   says e.g. "Last week ₹10.0K (Mon–Thu)") (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
-  `isCountedPO`). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
+  `isCountedPO`). **POs without a price** (2026-12-11, numbers audit 10 #14, display only): lines 4 and 5 and the
+  Dashboard "Open PO Value" tile add " · n without price" when some of those POs have no amount (`withoutPriceNote` in
+  `shared/format.js`; counts `openPOs().unpriced`, `unpricedReceivedBetween`). Totals are unchanged.
+  **One money format** (2026-12-11, PO audit 08 #11): `rupees()` in `shared/format.js` — whole rupees "₹2,879", else 2 decimals
+  "₹932.20" — on History & Reports, Order Pipeline cards / receive view and PO detail. **Empty months** (10 #12): Analytics
+  "PO Value by Month" (`monthlyPOValueWithGaps`) and Reports "Monthly Purchase Value" (`reportMonthlyPOChart`) show months with no
+  PO as 0 (`utils/monthGaps.js`, at most 60 months). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
   `erp_owner_brief_snap_<user>`); no such value → "—". Missing data → "—". Hide / Show remembered per login
   (`erp_owner_brief_collapsed_<user>`, try/catch). Phone: one column of 5 rows (≥ 60 px); desktop: one row of 5.
   Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
