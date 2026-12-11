@@ -14,6 +14,7 @@ export const NOTIF_NAV = Object.freeze({
   followup:        "pipeline",
   pending_alert:   "pending",
   machine_ready:   "machines",
+  backup_stale:    "settings",   // 2026-12-11 — Super Admin: no database backup in 26 h
 });
 
 export const notifPage = (type) => NOTIF_NAV[type] || "dashboard";

@@ -4,8 +4,11 @@
 #
 # One-time setup (repo → Settings → Secrets and variables → Actions):
 #   secret   SUPABASE_SERVICE_ROLE_KEY   service-role (secret) key of this ERP's Supabase project
-#   variable SUPABASE_URL                optional; defaults to MIHIR TRIAL
+#   variable SUPABASE_URL                REQUIRED: https://<this ERP's project ref>.supabase.co
+#                                        (no default any more: a Live copy must never read Trial)
 #   variable BACKUP_ROOT_NAME            optional; Drive folder name (default "SHANTAZ ERP Backup (Trial)")
+# A missing secret or variable FAILS the run (red) since 2026-12-11 — it used to exit 0 and
+# show green while nothing was backed up (30 of 30 "successful" runs did nothing).
 name: drive-backup
 
 on:
@@ -48,13 +51,16 @@ jobs:
 
       - name: Back up to Google Drive
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL || 'https://kneklzurkwayfpawtdvf.supabase.co' }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           BACKUP_ROOT_NAME: ${{ vars.BACKUP_ROOT_NAME }}
           RUN_ID: ${{ github.event.inputs.run_id }}
         run: |
-          if [ -z "$SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "::notice::Drive backup is not set up yet (secret SUPABASE_SERVICE_ROLE_KEY missing) — skipped."
-            exit 0
+          missing=""
+          [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] && missing="$missing secret:SUPABASE_SERVICE_ROLE_KEY"
+          [ -z "$SUPABASE_URL" ] && missing="$missing variable:SUPABASE_URL"
+          if [ -n "$missing" ]; then
+            echo "::error::Drive backup NOT made — missing:$missing (repo → Settings → Secrets and variables → Actions; docs/BACKUP-RESTORE.md)"
+            exit 1
           fi
           node scripts/drive-backup/backup.mjs
