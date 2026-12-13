@@ -7,8 +7,8 @@ import { recomputeStatus, fmtDate } from "../../shared/format.js";
 import { deletePending as pendingDelete, bulkCreatePending } from "../../stores/pendingStore.js";
 import { createOutward, deleteOutwardByIssueId, findOutwardRow } from "../../stores/outwardStore.js";
 import { createPendingItem } from "../../stores/pendingItemsStore.js";
-import { createMachine as machineCreate, deleteMachine as machineDelete, appendMachineHistory } from "../../stores/machinesStore.js";
-import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage } from "./abortMachine.js";
+import { createMachine as machineCreate, deleteMachine as machineDelete, updateMachine as machineUpdate, appendMachineHistory } from "../../stores/machinesStore.js";
+import { abortPathFor, machineLabelOf, abortHoldReason, abortAskAdminMessage, ABORT_CREATE_RPC, abortRpcArgs, isMissingRpcError } from "./abortMachine.js";
 import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from "../../utils/rackSlots.js";
 import { getSupabase } from "../../supabase/client.js";
 import { holdBlockMsg } from "../../utils/holdRule.js";
@@ -339,11 +339,32 @@ export function createOutwardHandlers(shell) {
     };
     let persisted = false, how = "", error = "";
     if (!isSupabaseEnabled()) {
+      // Offline mode: cancel (archive) the local row too — never delete it.
       dropLocal();
-      machineDelete(machineId);
-      persisted = true; how = "local_delete";
+      machineUpdate(machine?.id ?? machineId, { cancelledAt: new Date().toISOString(), rackSlot: null });
+      persisted = true; how = "local_cancel";
     } else {
-      const path = abortPathFor(machine);
+      // 2026-12-07 — first the creator's own undo (abort_machine_create,
+      // migration 081): audited, snapshot first, refused by the database
+      // unless this user created this machine in this issue and nothing was
+      // recorded against it. The row is CANCELLED (cancelled_at, archived) —
+      // never deleted — and left out of the machine list, so the serial is
+      // free again. Missing RPC / refused → the paths below.
+      const rpcArgs = abortRpcArgs(machine, machineId, why);
+      if (rpcArgs) {
+        const c = getSupabase();
+        let abortErr = null;
+        if (c) {
+          try { ({ error: abortErr } = await c.rpc(ABORT_CREATE_RPC, rpcArgs)); } catch (e) { abortErr = e; }
+          if (!abortErr) {
+            dropLocal();
+            persisted = true; how = "abort_rpc";
+          } else if (!isMissingRpcError(abortErr)) {
+            saveFailed("Abort machine create: abort_machine_create", abortErr.message || String(abortErr));
+          }
+        }
+      }
+      const path = persisted ? "done" : abortPathFor(machine);
       if (path === "rack") {
         const c = getSupabase();
         let data = null, rpcErr = null;
@@ -391,7 +412,7 @@ export function createOutwardHandlers(shell) {
     }
     logAudit({
       type: "machine_issue_aborted", module: "Machine",
-      action: `BOM issue aborted: ${machine?.bomKey || ""}${machine?.serialNo ? ` [${machine.serialNo}]` : ""} — ${why || "stock movement refused"}${how === "hold" ? " (machine put on hold — ask Super Admin to delete)" : how === "ask_super_admin" ? " (machine NOT removed — ask Super Admin to delete)" : ""}`,
+      action: `BOM issue aborted: ${machine?.bomKey || ""}${machine?.serialNo ? ` [${machine.serialNo}]` : ""} — ${why || "stock movement refused"}${how === "abort_rpc" ? " (machine cancelled and archived — serial free to re-use)" : how === "hold" ? " (machine put on hold — ask Super Admin to delete)" : how === "ask_super_admin" ? " (machine NOT removed — ask Super Admin to delete)" : ""}`,
       ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
       details: { machineId, why: why || "", issueId: machine?.issueId || null, persisted, how, error: error || undefined },
     });
