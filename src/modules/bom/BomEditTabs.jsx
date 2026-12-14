@@ -87,9 +87,9 @@ export function BomEditTabs({ value, onChange, jumpTo = null }) {
       }
     }
   }, [active]);
-  useEffect(() => () => {   // leaving edit mode: show every section again for any other use of the body
+  useEffect(() => {   // leaving edit mode: show every section again for any other use of the body
     const root = ref.current && ref.current.closest(".org-bom-edit");
-    if (root) root.removeAttribute("data-bom-tab");
+    return () => { if (root) root.removeAttribute("data-bom-tab"); };
   }, []);
   const onKey = (e) => { const n = bomEditTabKey(active, e.key); if (n) { e.preventDefault(); pick(n, true); } };
   return (
