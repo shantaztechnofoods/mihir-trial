@@ -807,6 +807,15 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Print = 3 A4 pages (`SrmCertificateSheet`, `SrmCertificateSheet.jsx`) with an empty "Company authorization — sign & stamp" box.
   Rules in `srmCertRules.js` (tests `tests/srmCertRules.test.mjs`); e2e `tests/e2e/srm-trial-cert.mjs`. A Standard certificate on a BOM now
   set to SRM opens the SRM form empty (editOnly); the old data stays in `trialCertificate.legacyStandard`.
+* **Phone: step by step** (owner 2026-12-14 12:16 / 12:18, layout only; Standard and SRM; `TcPhoneForm.jsx`, `tcPhoneSteps.js`,
+  `useTcPhone`, `TcPhoneStepBar`, `TcPhoneModeFields`, `TcPhoneCheckPoints`, `tcStepFills`). Below 640 px the form is a full-screen sheet filled one
+  small step per screen: Details → Speed 1 → Speed 2 → Speed 3 → Bhakhri → Check points → Electrical → (Inspection, SRM) → Sign. A step bar
+  shows a tappable dot per step (grey empty, amber started, green full) and "Step N of M"; the footer always shows ← Back / Next: <step> →,
+  Cancel and "Preview Certificate & Save" (the last step's Next is Preview Certificate →). Speed boxes are 2 per row, each cylinder ON TM | ON DLY,
+  48 px, 16 px text, decimal keypad; co-signers fold under "+ Add co-signers (optional)". No sideways scroll. Every box writes the same path
+  through the same `upd(path, value)` — saved certificates are byte-identical to the desktop form (tests `tests/trialCertPhone.test.mjs`,
+  e2e `tests/e2e/trial-cert-phone.mjs`). Desktop / tablet keep the tables unchanged. The keyboard lift comes from the Machine Tracker root
+  (`mtKeyboard.js`), where the modal mounts.
 * **Sign-off: main signer + up to 2 optional co-signers** (owner 2026-12-09 12:22 IST, labels 13:22; Standard and SRM; OWNER-RULES #50). "Machine Set and Trial By
   (main sign)" — name + signature — is REQUIRED on Confirm / Save certificate (`tcMainSignMissing`, `TC_MAIN_SIGN_TEXT`, red box via
   `[data-tc-main-name]` / `[data-tc-main-sign]`; "I have checked" still required). "Check By Service Engineer (optional)" keeps the stored
