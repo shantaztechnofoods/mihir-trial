@@ -30,22 +30,32 @@ export function HoldPill({ tip, mid, style }) {
 }
 
 // Pills for one stage of the stepper; null when the machine is not stuck there.
+// HOLD sits above the stage dot (absolute). The accept pill (owner 2026-12-14 17:48:
+// "डिपार्टमेंट के नीचे ही वो एक्सेप्ट एंड लेट वाला होना चाहिए, अच्छे से विजिबल") sits in
+// the flow UNDER the department name of the stage that has not accepted, bigger and
+// clearly readable — never tucked into the card corner.
 export function StagePills({ stage, idx, count, flags, mid }) {
   if (!flags || (flags.holdStage !== stage && flags.acceptStage !== stage)) return null;
-  // Edge stages align to their side so the pill never runs off the card.
+  // Edge stages align to their side so the HOLD pill never runs off the card.
   const pos = idx === 0 ? { left: 0 } : idx === count - 1 ? { right: 0 } : { left: "50%", transform: "translateX(-50%)" };
   return (
-    <div className="mt-tl-pills absolute flex items-center gap-0.5" style={{ top: -15, whiteSpace: "nowrap", zIndex: 1, ...pos }}>
-      {flags.holdStage === stage && <HoldPill tip={flags.holdTip} mid={mid} />}
+    <>
+      {flags.holdStage === stage && (
+        <div className="mt-tl-pills absolute flex items-center gap-0.5" style={{ top: -15, whiteSpace: "nowrap", zIndex: 1, ...pos }}>
+          <HoldPill tip={flags.holdTip} mid={mid} />
+        </div>
+      )}
       {flags.acceptStage === stage && (
-        <span data-tl-accept={mid} data-tl-accept-late={flags.acceptLate ? "" : undefined} role="img"
-              aria-label={flags.acceptTip} title={flags.acceptTip} className={pill}
-              style={{ background: flags.acceptLate ? RED : AMBER, color: "#fff",
-                       boxShadow: flags.acceptLate ? "0 1px 3px rgba(200,40,46,0.45)" : "0 1px 3px rgba(180,83,9,0.4)" }}>
+        <span data-tl-accept={mid} data-tl-accept-late={flags.acceptLate ? "" : undefined} role="status"
+              aria-label={flags.acceptTip} title={flags.acceptTip}
+              className="mt-tl-accept inline-flex items-center justify-center text-[10px] font-black leading-[16px] px-1.5 rounded-md text-center"
+              style={{ order: 9, marginTop: 2, whiteSpace: "nowrap",
+                       background: flags.acceptLate ? RED : AMBER, color: "#fff",
+                       boxShadow: flags.acceptLate ? "0 1px 4px rgba(200,40,46,0.5)" : "0 1px 4px rgba(180,83,9,0.45)" }}>
           {flags.acceptLabel}
         </span>
       )}
-    </div>
+    </>
   );
 }
 

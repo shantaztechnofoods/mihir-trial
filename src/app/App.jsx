@@ -657,6 +657,11 @@ export default function App() {
   // login hydration below; also used as the rollback path when one of these
   // writes fails after an optimistic update.
   const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(adoptShared(x)); }); }, []);
+  // 2026-12-14 (owner 17:56, migration 106): a hand-over arriving for my department makes
+  // that machine's OPEN jobs readable to me (RLS), including jobs raised before the hand-over
+  // (owed BOM parts) that send no new pending-item event. Re-read the jobs with the hand-overs
+  // so the Accept screen's "Still pending" list shows them before accepting.
+  const rtHandoversAndJobs = useCallback(() => { rtHandovers(); rtPendingItems(); }, [rtHandovers, rtPendingItems]);
   const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(adoptShared(x)); }); }, []);
   const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(adoptShared(x)); }); }, []);
   const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(adoptShared(x)); }); }, []);
@@ -673,7 +678,7 @@ export default function App() {
     // table with no live subscription. The handover handlers re-fetch locally
     // after a write, which covers the SENDER's own screen and nobody else's:
     // the receiving department's tablet learned nothing until it was reloaded.
-    onHandoversChange: rtHandovers,
+    onHandoversChange: rtHandoversAndJobs,   // 106: also re-reads pending jobs (Accept sees the sender's open jobs)
     onPendingItemsChange:        rtPendingItems,
     onChecklistResponsesChange:  rtResponses,
     onRatingsChange:             rtRatings,
