@@ -1379,7 +1379,7 @@ export default function App() {
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
   const { handleSaveBomTrialTemplate, handleSetBomTrialLinks } = createBomTrialTemplateHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
-  const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
+  const { handleUpdateTrialCertificate, handleSaveTrialVideo, handleSkipTrialVideo } = createTrialCertificateHandlers(shell);   // 2026-12-14: + trial video (owner 17:56)
   const { handleJoinTrialGroup, handleLeaveTrialGroup } = createTrialGroupHandlers(shell);
   const trialGroupApi = { onJoin: handleJoinTrialGroup, onLeave: handleLeaveTrialGroup, currentUser, canDo };
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
@@ -1496,7 +1496,7 @@ export default function App() {
                               onReverseReceive={handleReverseReceive}
                               onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined}
                               onLowStockDraftsDone={handleLowStockDraftsDone} />,
-    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} trialGroupApi={trialGroupApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
+    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} onSaveTrialVideo={handleSaveTrialVideo} onSkipTrialVideo={handleSkipTrialVideo} trialGroupApi={trialGroupApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown
                                  only to roles that may issue a BOM, same as Outward. */
