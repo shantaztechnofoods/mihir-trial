@@ -176,6 +176,16 @@ rule still refuses another department's machine), records Accept / Finish & Tran
 `needs_review`, refuses a bad serial or unknown / disabled Who; a second run with the same Entry IDs changes
 nothing; the record is append-only and Super Admin read only; the rollback keeps the record.
 
+## 102 — DB guards: stock sign, Pending Stock delete, item photos, item_history
+
+`bash tests/db/build_local_db.sh 102` then
+`su postgres -c "psql -q -d erp_test -f tests/db/102_db_guards_tests.sql"` (33 checks): a negative
+purchase_in / return_in or a positive sales_out / return_out is refused without inventory.adjust; a
+Give Material user cannot DELETE an open Pending Stock row (only a row already at 0, the fulfil path);
+only inventory.edit (or outward.editBOM for bom-photos/) may overwrite or delete item-media files;
+direct item_history inserts need an Item Master permission. Inward, BOM issue / rollback, pending
+fulfil / undo, Store Manager adjust and Admin photo delete still work. Against a 101 build 20 checks fail.
+
 ## 090 — a retried "Part received" adds stock once
 
 `bash tests/db/build_local_db.sh 090` (or any later build) then

@@ -159,6 +159,25 @@ export async function deletePending(id, opts) {
   dq = whereExpected(dq, opts);
   const { data, error } = await dq.select("id");
   if (error) { console.error("[pending:delete] failed", error); return { success: false, error: error.message }; }
+  // 102 — the database lets a Give Material user (pending.fulfill without
+  // pending.clear) delete only a row already at pending_qty 0. For that user
+  // the direct delete above matches zero rows, so set the row to 0 first
+  // (same compare-and-set on the qty this screen read), then delete it. If the
+  // delete still fails, put the qty back so stock and shortfall stay in step.
+  if ((!Array.isArray(data) || data.length === 0) && hasExpected(opts)) {
+    const z = await whereExpected(c.from("pending_log").update({ pending_qty: 0 }).eq("id", id), opts).select("id");
+    if (z.error) { console.error("[pending:delete] zero-first failed", z.error); return { success: false, error: z.error.message }; }
+    if (Array.isArray(z.data) && z.data.length > 0) {
+      const d2 = await c.from("pending_log").delete().eq("id", id).lte("pending_qty", PENDING_QTY_EPS).select("id");
+      if (d2.error || !Array.isArray(d2.data) || d2.data.length === 0) {
+        console.error("[pending:delete] delete after zero failed — restoring qty", { id, error: d2.error && d2.error.message });
+        await c.from("pending_log").update({ pending_qty: opts.expectedPendingQty }).eq("id", id).lte("pending_qty", PENDING_QTY_EPS).select("id");
+        return { success: false, error: (d2.error && d2.error.message) || `pending entry ${id} was not deleted — not allowed for this user` };
+      }
+      console.info("[pending:delete] ok (zero-first)");
+      return { success: true };
+    }
+  }
   if ((!Array.isArray(data) || data.length === 0) && hasExpected(opts)) {
     console.error("[pending:delete] conflict — pending_qty changed on another device", { id, expected: opts.expectedPendingQty });
     return { success: false, error: PENDING_CONFLICT_MSG, noRows: true, conflict: true };
