@@ -22,3 +22,8 @@ export function tcWithGroup(cert, members) {
   return { ...cert, trialGroup: { id: list[0].trialGroupId || null, machines: list.map((m) => ({ id: m.id, bomKey: m.bomKey || "", bomLabel: m.bomLabel || "", serialNo: m.serialNo || "" })) } };
 }
 
+
+/** Ids of the OTHER machines a joined-trial certificate covers (for saving a correction on all of them). */
+export function tcGroupPeerIds(cert, machineId) {
+  return tcJoinedMachines(cert).map((m) => m && m.id).filter((id) => id != null && String(id) !== String(machineId));
+}

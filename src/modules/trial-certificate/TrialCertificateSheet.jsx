@@ -8,6 +8,7 @@ import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printForma
 import { tcSignedDate, tcSigners } from "./certRules.js";
 import { SrmCertificateSheet } from "./SrmCertificateSheet.jsx";
 import { TcJoinedMachines } from "./TcJoinedMachines.jsx";   // 2026-12-14 (owner 13:54): joined trial, every serial (migration 104)
+import { TcTemplateSheet } from "./TcTemplateSheet.jsx"; import { ttCertTemplate } from "../../utils/trialTemplate.js";   // 2026-12-14 (owner 14:07): print from the certificate's own template snapshot (migration 105)
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
 // Redesigned 2026-10-27: a white A4 certificate with an explicit
@@ -305,6 +306,14 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
   if (cert && cert.form === "srm") {
     return <SrmCertificateSheet machine={machine} cert={cert} remarks={remarks} embedded={embedded} company={company} signatures={signatures}
                                 kit={{ Field: TcSheetField, Sig: TcSheetSig, Seal: TcSeal, sigSrc: tcSigSrc }} />;
+  }
+  // 2026-12-14 (owner 14:07) — a certificate filled from a BOM trial report template prints from its
+  // own snapshot (only the enabled fields, custom labels and custom fields). No snapshot: as before.
+  const ttSnap = ttCertTemplate(cert);
+  if (ttSnap) {
+    return <TcTemplateSheet machine={machine} cert={cert} tpl={ttSnap} remarks={remarks} embedded={embedded} company={company} signatures={signatures}
+                            kit={{ Field: TcSheetField, Sig: TcSheetSig, Seal: TcSeal, sigSrc: tcSigSrc, logo: BRAND_LOGO_DATA_URI, legalName: RPT_LEGAL_NAME,
+                                   contactLine: rptContactLine, fmtDate: tcFmtDate, signedDate: tcSignedDate, signers: tcSigners, Joined: TcJoinedMachines }} />;
   }
   const c = cert || {};
   const kh = c.khakhraMode || {};

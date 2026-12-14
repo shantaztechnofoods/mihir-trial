@@ -75,6 +75,7 @@ import { createPendingStockHandlers } from "../modules/pending-stock/handlers.js
 import { createInwardHandlers } from "../modules/inward/handlers.js";
 import { createItemMasterHandlers } from "../modules/item-master/handlers.js";
 import { createBomHandlers } from "../modules/bom/handlers.js";
+import { createBomTrialTemplateHandlers } from "../modules/bom/index.js";   // 2026-12-14 (owner 14:07): BOM trial report template + linked BOMs (migration 105)
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
 import { calledBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 (owner 11:57): "Department called" bell
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
@@ -1368,6 +1369,7 @@ export default function App() {
   const canUndoStockEntries = isAdminUser(currentUser) && canDo("inventory", "adjust");
   const { handleCreateItemRow, handleUpdateItemRow, handleDeleteItemRow, handleRestoreItemRow, handleSetItemDefaultRate, handleBulkAddItems, handleInventoryCorrection } = createItemMasterHandlers(shell);
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
+  const { handleSaveBomTrialTemplate, handleSetBomTrialLinks } = createBomTrialTemplateHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
   const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
   const { handleJoinTrialGroup, handleLeaveTrialGroup } = createTrialGroupHandlers(shell);
@@ -1393,6 +1395,8 @@ export default function App() {
     setMachineHold:    G.guard((a) => `hold:${a?.machineId}`, handleSetMachineHold),
     deleteMachine:     G.guard((a) => `delete-machine:${a?.machineId}`, handleDeleteMachine),
     removeRackMachine: G.guard((id) => `rack-remove:${id}`, handleRemoveRackMachine),
+    saveTrialTemplate: G.guard((k) => `bom-trial-template:${k}`, handleSaveBomTrialTemplate),   // 2026-12-14 (owner 14:07): migration 105
+    setTrialLinks:     G.guard((k) => `bom-trial-links:${k}`, handleSetBomTrialLinks),
     updateStage:       G.guard((id) => `stage:${id}`, handleUpdateMachineStage),
     resolvePending:    G.guard((id) => `resolve:${id}`, handleResolvePendingItem),
     raisePending:      G.guard((a) => `raise:${a?.machineId}:${a?.assignedDepartment}:${a?.itemCode || ""}:${String(a?.description || "").trim()}`, handleRaisePendingItem),
@@ -1441,6 +1445,7 @@ export default function App() {
     onUpdateChecklistTemplate: handleUpdateChecklistTemplate,
     onDeleteChecklistTemplate: handleDeleteChecklistTemplate,
     onSaveBomChecklist: handleSaveBomChecklist,
+    onSaveTrialTemplate: guarded.saveTrialTemplate, onSetTrialLinks: guarded.setTrialLinks,   // 2026-12-14 (owner 14:07): migration 105
     onNavigate: setActivePage,
     onStockIssueFailed: (bomKey, failures) =>
       flashSaveError(`Issue ${bomKey}`,

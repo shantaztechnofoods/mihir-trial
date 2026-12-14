@@ -36,8 +36,13 @@ await p.locator('button[title="BOM actions"]').first().click(); await p.waitForT
 await p.getByRole("menu").getByText("Edit BOM").click(); await p.waitForTimeout(800);
 await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await p.waitForTimeout(500);
 const steps = await p.locator("[data-org-step] .org-step-title").allInnerTexts();
-ok("BOM edit steps 1-5 in order", JSON.stringify(steps) === JSON.stringify(["Details", "Parts", "Time per department", "Checklists", "Machine photo"]), JSON.stringify(steps));
-ok("step headings carry numbers 1-5", JSON.stringify(await p.locator("[data-org-step] .org-step-num").allInnerTexts()) === JSON.stringify(["1","2","3","4","5"]));
+// 2026-12-14 (owner 14:04 / 14:07): + 6 Trial report and 7 Linked machines, and a tab bar on top (every step stays on the page).
+ok("BOM edit steps 1-7 in order", JSON.stringify(steps) === JSON.stringify(["Details", "Parts", "Time per department", "Checklists", "Machine photo", "Trial report", "Linked machines"]), JSON.stringify(steps));
+ok("step headings carry numbers 1-7", JSON.stringify(await p.locator("[data-org-step] .org-step-num").allInnerTexts()) === JSON.stringify(["1","2","3","4","5","6","7"]));
+ok("tab bar lists the 7 sections", JSON.stringify(await p.locator("[data-bom-edit-tab]").allInnerTexts()) === JSON.stringify(["Details", "Parts", "Department times", "Checklists", "Photo", "Trial report", "Linked machines"]));
+ok("Trial report step holds the form dropdown + builder + Save trial report", await p.locator('[data-org-step="trial"] #bom-trial-cert-form').count() === 1
+   && await p.locator('[data-org-step="trial"] [data-bom-trial-report]').count() === 1 && await p.getByRole("button", { name: "Save trial report" }).count() >= 1);
+ok("Linked machines step lists other BOMs with Save links", await p.locator('[data-org-step="links"] [data-btl-bom]').count() >= 1 && await p.getByRole("button", { name: "Save links" }).count() === 1);
 const sbd = await p.getByRole("button", { name: /Save BOM/ }).boundingBox();
 ok("Save BOM is right-sized on desktop (44-56px tall, not full width)", sbd && sbd.height >= 44 && sbd.height <= 56 && sbd.width < 400, JSON.stringify(sbd));
 ok("Details holds BOM key + model name", await p.locator('[data-org-step="details"] input').count() >= 2);

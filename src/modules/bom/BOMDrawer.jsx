@@ -14,7 +14,7 @@ import { BomLineCheckPointsModal } from "./BomLineCheckPointsModal.jsx";
 import { BOMPasteLines } from "./BOMPasteLines.jsx";
 import { PendingJobRows, cleanPendingJobs, emptyPendingJob, normalizePendingJob } from "../pending-jobs/index.js";
 import { fmtDate, roundQty, countOf } from "../../shared/format.js";
-import { OrgStep } from "../../shared/ui/OrgLayout.jsx";
+import { OrgStep } from "../../shared/ui/OrgLayout.jsx"; import { BomEditTabs, BomTrialSteps } from "./BomTrialReport.jsx";   // 2026-12-14 (owner 14:07): tabs + trial report builder + linked BOMs
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
@@ -23,7 +23,7 @@ import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickLi
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
-  outwardLog = [],
+  outwardLog = [], bomDefs = {}, onSaveTrialTemplate = null, onSetTrialLinks = null,   // 2026-12-14 (owner 14:07): + BOM edit → Trial report / Linked machines (migration 105)
   // 2026-10-22 — navigate to another page (e.g. Inventory from the Critical
   // Items review). Optional; falls back to a no-op so BOMDrawer still works
   // when the host page doesn't wire it in.
@@ -865,7 +865,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           <div className="flex-1 overflow-y-auto"><div className="org-bom-edit p-4 sm:p-6 space-y-4 max-w-3xl">
             <div className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3">
               <LeadIcon e="✏️" />Edit Mode — Modify items, quantities, then Save BOM to apply changes permanently.
-            </div>
+            </div><BomEditTabs />
 
             {/* 2026-11-03 — Edit BOM organised into numbered steps. Same
                 state, same handlers, same Save BOM; only the order and the
@@ -901,7 +901,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             </div>
 
             {/* Production rack — fixed floor racks only (2026-10-30). */}
-            <RackStatusNote bomKey={bomKey} /><TrialCertFormField value={editCertForm} onChange={setEditCertForm} />
+            <RackStatusNote bomKey={bomKey} />
               </div>
             </OrgStep>
 
@@ -1192,7 +1192,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             {/* Migration 061 — machine photo shown on machine cards. */}
             <BomPhotoField value={editPhoto} onChange={setEditPhoto} />
             </OrgStep>
-
+            {/* ── 6 Trial report + 7 Linked machines (2026-12-14, owner 14:07; BomTrialReport.jsx) — the Standard / SRM form dropdown moved here from Details ── */}<BomTrialSteps bomKey={bomKey} bom={bom} bomDefs={bomDefs} isSrm={editCertForm === "srm"} canEdit={canEditBOM} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks} formField={<TrialCertFormField value={editCertForm} onChange={setEditCertForm} />} />
             {editValidationErr && (
               <div className="text-[11px] font-semibold rounded-xl px-4 py-2.5" style={{ background: "rgba(185,28,28,0.08)", color: "#b91c1c", border: "1px solid rgba(185,28,28,0.25)" }}><LeadIcon e="⚠" />{editValidationErr}</div>
             )}

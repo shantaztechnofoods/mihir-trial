@@ -6,6 +6,7 @@ import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { updateMachine as machineUpdate } from "../../stores/machinesStore.js";
 import { tcStampSigned } from "./certRules.js";
 import { holdBlockMsg } from "../../utils/holdRule.js";
+import { tcGroupPeerIds } from "./trialGroupCert.js";   // 2026-12-14 (owner 14:07): a joined-trial certificate edit updates every machine of the group
 
 export function createTrialCertificateHandlers(shell) {
   const { authCanDo, currentUser, logAudit, machineLog, setMachineLog } = shell;
@@ -37,6 +38,29 @@ export function createTrialCertificateHandlers(shell) {
       ref: machine.bomKey, serialNo: machine.serialNo || "",
       details: { machineId, trialBy: next.trialByName || "", signed: !!next.trialBySignature },
     });
+    // 2026-12-14 — joined trial (migration 104): ONE certificate covers the group, so a correction
+    // is written to every other machine of the group too (each keeps its own first-signed date).
+    const peerFails = [];
+    for (const peerId of tcGroupPeerIds(next, machineId)) {
+      const peer = machineLog.find((m) => String(m.id) === String(peerId));
+      if (!peer || holdBlockMsg(peer)) { peerFails.push(peer ? `${peer.bomKey} ${peer.serialNo || ""}`.trim() : `#${peerId}`); continue; }
+      const peerPrev = peer.trialCertificate || null;
+      const peerNext = { ...tcStampSigned(peerPrev, cert, nowIso), updatedAt: nowIso, updatedBy: currentUser.id };
+      setMachineLog((prev) => prev.map((m) => (String(m.id) === String(peerId) ? { ...m, trialCertificate: peerNext } : m)));
+      const pr = await machineUpdate(peerId, { trialCertificate: peerNext });
+      if (!pr.success) {
+        setMachineLog((prev) => prev.map((m) => (String(m.id) === String(peerId) && m.trialCertificate === peerNext ? { ...m, trialCertificate: peerPrev } : m)));
+        peerFails.push(`${peer.bomKey} ${peer.serialNo || ""}`.trim());
+        continue;
+      }
+      logAudit({
+        type: "trial_certificate_updated", module: "Machine",
+        action: `Trial Certificate updated: ${peer.bomKey}${peer.serialNo ? ` [${peer.serialNo}]` : ""} (joined trial with ${machine.bomKey})`,
+        ref: peer.bomKey, serialNo: peer.serialNo || "",
+        details: { machineId: peer.id, joinedWith: machineId, trialBy: peerNext.trialByName || "", signed: !!peerNext.trialBySignature },
+      });
+    }
+    if (peerFails.length) return { success: false, error: `Saved on ${machine.bomKey}, but not on the joined machine(s): ${peerFails.join(", ")}. Open it there and save again.` };
     return { success: true };
   };
 

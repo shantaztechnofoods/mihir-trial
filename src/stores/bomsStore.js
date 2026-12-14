@@ -94,6 +94,9 @@ function fromRow(r) {
     // for history and labels but is hidden from issuing.
     retiredAt:    r.retired_at || null,
     replacedBy:   r.replaced_by || null,
+    // Migration 105 — trial report template (null = today's full form) and Trial link group.
+    trialTemplate:  r.trial_template && typeof r.trial_template === "object" ? r.trial_template : null,
+    trialLinkGroup: typeof r.trial_link_group === "string" && r.trial_link_group ? r.trial_link_group : null,
   };
 }
 
@@ -209,3 +212,24 @@ async function setBomRetired(key, retiredAt, tag) {
 export function archiveBOM(key, at = new Date().toISOString()) { return setBomRetired(key, at, "archive"); }
 export function restoreBOM(key) { return setBomRetired(key, null, "restore"); }
 export async function deleteBOM(key) { return archiveBOM(key); }
+
+// Migration 105 (owner 2026-12-14 14:07) — trial report template per BOM and BOMs linked for Trial.
+// Written ONLY through these RPCs (the DB guard refuses a direct write; writeRow never sends the
+// columns). The RPC writes the template to every BOM of the link group in one statement and the
+// audit row in the same transaction. Local mode: the App's own bomDefs copy is the store.
+export async function saveBomTrialTemplate(key, template) {
+  if (!isSupabaseEnabled()) return { success: true, local: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  let data, error;
+  try { ({ data, error } = await c.rpc("bom_save_trial_template", { p_key: key, p_template: template || null })); } catch (e) { error = e; }
+  if (error) { console.error("[boms:trial-template] save failed", error); return { success: false, error: error.message || String(error) }; }
+  return { success: true, keys: Array.isArray(data) ? data : [key] };
+}
+export async function setBomTrialLinks(key, partners) {
+  if (!isSupabaseEnabled()) return { success: true, local: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  let data, error;
+  try { ({ data, error } = await c.rpc("bom_set_trial_links", { p_key: key, p_partners: partners || [] })); } catch (e) { error = e; }
+  if (error) { console.error("[boms:trial-links] save failed", error); return { success: false, error: error.message || String(error) }; }
+  return { success: true, linkGroup: data || null };
+}

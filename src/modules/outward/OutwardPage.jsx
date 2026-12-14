@@ -41,7 +41,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // component — same BOM data, serial check, popups and issue logic. The
   // Outward page itself renders with embedded=false and is unchanged.
   embedded = false,
-  checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null,
+  checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, onSaveTrialTemplate = null, onSetTrialLinks = null,
   // 2026-10-22 — navigate out of Outward (used by BOM Edit → Critical Items
   // "→ Open Inventory" button). Optional; falls back to no-op.
   onNavigate = () => {},
@@ -701,6 +701,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           onUpdateChecklistTemplate={onUpdateChecklistTemplate}
           onDeleteChecklistTemplate={onDeleteChecklistTemplate}
           onSaveBomChecklist={onSaveBomChecklist}
+          bomDefs={bomDefs} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks}
           canConfigChecklist={canConfigChecklist}
           outwardLog={outwardLog}
           onNavigate={onNavigate}

@@ -10,3 +10,5 @@ export { BomLineCheckPointsModal } from "./BomLineCheckPointsModal.jsx";
 export { BOMPasteLines } from "./BOMPasteLines.jsx";
 export { BomPickList, BomPickListButton } from "./BomPickList.jsx";
 export { buildPickList, splitLocation, compareNatural, comparePickLines, groupByRack } from "./pickList.js";
+export { createBomTrialTemplateHandlers } from "./trialTemplateHandlers.js";
+export { BomTrialReportStep, BomLinkedMachinesStep, BomEditTabs, BomTrialSteps } from "./BomTrialReport.jsx";

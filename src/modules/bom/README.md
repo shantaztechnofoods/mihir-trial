@@ -24,6 +24,8 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `rackZeroLines.js` | 41 — rack BOM issue: in-stock parts typed as 0 are listed before confirming (`rackZeroLines`, `rackZeroGate`, owner 2026-12-11 11:47, item 8) |
 | `RackZeroWarn.jsx` | 36 — the "parts set to 0" warning shown by `doIssue` (Go back and fix / Issue anyway) |
 | `pickList.js` | 76 — READ-ONLY pick list rules: `buildPickList` (qty × units, photo, location), `splitLocation`, natural rack → place → code order, `groupByRack` (idea 6, 2026-12-11) |
+| `BomTrialReport.jsx` | BOM edit tab bar `BomEditTabs`, step 6 Trial report builder `BomTrialReportStep`, step 7 `BomLinkedMachinesStep`, wrapper `BomTrialSteps` (owner 2026-12-14 14:07, migration 105; logic in `utils/trialTemplate.js`) |
+| `trialTemplateHandlers.js` | `createBomTrialTemplateHandlers(shell)` → `handleSaveBomTrialTemplate` (template shared by the Trial link group), `handleSetBomTrialLinks` (audit `bom_trial_template_updated` / `bom_link_updated`; RPCs `bom_save_trial_template` / `bom_set_trial_links`, migration 105) |
 | `BomPickList.jsx` | 90 — "Pick list" button in the BOM drawer header + overlay (portal on body): photo, code, name, qty, location, tap to tick (local only, never saved); `bomPickList.css` prints only the list |
 | `OutwardSaveGuard.jsx` | 74 — 2026-12-07 guard (hunt finding 1): BOMDrawer waits for the outward_log save and stays open with a red "Not saved — retry" until it is saved |
 | `handlers.js` | 249 |

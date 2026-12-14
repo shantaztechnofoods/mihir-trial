@@ -348,6 +348,8 @@ const AUDIT_EVENT_TYPES = [
   "machine_serial_changed",     // 2026-12-14 (owner 11:49 IST): Admin / Super Admin changes a machine's MAIN serial (serialCorrection.js, DB 103)
   "machine_pair_joined",        // 2026-12-14 (owner 13:54 / 13:57): machines joined in Trial, one certificate (trialGroupHandlers.js, DB 104)
   "machine_pair_unjoined",      // 2026-12-14: a machine taken out of its Trial group (trialGroupHandlers.js, DB 104)
+  "bom_trial_template_updated", // 2026-12-14 (owner 14:07): BOM trial report template saved (shared by linked BOMs) (bom/trialTemplateHandlers.js, DB 105)
+  "bom_link_updated",           // 2026-12-14 (owner 14:07): BOMs linked for Trial / unlinked (bom/trialTemplateHandlers.js, DB 105)
   // Migration 036 — a production head releases a machine off the rack.
   "handover_released",
   // Migration 045 — rack slots (brief §14).
