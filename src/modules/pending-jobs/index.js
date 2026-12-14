@@ -3,4 +3,5 @@
 export { JobHistory } from "./JobHistory.jsx";
 export { PendingJobRows } from "./PendingJobRows.jsx";
 export { cleanPendingJobs, CRITICAL_MODES, emptyPendingJob, flagField, normalizePendingJob, pendingItemsProblem, pendingJobOwnedBy, canActOnPendingJob, dbUnscopedBy, pendingJobActorDepartment, pendingJobNeedsClose, planFitOnReceipt, fitToastTitle } from "./pendingJobs.js";
+export { calledJobsFor, calledBellNotifications, callDepartmentsFor, isCallAdmin, sameId } from "./calledJobs.js";
 export { newReceiptKey } from "./pendingStockSafety.js";
