@@ -13,7 +13,7 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const art = read("src/shared/festive/festiveArt.js").replace(/^import "\.\/festive\.css";$/m, "");
 const dir = mkdtempSync(join(tmpdir(), "loginfx-"));
 writeFileSync(join(dir, "festiveArt.mjs"), art);
-const { loginBands, flightSeconds, SLEIGH_MIN_BAND, festiveMarkup, afterPaint, cancelAfterPaint } = await import(pathToFileURL(join(dir, "festiveArt.mjs")).href);
+const { loginBands, flightSeconds, SLEIGH_MIN_BAND, festiveMarkup } = await import(pathToFileURL(join(dir, "festiveArt.mjs")).href);
 const css = read("src/shared/festive/festive.css");
 const page = read("src/app/LoginPage.jsx");
 
@@ -95,48 +95,4 @@ test("typing never competes with the animation: a tap / key ends the flight and 
   assert.match(art, /document\.addEventListener\("pointerdown", onType, true\)/);
   assert.match(art, /host\.classList\.add\("fx-quiet"\)/);
   assert.match(css, /\.fx\.fx-quiet \*:not\(\.fx-snow\)[^{]*\{ animation-play-state: paused !important; \}/);
-});
-
-// fix/login-festival-flake (2026-12-14): the first tap in the form also ended the flight in the SAME frame, so
-// the tap's paint carried the whole scene's restyle (CI: tap frame 224-248 ms vs 112-128 ms without the
-// festival). The restyle now waits until the tap has painted (yield to paint, INP).
-test("the tap that ends the flight paints first: the scene's restyle runs only after the next frame", async () => {
-  const order = [];
-  let frame = null;
-  const raf = (cb) => { frame = cb; return 7; };
-  afterPaint(() => order.push("restyle"), raf);
-  order.push("tap handler done");
-  assert.deepEqual(order, ["tap handler done"], "nothing runs inside the tap's handler");
-  frame(); order.push("frame painted");
-  assert.deepEqual(order, ["tap handler done", "frame painted"], "nothing runs inside the frame's rAF either");
-  await new Promise((r) => setTimeout(r, 5));
-  assert.deepEqual(order, ["tap handler done", "frame painted", "restyle"]);
-  // cancel (the login page unmounts before the frame): nothing runs
-  let ran = false, cancelled = 0;
-  const h = afterPaint(() => { ran = true; }, (cb) => { frame = cb; return 9; });
-  cancelAfterPaint(h, (id) => { cancelled = id; });
-  await new Promise((r) => setTimeout(r, 5));
-  assert.equal(cancelled, 9); assert.equal(ran, false);
-  // a busy main thread (no frame for a long time): the restyle still runs within the cap — the flight ends at once
-  const order2 = [];
-  afterPaint(() => order2.push("restyle"), () => 11, 10);   // this frame never comes
-  assert.deepEqual(order2, []);
-  await new Promise((r) => setTimeout(r, 30));
-  assert.deepEqual(order2, ["restyle"], "capped: runs without waiting for a frame");
-  // the frame and the cap both come: the restyle runs exactly once
-  let n = 0; let f2 = null;
-  afterPaint(() => { n += 1; }, (cb) => { f2 = cb; return 12; }, 10);
-  f2(); await new Promise((r) => setTimeout(r, 30));
-  assert.equal(n, 1);
-  // no rAF (old browser / tests): still deferred, never synchronous
-  let late = false; afterPaint(() => { late = true; }, null); assert.equal(late, false);
-  await new Promise((r) => setTimeout(r, 5)); assert.equal(late, true);
-});
-
-test("the tap / key handler itself never restyles the scene: fx-quiet and settled are set inside afterPaint", () => {
-  const handler = art.slice(art.indexOf("onType = (e) => {"), art.indexOf("document.addEventListener(\"focusin\", onType, true)"));
-  const sync = handler.slice(0, handler.indexOf("afterPaint("));
-  assert.ok(handler.includes("quietTimer = afterPaint(() => {"), "restyle deferred");
-  assert.doesNotMatch(sync, /classList\.add\("fx-(quiet|settled)"\)|fxPhase = "settled"/, "no restyle before the paint");
-  assert.match(art, /cancelAfterPaint\(quietTimer\)/, "unmount cancels a pending restyle");
 });

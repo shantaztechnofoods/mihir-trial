@@ -160,6 +160,9 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
 // keystroke. So the limit itself is unchanged (≤ max(200, control × 1.5 + 50), long tasks < 200 ms); a miss
 // is measured once more in a fresh page, with a fresh control, and only a miss on BOTH tries fails. A real
 // lag fails every try. The tap and the keystrokes are reported apart so a failure names which one was slow.
+// Checked as a product cause first (PR #627): moving the tap's scene restyle to after the paint did not clear
+// the gap (tap 144-216 ms vs control 104-200 ms) and broke 'a tap / key ends the flight at once' while the 3D
+// logo keeps the main thread busy, so the product stays as it is: no long task, keystrokes at control speed.
 const isInput = /^key|input|pointer|click/;
 async function festivalAlone(w, h) {
   const ctx = await b.newContext({ viewport: { width: w, height: h } });
