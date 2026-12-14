@@ -74,6 +74,10 @@ function fromRow(r) {
     // Migration 107 — the machine's trial video in Google Drive ({ fileId, url, name, uploadedBy, uploadedAt });
     // uploaded at Trial → Ready before the certificate (owner 2026-12-14 17:56). NULL = none.
     trialVideo:          (r.trial_video && typeof r.trial_video === "object") ? r.trial_video : null,
+    // Migration 108 — the rack unit this machine last left and when (server clock). Read only;
+    // written by the trigger machine_log_zz_rack_left_stamp. The rack view shows "Not filled for N days".
+    rackLeftSlot:        r.rack_left_slot || null,
+    rackLeftAt:          r.rack_left_at || null,
   };
 }
 

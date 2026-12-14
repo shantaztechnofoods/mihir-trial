@@ -26,7 +26,7 @@ import { machineJobsView, machineRemarks, holdInfo, receiveRequirement, receiveM
 import { timelineFlags } from "./timelineFlags.js"; import { StagePills, OffTimelineHoldPill } from "./TimelinePills.jsx";   // 2026-12-14 13:37 (owner): HOLD / Waiting accept pill on the stuck timeline stage
 import { ChecklistBulkBar, ChecklistRows, flagChecklist } from "./checklists.jsx";
 import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_ORDER } from "./constants.js";
-import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
+import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx"; import { RackEmptyAge } from "./RackEmptyAge.jsx";   // 2026-12-14 17:58 (owner): empty > 48 h → red "Not filled for N days"
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
@@ -2986,7 +2986,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               </button>
                               {faceFillShortN > 0 && <div data-rack-fill-short={sl.id} className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#b45309" }}>{faceFillShortN} part{faceFillShortN === 1 ? "" : "s"} short · will go to Pending</div>}
                               {faceFillShort && <div data-rack-fill-why={sl.id} className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#64748b" }}>{faceFillShort}</div>}
-                              </>
+                              <RackEmptyAge slotId={sl.id} machineLog={machineLog} handovers={handovers} nowMs={nowTick} /></>
                             )}
                           </div>
                           <div className="mt-1.5 mx-auto w-fit text-[10px] font-black px-2 py-0.5 rounded bg-white/90" style={{ color: "#111827" }}>{rack.tier}-{f.label} ({sl.position})</div>
