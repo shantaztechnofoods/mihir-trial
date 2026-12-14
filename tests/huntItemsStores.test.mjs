@@ -159,7 +159,7 @@ test("App: realtime items/movements refetch keeps the live list on a stale (fail
   assert.match(app, /const rtItems = useCallback\(\(\) => reconcileItems\(\{ keepLiveOnFail: true \}\), \[reconcileItems\]\);/);
   assert.match(app, /onItemsChange:\s+rtItems,/);
   assert.match(app, /onMovementsChange: rtItems,/);
-  assert.match(app, /if \(i && !\(keepLive && isStaleList\(i\)\)\) setItems\(i\);/);
+  assert.match(app, /if \(i && !\(keepLive && isStaleList\(i\)\)\) setItems\((adoptShared\()?i\)?\);/);  // perf/smooth-ops: adoptShared wrapper allowed, stale guard kept
   assert.match(app, /reconcileItems\(\);\s+\/\/ revert optimistic UI to DB truth/);
 });
 

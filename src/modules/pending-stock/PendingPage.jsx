@@ -59,8 +59,15 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     try { await fn(); } finally { busyRef.current = false; setIssuing(false); }
   };
 
-  const allFlat  = Object.entries(items).flatMap(([cat, list]) => list.map((i) => ({ ...i, category: cat })));
-  const findItem = (code) => allFlat.find((i) => i.code === code);
+  // perf/smooth-ops (2026-12-14): built once per `items`, not on every render (typing in the
+  // confirm modal re-ran this for every pending line x every item). Same first-match lookup.
+  const allFlat  = useMemo(() => Object.entries(items).flatMap(([cat, list]) => list.map((i) => ({ ...i, category: cat }))), [items]);
+  const pendingItemByCode = useMemo(() => {
+    const m = new Map();
+    for (const i of allFlat) if (!m.has(i.code)) m.set(i.code, i);
+    return m;
+  }, [allFlat]);
+  const findItem = (code) => pendingItemByCode.get(code);
 
   const showToast = (text, sub, type = "success") => {
     setToast({ text, sub, type });
@@ -71,6 +78,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
   // so the confirmation modal can render the right input per line without a
   // second lookup. inv may be null for soft-deleted items — treat them as
   // non-critical so the operator isn't blocked on a stale master-data row.
+  const { enriched, groups } = useMemo(() => {
   const base = pendingLog.map((p) => {
     const inv       = findItem(p.code);
     const liveStock = inv?.stock ?? 0;
@@ -108,11 +116,14 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     groupMap[key].items.push(e);
   });
   const groups = Object.values(groupMap);
+  return { enriched, groups };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingLog, pendingItemByCode]);
 
   // Machine Tracker lookup by issueId for stage info
-  const machineByIssue = Object.fromEntries(
+  const machineByIssue = useMemo(() => Object.fromEntries(
     machineLog.filter((m) => m.issueId).map((m) => [String(m.issueId), m])
-  );
+  ), [machineLog]);
 
   const totalPending = roundQty(enriched.reduce((s, e) => s + (Number(e.pendingQty) || 0), 0));
   const availN       = enriched.filter((e) => e.canIssue > 0).length;
