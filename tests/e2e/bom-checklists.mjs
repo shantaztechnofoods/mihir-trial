@@ -35,13 +35,19 @@ const openEditBom = async () => {
   await p.locator('button[title="BOM actions"]').first().click(); await p.waitForTimeout(200);
   await p.getByRole("menu").getByText("Edit BOM").click(); await settle(p, 800);
   await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await settle(p, 600);
+  // 2026-12-14 17:47: BOM edit has REAL tabs — open the Checklists tab.
+  await p.locator('[data-bom-edit-tab="checklists"]').click(); await settle(p, 300);
 };
 await openEditBom();
 const panel = p.locator("[data-bom-checklists]");
 ok("Checklists panel inside BOM edit step 4", await p.locator('[data-org-step="checklists"] [data-bom-checklists]').count() === 1);
-ok("4 department tabs in order", JSON.stringify(await panel.locator(".bcl-tab").allInnerTexts()) === JSON.stringify(["Mechanical", "Assembly", "Electrical", "Trial"]));
+ok("4 department tabs in order", JSON.stringify(await panel.locator(".bcl-tab").evaluateAll((els) => els.map((e) => e.getAttribute("data-dept")))) === JSON.stringify(["Mechanical", "Assembly", "Electrical", "Trial"]));
+ok("department tab shows lists made for this BOM (n/2)", /^[12]\/2$/.test((await panel.locator('.bcl-tab[data-dept="Mechanical"] .bcl-tab-n').innerText()).trim()));
 const recv = panel.locator('[data-bcl-slot="Mechanical:before_receive"]');
 const disp = panel.locator('[data-bcl-slot="Mechanical:before_dispatch"]');
+const recvW = async () => (await recv.locator("[data-bcl-when]").textContent()) || "";
+const dispW = async () => (await disp.locator("[data-bcl-when]").textContent()) || "";
+ok("stages named When accepting / When sending", (await recvW()).endsWith("When accepting") && (await dispW()).endsWith("When sending"));
 ok("Before receive + Before transfer lists", await recv.locator(".bcl-slot-title").innerText() === "Before receive" && await disp.locator(".bcl-slot-title").innerText() === "Before transfer");
 ok("BOM's own Mechanical list shown (4 points)", await recv.locator("[data-bcl-point]").count() === 4);
 ok("'Workers see this list' line", await recv.getByText("Workers see this list at Accept.").count() === 1 && await disp.getByText("Workers see this list at Finish & Transfer.").count() === 1);
@@ -161,7 +167,9 @@ await panel.scrollIntoViewIfNeeded();
 ok("phone: no sideways scroll", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 const pb = await recv.getByRole("button", { name: "Remove point" }).first().boundingBox();
 ok("phone: point buttons 44x44 and inside the screen", pb && pb.height >= 44 && pb.width >= 44 && pb.x + pb.width <= 390, JSON.stringify(pb));
-ok("phone: reorder arrows hidden (edit + remove only)", await recv.getByRole("button", { name: "Move up" }).first().isHidden());
+// 2026-12-14 17:47 (owner: reorder with big buttons): ↑ ↓ shown on the phone too, on their own row.
+const mb = await recv.getByRole("button", { name: "Move down" }).first().boundingBox();
+ok("phone: reorder arrows visible, 44px, inside the screen", mb && mb.height >= 44 && mb.width >= 44 && mb.x + mb.width <= 390, JSON.stringify(mb));
 const tb = await recv.locator("[data-bcl-point] .bcl-text").first().boundingBox();
 ok("phone: point text keeps >= 150px width", tb && tb.width >= 150, JSON.stringify(tb));
 const pin = await recv.locator(".bcl-add input").boundingBox();

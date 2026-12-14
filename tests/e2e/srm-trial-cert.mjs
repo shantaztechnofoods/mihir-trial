@@ -44,6 +44,7 @@ const openBomEdit = async (key) => {
   await btns.nth(idx).click(); await settle(p, 300);
   await p.getByRole("menu").getByText("Edit BOM").click(); await settle(p, 800);
   await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await settle(p, 600);
+  await p.locator('[data-bom-edit-tab="trial"]').click(); await settle(p, 200);   // BOM edit real tabs (2026-12-14 17:47)
 };
 const bomForm = (k) => p.evaluate((k) => (JSON.parse(localStorage.getItem("erp_bomdefs") || "{}")[k] || {}).trialCertForm, k);
 await openBomEdit("SRM-20");
@@ -53,6 +54,7 @@ await p.locator("#bom-trial-cert-form").selectOption("standard");
 await p.getByRole("button", { name: /Save BOM/ }).click(); await settle(p, 800);
 ok("BOM edit: switching to Standard is saved on the BOM", await bomForm("SRM-20") === "standard");
 await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await settle(p, 600);
+await p.locator('[data-bom-edit-tab="trial"]').click(); await settle(p, 200);
 await p.locator("#bom-trial-cert-form").selectOption("srm");
 await p.getByRole("button", { name: /Save BOM/ }).click(); await settle(p, 800);
 ok("BOM edit: switching back to SRM is saved on the BOM", await bomForm("SRM-20") === "srm");

@@ -259,7 +259,7 @@ test("wiring: App, OutwardPage, BOMDrawer steps 6 + 7, store RPCs, migration 105
   assert.match(app, /saveTrialTemplate: G\.guard\(\(k\) => `bom-trial-template:\$\{k\}`, handleSaveBomTrialTemplate\)/, "double-save lock");
   assert.match(read("src/modules/outward/OutwardPage.jsx"), /bomDefs=\{bomDefs\} onSaveTrialTemplate=\{onSaveTrialTemplate\} onSetTrialLinks=\{onSetTrialLinks\}/);
   const d = read("src/modules/bom/BOMDrawer.jsx");
-  assert.match(d, /<BomEditTabs \/>/);
+  assert.match(d, /<BomEditTabs value=\{editTab\} onChange=\{setEditTab\}/, "real tabs since 2026-12-14 17:47 (tests/bomEditTabs.test.mjs)");
   assert.match(d, /<BomTrialSteps bomKey=\{bomKey\}/);
   assert.match(d, /formField=\{<TrialCertFormField value=\{editCertForm\} onChange=\{setEditCertForm\} \/>\}/, "form choice kept (moved to Trial report)");
   const bt = read("src/modules/bom/BomTrialReport.jsx");

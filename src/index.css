@@ -4164,3 +4164,27 @@ html[data-theme="dark"] .po-attach-on { color: #c4b5fd; }
   [data-po-lines] > table td:last-child { position: sticky; right: 0; z-index: 1; background: var(--surface-elevated, #fff); box-shadow: -8px 0 8px -8px rgba(17,24,39,.25); padding-left: 4px; padding-right: 4px; }
   [data-po-lines] > table td:last-child > button { width: 44px; height: 44px; font-size: 14px; }
 }
+
+/* ── BOM edit → Checklists, easier (owner 2026-12-14 17:47) — additive ──────── */
+.bcl-tab { min-height: 44px; }
+.bcl-tab-n { font-size: 11px; font-weight: 700; color: #94a3b8; font-variant-numeric: tabular-nums; }
+.bcl-tab[data-active="1"] .bcl-tab-n { color: #2640B0; }
+.bcl-dept-head { display: flex; flex-direction: column; gap: 2px; }
+.bcl-dept-title { font-size: 15px; font-weight: 800; color: #0f172a; }
+.bcl-dept-hint { font-size: 12px; color: #64748b; line-height: 1.4; }
+.bcl-slot[data-stage="before_receive"] { border-top: 4px solid #2640B0; }
+.bcl-slot[data-stage="before_dispatch"] { border-top: 4px solid #15803d; }
+.bcl-when { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; letter-spacing: .02em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: rgba(38,64,176,0.08); color: #1D3187; }
+.bcl-slot[data-stage="before_dispatch"] .bcl-when { background: rgba(21,128,61,0.10); color: #15803d; }
+.bcl-empty { border: 1px dashed rgba(17,24,39,0.20); border-radius: 10px; padding: 12px; background: rgba(17,24,39,0.02); line-height: 1.45; }
+.bcl-empty-how { display: block; margin-top: 4px; }
+@media (max-width: 640px) { .bcl-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bcl-add { flex-wrap: wrap; } .bcl-add .bcl-btn-primary { flex: 1 1 100%; } }
+/* Phone: reorder is shown too (owner 17:47 "add/edit/reorder with big buttons"); the four 44px
+   buttons sit on their own row under the point so its text keeps the full width. */
+@media (max-width: 480px) {
+  .bcl-points .bcl-point { flex-wrap: wrap; }
+  .bcl-points .bcl-point .bcl-text { flex: 1 1 calc(100% - 40px); }
+  .bcl-points .bcl-point .bcl-actions { flex: 1 1 100%; justify-content: flex-end; gap: 6px; }
+  .bcl-icon-move { display: inline-flex; }
+  .bcl-points .bcl-icon { border: 1px solid rgba(17,24,39,0.12); }
+}
