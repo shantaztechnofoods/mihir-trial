@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Btn, SaveLabel } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
+import "./vendors.css";
 
 // ─── VENDOR MODAL ─────────────────────────────────────────────────────────────
 
@@ -55,8 +56,8 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
   const selStyle = { background: "var(--surface-input)", color: "var(--text)" };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+    <div className="modal-backdrop vendor-dim fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgba(17,24,39,0.55)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dlgRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Edit vendor" : "Add new vendor"} className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden"
            style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.35)", boxShadow: "0 32px 80px rgba(17,24,39,0.22), 0 0 60px rgba(46, 80, 214,0.08)", animation: "slideUp 0.2s ease both" }}>
@@ -64,7 +65,7 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
           <div>
             <div className="text-sm font-black text-slate-900">{isEdit ? "Edit Vendor" : "Add New Vendor"}</div>
-            <div className="text-[11px] text-slate-500 mt-0.5">Supplier details &amp; terms</div>
+            <div className="text-[11px] text-slate-500 mt-0.5">Vendor details &amp; terms</div>
           </div>
           <button onClick={onClose} aria-label="Close" className="text-slate-500 hover:text-slate-900 text-lg leading-none">✕</button>
         </div>

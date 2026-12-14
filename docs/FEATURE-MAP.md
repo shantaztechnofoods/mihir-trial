@@ -78,7 +78,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   with a Close button instead of a blank page.
 * **Offline banner** (`shared/components/OfflineBanner.jsx`, `utils/online.js`): shows "no internet", and buttons
   marked `data-needs-net` refuse to save while offline (no offline queue; owner decision 3 Nov).
-* **Sentry** error reporting (`shared/sentry.js`), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
+* **Sentry** error reporting (`shared/sentry.js`; env-driven: `VITE_SENTRY_DSN`, release = build tag, environment = `VITE_ERP_INSTANCE`; see `docs/DEPLOY.md` §7), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
   **motion** (count-ups, view transitions, celebrate tick; `shared/motion/*`, `utils/worldMotion.js`).
 * **Motion 4** (2026-12-09, owner "logic badalna nahi … jitna accha touch de pao", visual only; `shared/ui/motion4.css`,
   imported once in `main.jsx`): named tokens `--dur-fast/base/slow`, `--ease-in-out`, `--ease-spring`, `--stagger`; stat
@@ -389,6 +389,12 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   (shows what uses it; rack machines are cleared through `handleRemoveRackMachine` `:16`), **Restore** `handleRestoreBOM` `:182`.
 * **Dropped-line message** (owner 2026-12-09): Create BOM names every line with no valid quantity that the save drops, in the
   "BOM Created" toast (`bomDroppedLines.js`, used by `OutwardPage.jsx` `createBOM`); the saved lines are unchanged.
+* **Pick list** (2026-12-11, idea 6; READ-ONLY): "Pick list" button in the BOM drawer header (Outward BOM issue and the same drawer
+  embedded in Machine Tracker) opens `BomPickList` (`BomPickList.jsx`, button `BomPickListButton`): each part with its item photo,
+  code, name, qty (BOM qty × units) and storage location, sorted by rack → place → code (`buildPickList` / `splitLocation` /
+  `groupByRack` in `bom/pickList.js`; no-location parts last). Big rows, tap to tick (local state only, never saved); browser Print
+  prints only the list with tick boxes (`bomPickList.css`). Never changes stock, the BOM or the issue (`tests/bomPickList.test.mjs`,
+  `tests/e2e/bom-pick-list.mjs`).
 * Physical rack layout per BOM family (M/R tiers, slots, pairs; `utils/rackSlots.js:27`).
 * **Trial certificate form** per BOM (2026-12-07): Details → dropdown Standard (default) / SRM (`TrialCertFormField`, `BomFields.jsx`);
   stored as `trialCertForm` in `bom_definitions.dept_durations._trialCertForm` (`stores/bomsStore.js`, no migration); copied by Duplicate.
@@ -1119,6 +1125,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 86. Pending part job with qty 0 can be closed; Issue now add-back is checked; Part received retry is recorded once (2026-12-11, E1-E3).
 87. Accept clock stops while the machine is ON HOLD (2026-12-11, J3).
 88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
+89. Picture pick list at BOM issue, sorted by rack / location, tap to tick, printable (2026-12-11, idea 6; read-only, §5).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard

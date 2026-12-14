@@ -56,3 +56,28 @@ export function safeMediaHref(u) {
   if (/[\u0000-\u001F\u007F]/.test(s)) return "";
   return DATA_RASTER_RE.test(s) ? s : "";
 }
+
+// 2026-12-11 (Machine Tracker attachments, owner-approved item 10) — window.open targets.
+//   safeOpenUrl(u)        -> safeUrl(u), or a blob: URL whose origin is http(s) (what
+//                            URL.createObjectURL returns), else "". Never data:, javascript:.
+//   safeDataOpenType(u)   -> for a data: URL (offline-mode attachment): its MIME type when the
+//                            browser may SHOW it in a tab (raster image, PDF, plain text), else "".
+//                            Anything else (HTML, SVG, scripts, unknown) is downloaded, not shown.
+const BLOB_RE = /^blob:https?:\/\/[^\s/]+\//i;
+const DATA_VIEW_RE = /^data:(image\/(?:png|jpe?g|gif|webp|bmp)|application\/pdf|text\/plain)[;,]/i;
+
+export function safeOpenUrl(u) {
+  const http = safeUrl(u);
+  if (http) return http;
+  if (typeof u !== "string") return "";
+  const s = u.trim();
+  // eslint-disable-next-line no-control-regex
+  if (/[\u0000-\u001F\u007F]/.test(s)) return "";
+  return BLOB_RE.test(s) ? s : "";
+}
+
+export function safeDataOpenType(u) {
+  if (typeof u !== "string") return "";
+  const m = DATA_VIEW_RE.exec(u.trim());
+  return m ? m[1].toLowerCase() : "";
+}
