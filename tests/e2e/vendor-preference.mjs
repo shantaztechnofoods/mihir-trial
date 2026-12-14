@@ -41,7 +41,7 @@ const section = dlg.getByRole("button", { name: /Purchase \/ Vendor \/ Media det
 ok("Edit Item has the 'Purchase / Vendor / Media details' section", await section.count() === 1);
 if (/▼ Show/.test(await section.innerText())) { await section.click(); await settle(p, 300); }   // collapsed since 6053f14 (another PR opens it by default)
 ok("vendor preference picker is visible: 'Linked Vendors · 1st / 2nd / 3rd Preference'", await dlg.getByText(/Linked Vendors · 1st \/ 2nd \/ 3rd Preference/).isVisible());
-const vbox = dlg.locator("input[placeholder='Click to select vendors from Vendor Master…'], input[placeholder='Add more vendors…']").first();
+const vbox = dlg.locator("input[placeholder='Click to select vendors from Vendors…'], input[placeholder='Add more vendors…']").first();
 for (const name of ["Gamma Tools", "Alpha Steel", "Beta Bearings"]) {   // linked in the "wrong" order on purpose
   await vbox.click(); await vbox.fill(name.split(" ")[0]); await settle(p, 300);
   await dlg.getByRole("button", { name: new RegExp(name) }).first().click(); await settle(p, 300);

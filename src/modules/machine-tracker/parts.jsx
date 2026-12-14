@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { senderUndoState, formatUndoCountdown } from "../../utils/handoverLogic.js";
 import { signedUrlFor } from "../../stores/attachmentsStore.js";
+import { safeOpenUrl, safeDataOpenType } from "../../utils/safeUrl.js";
 
 // 2026-11-03 (owner-approved) — SENDER UNDO button with a live countdown.
 // Ticks every second on its own (the tracker's nowTick is 60 s) and hides
@@ -35,12 +36,23 @@ export function AttachmentLink({ attachment }) {
     e.preventDefault();
     if (!attachment) return;
     // Local-mode data: URLs can open directly.
+    // 2026-12-11 (owner-approved item 10) — window.open gets only an http(s) or
+    // blob: URL (safeOpenUrl). An offline data: file is turned into a blob of a
+    // viewable type (image / PDF / text) and shown; any other type is downloaded.
     if (attachment.storagePath && attachment.storagePath.startsWith("data:")) {
-      window.open(attachment.storagePath, "_blank", "noopener");
+      try {
+        const viewType = safeDataOpenType(attachment.storagePath);
+        const raw = await (await fetch(attachment.storagePath)).blob();
+        const href = safeOpenUrl(URL.createObjectURL(viewType ? new Blob([raw], { type: viewType }) : new Blob([raw], { type: "application/octet-stream" })));
+        if (!href) return;
+        if (viewType) window.open(href, "_blank", "noopener");
+        else { const a = document.createElement("a"); a.href = href; a.download = attachment.fileName || "file"; document.body.appendChild(a); a.click(); a.remove(); }
+        setTimeout(() => { try { URL.revokeObjectURL(href); } catch { /* ignore */ } }, 60000);
+      } catch { alert("Could not open file."); }
       return;
     }
     setResolving(true);
-    const url = await signedUrlFor(attachment);
+    const url = safeOpenUrl(await signedUrlFor(attachment));
     setResolving(false);
     if (url) window.open(url, "_blank", "noopener");
     else alert("Could not open file. Ensure migration 024 is applied and the 'machine-attachments' bucket exists.");

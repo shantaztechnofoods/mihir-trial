@@ -26,6 +26,9 @@
     ],
     "supabase": [
       "supabase/client.js"
+    ],
+    "utils": [
+      "utils/csvSafe.js"
     ]
   },
   "npm": [

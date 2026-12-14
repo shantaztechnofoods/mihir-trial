@@ -8,6 +8,7 @@ import { fetchAuditFromSupabase, AUDIT_PAGE_SIZE } from "./auditFetch.js";
 import { mergeAuditRows, combinePages, auditRowDate, escapeHtml, singleFlight } from "./auditMerge.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { localIsoDate } from "../../stores/localDate.js";
+import { csvCell } from "../../utils/csvSafe.js"; // no spreadsheet formulas in CSV (16-owasp #9)
 
 const MODULE_LABELS = {
   Auth: "🔐 Authentication",
@@ -115,7 +116,7 @@ function exportCSV(rows) {
       r.action, r.ref, r.vendor, r.itemCode,
       r.qty || "", r.amount || "",
       shortVal(r.oldValue), shortVal(r.newValue),
-    ].map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")
+    ].map(csvCell).join(",")
   ).join("\n");
   const blob = new Blob([head + "\n" + body], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
@@ -307,7 +308,7 @@ export default function AuditHistoryPage() {
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <PageHeader title="Audit Trail" subtitle={<>
-        {sorted.length.toLocaleString("en-IN")} of {logs.length.toLocaleString("en-IN")} entries
+        {sorted.length.toLocaleString("en-IN")} of {logs.length.toLocaleString("en-IN")} {logs.length === 1 ? "entry" : "entries"}
         {sorted.length !== logs.length && <span className="text-amber-700 ml-1">· filtered</span>}
       </>}>
           <button onClick={() => exportCSV(sorted)}

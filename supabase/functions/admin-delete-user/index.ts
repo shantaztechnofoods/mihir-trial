@@ -7,7 +7,7 @@
 // Caller must be an active Super Admin (checked in serveAdmin).
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.1";
 import { serveAdmin, handleDeleteUser } from "./userAdmin.js";
 
 const SUPABASE_URL              = Deno.env.get("SUPABASE_URL")!;

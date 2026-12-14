@@ -17,7 +17,7 @@ import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { vendorRankShort } from "../../utils/vendorPreference.js";
 import { useRowKeys } from "../../shared/rowKeys.js";
-import { zeroRateLines } from "./poZeroRate.js";
+import { zeroRateLines, PO_NO_LINKED_ITEMS_HINT } from "./poZeroRate.js";
 import { ZeroRateConfirm } from "./ZeroRateConfirm.jsx";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
@@ -563,6 +563,10 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                   showStock={true}
                   ariaLabel="Item to add"
                 />
+                {/* 2026-12-11 (PO audit 08 #8) — a new vendor has no linked items: say where to link them. */}
+                {form.vendor && vendorFilteredItems.length === 0 && (
+                  <div data-po-no-linked-items="" className="text-[11px] text-amber-700 mt-1">{PO_NO_LINKED_ITEMS_HINT}</div>
+                )}
               </div>
               <input type="number" min="1" aria-label="Quantity" value={addQty} onChange={(e) => setAddQty(e.target.value)}
                      placeholder="Qty" className={`w-20 text-right no-spin ${inpCls}`}
@@ -665,7 +669,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                               {li.attachDesign ? "Attach" : "Attach"}
                             </button>
                           ) : (
-                            <span title="No design uploaded for this item — add one in Inventory → Edit Item → Item Media"
+                            <span title="No design uploaded for this item — add one in Item Master → Edit item → Item Media"
                                   className="inline-flex items-center gap-1.5 text-[10px] text-slate-700 cursor-not-allowed">
                               <span className="w-3 h-3 rounded-sm" style={{ border: "1.5px solid rgba(17,24,39,0.12)" }} />
                               —
@@ -734,7 +738,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
             <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
             <button onClick={() => handleSave("draft")}
                     className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-slate-500 border border-slate-200 bg-slate-50 hover:bg-slate-100 transition-all">
-              <LeadIcon e="💾" />Save Draft
+              <LeadIcon e="💾" />Save draft
             </button>
             <button onClick={() => handleSave("pending")}
                     className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-white border transition-all"

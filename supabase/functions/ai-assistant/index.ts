@@ -35,7 +35,7 @@
 //     "No data found in ERP."
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.106.1";
 
 const SUPABASE_URL              = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_ANON_KEY         = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -436,8 +436,17 @@ serve(async (req: Request) => {
   try { body = await req.json(); } catch { return json(400, { error: "Invalid JSON body" }); }
   const question = (body.question || "").trim();
   if (!question) return json(400, { error: "question is required" });
+  // Security 2026-12-11 (16-owasp #7): size limits, so one call cannot send an
+  // unbounded prompt to Gemini on the company key. A typed or spoken question is far
+  // below MAX_QUESTION_CHARS; earlier turns are cut to MAX_HISTORY_CHARS each.
+  const MAX_QUESTION_CHARS = 4000;
+  const MAX_HISTORY_CHARS = 8000;
+  if (question.length > MAX_QUESTION_CHARS) {
+    return json(413, { error: `The question is too long (${question.length} characters). Please keep it under ${MAX_QUESTION_CHARS} characters.` });
+  }
   const snapshot = body.snapshot || {};
   const history = Array.isArray(body.history) ? body.history.slice(-10) : [];
+  history.forEach((h) => { if (h && typeof h.text === "string" && h.text.length > MAX_HISTORY_CHARS) h.text = h.text.slice(0, MAX_HISTORY_CHARS); });
 
   // Internet mode is an admin setting. Read it on the server with the caller's own
   // JWT (get_org_settings), never from the browser-sent snapshot, which the caller
