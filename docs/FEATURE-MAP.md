@@ -693,8 +693,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   **Checklist remarks travel**: `RemarksNote` (`data-card-remarks`) on the Active Builds card, the staff "To accept" and "In your department"
   cards; the Accept screen's **Still pending** list (`AcceptStillPending`) shows each job's remark (`data-accept-still-remark`) and
   "Remarks from <dept> · still pending" from the hand-over's saved Before Transfer checklist (`data-accept-remarks`, `machineRemarks`).
-  Known gap, separate PR (RLS, needs human review): in Supabase mode a scoped receiving-department user cannot read the sender's open
-  jobs before Accept (`pending_handover_items_select`); the checklist remarks above still show because `checklist_responses` is readable.
+  **Accept sees the sender's open jobs** (owner 2026-12-14 17:56, migration 106, own RLS PR): while a hand-over to department X is
+  pending, X's users (and heads of X) may READ that machine's OPEN pending jobs (checklist remarks, owed parts, faults) and their
+  receipts — `pending_handover_items_select` gains one arm via `my_incoming_handover_machine_ids()`; read-only, no write right added,
+  nobody else gains. App: a hand-over change also re-reads the pending jobs (`rtHandoversAndJobs`), so jobs raised before the hand-over
+  (owed BOM parts) reach the Accept screen. Tests: `tests/db/106_accept_sees_sender_jobs_tests.sql`, `tests/acceptSeesSenderJobs106.test.mjs`.
   **Part received** (owner 11:57): a CRITICAL item (Item Master or marked critical) needs its serial number per unit, whatever the Item
   Master input type; a normal item a simple OK tick; every receipt needs **Received by** (defaults to the login's name) and a
   **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb
