@@ -18,6 +18,7 @@ Shared pieces for pending jobs / issues (kinds fault and owed): the editable row
 | `index.js` | 6 |
 | `pendingJobs.js` | 81 |
 | `pendingStockSafety.js` (2026-12-11 owner E2/E3: checked stock add-back for Issue now; one retry key per Part received dialog) | 32 |
+| `calledJobs.js` (2026-12-14 owner 11:57: who sees a called department — MT bell / panel, staff list, main bell "Department called") | 63 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `JobHistory`, `PendingJobRows`, `cleanPendingJobs`, `CRITICAL_MODES`, `emptyPendingJob`, `flagField`, `normalizePendingJob`, `pendingItemsProblem`

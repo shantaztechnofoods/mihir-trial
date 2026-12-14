@@ -27,7 +27,7 @@ import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
-import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey } from "../pending-jobs/index.js";
+import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -1738,9 +1738,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {/* Departments Called, behind a bell. Same count and same scope as the
             panel it opens; hidden for a floor login, as the panel always was. */}
         {!staffMode && (() => {
-          const calledN = (pendingHandoverItems || [])
-            .filter(pendingItemIsOpen)
-            .filter((p) => !scopeMine || myDepartments.includes(p.assignedDepartment)).length;
+          // 2026-12-14 (owner 11:57): Admin / Super Admin always see every called department.
+          const calledN = calledJobsFor({ items: pendingHandoverItems, user: currentUser, departments: scopeMine ? myDepartments : null }).length;
           return (
             <button type="button" onClick={() => setShowCalled((v) => !v)}
                     aria-label={`Departments called: ${calledN} open`}
@@ -1899,7 +1898,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const rackForMe  = (handovers || []).filter((h) => h.status === "pending" && isAwaitingRelease(h) && myDepartments.includes(h.toDepartment));
           const canTakeFromRack = canReleaseFromRack && !!onReleaseHandover;
           const sentOn     = startedAll.filter((m) => { if (m.status === "completed") return false; const h = machineHandover(m); return h && myDepartments.includes(h.fromDepartment) && !myDepartments.includes(h.toDepartment); });
-          const myJobs     = (pendingHandoverItems || []).filter((p) => pendingItemIsOpen(p) && myDepartments.includes(p.assignedDepartment));
+          // 2026-12-14 (owner 11:57): also the departments this login heads (Settings → Department heads).
+          const myJobs     = calledJobsFor({ items: pendingHandoverItems, user: currentUser, departments: [...myDepartments, ...headDepartments] });
           const awaitingRelease = startedAll.filter((m) => { const h = machineHandover(m); return !!(h && isAwaitingRelease(h)); });
           // Section / Empty / Card: module-level (StaffSection, StaffEmpty, StaffCard above).
           const Section = StaffSection;
@@ -2245,7 +2245,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               )}
 
               {/* Pending jobs for your department */}
-              {!isProdHead && (
+              {(!isProdHead || isDeptHead) && (
                 <Section title="Pending jobs for your department" count={myJobs.length} hint="parts and work still open — never blocks a transfer, except Trial → Ready (Ready needs every job closed)">
                   {myJobs.length === 0 && <Empty text="No open job for your department." />}
                   <div className="flex flex-col gap-2">
@@ -2611,11 +2611,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               <button type="button" onClick={() => setShowCalled(false)} aria-label="Close" data-called-close
                       className="absolute top-3 right-3 z-10 w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 text-xs font-bold">✕</button>
         {(() => {
-          const openAssigned = (pendingHandoverItems || [])
-            .filter(pendingItemIsOpen)
-            // A floor login is only shown what has been called to its own
-            // departments; the rest of the factory is not its business.
-            .filter((p) => !scopeMine || myDepartments.includes(p.assignedDepartment));
+          // A floor login is only shown what has been called to its own
+          // departments; Admin / Super Admin always see every department
+          // (2026-12-14, owner 11:57 — the "My departments" view no longer hides calls).
+          const openAssigned = calledJobsFor({ items: pendingHandoverItems, user: currentUser, departments: scopeMine ? myDepartments : null });
           if (openAssigned.length === 0) return null;
           const byDept = openAssigned.reduce((acc, p) => {
             const d = p.assignedDepartment || "Unassigned";

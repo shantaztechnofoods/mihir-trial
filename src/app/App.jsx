@@ -74,6 +74,7 @@ import { createInwardHandlers } from "../modules/inward/handlers.js";
 import { createItemMasterHandlers } from "../modules/item-master/handlers.js";
 import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
+import { calledBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 (owner 11:57): "Department called" bell
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
 import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
@@ -994,6 +995,9 @@ export default function App() {
         desc:  `${(m && m.serialNo) || h.serialNo ? `S/N ${(m && m.serialNo) || h.serialNo} · ` : ""}from ${h.fromDepartment || "—"} → ${h.toDepartment}`,
       };
     }),
+    // 2026-12-14 (owner 11:57) — "Department called": every open Report Issue call to my
+    // departments (assigned + headed); Admin / Super Admin see every department's calls.
+    ...calledBellNotifications({ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines }),
     ...allItemsForNotif.filter((i) => i?.status === "critical").map((i) => ({
       id: stockAlertId("critical", i, bellNowMs), type: "critical",
       title: `Critical: ${i.name}`,
