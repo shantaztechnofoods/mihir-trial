@@ -17,6 +17,7 @@
       "CRITICAL_MODES",
       "JobHistory",
       "PendingJobRows",
+      "calledJobsFor",
       "canActOnPendingJob",
       "cleanPendingJobs",
       "dbUnscopedBy",
