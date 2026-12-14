@@ -86,17 +86,21 @@ function layoutLogin(host) {
 export const flightSeconds = (width) => Math.min(8, Math.max(4.5, (Number(width) || 0) / 210));
 
 // Run fn after the browser has painted the current frame (requestAnimationFrame → macrotask), so an input's
-// own feedback is on screen before heavier visual work. Falls back to a plain timeout without rAF.
-export function afterPaint(fn, raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : null) {
-  const h = { raf: 0, timer: 0 };
-  if (raf) h.raf = raf(() => { h.raf = 0; h.timer = setTimeout(fn, 0); });
-  else h.timer = setTimeout(fn, 0);
+// own feedback is on screen before heavier visual work — but never later than `cap` ms: when the main thread
+// is busy (the 3D logo's frames) rAF can be ~500 ms away, and the flight must still end at once.
+// Falls back to a plain timeout without rAF. fn runs exactly once.
+export function afterPaint(fn, raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : null, cap = 32) {
+  const h = { raf: 0, timer: 0, cap: 0, done: false };
+  const run = () => { if (h.done) return; h.done = true; clearTimeout(h.timer); clearTimeout(h.cap); fn(); };
+  if (raf) { h.raf = raf(() => { h.raf = 0; h.timer = setTimeout(run, 0); }); h.cap = setTimeout(run, cap); }
+  else h.timer = setTimeout(run, 0);
   return h;
 }
 export function cancelAfterPaint(h, caf = typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : null) {
   if (!h) return;
+  h.done = true;
   if (h.raf && caf) caf(h.raf);
-  clearTimeout(h.timer);
+  clearTimeout(h.timer); clearTimeout(h.cap);
 }
 
 export function paintFestive(host, place, fest) {

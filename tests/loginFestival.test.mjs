@@ -117,6 +117,17 @@ test("the tap that ends the flight paints first: the scene's restyle runs only a
   cancelAfterPaint(h, (id) => { cancelled = id; });
   await new Promise((r) => setTimeout(r, 5));
   assert.equal(cancelled, 9); assert.equal(ran, false);
+  // a busy main thread (no frame for a long time): the restyle still runs within the cap — the flight ends at once
+  const order2 = [];
+  afterPaint(() => order2.push("restyle"), () => 11, 10);   // this frame never comes
+  assert.deepEqual(order2, []);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(order2, ["restyle"], "capped: runs without waiting for a frame");
+  // the frame and the cap both come: the restyle runs exactly once
+  let n = 0; let f2 = null;
+  afterPaint(() => { n += 1; }, (cb) => { f2 = cb; return 12; }, 10);
+  f2(); await new Promise((r) => setTimeout(r, 30));
+  assert.equal(n, 1);
   // no rAF (old browser / tests): still deferred, never synchronous
   let late = false; afterPaint(() => { late = true; }, null); assert.equal(late, false);
   await new Promise((r) => setTimeout(r, 5)); assert.equal(late, true);
