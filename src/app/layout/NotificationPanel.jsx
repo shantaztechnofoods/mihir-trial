@@ -13,6 +13,7 @@ export function NotificationPanel({ notifications, dismissed, onClose, onNavigat
   const TYPE_CFG = {
     machine_waiting: { label: "Machine waiting for you", icon: "📥", color: "#c2410c", nav: "machines" },
     dept_called:     { label: "Department called",  icon: "📣", color: "#dc2626", nav: "machines" },
+    part_arrived:    { label: "Part arrived",       icon: "📦", color: "#0e7490", nav: "machines" },
     critical:      { label: "Critical Stock",     icon: "🔴", color: "#b91c1c", nav: "inventory" },
     warning:       { label: "Low Stock Alert",    icon: "🟠", color: "#b45309", nav: "inventory" },
     approval:      { label: "Approval Pending",   icon: "📋", color: "#2E50D6", nav: "pipeline" },

@@ -22,7 +22,7 @@ export function inTrialAccepted(m) {
 export function trialGroupMembers(machineLog, m) {
   if (!m) return [];
   if (!m.trialGroupId) return [m];
-  const others = (machineLog || []).filter((x) => x && sameId(x.trialGroupId, m.trialGroupId) && String(x.id) !== String(m.id))
+  const others = (machineLog || []).filter((x) => x && sameId(x.trialGroupId, m.trialGroupId) && !sameId(x.id, m.id))
     .sort((a, b) => Number(a.id) - Number(b.id));
   return [m, ...others];
 }
@@ -62,7 +62,7 @@ export function trialJoinCandidates(machineLog, m) {
   const groupSize = (gid) => log.filter((x) => x && sameId(x.trialGroupId, gid)).length;
   const myGroupSize = m.trialGroupId ? groupSize(m.trialGroupId) : 1;
   return log
-    .filter((x) => x && String(x.id) !== String(m.id) && inTrialAccepted(x))
+    .filter((x) => x && !sameId(x.id, m.id) && inTrialAccepted(x))
     .filter((x) => !(m.trialGroupId && sameId(x.trialGroupId, m.trialGroupId)))
     .filter((x) => !(m.trialGroupId && x.trialGroupId))
     .filter((x) => (x.trialGroupId ? groupSize(x.trialGroupId) : 1) + myGroupSize <= TRIAL_GROUP_MAX)

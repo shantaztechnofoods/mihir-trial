@@ -10,6 +10,7 @@
 // Display only: no store, no write, no React. A hand-over still on the rack
 // (release required, not released) has nobody asked to accept it, so it gets
 // no pill. Tested by tests/mtTimelineFlags.test.mjs.
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import { DISPLAY_STAGES } from "../../shared/machineStages.js";
 import { isAcceptOverdue, acceptOverdueMinutes, formatDuration } from "../../utils/handoverLogic.js";
 
@@ -25,7 +26,7 @@ export function timelineFlags({ machine = null, hold = null, handover = null, no
     out.holdTip = `On hold in ${dept || "—"} — ${s(hold.reason) || "no reason recorded"}`;
   }
   const h = handover;
-  if (h && h.status === "pending" && !(h.releaseRequired && !h.releasedAt) && String(h.machineId) === String(machine.id)) {
+  if (h && h.status === "pending" && !(h.releaseRequired && !h.releasedAt) && sameId(h.machineId, machine.id)) {
     const to = s(h.toDepartment);
     if (onTimeline(to)) {
       const late = isAcceptOverdue(h, machine, nowMs);

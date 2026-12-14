@@ -15,6 +15,7 @@
 // the buttons that already exist — nothing here decides permissions; callers
 // pass what the user may do (canDo) in.
 
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import { localIsoDate } from "../../stores/localDate.js";
 import { formatDuration } from "../../utils/handoverLogic.js";
 
@@ -39,7 +40,7 @@ export function checklistLeftFor(template, responses, machine) {
   if (!n) return 0;
   const dept = machine.currentDepartment || machine.stage;
   const since = machine.departmentEnteredAt ? Date.parse(machine.departmentEnteredAt) : 0;
-  const done = (responses || []).some((r) => r && String(r.machineId) === String(machine.id)
+  const done = (responses || []).some((r) => r && sameId(r.machineId, machine.id)
     && r.department === dept && (r.stage || "during_work") === "during_work"
     && (!since || !r.submittedAt || Date.parse(r.submittedAt) >= since));
   return done ? 0 : n;

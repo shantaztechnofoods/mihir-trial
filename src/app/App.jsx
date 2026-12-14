@@ -78,6 +78,7 @@ import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createBomTrialTemplateHandlers } from "../modules/bom/index.js";   // 2026-12-14 (owner 14:07): BOM trial report template + linked BOMs (migration 105)
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
 import { calledBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 (owner 11:57): "Department called" bell
+import { partArrivedBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 17:58 (owner): "Part arrived — collect from Store" bell
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createTrialGroupHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines (migration 104)
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
@@ -657,6 +658,11 @@ export default function App() {
   // login hydration below; also used as the rollback path when one of these
   // writes fails after an optimistic update.
   const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(adoptShared(x)); }); }, []);
+  // 2026-12-14 (owner 17:56, migration 106): a hand-over arriving for my department makes
+  // that machine's OPEN jobs readable to me (RLS), including jobs raised before the hand-over
+  // (owed BOM parts) that send no new pending-item event. Re-read the jobs with the hand-overs
+  // so the Accept screen's "Still pending" list shows them before accepting.
+  const rtHandoversAndJobs = useCallback(() => { rtHandovers(); rtPendingItems(); }, [rtHandovers, rtPendingItems]);
   const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(adoptShared(x)); }); }, []);
   const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(adoptShared(x)); }); }, []);
   const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(adoptShared(x)); }); }, []);
@@ -673,7 +679,7 @@ export default function App() {
     // table with no live subscription. The handover handlers re-fetch locally
     // after a write, which covers the SENDER's own screen and nobody else's:
     // the receiving department's tablet learned nothing until it was reloaded.
-    onHandoversChange: rtHandovers,
+    onHandoversChange: rtHandoversAndJobs,   // 106: also re-reads pending jobs (Accept sees the sender's open jobs)
     onPendingItemsChange:        rtPendingItems,
     onChecklistResponsesChange:  rtResponses,
     onRatingsChange:             rtRatings,
@@ -1013,6 +1019,8 @@ export default function App() {
     // 2026-12-14 (owner 11:57) — "Department called": every open Report Issue call to my
     // departments (assigned + headed); Admin / Super Admin see every department's calls.
     ...calledBellNotifications({ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines }),
+    // 2026-12-14 17:58 (owner) — a part owed to a machine is in stock now: tell the department holding it (+ Admin).
+    ...partArrivedBellNotifications({ items: pendingHandoverItems, pendingLog: safePending, machines: safeMachines, stockItems: allItemsForNotif, user: currentUser, settings }),
     ...allItemsForNotif.filter((i) => i?.status === "critical").map((i) => ({
       id: stockAlertId("critical", i, bellNowMs), type: "critical",
       title: `Critical: ${i.name}`,
@@ -1371,7 +1379,7 @@ export default function App() {
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
   const { handleSaveBomTrialTemplate, handleSetBomTrialLinks } = createBomTrialTemplateHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
-  const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
+  const { handleUpdateTrialCertificate, handleSaveTrialVideo, handleSkipTrialVideo } = createTrialCertificateHandlers(shell);   // 2026-12-14: + trial video (owner 17:56)
   const { handleJoinTrialGroup, handleLeaveTrialGroup } = createTrialGroupHandlers(shell);
   const trialGroupApi = { onJoin: handleJoinTrialGroup, onLeave: handleLeaveTrialGroup, currentUser, canDo };
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
@@ -1488,7 +1496,7 @@ export default function App() {
                               onReverseReceive={handleReverseReceive}
                               onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined}
                               onLowStockDraftsDone={handleLowStockDraftsDone} />,
-    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} trialGroupApi={trialGroupApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
+    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} onSaveTrialVideo={handleSaveTrialVideo} onSkipTrialVideo={handleSkipTrialVideo} trialGroupApi={trialGroupApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown
                                  only to roles that may issue a BOM, same as Outward. */

@@ -1,0 +1,14 @@
+/* "Not filled for N days" (owner 2026-12-14 17:58): an empty rack unit left unfilled for more than
+   48 h turns red. The crate's own colour variable is overridden, so the top band, the outline and
+   the face tint all go red; nothing else on the rack changes. */
+.rack-empty-red { background: #dc2626; color: #fff; }
+.rack-crate:has([data-rack-empty-overdue]) {
+  --crate: #dc2626 !important;
+  box-shadow: 0 0 0 2px #dc2626, 0 6px 14px rgba(220, 38, 38, .25) !important;
+}
+.rack-crate:has([data-rack-empty-overdue]) > div.bg-white { background: #fef2f2 !important; }
+html[data-theme="dark"] body .app-shell .rack-crate:has([data-rack-empty-overdue]) > div.bg-white:first-of-type { background: #3b1518 !important; }
+@media (prefers-reduced-motion: no-preference) {
+  .rack-empty-red { animation: rack-empty-pulse 2.4s ease-in-out 2; }
+}
+@keyframes rack-empty-pulse { 50% { opacity: .78; } }

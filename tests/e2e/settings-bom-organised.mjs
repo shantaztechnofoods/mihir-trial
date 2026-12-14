@@ -1,4 +1,4 @@
-// Machine Tracker Settings + Edit BOM organised into sections (2026-11-03).
+// Machine Tracker Settings + Edit BOM organised into sections (2026-11-03); real tabs (2026-12-14 17:47).
 // Layout only: checks the new headings exist and the key controls are still
 // reachable at desktop and phone width. LOCAL TEST DATA ONLY.
 import fs from "fs";
@@ -40,24 +40,75 @@ await p.locator("button, a").filter({ hasText: /^Outward/ }).first().click(); aw
 await p.locator('button[title="BOM actions"]').first().click(); await p.waitForTimeout(200);
 await p.getByRole("menu").getByText("Edit BOM").click(); await p.waitForTimeout(800);
 await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await p.waitForTimeout(500);
-const steps = await p.locator("[data-org-step] .org-step-title").allInnerTexts();
-// 2026-12-14 (owner 14:04 / 14:07): + 6 Trial report and 7 Linked machines, and a tab bar on top (every step stays on the page).
+const steps = await p.locator("[data-org-step] .org-step-title").allTextContents();
+// 2026-12-14 (owner 14:04 / 14:07): + 6 Trial report and 7 Linked machines.
 ok("BOM edit steps 1-7 in order", JSON.stringify(steps) === JSON.stringify(["Details", "Parts", "Time per department", "Checklists", "Machine photo", "Trial report", "Linked machines"]), JSON.stringify(steps));
-ok("step headings carry numbers 1-7", JSON.stringify(await p.locator("[data-org-step] .org-step-num").allInnerTexts()) === JSON.stringify(["1","2","3","4","5","6","7"]));
-ok("tab bar lists the 7 sections", JSON.stringify(await p.locator("[data-bom-edit-tab]").allInnerTexts()) === JSON.stringify(["Details", "Parts", "Department times", "Checklists", "Photo", "Trial report", "Linked machines"]));
-ok("Trial report step holds the form dropdown + builder + Save trial report", await p.locator('[data-org-step="trial"] #bom-trial-cert-form').count() === 1
-   && await p.locator('[data-org-step="trial"] [data-bom-trial-report]').count() === 1 && await p.getByRole("button", { name: "Save trial report" }).count() >= 1);
-ok("Linked machines step lists other BOMs with Save links", await p.locator('[data-org-step="links"] [data-btl-bom="R-10"]').count() === 1 && await p.getByRole("button", { name: "Save links" }).count() === 1);
+ok("step headings carry numbers 1-7", JSON.stringify(await p.locator("[data-org-step] .org-step-num").allTextContents()) === JSON.stringify(["1","2","3","4","5","6","7"]));
+const tabNames = () => p.locator("[data-bom-edit-tab]").evaluateAll((els) => els.map((e) => e.lastChild.textContent));
+ok("tab bar lists the 7 sections", JSON.stringify(await tabNames()) === JSON.stringify(["Details", "Parts", "Department times", "Checklists", "Photo", "Trial report", "Linked machines"]));
+// 2026-12-14 17:47 (owner): REAL tabs — a tab shows ONLY its own section.
+const tab = async (id) => { await p.locator(`[data-bom-edit-tab="${id}"]`).click(); await p.waitForTimeout(200); };
+const shown = () => p.locator("[data-org-step]").evaluateAll((els) => els.filter((e) => e.offsetParent !== null).map((e) => e.getAttribute("data-org-step")));
+ok("tablist roles: tablist + 7 tabs, Details selected first", await p.locator('[role="tablist"][data-bom-edit-tabs] [role="tab"]').count() === 7 && (await p.locator('[data-bom-edit-tab="details"]').getAttribute("aria-selected")) === "true");
+ok("first open shows ONLY Details", JSON.stringify(await shown()) === JSON.stringify(["details"]), JSON.stringify(await shown()));
+for (const id of ["parts", "time", "checklists", "photo", "trial", "links", "details"]) {
+  await tab(id);
+  ok(`tab ${id}: only its own section is shown, tab selected`, JSON.stringify(await shown()) === JSON.stringify([id]) && (await p.locator(`[data-bom-edit-tab="${id}"]`).getAttribute("aria-selected")) === "true", JSON.stringify(await shown()));
+}
+await p.locator('[data-bom-edit-tab="details"]').focus(); await p.keyboard.press("ArrowRight"); await p.waitForTimeout(150);
+ok("keyboard: → moves to Parts and focuses it", JSON.stringify(await shown()) === JSON.stringify(["parts"]) && await p.evaluate(() => document.activeElement?.getAttribute("data-bom-edit-tab")) === "parts");
+await p.keyboard.press("End"); await p.waitForTimeout(150);
+ok("keyboard: End opens Linked machines", JSON.stringify(await shown()) === JSON.stringify(["links"]));
+await tab("details");
+ok("Details holds BOM key + model name", await p.locator('[data-org-step="details"] input:visible').count() >= 2);
+await tab("parts");
+ok("Parts holds Add + Paste from Excel + Critical Items", await p.locator('[data-org-step="parts"]').getByRole("button", { name: "Add", exact: true }).isVisible()
+   && await p.locator('[data-org-step="parts"]').getByRole("button", { name: "Paste from Excel" }).isVisible() && await p.locator('[data-org-step="parts"]').getByText("Critical Items").count() >= 1);
+await tab("time");
+ok("Time step has days + hours for 4 departments", await p.locator('[data-org-step="time"] input[type=number]:visible').count() === 8);
+await tab("photo");
+ok("Machine photo field in step 5", await p.locator('[data-org-step="photo"] [data-bom-photo-field]').isVisible());
+await tab("links");
+ok("Linked machines step lists other BOMs with Save links", await p.locator('[data-org-step="links"] [data-btl-bom="R-10"]').isVisible() && await p.getByRole("button", { name: "Save links" }).isVisible());
+// Trial report: switches, Customise fields, tap-to-rename, + Add field, live preview, Reset to full form.
+await tab("trial");
+const tr = p.locator('[data-org-step="trial"]');
+ok("Trial report step holds the form dropdown + builder + preview + Save trial report", await tr.locator("#bom-trial-cert-form").isVisible()
+   && await tr.locator("[data-bom-trial-report]").count() === 1 && await tr.locator("[data-bte-preview]").isVisible() && await p.getByRole("button", { name: "Save trial report" }).first().isVisible());
+ok("one ON/OFF switch per section (5 + Sign-off always on)", await tr.locator('input[role="switch"]').count() === 5 && await tr.getByText("Always on").count() === 1);
+ok("field rows hidden until Customise fields", await tr.locator("[data-bte-field]").count() === 0);
+ok("preview shows Bhakhri Mode", await tr.locator('[data-btp-section="bhakhri"]').count() === 1);
+await tr.locator('[data-bte-section="bhakhri"] .bte-switch').click(); await p.waitForTimeout(150);
+ok("switch OFF: Bhakhri leaves the preview, listed as Hidden, Unsaved changes", await tr.locator('[data-btp-section="bhakhri"]').count() === 0
+   && (await tr.locator("[data-btp-hidden]").innerText()).includes("Bhakhri Mode") && await tr.getByText("Unsaved changes").count() === 1);
+await tr.locator('[data-bte-customise="checks"]').click(); await p.waitForTimeout(150);
+ok("Customise fields opens the Check Points rows", await tr.locator('[data-bte-field^="checks."]').count() === 16);
+const scroller = p.locator(".org-bom-edit").locator("xpath=ancestor::div[contains(@class,'overflow-y-auto')][1]");
+const scrolled = await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; return el.scrollTop; }); await p.waitForTimeout(200);
+const tbx = await p.locator("[data-bom-edit-tabs]").boundingBox(); const scx = await scroller.boundingBox();
+ok("tab bar stays on top after scrolling to the end of a long tab", scrolled > 300 && tbx && scx && tbx.y >= scx.y - 1 && tbx.y < scx.y + 20, JSON.stringify([scrolled, tbx, scx]));
+await scroller.evaluate((el) => { el.scrollTop = 0; }); await p.waitForTimeout(100);
+await tr.locator('[data-bte-field="checks.dbHeight"] [data-bte-rename]').click();
+await tr.locator('[data-bte-field="checks.dbHeight"] input.bte-lbl').fill("Die Board Height"); await p.keyboard.press("Enter"); await p.waitForTimeout(150);
+ok("tap a label to rename: preview shows the new name", (await tr.locator('[data-btp-field="checks.dbHeight"]').innerText()).includes("Die Board Height"));
+await tr.locator('[data-bte-section="electrical"] [data-bte-add-open]').click();
+await tr.locator('[data-bte-section="electrical"] input[aria-label="New field name"]').fill("Earth leakage");
+await tr.locator('[data-bte-section="electrical"] [data-bte-add-btn]').click(); await p.waitForTimeout(150);
+ok("+ Add field: tiny form adds a custom field, preview shows it", (await tr.locator('[data-btp-section="electrical"]').innerText()).includes("Earth leakage"));
+await tr.locator("[data-bte-reset]").click(); await p.waitForTimeout(150);
+ok("Reset to full form brings Bhakhri back and drops the custom field", await tr.locator('[data-btp-section="bhakhri"]').count() === 1 && !(await tr.locator('[data-btp-section="electrical"]').innerText()).includes("Earth leakage"));
 const sbd = await p.getByRole("button", { name: /Save BOM/ }).boundingBox();
 ok("Save BOM is right-sized on desktop (44-56px tall, not full width)", sbd && sbd.height >= 44 && sbd.height <= 56 && sbd.width < 400, JSON.stringify(sbd));
-ok("Details holds BOM key + model name", await p.locator('[data-org-step="details"] input').count() >= 2);
-ok("Parts holds Add + Paste from Excel + Critical Items", await p.locator('[data-org-step="parts"]').getByRole("button", { name: "Add", exact: true }).count() === 1
-   && await p.locator('[data-org-step="parts"]').getByRole("button", { name: "Paste from Excel" }).count() === 1 && await p.locator('[data-org-step="parts"]').getByText("Critical Items").count() >= 1);
-ok("Time step has days + hours for 4 departments", await p.locator('[data-org-step="time"] input[type=number]').count() === 8);
+ok("one Save BOM + Discard Changes", await p.getByRole("button", { name: /Save BOM/ }).count() === 1 && await p.getByRole("button", { name: "Discard Changes" }).count() === 1);
+// The tab is remembered while the drawer is open (leave edit mode and come back).
+await tab("photo");
+await p.getByRole("button", { name: "Discard Changes" }).click(); await p.waitForTimeout(300);
+await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await p.waitForTimeout(400);
+ok("tab remembered while the drawer is open (Photo)", JSON.stringify(await shown()) === JSON.stringify(["photo"]));
+// Checklists tab
+await tab("checklists");
 const glance = p.locator("[data-org-checklist-glance] button");
 ok("checklist glance shows 4 departments", await glance.count() === 4);
-ok("Machine photo field in step 5", await p.locator('[data-org-step="photo"] [data-bom-photo-field]').count() === 1);
-ok("one Save BOM + Discard Changes", await p.getByRole("button", { name: /Save BOM/ }).count() === 1 && await p.getByRole("button", { name: "Discard Changes" }).count() === 1);
 // Checklist editor: Enter adds the next step, buttons are big, Must do visible.
 await glance.first().click(); await p.waitForTimeout(300);
 await p.locator('[data-cl-dept="Assembly"] button').first().click(); await p.waitForTimeout(300);
@@ -70,6 +121,14 @@ await p.keyboard.type("Oil level");
 await p.getByRole("button", { name: /Save Checklist/ }).click(); await p.waitForTimeout(500);
 ok("saved checklist shows ✓ for Assembly at a glance", (await p.locator('[data-org-checklist-glance] button[data-dept="Assembly"]').getAttribute("data-has-checklist")) === "1");
 await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
+ok("phone: tab bar scrolls sideways inside itself", await p.locator("[data-bom-edit-tabs]").evaluate((n) => n.scrollWidth > n.clientWidth));
+await tab("links");
+const lb = await p.locator('[data-bom-edit-tab="links"]').boundingBox();
+ok("phone: the chosen last tab is scrolled into view, 44px tall", lb && lb.x >= 0 && lb.x + lb.width <= 390 + 1 && lb.height >= 44, JSON.stringify(lb));
+ok("phone: only Linked machines shown", JSON.stringify(await shown()) === JSON.stringify(["links"]));
+await tab("trial");
+const pv = await p.locator("[data-bte-preview]").boundingBox(); const fb = await p.locator('[data-bte-section="details"]').boundingBox();
+ok("phone: certificate preview sits ABOVE the switches", pv && fb && pv.y < fb.y, JSON.stringify([pv, fb]));
 ok("BOM edit: no sideways scroll at 390px", await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
 const sb = await p.getByRole("button", { name: /Save BOM/ }).boundingBox();
 ok("BOM edit: Save BOM 44-56px tall and not full width on phone", sb && sb.height >= 44 && sb.height <= 56 && sb.width < 390 - 32, JSON.stringify(sb));

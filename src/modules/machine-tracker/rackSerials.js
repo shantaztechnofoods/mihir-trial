@@ -8,6 +8,7 @@
 
 // One status → the words and colour shown on the rack. Same meaning as the
 // machine report's "Serial number" column.
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 export const RACK_SERIAL_STATUS = {
   serial:         { label: "Serials recorded", tone: "ok" },
   serial_partial: { label: "Serials missing",  tone: "warn" },
@@ -92,7 +93,7 @@ const serialsOf = (ci) => (ci && Array.isArray(ci.serials) ? ci.serials : []);
 export function machineIssueRows(machine, outwardLog = []) {
   if (!machine) return [];
   const sn = String(machine.serialNo || "");
-  return (outwardLog || []).filter((e) => e && ((machine.issueId && String(e.id) === String(machine.issueId)) || (e.ref === machine.bomKey && sn && e.serialNo === sn)));
+  return (outwardLog || []).filter((e) => e && ((machine.issueId && sameId(e.id, machine.issueId)) || (e.ref === machine.bomKey && sn && e.serialNo === sn)));
 }
 
 // Where serial `serial` of part `code` on `machine` was written:
@@ -111,7 +112,7 @@ export function locateSerial({ machine, outwardLog = [], pendingItems = [], audi
   const sn = String(machine.serialNo || "");
   if (sn && (auditLog || []).some((a) => a && a.type === "pending_fulfilled" && String(a.serialNo || "") === sn && a.itemCode === code && serialsOf(a.details && a.details.criticalInput).some((s) => String(s).trim() === t))) return { source: "stock_audit", editable: false };
   for (const p of pendingItems || []) {
-    if (!p || String(p.machineId) !== String(machine.id) || p.itemCode !== code) continue;
+    if (!p || !sameId(p.machineId, machine.id) || p.itemCode !== code) continue;
     for (const r of p.receipts || []) if (r && serialsOf(r.verification).some((s) => String(s).trim() === t)) return { source: "receipt", recordId: r.id, pendingItemId: p.id, editable: true };
     if (String(p.partSerialNo || "").trim() === t) return { source: "part_serial", recordId: p.id, editable: true };
   }
@@ -124,7 +125,7 @@ export function locateSerial({ machine, outwardLog = [], pendingItems = [], audi
 export function findSerialElsewhere({ machineLog = [], outwardLog = [], pendingItems = [], auditLog = [] }, code, serial, oldSerial = "") {
   const t = norm(serial);
   if (!t || !code || t === norm(oldSerial)) return null;
-  const machineName = (id) => { const m = (machineLog || []).find((x) => x && String(x.id) === String(id)); return m ? (m.serialNo || m.bomKey || `machine ${id}`) : `machine ${id}`; };
+  const machineName = (id) => { const m = (machineLog || []).find((x) => x && sameId(x.id, id)); return m ? (m.serialNo || m.bomKey || `machine ${id}`) : `machine ${id}`; };
   for (const e of outwardLog || []) {
     for (const it of (e && e.items) || []) if (it && it.code === code && serialsOf(it.criticalInput).some((s) => norm(s) === t)) return { label: e.serialNo || e.ref || "another machine" };
   }
@@ -161,7 +162,7 @@ export function applyOutwardSerialFix(outwardLog = [], recordId, code, oldSerial
   const o = String(oldSerial).trim(), n = String(newSerial).trim();
   let done = false;
   return (outwardLog || []).map((e) => {
-    if (done || !e || String(e.id) !== String(recordId)) return e;
+    if (done || !e || !sameId(e.id, recordId)) return e;
     const items = (e.items || []).map((it) => {
       if (done || !it || it.code !== code) return it;
       const next = swapFirst(serialsOf(it.criticalInput), o, n);
@@ -178,11 +179,11 @@ export function applyPendingSerialFix(pendingItems = [], loc, oldSerial, newSeri
   const o = String(oldSerial).trim(), n = String(newSerial).trim();
   return (pendingItems || []).map((p) => {
     if (!p || !loc) return p;
-    if (loc.source === "part_serial" && String(p.id) === String(loc.recordId) && String(p.partSerialNo || "").trim() === o) return { ...p, partSerialNo: n };
-    if (loc.source === "receipt" && String(p.id) === String(loc.pendingItemId)) {
+    if (loc.source === "part_serial" && sameId(p.id, loc.recordId) && String(p.partSerialNo || "").trim() === o) return { ...p, partSerialNo: n };
+    if (loc.source === "receipt" && sameId(p.id, loc.pendingItemId)) {
       let done = false;
       const receipts = (p.receipts || []).map((r) => {
-        if (done || !r || String(r.id) !== String(loc.recordId)) return r;
+        if (done || !r || !sameId(r.id, loc.recordId)) return r;
         const next = swapFirst(serialsOf(r.verification), o, n);
         if (!next) return r;
         done = true;
@@ -238,7 +239,7 @@ export function applyOutwardSerialAdd(outwardLog = [], recordId, code, newSerial
   const n = String(newSerial).trim();
   let done = false;
   return (outwardLog || []).map((e) => {
-    if (done || !e || String(e.id) !== String(recordId)) return e;
+    if (done || !e || !sameId(e.id, recordId)) return e;
     const lines = (e.items || []).map((it) => {
       if (done || !it || it.code !== code) return it;
       const t = serialAddTarget({ machine: { issueId: e.id }, outwardLog: [{ ...e, items: [it] }], items }, code);
@@ -275,7 +276,7 @@ export function machineSerialClash(machineLog = [], machine, newSerial) {
   if (!machine || !t || t === norm(machine.serialNo)) return null;
   const size = (slot) => (String(slot || "").match(/^[MR]-(\d+)-/) || [])[1] || "";
   for (const m of machineLog || []) {
-    if (!m || String(m.id) === String(machine.id)) continue;
+    if (!m || sameId(m.id, machine.id)) continue;
     if (m.bomKey === machine.bomKey && (m.formerSerials || []).some((f) => norm(f) === t)) return { label: `another ${m.bomKey} machine (its earlier serial)` };
     if (norm(m.serialNo) !== t) continue;
     if (m.bomKey === machine.bomKey) return { label: `another ${m.bomKey} machine (${m.status === "completed" || m.stage === "Ready" ? "Ready" : m.stage || "—"})` };
@@ -292,8 +293,8 @@ export function applyMachineSerialChange({ machineLog = [], outwardLog = [], pen
   const n = String(newSerial).trim(), o = String((machine && machine.serialNo) || "").trim();
   const mine = new Set(machineIssueRows(machine, outwardLog).map((e) => String(e.id)));
   return {
-    machineLog: (machineLog || []).map((m) => (m && String(m.id) === String(machine.id) ? { ...m, serialNo: n, formerSerials: [...(Array.isArray(m.formerSerials) ? m.formerSerials : []), o].filter((x, i, l) => x && x !== n && l.indexOf(x) === i) } : m)),
+    machineLog: (machineLog || []).map((m) => (m && sameId(m.id, machine.id) ? { ...m, serialNo: n, formerSerials: [...(Array.isArray(m.formerSerials) ? m.formerSerials : []), o].filter((x, i, l) => x && x !== n && l.indexOf(x) === i) } : m)),
     outwardLog: (outwardLog || []).map((e) => (e && mine.has(String(e.id)) && String(e.serialNo || "").trim() === o ? { ...e, serialNo: n } : e)),
-    pendingLog: (pendingLog || []).map((p) => (p && String(p.serialNo || "").trim() === o && o && ((machine.issueId && String(p.issueId) === String(machine.issueId)) || (!p.issueId && p.bomKey === machine.bomKey)) ? { ...p, serialNo: n } : p)),
+    pendingLog: (pendingLog || []).map((p) => (p && String(p.serialNo || "").trim() === o && o && ((machine.issueId && sameId(p.issueId, machine.issueId)) || (!p.issueId && p.bomKey === machine.bomKey)) ? { ...p, serialNo: n } : p)),
   };
 }

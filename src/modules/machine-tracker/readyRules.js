@@ -7,13 +7,14 @@
 // (MachinePage openFinishModal), Finish & Transfer Trial → Ready and Accept into Ready
 // (handlers.js). Change stage never reaches Ready (refused there already).
 
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 
 // The open pending jobs on this machine: faults and owed jobs alike, judged by the
 // store's own pendingItemIsOpen (a PART that is fully received is done even while its
 // status is still "open", so it never blocks).
 export const openJobsBlockingReady = (pendingItems, machineId) =>
-  (pendingItems || []).filter((p) => p && String(p.machineId) === String(machineId) && pendingItemIsOpen(p));
+  (pendingItems || []).filter((p) => p && sameId(p.machineId, machineId) && pendingItemIsOpen(p));
 
 const jobLabel = (p) => {
   const what = String(p.itemName || p.itemCode || p.description || "Pending job").trim();

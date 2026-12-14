@@ -107,7 +107,7 @@ test("03#2 another admin can press Accept again on a half-saved Accept into Read
   assert.equal(canResumeAccept(halfAccepted(), { id: 3, pendingHandoverId: null }, { id: "u-admin-2", role: "Admin" }), false, "machine already moved");
   assert.equal(canResumeAccept({ ...halfAccepted(), status: "pending" }, stuckMachine, { id: "u-admin-2", role: "Admin" }), false);
   // both call sites pass the user object (not only the id)
-  assert.match(H, /canResumeAccept\(handover, machineLog\.find\(\(m\) => String\(m\.id\) === String\(handover\.machineId\)\), currentUser, authCanDo\)/);
+  assert.match(H, /canResumeAccept\(handover, machineLog\.find\(\(m\) => sameId\(m\.id, handover\.machineId\)\), currentUser, authCanDo\)/);
   assert.match(P, /!canResumeAccept\(live, liveMachine, currentUser, canDo\)/);
 });
 test("01#6 the automatic repair runs on an admin's screen without departments (Ready is nobody's department)", () => {

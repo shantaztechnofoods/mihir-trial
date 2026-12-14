@@ -9,6 +9,7 @@
     "CRITICAL_MODES",
     "JobHistory",
     "PendingJobRows",
+    "arrivedPartLines",
     "callDepartmentsFor",
     "calledBellNotifications",
     "calledJobsFor",
@@ -18,9 +19,12 @@
     "emptyPendingJob",
     "fitToastTitle",
     "flagField",
+    "holdingDepartment",
     "isCallAdmin",
     "newReceiptKey",
     "normalizePendingJob",
+    "owedPartLines",
+    "partArrivedBellNotifications",
     "pendingItemsProblem",
     "pendingJobActorDepartment",
     "pendingJobNeedsClose",
@@ -59,6 +63,7 @@
       "utils/handoverLogic.js",
       "utils/holdRule.js",
       "utils/rackSlots.js",
+      "utils/sameId.js",
       "utils/stockEntryUndo.js"
     ]
   },

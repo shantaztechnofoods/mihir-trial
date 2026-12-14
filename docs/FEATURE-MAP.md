@@ -418,6 +418,19 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **BOM edit tabs** (owner 2026-12-14 14:04): a sticky tab bar on top of BOM edit — Details · Parts · Department times · Checklists ·
   Photo · Trial report · Linked machines (`BomEditTabs`, `bom/BomTrialReport.jsx`, `[data-bom-edit-tab]`). A tab scrolls to its
   numbered step (1–7); every step stays on the page, nothing is hidden or removed.
+  **Since owner 2026-12-14 17:47 ("पर्टिकुलर जिसके डिटेल पे क्लिक किया तो उसके डिटेल का ही") REAL tabs** (`bom/BomEditTabs.jsx`,
+  re-exported by `BomTrialReport.jsx`): a tab shows ONLY its step; the other steps stay mounted and are hidden by CSS
+  (`.org-bom-edit[data-bom-tab]`), so nothing typed is lost and Save BOM saves the same data. ARIA tablist/tab/tabpanel,
+  ← → Home End; tab kept while the drawer is open (`editTab` in `BOMDrawer.jsx`); phone: the bar scrolls sideways (44 px tabs).
+  A Save error of another tab (BOM key → Details, department times → Department times) opens that tab and shows above Save BOM with
+  "Open <tab>" (`BomTabError`). Every control is still reachable, under its tab (role-visibility opens "Trial report" for the form choice).
+* **Trial report — easy mode** (owner 2026-12-14 17:47): one big ON/OFF switch per section, names renamed by tapping them
+  ("Tap to rename"), single fields / speeds / ↑ ↓ folded under "Customise fields", "+ Add field" opens a tiny form, and a live
+  "Certificate preview" (`TrialCertPreview`, model `bom/trialPreviewModel.js` → `trialPreviewModel`) beside the builder on a laptop
+  and above it on a phone; hidden sections are listed under the preview. Same template and save as below.
+* **Checklists tab — easier** (owner 2026-12-14 17:47): `BomChecklistsPanel` shows per department "n/2 lists made", and names the two
+  lists by when workers tick them — "When accepting" (Before receive) and "When sending" (Before transfer); an empty list says what to
+  type and tap; ↑ ↓ reorder also on a phone (own row of 44 px buttons).
 * **Trial report builder per BOM** (owner 2026-12-14 14:04 / 14:07: "कस्टमाइज मैं अपने BOM से ही कर सकूँ ट्रायल रिपोर्ट"): step 6
   "Trial report" (`BomTrialReportStep`) lists every section of the Standard Trial Certificate (Details, Khakhra Mode with Speed 1/2/3,
   Bhakhri Mode, Check Points, Electrical Load, Sign-off) with an ON/OFF switch per section, per field and per speed, a rename box for
@@ -608,6 +621,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   → `handleFillRack` `handlers.js:223` (reserve that unit, open that rack's BOM; `handleReserveRackSlot` `:216`);
   **Assign here** (pin a machine to a slot) `MachinePage.jsx:5029` → `handleAssignRackSlot` `handlers.js:243`; **Remove from rack (restore materials to stock)** `MachinePage.jsx:5122`;
   R-crate "Issue now (received)" `MachinePage.jsx:3118`; "BOM Ready · N Pending" chip `MachinePage.jsx:2934`.
+  **Not filled for N days** (owner 2026-12-14 17:56 / 17:58): an empty unit (Fill Rack) left unfilled for MORE than 48 h of clock
+  time turns the crate red with "Not filled for N days" (`RackEmptyAge.jsx`, `rackEmptyAge.js` `rackEmptySince` / `rackEmptyAge`,
+  `rackEmptyAge.css`; `data-rack-empty-overdue`; tooltip "Empty since <IST date, time> IST"). When a unit was emptied comes from
+  migration **108** `machine_log.rack_left_slot` / `rack_left_at` (stamped by trigger `machine_log_zz_rack_left_stamp` when a machine
+  leaves its unit; backfilled from `rack_slot_released` audit rows) or a released rack hand-over; no evidence → never red. Display only.
+  Tests `tests/partArrivedRackRed.test.mjs`, `tests/db/108_rack_left_stamp_tests.sql`, e2e `tests/e2e/part-arrived-rack-red.mjs`.
 * **Critical part serials on the rack** (owner 2026-12-10 11:04 IST: "जो हमने बीओएम करके रैक में रखा है ... क्रिटिकल आइटम ... उसके सीरियल नंबर क्या है ... उसकी फैसिलिटी ही नहीं है। तो वो तो होना चाहिए";
   preview approved 14:23 IST: "हाँ, रैक सीरियल वाला ठीक है, आप वैसे ही करो और अच्छे से ऑर्गेनाइज लगे"), read-only: a rack card whose machine has critical
   parts shows a **"🔖 Serials (N)"** chip (`data-rack-serials-chip`); one tap opens the Rack Details panel on its new **Critical Serials** tab
@@ -693,8 +712,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   **Checklist remarks travel**: `RemarksNote` (`data-card-remarks`) on the Active Builds card, the staff "To accept" and "In your department"
   cards; the Accept screen's **Still pending** list (`AcceptStillPending`) shows each job's remark (`data-accept-still-remark`) and
   "Remarks from <dept> · still pending" from the hand-over's saved Before Transfer checklist (`data-accept-remarks`, `machineRemarks`).
-  Known gap, separate PR (RLS, needs human review): in Supabase mode a scoped receiving-department user cannot read the sender's open
-  jobs before Accept (`pending_handover_items_select`); the checklist remarks above still show because `checklist_responses` is readable.
+  **Accept sees the sender's open jobs** (owner 2026-12-14 17:56, migration 106, own RLS PR): while a hand-over to department X is
+  pending, X's users (and heads of X) may READ that machine's OPEN pending jobs (checklist remarks, owed parts, faults) and their
+  receipts — `pending_handover_items_select` gains one arm via `my_incoming_handover_machine_ids()`; read-only, no write right added,
+  nobody else gains. App: a hand-over change also re-reads the pending jobs (`rtHandoversAndJobs`), so jobs raised before the hand-over
+  (owed BOM parts) reach the Accept screen. Tests: `tests/db/106_accept_sees_sender_jobs_tests.sql`, `tests/acceptSeesSenderJobs106.test.mjs`.
   **Part received** (owner 11:57): a CRITICAL item (Item Master or marked critical) needs its serial number per unit, whatever the Item
   Master input type; a normal item a simple OK tick; every receipt needs **Received by** (defaults to the login's name) and a
   **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb
@@ -726,6 +748,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   from an Admin head): MT "Departments called" bell + panel, staff "Pending jobs for your department", and the main bell alert
   **Department called** (`dept_called`, `calledBellNotifications`, opens Machine Tracker). Live via realtime `pending_handover_items`.
   `handleRaisePendingItem` compares machine ids as strings. Test `tests/mtCallDepartment.test.mjs`.
+* **Part arrived — collect from Store** (owner 2026-12-14 17:56 / 17:58): main bell alert `part_arrived` (`pending-jobs/partArrived.js`
+  `partArrivedBellNotifications`, `arrivedPartLines`, `owedPartLines`, `holdingDepartment`): an open pending job with a part (Stores owed /
+  not issued at BOM Outward / any job naming an item) or a BOM-short Pending Materials line of a machine in production, whose still-owed qty
+  is now covered by Item Master stock (one item owed to several machines is shared out oldest first) →
+  "Part arrived for <BOM> <serial>: <item> × qty — collect from Store". Seen by the department holding the machine (BOM Issued = Assembly;
+  assigned + headed departments) and Admin / Super Admin; opens Machine Tracker; dismissible per alert (id = job + qty). Derived from data,
+  no table, live via realtime. Test `tests/partArrivedRackRed.test.mjs`.
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
   **Release only while held** (owner, 2026-12-09 09:48 IST, `src/utils/holdRule.js`): a machine ON HOLD allows ONLY Release. Start production
@@ -912,6 +941,27 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   without a snapshot prints as before. A correction of a saved certificate keeps the template it was filled with. SRM BOMs keep the SRM
   form. Joined trial (#617): the opening machine's BOM template is used (linked BOMs share one); a correction of a joined certificate is
   now saved on EVERY machine of the group (`tcGroupPeerIds`, `handleUpdateTrialCertificate`).
+* **Trial video before the certificate, QR on the certificate** (owner 2026-12-14 17:56, approved 17:58; migration 107; Edge Function
+  `trial-video`). A NEW Trial → Ready opens on step 1 "Upload the machine's trial video" (`TcVideoGate`, `trial-certificate/TcVideoGate.jsx`):
+  big "Upload trial video" (phone camera, `accept="video/*" capture="environment"`) + "Choose from gallery"; progress % and MB, "Weak Wi-Fi —
+  trying again (N)…", Retry after a pause (continues where Drive stopped); "Fill trial report →" unlocks only after the upload is saved.
+  The bytes go straight from the phone to Google Drive in 8 MB pieces (resumable session opened by `trial-video`; `trialVideoUpload.js`,
+  `createTrialVideoUploader`), into the folder **"Trial Videos"** of the ERP's connected Drive (Settings → Data & Backup → Connect Google Drive,
+  mihir.shantaz@gmail.com; created automatically inside the backup root folder). Name `<BOM> <serial> <YYYY-MM-DD>.<ext>` (`tvFileName`;
+  a joined group names every machine). The file is shared **"anyone with the link can view"** (the QR must open on any phone).
+  **Never blocks the factory** (rule 51): when the step opens the app asks the server (`probe`); Drive NOT connected, or the `trial-video`
+  server not deployed / not reachable (asked twice) → amber "Trial video skipped — Google Drive not connected (ask Admin to connect
+  mihir.shantaz@gmail.com)" (or "… the video upload service is not reachable (tell Admin)"), "Fill trial report" stays enabled, an amber
+  banner stays on the form, the certificate is saved with `trialVideo: { skipped: true, reason, skippedBy, skippedAt }` (no QR) and audit
+  `trial_video_skipped` is written per machine (`handleSkipTrialVideo` `handlers.js:125`). "Check again" after Admin connects Drive → the
+  video is required again. When Drive IS connected the video stays required. The link
+  `{ fileId, url, name, uploadedBy, uploadedAt }` is saved on `machine_log.trial_video` right after the upload, on every machine of a joined
+  trial group (`handleSaveTrialVideo` `handlers.js:79`, audit `trial_video_uploaded`), and on the certificate (`trialCertificate.trialVideo`)
+  at Confirm. Preview / print / reports: below the signatures a QR code of the link, "Scan to watch the trial video" (`TcVideoQr`,
+  `trial-certificate/TcVideoQr.jsx`; pinned `qrcode-generator@1.4.4`, no network). A certificate without a video renders exactly as before.
+  Correction form and certificate view show the video line (`TcVideoPanel`) with "Open video"; Admin / Super Admin can "Replace video"
+  (audit `trial_video_replaced`). Local / offline mode (no server) has no Drive: the form opens directly as before. Rules `trialVideoRules.js`
+  (tests `tests/trialVideo.test.mjs`); e2e `tests/e2e/trial-video.mjs` (Drive mocked, 390 + 1366).
 
 ---
 
@@ -1476,6 +1526,8 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleUpdateMachineStage` | `src/modules/machine-tracker/handlers.js:42` |
 | `handleUpdatePO` | `src/modules/order-pipeline/handlers.js:89` |
 | `handleUpdateStock` | `src/app/App.jsx:1023` |
+| `handleSaveTrialVideo` | `src/modules/trial-certificate/handlers.js:79` |
+| `handleSkipTrialVideo` | `src/modules/trial-certificate/handlers.js:125` |
 | `handleUpdateTrialCertificate` | `src/modules/trial-certificate/handlers.js:15` |
 | `handleUploadAttachment` | `src/modules/machine-tracker/handlers.js:1367` |
 | `HistoryPage` | `src/modules/reports/HistoryPage.jsx:208` |

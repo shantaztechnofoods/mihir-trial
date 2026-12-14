@@ -2,6 +2,7 @@
 // /hunt/outward-bom-mt.md findings 3, 5 and 8). Pure guards: a valid flow
 // behaves exactly as before. No React. The database access is injected, so
 // every helper is unit-tested in tests/mtOutwardGuards.test.mjs.
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import { acceptScopeOk } from "../../utils/handoverLogic.js";
 import { isAdminUser } from "../../utils/stockEntryUndo.js";
 import { createLostReplyTracker } from "./mtSafety.js";
@@ -53,7 +54,7 @@ export function findStuckCancelled(machines, handovers, nowMs = Date.now(), minA
     if (!m || m.pendingHandoverId == null) continue;
     const h = byId.get(String(m.pendingHandoverId));
     if (!h || h.status !== "cancelled") continue;
-    if (String(h.machineId) !== String(m.id)) continue;
+    if (!sameId(h.machineId, m.id)) continue;
     const at = Date.parse(h.cancelledAt || "");
     if (Number.isFinite(at) && nowMs - at < minAgeMs) continue;
     out.push({ machine: m, handover: h });
@@ -80,7 +81,7 @@ export async function repairCancelledLink({ machine, handover, readLock, readHan
   const [lock, fresh] = await Promise.all([readLock(machine.id), readHandover(handover.id)]);
   if (!lock || !fresh) return { skipped: "unread" };
   if (fresh.status !== "cancelled") return { skipped: "not-cancelled" };
-  if (lock.pendingHandoverId == null || String(lock.pendingHandoverId) !== String(handover.id)) return { skipped: "not-linked" };
+  if (lock.pendingHandoverId == null || !sameId(lock.pendingHandoverId, handover.id)) return { skipped: "not-linked" };
   const entry = { stage: lock.stage || machine.stage, date: note.date, note: note.text };
   const r = await write(machine.id, {
     entries: [entry],

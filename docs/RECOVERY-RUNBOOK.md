@@ -215,6 +215,7 @@ Deploy each folder with the Supabase CLI (not Vercel): `supabase link --project-
 | `ai-assistant` | AI Assistant (Gemini) | needs `GEMINI_API_KEY` |
 | `db-backup` | daily DB backup ZIP into `erp-db-backups` | `verify_jwt = false` (config.toml); called by pg_cron with the token from migration 095 |
 | `drive-backup` | Google Drive connection + backup control | `verify_jwt = false`; needs the Google + GitHub secrets |
+| `trial-video` | Trial video upload to Google Drive ("Trial Videos" folder, resumable upload, link sharing) before the Trial Certificate (2026-12-14) | `verify_jwt = true`; reuses the Drive connection of `drive-backup` (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` + the stored refresh token) |
 | `voice-transcribe` | voice notes to text | needs `GEMINI_API_KEY` |
 | `whatsapp-agent`, `whatsapp-send` | WhatsApp relay | API key + plugin id are typed in WhatsApp Settings (kept in `settings`, hidden in backups) |
 

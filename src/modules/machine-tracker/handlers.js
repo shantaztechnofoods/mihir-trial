@@ -4,7 +4,7 @@
 // pages exactly as before. FROZEN, and LOCKED in ERP LIVE: change only with the owner's yes.
 // acceptHistoryEntry / promoteAcceptedMachine are also returned: App.jsx's stuck-accept
 // repair (repairStuckAcceptRef, run from an effect) calls them.
-import { appendAuditWithUser } from "../../auth/auditStore.js";
+import { appendAuditWithUser } from "../../auth/auditStore.js"; import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): safe id compare
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, releaseMachineHold as machineReleaseHold, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
@@ -40,13 +40,13 @@ export function createMachineTrackerHandlers(shell) {
   const updateMachineStageOnce = async (machineId, newStage) => {
     const dateStr = fmtDate(new Date());
     const nowIso = new Date().toISOString();
-    const machine = machineLog.find((m) => m.id === machineId); const heldStage = refuseIfHeld(machine, (msg) => flashSaveError("Stage not changed", `${machine.bomKey || ""}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${msg}`)); if (heldStage) return heldStage;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
+    const machine = machineLog.find((m) => sameId(m.id, machineId)); const heldStage = refuseIfHeld(machine, (msg) => flashSaveError("Stage not changed", `${machine.bomKey || ""}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${msg}`)); if (heldStage) return heldStage;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
     const isComplete = newStage === "Ready";
     // 2026-11-02 — an admin override never cuts across an open hand-over: the
     // receiving department would accept into a stage the machine has already
     // left, and the handover row would point at the wrong department.
     const openHandover = !!(machine && machine.pendingHandoverId)
-      || (handovers || []).some((h) => h && h.status === "pending" && String(h.machineId) === String(machineId));
+      || (handovers || []).some((h) => h && h.status === "pending" && sameId(h.machineId, machineId));
     if (openHandover) {
       const msg = "This machine has a hand-over awaiting acceptance. Accept it, or pull it back, before changing the stage.";
       flashSaveError("Stage not changed", `${machine?.bomKey || ""}${machine?.serialNo ? ` · ${machine.serialNo}` : ""}: ${msg}`);
@@ -84,7 +84,7 @@ export function createMachineTrackerHandlers(shell) {
     // transaction, keep the local entry only (mirror:false — no duplicate).
     const auditStage = (dbAudited) => appendAuditWithUser(stageAuditEntry, dbAudited ? { mirror: false } : undefined);
     setMachineLog((prev) => prev.map((m) => {
-      if (m.id !== machineId) return m;
+      if (!sameId(m.id, machineId)) return m;
       return {
         ...m,
         stage:         newStage,
@@ -166,7 +166,7 @@ export function createMachineTrackerHandlers(shell) {
           fullHistory: [...(m.history || []), entry],
           expectedStage: "BOM Issued",
           updates: { stage: "Assembly", status: "active", currentDepartment: "Assembly", departmentEnteredAt: nowIso },
-        });
+        }).catch((e) => ({ success: false, error: e?.message || String(e) })); // hardening 2026-12-14: a throw shows "not saved", never a silent loss
       })).then((results) => {
         if (results.some((r) => r.stale)) {
           flashSaveError("Start Production", STALE_MACHINE_MSG);
@@ -236,16 +236,16 @@ export function createMachineTrackerHandlers(shell) {
   // Pin one rack machine to one exact slot. Refuses a taken slot, a slot of
   // another model's rack, or a machine that is not on the rack.
   const handleAssignRackSlot = async (machineId, slotId) => {
-    const machine = machineLog.find((m) => String(m.id) === String(machineId)); const heldSlot = refuseIfHeld(machine); if (heldSlot) return heldSlot;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
+    const machine = machineLog.find((m) => sameId(m.id, machineId)); const heldSlot = refuseIfHeld(machine); if (heldSlot) return heldSlot;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
     const awaiting = new Set((handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).map((h) => String(h.machineId)));
     const chk = canAssignSlot(machine, slotId, rackViewLog(machineLog, handovers), awaiting);
     if (!chk.ok) return { success: false, error: chk.error };
     const prevSlot = machine.rackSlot || null;
-    setMachineLog((prev) => prev.map((m) => (String(m.id) === String(machineId) ? { ...m, rackSlot: slotId } : m)));
+    setMachineLog((prev) => prev.map((m) => (sameId(m.id, machineId) ? { ...m, rackSlot: slotId } : m)));
     if (isSupabaseEnabled()) {
       const r = await machineUpdate(machine.id, { rackSlot: slotId });
       if (!r.success) {
-        setMachineLog((prev) => prev.map((m) => (String(m.id) === String(machineId) ? { ...m, rackSlot: prevSlot } : m)));
+        setMachineLog((prev) => prev.map((m) => (sameId(m.id, machineId) ? { ...m, rackSlot: prevSlot } : m)));
         return { success: false, error: r.error || "Could not save the slot" };
       }
     } else {
@@ -266,7 +266,7 @@ export function createMachineTrackerHandlers(shell) {
   const clearRackSlot = async (machine, why) => {
     if (!machine || !machine.rackSlot) return { success: true, noop: true };
     const slotId = machine.rackSlot;
-    setMachineLog((prev) => prev.map((m) => (String(m.id) === String(machine.id) ? { ...m, rackSlot: null } : m)));
+    setMachineLog((prev) => prev.map((m) => (sameId(m.id, machine.id) ? { ...m, rackSlot: null } : m)));
     const r = await machineUpdate(machine.id, { rackSlot: null });
     if (!r.success) notSaved(`Rack slot clear (${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""})`, r.error);
     logAudit({
@@ -332,7 +332,7 @@ export function createMachineTrackerHandlers(shell) {
   }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     if (!canFinishTransfer(authCanDo)) return { success: false, error: "You do not have permission to finish and transfer (Machines → Finish & Transfer)." };
-    const machine = machineLog.find((m) => m.id === machineId);
+    const machine = machineLog.find((m) => sameId(m.id, machineId));
     if (!machine) return { success: false, error: "Machine not found" };
     // 2026-12-09 — a Finish popup left open while the machine moved on: refuse.
     const machineDeptNow = machine.currentDepartment || machine.stage;
@@ -488,7 +488,7 @@ export function createMachineTrackerHandlers(shell) {
     if (res.adopted && isSupabaseEnabled()) {
       const linked = await fetchMachineLockState(machineId);
       if (adoptedAlreadyLinked(linked, res.handover.id)) {
-        setHandovers((prev) => [res.handover, ...prev.filter((h) => h.id !== res.handover.id)]);
+        setHandovers((prev) => [res.handover, ...prev.filter((h) => !sameId(h.id, res.handover.id))]);
         rtMach();
         return { success: false, error: SENT_ELSEWHERE_MSG };
       }
@@ -501,7 +501,7 @@ export function createMachineTrackerHandlers(shell) {
     const dateStr = fmtDate(new Date());
     const historyNote = `Finished ${fromDepartment} → ${toDepartment} (awaiting accept)`;
     setMachineLog((prev) => prev.map((m) =>
-      m.id === machineId
+      sameId(m.id, machineId)
         ? { ...m, pendingHandoverId: res.handover.id,
             history: [...(m.history || []), { stage: m.stage, date: dateStr, note: historyNote }],
             ...(trialCertificate ? { trialCertificate } : {}) }
@@ -517,7 +517,7 @@ export function createMachineTrackerHandlers(shell) {
         // its answer was lost), so the history line is not written twice.
         if (attempt > 0) {
           const fresh = await fetchMachineLockState(machineId);
-          if (fresh && String(fresh.pendingHandoverId) === String(res.handover.id)) return { success: true };
+          if (fresh && sameId(fresh.pendingHandoverId, res.handover.id)) return { success: true };
         }
         return machineAppendHistory(machineId, { entries: [sentEntry], fullHistory: [...(machine.history || []), sentEntry], updates: machUpd });
       });
@@ -527,19 +527,19 @@ export function createMachineTrackerHandlers(shell) {
         const undo = await adminCancelHandover(res.handover.id, "Auto-cancelled: the machine could not be linked to this hand-over (save failed)");
         // Put the screen back the way it was (the optimistic link above).
         setMachineLog((prev) => prev.map((m) =>
-          m.id === machineId && m.pendingHandoverId === res.handover.id
+          sameId(m.id, machineId) && sameId(m.pendingHandoverId, res.handover.id)
             ? { ...m, pendingHandoverId: machine.pendingHandoverId || null, history: machine.history || [],
                 ...(trialCertificate ? { trialCertificate: machine.trialCertificate } : {}) }
             : m
         ));
         if (undo.success) {
-          setHandovers((prev) => [undo.handover, ...prev.filter((h) => h.id !== res.handover.id)]);
+          setHandovers((prev) => [undo.handover, ...prev.filter((h) => !sameId(h.id, res.handover.id))]);
           transferringRef.current.delete(machineId);
           return { success: false, error: `Could not save — please try again. (${label}: ${link.error || "machine not updated"})` };
         }
         // The cancel failed too: the hand-over row stays pending, so show it
         // (the duplicate check above then blocks a second one) and say so.
-        setHandovers((prev) => [res.handover, ...prev.filter((h) => h.id !== res.handover.id)]);
+        setHandovers((prev) => [res.handover, ...prev.filter((h) => !sameId(h.id, res.handover.id))]);
         rtMach();
         flashSaveError("Finish & Transfer",
           `${label}: the hand-over was recorded but the machine was not linked to it, and it could not be cancelled automatically — ${link.error || "unknown error"}. Use Undo or ask an admin to pull it back, then send again.`);
@@ -559,7 +559,7 @@ export function createMachineTrackerHandlers(shell) {
 
     // Refresh handovers list locally — realtime will catch up but immediate
     // UI feedback matters more.
-    setHandovers((prev) => [res.handover, ...prev.filter((h) => h.id !== res.handover.id)]);
+    setHandovers((prev) => [res.handover, ...prev.filter((h) => !sameId(h.id, res.handover.id))]);
 
     logAudit({
       type: "handover_sent", module: "Machine",
@@ -672,7 +672,7 @@ export function createMachineTrackerHandlers(shell) {
       const saved1 = await saveJob();
       const pr = saved1.adopted ? { success: true, item: saved1.found } : saved1;
       if (pr.success) {
-        setPendingHandoverItems((prev) => [pr.item, ...prev.filter((x) => x.id !== pr.item.id)]);
+        setPendingHandoverItems((prev) => [pr.item, ...prev.filter((x) => !sameId(x.id, pr.item.id))]);
         logAudit({
           type: "pending_item_raised", module: "Machine",
           action: `Job owed by ${fromDepartment}: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`,
@@ -743,7 +743,7 @@ export function createMachineTrackerHandlers(shell) {
     const newStage = handover.toDepartment;
     const isComplete = newStage === "Ready";
     setMachineLog((prev) => prev.map((m) =>
-      String(m.id) === String(handover.machineId)
+      sameId(m.id, handover.machineId)
         ? {
             ...m,
             stage:               newStage,
@@ -784,7 +784,7 @@ export function createMachineTrackerHandlers(shell) {
     }));
     if (r.success && r.alreadyMoved) {
       // Our optimistic line was never written — show the database truth.
-      setMachineLog((prev) => prev.map((m) => String(m.id) === String(handover.machineId) ? machine : m));
+      setMachineLog((prev) => prev.map((m) => sameId(m.id, handover.machineId) ? machine : m));
       rtMach();
       return r;
     }
@@ -794,7 +794,7 @@ export function createMachineTrackerHandlers(shell) {
       // can finish it even when the refetch below also fails. (This may briefly
       // hide a realtime change to that machine until rtMach() answers; low
       // risk — the machine is locked by its pending hand-over meanwhile.)
-      setMachineLog((prev) => prev.map((m) => String(m.id) === String(handover.machineId) ? machine : m));
+      setMachineLog((prev) => prev.map((m) => sameId(m.id, handover.machineId) ? machine : m));
       rtMach();   // show the DB truth when it can be read
     }
     return r;
@@ -802,7 +802,7 @@ export function createMachineTrackerHandlers(shell) {
 
   const handleAcceptHandover = async ({ handoverId, password, pendingItemsToRaise = [], checklistTemplate = null, checklistAnswers = null, stage = null, department = null, acceptTeamMembers = [], signatureSvg = null, holdReason = "" }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
-    const handover = handovers.find((h) => h.id === handoverId);
+    const handover = handovers.find((h) => sameId(h.id, handoverId));
     if (!handover) return { success: false, error: "Handover not found" };
     // 2026-11-05 — "try again" after a half-saved accept: the hand-over is
     // already accepted (the database never lets that row change again) but the
@@ -811,13 +811,13 @@ export function createMachineTrackerHandlers(shell) {
     // 2026-12-07 — again anyone allowed to accept into that department (or an
     // admin) may finish it, as before: a half-saved Accept into Ready was
     // otherwise stuck until the accepter's own device came back.
-    const resumeAccept = canResumeAccept(handover, machineLog.find((m) => String(m.id) === String(handover.machineId)), currentUser, authCanDo);
+    const resumeAccept = canResumeAccept(handover, machineLog.find((m) => sameId(m.id, handover.machineId)), currentUser, authCanDo);
     if (handover.status !== "pending" && !resumeAccept) return { success: false, error: "This handover is no longer pending." };
     // 2026-12-07 (guard, audit finding 8) — someone ELSE already accepted it:
     // this press only finishes moving the machine (no second rating,
     // checklist or jobs, and the history keeps the real acceptor's name).
     const otherAcceptor = isOtherAcceptorResume(resumeAccept, handover, currentUser);
-    if ((machineLog.find((m) => String(m.id) === String(handover.machineId)) || {}).holdActive) return { success: false, error: "This machine is ON HOLD — release the hold before accepting it." };
+    if ((machineLog.find((m) => sameId(m.id, handover.machineId)) || {}).holdActive) return { success: false, error: "This machine is ON HOLD — release the hold before accepting it." };
     // Migration 036 — a machine parked on the rack is not anyone's to accept
     // until a production head releases it. The Accept button is no longer
     // shown for it; this refuses any other path that would skip the release.
@@ -840,7 +840,7 @@ export function createMachineTrackerHandlers(shell) {
     if (handover.toDepartment === "Ready") {
       const sb = isSupabaseEnabled();
       const cert = readyCertificateCheck({ supabase: sb, lock: sb ? await fetchMachineLockStateWithCertificate(handover.machineId) : null,
-        localMachine: machineLog.find((m) => String(m.id) === String(handover.machineId)) || null });
+        localMachine: machineLog.find((m) => sameId(m.id, handover.machineId)) || null });
       if (!cert.ok) return { success: false, error: cert.error };
       const newJobsMsg = readyAcceptNewJobsError(handover.toDepartment, cleanPendingJobs(pendingItemsToRaise)); if (newJobsMsg) return { success: false, error: newJobsMsg };   // 2026-12-09 14:08 (owner): no new pending job at Accept into Ready (readyRules.js)
       const openJobsMsg = handover.status === "pending" ? trialToReadyBlock({ fromDepartment: handover.fromDepartment, toDepartment: handover.toDepartment, pendingItems: pendingHandoverItems, machineId: handover.machineId }) : null; if (openJobsMsg) return { success: false, error: openJobsMsg };   // 2026-12-09 (owner): a job opened after the send still blocks Ready; a half-saved accept is only finished
@@ -874,7 +874,7 @@ export function createMachineTrackerHandlers(shell) {
     // mark the handover accepted and then skip the promote because
     // `machine` was undefined — the handover was gone and the machine never
     // moved. Refetch once; if it is still missing, refuse before any write.
-    let machine = machineLog.find((m) => String(m.id) === String(handover.machineId));
+    let machine = machineLog.find((m) => sameId(m.id, handover.machineId));
     if (!machine && isSupabaseEnabled()) {
       const fresh = await fetchMachines();
       // 2026-12-06 (weak-wifi safety) — a failed refetch returns the old
@@ -884,7 +884,7 @@ export function createMachineTrackerHandlers(shell) {
       }
       if (Array.isArray(fresh)) {
         setMachineLog(() => fresh);   // 2026-12-09 — functional form
-        machine = fresh.find((m) => String(m.id) === String(handover.machineId)) || null;
+        machine = fresh.find((m) => sameId(m.id, handover.machineId)) || null;
       }
     }
     if (!machine) {
@@ -924,7 +924,7 @@ export function createMachineTrackerHandlers(shell) {
     const lateNow = isAcceptOverdue(handover, machine, Date.now());   // 2026-12-11 (owner, J3): ON HOLD time is not counted
     // Refresh handovers list locally (the accepted row is the database truth
     // whether or not the machine half below succeeds).
-    setHandovers((prev) => prev.map((h) => h.id === handoverId ? accRes.handover : h));
+    setHandovers((prev) => prev.map((h) => sameId(h.id, handoverId) ? accRes.handover : h));
     // While this device is finishing it, the automatic repair leaves it alone.
     stuckRepairDoneRef.current.add(handoverId);
     const dateStr = fmtDate(new Date());
@@ -1011,7 +1011,7 @@ export function createMachineTrackerHandlers(shell) {
         });
         if (pi.success) {
           raisedJobs += 1;
-          setPendingHandoverItems((prev) => [pi.item, ...prev.filter((x) => x.id !== pi.item.id)]);
+          setPendingHandoverItems((prev) => [pi.item, ...prev.filter((x) => !sameId(x.id, pi.item.id))]);
           logAudit({
             type: "pending_item_raised", module: "Machine",
             action: `Pending item raised: ${desc}  (${handover.bomKey}${handover.serialNo ? ` [${handover.serialNo}]` : ""})`,
@@ -1066,7 +1066,7 @@ export function createMachineTrackerHandlers(shell) {
             kind: "owed", raisedBy: currentUser.id, description: job.description, reason: job.reason,
           });
           if (pi.success) {
-            setPendingHandoverItems((prev) => [pi.item, ...prev.filter((x) => x.id !== pi.item.id)]);
+            setPendingHandoverItems((prev) => [pi.item, ...prev.filter((x) => !sameId(x.id, pi.item.id))]);
             logAudit({
               type: "pending_item_raised", module: "Machine",
               action: `${job.description} — ${handover.bomKey}${handover.serialNo ? ` [${handover.serialNo}]` : ""}`,
@@ -1083,7 +1083,7 @@ export function createMachineTrackerHandlers(shell) {
       // Phase B — compute + save a department rating snapshot for the sender's work.
       if (partDone("rating")) return;
       const openPendingItemsCount =
-        (pendingHandoverItems.filter((p) => String(p.machineId) === String(handover.machineId) && pendingItemIsOpen(p)).length)
+        (pendingHandoverItems.filter((p) => sameId(p.machineId, handover.machineId) && pendingItemIsOpen(p)).length)
         + faultRows.length;
       const overrunMinutesForRating = Number(accRes.handover.overrunMinutes) || 0;
       const heldMinutesForRating = acceptClock.heldMinutes;
@@ -1146,7 +1146,7 @@ export function createMachineTrackerHandlers(shell) {
   const handleSubmitDuringWorkChecklist = async ({ machine, template, answers, stage = "during_work", department = null }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     if (!machine || !template) return { success: false, error: "Missing machine or template" };
-    const heldCheck = refuseIfHeld(machineLog.find((m) => String(m.id) === String(machine.id)) || machine); if (heldCheck) return heldCheck;   // 2026-12-09 12:09 IST (owner): a held machine also refuses the checklist (utils/holdRule.js)
+    const heldCheck = refuseIfHeld(machineLog.find((m) => sameId(m.id, machine.id)) || machine); if (heldCheck) return heldCheck;   // 2026-12-09 12:09 IST (owner): a held machine also refuses the checklist (utils/holdRule.js)
     const isStart = stage !== "during_work";
     const dept = department || machine.currentDepartment || machine.stage;
     const snap = snapshotResponse({
@@ -1209,7 +1209,7 @@ export function createMachineTrackerHandlers(shell) {
     if (!isAdmin && !senderUndo) return { success: false, error: "Only an admin can pull a hand-over back." };
     const why = String(reason || "").trim() || (senderUndo ? "Sent by mistake — taken back by the sender" : "");
     if (!why) return { success: false, error: "Write the reason for pulling this machine back." };
-    let h = (handovers || []).find((x) => x.id === handoverId);
+    let h = (handovers || []).find((x) => sameId(x.id, handoverId));
     if (!h) return { success: false, error: "Hand-over not found" };
     if (senderUndo) {
       const fresh = await fetchHandoverById(handoverId);
@@ -1224,15 +1224,15 @@ export function createMachineTrackerHandlers(shell) {
       }
     }
     if (h.status !== "pending") return { success: false, error: "This hand-over is no longer pending." };
-    const machine = machineLog.find((m) => String(m.id) === String(h.machineId)); const heldPull = refuseIfHeld(machine); if (heldPull) return heldPull;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
+    const machine = machineLog.find((m) => sameId(m.id, h.machineId)); const heldPull = refuseIfHeld(machine); if (heldPull) return heldPull;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
     const res = await adminCancelHandover(handoverId, why);
     if (!res.success) return res;
     const dateStr = fmtDate(new Date());
     const note = senderUndo && !isAdmin
       ? `Taken back by sender — ${h.fromDepartment} → ${h.toDepartment} cancelled (sent by mistake)`
       : `Pulled back by admin — ${h.fromDepartment} → ${h.toDepartment} cancelled: ${why}`;
-    setHandovers((prev) => prev.map((x) => x.id === handoverId ? { ...x, status: "cancelled", cancelledAt: new Date().toISOString(), cancellationReason: why } : x));
-    setMachineLog((prev) => prev.map((m) => String(m.id) === String(h.machineId)
+    setHandovers((prev) => prev.map((x) => sameId(x.id, handoverId) ? { ...x, status: "cancelled", cancelledAt: new Date().toISOString(), cancellationReason: why } : x));
+    setMachineLog((prev) => prev.map((m) => sameId(m.id, h.machineId)
       ? { ...m, pendingHandoverId: null, history: [...(m.history || []), { stage: m.stage, date: dateStr, note }] }
       : m));
     if (isSupabaseEnabled() && machine) {
@@ -1295,7 +1295,7 @@ export function createMachineTrackerHandlers(shell) {
       if (r.stale) rtMach();
       return r;
     }
-    setMachineLog((prev) => prev.map((m) => String(m.id) === String(machine.id) && String(m.pendingHandoverId) === String(handover.id)
+    setMachineLog((prev) => prev.map((m) => sameId(m.id, machine.id) && sameId(m.pendingHandoverId, handover.id)
       ? { ...m, pendingHandoverId: null, history: [...(m.history || []), r.entry] } : m));
     logAudit({
       type: "handover_cancel_unlinked", module: "Machine",
@@ -1312,7 +1312,7 @@ export function createMachineTrackerHandlers(shell) {
   const handleSetMachineHold = async (args) => mtHoldStageLocks.run(`mt-hold:${args?.machineId}`, () => setMachineHoldOnce(args || {}));
   const setMachineHoldOnce = async ({ machineId, hold, reason }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
-    const m = machineLog.find((x) => String(x.id) === String(machineId));
+    const m = machineLog.find((x) => sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const isAdmin = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
     if (hold && !isAdmin && !authCanDo("machines", "finishTransfer") && !authCanDo("machines", "updateStage")) return { success: false, error: "You do not have permission to put a machine on hold or release it." };   // 2026-12-09 (owner): Release is checked by releaseRefusal (utils/holdRule.js) on the `why` line below: every logged-in user, reason required
@@ -1348,7 +1348,7 @@ export function createMachineTrackerHandlers(shell) {
       ref: m.bomKey, serialNo: m.serialNo || "",
       details: { machineId: m.id, department: m.currentDepartment || m.stage, reason: why, previousReason: m.holdReason || "" },
     };
-    setMachineLog((prev) => prev.map((x) => String(x.id) === String(machineId) ? { ...x, ...patch, history: nextHistory } : x));
+    setMachineLog((prev) => prev.map((x) => sameId(x.id, machineId) ? { ...x, ...patch, history: nextHistory } : x));
     let dbAudited = false;
     if (isSupabaseEnabled()) {
       // 063: append only this entry, so a stage change made at the same moment
@@ -1361,12 +1361,12 @@ export function createMachineTrackerHandlers(shell) {
         audit: holdAuditEntry,
       });
       if (!r.success) {
-        setMachineLog((prev) => prev.map((x) => String(x.id) === String(machineId) ? { ...x, ...before } : x));
+        setMachineLog((prev) => prev.map((x) => sameId(x.id, machineId) ? { ...x, ...before } : x));
         return { success: false, error: r.error || "The hold could not be saved." };
       }
       dbAudited = !!r.audited;
       // Show the database row (it carries the other person's entries, if any).
-      if (r.machine) setMachineLog((prev) => prev.map((x) => String(x.id) === String(machineId) ? { ...x, history: r.machine.history, holdActive: r.machine.holdActive, holdReason: r.machine.holdReason, holdBy: r.machine.holdBy, holdAt: r.machine.holdAt } : x));
+      if (r.machine) setMachineLog((prev) => prev.map((x) => sameId(x.id, machineId) ? { ...x, history: r.machine.history, holdActive: r.machine.holdActive, holdReason: r.machine.holdReason, holdBy: r.machine.holdBy, holdAt: r.machine.holdAt } : x));
     }
     appendAuditWithUser(holdAuditEntry, dbAudited ? { mirror: false } : undefined);
     return { success: true };
@@ -1378,7 +1378,7 @@ export function createMachineTrackerHandlers(shell) {
   // the button honest. Stock and every other record are left alone.
   const handleDeleteMachine = async ({ machineId, reason }) => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only a Super Admin can delete a machine." };
-    const m = machineLog.find((x) => String(x.id) === String(machineId));
+    const m = machineLog.find((x) => sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     if (isSupabaseEnabled()) {
       const c = getSupabase();
@@ -1396,9 +1396,9 @@ export function createMachineTrackerHandlers(shell) {
         details: { machineId: m.id, reason: reason || "", stage: m.stage },
       });
     }
-    setMachineLog((prev) => prev.filter((x) => String(x.id) !== String(machineId)));
-    setPendingHandoverItems((prev) => prev.filter((p) => String(p.machineId) !== String(machineId)));
-    setHandovers((prev) => prev.filter((h) => String(h.machineId) !== String(machineId)));
+    setMachineLog((prev) => prev.filter((x) => !sameId(x.id, machineId)));
+    setPendingHandoverItems((prev) => prev.filter((p) => !sameId(p.machineId, machineId)));
+    setHandovers((prev) => prev.filter((h) => !sameId(h.machineId, machineId)));
     return { success: true };
   };
 
@@ -1407,10 +1407,10 @@ export function createMachineTrackerHandlers(shell) {
     // 2026-10-31 — no Production Manager login yet: an Admin may release.
     const isAdmin = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
     if (!authCanDo("machines", "release") && !isAdmin) return { success: false, error: "Only an admin or a production head can transfer a machine off the rack." };
-    const h = (handovers || []).find((x) => x.id === handoverId);
+    const h = (handovers || []).find((x) => sameId(x.id, handoverId));
     if (!h) return { success: false, error: "Handover not found" };
     if (h.status !== "pending") return { success: false, error: h.status === "cancelled" ? "This hand-over was pulled back — the machine is back in Assembly. Finish assembly again to send it." : "This hand-over is no longer pending." };
-    if (!h.releaseRequired || h.releasedAt) return { success: false, error: "This machine is not waiting on the rack." }; const heldSend = refuseIfHeld(machineLog.find((m) => String(m.id) === String(h.machineId))); if (heldSend) return heldSend;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
+    if (!h.releaseRequired || h.releasedAt) return { success: false, error: "This machine is not waiting on the rack." }; const heldSend = refuseIfHeld(machineLog.find((m) => sameId(m.id, h.machineId))); if (heldSend) return heldSend;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
     if (releaseBusyRef.current.has(handoverId)) return { success: false, error: "Transfer already in progress" };
     releaseBusyRef.current.add(handoverId);
     try {
@@ -1420,11 +1420,11 @@ export function createMachineTrackerHandlers(shell) {
       const res = await releaseHandover(handoverId, { releasedBy: currentUser.id });
       if (!res.success) return res;
       const released = res.handover || { ...h, releasedAt: new Date().toISOString(), releasedBy: currentUser.id };
-      setHandovers((prev) => prev.map((x) => x.id === handoverId ? { ...x, ...released, status: released.status || x.status } : x));
+      setHandovers((prev) => prev.map((x) => sameId(x.id, handoverId) ? { ...x, ...released, status: released.status || x.status } : x));
       // 2) the rack: the machine leaves its unit. Awaited, so a refused slot
       //    clear is reported; the released hand-over is the source of truth
       //    for the rack either way (rackViewLog), so the unit reads Empty.
-      const machine = machineLog.find((m) => String(m.id) === String(h?.machineId));
+      const machine = machineLog.find((m) => sameId(m.id, h?.machineId));
       const cleared = await clearRackSlot(machine, `released to ${h?.toDepartment || "next department"}`);
       if (cleared && cleared.success === false) saveFailed("Release: rack slot clear", cleared.error);
     logAudit({
@@ -1441,7 +1441,7 @@ export function createMachineTrackerHandlers(shell) {
 
   const handleUploadAttachment = async ({ machineId, department, stage, file, caption, isCustomerVisible }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
-    const heldUpload = refuseIfHeld(machineLog.find((m) => String(m.id) === String(machineId))); if (heldUpload) return heldUpload;   // 2026-12-09 12:09 IST (owner): a held machine also refuses adding a file (utils/holdRule.js)
+    const heldUpload = refuseIfHeld(machineLog.find((m) => sameId(m.id, machineId))); if (heldUpload) return heldUpload;   // 2026-12-09 12:09 IST (owner): a held machine also refuses adding a file (utils/holdRule.js)
     const res = await uploadAttachment({
       machineId, department, stage, file, caption,
       isCustomerVisible: !!isCustomerVisible,
@@ -1449,7 +1449,7 @@ export function createMachineTrackerHandlers(shell) {
     });
     if (!res.success) return res;
     setAttachments((prev) => [res.attachment, ...prev]);
-    const machine = machineLog.find((m) => m.id === machineId);
+    const machine = machineLog.find((m) => sameId(m.id, machineId));
     logAudit({
       type: "attachment_uploaded", module: "Machine",
       action: `Attachment uploaded (${res.attachment.kind}): ${res.attachment.fileName}`,
@@ -1461,11 +1461,11 @@ export function createMachineTrackerHandlers(shell) {
 
   const handleDeleteAttachment = async (id) => {
     const a = attachments.find((x) => x.id === id);
-    const heldDelete = refuseIfHeld(a ? machineLog.find((m) => String(m.id) === String(a.machineId)) : null); if (heldDelete) return heldDelete;   // 2026-12-09 12:09 IST (owner): a held machine also refuses removing a file (utils/holdRule.js)
+    const heldDelete = refuseIfHeld(a ? machineLog.find((m) => sameId(m.id, a.machineId)) : null); if (heldDelete) return heldDelete;   // 2026-12-09 12:09 IST (owner): a held machine also refuses removing a file (utils/holdRule.js)
     const res = await deleteAttachment(id);
     if (!res.success) return res;
     setAttachments((prev) => prev.filter((x) => x.id !== id));
-    const machine = a ? machineLog.find((m) => m.id === a.machineId) : null;
+    const machine = a ? machineLog.find((m) => sameId(m.id, a.machineId)) : null;
     logAudit({
       type: "attachment_deleted", module: "Machine",
       action: `Attachment deleted: ${a?.fileName || id}`,
