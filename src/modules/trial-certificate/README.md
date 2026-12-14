@@ -17,6 +17,11 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `TrialCertificateModal.jsx` | 515 |
 | `TrialCertificateSheet.jsx` | 498 |
 | `trialGroupCert.js` (2026-12-14 owner 13:54 / 13:57: joined trial — pure helpers `tcJoinedMachines` / `tcJoinedSerialsText` / `tcWithGroup`, every serial of the group) | 25 |
+| `trialVideoRules.js` (2026-12-14 owner 17:56 / 17:58: trial video — pure rules: Drive file name `<BOM> <serial> <YYYY-MM-DD>.<ext>`, file check, 8 MB pieces, upload state machine, saved record, QR payload, who may replace) | 200 |
+| `trialVideoUpload.js` (browser uploader: Drive resumable session from Edge Function `trial-video`, bytes PUT straight to Drive with progress, weak-Wi-Fi retry / resume; e2e seam `window.__erpTrialVideo`) | 170 |
+| `trialVideoQr.js` (QR modules / SVG path of the video link, pinned `qrcode-generator@1.4.4`, no network) | 30 |
+| `TcVideoGate.jsx` (`TcVideoGate`: step 1 of Trial → Ready, "Upload trial video" → "Fill trial report"; `TcVideoPanel`: saved video line + Admin "Replace video") | 230 |
+| `TcVideoQr.jsx` (QR code below the signatures, "Scan to watch the trial video"; nothing for a certificate without a video) | 35 |
 | `TcTemplateFields.jsx` (2026-12-14 owner 14:07: the Standard form drawn from the BOM's trial report template — only enabled fields, custom labels and custom fields; desktop tables + phone steps) | 175 |
 | `TcTemplateSheet.jsx` (2026-12-14 owner 14:07: the A4 sheet of a templated certificate, rendered from its own `templateSnapshot`) | 160 |
 | `TcJoinedMachines.jsx` (2026-12-14: `TcJoinedMachines` line on the sheet / print / reports, `TcJoinedBanner` on the form) | 30 |
@@ -55,15 +60,15 @@ _none_
 
 Database tables touched through those stores: _none_ (the SRM certificate is the same `machine_log.trial_certificate` jsonb with `form: "srm"`; the BOM setting `trialCertForm` is stored by `stores/bomsStore.js` inside `bom_definitions.dept_durations` under the reserved key `_trialCertForm` — no migration)
 Database functions (RPC): _none_
-Migrations this module relies on (by file name in `supabase/migrations/`): `032_trial_certificate`, `057_accept_signature`
-Edge Functions / serverless: _none_
+Migrations this module relies on (by file name in `supabase/migrations/`): `032_trial_certificate`, `057_accept_signature`, `106_trial_video` (machine_log.trial_video)
+Edge Functions / serverless: `trial-video` (2026-12-14: opens the Drive resumable upload, reports how much Drive holds, shares the finished video "anyone with the link can view"; deploy with the Supabase CLI / MCP, not Vercel)
 
 ## Permissions (`canDo(module, action)` keys checked here or in its handlers)
 _none checked inside the module — page access is gated by `canView(<nav id>)` in the app shell_
 The database (RLS policies) is the real enforcer; the UI gates only hide buttons.
 
 ## Audit event types (written by this module or its handlers)
-_none_
+`trial_video_uploaded`, `trial_video_replaced` (handleSaveTrialVideo, 2026-12-14); `trial_certificate_updated`
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests

@@ -912,6 +912,22 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   without a snapshot prints as before. A correction of a saved certificate keeps the template it was filled with. SRM BOMs keep the SRM
   form. Joined trial (#617): the opening machine's BOM template is used (linked BOMs share one); a correction of a joined certificate is
   now saved on EVERY machine of the group (`tcGroupPeerIds`, `handleUpdateTrialCertificate`).
+* **Trial video before the certificate, QR on the certificate** (owner 2026-12-14 17:56, approved 17:58; migration 106; Edge Function
+  `trial-video`). A NEW Trial → Ready opens on step 1 "Upload the machine's trial video" (`TcVideoGate`, `trial-certificate/TcVideoGate.jsx`):
+  big "Upload trial video" (phone camera, `accept="video/*" capture="environment"`) + "Choose from gallery"; progress % and MB, "Weak Wi-Fi —
+  trying again (N)…", Retry after a pause (continues where Drive stopped); "Fill trial report →" unlocks only after the upload is saved.
+  The bytes go straight from the phone to Google Drive in 8 MB pieces (resumable session opened by `trial-video`; `trialVideoUpload.js`,
+  `createTrialVideoUploader`), into the folder **"Trial Videos"** of the ERP's connected Drive (Settings → Data & Backup → Connect Google Drive,
+  mihir.shantaz@gmail.com; created automatically inside the backup root folder). Name `<BOM> <serial> <YYYY-MM-DD>.<ext>` (`tvFileName`;
+  a joined group names every machine). The file is shared **"anyone with the link can view"** (the QR must open on any phone). Drive not
+  connected: "Google Drive is not connected. Ask Admin to connect Google Drive (mihir.shantaz@gmail.com) in Settings." The link
+  `{ fileId, url, name, uploadedBy, uploadedAt }` is saved on `machine_log.trial_video` right after the upload, on every machine of a joined
+  trial group (`handleSaveTrialVideo` `handlers.js:79`, audit `trial_video_uploaded`), and on the certificate (`trialCertificate.trialVideo`)
+  at Confirm. Preview / print / reports: below the signatures a QR code of the link, "Scan to watch the trial video" (`TcVideoQr`,
+  `trial-certificate/TcVideoQr.jsx`; pinned `qrcode-generator@1.4.4`, no network). A certificate without a video renders exactly as before.
+  Correction form and certificate view show the video line (`TcVideoPanel`) with "Open video"; Admin / Super Admin can "Replace video"
+  (audit `trial_video_replaced`). Local / offline mode (no server) has no Drive: the form opens directly as before. Rules `trialVideoRules.js`
+  (tests `tests/trialVideo.test.mjs`); e2e `tests/e2e/trial-video.mjs` (Drive mocked, 390 + 1366).
 
 ---
 
@@ -1476,6 +1492,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleUpdateMachineStage` | `src/modules/machine-tracker/handlers.js:42` |
 | `handleUpdatePO` | `src/modules/order-pipeline/handlers.js:89` |
 | `handleUpdateStock` | `src/app/App.jsx:1023` |
+| `handleSaveTrialVideo` | `src/modules/trial-certificate/handlers.js:79` |
 | `handleUpdateTrialCertificate` | `src/modules/trial-certificate/handlers.js:15` |
 | `handleUploadAttachment` | `src/modules/machine-tracker/handlers.js:1367` |
 | `HistoryPage` | `src/modules/reports/HistoryPage.jsx:208` |

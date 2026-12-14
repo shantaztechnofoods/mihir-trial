@@ -15,6 +15,7 @@
   "dependsOn": {},
   "handlers": [],
   "ownHandlers": [
+    "handleSaveTrialVideo",
     "handleUpdateTrialCertificate"
   ],
   "stores": [
@@ -27,24 +28,36 @@
     "shared/ui/SignaturePad.jsx"
   ],
   "core": {
+    "config": [
+      "config/env.js"
+    ],
+    "supabase": [
+      "supabase/client.js"
+    ],
     "utils": [
       "utils/brandLogo.js",
       "utils/handoverLogic.js",
       "utils/holdRule.js",
+      "utils/inFlight.js",
       "utils/sameId.js",
+      "utils/stockEntryUndo.js",
       "utils/trialTemplate.js"
     ]
   },
   "npm": [
+    "qrcode-generator",
     "react",
     "react-dom"
   ],
   "migrations": [
     "032_trial_certificate",
     "057_accept_signature",
-    "105_bom_trial_template"
+    "105_bom_trial_template",
+    "106_trial_video"
   ],
-  "edgeFunctions": [],
+  "edgeFunctions": [
+    "trial-video"
+  ],
   "serverless": [],
   "notes": []
 }

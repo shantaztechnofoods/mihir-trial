@@ -8,6 +8,7 @@ import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printForma
 import { tcSignedDate, tcSigners } from "./certRules.js";
 import { SrmCertificateSheet } from "./SrmCertificateSheet.jsx";
 import { TcJoinedMachines } from "./TcJoinedMachines.jsx";   // 2026-12-14 (owner 13:54): joined trial, every serial (migration 104)
+import { TcVideoQr } from "./TcVideoQr.jsx";   // 2026-12-14 (owner 17:56): QR of the trial video below the signatures
 import { TcTemplateSheet } from "./TcTemplateSheet.jsx"; import { ttCertTemplate } from "../../utils/trialTemplate.js";   // 2026-12-14 (owner 14:07): print from the certificate's own template snapshot (migration 105)
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
@@ -469,6 +470,7 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
           <TcSheetSig title={`For ${(company && String(company.name || "").trim()) || RPT_LEGAL_NAME}`} showName={false} />
         </div>
       )}
+      <TcVideoQr cert={c} />
 
       {!embedded && (
         <div className="tc-foot">

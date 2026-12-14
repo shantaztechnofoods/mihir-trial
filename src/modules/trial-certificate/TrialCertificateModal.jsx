@@ -12,9 +12,25 @@ import { tcClampStep, tcPhoneSteps } from "./tcPhoneSteps.js";
 import { TcJoinedBanner } from "./TcJoinedMachines.jsx"; import { tcWithGroup } from "./trialGroupCert.js";   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)
 import { TcTemplateFields, TcTemplateSignExtras } from "./TcTemplateFields.jsx";   // 2026-12-14 (owner 14:07): trial report template per BOM (migration 105)
 import { ttCertWithTemplate, ttLabel, ttPhoneSteps, ttSignerOn, ttStepFills, ttTemplateForFill } from "../../utils/trialTemplate.js";
+import { TcVideoGate, TcVideoPanel } from "./TcVideoGate.jsx";   // 2026-12-14 (owner 17:56 / 17:58): trial video (Google Drive) before the certificate
+import { tvCanReplace, tvCertWithVideo, tvExisting, tvGateOn, tvValid } from "./trialVideoRules.js";
+import { trialVideoServerOn } from "./trialVideoUpload.js";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
-export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null }) {
+export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null }) {
+  // 2026-12-14 (owner 17:56, approved 17:58) — a NEW Trial → Ready first asks for the trial VIDEO
+  // (uploaded to Google Drive); the form opens only after it is saved. A correction (editOnly) shows the
+  // saved video with Admin "Replace video". The certificate carries the link (QR code on preview / print).
+  const [video, setVideo] = useState(() => tvExisting(machine, trialGroup, initialCert));
+  const [videoOn] = useState(() => tvGateOn({ editOnly, serverOn: trialVideoServerOn() }));
+  const [gateDone, setGateDone] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const gate = videoOn && !gateDone;
+  const withVideo = (c) => tvCertWithVideo(c, video);
+  // While the video uploads, the first ✕ / Cancel only warns (inline, no browser dialog); the second one closes.
+  const [stopArmed, setStopArmed] = useState(false);
+  useEffect(() => { if (!videoBusy) setStopArmed(false); }, [videoBusy]);
+  const closeAsk = () => { if (busy) return; if (videoBusy && !stopArmed) { setStopArmed(true); return; } onClose(); };
   // 2026-10-31 — editOnly: complete / correct a certificate already saved
   // with the Trial → Ready transfer, from the Machine Tracker. Same form,
   // same preview and print; onSubmit then only saves, no transfer.
@@ -163,8 +179,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       return;
     }
     if (!confirmed) return;
+    if (videoOn && !tvValid(video)) { setFormError("Upload the trial video first."); return; }
     submittedRef.current = isSrm;
-    onSubmit({ cert: withTpl(tcStampSigned(initialCert, cert, new Date().toISOString())), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
+    onSubmit({ cert: withVideo(withTpl(tcStampSigned(initialCert, cert, new Date().toISOString()))), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
   };
 
   const renderCpEntry = (cp) => {
@@ -491,7 +508,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       )}
       <div className="rounded-xl bg-slate-200/70 p-3 md:p-5">
         <TcPreviewFrame>
-          <TrialCertificateSheet machine={machine} cert={tcWithGroup(withTpl(cert), trialGroup)} remarks={narration.trim()} company={company} />
+          <TrialCertificateSheet machine={machine} cert={withVideo(tcWithGroup(withTpl(cert), trialGroup))} remarks={narration.trim()} company={company} />
         </TcPreviewFrame>
       </div>
     </>
@@ -514,16 +531,37 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             </div>
           </div>
           <TcStepper active={stage === "edit" ? 0 : 1} />
-          <button type="button" aria-label="Close" onClick={() => !busy && onClose()}
+          <button type="button" aria-label="Close" onClick={closeAsk}
                   className="text-slate-600 hover:text-slate-900 text-xl leading-none px-1 transition-colors">✕</button>
         </header>
         <TcJoinedBanner members={trialGroup} />
 
         <div ref={bodyRef} className="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-5 space-y-4">
-          {stage === "edit" ? renderEdit() : renderPreview()}
+          {gate ? (
+            <TcVideoGate machine={machine} members={trialGroup} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo}
+                         video={video} onVideo={setVideo} onBusy={setVideoBusy}
+                         onContinue={() => { if (tvValid(video)) { setGateDone(true); if (bodyRef.current) bodyRef.current.scrollTop = 0; } }} />
+          ) : (<>
+            {editOnly && stage === "edit" && (
+              <TcVideoPanel machine={machine} cert={initialCert} members={trialGroup} currentUser={currentUser}
+                            onSaveTrialVideo={onSaveTrialVideo} video={video} onVideo={setVideo} />
+            )}
+            {stage === "edit" ? renderEdit() : renderPreview()}
+          </>)}
         </div>
 
-        {stage === "edit" && phone ? (
+        {gate ? (
+          <footer data-tv-footer className="px-4 md:px-6 py-3 border-t border-slate-200 bg-white flex items-center gap-3 flex-shrink-0">
+            {stopArmed ? (
+              <div data-tv-stop-warn className="text-[12px] font-semibold text-amber-800">The video is still uploading. Press Cancel again to stop and close.</div>
+            ) : (
+              <div className="text-[11px] text-slate-500 hidden sm:block">Step 1 of 2 — the trial report opens after the video upload.</div>
+            )}
+            <button type="button" onClick={closeAsk} disabled={busy} className={TC_BTN_GHOST + " ml-auto"}>
+              Cancel
+            </button>
+          </footer>
+        ) : stage === "edit" && phone ? (
           <footer data-tc-nav className="px-4 pt-3 border-t border-slate-200 bg-white flex-shrink-0 space-y-2">
             <div className="grid grid-cols-2 gap-2">
               <button type="button" onClick={() => goStep(pStep - 1)} disabled={busy || pStep === 0} data-tc-back
@@ -569,7 +607,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             <button type="button" onClick={() => showStage("edit")} disabled={busy} className={TC_BTN_GHOST}>
               ← Back to Edit
             </button>
-            <button type="button" onClick={() => printTrialCertificate(machine, tcWithGroup(withTpl(cert), trialGroup), narration.trim(), company)} className={TC_BTN_GHOST}>
+            <button type="button" onClick={() => printTrialCertificate(machine, withVideo(tcWithGroup(withTpl(cert), trialGroup)), narration.trim(), company)} className={TC_BTN_GHOST}>
               <LeadIcon e="🖨" />Print / Save as PDF
             </button>
             <div className="ml-auto flex flex-wrap items-center gap-3">
@@ -605,9 +643,12 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
 }
 
 // Read-only view of an already-saved certificate. Print/PDF never saves.
-export function TrialCertificatePrintModal({ machine, onClose, company = null }) {
-  const cert = machine.trialCertificate;
-  if (!cert) return null;
+export function TrialCertificatePrintModal({ machine, onClose, company = null, currentUser = null, onSaveTrialVideo = null, members = null }) {
+  // 2026-12-14 (owner 17:56) — the saved trial video (QR on the sheet); Admin can replace it here too.
+  const [video, setVideo] = useState(() => tvExisting(machine, null, machine.trialCertificate));
+  const saved = machine.trialCertificate;
+  if (!saved) return null;
+  const cert = tvCertWithVideo(saved, video);
   return (
     <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm"
          onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -628,6 +669,7 @@ export function TrialCertificatePrintModal({ machine, onClose, company = null })
                   className="text-slate-600 hover:text-slate-900 text-xl leading-none px-1 transition-colors">✕</button>
         </header>
         <div className="flex-1 overflow-y-auto bg-slate-200/70 p-3 md:p-6">
+          {(tvValid(video) || (tvCanReplace(currentUser) && onSaveTrialVideo)) && <div className="mb-3"><TcVideoPanel machine={machine} cert={saved} members={members} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} video={video} onVideo={setVideo} /></div>}
           <TcPreviewFrame>
             <TrialCertificateSheet machine={machine} cert={cert} company={company} />
           </TcPreviewFrame>

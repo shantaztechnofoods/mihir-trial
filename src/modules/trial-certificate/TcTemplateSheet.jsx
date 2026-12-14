@@ -7,6 +7,7 @@
 // signedDate, signers, Joined) passed in by TrialCertificateSheet (no circular import).
 import { sameId } from "../../utils/sameId.js";
 import React from "react";
+import { TcVideoQr } from "./TcVideoQr.jsx";   // 2026-12-14 (owner 17:56): QR of the trial video below the signatures
 import { ttFields, ttSection, ttSpeeds, ttValueText } from "../../utils/trialTemplate.js";
 
 export function TcTemplateSheet({ machine, cert, tpl, remarks = "", embedded = false, company = null, signatures = false, kit }) {
@@ -146,6 +147,7 @@ export function TcTemplateSheet({ machine, cert, tpl, remarks = "", embedded = f
           <Sig title={`For ${(company && String(company.name || "").trim()) || legalName}`} showName={false} />
         </div>
       )}
+      <TcVideoQr cert={c} />
 
       {!embedded && (
         <div className="tc-foot">
