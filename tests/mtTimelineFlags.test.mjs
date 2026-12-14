@@ -66,3 +66,13 @@ test("the Active Builds card stepper renders both pills from timelineFlags", () 
   assert.match(pills, /data-tl-accept=\{mid\}/);
   assert.match(pills, /<PauseIcon \/>HOLD/);
 });
+
+// 2026-12-14 17:48 (owner): the accept pill sat in the card's top-right corner (absolute,
+// 8 px) where nobody saw it. It must sit in the flow UNDER the department name, readable.
+test("accept pill sits under the department name, not absolutely in a corner", () => {
+  const src = readFileSync(new URL("../src/modules/machine-tracker/TimelinePills.jsx", import.meta.url), "utf8");
+  const acc = src.slice(src.indexOf("data-tl-accept={mid}") - 40, src.indexOf("{flags.acceptLabel}"));
+  assert.match(acc, /order: 9/, "accept pill is ordered after the stage label");
+  assert.doesNotMatch(acc, /absolute/, "accept pill is not absolutely positioned");
+  assert.match(acc, /text-\[10px\]/, "accept pill text is at least 10 px");
+});
