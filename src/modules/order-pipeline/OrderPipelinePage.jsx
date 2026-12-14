@@ -1,27 +1,31 @@
 // src/modules/order-pipeline/OrderPipelinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import "./order-pipeline.css";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { isoToDisplayDate } from "../../utils/parseDate.js";
 import { sendPOWhatsApp, waErrorToast } from "../../utils/whatsapp.js";
 import { poTaxLines } from "../../utils/gst.js";
 import { getActiveCompany, normalizePOSettings } from "../../utils/poTemplate.js";
-import { POModal } from "./POModal.jsx";
+// 2026-12-11 (perf WP8, audit 04-6) — the PO wizard loads after the page draws (same component, same props).
+import { POModal } from "./lazyPOModal.jsx";
 import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { receivedLabel, arrivedText, remainingQty } from "../../utils/poReceive.js";
 import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
-import { fmtDate, parseDate } from "../../shared/format.js";
+import { countOf, fmtDate, parseDate, rupees } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory, costlierLines, costlierLabel } from "../../utils/priceHistory.js";
 import { sortVendorLinks } from "../../utils/vendorPreference.js";
+import { sameId } from "../../utils/sameId.js";
+import { LowStockDraftsSheet } from "./LowStockDraftsSheet.jsx";
+import { LOW_STOCK_DRAFTS_BUTTON, canCreateLowStockDrafts, lowStockRecommendedQty, groupLowStockByVendor, createLowStockDrafts, lowStockDraftsAuditEntry } from "./lowStockDrafts.js";
 
 // ─── ORDER PIPELINE PAGE ─────────────────────────────────────────────────────
 
-export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdatePO, onCreatePO, onReceivePO, onConfirmOrder, onFollowUpDone, onDeletePO, pendingLog = [], onFulfillPending, handleUpdateStock, inwardLog = [], canDo = () => true, settings = {}, isSuperAdmin = false, onReverseReceive, onSetItemDefaultRate }) {
+export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdatePO, onCreatePO, onReceivePO, onConfirmOrder, onFollowUpDone, onDeletePO, pendingLog = [], onFulfillPending, handleUpdateStock, inwardLog = [], canDo = () => true, settings = {}, isSuperAdmin = false, onReverseReceive, onSetItemDefaultRate, onLowStockDraftsDone }) {
   // modal states
   const [rejectModal,  setRejectModal]  = useState(null); // poId
   const [rejectReason, setRejectReason] = useState("");
@@ -44,6 +48,14 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   const [reverseErr,   setReverseErr]   = useState("");
   const [qtyInput,     setQtyInput]     = useState("");
   const [waToast,      setWaToast]      = useState(null);
+  // IDEA-1 (2026-12-11): "Create draft POs for low stock" — preview sheet, then drafts through the existing onCreatePO.
+  const [draftPlan,    setDraftPlan]    = useState(null);  // { groups, unassigned, nothingToOrder } while the sheet is open
+  const [draftBusy,    setDraftBusy]    = useState(false);
+  const [draftResult,  setDraftResult]  = useState(null);
+  // Latest onCreatePO / pos: each draft is created with the handler of the newest render, so its PO number
+  // is worked out from a list that already holds the drafts made just before it.
+  const createPORef = useRef(onCreatePO); createPORef.current = onCreatePO;
+  const posRef      = useRef(pos);        posRef.current      = pos;
 
   // Low Stock collapse — default to the collapsed view so a 400-item list
   // doesn't push the rest of the pipeline columns off the screen. Persists in
@@ -96,20 +108,22 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
-  const allItems = Object.values(items).flat();
+  // perf/smooth-ops (2026-12-14): the column lists below are rebuilt only when items / POs /
+  // vendors / follow-ups change, not on every keystroke in a modal or the PO search box.
+  const allItems = useMemo(() => Object.values(items).flat(), [items]);
 
   // Item codes already covered by an active PO (pending → ordered/overdue).
   // Rejected and received POs do NOT cover an item — rejected items must return to Low Stock.
-  const coveredByActivePO = new Set(
+  const coveredByActivePO = useMemo(() => new Set(
     pos
       .filter(p => ["pending","review","draft","approved","ordered","overdue","partial"].includes(p.status))
       .flatMap(p => (p.lineItems || []).map(li => li.code))
-  );
+  ), [pos]);
 
   // Low Stock = below-minimum items that have NO active PO.
   // Deduplicated by item.code — one card per item regardless of vendor count.
   // Disappears when a PO is created; returns automatically when that PO is rejected.
-  const lowStock = (() => {
+  const lowStock = useMemo(() => {
     const seen = new Set();
     const out  = [];
     for (const i of allItems) {
@@ -119,11 +133,11 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       }
     }
     return out.sort((a, b) => a.status === "critical" ? -1 : 1);
-  })();
+  }, [allItems, coveredByActivePO]);
 
-  const approvalPOs  = pos.filter(p => ["pending","review","draft"].includes(p.status));
-  const makeOrderPOs = pos.filter(p => p.status === "approved" || p.status === "overdue");
-  const receivedPOs  = pos.filter(p => p.status === "received").sort((a, b) => parseDate(b.receivedDate||b.date) - parseDate(a.receivedDate||a.date));
+  const approvalPOs  = useMemo(() => pos.filter(p => ["pending","review","draft"].includes(p.status)), [pos]);
+  const makeOrderPOs = useMemo(() => pos.filter(p => p.status === "approved" || p.status === "overdue"), [pos]);
+  const receivedPOs  = useMemo(() => pos.filter(p => p.status === "received").sort((a, b) => parseDate(b.receivedDate||b.date) - parseDate(a.receivedDate||a.date)), [pos]);
 
   const enrichedFU    = followUps.map(f => {
     // isoToDisplayDate heals rows saved with a raw "yyyy-mm-dd" custom date.
@@ -163,7 +177,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     setReceiveToastRest(res.status === "partial");
   };
   const openCreatePO = (item, overrideQty) => {
-    const suggestedQty  = overrideQty ?? Math.max(item.min * 2 - item.stock, item.min);
+    const suggestedQty  = overrideQty ?? lowStockRecommendedQty(item);
     // Resolve preferred vendor: vendorLinks → single vendorId → legacy vendor name → first in list
     // Links by preference: 1st (Preferred) → 2nd (Approved) → 3rd (Backup); with no 1st the 2nd
     // is pre-selected, never whichever link happened to be saved first (2026-12-07).
@@ -187,10 +201,33 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     setShowCreatePO(true);
   };
 
+  // ── IDEA-1 — draft POs for every low-stock item, one per default vendor ──
+  const openLowStockDrafts = () => {
+    if (!canCreateLowStockDrafts(canDo)) return;
+    setDraftResult(null);
+    setDraftPlan(groupLowStockByVendor(lowStock, vendorList));
+  };
+  const closeLowStockDrafts = () => { if (draftBusy) return; setDraftPlan(null); setDraftResult(null); };
+  const waitForPO = async (id) => {
+    for (let t = 0; t < 100 && !(posRef.current || []).some((p) => sameId(p.id, id)); t++) await new Promise((r) => setTimeout(r, 30));
+  };
+  const confirmLowStockDrafts = async (selectedGroups) => {
+    if (draftBusy) return;
+    setDraftBusy(true);
+    const res = await createLowStockDrafts(selectedGroups, {
+      canDo, settings, getCreatePO: () => createPORef.current, afterEach: waitForPO,
+      categoryOf: (code) => Object.keys(items).find((cat) => items[cat]?.some((i) => i.code === code)) || "Other",
+    });
+    setDraftBusy(false);
+    if (res.refused) { setDraftPlan(null); return; }
+    setDraftResult(res);
+    if (res.created.length && typeof onLowStockDraftsDone === "function") onLowStockDraftsDone(lowStockDraftsAuditEntry({ ...res, unassigned: draftPlan?.unassigned || [] }));
+  };
+
   // ── Phase 2 — Vendor-first PO wizard helpers ──────────────────────────────
   // Vendors that have ≥1 PREFERRED low-stock item, sorted by item count desc.
   // Approved/Backup links do NOT count (Rule 1). The result drives Step 2.
-  const vendorsWithPreferredLowStock = (() => {
+  const vendorsWithPreferredLowStock = useMemo(() => {
     const counts = new Map();
     for (const it of allItems) {
       if (it.status !== "critical" && it.status !== "warning") continue;
@@ -203,7 +240,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     return [...counts.entries()]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  })();
+  }, [allItems, vendorList]);
   // Simplified per operator request: the wizard no longer asks for a company up-front.
   // The Active Company is used by default; the user can still change it from POModal's
   // "Issued By (Company)" selector if a one-off override is needed.
@@ -274,7 +311,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           <span className="text-lg">⚠️</span>
           <div>
             <div className="text-xs font-black text-slate-900">{waToast}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Add a valid mobile number in Vendor Master.</div>
+            <div className="text-[10px] text-slate-500 mt-0.5">Add a valid mobile number in Vendors.</div>
           </div>
           <button onClick={() => setWaToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
@@ -329,6 +366,13 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           {/* ─ Col 1: Low Stock ─ */}
           <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]">
             <ColHdr icon="🔴" title="Low Stock" count={lowStock.length} color="#ef4444" />
+            {lowStock.length > 0 && canCreateLowStockDrafts(canDo) && (
+              <button type="button" onClick={openLowStockDrafts} data-low-stock-drafts-open=""
+                      className="w-full mb-2.5 text-[11px] font-semibold rounded-lg px-3 text-white border transition-all"
+                      style={{ background: "#2640B0", borderColor: "rgba(38, 64, 176,0.5)", color: "#ffffff", minHeight: 44 }}>
+                {LOW_STOCK_DRAFTS_BUTTON}
+              </button>
+            )}
             <div className="flex-1 overflow-y-auto pr-1 pb-2 space-y-2.5">
               {lowStock.length === 0 && (
                 <div className="text-center py-10 text-[11px] text-slate-600">
@@ -341,7 +385,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
               {(lowStockExpanded ? lowStock : lowStock.slice(0, LOW_STOCK_COLLAPSED_LIMIT)).map(item => {
                 const poPct          = item.min > 0 ? Math.min(100, Math.round((item.stock / item.min) * 100)) : 0;
                 const shortage       = Math.max(0, item.min - item.stock);
-                const recommendedQty = Math.max(item.min * 2 - item.stock, item.min);
+                const recommendedQty = lowStockRecommendedQty(item);
                 return (
                   <div key={item.code}
                        className={`${card} ${item.status === "critical" ? "border-red-500/30" : "border-amber-500/20"}`}
@@ -438,10 +482,10 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <StatusBadge status={po.status} />
                   </div>
                   <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                  <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} items · {po.date}</div>
+                  <div className="text-[9px] text-slate-500 mb-0.5">{rupees((po.amount||0))} · {countOf(po.lineItems?.length||0, "item")} · {po.date}</div>
                   {(() => { const c = costlierLines(po, pos); return c.count > 0 && (
                     <div className="text-[9px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded px-1.5 py-0.5 mb-1 truncate"
-                         title={c.lines.map((l) => `${l.name}: ₹${l.last.toLocaleString("en-IN")} → ₹${l.rate.toLocaleString("en-IN")} (+${Math.round(l.pct)}%)`).join("\n")}>
+                         title={c.lines.map((l) => `${l.name}: ${rupees(l.last)} → ${rupees(l.rate)} (+${Math.round(l.pct)}%)`).join("\n")}>
                       ↑ {costlierLabel(c)}
                     </div>); })()}
                   {po.priority && <div className={`text-[9px] font-bold mb-2 ${po.priority==="urgent"?"text-red-400":po.priority==="high"?"text-amber-700":"text-slate-600"}`}><LeadIcon e="⚡" />{po.priority.toUpperCase()}</div>}
@@ -481,7 +525,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                       <StatusBadge status={po.status} />
                     </div>
                     <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                    <div className="text-[9px] text-slate-500 mb-0.5">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} items</div>
+                    <div className="text-[9px] text-slate-500 mb-0.5">{rupees((po.amount||0))} · {countOf(po.lineItems?.length||0, "item")}</div>
                     <div className="text-[9px] text-slate-500 mb-2">ETA: {po.delivery||"—"}</div>
                     <div className="flex gap-1 mb-1.5">
                       {v?.phone && <a href={`tel:${v.phone}`} className="flex-1 text-center text-[9px] font-bold py-1.5 rounded-lg text-blue-400 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all"><LeadIcon e="📞" />Call</a>}
@@ -585,7 +629,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <StatusBadge status="received" />
                   </div>
                   <div className="text-[11px] font-bold text-slate-900 truncate mb-0.5">{po.vendor}</div>
-                  <div className="text-[9px] text-slate-500 mb-1">₹{(po.amount||0).toLocaleString("en-IN")} · {po.lineItems?.length||0} item{(po.lineItems?.length||0)!==1?"s":""}</div>
+                  <div className="text-[9px] text-slate-500 mb-1">{rupees((po.amount||0))} · {po.lineItems?.length||0} item{(po.lineItems?.length||0)!==1?"s":""}</div>
                   {po.receivedDate && (
                     <div className="flex items-center gap-1.5 mb-2">
                       <span className="text-[9px] font-bold text-green-500"><LeadIcon e="📦" />Received</span>
@@ -611,6 +655,14 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
         </div>
       </div>
+      )}
+
+      {/* ── IDEA-1: Draft POs for low stock (preview → drafts through onCreatePO) ── */}
+      {draftPlan && canCreateLowStockDrafts(canDo) && (
+        <SafeBoundary name="low-stock-drafts" overlay message="Something went wrong, close and try again" onClose={() => { setDraftBusy(false); setDraftPlan(null); setDraftResult(null); }}>
+          <LowStockDraftsSheet plan={draftPlan} busy={draftBusy} result={draftResult}
+                               onConfirm={confirmLowStockDrafts} onClose={closeLowStockDrafts} />
+        </SafeBoundary>
       )}
 
       {/* ── Create PO Modal ── */}
@@ -773,8 +825,8 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <span className="text-slate-500 pr-3">ETA</span><span className="font-semibold text-slate-500">{isoToDisplayDate(viewPO.eta) || viewPO.delivery || "—"}</span>
                     <span className="text-slate-500 pr-3">Priority</span>
                     <span className={`font-bold uppercase text-[9px] ${viewPO.priority==="urgent"?"text-red-400":viewPO.priority==="high"?"text-amber-700":"text-slate-400"}`}>{viewPO.priority||"normal"}</span>
-                    <span className="text-slate-500 pr-3">Items</span><span className="font-semibold text-slate-500">{viewPO.lineItems?.length||0} line items</span>
-                    <span className="text-slate-500 pr-3">Grand Total</span><span className="font-black text-green-400 font-mono">₹{poTotal.toLocaleString("en-IN")}</span>
+                    <span className="text-slate-500 pr-3">Items</span><span className="font-semibold text-slate-500">{countOf(viewPO.lineItems?.length||0, "line item")}</span>
+                    <span className="text-slate-500 pr-3">Grand Total</span><span className="font-black text-green-400 font-mono">{rupees(poTotal)}</span>
                   </div>
                 </div>
               </div>
@@ -808,9 +860,9 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                               {li.qty}
                               {receivedLabel(li) && <div className="text-[10px] font-bold text-amber-700 whitespace-nowrap">{receivedLabel(li)}</div>}
                             </td>
-                            <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">₹{li.rate?.toLocaleString("en-IN")}
+                            <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">{rupees(li.rate)}
                               <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: viewPO.id })} rate={li.rate} upOnly /></td>
-                            <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">₹{li.amount?.toLocaleString("en-IN")}</td>
+                            <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">{rupees(li.amount)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -819,17 +871,17 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <div style={{ background:"rgba(17,24,39,0.03)", borderTop:"1px solid rgba(17,24,39,0.06)" }}>
                       <div className="flex justify-between px-3 py-1.5 text-[10px]">
                         <span className="text-slate-500">Subtotal</span>
-                        <span className="font-mono font-semibold text-slate-500">₹{subtotal.toLocaleString("en-IN")}</span>
+                        <span className="font-mono font-semibold text-slate-500">{rupees(subtotal)}</span>
                       </div>
                       {poTaxLines(viewPO).map((t) => (
                         <div key={t.key} data-po-tax={t.key} className="flex justify-between px-3 py-1.5 text-[10px]">
                           <span className="text-slate-500">{t.label}</span>
-                          <span className="font-mono font-semibold text-amber-700">₹{t.amount.toLocaleString("en-IN")}</span>
+                          <span className="font-mono font-semibold text-amber-700">{rupees(t.amount)}</span>
                         </div>
                       ))}
                       <div className="flex justify-between px-3 py-2.5" style={{ borderTop:"1px solid rgba(17,24,39,0.06)" }}>
                         <span className="text-[12px] font-bold text-slate-900">Grand Total</span>
-                        <span className="text-[13px] font-black font-mono text-green-400">₹{poTotal.toLocaleString("en-IN")}</span>
+                        <span className="text-[13px] font-black font-mono text-green-400">{rupees(poTotal)}</span>
                       </div>
                     </div>
                   </div>
@@ -952,7 +1004,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                         className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-red-400 border transition-all"
                         style={{ background:"rgba(239,68,68,0.1)", borderColor:"rgba(239,68,68,0.35)" }}
                         title="Super Admin only: delete test/incorrect record">
-                  <LeadIcon e="🗑️" />Delete Record
+                  <LeadIcon e="🗑️" />Delete record
                 </button>
               )}
             </div>
@@ -1033,7 +1085,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           <div className="w-full max-w-sm rounded-2xl p-6 space-y-4" style={{ background:"var(--surface-elevated)", border:"1px solid rgba(46, 80, 214,0.4)", boxShadow:"0 40px 80px rgba(17,24,39,0.22)", animation:"slideUp 0.25s ease both" }}>
             <div>
               <div className="text-sm font-black text-slate-900"><LeadIcon e="📋" />Confirm Order</div>
-              <div className="text-[10px] text-slate-500 mt-1">{moModal.id} · {moModal.vendor} · ₹{(moModal.amount||0).toLocaleString("en-IN")}</div>
+              <div className="text-[10px] text-slate-500 mt-1">{moModal.id} · {moModal.vendor} · {rupees((moModal.amount||0))}</div>
             </div>
             <div>
               <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] mb-2">ETA — Delivery in <span className="text-red-600">*</span></div>
@@ -1102,7 +1154,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       {qtyModal && (() => {
         const item           = qtyModal.item;
         const shortage       = Math.max(0, item.min - item.stock);
-        const recommendedQty = Math.max(item.min * 2 - item.stock, item.min);
+        const recommendedQty = lowStockRecommendedQty(item);
         const parsedQty      = Math.max(1, parseInt(qtyInput, 10) || 0);
         const poValue        = parsedQty * (item.lastPurchaseRate || 0);
         return (
@@ -1147,7 +1199,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   <div className="mt-2 px-3 py-2 rounded-xl flex justify-between items-center"
                        style={{ background: "rgba(34,197,94,0.05)", border: "1px solid rgba(34,197,94,0.2)" }}>
                     <span className="text-[10px] text-slate-500">Est. PO Value</span>
-                    <span className="text-xs font-bold text-green-400">₹{poValue.toLocaleString("en-IN")}</span>
+                    <span className="text-xs font-bold text-green-400">{rupees(poValue)}</span>
                   </div>
                 )}
               </div>

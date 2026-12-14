@@ -28,14 +28,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Festival decorations** (owner 2026-12-10 17:46 / 17:49 IST, yes 18:38): a light, decorative layer on the **Login page** (behind the logo,
   never over it: a soft hole where the 3D / flat logo sits; snow rim + greeting on the sign-in card) and in the **Dashboard header** (a small
   scene in the header's free middle; on phones only a snow rim / thin kite-colour line). **Christmas** 1–31 Dec (moon, slow snow, a gold sleigh
-  crossing every 52 s, gift boxes), "Happy New Year <year>" from 31 Dec 18:00 through 1 Jan; **Uttarayan** 1–31 Jan (winter sun, patang kites,
+  crossing every 52 s on the Dashboard, gift boxes), "Happy New Year <year>" from 31 Dec 18:00 through 1 Jan; **Uttarayan** 1–31 Jan (winter sun, patang kites,
   five kites + "Happy Uttarayan" on 13–15 Jan, "Happy Republic Day" on 26 Jan). Dates are data (`shared/festive/festivals.js`
   `FESTIVALS` / `GREETINGS`, `activeFestival`, `pickFestival`); host `shared/festive/FestiveLayer.jsx`; artwork + CSS are a lazy chunk
   (`festiveArt.js` `paintFestive`, `festive.css`): transform / opacity only, paused when the tab is hidden, still picture under reduced motion,
-  fewer particles and no sleigh on phones, aria-hidden, pointer-events none, zero layout shift. **Settings → Appearance → Festival decorations:
+  fewer particles on phones, aria-hidden, pointer-events none, zero layout shift. **Settings → Appearance → Festival decorations:
   Auto / Off** (Super Admin only; saved via `handleSaveSettings`, audit `settings_updated`; Login reads the device's cached settings).
   Test date `?festive-date=` works only in dev / local-mode builds; browser test runs get no layer unless they pass it.
   Tests: `tests/festive.test.mjs`, `tests/e2e/festive-layer.mjs`. Topbar takes an optional `decor` (used only by the Dashboard).
+  **Login flight (login-fx, owner 2026-12-11 13:5x):** the login scene paints at once (`FestiveLayer eager`, before the 3D logo intro),
+  Santa's sleigh flies across the sky ONCE on a smooth swoop (dives in from above, glides past the moon, climbs out; phones too;
+  `flightSeconds`, `SLEIGH_MIN_BAND`), then settles (`data-fx-phase="settled"`): snow keeps falling, stars twinkle, the moon halo
+  and the greeting glow breathe. If the 3D logo gives up, the flat logo returns at once in the same place (`.lg-poster.is-back`).
+  Reduced motion: one still frame with the sleigh parked. Test: `tests/e2e/login-festival.mjs` (screenshots 0 s / mid-flight / settled at 390 + 1366).
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:18`), collapse/expand `Sidebar.jsx:135`,
   Search button `Sidebar.jsx:55`. On a phone, a bottom bar with "More" / "All pages" `app/App.jsx:1739`.
 * **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
@@ -78,7 +83,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   with a Close button instead of a blank page.
 * **Offline banner** (`shared/components/OfflineBanner.jsx`, `utils/online.js`): shows "no internet", and buttons
   marked `data-needs-net` refuse to save while offline (no offline queue; owner decision 3 Nov).
-* **Sentry** error reporting (`shared/sentry.js`), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
+* **Sentry** error reporting (`shared/sentry.js`; env-driven: `VITE_SENTRY_DSN`, release = build tag, environment = `VITE_ERP_INSTANCE`; see `docs/DEPLOY.md` §7), **haptic tap** (10 ms vibration, can be switched off; `utils/haptics.js:43`),
   **motion** (count-ups, view transitions, celebrate tick; `shared/motion/*`, `utils/worldMotion.js`).
 * **Motion 4** (2026-12-09, owner "logic badalna nahi … jitna accha touch de pao", visual only; `shared/ui/motion4.css`,
   imported once in `main.jsx`): named tokens `--dur-fast/base/slow`, `--ease-in-out`, `--ease-spring`, `--stagger`; stat
@@ -163,7 +168,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   cancelled) with their ₹ total (opens Order Pipeline), (5) ₹ received this week (Mon → today, PO `receivedDate` in IST,
   short receipts by `receivedQty`) vs the SAME days of last week, Mon → today's weekday (2026-12-11, owner 11:47; the sub-line
   says e.g. "Last week ₹10.0K (Mon–Thu)") (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
-  `isCountedPO`). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
+  `isCountedPO`). **POs without a price** (2026-12-11, numbers audit 10 #14, display only): lines 4 and 5 and the
+  Dashboard "Open PO Value" tile add " · n without price" when some of those POs have no amount (`withoutPriceNote` in
+  `shared/format.js`; counts `openPOs().unpriced`, `unpricedReceivedBetween`). Totals are unchanged.
+  **One money format** (2026-12-11, PO audit 08 #11): `rupees()` in `shared/format.js` — whole rupees "₹2,879", else 2 decimals
+  "₹932.20" — on History & Reports, Order Pipeline cards / receive view and PO detail. **Empty months** (10 #12): Analytics
+  "PO Value by Month" (`monthlyPOValueWithGaps`) and Reports "Monthly Purchase Value" (`reportMonthlyPOChart`) show months with no
+  PO as 0 (`utils/monthGaps.js`, at most 60 months). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
   `erp_owner_brief_snap_<user>`); no such value → "—". Missing data → "—". Hide / Show remembered per login
   (`erp_owner_brief_collapsed_<user>`, try/catch). Phone: one column of 5 rows (≥ 60 px); desktop: one row of 5.
   Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
@@ -357,6 +368,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
 * **Pending Stock banner** linking to Pending Stock `OutwardPage.jsx:1083`.
 * **Manual Outward** `OutwardPage.jsx:1101` (`handleManualSubmit` `OutwardPage.jsx:225`): item, qty, department/machine, notes, Issue Stock `:1179`.
+  Draft (2026-12-11, audit 07-6): the half-filled form survives a refresh, per user, a day at most, the department alone is not a
+  draft (`outward/outwardDraft.js`, "Restored your unsaved entry from earlier"); removed after Issue Stock or Clear; nothing is issued
+  from a draft. Speed (perf WP8): the BOM editor parts (`BOMDrawer`, Paste from Excel, line check points, checklist slots) load from
+  their own chunk after the page draws (`outward/lazyBom.jsx`); Order Pipeline's PO wizard likewise (`order-pipeline/lazyPOModal.jsx`).
+  Test `tests/outwardPipelineFirstOpen.test.mjs`.
   The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
   2026-12-07: a burst of Issue Stock clicks issues once and the stock is re-checked inside the lock; max 1,000,000 and whole numbers for Nos.
 * **BOM issue safety** (2026-12-07): a burst of Rack / Direct Production clicks commits once (`BOMDrawer` sync lock) and the serial is checked
@@ -389,6 +405,12 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   (shows what uses it; rack machines are cleared through `handleRemoveRackMachine` `:16`), **Restore** `handleRestoreBOM` `:182`.
 * **Dropped-line message** (owner 2026-12-09): Create BOM names every line with no valid quantity that the save drops, in the
   "BOM Created" toast (`bomDroppedLines.js`, used by `OutwardPage.jsx` `createBOM`); the saved lines are unchanged.
+* **Pick list** (2026-12-11, idea 6; READ-ONLY): "Pick list" button in the BOM drawer header (Outward BOM issue and the same drawer
+  embedded in Machine Tracker) opens `BomPickList` (`BomPickList.jsx`, button `BomPickListButton`): each part with its item photo,
+  code, name, qty (BOM qty × units) and storage location, sorted by rack → place → code (`buildPickList` / `splitLocation` /
+  `groupByRack` in `bom/pickList.js`; no-location parts last). Big rows, tap to tick (local state only, never saved); browser Print
+  prints only the list with tick boxes (`bomPickList.css`). Never changes stock, the BOM or the issue (`tests/bomPickList.test.mjs`,
+  `tests/e2e/bom-pick-list.mjs`).
 * Physical rack layout per BOM family (M/R tiers, slots, pairs; `utils/rackSlots.js:27`).
 * **Trial certificate form** per BOM (2026-12-07): Details → dropdown Standard (default) / SRM (`TrialCertFormField`, `BomFields.jsx`);
   stored as `trialCertForm` in `bom_definitions.dept_durations._trialCertForm` (`stores/bomsStore.js`, no migration); copied by Duplicate.
@@ -430,6 +452,18 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Create PO from a Low Stock card** (qty picker with Current / Min / Shortage / Recommended) `:1066`.
 * **Phone Back in the PO popup** (2026-12-07): an untouched PO just closes; with changes an in-page "Discard this entry?" asks first
   (`shared/components/BackGuard.jsx`, also used by the BOM issue screen). It never leaves the ERP.
+* **Create draft POs for low stock** (IDEA-1, 2026-12-11; button at the top of the Low Stock column, only for
+  `canDo("pipeline","create")`): groups every Low Stock card's item by its **default vendor** (1st linked vendor by preference,
+  else the legacy vendorId / vendor name; never "first vendor in the list") and opens a preview sheet `LowStockDraftsSheet.jsx`:
+  vendor → items, **suggested qty = the Low Stock card's "Recommended" qty, max(2×min − stock, min)** (manager decision
+  2026-12-11: no new number; one helper `lowStockRecommendedQty` feeds the card, the order-qty modal and the drafts), rate = last purchase rate else default rate. Each vendor has a tick (all ticked).
+  Items with no vendor (or a vendor not in the Vendor list) are listed as **"Unassigned (no vendor) — not created"**; items
+  with no positive Recommended qty are listed as "nothing to order". **Create draft POs** saves one PO per ticked vendor with
+  **status draft**, one after another, through the existing `onCreatePO` = `handleCreatePO` (PO number, `po_created` audit,
+  approval all unchanged; nothing is sent to a vendor or approved). A ₹0 rate asks in-page first (same words as the PO wizard).
+  After the batch the page calls `handleLowStockDraftsDone` (`src/app/App.jsx`) → one summary audit `po_low_stock_drafts`.
+  Pure helpers `modules/order-pipeline/lowStockDrafts.js` (`lowStockRecommendedQty`, `groupLowStockByVendor`, `suggestedDraftQty`, `buildDraftPO`,
+  `createLowStockDrafts`). Tests `tests/lowStockDrafts.test.mjs`, e2e `tests/e2e/low-stock-drafts.mjs` (1366 + 390).
 * **Create Vendor PO wizard** `OrderPipelinePage.jsx:293`, `OrderPipelinePage.jsx:624`: pick a vendor that has preferred low-stock items, items are pre-filled.
   This is the closest thing to "auto-PO": **no PO is ever created without a person pressing save.**
 * **PO wizard** (`POModal.jsx`, `handleSave` `:235`): vendor, lines with item search, GST purchase type (`utils/gst.js`), rate auto-fill
@@ -445,6 +479,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `POModal.jsx` `handleSave`, the one save path for every PO screen: + New PO, Low Stock card Create PO, Create Vendor PO wizard,
   low-stock "Add All", and Edit PO (`PurchasePage.jsx`). Helpers `zeroRateLines` / `zeroRateMessage` in `poZeroRate.js`.
   Tests `tests/poZeroRate.test.mjs`, e2e `tests/e2e/po-zero-rate.mjs` (1366 + 390).
+  **Fix in place** (2026-12-11, audit 08 #7): a ₹0 line has its own Rate box in the lines table (`data-po-line-rate`,
+  "Rate (₹) for <item>"); **Go back and fix** / Esc puts the cursor in the first one (`fixZeroRate`). Amount = qty × rate
+  (`withLineRate` in `poZeroRate.js`). Tests `tests/poWizardDeadends.test.mjs` + the same e2e.
+* **Vendor terms in the PO form** (2026-12-11, audit 08 #9): under the vendor, "Payment: 45 days · Rajkot" (`vendorTermsText`,
+  `data-po-vendor-terms`); hidden when the vendor has neither.
 * **Approval column**: Approve `OrderPipelinePage.jsx:447` / Reject with a reason (`handleReject` `OrderPipelinePage.jsx:133`, Confirm Reject `:987`).
   **Costlier-than-last-time flag** `:437`: one amber line on the approval card when any line's rate is above the last price paid
   ("2 items costlier than last time · up to +32%", hover lists each item) — `costlierLines` / `costlierLabel` in `utils/priceHistory.js`.
@@ -574,7 +613,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   serial. Supabase: `correct_critical_serial` (migration 084, SECURITY DEFINER, active super_admin only, same checks, audit row in the same
   transaction; `outwardStore.correctCriticalSerial`). Local mode: the app's copy + `logAudit` type **`critical_serial_corrected`** (old → new,
   machine, item, source record, reason). Stock and quantities never change; the machine and customer reports read the corrected record.
-  Admin, Production Head and every other role see no pencil. Tests: `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`,
+  Admin got the pencil too on 2026-12-14 (see below); Production Head and every other role see no pencil. Tests: `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`,
   `tests/db/084_correct_critical_serial_tests.sql`.
 * **Serials on every Machine Tracker card — any stage, on hold too** (owner 2026-12-10 15:09 IST: "सुपर एडमिन ... मशीन प्रोडक्शन लाइन में से भी
   किधर भी ... सीरियल नंबर को चेंज कर सकना चाहिए आसानी से ... लाइक मैकेनिकल में है ... ये हटा दिया है, दूसरा सीरियल नंबर का ये माल लगा रहा हूँ, तो मैं
@@ -584,10 +623,50 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   quick reasons **Typing mistake** / **Part replaced (new part fitted)** (`SERIAL_FIX_REASONS`, `composeSerialReason`) plus own words — a quick
   reason alone is enough. Audit keeps old → new, stage, reason and reason kind. Same handler and DB function (084) as on the rack; a held machine
   stays on hold. Serials are never cut: full text, wrapping when longer than the cell (one per row with a 44 px pencil on a phone).
+* **Admin edits serial numbers — any stage, Ready too; add a missing serial; change the MAIN serial** (owner 2026-12-14 11:49 IST: "मैं रेडी मशीन में
+  भी सीरियल नंबर डाल सकता हूँ या फिर चेंज कर सकता हूँ, एडमिन, राइट। एडमिन मेन सीरियल नंबर जो है ना मशीन का, वो भी चेंज कर सकना चाहिए"). For **Admin
+  and Super Admin** only (`canEditMachineSerials`; MachinePage passes `onCorrect` / `onAdd` / `onChangeMain` when `isAdminUser`): the card button
+  shows on every machine (label **"Edit serials"** when it has no critical part) and its sheet is titled **"Edit serial numbers"**. On top, **"Machine
+  serial number"** with **Change** (`data-machine-serial-change`) → "Change machine serial number" sheet → new serial + reason → Are you sure? old → new →
+  **Save new serial** → `handleChangeMachineSerial` (`machine-tracker/serialCorrection.js`): refused when another machine of the same model has it (any
+  stage, Ready too) or the other rack set of the same size does (`machineSerialClash`); the machine row, its BOM issue rows and Pending Stock rows take
+  the new serial in one transaction (`applyMachineSerialChange`); the old serial goes to the new column `machine_log.former_serials`
+  (`formerSerials`; audit rows are immutable, hand-overs final), and the reports match `rptMachineSerials` (current + former), so the BOM
+  issuer and parts given later from Pending Stock never drop off — every report, certificate and PDF shows the NEW main and component serials. On each part with fewer serials than its issued qty
+  (or a critical part issued without any): **+ Add serial** (`data-serial-add`, `serialAddTarget`) → "Add serial number" → **Save serial** →
+  `handleAddCriticalSerial` (appends to the BOM issue row's `criticalInput.serials`; a Confirmed / not-issued / non-critical part takes none). The
+  pencil (`handleCorrectCriticalSerial`) now works for Admin too. Supabase: migration **103** — `correct_critical_serial` (Admin allowed),
+  `add_critical_serial`, `change_machine_serial` (SECURITY DEFINER, active super_admin / Admin only, reason 3+ letters, stale value refused,
+  duplicates refused, one audit row in the same transaction: **`critical_serial_added`**, **`machine_serial_changed`**, old → new, stage, reason);
+  `outwardStore.addCriticalSerial` / `changeMachineSerial`. Stock never changes. Every other role sees the serials read-only, as before. Tests:
+  `tests/mtAdminSerialEdit103.test.mjs`, `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`, `tests/db/103_mt_admin_serial_edit_tests.sql`.
 * **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
   **voice notes** (upload/delete `MachinePage.jsx:4139`, `:4163` → `handleUploadAttachment` `handlers.js:1367`, `handleDeleteAttachment` `:1386`).
+* **Pending jobs (N) on the production card** (owner 2026-12-14 11:54 / 11:57, display only; replaces the board card's "3D view" text
+  button — the 3D view stays on the staff photo badge; the Dashboard is untouched): `PendingJobsButton` (`data-card-pending-view`,
+  `MachineJobsSheet.jsx`) on the Active Builds card and on the staff "In your department" card, plus an "N pending" tag under the current
+  stage (`data-stage-jobs`). It opens ONE sheet (`MachineJobsSheet`, view model `machineJobsView.js`): LEFT **Parts** — BOM short parts,
+  Add Pending Item and parts owed at a hand-over, each with status Owed / Partly received · x of y / Received · fitted, receipts (who, when,
+  serials, signature) and the existing **Part received** action; RIGHT **By department** — checklist remarks sent at Finish & Transfer,
+  Report Issue calls ("called by Trial"), owed work and the current ON HOLD. "Open every job with its full history →" opens the old drawer.
+  The machine detail (History) shows the same overview (`data-detail-jobs-overview`), and its **Pending jobs · history** now shows even
+  before the first hand-over (bug fix, `JobsHistoryList`, `data-detail-jobs-history`).
+  **ON HOLD** on the card: a full-width red banner `HoldBanner` (`data-hold-banner`: ON HOLD in <department> · reason · by <name> · since),
+  the current stage circle turns red with "⏸ / ON HOLD" (`data-stage-held`); the staff badge adds "in <department> · by · since"
+  (`data-staff-hold-meta`); an overdue accept says "ON HOLD · waiting for <department> to accept". Department = the machine's current
+  department (`holdInfo`), derived at render, nothing stored.
+  **Checklist remarks travel**: `RemarksNote` (`data-card-remarks`) on the Active Builds card, the staff "To accept" and "In your department"
+  cards; the Accept screen's **Still pending** list (`AcceptStillPending`) shows each job's remark (`data-accept-still-remark`) and
+  "Remarks from <dept> · still pending" from the hand-over's saved Before Transfer checklist (`data-accept-remarks`, `machineRemarks`).
+  Known gap, separate PR (RLS, needs human review): in Supabase mode a scoped receiving-department user cannot read the sender's open
+  jobs before Accept (`pending_handover_items_select`); the checklist remarks above still show because `checklist_responses` is readable.
+  **Part received** (owner 11:57): a CRITICAL item (Item Master or marked critical) needs its serial number per unit, whatever the Item
+  Master input type; a normal item a simple OK tick; every receipt needs **Received by** (defaults to the login's name) and a
+  **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb
+  (`receivedByPerson`, `signatureSvg`, `signedAt`) — no migration; the audit row records `signed: true`, not the drawing. Rules:
+  `receiveRequirement` / `receiveMissing`. Tests `tests/machineJobsView.test.mjs`, `tests/e2e/mt-pending-sheet.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
@@ -609,6 +688,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   no second rating, checklist or jobs (finding 8).
 * **During-Work Checks** `MachinePage.jsx:3609`, `:5666` → `handleSubmitDuringWorkChecklist` `handlers.js:1116` (a ✗ point needs a reason, saved with the checklist; since 2026-12-07 it no longer raises a pending job — restored as before 6 Dec, owner).
 * **Report Issue** (call a department back to a machine) `MachinePage.jsx:3616`, modal `MachinePage.jsx:4863` → `handleRaisePendingItem` (§10).
+  **Who sees the call** (owner 2026-12-14 11:57): `pending-jobs/calledJobs.js` `calledJobsFor` / `callDepartmentsFor` — the called
+  department's logins (assigned + headed departments) and Admin / Super Admin always (the "My departments" view no longer hides calls
+  from an Admin head): MT "Departments called" bell + panel, staff "Pending jobs for your department", and the main bell alert
+  **Department called** (`dept_called`, `calledBellNotifications`, opens Machine Tracker). Live via realtime `pending_handover_items`.
+  `handleRaisePendingItem` compares machine ids as strings. Test `tests/mtCallDepartment.test.mjs`.
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
   **Release only while held** (owner, 2026-12-09 09:48 IST, `src/utils/holdRule.js`): a machine ON HOLD allows ONLY Release. Start production
@@ -662,6 +746,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   screen, accept handler, cards, bell, Dashboard). Releasing the hold still asks for its reason (rule 49). Reports of past accepts keep the old clock.
 * **Phone keyboard** (owner 2026-12-11, K2): on a phone a Machine Tracker box being typed in (Report Issue and every other tracker form)
   is scrolled above the soft keyboard; a bottom sheet sits above it (`mtKeyboard.js`, installed by `useMtMotion`; `--mt-kb`, phone only).
+  Since 2026-12-11 (owner item 10) the Critical serials sheets, portaled to `<body>`, install the same lift (`RackCriticalSerials.jsx`).
+* **Report screens on demand + phone text floor** (owner approved item 10, 2026-12-11 11:47): the Company / Customer / On-hold /
+  Pending-jobs report screens load when a report opens (warmed when idle; `lazyReports.jsx`, skeleton while loading), so the
+  Machine Tracker download no longer carries them (CI "Bundle budget" checks it, `scripts/lib/chunk-graph.mjs`). On a phone
+  tracker text is never under 12px and sentences / form labels never under 13px (`mtMotion.css`, size only; print previews keep their scale).
+  Phone taps (audit 01-phone #1/#3/#7/#9/#11): sheet boxes scroll clear of the sticky action row, the Departments Called ✕ and report ✕
+  are 44 × 44, "Completed jobs" is 44px tall, and the ON HOLD sheet has a header ✕ (closes like Cancel, saves nothing).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
   which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
   `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
@@ -761,6 +852,15 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Print = 3 A4 pages (`SrmCertificateSheet`, `SrmCertificateSheet.jsx`) with an empty "Company authorization — sign & stamp" box.
   Rules in `srmCertRules.js` (tests `tests/srmCertRules.test.mjs`); e2e `tests/e2e/srm-trial-cert.mjs`. A Standard certificate on a BOM now
   set to SRM opens the SRM form empty (editOnly); the old data stays in `trialCertificate.legacyStandard`.
+* **Phone: step by step** (owner 2026-12-14 12:16 / 12:18, layout only; Standard and SRM; `TcPhoneForm.jsx`, `tcPhoneSteps.js`,
+  `useTcPhone`, `TcPhoneStepBar`, `TcPhoneModeFields`, `TcPhoneCheckPoints`, `tcStepFills`). Below 640 px the form is a full-screen sheet filled one
+  small step per screen: Details → Speed 1 → Speed 2 → Speed 3 → Bhakhri → Check points → Electrical → (Inspection, SRM) → Sign. A step bar
+  shows a tappable dot per step (grey empty, amber started, green full) and "Step N of M"; the footer always shows ← Back / Next: <step> →,
+  Cancel and "Preview Certificate & Save" (the last step's Next is Preview Certificate →). Speed boxes are 2 per row, each cylinder ON TM | ON DLY,
+  48 px, 16 px text, decimal keypad; co-signers fold under "+ Add co-signers (optional)". No sideways scroll. Every box writes the same path
+  through the same `upd(path, value)` — saved certificates are byte-identical to the desktop form (tests `tests/trialCertPhone.test.mjs`,
+  e2e `tests/e2e/trial-cert-phone.mjs`). Desktop / tablet keep the tables unchanged. The keyboard lift comes from the Machine Tracker root
+  (`mtKeyboard.js`), where the modal mounts.
 * **Sign-off: main signer + up to 2 optional co-signers** (owner 2026-12-09 12:22 IST, labels 13:22; Standard and SRM; OWNER-RULES #50). "Machine Set and Trial By
   (main sign)" — name + signature — is REQUIRED on Confirm / Save certificate (`tcMainSignMissing`, `TC_MAIN_SIGN_TEXT`, red box via
   `[data-tc-main-name]` / `[data-tc-main-sign]`; "I have checked" still required). "Check By Service Engineer (optional)" keeps the stored
@@ -1033,6 +1133,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 6. Recommended order quantity on a low-stock item (max(2×min − stock, min)).
 7. Rejected PO puts the item back in Low Stock automatically.
 8. Vendor PO wizard pre-filled with that vendor's preferred low-stock items.
+8a. "Create draft POs for low stock": one draft PO per default vendor for all Low Stock items (qty = the Low Stock card's Recommended, max(2×min − stock, min)), Unassigned items not created (2026-12-11, §7).
 9. Low Stock report tab in History & Reports.
 10. AI Assistant greeting that lists critical and warning items.
 11. "Can this rack crate be filled from current stock?" check on the Production Rack View.
@@ -1056,6 +1157,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 28a. Critical part serials of a machine on the rack, one tap from the rack card (read-only; owner 2026-12-10).
 28b. Super Admin corrects a wrongly typed critical serial (reason, duplicate check, audit; owner 2026-12-10 14:35).
 28c. Serials button on every Machine Tracker card (any stage, on hold too) with the same Super Admin correction and quick reasons (owner 2026-12-10 15:09).
+28d. Admin and Super Admin edit serials on any machine, Ready too: correct, add a missing critical serial, change the MAIN machine serial (reason, duplicate check, audit; owner 2026-12-14 11:49).
 29. Serial-based Start Production with "Before Starting Work" checklist.
 30. Finish & Transfer with checklist, team and late narration.
 31. Accept with signature, team snapshot and optional password.
@@ -1119,6 +1221,9 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 86. Pending part job with qty 0 can be closed; Issue now add-back is checked; Part received retry is recorded once (2026-12-11, E1-E3).
 87. Accept clock stops while the machine is ON HOLD (2026-12-11, J3).
 88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
+89. Picture pick list at BOM issue, sorted by rack / location, tap to tick, printable (2026-12-11, idea 6; read-only, §5).
+90. Machine Tracker report screens load on demand; phone text floor 12 / 13 px in the tracker (2026-12-11, item 10).
+91. Machine card "Pending jobs (N)" sheet (parts | departments), red ON HOLD banner with department, checklist remarks that travel with the machine, Part received with serial for critical + Received by + signature (2026-12-14, owner 11:54 / 11:57; §9).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
@@ -1283,6 +1388,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:292` |
 | `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:161` |
 | `handleLogoUpload` | `src/modules/settings/SettingsPage.jsx:87` |
+| `handleLowStockDraftsDone` | `src/app/App.jsx` |
 | `handleManualSubmit` | `src/modules/outward/OutwardPage.jsx:225` |
 | `handleOverrideRating` | `src/modules/machine-tracker/handlers.js:1402` |
 | `handlePullBackHandover` | `src/modules/machine-tracker/handlers.js:1174` |

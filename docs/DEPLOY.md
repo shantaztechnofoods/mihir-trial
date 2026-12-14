@@ -80,6 +80,8 @@ to Edge Functions by Supabase automatically.
 | `SUPABASE_URL` | Project URL | for `api/whatsapp-*.js` serverless functions |
 | `SUPABASE_SERVICE_ROLE_KEY` | service-role key | **secret**, serverless functions only |
 | `CHAKRA_WEBHOOK_SECRET` | from the WhatsApp provider | only if WhatsApp is used |
+| `VITE_SENTRY_DSN` | the instance's own Sentry project DSN (see §7) | public client key, Vercel env only, never in git |
+| `VITE_SENTRY_DISABLED` | `true` to switch error reporting off | optional |
 
    Do **not** set `VITE_ALLOW_DEMO` on a deployed site.
 3. Deploy. Production branch = `main`; every merge to `main` redeploys.
@@ -97,3 +99,36 @@ to Edge Functions by Supabase automatically.
 `scripts/ship.sh check` (guards + unit + build + all browser suites), then
 `scripts/ship.sh pr "<title>" <body.md>`, wait for CI, apply any new migration to
 production BEFORE merging, merge. Per-module promotion: `docs/MODULE-PROMOTION.md`.
+
+## 7. Error reporting (Sentry)
+Code: `src/shared/sentry.js` (tests `tests/sentry.test.mjs`, `tests/sentryWiring.test.mjs`).
+Sentry org `shantaz-technofood`: project `mihir-trial-erp` (Trial) and `erp-live` (ERP LIVE).
+
+* **On only when** a production build has `VITE_USE_SUPABASE=true` and a DSN, and the
+  browser is not WebDriver-driven. No DSN → `startSentry` is a no-op (nothing loads).
+* **DSN** = `VITE_SENTRY_DSN`. A Trial build (`VITE_ERP_INSTANCE=trial`, or the Trial
+  Supabase URL) falls back to the public Trial DSN in code; a non-Trial build never
+  uses the Trial DSN, even if it is pasted into its env.
+* **release** = the build tag (`APP_BUILD` = `APP_BUILD_TAG`, `<IST date>-<commit>`).
+* **environment** = `trial` on Trial; otherwise `VITE_SENTRY_ENVIRONMENT`, else
+  `VITE_ERP_INSTANCE`, else `live`.
+* Smoke test after a deploy: open `<site>/?sentry_test=1` once; the info message
+  "Sentry test from Trial" arrives in that instance's project (the text is the same on Live).
+
+**ERP LIVE steps (owner, in the Live Vercel project `erp-live`; nothing in Trial git changes):**
+1. Vercel → `erp-live` → Settings → Environment Variables → Production:
+   `VITE_SENTRY_DSN` = the DSN of Sentry project `erp-live`
+   (Sentry → Settings → Projects → erp-live → Client Keys (DSN)). Keep `VITE_ERP_INSTANCE` unset.
+2. Redeploy `main` (Deployments → ⋯ → Redeploy) so the build picks the variable up.
+3. Open `https://erp-live-two.vercel.app/?sentry_test=1` once and check the message in `erp-live`
+   with environment `live` and release = the green build badge.
+4. This code reaches Live only through the normal promotion from Trial.
+
+**Source maps (not wired; needs a new secret).** Readable stack traces need
+`build.sourcemap: "hidden"` in `vite.config.js` plus an upload step
+(`@sentry/vite-plugin` or `sentry-cli sourcemaps upload --release <APP_BUILD>`) with a
+`SENTRY_AUTH_TOKEN` (org token, scope `project:releases`) stored as a GitHub Actions /
+Vercel secret, and the `.map` files deleted from `dist` after upload. The upload must run
+in the build that Vercel deploys (Vercel env), not only in GitHub CI, because the Vercel
+build makes the hashed files users load. Until the owner creates that token, stack
+frames stay minified.

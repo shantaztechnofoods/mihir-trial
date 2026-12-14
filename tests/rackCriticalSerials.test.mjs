@@ -187,11 +187,12 @@ const shellFor = (role, log) => {
   } };
 };
 
-test("correct serial handler: Super Admin only; others are refused and nothing changes", async () => {
-  for (const role of ["Admin", "Production", "Production Head", "Store Manager"]) {
+// 2026-12-14 11:49 IST (owner): Admin may correct too (migration 103); every other role is still refused.
+test("correct serial handler: Super Admin and Admin only; others are refused and nothing changes", async () => {
+  for (const role of ["Production", "Production Head", "Store Manager", "dept_staff"]) {
     const log = []; const { state, shell } = shellFor(role, log);
     const r = await createSerialCorrectionHandler(shell).handleCorrectCriticalSerial({ machineId: 201, itemCode: "GBX-140", oldSerial: "GB140-88214", newSerial: "GB140-88241", reason: "typo by staff" });
-    assert.equal(r.success, false, role); assert.match(r.error, /Super Admin/);
+    assert.equal(r.success, false, role); assert.match(r.error, /Admin or Super Admin/);
     assert.equal(state.outward, ow3); assert.equal(log.length, 0);
   }
 });
@@ -217,9 +218,10 @@ test("correct serial handler (local mode): saves to the source record, writes th
   assert.deepEqual(rows.flatMap((r) => r.serials).filter((s) => /^(GB140|KM3)/.test(s)), ["GB140-88213", "GB140-88241", "KM3-240917", "KM3-240989"]);
 });
 
-test("correct serial: wiring — pencil only through onCorrect, which MachinePage passes for super_admin only", () => {
+test("correct serial: wiring — pencil only through onCorrect, which MachinePage passes for admins only (Super Admin + Admin, 2026-12-14)", () => {
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
-  assert.ok(mp.includes('onCorrect={currentUser?.role === "super_admin" ? onCorrectCriticalSerial : null}'));
+  assert.ok(mp.includes('onCorrect={isAdminUser ? onCorrectCriticalSerial : null}'));
+  assert.ok(mp.includes('const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";'));
   assert.ok(readSrc("src/app/App.jsx").includes("onCorrectCriticalSerial={handleCorrectCriticalSerial}"));
   const v = readSrc("src/modules/machine-tracker/RackCriticalSerials.jsx");
   assert.match(v, /\{onCorrect && \(locateSerial\(/, "pencil drawn only when onCorrect is given and the source is editable");
@@ -269,9 +271,9 @@ test("handler: a Mechanical-stage machine and a held machine are corrected the s
     [["Mechanical", "replaced", "Part replaced (new part fitted) — old motor burnt"], ["Electrical", "typo", "Typing mistake"]]);
 });
 
-test("wiring: a Serials button on every Machine Tracker board card (any stage), same Super-Admin-only pencil", () => {
+test("wiring: a Serials button on every Machine Tracker board card (any stage), same admin-only pencil (Super Admin + Admin, 2026-12-14)", () => {
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
-  assert.ok(mp.includes('<MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={currentUser?.role === "super_admin" ? onCorrectCriticalSerial : null} />'));
+  assert.ok(mp.includes('<MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />'));
   const v = readSrc("src/modules/machine-tracker/RackCriticalSerials.jsx");
   assert.match(v, /export function MachineSerialsButton\(/);
   assert.match(v, /createPortal\(/, "the sheet is portalled to <body> (a moving card never clips it)");

@@ -65,3 +65,17 @@ export const stableBox = async (loc, max = 3000, frames = 3) => {
   return loc.boundingBox();
 };
 export const ls = (p, k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), k);
+// 2026-12-14 (owner 11:57) — Part received needs "Received by" (pre-filled with the login's name) and
+// a signature. Draws a stroke on the receive dialog's pad and saves it. Call after the qty / tick / serials.
+export const signReceipt = async (p) => {
+  const canvas = p.locator("[data-receive-signature] canvas").first();
+  if (!(await canvas.count())) return false;
+  await canvas.scrollIntoViewIfNeeded().catch(() => {});
+  const box = await stableBox(canvas);
+  await p.mouse.move(box.x + 30, box.y + box.height / 2); await p.mouse.down();
+  for (let i = 1; i <= 8; i++) await p.mouse.move(box.x + 30 + i * (box.width - 60) / 8, box.y + box.height / 2 + (i % 2 ? -18 : 18));
+  await p.mouse.up();
+  await p.locator("[data-receive-signature]").getByRole("button", { name: "Save Signature" }).click();
+  await p.locator("[data-receive-signed]").waitFor({ timeout: 3000 }).catch(() => {});
+  return (await p.locator("[data-receive-signed]").count()) > 0;
+};

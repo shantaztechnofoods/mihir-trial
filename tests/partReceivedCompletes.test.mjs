@@ -50,7 +50,8 @@ test("Work completed requires a remark; a part job cannot be completed from the 
   assert.match(app, /const partNotReceived = !isReceive && pendingItemIsPart\(p\) && !p\.receivedAt;/);
   assert.match(app, /if \(remarkMissing\) \{ flagMissing\(\); return; \}/);
   assert.match(app, /else if \(remarkMissing\) flagField\("\[data-job-remark\]"\);/);
-  assert.match(app, /if \(isReceive\) flagField\(qtyProblem \? "\[data-receive-qty-box\]" : "\[data-receive-verify\]"\);/);
+  // 2026-12-14 (owner 11:57) — a missing "Received by" name or signature turns the signature box red.
+  assert.match(app, /if \(isReceive\) flagField\(qtyProblem \? "\[data-receive-qty-box\]" : \(recvMissing === "receiver" \|\| recvMissing === "signature"\) \? "\[data-receive-sign\]" : "\[data-receive-verify\]"\);/);
 });
 
 test("DB: resolve policy + update guard allow the separate resolve write for the receiving department user (no migration)", () => {

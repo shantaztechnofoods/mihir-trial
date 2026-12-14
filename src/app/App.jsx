@@ -45,6 +45,8 @@ import { fetchAllAttachments, uploadAttachment, deleteAttachment } from "../stor
 import { fetchRatings } from "../stores/ratingsStore.js";
 import { useRealtimeTables } from "../realtime/useRealtimeTables.js";
 import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
+// perf/smooth-ops (2026-12-14): a realtime refetch that changed nothing keeps the same list (no re-render).
+import { adoptShared } from "../realtime/shareStructure.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
 import { isReadyPopupRole, newReadySince, readyAtOf, trialSignedBy, readLastSeenReady } from "../utils/readyPopup.js";
 import { runHealthChecks } from "../utils/dataHealth.js";
@@ -63,7 +65,7 @@ import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
-import { AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, prefetchPage, prefetchPagesWhenIdle } from "./lazyPages.js";
+import { AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, prefetchPage, prefetchPagesWhenIdle, saveDataConnection } from "./lazyPages.js";
 import { waDispatch, waReadSeen, waUnreadCount } from "../modules/whatsapp/index.js";
 import { createSettingsHandlers } from "../modules/settings/handlers.js";
 import { createOrderPipelineHandlers } from "../modules/order-pipeline/handlers.js";
@@ -74,6 +76,7 @@ import { createInwardHandlers } from "../modules/inward/handlers.js";
 import { createItemMasterHandlers } from "../modules/item-master/handlers.js";
 import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
+import { calledBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 (owner 11:57): "Department called" bell
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
 import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
@@ -87,6 +90,18 @@ import { SkeletonLoader, PageSkeleton } from "../shared/ui/primitives.jsx";
 import { Topbar } from "../shared/ui/Topbar.jsx";
 import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
+// One flat copy of the items map per items object (the bell list); WeakMap so an old map is freed.
+const bellFlatCache = new WeakMap();
+function flatItemsForBell(safeItems) {
+  let flat = bellFlatCache.get(safeItems);
+  if (!flat) {
+    flat = Object.entries(safeItems).flatMap(([cat, list]) =>
+      Array.isArray(list) ? list.map((i) => ({ ...(i || {}), category: cat })) : []
+    );
+    bellFlatCache.set(safeItems, flat);
+  }
+  return flat;
+}
 
 // 2026-11-04 (fix/perf-1) — admin-only pages load on first open (smaller first bundle).
 // 2026-12-10 — User and Role Management share one loader (one chunk): once one has
@@ -312,12 +327,14 @@ export default function App() {
   // Jumps from inside pages / search / notifications: a switched-OFF module is
   // a no-op (with every module ON this is exactly setActivePage).
   const goToPage    = useCallback((id) => { if (moduleOn(id)) setActivePage(id); }, [moduleOn]);
+  // perf/role-aware-prefetch (audit 04-8): the idle warm-up asks the LATEST role gate.
+  const canOpenPageRef = useRef(canOpenPage); canOpenPageRef.current = canOpenPage;
   // perf/lazy-pages — signed in: warm the other pages' code in the background
   // (idle time, one at a time), and start a page's download as soon as the
   // pointer / keyboard focus reaches its sidebar button. Loading only.
   useEffect(() => {
     if (!currentUser) return undefined;
-    prefetchPagesWhenIdle(["machines", "dashboard", "reports", "inventory", "inward", "outward", "pending", "pipeline", "settings", "history", "vendors", "analytics", "whatsapp", "ai"]);
+    prefetchPagesWhenIdle(["machines", "dashboard", "reports", "inventory", "inward", "outward", "pending", "pipeline", "settings", "history", "vendors", "analytics", "whatsapp", "ai"], (id) => canOpenPageRef.current(id));
     const warm = (e) => {
       const btn = e.target && e.target.closest && e.target.closest(".app-sidebar button");
       if (!btn) return;
@@ -360,7 +377,7 @@ export default function App() {
   // 2026-11-04 (fix/perf-1) — warm the charts chunk in the background once the
   // app is idle, only for people who can open a page with charts.
   useEffect(() => {
-    if (!currentUser || !(canOpenPage("analytics") || canOpenPage("history"))) return undefined;
+    if (!currentUser || saveDataConnection() || !(canOpenPage("analytics") || canOpenPage("history"))) return undefined;
     const ric = window.requestIdleCallback || ((f) => setTimeout(f, 3000));
     const cic = window.cancelIdleCallback || clearTimeout;
     const id = ric(() => { loadCharts().catch(() => {}); }, { timeout: 8000 });
@@ -491,7 +508,7 @@ export default function App() {
     const keepLive = !!(opts && opts.keepLiveOnFail === true);
     if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
     reconcileTimer.current = setTimeout(() => {
-      latestRef.current.items(fetchItems(), (i) => { if (i && !(keepLive && isStaleList(i))) setItems(i); });
+      latestRef.current.items(fetchItems(), (i) => { if (i && !(keepLive && isStaleList(i))) setItems(adoptShared(i)); });
     }, 150);
   }, []);
   const rtItems = useCallback(() => reconcileItems({ keepLiveOnFail: true }), [reconcileItems]);
@@ -593,23 +610,23 @@ export default function App() {
   const latestRef = useRef(null);
   if (!latestRef.current) latestRef.current = { items: makeLatest(), pos: makeLatest(), inward: makeLatest(), outward: makeLatest(), mach: makeLatest(), pending: makeLatest(), handovers: makeLatest(), pendingItems: makeLatest(), responses: makeLatest(), ratings: makeLatest(), attachments: makeLatest(), boms: makeLatest(), templates: makeLatest(), settings: makeLatest(), vendors: makeLatest(), followups: makeLatest() };
   // 2026-12-09 (H1) weak wifi: a failed refetch returns the cache flagged stale (markStaleList); every rt* keeps the live list.
-  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && !isStaleList(p) && setPos(p)); }, []);
-  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && !isStaleList(x) && setInwardLog(x)); }, []);
-  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && !isStaleList(x) && setOutwardLog(x)); }, []);
-  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(m)); }, []);   // weak wifi: a failed refetch keeps the live list
-  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && !isStaleList(p) && setPendingLog(p)); }, []);
+  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && !isStaleList(p) && setPos(adoptShared(p))); }, []);
+  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && !isStaleList(x) && setInwardLog(adoptShared(x))); }, []);
+  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && !isStaleList(x) && setOutwardLog(adoptShared(x))); }, []);
+  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(adoptShared(m))); }, []);   // weak wifi: a failed refetch keeps the live list
+  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && !isStaleList(p) && setPendingLog(adoptShared(p))); }, []);
   // Phase A — handovers refresh. Falls back silently if table doesn't exist
   // (store handles the error).
-  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(h); }); }, []);
+  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(adoptShared(h)); }); }, []);
   // 2026-11-04 (fix/live-sync) — the five tables added to the realtime
   // publication: BOM definitions (incl. photos), checklist templates, the org
   // settings row (company name / logo / employees), vendors and follow-ups.
   // Same refetch-whole-table, latest-wins shape as the handlers above.
-  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(b); }); }, []);
-  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(x); }); }, []);
+  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(adoptShared(b)); }); }, []);
+  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(adoptShared(x)); }); }, []);
   const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
-  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(x); }); }, []);
-  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(x); }); }, []);
+  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(adoptShared(x)); }); }, []);
+  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(adoptShared(x)); }); }, []);
   // 2026-11-03 — local (offline-dev) mode has no realtime channel: pick up a
   // write made by another tab of this browser (hand-overs first, for the staff
   // arrival alert). 2026-11-04 (fix/live-sync) — every persisted slice now,
@@ -637,10 +654,10 @@ export default function App() {
   // Migration 053 — the four Machine Tracker side tables. Same shape as the
   // login hydration below; also used as the rollback path when one of these
   // writes fails after an optimistic update.
-  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(x); }); }, []);
-  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(x); }); }, []);
-  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(x); }); }, []);
-  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(x); }); }, []);
+  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(adoptShared(x)); }); }, []);
+  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(adoptShared(x)); }); }, []);
+  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(adoptShared(x)); }); }, []);
+  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(adoptShared(x)); }); }, []);
   useRealtimeTables({
     onItemsChange:     rtItems,
     onMovementsChange: rtItems,          // a ledger movement means stock changed → reconcile
@@ -901,7 +918,7 @@ export default function App() {
             <div style={{ fontSize: 24 }}>⚠️</div>
             <div>
               <div style={{ color: "#dc2626", fontWeight: 800, fontSize: 13 }}>Session couldn't be restored</div>
-              <div style={{ color: "#6b7280", fontSize: 11, marginTop: 2 }}>Retry, or sign in again.</div>
+              <div style={{ color: "#6b7280", fontSize: 11, marginTop: 2 }}>Try again, or sign in again.</div>
             </div>
           </div>
           <div style={{ background: "rgba(239,68,68,0.05)", border: "1px solid rgba(239,68,68,0.18)", borderRadius: 10, padding: 10, fontSize: 11, color: "#4b5563", marginBottom: 14 }}>
@@ -911,7 +928,7 @@ export default function App() {
             <button onClick={retryAuthLoad}
                     className="flex-1 py-2 rounded-xl text-xs font-semibold text-white"
                     style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-              ↻ Retry
+              ↻ Try again
             </button>
             <button onClick={() => { try { localStorage.removeItem("erp_session"); } catch {} try { localStorage.removeItem("erp_supabase_session"); } catch {} try { window.location.reload(); } catch {} }}
                     className="flex-1 py-2 rounded-xl text-xs font-semibold"
@@ -958,9 +975,8 @@ export default function App() {
   const safeFollowUps = Array.isArray(followUps)  ? followUps  : [];
   const safePending   = Array.isArray(pendingLog) ? pendingLog : [];
   const safeMachines  = Array.isArray(machineLog) ? machineLog : [];
-  const allItemsForNotif = Object.entries(safeItems).flatMap(([cat, list]) =>
-    Array.isArray(list) ? list.map((i) => ({ ...(i || {}), category: cat })) : []
-  );
+  // perf/smooth-ops (2026-12-14): the flat copy is rebuilt only when `items` changes (was: on every App render).
+  const allItemsForNotif = flatItemsForBell(safeItems);
   // 2026-11-04 (MT audit, owner decision) — "machine waiting for you": every
   // pending hand-over addressed to one of my departments (to accept, or on the
   // rack for me to take). Read-only, derived from the same `handovers` state
@@ -992,6 +1008,9 @@ export default function App() {
         desc:  `${(m && m.serialNo) || h.serialNo ? `S/N ${(m && m.serialNo) || h.serialNo} · ` : ""}from ${h.fromDepartment || "—"} → ${h.toDepartment}`,
       };
     }),
+    // 2026-12-14 (owner 11:57) — "Department called": every open Report Issue call to my
+    // departments (assigned + headed); Admin / Super Admin see every department's calls.
+    ...calledBellNotifications({ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines }),
     ...allItemsForNotif.filter((i) => i?.status === "critical").map((i) => ({
       id: stockAlertId("critical", i, bellNowMs), type: "critical",
       title: `Critical: ${i.name}`,
@@ -1335,6 +1354,12 @@ export default function App() {
   };
   const { handleSaveModules, handleAdminCleanupDone, handleCreateChecklistTemplate, handleUpdateChecklistTemplate, handleDeleteChecklistTemplate, handleSaveUserDepartments } = createSettingsHandlers(shell);
   const { handleCreatePO, handleUpdatePO, handleReceivePO, handleDeletePO, handleReverseReceive, handleConfirmOrder, handleFollowUpDone } = createOrderPipelineHandlers(shell);
+  // IDEA-1 (2026-12-11): one summary audit row after "Create draft POs for low stock". Each draft itself went
+  // through handleCreatePO (its own po_created row); this only records the batch. Type fixed here.
+  const handleLowStockDraftsDone = (entry) => {
+    if (!canDo("pipeline", "create") || !entry) return;
+    logAudit({ ...entry, type: "po_low_stock_drafts", module: "Purchase" });
+  };
   const { handleAddVendor, handleEditVendor, handleDeleteVendor, handleRestoreVendor, handleBulkAddVendors } = createVendorsHandlers(shell);
   const { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine } = createOutwardHandlers(shell);
   const { handleClearPending, handleFulfillPending, handleFulfillGroup } = createPendingStockHandlers(shell);
@@ -1345,7 +1370,7 @@ export default function App() {
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
   const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
-  const { handleCorrectCriticalSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST), Super Admin only; DB: correct_critical_serial (084)
+  const { handleCorrectCriticalSerial, handleAddCriticalSerial, handleChangeMachineSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST) Super Admin; 2026-12-14 11:49 IST Admin too + add a missing serial + main machine serial; DB: 084 / 103
   repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
   Object.assign(shellRegistry, { "inventory.removeRackMachine": handleRemoveRackMachine, "inventory.addOutward": handleAddOutward });
 
@@ -1395,6 +1420,8 @@ export default function App() {
     rackFreeSlotFor: (k) => firstFreeSlot(k, rackViewLog(machineLog, handovers), new Set((handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).map((h) => String(h.machineId))), rackSlotReservationRef.current && rackSlotReservationRef.current.bomKey === k ? rackSlotReservationRef.current.slotId : null),
     bomOpenRequest,
     bomDefs, onUpdateBOM: handleUpdateBOM,
+    // 2026-12-11 (audit 07-6) — one Manual Outward draft per signed-in user.
+    userKey: currentUser?.id || "",
     onCreateBOM: handleCreateBOM, onRenameBOM: handleRenameBOM,
     outwardLog, onAddOutward: handleAddOutward, onRaiseNotIssued: raiseNotIssuedJobs,
     onUndoEntry: canUndoStockEntries ? handleUndoStockEntry : null, undoneEntryMap,
@@ -1451,7 +1478,8 @@ export default function App() {
                               settings={settings}
                               isSuperAdmin={currentUser?.role === "super_admin"}
                               onReverseReceive={handleReverseReceive}
-                              onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined} />,
+                              onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined}
+                              onLowStockDraftsDone={handleLowStockDraftsDone} />,
     machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown
@@ -1479,7 +1507,7 @@ export default function App() {
                               onIssuePendingPart={handleIssuePendingPart}
                               onPullBackHandover={guarded.pullBackHandover}
                               onDeleteMachine={guarded.deleteMachine} onSetMachineHold={guarded.setMachineHold}
-                              onCorrectCriticalSerial={handleCorrectCriticalSerial}
+                              onCorrectCriticalSerial={handleCorrectCriticalSerial} onAddCriticalSerial={handleAddCriticalSerial} onChangeMachineSerial={handleChangeMachineSerial}
                               /* Phase 1 — raise a fault mid-work */
                               onRaisePendingItem={guarded.raisePending}
                               /* Migration 036 — release a machine off the rack */

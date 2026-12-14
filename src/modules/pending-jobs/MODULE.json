@@ -9,19 +9,24 @@
     "CRITICAL_MODES",
     "JobHistory",
     "PendingJobRows",
+    "callDepartmentsFor",
+    "calledBellNotifications",
+    "calledJobsFor",
     "canActOnPendingJob",
     "cleanPendingJobs",
     "dbUnscopedBy",
     "emptyPendingJob",
     "fitToastTitle",
     "flagField",
+    "isCallAdmin",
     "newReceiptKey",
     "normalizePendingJob",
     "pendingItemsProblem",
     "pendingJobActorDepartment",
     "pendingJobNeedsClose",
     "pendingJobOwnedBy",
-    "planFitOnReceipt"
+    "planFitOnReceipt",
+    "sameId"
   ],
   "dependsOn": {
     "whatsapp": [
@@ -50,9 +55,11 @@
       "config/env.js"
     ],
     "utils": [
+      "utils/departmentHeads.js",
       "utils/handoverLogic.js",
       "utils/holdRule.js",
-      "utils/rackSlots.js"
+      "utils/rackSlots.js",
+      "utils/stockEntryUndo.js"
     ]
   },
   "npm": [

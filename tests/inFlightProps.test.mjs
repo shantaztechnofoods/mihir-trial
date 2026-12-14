@@ -47,6 +47,7 @@ const ALLOW = {
   handleFollowUpDone: "Synchronous (wrapping makes it return a Promise); the follow-up modal closes on the first tap.",
   handleBulkAddItems: "Import modal closes (setShowImport(false)) before the import starts, so there is no second button to tap.",
   handleBulkAddVendors: "Import modal closes (setShowImport(false)) before the import starts, so there is no second button to tap.",
+  handleLowStockDraftsDone: "Audit only (one summary row, no data write); called once after the batch, which the sheet holds with its own busy flag (draftBusy) while each draft goes through the locked handleCreatePO.",
   handleSetItemDefaultRate: "Idempotent (the same rate written twice); POModal fires it once on save, BomCostPanel (FROZEN bom/) holds a per-line busy flag.",
   handleSaveSettings: "Idempotent whole-settings save; Settings and WhatsApp save different fields back to back, which one lock key would drop.",
   handleAdminCleanupDone: "Not a save: re-reads machines/handovers after the cleanup RPC (which ran under the panel's own busy state).",

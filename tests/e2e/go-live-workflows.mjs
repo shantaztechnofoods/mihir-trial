@@ -11,7 +11,7 @@
 // machine → Admin pulls a hand-over back → Admin keeps the full tracker and
 // the machine report; staff cannot open it. LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { track, settle, waitSignedIn } from "./lib/helpers.mjs";
+import { track, settle, waitSignedIn, signReceipt } from "./lib/helpers.mjs";
 const BASE = process.env.E2E_BASE || "http://localhost:5183/";
 const b = track(await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] }));
 const results = [];
@@ -160,6 +160,10 @@ await p.locator("[data-job-submit]").evaluate((x) => x.parentElement.click()); a
 ok("receiving more than pending is refused in the popup", await p.locator("text=/Only 100 is still pending/").count() > 0 && await p.locator("[data-job-submit]").isDisabled());
 await p.locator("[data-receive-qty]").fill("50"); await p.locator("[data-receive-check]").check(); await p.waitForTimeout(200);
 ok("popup says the other 50 stay pending", await p.locator("[data-receive-left]").innerText().then((t) => /50 will stay pending/.test(t)).catch(() => false));
+// 2026-12-14 (owner 11:57) — who received it + a signature, on every receipt
+ok("Part received: Received by is pre-filled with the login's name", ((await p.locator("[data-receive-by]").inputValue().catch(() => "")) || "").trim().length > 0);
+ok("Part received: Save stays grey until the receiver signs", await p.locator("[data-job-submit]").isDisabled());
+await signReceipt(p);
 await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 let job3 = (await ls(p, "erp_pending_handover_items")).find((i) => i.id === 3);
 // 2026-12-06 (PR #408, owner's rule) — a part received for a job is FITTED to that machine:
@@ -170,18 +174,21 @@ ok("100 pending, 50 received → fitted to the machine: stock unchanged (10), ou
 ok("job keeps 50 pending, stays open, one receipt with employee + time + remaining", job3.status === "open" && job3.receivedQty === 50 && !job3.receivedAt && job3.receipts.length === 1 && job3.receipts[0].qtyReceived === 50 && job3.receipts[0].remainingQty === 50 && !!job3.receipts[0].receivedAt && job3.receipts[0].receivedBy === "u_mech");
 await openReceive(3);
 ok("second receipt defaults to the 50 still pending", (await p.locator("[data-receive-qty]").inputValue()) === "50");
-await p.locator("[data-receive-check]").check(); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
+await p.locator("[data-receive-check]").check(); await signReceipt(p); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 job3 = (await ls(p, "erp_pending_handover_items")).find((i) => i.id === 3);
 ok("final 50 received → fitted: stock still 10, two fit outwards, both receipts kept, receive step closed", (await stockOf()) === 10 && (await fitOutwards()).length === 2 && job3.receipts.length === 2 && !!job3.receivedAt && job3.receipts[0].qtyReceived === 50, `stock ${await stockOf()}`);
 ok("no double inward: no Part received button left on the fully received job", await p.locator('[data-staff-job="3"] button', { hasText: /^Part received$/ }).count() === 0);
-// critical manual item: verification required, serials optional, stock untouched
+// critical manual item (2026-12-14, owner 11:57): received with a serial number per unit, signed, stock untouched
 await openReceive(2);
-ok("critical manual item shows the critical verification block", await p.locator('[data-receive-verify="checkbox"]').count() === 1 && await p.locator("text=/CRITICAL ITEM/").count() > 0);
-await p.locator("[data-receive-qty]").fill("4");
-ok("critical receipt cannot be saved without the verification tick", await p.locator("[data-job-submit]").isDisabled());
-await p.locator("[data-receive-check]").check(); await p.locator("[data-receive-serial]").first().fill("CP-1"); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
+ok("critical manual item asks for a serial per unit", await p.locator('[data-receive-verify="serial"]').count() === 1 && await p.locator("text=/CRITICAL ITEM/").count() > 0 && await p.locator("[data-receive-check]").count() === 0);
+await p.locator("[data-receive-qty]").fill("4"); await p.waitForTimeout(150);
+await signReceipt(p);
+await p.locator("[data-receive-serial]").first().fill("CP-1");
+ok("critical receipt cannot be saved until every unit has its serial", await p.locator("[data-receive-serial]").count() === 4 && await p.locator("[data-job-submit]").isDisabled());
+for (let i = 1; i < 4; i++) await p.locator(`[data-receive-serial="${i}"]`).fill(`CP-${i + 1}`);
+await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 const job2 = (await ls(p, "erp_pending_handover_items")).find((i) => i.id === 2);
-ok("critical partial receipt: 4 of 10, 6 pending, verification + serial recorded, stock unchanged", job2.receivedQty === 4 && job2.receipts[0].remainingQty === 6 && job2.receipts[0].verification?.critical === true && job2.receipts[0].verification?.serials?.[0] === "CP-1" && (await stockOf()) === 10);
+ok("critical partial receipt: 4 of 10, 6 pending, 4 serials + receiver + signature recorded, stock unchanged", job2.receivedQty === 4 && job2.receipts[0].remainingQty === 6 && job2.receipts[0].verification?.critical === true && job2.receipts[0].verification?.serials?.join() === "CP-1,CP-2,CP-3,CP-4" && !!job2.receipts[0].verification?.receivedByPerson && /^<svg/.test(job2.receipts[0].verification?.signatureSvg || "") && (await stockOf()) === 10);
 await p.screenshot({ path: "/home/claude/work/e2e-staff-after.png", fullPage: true });
 
 // ── 2. Production Head ──────────────────────────────────────────────────────

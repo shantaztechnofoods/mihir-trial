@@ -27,7 +27,7 @@ export function createPendingJobsHandlers(shell) {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     const desc = String(description || "").trim();
     if (!desc) return { success: false, error: "Describe the issue." };
-    const machine = machineLog.find((m) => m.id === machineId);
+    const machine = machineLog.find((m) => String(m.id) === String(machineId));   // 2026-12-14 (owner 11:57): bigint vs string id
     if (!machine) return { success: false, error: "Machine not found" };
     const heldRaise = refuseIfHeld(machine); if (heldRaise) return heldRaise;   // 2026-12-09 12:09 IST (owner): a held machine also refuses Report Issue (utils/holdRule.js)
     const res = await createPendingItem({
@@ -168,7 +168,7 @@ export function createPendingJobsHandlers(shell) {
         type: "pending_item_received", module: "Machine",
         action: `Part received × ${recvQty}${p.itemCode ? ` (${p.itemCode})` : p.itemName ? ` (${p.itemName})` : ""}${res.remainingQty != null ? ` · ${res.remainingQty} still pending` : ""}${machine ? ` for ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}` : ""}`,
         ref: machine?.bomKey || "", serialNo: machine?.serialNo || "",
-        details: { itemId: id, receiptId: receipt.id, itemCode: p.itemCode || undefined, itemName: p.itemName || undefined, qtyReceived: recvQty, qtyPendingBefore: p.qty ?? undefined, remainingQty: res.remainingQty ?? undefined, fullyReceived: !!res.fullyReceived, stockInwarded, assignedDepartment: p.assignedDepartment || undefined, receivedInDepartment, notes: String(notes || "").trim(), originalReason: p.reason || undefined, verification: verification || undefined, ...(res.duplicate ? { retryOfSameReceipt: true } : {}) },
+        details: { itemId: id, receiptId: receipt.id, itemCode: p.itemCode || undefined, itemName: p.itemName || undefined, qtyReceived: recvQty, qtyPendingBefore: p.qty ?? undefined, remainingQty: res.remainingQty ?? undefined, fullyReceived: !!res.fullyReceived, stockInwarded, assignedDepartment: p.assignedDepartment || undefined, receivedInDepartment, notes: String(notes || "").trim(), originalReason: p.reason || undefined, verification: verification ? (({ signatureSvg, ...rest }) => ({ ...rest, ...(signatureSvg ? { signed: true } : {}) }))(verification) : undefined, ...(res.duplicate ? { retryOfSameReceipt: true } : {}) },
       });
       // 2026-12-06 — "Part received" means the part arrived AND was fitted to
       // this machine. receive_pending_part books it INTO stock (purchase_in,

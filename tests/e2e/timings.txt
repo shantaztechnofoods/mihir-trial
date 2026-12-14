@@ -8,6 +8,7 @@ big-ui 23
 bom-checklists 27
 bom-create-dialog 15
 bom-photo 34
+bom-pick-list 30
 bom-unselected 67
 compact-checklist 27
 dashboard-3d-phone 128
@@ -21,6 +22,7 @@ dept-heads 104
 dept-staff-create 52
 direct-production-rack-full 46
 festive-layer 34
+login-festival 60
 fill-rack-pending-item 27
 fill-rack-shortage 40
 frame-budget 104
@@ -34,10 +36,12 @@ keyboard-rows-cards 16
 live-sync 37
 login-ease 87
 login-speed 114
+low-stock-drafts 35
 machine-journey-ready 55
 mobile-sweep 131
 motion3-moments 101
 motion4-mt-lock 15
+mt-pending-sheet 60
 mt-polish 25
 mt-search 13
 my-dashboard 24
@@ -54,6 +58,7 @@ part-serial-search 183
 pending-blocks-ready 22
 pending-part-or-comment 56
 perf-budget 27
+phone-fit 90
 po-full-cycle 25
 po-receive-local 16
 po-reverse-receive 40
@@ -77,6 +82,7 @@ take-from-rack 15
 theme-petrol 41
 time-ring 22
 transfer-pending-item 24
+trial-cert-phone 30
 trial-signature-report 28
 ui-p0 13
 ui-polish-phone 39

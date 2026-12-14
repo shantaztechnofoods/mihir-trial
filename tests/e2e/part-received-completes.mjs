@@ -3,7 +3,7 @@
 // job, a partial one keeps the rest pending. Work jobs keep "Work completed",
 // which now needs a remark. Missing required boxes turn red. LOCAL TEST DATA ONLY.
 import fs from "fs";
-import { launch, login, makeOk, ls } from "./lib/helpers.mjs";
+import { launch, login, makeOk, ls, signReceipt } from "./lib/helpers.mjs";
 // phone width: the sidebar is off-canvas, so open Machine Tracker with a DOM click
 const gotoMachineTracker = async (p) => { await p.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => /^Machine Tracker/.test((x.textContent || "").trim())); if (b) b.click(); }); await p.waitForTimeout(1200); };
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
@@ -53,6 +53,11 @@ ok("quantity without the physical-receipt tick: Save still grey", await p.locato
 await tapSave();
 ok("tapping grey Save turns the receipt check box red", await isRed("[data-receive-verify]"));
 await p.locator("[data-receive-check]").check();
+// 2026-12-14 (owner 11:57) — then who received it + their signature; a missing signature turns its box red
+ok("ticked, not signed: Save still grey", await p.locator("[data-job-submit]").isDisabled());
+await tapSave();
+ok("tapping grey Save turns the signature box red", await isRed("[data-receive-sign]"));
+ok("ticked + signed: Save turns blue", await signReceipt(p) && await p.locator("[data-job-submit]").isEnabled());
 await p.screenshot({ path: `${SHOTS}/part-received-modal-390.png` });
 await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 let j3 = await job(3);
@@ -63,23 +68,26 @@ ok("still no Work completed on the partly received part", await btnIn(3, /Work c
 // ── final receipt completes the job in the same save ──
 await btnIn(3, /Part received/).click(); await p.waitForTimeout(500);
 ok("later receipt defaults to the remaining 50", (await p.locator("[data-receive-qty]").inputValue()) === "50");
-await p.locator("[data-receive-check]").check(); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
+await p.locator("[data-receive-check]").check(); await signReceipt(p); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 j3 = await job(3);
 ok("full quantity received → job Completed (who, when, note 'Part received')", j3.status === "resolved" && !!j3.receivedAt && j3.resolvedBy === "u_mech" && !!j3.resolvedAt && j3.resolutionNotes === "Part received");
 ok("completed part leaves the staff pending list", await row(3).count() === 0);
 const audit = (await ls(p, "erp_audit")) || [];
 ok("audit: completion event written", audit.some((a) => a.type === "pending_item_completed_on_receipt" && /GBX/.test(a.action || "")));
 
-// ── critical part: the critical verification is required; remark becomes the completion note ──
+// ── critical part (2026-12-14, owner 11:57): received with a serial per unit + signature; remark becomes the completion note ──
 await btnIn(2, /Part received/).click(); await p.waitForTimeout(500);
-ok("critical part asks for its critical verification", await p.locator('[data-receive-verify="checkbox"]').count() === 1 && await p.locator("text=/CRITICAL ITEM/").count() > 0);
-ok("critical part: Save grey until verified", await p.locator("[data-job-submit]").isDisabled());
+ok("critical part asks for a serial number per unit (no OK tick)", await p.locator('[data-receive-verify="serial"]').count() === 1 && await p.locator("text=/CRITICAL ITEM/").count() > 0 && await p.locator("[data-receive-check]").count() === 0);
+ok("critical part: Save grey until every serial is in", await p.locator("[data-job-submit]").isDisabled());
 await tapSave();
-ok("critical part: tapping grey Save turns the verification box red", await isRed("[data-receive-verify]"));
-await p.locator("[data-receive-check]").check(); await p.locator("[data-job-remark], input[placeholder^='e.g. received']").last().fill("all 10 checked");
+ok("critical part: tapping grey Save turns the serial box red", await isRed("[data-receive-verify]"));
+const nSer = await p.locator("[data-receive-serial]").count();
+for (let i = 0; i < nSer; i++) await p.locator(`[data-receive-serial="${i}"]`).fill(`CR-${i + 1}`);
+await signReceipt(p);
+await p.locator("[data-job-remark], input[placeholder^='e.g. received']").last().fill("all 10 checked");
 await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 const j2 = await job(2);
-ok("critical part fully received → Completed with the remark as completion note", j2.status === "resolved" && j2.resolutionNotes === "all 10 checked" && j2.receipts[0].verification?.critical === true);
+ok("critical part fully received → Completed with the remark as completion note, serials + signature on the receipt", j2.status === "resolved" && j2.resolutionNotes === "all 10 checked" && j2.receipts[0].verification?.critical === true && (j2.receipts[0].verification?.serials || []).length === nSer && nSer > 0 && !!j2.receipts[0].verification?.signatureSvg);
 
 // ── work job: remark required ──
 await btnIn(1, /Work completed/).click(); await p.waitForTimeout(500);
@@ -121,10 +129,10 @@ ok("drawer: part job 'yrtu × 5' has 📦 Part received and no Work completed", 
 ok("drawer: fault job keeps Work completed, no Part received", await dr(8, /Work completed/).count() === 1 && await dr(8, /Part received/).count() === 0);
 await p.screenshot({ path: `${SHOTS}/part-received-drawer-390.png`, fullPage: true });
 await dr(7, /Part received/).click(); await p.waitForTimeout(500);
-await p.locator("[data-receive-qty]").fill("3"); await p.locator("[data-receive-check]").check(); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
+await p.locator("[data-receive-qty]").fill("3"); await p.locator("[data-receive-check]").check(); await signReceipt(p); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 ok("admin: 3 of 5 received → stays pending, 2 left", (await job(7)).status === "open" && await p.locator('[data-jobs-drawer] [data-job-row="7"]').innerText().then((t) => /2 pending|2 left/.test(t)));
 await dr(7, /Part received/).click(); await p.waitForTimeout(500);
-await p.locator("[data-receive-check]").check(); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
+await p.locator("[data-receive-check]").check(); await signReceipt(p); await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1000);
 ok("admin: last 2 received → Completed", (await job(7)).status === "resolved");
 await p.locator("[data-jobs-drawer] button[aria-label='Close']").click(); await p.waitForTimeout(300);
 await p.evaluate(() => document.querySelector('[data-card-jobs="3"]')?.click()); await p.waitForTimeout(700);

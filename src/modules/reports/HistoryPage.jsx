@@ -10,14 +10,14 @@ import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { rptCompany } from "./reportFormat.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD, rptFmtDT } from "../../shared/printFormat.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
-import { countOf } from "../../shared/format.js";
+import { countOf, rupees } from "../../shared/format.js";
 import { matchDateRange, posInDateRange, auditInDateRange } from "./historyDate.js";
 import { hrCsvText, hrExcelHtml } from "./historyExport.js";
 import "./history.css";
 import { parseReportDate } from "./reportCenterLogic.js";
 // 2026-12-11 — rejected / cancelled POs are not spend (same rule as Analytics and the Owner Brief).
 import { isCountedPO } from "../analytics/index.js";
-import { reportPOTotals, reportPOValueByVendor, reportMonthlyPOValue, reportVendorChartFromPOs } from "./poTotals.js";
+import { reportPOTotals, reportPOValueByVendor, reportMonthlyPOValue, reportMonthlyPOChart, reportVendorChartFromPOs } from "./poTotals.js";
 import { inwardEntriesByMonth, unitsLabel, machinesCompletedSince, THIS_DEVICE } from "./reportNumbers.js";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
@@ -156,7 +156,7 @@ export const HRFilterBar = React.memo(function HRFilterBar({ search, setSearch, 
         </select>
       )}
       {showSerial && (
-        <input value={serialFilter} onChange={(e) => setSerialFilter(e.target.value)} placeholder="Serial No…"
+        <input value={serialFilter} onChange={(e) => setSerialFilter(e.target.value)} placeholder="Serial no."
           className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-400 outline-none focus:border-blue-500/40 w-32" />
       )}
       {(search||dateFrom||dateTo||vendorFilter||itemFilter||machineFilter||serialFilter) && (
@@ -265,7 +265,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     ...p,
     itemCount:  (p.lineItems||[]).length,
     totalQty:   (p.lineItems||[]).reduce((s,l)=>s+(l.qty||0),0),
-    amount_fmt: `₹${(p.amount||0).toLocaleString("en-IN")}`,
+    amount_fmt: `${rupees((p.amount||0))}`,
   }));
 
   // ── MACHINE HISTORY ──
@@ -279,7 +279,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   const machineCols = [
     { key: "bomKey",        label: "Machine" },
     { key: "bomLabel",      label: "Model" },
-    { key: "serialNo",      label: "Serial No" },
+    { key: "serialNo",      label: "Serial No." },
     { key: "stage",         label: "Current Stage" },
     { key: "status",        label: "Status" },
     { key: "createdDate",   label: "Created Date" },
@@ -338,7 +338,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     reserved_fmt:  `${i.reservedStock ?? 0} ${i.unit || ""}`.trim(),
     available_fmt: `${i.availableStock ?? i.stock} ${i.unit || ""}`.trim(),
     status_label:  i.status === "critical" ? "Critical" : i.status === "warning" ? "Low" : "Safe",
-    value_fmt:     i.lastPurchaseRate ? `₹${((Number(i.stock) || 0) * (Number(i.lastPurchaseRate) || 0)).toLocaleString("en-IN")}` : "—",
+    value_fmt:     i.lastPurchaseRate ? `${rupees(((Number(i.stock) || 0) * (Number(i.lastPurchaseRate) || 0)))}` : "—",
   }));
 
   // ── LOW STOCK REPORT ── (status critical/warning OR available ≤ reorder level)
@@ -403,7 +403,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "value_fmt",  label: "Purchase Value" },
     { key: "itemList",   label: "Items Purchased" },
   ];
-  const vendorExport = vendorRows.map((v) => ({ ...v, delivRate: v.orders ? `${Math.round((v.received/v.orders)*100)}%` : "—", value_fmt: `₹${v.value.toLocaleString("en-IN")}`, itemList: [...v.itemNames].join("; ") }));
+  const vendorExport = vendorRows.map((v) => ({ ...v, delivRate: v.orders ? `${Math.round((v.received/v.orders)*100)}%` : "—", value_fmt: `${rupees(v.value)}`, itemList: [...v.itemNames].join("; ") }));
 
   // ── PENDING HISTORY ──
   const pendingFulfilled = auditLog.filter((a) => a.type === "pending_fulfilled");
@@ -411,7 +411,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "code",    label: "Item Code" },
     { key: "name",    label: "Item Name" },
     { key: "bomKey",  label: "BOM / Machine" },
-    { key: "serialNo",label: "Serial No" },
+    { key: "serialNo",label: "Serial No." },
     { key: "pendingQty", label: "Pending Qty" },
     { key: "date",    label: "Issued Date" },
     { key: "status",  label: "Status" },
@@ -434,6 +434,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   // Rejected / cancelled POs are left out of both charts, same as the Total PO Value tile (2026-12-11).
   // Both are all-time (the filter bar is hidden on this tab), months oldest → newest (owner 11:47).
   const monthlyPurchase = reportMonthlyPOValue(pos, isCountedPO);
+  // 2026-12-11 (numbers audit 10 #12) — the chart shows months with no PO as ₹0 instead of skipping them.
+  const monthlyPurchaseChart = reportMonthlyPOChart(pos, isCountedPO);
   const vendorPurchase = reportVendorChartFromPOs(pos, isCountedPO, 8);
   const machineStatus = (() => {
     const c = { completed: 0, active: 0 };
@@ -802,7 +804,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Vendor History</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{vendorRows.length} vendors — purchase value and delivery performance</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(vendorRows.length, "vendor")} — purchase value and delivery performance</div>
               </div>
               <HRExportBar onCSV={()=>hrExportCSV(vendorExport,vendorCols,"vendor-history")} onExcel={()=>hrExportExcel(vendorExport,vendorCols,"vendor-history")} onPDF={()=>hrExportPDF("Vendor History",vendorExport,vendorCols,rptCompany(settings))} />
             </div>
@@ -823,7 +825,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                           {vd.category && <div className="text-[10px] text-slate-600 mt-1">{vd.category}</div>}
                         </div>
                         <div className="text-right">
-                          <div className="text-xs font-black text-slate-900">₹{v.value.toLocaleString("en-IN")}</div>
+                          <div className="text-xs font-black text-slate-900">{rupees(v.value)}</div>
                           <div className="text-[10px] text-slate-500">Total Value</div>
                         </div>
                       </div>
@@ -882,7 +884,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <div className="grid-table rounded-xl" style={{ border:"1px solid rgba(17,24,39,0.06)", "--gt-min": "640px" }}>
                 <div className="grid text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5"
                      style={{ gridTemplateColumns:"90px 1fr 130px 110px 80px 80px", background:"rgba(17,24,39,0.03)", borderBottom:"1px solid rgba(17,24,39,0.06)" }}>
-                  <div>Code</div><div>Item Name</div><div>BOM / Machine</div><div>Serial No</div><div className="text-right">Qty</div><div className="text-center">Status</div>
+                  <div>Code</div><div>Item Name</div><div>BOM / Machine</div><div>Serial No.</div><div className="text-right">Qty</div><div className="text-center">Status</div>
                 </div>
                 {pendingAllRows.map((p, i) => (
                   <div key={i} className="grid items-center px-4 py-2.5 text-xs hover:bg-transparent transition-all"
@@ -937,12 +939,12 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
 
                 report += `── PURCHASE SUMMARY ──\n`;
                 report += `Total POs: ${monthTotals.count}\n`;
-                report += `Total Value: ₹${totalPOValue.toLocaleString("en-IN")}\n`;
+                report += `Total Value: ${rupees(totalPOValue)}\n`;
                 report += `Status: ${monthPOs.filter(p=>p.status==="approved").length} approved, ${monthPOs.filter(p=>p.status==="ordered").length} ordered, ${monthPOs.filter(p=>p.status==="received").length} received, ${monthPOs.filter(p=>p.status==="partial").length} partly received\n`;
                 if (Object.keys(vendorBreak).length > 0) {
                   report += `Vendor-wise:\n`;
                   Object.entries(vendorBreak).sort((a,b)=>b[1]-a[1]).forEach(([v, amt]) => {
-                    report += `  • ${v}: ₹${amt.toLocaleString("en-IN")}\n`;
+                    report += `  • ${v}: ${rupees(amt)}\n`;
                   });
                 }
 
@@ -985,14 +987,14 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               }}
                 className="px-4 py-2.5 rounded-xl text-xs font-bold text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
                 style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                <LeadIcon e="📥" />Download Report
+                <LeadIcon e="📥" />Download report
               </button>
             </div>
 
             {/* KPI summary */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               {[
-                { label:"Total PO Value",  value:`₹${reportPOTotals(pos, isCountedPO).value.toLocaleString("en-IN")}`, icon:"💰", color:"#2E50D6" },
+                { label:"Total PO Value",  value:`${rupees(reportPOTotals(pos, isCountedPO).value)}`, icon:"💰", color:"#2E50D6" },
                 { label:"Total POs",       value:reportPOTotals(pos, isCountedPO).count,                                                           icon:"📋", color:"#2640B0" },
                 { label:"Machines Tracked",value:machineLog.length,                                                    icon:"🔧", color:"#15803d" },
                 { label:"Inward Entries",  value:inwardLog.length,                                                     icon:"📥", color:"#047857" },
@@ -1014,7 +1016,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                 {monthlyPurchase.length === 0 ? <div className="text-center text-slate-600 py-8 text-xs">No data</div> : (
                   <ChartSlot height={180} drawIn="history">{({ ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip }) => (
                   <ResponsiveContainer width="100%" height={180}>
-                    <AreaChart data={monthlyPurchase} margin={{top:4,right:4,left:0,bottom:4}}>
+                    <AreaChart data={monthlyPurchaseChart} margin={{top:4,right:4,left:0,bottom:4}}>
                       <defs><linearGradient id="hrPG" x1="0" y1="0" x2="0" y2="1"><stop offset="10%" stopColor="#2E50D6" stopOpacity={0.25}/><stop offset="95%" stopColor="#2E50D6" stopOpacity={0}/></linearGradient></defs>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.04)" />
                       <XAxis dataKey="month" tick={{fill:"#475569",fontSize:9}} axisLine={false} tickLine={false} />

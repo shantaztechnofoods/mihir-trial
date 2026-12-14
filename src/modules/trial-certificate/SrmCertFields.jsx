@@ -21,8 +21,34 @@ const SRM_FILL_CSS = [
   + ".tc-form:has([data-srm-section]) button{min-height:44px;min-width:44px}}",
 ].join("\n");
 
-export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, copiedFrom = "", onCopy, onMarkAllOk }) {
+export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, copiedFrom = "", onCopy, onMarkAllOk, phoneStep = null }) {
   const st = srmSectionStatus(cert);
+  // 2026-12-14 (owner, layout only) — on a phone one step shows at a time (TcPhoneForm.jsx);
+  // the other sections stay mounted but hidden, so every path and check works the same.
+  const ph = (...ids) => (phoneStep && !ids.includes(phoneStep) ? { display: "none" } : undefined);
+  const phoneSpeed = phoneStep && phoneStep.startsWith("speed") ? phoneStep : "speed1";
+  // Phone: one speed (or Bhakhri) as labelled boxes — parameters 2 per row, then each cylinder ON time | ON delay.
+  const phoneMode = (base, title) => (
+    <div className="space-y-4" data-srm-phone-mode={base}>
+      <div className="grid grid-cols-2 gap-3">
+        {SRM_PARAMS.map(([f, , u, short]) => (
+          <div key={f} className="min-w-0">
+            <TcLabel>{short} <span className="font-normal text-slate-500">({u})</span></TcLabel>
+            {num(`${base}.${f}`, { label: `${title} ${short}` })}
+          </div>
+        ))}
+      </div>
+      {SRM_CYLINDERS.map(([cy, label]) => (
+        <div key={cy} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <div className="text-[13px] font-black text-slate-800 mb-2">{label}</div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="min-w-0"><TcLabel>ON time</TcLabel>{num(`${base}.${cy}.onTm`, { label: `${title} ${label} ON time` })}</div>
+            <div className="min-w-0"><TcLabel>ON delay</TcLabel>{num(`${base}.${cy}.onDly`, { label: `${title} ${label} ON delay` })}</div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 
   // A number box: decimal keypad on phones, amber "Usually ~N" hint when far from the median.
   const num = (path, extra = {}) => {
@@ -48,7 +74,7 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
   const renderList = (l) => {
     const s = st[l.id];
     return (
-      <section className={TC_CARD} data-srm-list={l.id}>
+      <section className={TC_CARD} data-srm-list={l.id} style={ph(l.id)}>
         <TcSectionHead title={l.title} right={
           <div className="flex items-center gap-2">
             <span className="text-[11px] font-semibold text-slate-500 tabular-nums" data-srm-count={l.id}>{s.done}/{s.total}</span>
@@ -101,7 +127,7 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
   return (
     <>
       <style>{SRM_FILL_CSS}</style>
-      <section className={TC_CARD} data-srm-section="details">
+      <section className={TC_CARD} data-srm-section="details" style={ph("details")}>
         <TcSectionHead title="Machine & Trial Details" right={
           <div className="flex items-center gap-2">
             {copiedFrom && <span className="text-[11px] text-slate-500" data-srm-copied>Copied from {copiedFrom}</span>}
@@ -128,8 +154,9 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
         </div>
       </section>
 
-      <section className={TC_CARD} data-srm-section="khakhra">
+      <section className={TC_CARD} data-srm-section="khakhra" style={ph("speed1", "speed2", "speed3")}>
         <TcSectionHead title="Khakhra Mode" />
+        {phoneStep ? phoneMode(`khakhraMode.${phoneSpeed}`, (SRM_SPEEDS.find(([s]) => s === phoneSpeed) || [, ""])[1]) : (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4">
           <table className="w-full table-fixed border-collapse text-[12px]">
             <colgroup><col style={{ width: "34%" }} /><col /><col /><col /></colgroup>
@@ -163,10 +190,12 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
             </tbody>
           </table>
         </div>
+        )}
       </section>
 
-      <section className={TC_CARD} data-srm-section="bhakhri">
+      <section className={TC_CARD} data-srm-section="bhakhri" style={ph("bhakhri")}>
         <TcSectionHead title="Bhakhri Mode" />
+        {phoneStep ? phoneMode("bakhriMode", "Bhakhri") : (
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-4">
           <table className="w-full table-fixed border-collapse text-[12px]">
             <thead>
@@ -185,13 +214,14 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
             </tbody>
           </table>
         </div>
+        )}
       </section>
 
       {/* Same order as the printed certificate: check points, electrical load, then inspection. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
         <div className="space-y-4 min-w-0">
           {renderList(SRM_LISTS.checks)}
-          <section className={TC_CARD} data-srm-section="electrical">
+          <section className={TC_CARD} data-srm-section="electrical" style={ph("electrical")}>
             <TcSectionHead title="Electrical Load During Trial (AMP)" />
             <div className="grid grid-cols-3 gap-3 max-w-md">
               {SRM_PHASES.map(([k, l]) => (

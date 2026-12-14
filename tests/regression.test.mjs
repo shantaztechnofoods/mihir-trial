@@ -321,6 +321,8 @@ const AUDIT_EVENT_TYPES = [
   "po_short_received",
   // 2026-12-11 (owner yes 11:47, item 3) — a draft PO sent for approval (draft → pending).
   "po_submitted",
+  // 2026-12-11 (IDEA-1) — summary row after "Create draft POs for low stock" (each draft also writes po_created).
+  "po_low_stock_drafts",
   "inward_manual",
   // 2026-12-05 — admin Undo of a wrong Inward or Manual Outward entry.
   "stock_entry_undone",
@@ -342,6 +344,8 @@ const AUDIT_EVENT_TYPES = [
   "checklist_template_created", "checklist_template_updated", "checklist_template_archived", "checklist_template_restored",
   "machine_hold_set", "machine_hold_released", "machine_deleted", "pending_item_raised", "pending_item_resolved", "pending_item_received", "pending_item_completed_on_receipt", "pending_item_issued", "pending_item_fitted", "pending_item_fit_failed", "acting_main_assigned", "handover_pulled_back", "handover_cancel_unlinked",
   "critical_serial_corrected",   // 2026-12-10 (owner 14:35 IST): Super Admin corrects a critical serial (machine-tracker/serialCorrection.js, DB 084)
+  "critical_serial_added",      // 2026-12-14 (owner 11:49 IST): Admin / Super Admin adds a missing critical serial (serialCorrection.js, DB 103)
+  "machine_serial_changed",     // 2026-12-14 (owner 11:49 IST): Admin / Super Admin changes a machine's MAIN serial (serialCorrection.js, DB 103)
   // Migration 036 — a production head releases a machine off the rack.
   "handover_released",
   // Migration 045 — rack slots (brief §14).
@@ -531,7 +535,7 @@ const USER_FACING_STRINGS = [
   // BOM Edit — Checklist + Critical Items review chips (2026-10-22)
   "Critical Items in this BOM",
   "Department Checklists for ",
-  "Open Inventory to edit",
+  "Open Item Master to edit",
   // 2026-11-05 — BOM screen → Checklists + Settings switched-off fold.
   "Make a list for this BOM",
   "Copy to other BOMs…",
