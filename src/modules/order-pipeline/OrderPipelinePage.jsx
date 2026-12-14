@@ -1,6 +1,6 @@
 // src/modules/order-pipeline/OrderPipelinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import "./order-pipeline.css";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { isoToDisplayDate } from "../../utils/parseDate.js";
@@ -18,10 +18,13 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { RateDeltaChip } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory, costlierLines, costlierLabel } from "../../utils/priceHistory.js";
 import { sortVendorLinks } from "../../utils/vendorPreference.js";
+import { sameId } from "../../utils/sameId.js";
+import { LowStockDraftsSheet } from "./LowStockDraftsSheet.jsx";
+import { LOW_STOCK_DRAFTS_BUTTON, canCreateLowStockDrafts, lowStockRecommendedQty, groupLowStockByVendor, createLowStockDrafts, lowStockDraftsAuditEntry } from "./lowStockDrafts.js";
 
 // ─── ORDER PIPELINE PAGE ─────────────────────────────────────────────────────
 
-export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdatePO, onCreatePO, onReceivePO, onConfirmOrder, onFollowUpDone, onDeletePO, pendingLog = [], onFulfillPending, handleUpdateStock, inwardLog = [], canDo = () => true, settings = {}, isSuperAdmin = false, onReverseReceive, onSetItemDefaultRate }) {
+export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdatePO, onCreatePO, onReceivePO, onConfirmOrder, onFollowUpDone, onDeletePO, pendingLog = [], onFulfillPending, handleUpdateStock, inwardLog = [], canDo = () => true, settings = {}, isSuperAdmin = false, onReverseReceive, onSetItemDefaultRate, onLowStockDraftsDone }) {
   // modal states
   const [rejectModal,  setRejectModal]  = useState(null); // poId
   const [rejectReason, setRejectReason] = useState("");
@@ -44,6 +47,14 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   const [reverseErr,   setReverseErr]   = useState("");
   const [qtyInput,     setQtyInput]     = useState("");
   const [waToast,      setWaToast]      = useState(null);
+  // IDEA-1 (2026-12-11): "Create draft POs for low stock" — preview sheet, then drafts through the existing onCreatePO.
+  const [draftPlan,    setDraftPlan]    = useState(null);  // { groups, unassigned, nothingToOrder } while the sheet is open
+  const [draftBusy,    setDraftBusy]    = useState(false);
+  const [draftResult,  setDraftResult]  = useState(null);
+  // Latest onCreatePO / pos: each draft is created with the handler of the newest render, so its PO number
+  // is worked out from a list that already holds the drafts made just before it.
+  const createPORef = useRef(onCreatePO); createPORef.current = onCreatePO;
+  const posRef      = useRef(pos);        posRef.current      = pos;
 
   // Low Stock collapse — default to the collapsed view so a 400-item list
   // doesn't push the rest of the pipeline columns off the screen. Persists in
@@ -163,7 +174,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     setReceiveToastRest(res.status === "partial");
   };
   const openCreatePO = (item, overrideQty) => {
-    const suggestedQty  = overrideQty ?? Math.max(item.min * 2 - item.stock, item.min);
+    const suggestedQty  = overrideQty ?? lowStockRecommendedQty(item);
     // Resolve preferred vendor: vendorLinks → single vendorId → legacy vendor name → first in list
     // Links by preference: 1st (Preferred) → 2nd (Approved) → 3rd (Backup); with no 1st the 2nd
     // is pre-selected, never whichever link happened to be saved first (2026-12-07).
@@ -185,6 +196,29 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       }],
     });
     setShowCreatePO(true);
+  };
+
+  // ── IDEA-1 — draft POs for every low-stock item, one per default vendor ──
+  const openLowStockDrafts = () => {
+    if (!canCreateLowStockDrafts(canDo)) return;
+    setDraftResult(null);
+    setDraftPlan(groupLowStockByVendor(lowStock, vendorList));
+  };
+  const closeLowStockDrafts = () => { if (draftBusy) return; setDraftPlan(null); setDraftResult(null); };
+  const waitForPO = async (id) => {
+    for (let t = 0; t < 100 && !(posRef.current || []).some((p) => sameId(p.id, id)); t++) await new Promise((r) => setTimeout(r, 30));
+  };
+  const confirmLowStockDrafts = async (selectedGroups) => {
+    if (draftBusy) return;
+    setDraftBusy(true);
+    const res = await createLowStockDrafts(selectedGroups, {
+      canDo, settings, getCreatePO: () => createPORef.current, afterEach: waitForPO,
+      categoryOf: (code) => Object.keys(items).find((cat) => items[cat]?.some((i) => i.code === code)) || "Other",
+    });
+    setDraftBusy(false);
+    if (res.refused) { setDraftPlan(null); return; }
+    setDraftResult(res);
+    if (res.created.length && typeof onLowStockDraftsDone === "function") onLowStockDraftsDone(lowStockDraftsAuditEntry({ ...res, unassigned: draftPlan?.unassigned || [] }));
   };
 
   // ── Phase 2 — Vendor-first PO wizard helpers ──────────────────────────────
@@ -329,6 +363,13 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           {/* ─ Col 1: Low Stock ─ */}
           <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]">
             <ColHdr icon="🔴" title="Low Stock" count={lowStock.length} color="#ef4444" />
+            {lowStock.length > 0 && canCreateLowStockDrafts(canDo) && (
+              <button type="button" onClick={openLowStockDrafts} data-low-stock-drafts-open=""
+                      className="w-full mb-2.5 text-[11px] font-semibold rounded-lg px-3 text-white border transition-all"
+                      style={{ background: "#2640B0", borderColor: "rgba(38, 64, 176,0.5)", color: "#ffffff", minHeight: 44 }}>
+                {LOW_STOCK_DRAFTS_BUTTON}
+              </button>
+            )}
             <div className="flex-1 overflow-y-auto pr-1 pb-2 space-y-2.5">
               {lowStock.length === 0 && (
                 <div className="text-center py-10 text-[11px] text-slate-600">
@@ -341,7 +382,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
               {(lowStockExpanded ? lowStock : lowStock.slice(0, LOW_STOCK_COLLAPSED_LIMIT)).map(item => {
                 const poPct          = item.min > 0 ? Math.min(100, Math.round((item.stock / item.min) * 100)) : 0;
                 const shortage       = Math.max(0, item.min - item.stock);
-                const recommendedQty = Math.max(item.min * 2 - item.stock, item.min);
+                const recommendedQty = lowStockRecommendedQty(item);
                 return (
                   <div key={item.code}
                        className={`${card} ${item.status === "critical" ? "border-red-500/30" : "border-amber-500/20"}`}
@@ -611,6 +652,14 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
         </div>
       </div>
+      )}
+
+      {/* ── IDEA-1: Draft POs for low stock (preview → drafts through onCreatePO) ── */}
+      {draftPlan && canCreateLowStockDrafts(canDo) && (
+        <SafeBoundary name="low-stock-drafts" overlay message="Something went wrong, close and try again" onClose={() => { setDraftBusy(false); setDraftPlan(null); setDraftResult(null); }}>
+          <LowStockDraftsSheet plan={draftPlan} busy={draftBusy} result={draftResult}
+                               onConfirm={confirmLowStockDrafts} onClose={closeLowStockDrafts} />
+        </SafeBoundary>
       )}
 
       {/* ── Create PO Modal ── */}
@@ -1102,7 +1151,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       {qtyModal && (() => {
         const item           = qtyModal.item;
         const shortage       = Math.max(0, item.min - item.stock);
-        const recommendedQty = Math.max(item.min * 2 - item.stock, item.min);
+        const recommendedQty = lowStockRecommendedQty(item);
         const parsedQty      = Math.max(1, parseInt(qtyInput, 10) || 0);
         const poValue        = parsedQty * (item.lastPurchaseRate || 0);
         return (
