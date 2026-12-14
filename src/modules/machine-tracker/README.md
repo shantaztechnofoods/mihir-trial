@@ -49,6 +49,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `serialCorrection.js` (2026-12-10 owner 14:35: `handleCorrectCriticalSerial`, Super Admin corrects one critical serial in its source record; DB `correct_critical_serial`, migration 084; 2026-12-14 11:49: Admin too + `handleAddCriticalSerial` / `handleChangeMachineSerial`, DB `add_critical_serial` / `change_machine_serial`, migration 103) | 118 |
 | `MachineJobsSheet.jsx` (2026-12-14 owner 11:54 / 11:57: "Pending jobs (N)" on the production card instead of the 3D button; its sheet LEFT = parts owed to the machine with status + Part received, RIGHT = by department: checklist remarks, Report Issue calls, owed work, ON HOLD; the red ON HOLD banner, the checklist-remarks note, the Part received "Received by" + signature block, the Accept "Still pending" list and the detail's jobs history; display only) + `mtJobsSheet.css` | 327 |
 | `machineJobsView.js` (2026-12-14: pure view model for that sheet — `machineJobsView`, `machineRemarks`, `holdInfo`, `partStatus`, `receiveRequirement` / `receiveMissing`) | 157 |
+| `timelineFlags.js` (2026-12-14 owner 13:37: which timeline stage carries the HOLD / "Waiting accept" / "Accept · Late" pill; display only) + `TimelinePills.jsx` (those pills, placed above the stage dot) | 99 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `MachinePage`, `ReadyMachinesPopup`

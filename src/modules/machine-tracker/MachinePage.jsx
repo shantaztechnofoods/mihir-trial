@@ -23,6 +23,7 @@ import { BomPhotoThumb } from "../bom/index.js";
 import { Machine3DButton } from "./Machine3DButton.jsx";
 import { MachineJobsSheet, MachineJobsBody, PendingJobsButton, HoldBanner, RemarksNote, ReceiveSignBlock, AcceptStillPending, JobsHistoryList, HoldMetaLine } from "./MachineJobsSheet.jsx";   // 2026-12-14 (owner 11:54 / 11:57): Pending jobs (N) replaces the card's 3D button
 import { machineJobsView, machineRemarks, holdInfo, receiveRequirement, receiveMissing, RECEIVE_MISSING_TEXT } from "./machineJobsView.js";
+import { timelineFlags } from "./timelineFlags.js"; import { StagePills, OffTimelineHoldPill } from "./TimelinePills.jsx";   // 2026-12-14 13:37 (owner): HOLD / Waiting accept pill on the stuck timeline stage
 import { ChecklistBulkBar, ChecklistRows, flagChecklist } from "./checklists.jsx";
 import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_ORDER } from "./constants.js";
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx";
@@ -3454,7 +3455,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               (a) => a && a.type === "pending_fulfilled"
                   && machine.serialNo && String(a.serialNo || "") === String(machine.serialNo)
             );
-            const cardHold = holdInfo(machine, allUsers);
+            const cardHold = holdInfo(machine, allUsers); const tl = timelineFlags({ machine, hold: cardHold, handover: machineHandover(machine), nowMs: nowTick });   // 2026-12-14 13:37 (owner): stuck-stage pills, display only
             const cardRemarks = isComplete ? [] : machineRemarks({ machine, items: pendingHandoverItems, checklistResponses });
 
             return (
@@ -3542,7 +3543,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           const sc      = heldHere ? "#C8282E" : DISPLAY_STAGE_COLORS[stage];
                           return (
                             <div key={stage} className="flex items-center flex-1 last:flex-none">
-                              <div className="flex flex-col items-center gap-1 flex-shrink-0">
+                              <div className="relative flex flex-col items-center gap-1 flex-shrink-0"><StagePills stage={stage} idx={idx} count={DISPLAY_STAGES.length} flags={tl} mid={machine.id} />
                                 <div className="w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-black transition-all"
                                      style={{
                                        background: done ? sc + "22" : "rgba(17,24,39,0.04)",
@@ -3568,7 +3569,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       </div>
                       {dispIdx < 0 && (
                         <div className="text-[10px] mt-1.5" style={{ color: "var(--text-muted, #6b7280)" }}>
-                          {machine.stage === "BOM Issued" ? "BOM issued — production starts at Mechanical." : "Assembly in progress — production stages start at Mechanical."}
+                          {machine.stage === "BOM Issued" ? "BOM issued — production starts at Mechanical." : "Assembly in progress — production stages start at Mechanical."}<OffTimelineHoldPill flags={tl} mid={machine.id} />
                         </div>
                       )}
                     </div>
