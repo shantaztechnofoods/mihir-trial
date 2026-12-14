@@ -6,6 +6,7 @@
 // another phone / tab sent this machine first: never adopt that row (it would
 // write a second history line, audit and WhatsApp). Only a retry of this very
 // send may adopt a row its earlier, lost-answer attempt committed.
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 export const SENT_ELSEWHERE_MSG = "This machine was just sent from another phone. Refresh to see it.";
 export function isDuplicatePendingError(error) {
   return /already in progress|duplicate key|23505|one_pending/i.test(String(error || ""));
@@ -17,7 +18,7 @@ export function mayAdoptAfterCreateFailure({ retryOfSend = false, error = "" } =
 // An adopted hand-over the machine already links to was finished (history,
 // audit, WhatsApp) by the device that created it: do not do it again.
 export function adoptedAlreadyLinked(lock, handoverId) {
-  return !!(lock && lock.pendingHandoverId != null && String(lock.pendingHandoverId) === String(handoverId));
+  return !!(lock && lock.pendingHandoverId != null && sameId(lock.pendingHandoverId, handoverId));
 }
 
 // ── "Sent, but N jobs not saved — tap to retry" ────────────────────────────

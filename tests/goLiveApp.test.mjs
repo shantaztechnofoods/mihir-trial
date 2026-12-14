@@ -79,7 +79,7 @@ test("J + B: BOM issue creates the machine row first (awaited), audits only afte
 
 test("C + B: admin stage override refuses an open hand-over, is gated in the UI, and audits after the DB answer", () => {
   const body = fn("const handleUpdateMachineStage = async (machineId, newStage) => {", "// SERIAL-BASED start production.");
-  assert.match(body, /const openHandover = !!\(machine && machine\.pendingHandoverId\)\s*\|\| \(handovers \|\| \[\]\)\.some\(\(h\) => h && h\.status === "pending" && String\(h\.machineId\) === String\(machineId\)\);/);
+  assert.match(body, /const openHandover = !!\(machine && machine\.pendingHandoverId\)\s*\|\| \(handovers \|\| \[\]\)\.some\(\(h\) => h && h\.status === "pending" && sameId\(h\.machineId, machineId\)\);/);
   assert.match(body, /hand-over awaiting acceptance/);
   // 063: the awaited write is the append-only compare-and-set call (the store falls back to machineUpdate before 063).
   assert.match(body, /const r = await machineAppendHistory\(machineId, \{/);
@@ -87,7 +87,7 @@ test("C + B: admin stage override refuses an open hand-over, is gated in the UI,
   assert.match(body, /if \(r\.stale\) \{[\s\S]*?STALE_MACHINE_MSG[\s\S]*?rtMach\(\);/, "stale answer refreshes and tells the user");
   assert.ok(body.indexOf("auditStage(dbAudited);") > body.indexOf("const r = await machineAppendHistory("), "audit after the awaited update");
   assert.match(body, /rtMach\(\);\s*return \{ success: false, error: r\.error \|\| "Stage not saved" \};/, "optimistic row rolled back by refetch");
-  assert.match(app, /isAdminUser && canDo\("machines","updateStage"\) && !machine\.pendingHandoverId\s*\n\s*&& !\(handovers \|\| \[\]\)\.some\(\(h\) => h && h\.status === "pending" && String\(h\.machineId\) === String\(machine\.id\)\) && \(/);
+  assert.match(app, /isAdminUser && canDo\("machines","updateStage"\) && !machine\.pendingHandoverId\s*\n\s*&& !\(handovers \|\| \[\]\)\.some\(\(h\) => h && h\.status === "pending" && sameId\(h\.machineId, machine\.id\)\) && \(/);
   assert.match(app, /const r = await onUpdateStage\(machine\.id, newStage\);/);
 });
 
@@ -95,7 +95,7 @@ test("D: Accept finds the machine (refetching once) BEFORE the handover is flipp
   // Phase C (modules/c-machine-tracker): in src/modules/machine-tracker/handlers.js the
   // During-Work checklist handler's comment follows the Accept handler.
   const body = fn("const handleAcceptHandover = async ({", "// Migration 028 — During-Work checklist submission.");
-  const lookup = body.indexOf("let machine = machineLog.find((m) => String(m.id) === String(handover.machineId));");
+  const lookup = body.indexOf("let machine = machineLog.find((m) => sameId(m.id, handover.machineId));");
   const refetch = body.indexOf("const fresh = await fetchMachines();");
   const refuse = body.indexOf("was not found — refresh the page and try again. The handover has not been accepted.");
   // 2026-11-05 — the accept write sits behind the resume check (": await handoverAccept(").

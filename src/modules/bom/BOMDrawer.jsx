@@ -14,7 +14,7 @@ import { BomLineCheckPointsModal } from "./BomLineCheckPointsModal.jsx";
 import { BOMPasteLines } from "./BOMPasteLines.jsx";
 import { PendingJobRows, cleanPendingJobs, emptyPendingJob, normalizePendingJob } from "../pending-jobs/index.js";
 import { fmtDate, roundQty, countOf } from "../../shared/format.js";
-import { OrgStep } from "../../shared/ui/OrgLayout.jsx"; import { BomEditTabs, BomTrialSteps } from "./BomTrialReport.jsx";   // 2026-12-14 (owner 14:07): tabs + trial report builder + linked BOMs
+import { OrgStep } from "../../shared/ui/OrgLayout.jsx"; import { BomEditTabs, BomTabError, BomTrialSteps } from "./BomTrialReport.jsx";   // 2026-12-14 (owner 14:07): tabs + trial report builder + linked BOMs; real tabs 17:47
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
@@ -82,7 +82,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   // uncluttered; a prominent chip at the top of Edit opens either panel.
   const [showChecklistPanel, setShowChecklistPanel] = useState(false);
   const [showCriticalPanel,  setShowCriticalPanel]  = useState(false);
-  const [renameErr,    setRenameErr]    = useState("");
+  const [renameErr,    setRenameErr]    = useState(""); const [editTab, setEditTab] = useState("details");   // editTab = BOM edit tab, kept while the drawer is open (owner 2026-12-14 17:47)
   const [issuing,      setIssuing]      = useState(false); const outwardSave = useOutwardSaveGuard(onClose);   // stays open "Not saved — retry"
   const issueLock = useInFlightLock(); const [issueQtyErr, setIssueQtyErr] = useState({});   // 2026-12-07 F2 one-commit lock · F5/F6 issue-box errors
   const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });   // F1 phone Back asks "Discard this entry?"
@@ -865,7 +865,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           <div className="flex-1 overflow-y-auto"><div className="org-bom-edit p-4 sm:p-6 space-y-4 max-w-3xl">
             <div className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/20 rounded-xl px-4 py-3">
               <LeadIcon e="✏️" />Edit Mode — Modify items, quantities, then Save BOM to apply changes permanently.
-            </div><BomEditTabs />
+            </div><BomEditTabs value={editTab} onChange={setEditTab} jumpTo={renameErr ? "details" : editDurErr ? "time" : null} />
 
             {/* 2026-11-03 — Edit BOM organised into numbered steps. Same
                 state, same handlers, same Save BOM; only the order and the
@@ -1193,7 +1193,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             <BomPhotoField value={editPhoto} onChange={setEditPhoto} />
             </OrgStep>
             {/* ── 6 Trial report + 7 Linked machines (2026-12-14, owner 14:07; BomTrialReport.jsx) — the Standard / SRM form dropdown moved here from Details ── */}<BomTrialSteps bomKey={bomKey} bom={bom} bomDefs={bomDefs} isSrm={editCertForm === "srm"} canEdit={canEditBOM} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks} formField={<TrialCertFormField value={editCertForm} onChange={setEditCertForm} />} />
-            {editValidationErr && (
+            {[["details", renameErr], ["time", editDurErr]].map(([t, m]) => (m && editTab !== t ? <BomTabError key={t} tab={t} msg={m} onGo={setEditTab} /> : null))}{editValidationErr && (
               <div className="text-[11px] font-semibold rounded-xl px-4 py-2.5" style={{ background: "rgba(185,28,28,0.08)", color: "#b91c1c", border: "1px solid rgba(185,28,28,0.25)" }}><LeadIcon e="⚠" />{editValidationErr}</div>
             )}
             {(() => { const w = validateBomLines(editItems, findInv).warnings; return w.length ? (

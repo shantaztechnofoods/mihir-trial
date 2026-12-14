@@ -363,7 +363,7 @@ test("App: release is pending-only, guarded against duplicates, and clears the r
   assert.match(app, /const clearRackSlot = async \(machine, why\) => \{/);
   assert.match(app, /const r = await machineUpdate\(machine\.id, \{ rackSlot: null \}\);/);
   // the rack panel only ever offers Transfer for a PENDING hand-over
-  assert.match(app, /const ho = sl\.status === "assembled" \? \(handovers \|\| \[\]\)\.find\(\(h\) => h && h\.status === "pending" && String\(h\.machineId\) === String\(m\.id\)\) : null;/);
+  assert.match(app, /const ho = sl\.status === "assembled" \? \(handovers \|\| \[\]\)\.find\(\(h\) => h && h\.status === "pending" && sameId\(h\.machineId, m\.id\)\) : null;/);
 });
 
 // 2026-10-31 — direct hand-over acceptance from the machine card (same modal
@@ -479,7 +479,7 @@ test("App: trial certificate confirmation-only gate, edit-later path, On Hold fi
   // hold filter), and clicking it again returns to all machines.
   assert.match(app, /\{ key: "hold",\s+tab: "transfer",\s+label: "On HOLD",\s+value: onHold\.length,/);
   assert.match(app, /mtTab === "transfer" \? \(filter === "hold" \? onHold : filter === "pendingAccept" \? pendingAccept : active\)/);
-  assert.match(app, /h\.status === "pending" && \(h\.id === m\.pendingHandoverId \|\| String\(h\.machineId\) === String\(m\.id\)\)/);
+  assert.match(app, /h\.status === "pending" && \(sameId\(h\.id, m\.pendingHandoverId\) \|\| sameId\(h\.machineId, m\.id\)\)/);
 });
 
 // 2026-10-31 — Report Center: opened from the Machine Tracker top bar (no

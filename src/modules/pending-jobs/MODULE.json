@@ -59,6 +59,7 @@
       "utils/handoverLogic.js",
       "utils/holdRule.js",
       "utils/rackSlots.js",
+      "utils/sameId.js",
       "utils/stockEntryUndo.js"
     ]
   },

@@ -130,7 +130,7 @@ test("app: critical receiving needs verification; manual critical items get opti
 });
 
 test("app: Pending Jobs view shows every department's job with origin, qty progress and completion details", () => {
-  assert.match(app, /const all = \(pendingHandoverItems \|\| \[\]\)\.filter\(\(p\) => String\(p\.machineId\) === String\(jobsDrawer\)\);/);
+  assert.match(app, /const all = \(pendingHandoverItems \|\| \[\]\)\.filter\(\(p\) => sameId\(p\.machineId, jobsDrawer\)\);/);
   assert.match(app, /data-job-origin/);
   assert.match(app, /<b>\{pendingItemRemaining\(p\)\} pending<\/b>/);
   assert.match(app, /Completed jobs \(\{donePartsL\.length \+ doneWorkL\.length\}\)/);

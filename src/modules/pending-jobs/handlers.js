@@ -3,6 +3,7 @@
 // render, right after it builds the shell object, and wires the returned
 // handlers into the pages exactly as before. handleAddOutward belongs to
 // inventory (BOM issue) and is reached through shell.call ("inventory.addOutward").
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import { isSupabaseEnabled } from "../../config/env.js";
 import { fmtDate } from "../../shared/format.js";
 import { canFinishTransfer } from "../../utils/handoverLogic.js";
@@ -27,7 +28,7 @@ export function createPendingJobsHandlers(shell) {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     const desc = String(description || "").trim();
     if (!desc) return { success: false, error: "Describe the issue." };
-    const machine = machineLog.find((m) => String(m.id) === String(machineId));   // 2026-12-14 (owner 11:57): bigint vs string id
+    const machine = machineLog.find((m) => sameId(m.id, machineId));   // 2026-12-14 (owner 11:57): bigint vs string id
     if (!machine) return { success: false, error: "Machine not found" };
     const heldRaise = refuseIfHeld(machine); if (heldRaise) return heldRaise;   // 2026-12-09 12:09 IST (owner): a held machine also refuses Report Issue (utils/holdRule.js)
     const res = await createPendingItem({
@@ -77,8 +78,8 @@ export function createPendingJobsHandlers(shell) {
   // job's completion; the assigned-department rule for "Mark completed" must
   // not leave that job open after the stock already left.
   const closePendingItem = async (id, { notes } = {}, { fromIssue = false } = {}) => {
-    const job = pendingHandoverItems.find((x) => x.id === id) || null;
-    const machine = job ? (machineLog.find((m) => String(m.id) === String(job.machineId)) || null) : null;
+    const job = pendingHandoverItems.find((x) => sameId(x.id, id)) || null;
+    const machine = job ? (machineLog.find((m) => sameId(m.id, job.machineId)) || null) : null;
     // 2026-12-06 — only the department that owes the work (or an admin) may
     // close it; the machine's current department alone is not enough.
     if (job && !fromIssue && !canActOnPendingJob({ job, machine, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), action: "complete", dbScoped: isSupabaseEnabled(), unscoped: dbUnscopedBy(authCanDo) })) {
@@ -92,7 +93,7 @@ export function createPendingJobsHandlers(shell) {
       notes,
     });
     if (!res.success) return res;
-    setPendingHandoverItems((prev) => prev.map((p) => p.id === id
+    setPendingHandoverItems((prev) => prev.map((p) => sameId(p.id, id)
       ? { ...p, status: "resolved", resolvedBy: currentUser?.id, resolvedAt: new Date().toISOString(), resolvedInDepartment, resolutionNotes: notes || "" }
       : p));
     logAudit({
@@ -110,13 +111,13 @@ export function createPendingJobsHandlers(shell) {
   // the job (no separate "Work completed" for part jobs).
   const handleReceivePendingItem = async (id, { qty, notes, verification = null, clientRef = "" }) => {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
-    const p = pendingHandoverItems.find((x) => x.id === id);
+    const p = pendingHandoverItems.find((x) => sameId(x.id, id));
     if (!p) return { success: false, error: "Pending job not found." };
     {
       // Admin: any job. Others: the department the job is assigned to, or
       // the one holding the machine (2026-12-07, restored as before 6 Dec).
       // The database function stays the real enforcer (055/058).
-      const mach = machineLog.find((x) => String(x.id) === String(p.machineId));
+      const mach = machineLog.find((x) => sameId(x.id, p.machineId));
       const okR = canActOnPendingJob({ job: p, machine: mach, isAdmin: isAdminUser(), myDepartments: myDepts(), canFinish: canFinishTransfer(authCanDo), canInward: !!authCanDo("inward", "submit"), unscoped: dbUnscopedBy(authCanDo), action: "receive", dbScoped: isSupabaseEnabled() });
       if (!okR) return { success: false, error: "You can only record received parts for your own department's jobs." };
     }
@@ -131,7 +132,7 @@ export function createPendingJobsHandlers(shell) {
     if (receivePartRef.current.has(id)) return { success: false, error: "This receipt is already being saved." };
     receivePartRef.current.add(id);
     try {
-      const machine = machineLog.find((m) => String(m.id) === String(p.machineId)) || null;
+      const machine = machineLog.find((m) => sameId(m.id, p.machineId)) || null;
       // 2026-12-06 — the receipt records the ACTOR's real department; falls
       // back to the job's department, then where the machine is now.
       // 2026-12-07 (watcher) — a user without departments (e.g. an admin) is
@@ -158,7 +159,7 @@ export function createPendingJobsHandlers(shell) {
         reconcileItems();
       }
       const receipt = { ...res.receipt, stockInwarded };
-      setPendingHandoverItems((prev) => prev.map((x) => x.id === id && !(receipt.id != null && (x.receipts || []).some((r) => r && String(r.id) === String(receipt.id)))
+      setPendingHandoverItems((prev) => prev.map((x) => sameId(x.id, id) && !(receipt.id != null && (x.receipts || []).some((r) => r && sameId(r.id, receipt.id)))
         ? { ...x,
             receivedQty: (Number(x.receivedQty) || 0) + recvQty,
             receipts: [...(x.receipts || []), receipt],
@@ -211,7 +212,7 @@ export function createPendingJobsHandlers(shell) {
               items: [{ code: p.itemCode, name: inv.name || p.itemName || p.itemCode, unit: inv.unit, category: cat || inv.category, required: fr.qty ?? recvQty, issueQty: fr.qty ?? recvQty, pendingQty: 0 }],
               serialNo: machine.serialNo || "",
             };
-            setOutwardLog((prev) => (prev.some((e) => e && String(e.id) === String(entry.id)) ? prev : [entry, ...prev]));
+            setOutwardLog((prev) => (prev.some((e) => e && sameId(e.id, entry.id)) ? prev : [entry, ...prev]));
           }
         }
       } else if (fitPlan.fit) {
@@ -270,7 +271,7 @@ export function createPendingJobsHandlers(shell) {
         if (done.success) {
           completed = true;
           const resolvedAt = done.item?.resolvedAt || new Date().toISOString();
-          setPendingHandoverItems((prev) => prev.map((x) => x.id === id
+          setPendingHandoverItems((prev) => prev.map((x) => sameId(x.id, id)
             ? { ...x, status: "resolved", resolvedBy: currentUser.id, resolvedAt, resolvedInDepartment, resolutionNotes: completionNote }
             : x));
           logAudit({
@@ -303,13 +304,13 @@ export function createPendingJobsHandlers(shell) {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     if (!authCanDo("outward", "bom")) return { success: false, error: "You do not have permission to issue BOM stock (Outward → BOM)." };
     if (issuePendingRef.current.has(id)) return { success: false, error: "Already being issued" };
-    const p = pendingHandoverItems.find((x) => x.id === id);
+    const p = pendingHandoverItems.find((x) => sameId(x.id, id));
     if (!p || p.status === "resolved") return { success: false, error: "This pending job is already completed." };
     if (p.receivedAt) return { success: false, error: "This part is already received — mark it completed instead." };
     if ((Number(p.receivedQty) || 0) > 0) return { success: false, error: "This part is already partly received — record the rest with Part received." };
     const qty = Number(p.qty) || 0;
     if (!p.itemCode || qty <= 0) return { success: false, error: "This job has no item or quantity to issue." };
-    const machine = machineLog.find((m) => String(m.id) === String(p.machineId));
+    const machine = machineLog.find((m) => sameId(m.id, p.machineId));
     if (!machine) return { success: false, error: "Machine not found" };
     const cat = Object.keys(items || {}).find((c) => (items[c] || []).some((i) => i && i.code === p.itemCode));
     const inv = cat ? (items[cat] || []).find((i) => i.code === p.itemCode) : null;
@@ -339,7 +340,7 @@ export function createPendingJobsHandlers(shell) {
         return { success: false, error: rec.error || "Could not record the receipt — stock returned." };
       }
       const receivedAt = rec.item?.receivedAt || new Date().toISOString();
-      setPendingHandoverItems((prev) => prev.map((x) => x.id === id ? { ...x, receivedAt, receivedBy: currentUser.id, receivedNotes: `Issued from store × ${qty}`, receivedInDepartment: p.assignedDepartment || "Stores" } : x));
+      setPendingHandoverItems((prev) => prev.map((x) => sameId(x.id, id) ? { ...x, receivedAt, receivedBy: currentUser.id, receivedNotes: `Issued from store × ${qty}`, receivedInDepartment: p.assignedDepartment || "Stores" } : x));
       const issueId = Date.now();
       handleAddOutward({
         id: issueId, type: "bom", date: fmtDate(new Date()), ref: machine.bomKey, label: "Pending part issued", units: 1,
