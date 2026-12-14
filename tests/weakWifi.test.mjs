@@ -53,8 +53,8 @@ test("stores flag the cache fallback; refetches keep the live list", () => {
   assert.match(read("src/stores/machinesStore.js"), /machines:load\] failed", error\); return markStaleList\(getLocal\(\)\)/);
   assert.match(read("src/stores/handoverStore.js"), /handovers:load\] failed", error\); return markStaleList\(getLocal\(\)\)/);
   const app = read("src/app/App.jsx");
-  assert.match(app, /fetchMachines\(\), \(m\) => m && !isStaleList\(m\) && setMachineLog\(m\)/);
-  assert.match(app, /if \(h && !isStaleList\(h\)\) setHandovers\(h\)/);
+  assert.match(app, /fetchMachines\(\), \(m\) => m && !isStaleList\(m\) && setMachineLog\((adoptShared\()?m\)/);  // perf/smooth-ops: adoptShared keeps unchanged rows; the stale guard stays
+  assert.match(app, /if \(h && !isStaleList\(h\)\) setHandovers\((adoptShared\()?h\)/);
   assert.match(read("src/modules/machine-tracker/handlers.js"), /Array\.isArray\(fresh\) && fresh\.stale/);
 });
 
