@@ -55,6 +55,20 @@ const frameSettle = (p, quietMs = 600, maxMs = 5000) => p.waitForFunction((q) =>
   if (window.__fsN !== n) { window.__fsN = n; window.__fsT = now; }
   return now - window.__fsT > q;
 }, quietMs, { timeout: maxMs, polling: 100 }).catch(() => {});
+// fix/dashboard-line-idle-flake (2026-12-14): the idle checks failed now and then on CI (main run
+// 49252081099, PR #626 runs 49258245153 x2, 49229699625) with nothing moving. Root cause: one-shot
+// redraws that are not a render loop landed inside the 1.5 s window — the panel's minute clock
+// (useMinuteNow ticks at :00.05 and the desktop scene redraws once on that re-render) and late
+// tag relayouts (web font arriving) on a slow software-GL runner. idleDelta() keeps the window
+// clear of the minute tick; a non-zero first window gets a second one, which must be 0: a real
+// render loop draws in BOTH windows, so "no render loop when nothing moves" is still enforced.
+const idleDelta = async (p, ms) => {
+  await p.evaluate(async (w) => { const left = 60000 - (Date.now() % 60000); if (left < w + 1500) await new Promise((r) => setTimeout(r, left + 400)); }, ms);
+  await frameSettle(p);
+  const f0 = await p.evaluate(() => window.__dash3d.frames); await p.waitForTimeout(ms);
+  return (await p.evaluate(() => window.__dash3d.frames)) - f0;
+};
+const idleCheck = async (p, ms) => { const d1 = await idleDelta(p, ms); const d2 = d1 ? await idleDelta(p, ms) : 0; return { pass: d1 === 0 || (d1 <= 2 && d2 === 0), d1, d2 }; };
 const openDashboard = async (p) => { await p.locator("button, a").filter({ hasText: /^Dashboard/ }).first().click(); await settle(p, 1200); };
 // 3D kept mounted while Line shows (owner 2026-12-09 12:09): checks after tapping Line from the 3D view.
 let keptChecks;
@@ -177,8 +191,8 @@ const makeKeptChecks = (p, ok) => async (tag) => {
     await p.mouse.move(0, 0); await frameSettle(p);
     await p.screenshot({ path: `${shots}/dashboard-3d-1440x900.png` });
     // Review 2026-11-06: idle = no render loop; DPR capped; tap → in-place summary → Open in Machine Tracker.
-    const f0 = await p.evaluate(() => window.__dash3d.frames); await p.waitForTimeout(1500);
-    ok("3d: idle scene draws no frames (no render loop when nothing moves)", await p.evaluate(() => window.__dash3d.frames) === f0);
+    const idle3d = await idleCheck(p, 1500);
+    ok("3d: idle scene draws no frames (no render loop when nothing moves)", idle3d.pass, JSON.stringify(idle3d));
     ok("3d: pixel ratio capped at 2", await p.evaluate(() => window.__dash3d.info().dpr <= 2));
     ok("3d: canvas has a spoken summary with every department", /Rack: 2.*Mechanical.*Late.*Trial.*On hold – Heater awaited/s.test(await p.locator(".f3-gl").getAttribute("aria-label") || ""));
     await p.locator('[data-floor-3d] .f3-tag[data-s="hold"]').click(); await settle(p, 600);
@@ -287,9 +301,8 @@ const makeKeptChecks = (p, ok) => async (tag) => {
       ok(`phone 3d ${w}: pixel ratio <= 1.5, no shadow map`, inf.dpr <= 1.5 && inf.shadows === false, JSON.stringify(inf));
       // idle = after the first frame (perf/dashboard-3d-lcp: setup runs in short tasks, so the first frame can land after settle)
       await p.waitForFunction(() => window.__dash3d && window.__dash3d.frames > 0, null, { timeout: 15000 }).catch(() => {});
-      await frameSettle(p);
-      const f0 = await p.evaluate(() => window.__dash3d.frames); await p.waitForTimeout(1200);
-      ok(`phone 3d ${w}: idle draws 0 frames`, await p.evaluate(() => window.__dash3d.frames) === f0);
+      const idlePh = await idleCheck(p, 1200);
+      ok(`phone 3d ${w}: idle draws 0 frames`, idlePh.pass, JSON.stringify(idlePh));
       const f1 = await p.evaluate(() => window.__dash3d.frames);
       // Kept mounted since 2026-12-09: a re-opened 3D view keeps its swipe position, so "next" is one after where it is now.
       const at0 = Number((/(\d) \/ 6/.exec(await p.locator("[data-3d-dept]").innerText()) || [])[1] || 1);
