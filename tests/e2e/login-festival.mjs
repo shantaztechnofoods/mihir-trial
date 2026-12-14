@@ -154,7 +154,14 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
 
 // The festival alone (flat logo: a device the 3D logo skips, deviceMemory 2): from take-off to settled no
 // long task may block input, and typing during the flight stays quick.
-for (const [w, h] of [[390, 844], [1366, 768]]) {
+// Robust measurement (fix/login-festival-flake, 2026-12-14): one sample on a shared CI runner is noisy — the
+// SAME control (no festival, same click + typing) measured 112, 120, 128 and 248 ms across runs of one commit,
+// and every failure seen (#620: 224 > 218, 248 > 230) was the tap's pointerover/pointerenter frame, never a
+// keystroke. So the limit itself is unchanged (≤ max(200, control × 1.5 + 50), long tasks < 200 ms); a miss
+// is measured once more in a fresh page, with a fresh control, and only a miss on BOTH tries fails. A real
+// lag fails every try. The tap and the keystrokes are reported apart so a failure names which one was slow.
+const isInput = /^key|input|pointer|click/;
+async function festivalAlone(w, h) {
   const ctx = await b.newContext({ viewport: { width: w, height: h } });
   const q = await ctx.newPage();
   await q.addInitScript(() => {
@@ -170,7 +177,7 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   const c0 = await q.evaluate(() => performance.now());
   await q.locator("#login-username").click();
   await q.keyboard.type("admin", { delay: 60 });
-  const control = await q.evaluate((c0) => Math.max(0, ...window.__fx.ev.filter(([n, s]) => /^key|input|pointer|click/.test(n) && s >= c0).map(([, , d]) => d)), c0);
+  const control = await q.evaluate(([c0, src]) => Math.max(0, ...window.__fx.ev.filter(([n, s]) => new RegExp(src).test(n) && s >= c0).map(([, , d]) => d)), [c0, isInput.source]);
   await q.goto(URL, { waitUntil: "load" });
   await q.locator(".fx--login[data-fx-phase=flight]").waitFor({ state: "attached", timeout: 15000 });
   const t0 = await q.evaluate(() => performance.now());
@@ -179,19 +186,26 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   await q.locator("#login-username").click();
   await q.keyboard.type("admin", { delay: 60 });
   await q.locator(".fx--login[data-fx-phase=settled]").waitFor({ state: "attached", timeout: 15000 });
-  const perf = await q.evaluate((t0) => {
-    const fx = window.__fx;
+  const perf = await q.evaluate(([t0, src]) => {
+    const fx = window.__fx, re = new RegExp(src);
     const longs = fx.long.filter(([s, d]) => s + d > t0);
-    const keys = fx.ev.filter(([n, s]) => /^key|input|pointer|click/.test(n) && s >= t0);
-    return { maxLong: Math.max(0, ...longs.map(([, d]) => d)), longs: longs.slice(0, 6), maxInput: Math.max(0, ...keys.map(([, , d]) => d)), inputs: keys.length };
-  }, t0);
-  const slowest = await q.evaluate((t0) => window.__fx.ev.filter(([n, s]) => /^key|input|pointer|click/.test(n) && s >= t0).sort((a, c) => c[2] - a[2]).slice(0, 4), t0);
-  console.log(`perf ${w} (festival + flat logo): ${JSON.stringify({ hero, control, slowest, ...perf })}`);
-  ok(`festival alone ${w} (${hero} logo): no long task blocks input from take-off to settled (max ${perf.maxLong} ms < ${LONG_MS})`, hero !== "webgl" && perf.maxLong < LONG_MS, JSON.stringify(perf.longs));
+    const keys = fx.ev.filter(([n, s]) => re.test(n) && s >= t0);
+    const mx = (a) => Math.max(0, ...a.map(([, , d]) => d));
+    return { maxLong: Math.max(0, ...longs.map(([, d]) => d)), longs: longs.slice(0, 6), maxInput: mx(keys), maxTap: mx(keys.filter(([n]) => /^pointer|click|mouse/.test(n))),
+      maxKey: mx(keys.filter(([n]) => /^key|input|beforeinput/.test(n))), inputs: keys.length, slowest: keys.sort((a, c) => c[2] - a[2]).slice(0, 4) };
+  }, [t0, isInput.source]);
+  const typed = (await q.locator("#login-username").inputValue()) === "admin";
+  await ctx.close();
   // input-to-paint on this runner without the festival is the bar (software rendering on CI is slow at 1366)
   const bar = Math.max(LONG_MS, control * 1.5 + 50);
-  ok(`festival alone ${w}: typing during the flight responds as fast as without the festival (max ${perf.maxInput} ms ≤ ${Math.round(bar)}, control ${control} ms)`, perf.maxInput <= bar && (await q.locator("#login-username").inputValue()) === "admin", JSON.stringify(perf));
-  await ctx.close();
+  return { hero, control, bar, typed, ...perf, pass: hero !== "webgl" && perf.maxLong < LONG_MS && perf.maxInput <= bar && typed };
+}
+for (const [w, h] of [[390, 844], [1366, 768]]) {
+  let r = await festivalAlone(w, h), tries = 1;
+  console.log(`perf ${w} (festival + flat logo, try 1): ${JSON.stringify(r)}`);
+  if (!r.pass) { r = await festivalAlone(w, h); tries = 2; console.log(`perf ${w} (festival + flat logo, try 2): ${JSON.stringify(r)}`); }
+  ok(`festival alone ${w} (${r.hero} logo): no long task blocks input from take-off to settled (max ${r.maxLong} ms < ${LONG_MS}, try ${tries})`, r.hero !== "webgl" && r.maxLong < LONG_MS, JSON.stringify(r.longs));
+  ok(`festival alone ${w}: tap + typing during the flight respond as fast as without the festival (slowest ${r.maxInput} ms ≤ ${Math.round(r.bar)}: tap ${r.maxTap}, keystroke ${r.maxKey}, control ${r.control} ms, try ${tries})`, r.maxInput <= r.bar && r.typed, JSON.stringify(r.slowest));
 }
 
 // Reduced motion: one still premium frame — the sleigh parked in the sky, snow still, settled at once.

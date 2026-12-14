@@ -85,6 +85,20 @@ function layoutLogin(host) {
 // (a calm ~220 px/s on every screen), then the scene settles (data-fx-phase="settled").
 export const flightSeconds = (width) => Math.min(8, Math.max(4.5, (Number(width) || 0) / 210));
 
+// Run fn after the browser has painted the current frame (requestAnimationFrame → macrotask), so an input's
+// own feedback is on screen before heavier visual work. Falls back to a plain timeout without rAF.
+export function afterPaint(fn, raf = typeof requestAnimationFrame === "function" ? requestAnimationFrame : null) {
+  const h = { raf: 0, timer: 0 };
+  if (raf) h.raf = raf(() => { h.raf = 0; h.timer = setTimeout(fn, 0); });
+  else h.timer = setTimeout(fn, 0);
+  return h;
+}
+export function cancelAfterPaint(h, caf = typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : null) {
+  if (!h) return;
+  if (h.raf && caf) caf(h.raf);
+  clearTimeout(h.timer);
+}
+
 export function paintFestive(host, place, fest) {
   if (!host || !fest) return () => {};
   const t0 = typeof performance !== "undefined" ? performance.now() : 0;
@@ -135,17 +149,23 @@ export function paintFestive(host, place, fest) {
   }
   // Typing never competes with the animation (owner 2026-12-14): the moment a login field gets focus or a
   // key, Santa's flight ends at once (settled) and everything but the light CSS snow rests (fx-quiet).
-  let onType = null;
+  let onType = null, quietTimer = 0;
   if (place === "login" || place === "card") {
     onType = (e) => {
       const t = e && e.target;
       if (e.type === "focusin" && !(t && t.matches && t.matches("input, textarea, select"))) return;
-      host.classList.add("fx-quiet");
-      if (place === "login" && host.dataset.fxPhase !== "settled") {
-        released = true; clearTimeout(holdTimer); clearTimeout(capTimer); clearTimeout(phaseTimer); if (holdMo) holdMo.disconnect();
-        host.classList.remove("fx-hold"); host.dataset.fxPhase = "settled"; host.classList.add("fx-settled");
-      }
       document.removeEventListener("focusin", onType, true); document.removeEventListener("keydown", onType, true); document.removeEventListener("pointerdown", onType, true);
+      released = true; clearTimeout(holdTimer); clearTimeout(capTimer); if (holdMo) holdMo.disconnect();
+      // Yield to paint (INP): the tap's own feedback (focus ring, caret, the typed letter) paints first; the
+      // scene's restyle (pause every animation, hide the sleigh) runs in the next frame, never inside the tap.
+      quietTimer = afterPaint(() => {
+        quietTimer = 0;
+        host.classList.add("fx-quiet");
+        if (place === "login" && host.dataset.fxPhase !== "settled") {
+          clearTimeout(phaseTimer);
+          host.classList.remove("fx-hold"); host.dataset.fxPhase = "settled"; host.classList.add("fx-settled");
+        }
+      });
     };
     document.addEventListener("focusin", onType, true); document.addEventListener("keydown", onType, true); document.addEventListener("pointerdown", onType, true);
     // (the Username box's autofocus happened before this paint: it does not cancel the flight; a tap or key does)
@@ -160,5 +180,5 @@ export function paintFestive(host, place, fest) {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
   if (t0) host.dataset.fxPaintMs = String(Math.round(performance.now() - t0));   // measured by tests/e2e/login-festival.mjs
-  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); if (onType) { document.removeEventListener("focusin", onType, true); document.removeEventListener("keydown", onType, true); document.removeEventListener("pointerdown", onType, true); } clearTimeout(settleTimer); clearTimeout(phaseTimer); clearTimeout(holdTimer); clearTimeout(capTimer); if (holdMo) holdMo.disconnect(); host.innerHTML = ""; };
+  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); if (onType) { document.removeEventListener("focusin", onType, true); document.removeEventListener("keydown", onType, true); document.removeEventListener("pointerdown", onType, true); cancelAfterPaint(quietTimer); } clearTimeout(settleTimer); clearTimeout(phaseTimer); clearTimeout(holdTimer); clearTimeout(capTimer); if (holdMo) holdMo.disconnect(); host.innerHTML = ""; };
 }
