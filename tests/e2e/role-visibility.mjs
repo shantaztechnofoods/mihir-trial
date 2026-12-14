@@ -249,7 +249,8 @@ const GROUPS = {
   addItemMore:    { open: [[/^\+ Add Item$/, CTL], SHOW_MORE], root: "[role=dialog]" },
   editItemMore:   { open: [[/^Edit item: Bolt M8$/, CTL], SHOW_MORE], root: "[role=dialog]" },
   bomMenu:        { open: [[/^BOM actions$/, "button"]], root: "main" },
-  editBom:        { open: [[/^BOM actions$/, "button"], [/Edit BOM$/, "[role=menu] button"], [/Edit BOM$/, "button"]], root: "body", reload: true },
+  // 2026-12-14 17:47: BOM edit has real tabs; the Standard / SRM choice lives in the "Trial report" tab.
+  editBom:        { open: [[/^BOM actions$/, "button"], [/Edit BOM$/, "[role=menu] button"], [/Edit BOM$/, "button"], [/Trial report$/, "button[data-bom-edit-tab]"]], root: "body", reload: true },
   settingsBackup: { open: [[/^Data & Backup$/, CTL]], root: "main", reload: true },
 };
 

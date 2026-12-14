@@ -418,6 +418,19 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **BOM edit tabs** (owner 2026-12-14 14:04): a sticky tab bar on top of BOM edit — Details · Parts · Department times · Checklists ·
   Photo · Trial report · Linked machines (`BomEditTabs`, `bom/BomTrialReport.jsx`, `[data-bom-edit-tab]`). A tab scrolls to its
   numbered step (1–7); every step stays on the page, nothing is hidden or removed.
+  **Since owner 2026-12-14 17:47 ("पर्टिकुलर जिसके डिटेल पे क्लिक किया तो उसके डिटेल का ही") REAL tabs** (`bom/BomEditTabs.jsx`,
+  re-exported by `BomTrialReport.jsx`): a tab shows ONLY its step; the other steps stay mounted and are hidden by CSS
+  (`.org-bom-edit[data-bom-tab]`), so nothing typed is lost and Save BOM saves the same data. ARIA tablist/tab/tabpanel,
+  ← → Home End; tab kept while the drawer is open (`editTab` in `BOMDrawer.jsx`); phone: the bar scrolls sideways (44 px tabs).
+  A Save error of another tab (BOM key → Details, department times → Department times) opens that tab and shows above Save BOM with
+  "Open <tab>" (`BomTabError`). Every control is still reachable, under its tab (role-visibility opens "Trial report" for the form choice).
+* **Trial report — easy mode** (owner 2026-12-14 17:47): one big ON/OFF switch per section, names renamed by tapping them
+  ("Tap to rename"), single fields / speeds / ↑ ↓ folded under "Customise fields", "+ Add field" opens a tiny form, and a live
+  "Certificate preview" (`TrialCertPreview`, model `bom/trialPreviewModel.js` → `trialPreviewModel`) beside the builder on a laptop
+  and above it on a phone; hidden sections are listed under the preview. Same template and save as below.
+* **Checklists tab — easier** (owner 2026-12-14 17:47): `BomChecklistsPanel` shows per department "n/2 lists made", and names the two
+  lists by when workers tick them — "When accepting" (Before receive) and "When sending" (Before transfer); an empty list says what to
+  type and tap; ↑ ↓ reorder also on a phone (own row of 44 px buttons).
 * **Trial report builder per BOM** (owner 2026-12-14 14:04 / 14:07: "कस्टमाइज मैं अपने BOM से ही कर सकूँ ट्रायल रिपोर्ट"): step 6
   "Trial report" (`BomTrialReportStep`) lists every section of the Standard Trial Certificate (Details, Khakhra Mode with Speed 1/2/3,
   Bhakhri Mode, Check Points, Electrical Load, Sign-off) with an ON/OFF switch per section, per field and per speed, a rename box for
