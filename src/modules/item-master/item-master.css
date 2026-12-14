@@ -108,3 +108,13 @@ html[data-theme="dark"] .im-idle { background: rgba(148, 163, 184, .12); color: 
 @media screen and (max-width: 767.98px) and (prefers-reduced-motion: no-preference) {
   .wu-imtable-box tr.wu-imrow { transition: background-color 120ms ease-out; }
 }
+
+/* perf/item-master-popup-dim: the Add / Edit Item popup dims the page instead of blurring it,
+   like the Vendor popups (PR #594, "+ Add Vendor" opened about a third faster). A full-screen
+   backdrop blur re-paints the whole 400-row Item Master under the popup on every frame of its
+   fade-in. `!important` because the shared backdropIn animation (index.css) animates
+   backdrop-filter, and an animation beats inline styles. Same popup, same fade-in, same layer. */
+.modal-backdrop.item-dim {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}

@@ -179,6 +179,9 @@ const nav = async (p, mobile, label) => {
   await sample("1440 Vendors: + Add Vendor", p, () => addVendor.click(), p.getByRole("dialog", { name: "Add new vendor" }), esc);
   await nav(p, false, "Item Master"); await settle(p, 1500, 300);
   await sample("1440 Item Master: + Add Item", p, () => addItem.click(), p.getByRole("dialog", { name: "Add inventory item" }), esc);
+  // perf/item-master-popup-dim: the Edit Item popup (same AddItemModal, dimmed instead of blurred).
+  const editItem = p.locator('button[aria-label^="Edit item: "]').first();
+  await sample("1440 Item Master: Edit item", p, () => editItem.click(), p.getByRole("dialog", { name: "Edit inventory item" }), esc);
   ok("1440: no browser errors", errs.length === 0, errs.join(" ; "));
   await ctx.close();
 }
