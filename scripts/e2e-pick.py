@@ -46,7 +46,8 @@ FULL_SHARDS = 7            # functional shards on a full run (keep in step with 
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
-      "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard"]
+      "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard",
+      "mt-speed-phone-text", "mt-phone-taps-keyboard"]
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -65,12 +66,12 @@ COMPONENT_MAP = [
     (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search", "part-serial-search"]),
-    (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed", "login-ease", "festive-layer"]),
+    (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed", "login-ease", "festive-layer", "login-festival"]),
     # 2026-12-09 (H2): the App shell reads every cached list (sidebar badges, local-mode state) -> null-rows too
     (r"^App$", SMOKE + ["null-rows"]),
 ]
 PATH_MAP = [
-    (r"^src/shared/festive/", ["festive-layer", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
+    (r"^src/shared/festive/", ["festive-layer", "login-festival", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
     # 2026-12-10 part-serial search in the global search (admin only; read-only over reports rptCriticalItems)
     (r"^(src/app/layout/(partSerialIndex|GlobalSearch)|tests/e2e/part-serial-search)", ["part-serial-search", "voice-search", "role-visibility"]),
     # 2026-12-10 big-ui: Btn heights / Saving… Saved ✓ / text floor / phone header wrap (shared primitives + consistency.css)

@@ -5,6 +5,8 @@
 // `isCounted` is analytics' isCountedPO (passed in, as ownerBrief.js does) so every page shares one rule.
 // The amount read is unchanged: Number(p.amount) || 0.
 
+import { fillMonthGaps } from "../../utils/monthGaps.js";
+
 const amountOf = (p) => Number(p?.amount) || 0;
 
 /** POs that count as spend. */
@@ -48,6 +50,26 @@ export function reportMonthlyPOValue(pos, isCounted) {
     map.get(sortKey).amount += amountOf(p);
   });
   return [...map.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)).map(([, r]) => r);
+}
+
+/**
+ * 2026-12-11 (numbers audit 10 #12, WP4) — the same rows as reportMonthlyPOValue, for the chart, with
+ * the empty months in between added as ₹0 (the area chart drew a straight line from Jul to Oct over
+ * Aug and Sep). Display only; reportMonthlyPOValue itself is unchanged.
+ */
+export function reportMonthlyPOChart(pos, isCounted) {
+  const map = new Map();
+  reportPOs(pos, isCounted).forEach((p) => {
+    if (!p.date) return;
+    const d = new Date(p.date);
+    if (isNaN(d)) return;
+    const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+    if (!map.has(key)) map.set(key, { key, month: d.toLocaleString("en-IN", { month: "short", year: "2-digit" }), amount: 0 });
+    map.get(key).amount += amountOf(p);
+  });
+  const rows = [...map.values()].sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  return fillMonthGaps(rows, (key, y, m) => ({ key, month: new Date(y, m, 1).toLocaleString("en-IN", { month: "short", year: "2-digit" }), amount: 0 }))
+    .map(({ month, amount }) => ({ month, amount }));
 }
 
 /**

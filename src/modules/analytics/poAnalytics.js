@@ -8,6 +8,8 @@
 //  * Amounts are summed exactly and rounded once at the end (rounding each PO
 //    to thousands first drifted the bar by up to ₹500 per PO).
 
+import { fillMonthGaps } from "../../utils/monthGaps.js";
+
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 const EXCLUDED = new Set(["rejected", "cancelled", "canceled"]);
 
@@ -56,6 +58,12 @@ export function monthlyPOValue(pos) {
   return [...map.values()]
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
     .map((r) => ({ ...r, value: Math.round(r.amount / 100) / 10 }));   // ₹K to 1 decimal: a ₹295 month was a 0 bar
+}
+
+// 2026-12-11 (numbers audit 10 #12, WP4) — monthlyPOValue rows with the empty months in between
+// added as 0 bars (Aug and Sep were missing between Jul and Oct). Display only; monthlyPOValue is unchanged.
+export function monthlyPOValueWithGaps(pos) {
+  return fillMonthGaps(monthlyPOValue(pos), (key, y, m) => ({ key, month: `${MONTHS[m]} ${y}`, amount: 0, orders: 0, value: 0 }));
 }
 
 // 2026-12-11 (owner 11:47, numbers audit #6) — "Avg PO Value" divided by every counted PO, so a PO

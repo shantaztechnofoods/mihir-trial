@@ -228,3 +228,67 @@ html.wu-lite .wu-confetti { display: none !important; }
     max-height: calc(100dvh - var(--mt-kb, 0px) - 12px) !important;
   }
 }
+/* 2026-12-11 (owner item 10) — the same lift for the Critical serials sheets,
+   which are portaled to <body> (RackCriticalSerials.jsx installs it there). */
+@media (max-width: 767.98px) {
+  :is(.rcs-view-backdrop, .rcs-sheet-backdrop)[data-kb-open] {
+    padding-bottom: var(--mt-kb, 0px) !important;
+  }
+  :is(.rcs-view-backdrop, .rcs-sheet-backdrop)[data-kb-open] > div {
+    max-height: calc(100dvh - var(--mt-kb, 0px) - 12px) !important;
+  }
+}
+
+/* 2026-12-11 (owner approved item 10, 11:47) — phone text floor for Machine
+   Tracker (360–430px). The tracker had ~86 visible text items under 12px
+   (10px "Assembly complete", 11px "SN-104", 9px KPI labels): too small for
+   the shop floor. On a phone screen only:
+     - meta (chips, captions, times, serials): never under 12px;
+     - body (sentences, form labels): never under 13px.
+   Typed text is left alone: on a touch phone every box is already 16px
+   (shared/ui/touch.css, no iPhone zoom) and must never be made smaller.
+   Size only — no colour, weight, spacing or layout rule changes; desktop,
+   tablet and printing are untouched. The A4 report / certificate previews keep
+   their print scale (.mt-report-sheet, .mr-paper, .mr-doc, .r4-doc, .tc-sheet).
+   tests/mtSpeedPhoneText.test.mjs checks every small size used in the tracker is
+   listed here; tests/e2e/mt-speed-phone-text.mjs measures the real screen. */
+@media screen and (max-width: 767.98px) {
+  :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
+    :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
+        .mt-kpi-label, .mt-chip, .sp-pill, .rcs-chip, .rcs-card-btn, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-pill, .rcs-n, .rcs-src, .m3d-text-btn):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
+    font-size: 12px !important;
+  }
+  :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
+    :is(p, li, label, .rcs-fix-note,
+        .leading-snug, .leading-relaxed):is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\], .text-\[12px\], .text-\[12\.5px\], .text-xs, .rcs-fix-note):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
+    font-size: 13px !important;
+  }
+  /* Body elements with no class of their own inherit their size: at least 13px,
+     never smaller than what they would inherit (1em = the parent's size). */
+  :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop)
+    :is(p, li, label):not([class]):not(.mt-report-sheet *):not(.mr-paper *):not(.mr-doc *):not(.r4-doc *):not(.tc-sheet *):not(svg *) {
+    font-size: max(13px, 1em) !important;
+  }
+}
+
+/* 2026-12-11 (owner approved item 10, 11:47) — phone taps and keyboard, audit
+   01-phone #1 / #3 / #7 / #9. Layout and tap size only; phone only.
+   #1 / #3: when a box inside a sheet gets focus, the browser scrolls it clear of
+   the sticky Cancel / Send row (scroll-padding = that row's height) — this
+   backs up the keyboard lift (mtKeyboard.js) on every sheet.
+   #7: the Departments Called ✕ (28px wide) and the report viewer ✕ (36px) are
+   44 × 44. #9: the "Completed jobs" disclosure in Pending Jobs is 44px tall. */
+@media screen and (max-width: 767.98px) {
+  .mt-premium .modal-backdrop > div,
+  .mt-premium .modal-backdrop > div > .overflow-y-auto {
+    scroll-padding-bottom: 96px;
+  }
+  .mt-premium [data-called-close],
+  .mt-premium button[aria-label="Close report"] {
+    min-width: 44px !important; min-height: 44px !important;
+  }
+  .mt-premium [data-called-close] { top: 4px !important; right: 4px !important; }
+  .mt-premium [data-jobs-board] > details > summary {
+    min-height: 44px; padding-top: 12px !important; padding-bottom: 12px !important; box-sizing: border-box;
+  }
+}

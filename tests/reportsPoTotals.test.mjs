@@ -40,7 +40,8 @@ test("other numbers unchanged: no rejected/cancelled POs → same totals as befo
 test("HistoryPage tiles and Auto Monthly Report use the counted-PO totals", () => {
   const src = read("src/modules/reports/HistoryPage.jsx");
   assert.match(src, /import \{ isCountedPO \} from "\.\.\/analytics\/index\.js";/);
-  assert.match(src, /label:"Total PO Value",\s*value:`₹\$\{reportPOTotals\(pos, isCountedPO\)\.value/);
+  // 2026-12-11 (WP4, PO audit 08 #11): the ₹ value goes through the one money format, rupees().
+  assert.match(src, /label:"Total PO Value",\s*value:`\$\{rupees\(reportPOTotals\(pos, isCountedPO\)\.value\)\}`/);
   assert.match(src, /label:"Total POs",\s*value:reportPOTotals\(pos, isCountedPO\)\.count/);
   assert.match(src, /reportPOTotals\(monthPOs, isCountedPO\)/);
   assert.match(src, /reportPOValueByVendor\(monthPOs, isCountedPO\)/);

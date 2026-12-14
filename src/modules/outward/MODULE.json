@@ -49,6 +49,7 @@
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/components/MoreRowsNote.jsx",
+    "shared/components/OfflineRetry.jsx",
     "shared/components/UndoEntryControl.jsx",
     "shared/components/useProgressiveCount.js",
     "shared/format.js",
@@ -71,6 +72,7 @@
       "utils/failMessage.js",
       "utils/handoverLogic.js",
       "utils/holdRule.js",
+      "utils/lazyImport.js",
       "utils/rackSlots.js",
       "utils/safeList.js",
       "utils/stockEntryUndo.js"

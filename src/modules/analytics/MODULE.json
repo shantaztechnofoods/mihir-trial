@@ -20,7 +20,11 @@
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx"
   ],
-  "core": {},
+  "core": {
+    "utils": [
+      "utils/monthGaps.js"
+    ]
+  },
   "npm": [
     "react"
   ],
