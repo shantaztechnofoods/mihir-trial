@@ -71,6 +71,10 @@ function fromRow(r) {
     // Migration 104 — machines joined in Trial (M + R, up to 3) share this id; ONE Trial
     // Certificate covers them. Read only; written by join_trial_group / leave_trial_group.
     trialGroupId:        r.trial_group_id || null,
+    // Migration 108 — the rack unit this machine last left and when (server clock). Read only;
+    // written by the trigger machine_log_zz_rack_left_stamp. The rack view shows "Not filled for N days".
+    rackLeftSlot:        r.rack_left_slot || null,
+    rackLeftAt:          r.rack_left_at || null,
   };
 }
 
