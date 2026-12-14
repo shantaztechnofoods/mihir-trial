@@ -151,6 +151,8 @@ serve(async (req: Request) => {
 
   let body: { action?: string } = {};
   try { body = await req.json(); } catch { return json(400, { error: "Invalid JSON body" }); }
+  // Hardening 2026-12-14: JSON `null` (or an array / number) threw when the action was read and answered 500.
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json(400, { error: "Invalid JSON body" });
 
   // The backup job: proves it holds a service-role key by reading backup_secrets with it.
   if (body.action === "token") {
