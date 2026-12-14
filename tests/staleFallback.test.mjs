@@ -21,6 +21,7 @@
 //
 // Mock-based (needs --experimental-test-module-mocks; scripts/run-tests.mjs
 // picks that up from the mock.module call).
+import { adoptShared } from "../src/realtime/shareStructure.js";
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -179,7 +180,7 @@ test("guard: every latestRef table has a stale-checked refresh (items via reconc
   assert.ok(keys.length >= 16, `latestRef has only ${keys.length} tables`);
   const covered = new Set(rtCallbacks.filter((c) => /isStaleList\(/.test(c.apply)).map((c) => c.key));
   // items goes through reconcileItems({ keepLiveOnFail: true }) (2026-12-07).
-  assert.match(APP, /latestRef\.current\.items\(fetchItems\(\), \(i\) => \{ if \(i && !\(keepLive && isStaleList\(i\)\)\) setItems\(i\); \}\);/);
+  assert.match(APP, /latestRef\.current\.items\(fetchItems\(\), \(i\) => \{ if \(i && !\(keepLive && isStaleList\(i\)\)\) setItems\((adoptShared\()?i\)?\); \}\);/);  // perf/smooth-ops: adoptShared wrapper allowed, stale guard kept
   assert.match(APP, /const rtItems = useCallback\(\(\) => reconcileItems\(\{ keepLiveOnFail: true \}\), \[reconcileItems\]\);/);
   covered.add("items");
   assert.deepEqual(keys.filter((k) => !covered.has(k)), [], "every latestRef table needs a refresh that checks isStaleList");
@@ -287,7 +288,8 @@ function runRtApply(name, fetchResult, setterName) {
   const cb = rtCallbacks.find((c) => c.name === name);
   assert.ok(cb, `${name} not found in App.jsx`);
   const calls = [];
-  const deps = { isStaleList, [setterName]: (v) => calls.push(v), setSettings: (v) => calls.push(v), mergeRemoteSettings: (p, x) => ({ ...p, ...x }) };
+  // perf/smooth-ops: rt* now pass an updater (adoptShared); with no list on screen yet it adopts the fresh list itself.
+  const deps = { isStaleList, adoptShared, [setterName]: (v) => calls.push(typeof v === "function" ? v(undefined) : v), setSettings: (v) => calls.push(v), mergeRemoteSettings: (p, x) => ({ ...p, ...x }) };
   const apply = new Function(...Object.keys(deps), `return (${cb.apply});`)(...Object.values(deps));
   return makeLatest()(fetchResult, apply).then(() => calls);
 }
