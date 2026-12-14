@@ -3,7 +3,7 @@
 //    machine and for Admin / Super Admin: "Part arrived for <BOM> <serial>: <item> × qty — collect from Store";
 //    another department does not see it; a part still short never shows; dismiss hides that alert only.
 // 2. An empty rack unit emptied more than 48 h ago is red with "Not filled for N days"; one emptied 10 h ago
-//    and one with no record stay normal. Checked at 1366 and 390.
+//    and one with no record stay normal. Rack checked at 1366 and 390 (the bell sits in the sidebar, checked at 1366).
 import { launch, login, settle, makeOk } from "./lib/helpers.mjs";
 const seed = `(() => {
   const iso = (h) => new Date(Date.now() - h * 3600e3).toISOString();
@@ -30,7 +30,7 @@ const seed = `(() => {
 })()`;
 const { ok, done } = makeOk();
 const TITLE = "Part arrived for M-10 SN-M10-0301: Gearbox 1:40 × 2 — collect from Store";
-const bellBtn = (p) => p.locator("button:has(svg.lucide-bell)").first();
+const bellBtn = (p) => p.locator("button:has(svg.lucide-bell):visible").first();   // 390: the sidebar bell is off-canvas
 const panelText = async (p) => { await bellBtn(p).click(); await settle(p, 500); const t = await p.locator("[role=dialog][aria-label=Notifications]").innerText(); return t; };
 
 // ── 1. Bell ──
@@ -49,10 +49,10 @@ ok("…and it stays dismissed when the bell is opened again", !t.includes(TITLE)
 ok("no page errors (mechanical)", r1.errs.length === 0, r1.errs.join(" | "));
 await r1.b.close();
 
-const r2 = await launch(seed, { width: 390, height: 844 });
+const r2 = await launch(seed, { width: 1366, height: 900 });
 await login(r2.p, "elec", "elec123"); await settle(r2.p, 1200);
 t = await panelText(r2.p);
-ok("390: another department (Electrical) does not see it", !t.includes("Part arrived"));
+ok("another department (Electrical) does not see it", !t.includes("Part arrived"));
 ok("no page errors (electrical)", r2.errs.length === 0, r2.errs.join(" | "));
 await r2.b.close();
 
