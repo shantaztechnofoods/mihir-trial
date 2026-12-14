@@ -27,7 +27,7 @@ export function createPendingJobsHandlers(shell) {
     if (!currentUser?.id) return { success: false, error: "Not authenticated" };
     const desc = String(description || "").trim();
     if (!desc) return { success: false, error: "Describe the issue." };
-    const machine = machineLog.find((m) => m.id === machineId);
+    const machine = machineLog.find((m) => String(m.id) === String(machineId));   // 2026-12-14 (owner 11:57): bigint vs string id
     if (!machine) return { success: false, error: "Machine not found" };
     const heldRaise = refuseIfHeld(machine); if (heldRaise) return heldRaise;   // 2026-12-09 12:09 IST (owner): a held machine also refuses Report Issue (utils/holdRule.js)
     const res = await createPendingItem({

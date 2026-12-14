@@ -671,6 +671,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   no second rating, checklist or jobs (finding 8).
 * **During-Work Checks** `MachinePage.jsx:3609`, `:5666` → `handleSubmitDuringWorkChecklist` `handlers.js:1116` (a ✗ point needs a reason, saved with the checklist; since 2026-12-07 it no longer raises a pending job — restored as before 6 Dec, owner).
 * **Report Issue** (call a department back to a machine) `MachinePage.jsx:3616`, modal `MachinePage.jsx:4863` → `handleRaisePendingItem` (§10).
+  **Who sees the call** (owner 2026-12-14 11:57): `pending-jobs/calledJobs.js` `calledJobsFor` / `callDepartmentsFor` — the called
+  department's logins (assigned + headed departments) and Admin / Super Admin always (the "My departments" view no longer hides calls
+  from an Admin head): MT "Departments called" bell + panel, staff "Pending jobs for your department", and the main bell alert
+  **Department called** (`dept_called`, `calledBellNotifications`, opens Machine Tracker). Live via realtime `pending_handover_items`.
+  `handleRaisePendingItem` compares machine ids as strings. Test `tests/mtCallDepartment.test.mjs`.
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
   **Release only while held** (owner, 2026-12-09 09:48 IST, `src/utils/holdRule.js`): a machine ON HOLD allows ONLY Release. Start production
