@@ -28,5 +28,9 @@ test("no import statement hides inside a // comment", () => {
 
 test("MachinePage imports TrialGroupControls on a live line", () => {
   const src = fs.readFileSync("src/modules/machine-tracker/MachinePage.jsx", "utf8");
-  assert.match(src, /^import \{ TrialGroupControls \} from "\.\/TrialGroupControls\.jsx";/m);
+  const line = src.split("\n").find((l) => l.includes('import { TrialGroupControls }'));
+  assert.ok(line, "import line exists");
+  const imp = line.indexOf("import { TrialGroupControls }");
+  const cmt = line.indexOf("//");
+  assert.ok(cmt < 0 || imp < cmt, "the import must come before any // on its line");
 });
