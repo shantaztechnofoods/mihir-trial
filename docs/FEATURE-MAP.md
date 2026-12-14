@@ -640,6 +640,21 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   duplicates refused, one audit row in the same transaction: **`critical_serial_added`**, **`machine_serial_changed`**, old → new, stage, reason);
   `outwardStore.addCriticalSerial` / `changeMachineSerial`. Stock never changes. Every other role sees the serials read-only, as before. Tests:
   `tests/mtAdminSerialEdit103.test.mjs`, `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`, `tests/db/103_mt_admin_serial_edit_tests.sql`.
+* **Join machines in Trial — one Trial Certificate for M + R (group of up to 3)** (owner 2026-12-14 13:48 / 13:54: "ट्रायल वाला डिपार्टमेंट
+  दोनों को अलग अलग एक्सेप्ट कर लेगा ... अटैच ... ट्रायल रिपोर्ट भर देगा तो हो जाएगा"; 13:57: a GROUP, so a 3rd machine can join later). On a machine
+  accepted in Trial (no hand-over waiting, not on hold) the Active Builds card and the staff "In your department" card show **🔗 Join machine**
+  (`data-trial-join`, `TrialGroupControls.jsx`) → sheet "Join machine for one trial" listing every OTHER machine waiting in Trial, the one whose serial
+  ending matches first ("Suggested · serial matches", `trialJoinCandidates` in `trialGroupRules.js`) → **Join** → `handleJoinTrialGroup`
+  (`machine-tracker/trialGroupHandlers.js`, wired in `App.jsx` as `trialGroupApi`). Every machine of the group shows **"Joined with <serial>"**
+  (`data-trial-joined`, any stage); **Unjoin** (`data-trial-unjoin`) → `handleLeaveTrialGroup` while every machine is still in Trial. Who: Finish &
+  Transfer in Trial, Admin, Super Admin (`canJoinTrialGroup`). Trial → Ready on a joined machine: the certificate form shows "Joined trial — one
+  certificate for N machines" (`TcJoinedBanner`); saving (`finishTrialWithGroup`) checks every machine first (hold, still in Trial, open jobs), stores
+  the SAME certificate with `trialGroup: { id, machines: [...] }` on each and sends each to Ready through the normal Finish & Transfer (one hand-over
+  and audit each); a machine already sent by a half-finished send is skipped. The certificate sheet, print and reports print **"Joined trial — this one
+  certificate covers N machines: M-10 … + R-10 …"** (`TcJoinedMachines`, `trial-certificate/TcJoinedMachines.jsx`, helpers `trialGroupCert.js`). A single machine works exactly as
+  before. Supabase: migration **104** — column `machine_log.trial_group_id` (guarded: only the functions write it), `join_trial_group` /
+  `leave_trial_group` (SECURITY DEFINER; audit **`machine_pair_joined`** / **`machine_pair_unjoined`**). Tests: `tests/mtTrialGroup104.test.mjs`,
+  `tests/db/104_mt_trial_group_join_tests.sql`.
 * **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and

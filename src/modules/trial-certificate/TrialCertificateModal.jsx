@@ -9,9 +9,10 @@ import { TC_MAIN_SIGNER_TITLE, TC_MAIN_SIGN_TEXT, TC_REASON_REQUIRED_TEXT, tcCon
 import { SrmCertFields } from "./SrmCertFields.jsx";
 import { TC_PHONE_CSS, TcPhoneCheckPoints, TcPhoneModeFields, TcPhoneStepBar, tcStepFills, useTcPhone } from "./TcPhoneForm.jsx";
 import { tcClampStep, tcPhoneSteps } from "./tcPhoneSteps.js";
+import { TcJoinedBanner } from "./TcJoinedMachines.jsx"; import { tcWithGroup } from "./trialGroupCert.js";   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
-export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [] }) {
+export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null }) {
   // 2026-10-31 — editOnly: complete / correct a certificate already saved
   // with the Trial → Ready transfer, from the Machine Tracker. Same form,
   // same preview and print; onSubmit then only saves, no transfer.
@@ -479,7 +480,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       )}
       <div className="rounded-xl bg-slate-200/70 p-3 md:p-5">
         <TcPreviewFrame>
-          <TrialCertificateSheet machine={machine} cert={cert} remarks={narration.trim()} company={company} />
+          <TrialCertificateSheet machine={machine} cert={tcWithGroup(cert, trialGroup)} remarks={narration.trim()} company={company} />
         </TcPreviewFrame>
       </div>
     </>
@@ -505,6 +506,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           <button type="button" aria-label="Close" onClick={() => !busy && onClose()}
                   className="text-slate-600 hover:text-slate-900 text-xl leading-none px-1 transition-colors">✕</button>
         </header>
+        <TcJoinedBanner members={trialGroup} />
 
         <div ref={bodyRef} className="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-5 space-y-4">
           {stage === "edit" ? renderEdit() : renderPreview()}
