@@ -139,7 +139,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   checklistResponses = [],
   // 2026-10-30 — Item Master, so a pending job can name the missing part by code.
   items = {},
-  onUploadAttachment, onDeleteAttachment, onResolvePendingItem, onReceivePendingItem, onPullBackHandover, onSetMachineHold, onDeleteMachine = null, onCorrectCriticalSerial = null,
+  onUploadAttachment, onDeleteAttachment, onResolvePendingItem, onReceivePendingItem, onPullBackHandover, onSetMachineHold, onDeleteMachine = null, onCorrectCriticalSerial = null, onAddCriticalSerial = null, onChangeMachineSerial = null,
   // Migration 028 — During-Work checklist handler. Optional; button hides when
   // no template is configured for the machine's current department.
   onSubmitDuringWorkChecklist,
@@ -3192,7 +3192,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           )}
                         </div>
                       )}
-                      {rackPanelTab === "serials" && <RackSerialsPanel machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={currentUser?.role === "super_admin" ? onCorrectCriticalSerial : null} />}{rackPanelTab === "history" && (
+                      {rackPanelTab === "serials" && <RackSerialsPanel machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />}{rackPanelTab === "history" && (
                         <div className="py-2">
                           {history.length === 0 ? <div className="py-6 text-center text-[12px]" style={{ color: "var(--text-muted)" }}>No history for this rack yet.</div> : (
                             <ol className="space-y-1.5">
@@ -3823,7 +3823,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           Customer report
                         </button>
                       )}
-                      <Machine3DButton machine={machine} photoUrl={(bomDefs || {})[machine.bomKey]?.photoUrl} /><MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={currentUser?.role === "super_admin" ? onCorrectCriticalSerial : null} />
+                      <Machine3DButton machine={machine} photoUrl={(bomDefs || {})[machine.bomKey]?.photoUrl} /><MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
                       <button onClick={() => setExpanded(isExpanded ? null : machine.id)}
                               className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">
                         {isExpanded ? "Hide" : "History"}

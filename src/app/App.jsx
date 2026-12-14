@@ -1370,7 +1370,7 @@ export default function App() {
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
   const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
-  const { handleCorrectCriticalSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST), Super Admin only; DB: correct_critical_serial (084)
+  const { handleCorrectCriticalSerial, handleAddCriticalSerial, handleChangeMachineSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST) Super Admin; 2026-12-14 11:49 IST Admin too + add a missing serial + main machine serial; DB: 084 / 103
   repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
   Object.assign(shellRegistry, { "inventory.removeRackMachine": handleRemoveRackMachine, "inventory.addOutward": handleAddOutward });
 
@@ -1507,7 +1507,7 @@ export default function App() {
                               onIssuePendingPart={handleIssuePendingPart}
                               onPullBackHandover={guarded.pullBackHandover}
                               onDeleteMachine={guarded.deleteMachine} onSetMachineHold={guarded.setMachineHold}
-                              onCorrectCriticalSerial={handleCorrectCriticalSerial}
+                              onCorrectCriticalSerial={handleCorrectCriticalSerial} onAddCriticalSerial={handleAddCriticalSerial} onChangeMachineSerial={handleChangeMachineSerial}
                               /* Phase 1 — raise a fault mid-work */
                               onRaisePendingItem={guarded.raisePending}
                               /* Migration 036 — release a machine off the rack */

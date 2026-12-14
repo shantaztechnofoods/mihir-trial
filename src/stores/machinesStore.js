@@ -65,6 +65,9 @@ function fromRow(r) {
     holdReason:          r.hold_reason || "",
     holdBy:              r.hold_by || null,
     holdAt:              r.hold_at || null,
+    // Migration 103 — earlier MAIN serials of this machine (Admin changed it); reports still
+    // find rows written under an old serial (rptMachineSerials). Read only; written by the DB.
+    formerSerials:       Array.isArray(r.former_serials) ? r.former_serials : [],
   };
 }
 
