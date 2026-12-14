@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- 106 — when did a rack unit become empty? (Fill Rack red after 2 days)
+-- 108 — when did a rack unit become empty? (Fill Rack red after 2 days)
 -- ════════════════════════════════════════════════════════════════════════════
 -- Owner, chat 2026-12-14 17:56 / 17:58 IST: a rack unit that shows "Fill Rack" for more than
 -- 2 days (48 h) turns red with "Not filled for N days".
@@ -20,8 +20,8 @@
 -- the unit counts from the machine that left before it, as the fill was undone.
 -- Additive: two nullable columns, one trigger, one backfill of the new columns only. No policy,
 -- no existing column, no existing trigger is changed.
--- Rollback (documentation only, never run): 106_rack_left_stamp_rollback.sql
--- Tests: tests/db/106_rack_left_stamp_tests.sql, tests/rackEmptyAge.test.mjs
+-- Rollback (documentation only, never run): 108_rack_left_stamp_rollback.sql
+-- Tests: tests/db/108_rack_left_stamp_tests.sql, tests/partArrivedRackRed.test.mjs
 -- ════════════════════════════════════════════════════════════════════════════
 BEGIN;
 

@@ -10,6 +10,7 @@
 // authority and writes the audit row in the same transaction; this check only
 // keeps the button honest. Local mode: the app's own copy changes and the
 // audit row is written here. Same pattern as handleDeleteMachine.
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getAuditLog } from "../../auth/auditStore.js";
 import { correctCriticalSerial, addCriticalSerial, changeMachineSerial } from "../../stores/outwardStore.js";
@@ -21,7 +22,7 @@ export function createSerialCorrectionHandler(shell) {
 
   const handleCorrectCriticalSerial = async ({ machineId, itemCode, itemName = "", oldSerial, newSerial, reason, reasonKind = "" }) => {
     if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can correct a serial number." };
-    const m = (machineLog || []).find((x) => x && String(x.id) === String(machineId));
+    const m = (machineLog || []).find((x) => x && sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const oldS = String(oldSerial || "").trim(), newS = String(newSerial || "").trim(), why = String(reason || "").trim();
     const bad = serialCorrectionError({ oldSerial: oldS, newSerial: newS, reason: why });
@@ -56,7 +57,7 @@ export function createSerialCorrectionHandler(shell) {
   // authority and writes the audit row; local mode writes it here.
   const handleAddCriticalSerial = async ({ machineId, itemCode, itemName = "", newSerial, reason, reasonKind = "" }) => {
     if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can add a serial number." };
-    const m = (machineLog || []).find((x) => x && String(x.id) === String(machineId));
+    const m = (machineLog || []).find((x) => x && sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const newS = String(newSerial || "").trim(), why = String(reason || "").trim();
     const bad = serialAddError({ newSerial: newS, reason: why });
@@ -88,7 +89,7 @@ export function createSerialCorrectionHandler(shell) {
   // Supabase: change_machine_serial (migration 103) is the authority and writes the audit row.
   const handleChangeMachineSerial = async ({ machineId, newSerial, reason, reasonKind = "" }) => {
     if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can change a machine serial number." };
-    const m = (machineLog || []).find((x) => x && String(x.id) === String(machineId));
+    const m = (machineLog || []).find((x) => x && sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const oldS = String(m.serialNo || "").trim(), newS = String(newSerial || "").trim(), why = String(reason || "").trim();
     const bad = machineSerialError({ oldSerial: oldS, newSerial: newS, reason: why });
@@ -111,7 +112,7 @@ export function createSerialCorrectionHandler(shell) {
     if (setMachineLog) setMachineLog((prev) => applyMachineSerialChange({ machineLog: prev }, m, newS).machineLog);
     setOutwardLog((prev) => applyMachineSerialChange({ machineLog: [], outwardLog: prev }, m, newS).outwardLog);
     if (setPendingLog) setPendingLog((prev) => applyMachineSerialChange({ machineLog: [], pendingLog: prev }, m, newS).pendingLog);
-    return { success: true, machine: next.machineLog.find((x) => String(x.id) === String(m.id)) };
+    return { success: true, machine: next.machineLog.find((x) => sameId(x.id, m.id)) };
   };
 
   return { handleCorrectCriticalSerial, handleAddCriticalSerial, handleChangeMachineSerial };

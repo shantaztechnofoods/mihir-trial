@@ -1,4 +1,4 @@
--- Rollback for 106_rack_left_stamp.sql — DOCUMENTATION ONLY, never run on Trial or Live
+-- Rollback for 108_rack_left_stamp.sql — DOCUMENTATION ONLY, never run on Trial or Live
 -- without the owner's yes. Dropping the columns loses when each rack unit was emptied (the rack
 -- view then simply stops showing "Not filled for N days").
 BEGIN;

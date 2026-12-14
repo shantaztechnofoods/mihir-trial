@@ -1,6 +1,6 @@
 // src/modules/machine-tracker/MachinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react";
+import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react"; import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): safe id compare
 import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
 import { Wrench, User, Boxes, AlertOctagon, Trash2, Bell, History } from "lucide-react";
@@ -203,7 +203,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const [reportMachineId, setReportMachineId] = useState(null);
   // Prints only the report: the body class hides the rest of the page.
   const printMachineReport = () => {
-    const m = machineLog.find((x) => String(x.id) === String(reportMachineId));
+    const m = machineLog.find((x) => sameId(x.id, reportMachineId));
     printWithTitle(machineReportRef(m), { bodyClass: "print-machine-report" });
   };
   // 2026-11-03 — the four PDF reports. reportsMenu = the "Reports" chooser is
@@ -219,7 +219,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const closeReports = () => { setReportDoc(null); setReportMachineId(null); };
   const printReportDoc = () => {
     if (!reportDoc) return;
-    const m = machineLog.find((x) => String(x.id) === String(reportDoc.machineId));
+    const m = machineLog.find((x) => sameId(x.id, reportDoc.machineId));
     const day = localIsoDate();
     const title = reportDoc.kind === "customer" ? `CR-${m ? `${m.bomKey}-${m.serialNo || m.id}` : day}`
       : reportDoc.kind === "company" ? machineReportRef(m)
@@ -395,7 +395,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     (async () => {
       try {
         for (const h of newOverdue) {
-          const machine = machineLog.find((m) => String(m.id) === String(h.machineId));
+          const machine = machineLog.find((m) => sameId(m.id, h.machineId));
           const waited = formatDuration(acceptTiming(h).minutes);   // 2026-12-07 (Rule 1) — working minutes, one formatter
           const msg = `🔴 Deadline Exceeded\nMachine: ${machine?.bomKey || "?"}${machine?.serialNo ? ` [${machine.serialNo}]` : ""}\n${h.fromDepartment} → ${h.toDepartment}\nWaiting: ${waited} (limit ${h.acceptTimeoutMinutes ? formatDuration(h.acceptTimeoutMinutes) : "?"})`;
           const params = [
@@ -564,7 +564,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const saveTrialCertificate = async ({ cert }) => {
     if (!trialCertModal || transferBusy) return;
     const { machine } = trialCertModal;
-    const tcHeld = holdBlockMsg((machineLog || []).find((x) => String(x.id) === String(machine.id)) || machine);   // 2026-12-09 (owner)
+    const tcHeld = holdBlockMsg((machineLog || []).find((x) => sameId(x.id, machine.id)) || machine);   // 2026-12-09 (owner)
     if (tcHeld) { showToast("Certificate not saved", tcHeld, "urgent"); return; }
     setTransferBusy(true);
     try {
@@ -704,7 +704,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const openAcceptModal = async (handover) => {
     // Migration 028 — Before Receive checklist. Pick a template scoped to
     // this BOM + receiving department; if none, operator sees no checklist.
-    const machine = (machineLog || []).find((m) => String(m.id) === String(handover.machineId)) || null;
+    const machine = (machineLog || []).find((m) => sameId(m.id, handover.machineId)) || null;
     const bomKey  = handover.bomKey || machine?.bomKey || null;
     const toDept  = handover.toDepartment;
     const checklistTemplate = pickTemplate(checklistTemplates, bomKey, toDept, "before_receive");
@@ -742,10 +742,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!acceptModal || acceptModal.busy) return;
     // A hand-over accepted meanwhile (other device, double click) is refused
     // before any write.
-    const live = (handovers || []).find((x) => x.id === acceptModal.handover.id);
+    const live = (handovers || []).find((x) => sameId(x.id, acceptModal.handover.id));
     // 2026-12-06 — except a half-saved accept by this user (accepted, machine
     // not moved yet): pressing Accept again finishes it.
-    const liveMachine = live ? (machineLog || []).find((m) => String(m.id) === String(live.machineId)) : null;
+    const liveMachine = live ? (machineLog || []).find((m) => sameId(m.id, live.machineId)) : null;
     if (!live || (live.status !== "pending" && !canResumeAccept(live, liveMachine, currentUser, canDo))) { setAcceptModal(null); showToast("Already accepted", "This machine was accepted already — the list has been refreshed.", "warning"); return; }
     const { handover, password, sigSvg, checklistTemplate, checklistAnswers,
             acceptTeamMembers = [], holdReason = "" } = acceptModal;
@@ -857,7 +857,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // sees Part received / Work completed / Close job; the machine's current
   // department alone no longer qualifies (it let one department close work
   // another department owed).
-  const jobMachineOf = (p) => (machineLog || []).find((x) => String(x.id) === String(p?.machineId)) || null;
+  const jobMachineOf = (p) => (machineLog || []).find((x) => sameId(x.id, p?.machineId)) || null;
   // 2026-12-07 — restored: the department holding the machine may act too;
   // with the database a non-admin without departments sees no "Part received".
   const canReceiveJob = (p) => canActOnPendingJob({ job: p, machine: jobMachineOf(p), isAdmin: isAdminUser, myDepartments: hasDepartments ? myDepartments : [], canFinish: canFinishTransfer(canDo), canInward: !!canDo("inward", "submit"), unscoped: dbUnscopedBy(canDo), action: "receive", dbScoped: isSupabaseEnabled() });
@@ -966,7 +966,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (!fresh.length) return;
     const h = arrivalWatch.find((x) => String(x.id) === fresh[fresh.length - 1]);
     if (!h) return;
-    const m = (machineLog || []).find((x) => String(x.id) === String(h.machineId)) || null;
+    const m = (machineLog || []).find((x) => sameId(x.id, h.machineId)) || null;
     const name = (m && m.bomKey) || h.bomKey || "Machine";
     const serial = (m && m.serialNo) || h.serialNo || "";
     const rack = isAwaitingRelease(h);
@@ -1021,11 +1021,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   //              machine happens to be
   //   owed     — a job my department still owes, wherever the machine is
   const handoverToMine = (m) => {
-    const h = (handovers || []).find((x) => x.id === m.pendingHandoverId && x.status === "pending");
+    const h = (handovers || []).find((x) => sameId(x.id, m.pendingHandoverId) && x.status === "pending");
     return !!(h && myDepartments.includes(h.toDepartment));
   };
   const openItemsFor = (m, kind) => (pendingHandoverItems || []).filter((p) =>
-    String(p.machineId) === String(m.id) && pendingItemIsOpen(p)
+    sameId(p.machineId, m.id) && pendingItemIsOpen(p)
     && (kind === "owed" ? p.kind === "owed" : p.kind !== "owed")
     && myDepartments.includes(p.assignedDepartment));
   // "Take in" means the machine is actually waiting on this department. One
@@ -1033,7 +1033,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // up and it stays out of this list until the production head says so.
   const myTakeIn  = startedAll.filter((m) => {
     if (m.status === "completed" || !handoverToMine(m)) return false;
-    const h = (handovers || []).find((x) => x.id === m.pendingHandoverId && x.status === "pending");
+    const h = (handovers || []).find((x) => sameId(x.id, m.pendingHandoverId) && x.status === "pending");
     return !isAwaitingRelease(h);
   });
   const myWorking = startedAll.filter((m) => m.status !== "completed" && !m.pendingHandoverId && inMyDept(m));
@@ -1055,7 +1055,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // be null while a pending hand-over for the machine exists (legacy rows,
   // a pull-back followed by a resend), which made the On Hold card count a
   // machine the On Hold filter then did not list.
-  const machineHandover = (m) => (handovers || []).find((h) => h.status === "pending" && (h.id === m.pendingHandoverId || String(h.machineId) === String(m.id)));
+  const machineHandover = (m) => (handovers || []).find((h) => h.status === "pending" && (sameId(h.id, m.pendingHandoverId) || sameId(h.machineId, m.id)));
   // Migration 036 — a handover waiting on the rack has been sent but not yet
   // released by a production head. Nobody has been asked to accept it, so its
   // acceptance clock must not run: for Shantaz a machine can sit on the rack
@@ -1141,7 +1141,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const canHoldMachine = (m) => canHoldAny && holdAllowedByDb({ isAdmin: isAdminUser, canDo, departments: assignedDepartments, machine: m });
   // 2026-12-09 (owner) — Release ON HOLD: every logged-in user who sees the machine, with a written reason.
   const canReleaseMachine = (m) => !!onSetMachineHold && mayReleaseHold(currentUser, m);
-  const heldMsgById = (id) => holdBlockMsg((machineLog || []).find((x) => String(x.id) === String(id)));
+  const heldMsgById = (id) => holdBlockMsg((machineLog || []).find((x) => sameId(x.id, id)));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
   const stepForWorking = (m) => nextStepFor({
@@ -1167,7 +1167,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const seen = new Set();
     for (const h of askableHandovers) {
       if (!myDepartments.includes(h.toDepartment)) continue;
-      const m = (machineLog || []).find((x) => String(x.id) === String(h.machineId));
+      const m = (machineLog || []).find((x) => sameId(x.id, h.machineId));
       if (!m || m.status === "completed" || seen.has(String(m.id))) continue;
       seen.add(String(m.id));
       const late = acceptLateNow(h);
@@ -1610,7 +1610,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // open on a machine — shown on its rack as "BOM Ready · X Pending".
   // 2026-12-07 — "Missing: <part> × qty" on the rack face, from the same jobs.
   const missingLabel = (p) => `${p.itemName || p.itemCode || "part"}${p.qty ? ` × ${Math.max(0, (Number(p.qty) || 0) - (Number(p.receivedQty) || 0)) || p.qty}` : ""}`;
-  const notIssuedOpenFor = (m) => (m ? (pendingHandoverItems || []).filter((p) => p && String(p.machineId) === String(m.id) && p.status !== "resolved" && /^Part not issued at BOM Outward/.test(p.description || "")) : []);
+  const notIssuedOpenFor = (m) => (m ? (pendingHandoverItems || []).filter((p) => p && sameId(p.machineId, m.id) && p.status !== "resolved" && /^Part not issued at BOM Outward/.test(p.description || "")) : []);
   const rCrateStateOf = (familyId, m) => {
     const fam = PHYSICAL_RACK_LAYOUT.families.find((x) => x.id === familyId);
     const rKey = fam ? rackBoms(fam, "R").primary : null;
@@ -1894,9 +1894,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const canFinish  = canFinishTransfer(canDo) && !!onFinishTransfer;
           const canJobs    = canFinishTransfer(canDo);
           const canReport  = !!onRaisePendingItem && canDo("machines", "accept");
-          const machineOf  = (h) => (machineLog || []).find((m) => String(m.id) === String(h.machineId)) || null;
+          const machineOf  = (h) => (machineLog || []).find((m) => sameId(m.id, h.machineId)) || null;
           const titleOf    = (m, h) => `${(m && m.bomKey) || (h && h.bomKey) || "Machine"}${(m && m.serialNo) || (h && h.serialNo) ? ` · S/N ${(m && m.serialNo) || h.serialNo}` : ""}`;
-          const openJobsOf = (m) => (pendingHandoverItems || []).filter((p) => String(p.machineId) === String(m.id) && pendingItemIsOpen(p));
+          const openJobsOf = (m) => (pendingHandoverItems || []).filter((p) => sameId(p.machineId, m.id) && pendingItemIsOpen(p));
           const toAccept   = askableHandovers.filter((h) => myDepartments.includes(h.toDepartment));
           // 2026-11-03 — the receiving department takes the machine off the
           // rack itself: release + Accept (people, signature, checklist) in one go.
@@ -2259,7 +2259,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {myJobs.length === 0 && <Empty text="No open job for your department." />}
                   <div className="flex flex-col gap-2">
                     {myJobs.map((p) => {
-                      const m = (machineLog || []).find((x) => String(x.id) === String(p.machineId)) || null;
+                      const m = (machineLog || []).find((x) => sameId(x.id, p.machineId)) || null;
                       const stage = pendingItemStage(p);
                       return (
                         <div key={p.id} className="mt-card no-lift wu-card wu-job" data-staff-job={p.id}>
@@ -2512,7 +2512,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {!staffMode && mtTab === "transfer" && scopeMine && (() => {
           const justReleased = startedAll.filter((m) => {
             if (m.status === "completed") return false;
-            const h = (handovers || []).find((x) => x.id === m.pendingHandoverId && x.status === "pending");
+            const h = (handovers || []).find((x) => sameId(x.id, m.pendingHandoverId) && x.status === "pending");
             return h && h.releaseRequired && h.releasedAt && myDepartments.includes(h.toDepartment);
           });
           if (!justReleased.length) return null;
@@ -2630,7 +2630,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             (acc[d] = acc[d] || []).push(p);
             return acc;
           }, {});
-          const machineOf = (id) => machineLog.find((m) => String(m.id) === String(id)) || null;
+          const machineOf = (id) => machineLog.find((m) => sameId(m.id, id)) || null;
           // This panel sits above the machines, and with a handful of open
           // issues it filled the entire first screen — you opened Machine
           // Tracker and could not see a single machine. It is a heads-up, not
@@ -2871,7 +2871,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       // 2026-11-03 — the same reason, short enough to print
                       // under the disabled button (no hover on a tablet).
                       const faceFillShort = !faceFillChk || faceCanFill ? "" : rackFillShortWhy(faceFillChk, canDo("outward", "bom"));
-                      const faceHo       = sl.status === "assembled" && m ? (handovers || []).find((h) => h && h.status === "pending" && String(h.machineId) === String(m.id)) : null;
+                      const faceHo       = sl.status === "assembled" && m ? (handovers || []).find((h) => h && h.status === "pending" && sameId(h.machineId, m.id)) : null;
                       const faceCanSend  = !!faceHo && (canDo("machines", "release") || isAdminUser) && !!onReleaseHandover;
                       // How long this machine has been in assembly, from the
                       // department clock the tracker already keeps.
@@ -3018,7 +3018,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             }) : [];
             const pend = m ? pendingForMachine(m) : [];
             const notIssued = notIssuedOpenFor(m);
-            const ho = sl.status === "assembled" ? (handovers || []).find((h) => h && h.status === "pending" && String(h.machineId) === String(m.id)) : null;
+            const ho = sl.status === "assembled" ? (handovers || []).find((h) => h && h.status === "pending" && sameId(h.machineId, m.id)) : null;
             // 2026-10-31 — every unit (M or R) is independent: Fill Rack on an
             // empty unit opens that rack's own BOM and fills that unit.
             const famDef = PHYSICAL_RACK_LAYOUT.families.find((x) => x.id === f.id);
@@ -3446,7 +3446,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             //          cannot reach Ready. Blocking transfer here would stall
             //          the line for a part nobody is waiting on yet.
             const machineOpenAll = (pendingHandoverItems || [])
-              .filter((p) => String(p.machineId) === String(machine.id) && pendingItemIsOpen(p));
+              .filter((p) => sameId(p.machineId, machine.id) && pendingItemIsOpen(p));
             const machineOpenItems = machineOpenAll.filter((p) => p.kind !== "owed");
             // Parts that were short at BOM issue and have since been given out
             // of Pending Stock. Matched on serial number, the same way the
@@ -3588,8 +3588,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           Keeping it behind History takes the select + button
                           off every card without removing the escape hatch. */}
                       {isExpanded && !isComplete && futureStages.length > 0 && isAdminUser && canDo("machines","updateStage") && !machine.pendingHandoverId
-                        && !(handovers || []).some((h) => h && h.status === "pending" && String(h.machineId) === String(machine.id)) && (
-                        String(stageEditFor) !== String(machine.id) ? (
+                        && !(handovers || []).some((h) => h && h.status === "pending" && sameId(h.machineId, machine.id)) && (
+                        !sameId(stageEditFor, machine.id) ? (
                           <button type="button" data-stage-edit-toggle={machine.id} onClick={() => setStageEditFor(machine.id)}
                                   disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "stage" : undefined}
                                   className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
@@ -3705,7 +3705,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         </button>
                       )}
                       {machine.pendingHandoverId && (() => {
-                        const h = (handovers || []).find((x) => x.id === machine.pendingHandoverId && x.status === "pending");
+                        const h = (handovers || []).find((x) => sameId(x.id, machine.pendingHandoverId) && x.status === "pending");
                         // Migration 036 — parked on the rack. Nobody has been
                         // asked to accept it yet, so no clock and no alarm;
                         // the production head decides when it moves.
@@ -3797,12 +3797,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {/* 2026-11-02 — completed jobs stay visible: when nothing is
                           open any more, the same drawer is still reachable to
                           read who completed what, and when. */}
-                      {machineOpenAll.length === 0 && (pendingHandoverItems || []).some((p) => String(p.machineId) === String(machine.id)) && (
+                      {machineOpenAll.length === 0 && (pendingHandoverItems || []).some((p) => sameId(p.machineId, machine.id)) && (
                         <button type="button" data-card-jobs-done={machine.id} onClick={() => setJobsDrawer(machine.id)}
                                 className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all"
                                 style={{ background: "rgba(22,163,74,0.06)", border: "1px solid rgba(22,163,74,0.3)", color: "#15803d" }}
                                 title="All pending jobs on this machine are completed — tap to see the completion details">
-                          ✓ Pending Jobs · all done ({(pendingHandoverItems || []).filter((p) => String(p.machineId) === String(machine.id)).length})
+                          ✓ Pending Jobs · all done ({(pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id)).length})
                         </button>
                       )}
                       <TrialGroupControls machine={machine} machineLog={machineLog} api={trialGroupApi} />{/* Migration 032 — Certificate view button for Trial-completed machines */}
@@ -3851,10 +3851,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
                 {/* ── Stage History + Phase B pending items + attachments ── */}
                 {isExpanded && (() => {
-                  const machineAttachments = (attachments || []).filter((a) => String(a.machineId) === String(machine.id));
-                  const machinePendingItems = (pendingHandoverItems || []).filter((p) => String(p.machineId) === String(machine.id));
+                  const machineAttachments = (attachments || []).filter((a) => sameId(a.machineId, machine.id));
+                  const machinePendingItems = (pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id));
                   const openItems = machinePendingItems.filter(pendingItemIsOpen);
-                  const machineRatings = (deptRatings || []).filter((r) => String(r.machineId) === String(machine.id));
+                  const machineRatings = (deptRatings || []).filter((r) => sameId(r.machineId, machine.id));
                   const ratingSummary = summarizeMachineRatings(machineRatings);
                   return (
                   <div className="px-5 pb-5 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
@@ -3886,7 +3886,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         </div>
                         {(() => {
                           const hs = (handovers || [])
-                            .filter((h) => String(h.machineId) === String(machine.id))
+                            .filter((h) => sameId(h.machineId, machine.id))
                             .slice().sort((a, b) => String(a.sentAt || "").localeCompare(String(b.sentAt || "")));
                           // 2026-12-14 (owner, bug) — the job history was inside the hand-over branch, so a machine fresh from BOM (no hand-over yet) never showed its jobs. It now shows in both branches.
                           const jobsHistory = <JobsHistoryList machineId={machine.id} items={pendingHandoverItems} users={allUsers} />;
@@ -3906,7 +3906,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             const held     = (waited != null)
                               ? Math.max(0, waited - (Number(h.acceptTimeoutMinutes) || 0))
                               : 0;
-                            const rating   = (deptRatings || []).find((r) => String(r.handoverId) === String(h.id));
+                            const rating   = (deptRatings || []).find((r) => sameId(r.handoverId, h.id));
                             if (overrun > 0) stalls.push(`${h.fromDepartment} took ${formatDuration(overrun)} longer than its ${formatDuration(expected)} allowance`);
                             if (held > 0)    stalls.push(`${h.toDepartment} accepted ${formatDuration(held)} after its deadline`);
                             return { h, expected, actual, overrun, held, rating };
@@ -3955,7 +3955,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                         <td className="py-1.5 pr-3 text-slate-600">
                                           {(() => {
                                             // Jobs raised at this hand-over — tracked apart from the delay.
-                                            const js = (pendingHandoverItems || []).filter((p) => String(p.raisedInHandoverId) === String(h.id));
+                                            const js = (pendingHandoverItems || []).filter((p) => sameId(p.raisedInHandoverId, h.id));
                                             if (!js.length) return "—";
                                             const open = js.filter(pendingItemIsOpen).length;
                                             return `${js.length}${open ? ` (${open} open)` : " (done)"}`;
@@ -4000,7 +4000,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 {h.note && <div className="text-[10px] text-slate-500 mt-0.5">{h.note}</div>}
                                 {h.handoverId && (() => {
                                   // 2026-11-02 — acceptance record: who, where, when and the signature.
-                                  const ho = (handovers || []).find((x) => String(x.id) === String(h.handoverId));
+                                  const ho = (handovers || []).find((x) => sameId(x.id, h.handoverId));
                                   if (!ho || !ho.acceptedSignatureSvg) return null;
                                   return (
                                     <div data-history-accept-signature className="mt-1 flex items-center gap-2">
@@ -4028,7 +4028,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           // handover done entirely by non-login workers would have
                           // looked like no handover at all here.
                           const machineHandovers = (handovers || []).filter((h) =>
-                            String(h.machineId) === String(machine.id)
+                            sameId(h.machineId, machine.id)
                             && workerIdsOf(h).length > 0);
                           if (!machineHandovers.length) return null;
                           // Same two snapshot shapes as the A-to-Z report: an
@@ -4283,7 +4283,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     className="h-9 px-3 rounded-lg text-[12px] font-black flex items-center gap-1.5"
                     style={{ border: "1px solid var(--border-rim)", color: "var(--text-strong)" }}>← Back</button>
             <div className="text-[13px] font-black truncate flex-1 min-w-0" style={{ color: "var(--text-strong)" }}>
-              Machine report{(() => { const m = machineLog.find((x) => String(x.id) === String(reportMachineId)); return m ? ` · ${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}` : ""; })()}
+              Machine report{(() => { const m = machineLog.find((x) => sameId(x.id, reportMachineId)); return m ? ` · ${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}` : ""; })()}
             </div>
             <button type="button" data-report-print onClick={printMachineReport}
                     className="h-9 px-3 rounded-lg text-[12px] font-black text-white flex items-center gap-1.5"
@@ -4307,7 +4307,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       {/* ── Reports chooser (2026-11-03) — the four PDF reports ── */}
       {reportsMenu && (() => {
         const sorted = (machineLog || []).slice().sort((a, b) => String(a.bomKey || "").localeCompare(String(b.bomKey || "")) || String(a.serialNo || "").localeCompare(String(b.serialNo || "")));
-        const pickOk = sorted.some((m) => String(m.id) === String(reportPick));
+        const pickOk = sorted.some((m) => sameId(m.id, reportPick));
         const machineSelect = (
           <select data-report-machine-pick value={pickOk ? reportPick : ""} onChange={(e) => setReportPick(e.target.value)} onClick={(e) => e.stopPropagation()}
                   className="rpt-menu-select" aria-label="Machine">
@@ -4364,7 +4364,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       {/* ── Report viewer for the four reports (2026-11-03) — same full-screen
           sheet and print rules as the machine report above. ── */}
       {reportDoc && (() => {
-        const m = machineLog.find((x) => String(x.id) === String(reportDoc.machineId));
+        const m = machineLog.find((x) => sameId(x.id, reportDoc.machineId));
         const by = currentUser?.fullName || currentUser?.name || currentUser?.username || "";
         const heading = { customer: "Customer report", company: "Company full report", hold: "On hold report", pending: "Pending jobs report" }[reportDoc.kind];
         const deptOptions = [...new Set((pendingHandoverItems || []).map((p) => p.assignedDepartment || "Unassigned"))].sort();
@@ -4625,12 +4625,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           card). Same rows and actions as the Pending Jobs tab; closes itself
           when the machine has no job left. */}
       {/* 2026-12-14 (owner 11:57) — one machine's Pending jobs sheet: parts | departments; Part received opens the same dialog as everywhere (on top). */}
-      {jobsSheet != null && (() => { const m = (machineLog || []).find((x) => String(x.id) === String(jobsSheet)) || null; return m ? (
+      {jobsSheet != null && (() => { const m = (machineLog || []).find((x) => sameId(x.id, jobsSheet)) || null; return m ? (
         <MachineJobsSheet machine={m} users={allUsers} view={machineJobsView({ machine: m, items: pendingHandoverItems, checklistResponses, users: allUsers })} canReceive={canReceiveJob}
                           onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} onOpenAll={() => { setJobsSheet(null); setJobsDrawer(m.id); }} onClose={() => setJobsSheet(null)} />) : null; })()}
       {jobsDrawer != null && (() => {
-        const m = machineLog.find((x) => String(x.id) === String(jobsDrawer)) || null;
-        const all = (pendingHandoverItems || []).filter((p) => String(p.machineId) === String(jobsDrawer));
+        const m = machineLog.find((x) => sameId(x.id, jobsDrawer)) || null;
+        const all = (pendingHandoverItems || []).filter((p) => sameId(p.machineId, jobsDrawer));
         const open = all.filter(pendingItemIsOpen);
         const done = all.filter(pendingItemIsDone);
         const openPartsN = open.filter(pendingItemIsPart).length;
@@ -4655,7 +4655,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
       {jobAction && (() => {
         const p = jobAction.item;
-        const m = machineLog.find((x) => String(x.id) === String(p.machineId)) || null;
+        const m = machineLog.find((x) => sameId(x.id, p.machineId)) || null;
         const isReceive = jobAction.action === "receive";
         // 2026-10-31 — Part received asks for what the Item Master configures
         // for THIS item: a critical "serial" item needs one unique serial per
@@ -5239,7 +5239,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           const res = await onRemoveRackMachine(cfm.machineId);
                           if (res?.success) {
                             showToast(`Removed ${cfm.bomKey}${cfm.serialNo ? ` · ${cfm.serialNo}` : ""}`, `${res.restored || 0} component(s) returned to stock`);
-                            const remaining = rackMachinesFor(startProd?.key || "").filter((m) => m.id !== cfm.machineId);
+                            const remaining = rackMachinesFor(startProd?.key || "").filter((m) => !sameId(m.id, cfm.machineId));
                             if (startProd && remaining.length === 0) setStartProd(null);
                           } else {
                             showToast("Failed to remove", res?.error || "unknown error", "urgent");
@@ -5606,7 +5606,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       )}
                     </div>
                     {/* Phase B — carry-forward: previously unresolved items for this machine, with the remark written at Finish & Transfer, and the sender's Before Transfer remarks for THIS hand-over from its saved checklist (2026-12-14, owner 11:57). */}
-                    <AcceptStillPending machine={(machineLog || []).find((x) => String(x.id) === String(handover.machineId)) || null} handover={handover} items={pendingHandoverItems} checklistResponses={checklistResponses} />
+                    <AcceptStillPending machine={(machineLog || []).find((x) => sameId(x.id, handover.machineId)) || null} handover={handover} items={pendingHandoverItems} checklistResponses={checklistResponses} />
                     {/* Migration 028 — Before-Receive checklist. Appears only
                         when this BOM has a configured template for the dept
                         the machine is being accepted into. Required items

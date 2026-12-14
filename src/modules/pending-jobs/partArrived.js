@@ -18,7 +18,8 @@
 // (assigned + headed — the same rule as "Department called").
 // Display only. Pure — no React, no DOM, no database.
 import { pendingItemIsOpen, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
-import { callDepartmentsFor, isCallAdmin, sameId } from "./calledJobs.js";
+import { callDepartmentsFor, isCallAdmin } from "./calledJobs.js";
+import { sameId } from "../../utils/sameId.js";
 
 const norm = (s) => String(s ?? "").trim().toUpperCase();
 const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };

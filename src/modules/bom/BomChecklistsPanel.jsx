@@ -26,8 +26,8 @@ import {
 
 export const BCL_DEPTS = ["Mechanical", "Assembly", "Electrical", "Trial"];
 export const BCL_STAGES = [
-  { key: "before_receive",  label: "Before receive",  where: "Workers see this list at Accept." },
-  { key: "before_dispatch", label: "Before transfer", where: "Workers see this list at Finish & Transfer." },
+  { key: "before_receive",  label: "Before receive",  when: "When accepting", icon: "📥", where: "Workers see this list at Accept." },
+  { key: "before_dispatch", label: "Before transfer", when: "When sending",   icon: "📤", where: "Workers see this list at Finish & Transfer." },
 ];
 
 // Named confirmation (owner rule: "Are you sure?" with the name). Cancel has
@@ -155,7 +155,9 @@ function SlotList({ bomKey, dept, stage, templates, canEdit, onSave, otherBomKey
   };
 
   return (
-    <section className="bcl-slot" data-bcl-slot={`${dept}:${stage.key}`} data-own={own ? "1" : "0"}>
+    <section className="bcl-slot" data-bcl-slot={`${dept}:${stage.key}`} data-own={own ? "1" : "0"} data-stage={stage.key}>
+      {/* 2026-12-14 17:47 (owner: "make checklists easier") — plain stage name first. */}
+      <div className="bcl-when" data-bcl-when={stage.key}><span aria-hidden="true">{stage.icon}</span>{stage.when}</div>
       <header className="bcl-slot-head">
         <h4 className="bcl-slot-title">{stage.label}</h4>
         <span className="bcl-count">{own ? `${items.length} point${items.length === 1 ? "" : "s"}` : fallback ? "Common list" : "No list"}</span>
@@ -205,7 +207,8 @@ function SlotList({ bomKey, dept, stage, templates, canEdit, onSave, otherBomKey
           )}
         </div>
       ) : (
-        <div className="bcl-empty"><b>No checklist for this step yet.</b> Add the first point below — workers tick it {stage.key === "before_receive" ? "at Accept" : "at Finish & Transfer"}.</div>
+        <div className="bcl-empty" data-bcl-empty><b>No checklist for this step yet.</b> Add the first point below — workers tick it {stage.key === "before_receive" ? "at Accept" : "at Finish & Transfer"}.
+          {canEdit ? <span className="bcl-empty-how">Type what to check (e.g. “Oil level OK”) in the box below and tap <b>Add point</b>. Add as many as you need.</span> : null}</div>
       )}
 
       {canEdit && (own || !(fallback && (fallback.items || []).length)) && (
@@ -270,8 +273,13 @@ export function BomChecklistsPanel({ bomKey, templates = [], canEdit = false, on
           <button key={d} type="button" role="tab" aria-selected={dept === d} data-dept={d}
                   className="bcl-tab" data-active={dept === d ? "1" : "0"} onClick={() => setDept(d)}>
             {d}<span className="bcl-tab-dot" data-own={ownCount(d) ? "1" : "0"} aria-hidden="true" />
+            <span className="bcl-tab-n" aria-label={`${ownCount(d)} of ${BCL_STAGES.length} lists made for this BOM`}>{ownCount(d)}/{BCL_STAGES.length}</span>
           </button>
         ))}
+      </div>
+      <div className="bcl-dept-head" data-bcl-dept-head>
+        <div className="bcl-dept-title">{dept} · {bomKey}</div>
+        <div className="bcl-dept-hint">Two lists: <b>When accepting</b> (ticked at Accept) and <b>When sending</b> (ticked at Finish &amp; Transfer). Use ↑ ↓ to change the order.</div>
       </div>
       {!editable && <div className="bcl-note">View only — ask an admin to change checklists.</div>}
       <div className="bcl-grid">

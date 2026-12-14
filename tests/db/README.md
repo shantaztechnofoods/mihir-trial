@@ -205,3 +205,13 @@ log-in) or an Admin resolves to NULL, a department / Production user still resol
 `mt_emergency_import` a Note, Hold or Release naming a Super Admin / Admin is refused with the existing
 "is not exactly one active ERP user" message and changes nothing, a Note naming a department user is applied.
 Against a 100 build the suite fails (6 of 15).
+
+## 106 — Accept sees the sender's open jobs (RLS read widening)
+
+`bash tests/db/build_local_db.sh 105` then
+`su postgres -c "psql -q -d erp_test -f tests/db/106_accept_sees_sender_jobs_tests.sql"` (36 checks). The file proves the bug
+on the 105 build (receiving department reads none of the machine's jobs during the pending hand-over), applies 106, then checks per
+role: the receiving department (staff and head) reads the OPEN jobs + receipts; another department, a cancelled hand-over, a machine
+without a hand-over, a disabled user, a user without department and anon read nothing; super admin / Admin / Production Head / sender
+unchanged; every write (update, resolve, receive, delete, receipt edit) gives the same result as before 106; no other policy changed;
+idempotent re-run, guard, rollback.

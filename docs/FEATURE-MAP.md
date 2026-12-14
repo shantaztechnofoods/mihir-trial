@@ -418,6 +418,19 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **BOM edit tabs** (owner 2026-12-14 14:04): a sticky tab bar on top of BOM edit — Details · Parts · Department times · Checklists ·
   Photo · Trial report · Linked machines (`BomEditTabs`, `bom/BomTrialReport.jsx`, `[data-bom-edit-tab]`). A tab scrolls to its
   numbered step (1–7); every step stays on the page, nothing is hidden or removed.
+  **Since owner 2026-12-14 17:47 ("पर्टिकुलर जिसके डिटेल पे क्लिक किया तो उसके डिटेल का ही") REAL tabs** (`bom/BomEditTabs.jsx`,
+  re-exported by `BomTrialReport.jsx`): a tab shows ONLY its step; the other steps stay mounted and are hidden by CSS
+  (`.org-bom-edit[data-bom-tab]`), so nothing typed is lost and Save BOM saves the same data. ARIA tablist/tab/tabpanel,
+  ← → Home End; tab kept while the drawer is open (`editTab` in `BOMDrawer.jsx`); phone: the bar scrolls sideways (44 px tabs).
+  A Save error of another tab (BOM key → Details, department times → Department times) opens that tab and shows above Save BOM with
+  "Open <tab>" (`BomTabError`). Every control is still reachable, under its tab (role-visibility opens "Trial report" for the form choice).
+* **Trial report — easy mode** (owner 2026-12-14 17:47): one big ON/OFF switch per section, names renamed by tapping them
+  ("Tap to rename"), single fields / speeds / ↑ ↓ folded under "Customise fields", "+ Add field" opens a tiny form, and a live
+  "Certificate preview" (`TrialCertPreview`, model `bom/trialPreviewModel.js` → `trialPreviewModel`) beside the builder on a laptop
+  and above it on a phone; hidden sections are listed under the preview. Same template and save as below.
+* **Checklists tab — easier** (owner 2026-12-14 17:47): `BomChecklistsPanel` shows per department "n/2 lists made", and names the two
+  lists by when workers tick them — "When accepting" (Before receive) and "When sending" (Before transfer); an empty list says what to
+  type and tap; ↑ ↓ reorder also on a phone (own row of 44 px buttons).
 * **Trial report builder per BOM** (owner 2026-12-14 14:04 / 14:07: "कस्टमाइज मैं अपने BOM से ही कर सकूँ ट्रायल रिपोर्ट"): step 6
   "Trial report" (`BomTrialReportStep`) lists every section of the Standard Trial Certificate (Details, Khakhra Mode with Speed 1/2/3,
   Bhakhri Mode, Check Points, Electrical Load, Sign-off) with an ON/OFF switch per section, per field and per speed, a rename box for
@@ -611,9 +624,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   **Not filled for N days** (owner 2026-12-14 17:56 / 17:58): an empty unit (Fill Rack) left unfilled for MORE than 48 h of clock
   time turns the crate red with "Not filled for N days" (`RackEmptyAge.jsx`, `rackEmptyAge.js` `rackEmptySince` / `rackEmptyAge`,
   `rackEmptyAge.css`; `data-rack-empty-overdue`; tooltip "Empty since <IST date, time> IST"). When a unit was emptied comes from
-  migration **106** `machine_log.rack_left_slot` / `rack_left_at` (stamped by trigger `machine_log_zz_rack_left_stamp` when a machine
+  migration **108** `machine_log.rack_left_slot` / `rack_left_at` (stamped by trigger `machine_log_zz_rack_left_stamp` when a machine
   leaves its unit; backfilled from `rack_slot_released` audit rows) or a released rack hand-over; no evidence → never red. Display only.
-  Tests `tests/partArrivedRackRed.test.mjs`, `tests/db/106_rack_left_stamp_tests.sql`, e2e `tests/e2e/part-arrived-rack-red.mjs`.
+  Tests `tests/partArrivedRackRed.test.mjs`, `tests/db/108_rack_left_stamp_tests.sql`, e2e `tests/e2e/part-arrived-rack-red.mjs`.
 * **Critical part serials on the rack** (owner 2026-12-10 11:04 IST: "जो हमने बीओएम करके रैक में रखा है ... क्रिटिकल आइटम ... उसके सीरियल नंबर क्या है ... उसकी फैसिलिटी ही नहीं है। तो वो तो होना चाहिए";
   preview approved 14:23 IST: "हाँ, रैक सीरियल वाला ठीक है, आप वैसे ही करो और अच्छे से ऑर्गेनाइज लगे"), read-only: a rack card whose machine has critical
   parts shows a **"🔖 Serials (N)"** chip (`data-rack-serials-chip`); one tap opens the Rack Details panel on its new **Critical Serials** tab
@@ -699,8 +712,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   **Checklist remarks travel**: `RemarksNote` (`data-card-remarks`) on the Active Builds card, the staff "To accept" and "In your department"
   cards; the Accept screen's **Still pending** list (`AcceptStillPending`) shows each job's remark (`data-accept-still-remark`) and
   "Remarks from <dept> · still pending" from the hand-over's saved Before Transfer checklist (`data-accept-remarks`, `machineRemarks`).
-  Known gap, separate PR (RLS, needs human review): in Supabase mode a scoped receiving-department user cannot read the sender's open
-  jobs before Accept (`pending_handover_items_select`); the checklist remarks above still show because `checklist_responses` is readable.
+  **Accept sees the sender's open jobs** (owner 2026-12-14 17:56, migration 106, own RLS PR): while a hand-over to department X is
+  pending, X's users (and heads of X) may READ that machine's OPEN pending jobs (checklist remarks, owed parts, faults) and their
+  receipts — `pending_handover_items_select` gains one arm via `my_incoming_handover_machine_ids()`; read-only, no write right added,
+  nobody else gains. App: a hand-over change also re-reads the pending jobs (`rtHandoversAndJobs`), so jobs raised before the hand-over
+  (owed BOM parts) reach the Accept screen. Tests: `tests/db/106_accept_sees_sender_jobs_tests.sql`, `tests/acceptSeesSenderJobs106.test.mjs`.
   **Part received** (owner 11:57): a CRITICAL item (Item Master or marked critical) needs its serial number per unit, whatever the Item
   Master input type; a normal item a simple OK tick; every receipt needs **Received by** (defaults to the login's name) and a
   **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb

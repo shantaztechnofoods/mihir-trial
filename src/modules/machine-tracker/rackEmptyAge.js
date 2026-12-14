@@ -5,18 +5,18 @@
 // so the answer is the same on every phone whatever its time zone; the "since" text is IST.
 //
 // When a unit was emptied (newest wins):
-//   * machine_log.rack_left_slot / rack_left_at (migration 106, stamped by the database when a
+//   * machine_log.rack_left_slot / rack_left_at (migration 108, stamped by the database when a
 //     machine leaves its unit: slot cleared or moved, stage past Assembly, completed);
 //   * a machine that still names the unit in rack_slot but has left it (the rack view treats it
 //     as gone — utils/rackSlots.js rackViewLog) and whose rack hand-over was released: releasedAt.
 // No evidence at all → null: the unit is never shown red on a guess.
 // Display only. Pure — no React, no DOM, no database.
 import { istDisplayDate, IST_OFFSET_MS } from "../../stores/localDate.js";
+import { sameId } from "../../utils/sameId.js";
 
 export const RACK_EMPTY_RED_MS = 48 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 const ms = (v) => { if (v == null || v === "") return null; const t = new Date(v).getTime(); return Number.isFinite(t) ? t : null; };
 
 const offRack = (m, released) => !!m && (

@@ -1,9 +1,9 @@
--- Tests for migration 106: machine_log.rack_left_slot / rack_left_at — when a rack unit was emptied
+-- Tests for migration 108: machine_log.rack_left_slot / rack_left_at — when a rack unit was emptied
 -- (owner 2026-12-14 17:56 / 17:58 IST: "Fill Rack" red after 2 days). Runs against erp_test built
--- with 001..106:
---   bash tests/db/build_local_db.sh 106
---   su postgres -c "psql -q -d erp_test -f tests/db/106_rack_left_stamp_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'
--- On a 105 build every check fails (no rack_left_* columns).
+-- with 001..108:
+--   bash tests/db/build_local_db.sh 108
+--   su postgres -c "psql -q -d erp_test -f tests/db/108_rack_left_stamp_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'
+-- On a build without 108 every check fails (no rack_left_* columns).
 \set ON_ERROR_STOP off
 \pset format unaligned
 \pset tuples_only on
