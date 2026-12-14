@@ -1,6 +1,6 @@
 // src/modules/order-pipeline/OrderPipelinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import "./order-pipeline.css";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { isoToDisplayDate } from "../../utils/parseDate.js";
@@ -108,20 +108,22 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
   const today = new Date(); today.setHours(0, 0, 0, 0);
 
-  const allItems = Object.values(items).flat();
+  // perf/smooth-ops (2026-12-14): the column lists below are rebuilt only when items / POs /
+  // vendors / follow-ups change, not on every keystroke in a modal or the PO search box.
+  const allItems = useMemo(() => Object.values(items).flat(), [items]);
 
   // Item codes already covered by an active PO (pending → ordered/overdue).
   // Rejected and received POs do NOT cover an item — rejected items must return to Low Stock.
-  const coveredByActivePO = new Set(
+  const coveredByActivePO = useMemo(() => new Set(
     pos
       .filter(p => ["pending","review","draft","approved","ordered","overdue","partial"].includes(p.status))
       .flatMap(p => (p.lineItems || []).map(li => li.code))
-  );
+  ), [pos]);
 
   // Low Stock = below-minimum items that have NO active PO.
   // Deduplicated by item.code — one card per item regardless of vendor count.
   // Disappears when a PO is created; returns automatically when that PO is rejected.
-  const lowStock = (() => {
+  const lowStock = useMemo(() => {
     const seen = new Set();
     const out  = [];
     for (const i of allItems) {
@@ -131,11 +133,11 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       }
     }
     return out.sort((a, b) => a.status === "critical" ? -1 : 1);
-  })();
+  }, [allItems, coveredByActivePO]);
 
-  const approvalPOs  = pos.filter(p => ["pending","review","draft"].includes(p.status));
-  const makeOrderPOs = pos.filter(p => p.status === "approved" || p.status === "overdue");
-  const receivedPOs  = pos.filter(p => p.status === "received").sort((a, b) => parseDate(b.receivedDate||b.date) - parseDate(a.receivedDate||a.date));
+  const approvalPOs  = useMemo(() => pos.filter(p => ["pending","review","draft"].includes(p.status)), [pos]);
+  const makeOrderPOs = useMemo(() => pos.filter(p => p.status === "approved" || p.status === "overdue"), [pos]);
+  const receivedPOs  = useMemo(() => pos.filter(p => p.status === "received").sort((a, b) => parseDate(b.receivedDate||b.date) - parseDate(a.receivedDate||a.date)), [pos]);
 
   const enrichedFU    = followUps.map(f => {
     // isoToDisplayDate heals rows saved with a raw "yyyy-mm-dd" custom date.
@@ -225,7 +227,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   // ── Phase 2 — Vendor-first PO wizard helpers ──────────────────────────────
   // Vendors that have ≥1 PREFERRED low-stock item, sorted by item count desc.
   // Approved/Backup links do NOT count (Rule 1). The result drives Step 2.
-  const vendorsWithPreferredLowStock = (() => {
+  const vendorsWithPreferredLowStock = useMemo(() => {
     const counts = new Map();
     for (const it of allItems) {
       if (it.status !== "critical" && it.status !== "warning") continue;
@@ -238,7 +240,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
     return [...counts.entries()]
       .map(([name, count]) => ({ name, count }))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-  })();
+  }, [allItems, vendorList]);
   // Simplified per operator request: the wizard no longer asks for a company up-front.
   // The Active Company is used by default; the user can still change it from POModal's
   // "Issued By (Company)" selector if a one-off override is needed.
