@@ -346,6 +346,8 @@ const AUDIT_EVENT_TYPES = [
   "critical_serial_corrected",   // 2026-12-10 (owner 14:35 IST): Super Admin corrects a critical serial (machine-tracker/serialCorrection.js, DB 084)
   "critical_serial_added",      // 2026-12-14 (owner 11:49 IST): Admin / Super Admin adds a missing critical serial (serialCorrection.js, DB 103)
   "machine_serial_changed",     // 2026-12-14 (owner 11:49 IST): Admin / Super Admin changes a machine's MAIN serial (serialCorrection.js, DB 103)
+  "machine_pair_joined",        // 2026-12-14 (owner 13:54 / 13:57): machines joined in Trial, one certificate (trialGroupHandlers.js, DB 104)
+  "machine_pair_unjoined",      // 2026-12-14: a machine taken out of its Trial group (trialGroupHandlers.js, DB 104)
   // Migration 036 — a production head releases a machine off the rack.
   "handover_released",
   // Migration 045 — rack slots (brief §14).

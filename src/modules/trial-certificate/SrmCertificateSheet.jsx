@@ -8,6 +8,7 @@ import React from "react";
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
 import { tcSignedDate, tcSigners } from "./certRules.js";
+import { TcJoinedMachines } from "./TcJoinedMachines.jsx";   // 2026-12-14 (owner 13:54): joined trial, every serial (migration 104)
 import { SRM_CYLINDERS, SRM_LISTS, SRM_PARAMS, SRM_PHASES, SRM_SPEEDS, SRM_TIMINGS, srmGet } from "./srmCertRules.js";
 
 export const SRM_SHEET_CSS = [
@@ -225,7 +226,7 @@ export function SrmCertificateSheet({ machine, cert, remarks = "", embedded = fa
       <div className="tc-srm">
         <style>{SRM_SHEET_CSS}</style>
         <div className="tc-sheet tc-embedded">
-          {details}{khakhra}{bhakhri}{checks}{electrical}{inspection}{remarkBlock}{signOff}
+          {details}<TcJoinedMachines cert={c} />{khakhra}{bhakhri}{checks}{electrical}{inspection}{remarkBlock}{signOff}
         </div>
       </div>
     );
@@ -246,7 +247,7 @@ export function SrmCertificateSheet({ machine, cert, remarks = "", embedded = fa
         {lh && <Seal />}
         <div className="tc-title">MACHINE TRIAL CERTIFICATE</div>
         <div className="tc-rule" />
-        {details}{khakhra}{bhakhri}
+        {details}<TcJoinedMachines cert={c} />{khakhra}{bhakhri}
         {foot(1)}
       </div>
       <div className={pageCls} data-srm-page="2">

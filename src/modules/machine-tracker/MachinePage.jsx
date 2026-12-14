@@ -51,7 +51,7 @@ import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { isSupabaseEnabled } from "../../config/env.js";
-import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open
+import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx";   // 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
@@ -125,7 +125,7 @@ function LeftToDo({ text, ...rest }) {
   );
 }
 
-export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
+export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, trialGroupApi = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
   // 2026-10-30 — the BOM Outward section (an embedded OutwardPage), or null
   // when this role may not issue a BOM.
   bomSection = null,
@@ -582,7 +582,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const { machine } = trialCertModal;
     setTransferBusy(true);
     try {
-      const res = await onFinishTransfer({
+      const res = await finishTrialWithGroup(onFinishTransfer, machineLog, machine, {
         machineId: machine.id,
         fromDepartment: "Trial",
         toDepartment: "Ready",
@@ -596,7 +596,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeId: null,
         mainEmployeeSignatureSvg: null,
         trialCertificate: cert,
-      });
+      }, (x) => trialToReadyBlock({ fromDepartment: "Trial", toDepartment: "Ready", pendingItems: pendingHandoverItems, machineId: x.id }));
       if (res && res.success === false) {
         showToast("Transfer failed", res.error || "Unknown error", "urgent");
         return;
@@ -604,7 +604,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       setTrialCertModal(null);
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
         appreciate(res, { kind: "transfer", user: currentUser, toDepartment: "Ready", onTime: expectedDurationMinutes > 0 && actualDurationMinutes <= expectedDurationMinutes });   // appreciation moment: only after a successful save (visual only)
-        sonnerToast.success(`${machine.bomKey} sent to Ready`, { description: `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}Trial Certificate saved. Awaiting Ready acceptance.` });
+        sonnerToast.success(`${res && res.group > 1 ? `${machine.bomKey} + ${res.group - 1} joined machine${res.group > 2 ? "s" : ""}` : machine.bomKey} sent to Ready`, { description: `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}Trial Certificate saved. Awaiting Ready acceptance.` });
       });
     } finally {
       setTransferBusy(false);
@@ -2222,7 +2222,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   Certificate
                                 </button>
                               )}
-                              {!m.holdActive && holdBtn(m)}
+                              {!m.holdActive && holdBtn(m)}<TrialGroupControls machine={m} machineLog={machineLog} api={trialGroupApi} />
                             </div>
                           </div>
                         </Card>
@@ -3805,7 +3805,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           ✓ Pending Jobs · all done ({(pendingHandoverItems || []).filter((p) => String(p.machineId) === String(machine.id)).length})
                         </button>
                       )}
-                      {/* Migration 032 — Certificate view button for Trial-completed machines */}
+                      <TrialGroupControls machine={machine} machineLog={machineLog} api={trialGroupApi} />{/* Migration 032 — Certificate view button for Trial-completed machines */}
                       {!isComplete && machine.trialCertificate && canFinishTransfer(canDo) && onUpdateTrialCertificate && (
                         <button type="button" data-cert-edit onClick={() => setTrialCertModal({ machine, editOnly: true })}
                                 disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "cert" : undefined}
@@ -5413,7 +5413,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       {/* ── Migration 032 — Trial Certificate input + view modals ── */}
       {trialCertModal && (
         <TrialCertificateModal
-          machine={trialCertModal.machine}
+          machine={trialCertModal.machine} trialGroup={trialGroupMembers(machineLog, trialCertModal.machine)}
           nowTick={nowTick}
           workflow={workflow}
           busy={transferBusy}

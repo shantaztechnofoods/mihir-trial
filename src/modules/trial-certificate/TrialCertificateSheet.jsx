@@ -7,6 +7,7 @@ import { localIsoDate } from "../../stores/localDate.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
 import { tcSignedDate, tcSigners } from "./certRules.js";
 import { SrmCertificateSheet } from "./SrmCertificateSheet.jsx";
+import { TcJoinedMachines } from "./TcJoinedMachines.jsx";   // 2026-12-14 (owner 13:54): joined trial, every serial (migration 104)
 
 // ─── Machine Trial Certificate — module-scope helpers + components ───────────
 // Redesigned 2026-10-27: a white A4 certificate with an explicit
@@ -367,6 +368,7 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
           <TcSheetField label="Trial Date" value={tcFmtDate(c.trialDate)} />
         </div>
       )}
+      <TcJoinedMachines cert={c} />
 
       <div className="tc-sec">Parameter Set Value — Khakhra Mode</div>
       {embedded && !khHas ? <div className="tc-note tc-muted">No values recorded.</div> : (

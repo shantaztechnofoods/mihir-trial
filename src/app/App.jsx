@@ -78,6 +78,7 @@ import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
 import { calledBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 (owner 11:57): "Department called" bell
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
+import { createTrialGroupHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines (migration 104)
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
 import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
 import { useMachineTrackerHooks } from "../modules/machine-tracker/hooks.js";
@@ -1369,6 +1370,8 @@ export default function App() {
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
   const { handleRaisePendingItem, handleResolvePendingItem, handleReceivePendingItem, handleIssuePendingPart } = createPendingJobsHandlers(shell);
   const { handleUpdateTrialCertificate } = createTrialCertificateHandlers(shell);
+  const { handleJoinTrialGroup, handleLeaveTrialGroup } = createTrialGroupHandlers(shell);
+  const trialGroupApi = { onJoin: handleJoinTrialGroup, onLeave: handleLeaveTrialGroup, currentUser, canDo };
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
   const { handleCorrectCriticalSerial, handleAddCriticalSerial, handleChangeMachineSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST) Super Admin; 2026-12-14 11:49 IST Admin too + add a missing serial + main machine serial; DB: 084 / 103
   repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
@@ -1480,7 +1483,7 @@ export default function App() {
                               onReverseReceive={handleReverseReceive}
                               onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined}
                               onLowStockDraftsDone={handleLowStockDraftsDone} />,
-    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
+    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} trialGroupApi={trialGroupApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown
                                  only to roles that may issue a BOM, same as Outward. */

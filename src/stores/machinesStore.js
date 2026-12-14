@@ -68,6 +68,9 @@ function fromRow(r) {
     // Migration 103 — earlier MAIN serials of this machine (Admin changed it); reports still
     // find rows written under an old serial (rptMachineSerials). Read only; written by the DB.
     formerSerials:       Array.isArray(r.former_serials) ? r.former_serials : [],
+    // Migration 104 — machines joined in Trial (M + R, up to 3) share this id; ONE Trial
+    // Certificate covers them. Read only; written by join_trial_group / leave_trial_group.
+    trialGroupId:        r.trial_group_id || null,
   };
 }
 
@@ -378,4 +381,25 @@ export async function deleteMachine(id) {
   }
   console.info("[machines:delete] ok");
   return { success: true };
+}
+
+// Migration 104 (owner 2026-12-14 13:54 / 13:57 IST) — join two Trial machines into one Trial group
+// (M + R, later a 3rd) / take one out. The database functions check who may (Trial Finish &
+// Transfer, Admin, Super Admin) and write the audit row (machine_pair_joined / _unjoined).
+// Local mode: no database; the handler changes the app's own copy.
+export async function joinTrialGroup(machineId, partnerId) {
+  if (!isSupabaseEnabled()) return { success: true, local: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  let data, error;
+  try { ({ data, error } = await c.rpc("join_trial_group", { p_machine_id: machineId, p_partner_id: partnerId })); } catch (e) { error = e; }
+  if (error) { console.error("[machines:trial-group] join failed", error); return { success: false, error: error.message || String(error) }; }
+  return { success: true, trialGroupId: data || null };
+}
+export async function leaveTrialGroup(machineId) {
+  if (!isSupabaseEnabled()) return { success: true, local: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  let data, error;
+  try { ({ data, error } = await c.rpc("leave_trial_group", { p_machine_id: machineId })); } catch (e) { error = e; }
+  if (error) { console.error("[machines:trial-group] unjoin failed", error); return { success: false, error: error.message || String(error) }; }
+  return { success: true, cleared: Number(data) || 0 };
 }
