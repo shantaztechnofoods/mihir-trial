@@ -6,7 +6,9 @@
 //  4. ON HOLD: red banner with department + reason, stage circle marked.
 //  5. Part received: critical → serial per unit; normal → OK; always Received by + signature.
 // At 1366 and 390, light and dark.
-import { launch, login, gotoMachineTracker, makeOk, ls, settle, signReceipt } from "./lib/helpers.mjs";
+import { launch, login, makeOk, ls, settle, signReceipt } from "./lib/helpers.mjs";
+// phone width: the sidebar is off-canvas, so open Machine Tracker with a DOM click (as part-received-completes)
+const gotoMachineTracker = async (p) => { await p.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => /^Machine Tracker/.test((x.textContent || "").trim())); if (b) b.click(); }); await settle(p, 1500); };
 
 const { ok, done } = makeOk();
 const seed = () => {

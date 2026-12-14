@@ -14,6 +14,8 @@
 }
 .mjs-card-btn.has { background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); border-color: var(--p-warnLine, rgba(140, 75, 0, .35)); }
 .mjs-card-btn.is-hold { background: var(--p-badBg, #FDECEC); color: var(--p-badTx, #B42318); border-color: var(--p-badLine, rgba(180, 35, 24, .4)); }
+/* staff cards: every button is touch-sized (44 px, as the rest of the staff dashboard) */
+[data-staff-dashboard] .mjs-card-btn { min-height: 44px; padding: 0 14px; font-size: 13px; }
 .mjs-card-btn:active { transform: scale(.97); }
 .mjs-card-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
 
@@ -48,7 +50,7 @@
 .mjs-rnote ul { margin: 0; padding-left: 16px; list-style: disc; }
 .mjs-rnote li { overflow-wrap: anywhere; }
 .mjs-rnote li span { color: var(--p-tx2, #34484C); }
-.mjs-rnote-more { margin-top: 4px; min-height: 32px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 11.5px; font-weight: 800; color: var(--p-warnTx, #8C4B00); cursor: pointer; text-decoration: underline; }
+.mjs-rnote-more { margin-top: 4px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 11.5px; font-weight: 800; color: var(--p-warnTx, #8C4B00); cursor: pointer; text-decoration: underline; }
 .mt-card .mjs-rnote { width: 100%; }
 
 /* ── the sheet ───────────────────────────────────────────────────────────── */
@@ -95,7 +97,7 @@
 .mjs-serials { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--p-tx1, #0C1B1E); overflow-wrap: anywhere; }
 .mjs-sig { flex-shrink: 0; height: 34px; max-width: 110px; border-radius: 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4); }
 .mjs-recv {
-  margin-top: 8px; min-height: 40px; padding: 0 14px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 800;
+  margin-top: 8px; min-height: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 800;
   background: var(--p-pri, #007680); color: var(--p-onPri, #FFFFFF); border: 0;
 }
 .mjs-recv:active { transform: scale(.98); }
@@ -115,7 +117,7 @@
 .mjs-remark { margin-top: 2px; font-size: 11.5px; color: var(--p-tx2, #34484C); }
 .mjs-must { font-size: 11px; font-weight: 800; color: var(--p-badTx, #B42318); }
 
-.mjs-all { align-self: flex-start; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--p-line, #D9E2E4); background: transparent; font: inherit; font-size: 12px; font-weight: 800; color: var(--p-priTx, #00636B); cursor: pointer; }
+.mjs-all { align-self: flex-start; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--p-line, #D9E2E4); background: transparent; font: inherit; font-size: 12px; font-weight: 800; color: var(--p-priTx, #00636B); cursor: pointer; }
 .mjs-all:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
 
 /* inline in the machine detail (History) */
