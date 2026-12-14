@@ -45,6 +45,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `rackSerials.js` (2026-12-10 owner: critical parts + serials of a rack machine, view model over `rptCriticalItems`; 14:35: pure correction helpers `locateSerial` / `findSerialElsewhere` / `serialCorrectionError` / `apply*SerialFix`; 15:09: quick reasons `SERIAL_FIX_REASONS`) | 207 |
 | `RackCriticalSerials.jsx` (rack-card chip + the Rack Details "Critical Serials" tab and its label; read-only except the Super Admin's correct-serial sheet; 15:09: `MachineSerialsButton` on every board card) + `rackSerials.css` | 302 |
 | `mtKeyboard.js` (2026-12-11 owner K2: on a phone the box being typed in comes up above the soft keyboard; installed by `useMtMotion`, layout / scroll only) | 120 |
+| `lazyReports.jsx` (2026-12-11 owner item 10: the Company / Customer / On-hold / Pending-jobs report screens load on demand — `React.lazy` + `importWithReload`, a skeleton while loading, `SafeBoundary` on failure; warmed when idle) | 84 |
 | `serialCorrection.js` (2026-12-10 owner 14:35: `handleCorrectCriticalSerial`, Super Admin corrects one critical serial in its source record; DB `correct_critical_serial`, migration 084) | 53 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
