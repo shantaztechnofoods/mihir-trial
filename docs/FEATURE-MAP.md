@@ -414,6 +414,24 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * Physical rack layout per BOM family (M/R tiers, slots, pairs; `utils/rackSlots.js:27`).
 * **Trial certificate form** per BOM (2026-12-07): Details → dropdown Standard (default) / SRM (`TrialCertFormField`, `BomFields.jsx`);
   stored as `trialCertForm` in `bom_definitions.dept_durations._trialCertForm` (`stores/bomsStore.js`, no migration); copied by Duplicate.
+  Since 2026-12-14 the dropdown sits in step 6 "Trial report" (moved from Details, same field, still saved with Save BOM).
+* **BOM edit tabs** (owner 2026-12-14 14:04): a sticky tab bar on top of BOM edit — Details · Parts · Department times · Checklists ·
+  Photo · Trial report · Linked machines (`BomEditTabs`, `bom/BomTrialReport.jsx`, `[data-bom-edit-tab]`). A tab scrolls to its
+  numbered step (1–7); every step stays on the page, nothing is hidden or removed.
+* **Trial report builder per BOM** (owner 2026-12-14 14:04 / 14:07: "कस्टमाइज मैं अपने BOM से ही कर सकूँ ट्रायल रिपोर्ट"): step 6
+  "Trial report" (`BomTrialReportStep`) lists every section of the Standard Trial Certificate (Details, Khakhra Mode with Speed 1/2/3,
+  Bhakhri Mode, Check Points, Electrical Load, Sign-off) with an ON/OFF switch per section, per field and per speed, a rename box for
+  every label, ↑ ↓ to reorder inside a section and "+ Add field" (text / number / tick / from–to, optional unit) in any section; custom
+  fields can be removed, standard ones only switched off. The main signer "Machine Set and Trial By" is always on (owner rule 50).
+  "Reset to full form", "Save trial report" → `handleSaveBomTrialTemplate` (`bom/trialTemplateHandlers.js`; outward.editBOM). Default
+  (nothing saved) = today's full form. Pure logic: `utils/trialTemplate.js`. Stored in `bom_definitions.trial_template` (migration
+  **105**, RPC `bom_save_trial_template`, audit **`bom_trial_template_updated`**; the normal BOM save never sends it; a DB guard refuses
+  direct writes).
+* **Linked machines** (owner 2026-12-14 14:07): step 7 (`BomLinkedMachinesStep`) picks up to 2 other BOMs trialled together (M-10 ↔ R-10,
+  max 3 in a link); symmetric (shown on both), "Save links" → `handleSetBomTrialLinks` (RPC `bom_set_trial_links`, audit
+  **`bom_link_updated`**, column `bom_definitions.trial_link_group`). A link group shares ONE trial report: a save in any member writes
+  the same template to all of them in one statement; on linking, the partners take this BOM's template. Tests:
+  `tests/bomTrialTemplate105.test.mjs`, `tests/db/105_bom_trial_template_tests.sql`.
 
 ---
 
@@ -885,6 +903,15 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   report flags it as a missing signature); the report signature register lists Check By Service Engineer / Assisted By (Technician) rows (`trialCertSignatureRows`).
   An old certificate without a main sign still opens and prints. Tests `tests/trialCertSigners.test.mjs`; e2e trial-signature-report,
   reports-pdf, srm-trial-cert.
+* **Certificate follows the BOM's trial report template** (owner 2026-12-14 14:07, migration 105): when the BOM has a non-default
+  template (BOM edit → Trial report) the Standard form — desktop tables (`TcTemplateFields`, `trial-certificate/TcTemplateFields.jsx`)
+  and the phone steps (`ttPhoneSteps`: only enabled speeds / sections) — shows only the enabled fields with the custom labels and custom
+  fields, in the BOM's order. Standard fields keep today's keys; custom values go to `cert.custom.<section>.<field>[.<speed>]`; the
+  certificate carries `templateSnapshot`, and the sheet / print / reports render from it (`TcTemplateSheet`), so later template edits
+  never change an old print. No template (or full form): the form and the saved certificate are exactly as before; a certificate
+  without a snapshot prints as before. A correction of a saved certificate keeps the template it was filled with. SRM BOMs keep the SRM
+  form. Joined trial (#617): the opening machine's BOM template is used (linked BOMs share one); a correction of a joined certificate is
+  now saved on EVERY machine of the group (`tcGroupPeerIds`, `handleUpdateTrialCertificate`).
 
 ---
 
@@ -1427,6 +1454,8 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleReverseReceive` | `src/modules/order-pipeline/handlers.js:411` |
 | `handleSave` | `src/modules/item-master/AddItemModal.jsx:186` |
 | `handleSaveBomChecklist` | `src/modules/bom/handlers.js:261` |
+| `handleSaveBomTrialTemplate` | `src/modules/bom/trialTemplateHandlers.js:21` |
+| `handleSetBomTrialLinks` | `src/modules/bom/trialTemplateHandlers.js:41` |
 | `handleSaveEdit` | `src/modules/item-master/InventoryPage.jsx:694` |
 | `handleSaveModules` | `src/modules/settings/handlers.js:25` |
 | `handleSaveSettings` | `src/app/App.jsx:394` |

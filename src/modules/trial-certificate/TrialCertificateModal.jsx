@@ -10,6 +10,8 @@ import { SrmCertFields } from "./SrmCertFields.jsx";
 import { TC_PHONE_CSS, TcPhoneCheckPoints, TcPhoneModeFields, TcPhoneStepBar, tcStepFills, useTcPhone } from "./TcPhoneForm.jsx";
 import { tcClampStep, tcPhoneSteps } from "./tcPhoneSteps.js";
 import { TcJoinedBanner } from "./TcJoinedMachines.jsx"; import { tcWithGroup } from "./trialGroupCert.js";   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)
+import { TcTemplateFields, TcTemplateSignExtras } from "./TcTemplateFields.jsx";   // 2026-12-14 (owner 14:07): trial report template per BOM (migration 105)
+import { ttCertWithTemplate, ttLabel, ttPhoneSteps, ttSignerOn, ttStepFills, ttTemplateForFill } from "../../utils/trialTemplate.js";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
 export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null }) {
@@ -23,6 +25,11 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [cert, setCert] = useState(() => (isSrm ? (srmDraft ? srmDraft.cert : srmInitialCert(initialCert))
                                                 : { ...mkTrialCert(), ...(initialCert || {}) }));
   const [narration, setNarration] = useState("");
+  // 2026-12-14 (owner 14:07) — the BOM's trial report template (null = today's full form, screens unchanged).
+  const [tpl] = useState(() => (isSrm ? null : ttTemplateForFill(bomDef, initialCert, editOnly)));
+  const tplOn = !!tpl;
+  const tplHide = (key) => (tplOn && !ttSignerOn(tpl, key) ? { display: "none" } : undefined);
+  const withTpl = (c) => (tplOn ? ttCertWithTemplate(c, tpl) : c);
   const [trialSigOpen, setTrialSigOpen] = useState(false);
   const [checkSigOpen, setCheckSigOpen] = useState(false);
   const [helper2SigOpen, setHelper2SigOpen] = useState(false);
@@ -53,7 +60,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   }, [stage, jumpTo]);
   // 2026-12-14 (owner, layout only) — on a phone the form is filled one small step at a time.
   const phone = useTcPhone();
-  const pSteps = tcPhoneSteps(isSrm);
+  const pSteps = tplOn ? ttPhoneSteps(tpl) : tcPhoneSteps(isSrm);
   const [pStep, setPStep] = useState(0);
   const sid = phone ? pSteps[pStep][0] : null;
   const ph = (...ids) => (phone && !ids.includes(sid) ? { display: "none" } : undefined);
@@ -157,7 +164,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     }
     if (!confirmed) return;
     submittedRef.current = isSrm;
-    onSubmit({ cert: tcStampSigned(initialCert, cert, new Date().toISOString()), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
+    onSubmit({ cert: withTpl(tcStampSigned(initialCert, cert, new Date().toISOString())), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
   };
 
   const renderCpEntry = (cp) => {
@@ -251,7 +258,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     </div>
   );
 
-  const fills = phone ? tcStepFills({ cert, isSrm, frqFields: TC_FRQ_FIELDS, timingFields: TC_TIMING_FIELDS, checkpoints: TRIAL_CHECKPOINTS }) : null;
+  const fills = phone && tplOn ? ttStepFills(cert, tpl) : phone ? tcStepFills({ cert, isSrm, frqFields: TC_FRQ_FIELDS, timingFields: TC_TIMING_FIELDS, checkpoints: TRIAL_CHECKPOINTS }) : null;
   const phoneSpeed = sid && sid.startsWith("speed") ? sid : "speed1";
   const coHas = !!(cert.checkByName || cert.checkBySignature || cert.helper2Name || cert.helper2Signature);
   const coHide = phone && !coOpen && !coHas ? { display: "none" } : undefined;
@@ -269,7 +276,8 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         <SrmCertFields machine={machine} cert={cert} upd={upd} medians={medians} last={peers[0] || null} phoneStep={sid}
                        copiedFrom={copiedFrom} onCopy={copyLast} onMarkAllOk={(id) => srmUpdate((prev) => srmMarkAllOk(prev, id))} />
       )}
-      {!isSrm && (<>
+      {!isSrm && tplOn && <TcTemplateFields machine={machine} cert={cert} upd={upd} tpl={tpl} phone={phone} sid={sid} ph={ph} />}
+      {!isSrm && !tplOn && (<>
       <section className={TC_CARD} style={ph("details")}>
         <TcSectionHead title="Machine & Trial Details" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -429,30 +437,33 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             </div>
             <div className="text-[11px] text-slate-500">Required: name and signature.</div>
           </div>
-          {phone && !coOpen && !coHas && (
+          {phone && !coOpen && !coHas && !(tplOn && !ttSignerOn(tpl, "check") && !ttSignerOn(tpl, "assist")) && (
             <button type="button" onClick={() => setCoOpen(true)} data-tc-co-open className={TC_BTN_GHOST + " w-full !py-3"}>
               + Add co-signers (optional)
             </button>
           )}
-          <div className="space-y-2" data-tc-signer="check" style={coHide}>
-            <TcLabel>Check By Service Engineer <span className="font-normal text-slate-500">(optional)</span></TcLabel>
+          <div className="space-y-2" data-tc-signer="check" style={tplHide("check") || coHide}>
+            {tplOn ? <TcLabel>{ttLabel(tpl, "sign", "check", "Check By Service Engineer")} <span className="font-normal text-slate-500">(optional)</span></TcLabel> : (
+            <TcLabel>Check By Service Engineer <span className="font-normal text-slate-500">(optional)</span></TcLabel>)}
             <input value={cert.checkByName} onChange={(e) => upd("checkByName", e.target.value)}
                    placeholder="Name (optional)" className={TC_INP} />
             {renderSig("checkBySignature", checkSigOpen, setCheckSigOpen, "Check By signature")}
           </div>
-          <div className="space-y-2" data-tc-signer="assist" style={coHide}>
-            <TcLabel>Assisted By (Technician) <span className="font-normal text-slate-500">(optional)</span></TcLabel>
+          <div className="space-y-2" data-tc-signer="assist" style={tplHide("assist") || coHide}>
+            {tplOn ? <TcLabel>{ttLabel(tpl, "sign", "assist", "Assisted By (Technician)")} <span className="font-normal text-slate-500">(optional)</span></TcLabel> : (
+            <TcLabel>Assisted By (Technician) <span className="font-normal text-slate-500">(optional)</span></TcLabel>)}
             <input value={cert.helper2Name || ""} onChange={(e) => upd("helper2Name", e.target.value)}
                    placeholder="Technician name (optional)" className={TC_INP} />
             {renderSig("helper2Signature", helper2SigOpen, setHelper2SigOpen, "Assisted By signature")}
           </div>
         </div>
-        <div className="mt-4">
-          <TcLabel>{isSrm ? "Note / trial observations (optional)" : "Note (optional)"}</TcLabel>
+        <div className="mt-4" style={tplHide("note")}>
+          <TcLabel>{isSrm ? "Note / trial observations (optional)" : tplOn ? `${ttLabel(tpl, "sign", "note", "Note")} (optional)` : "Note (optional)"}</TcLabel>
           <textarea value={cert.note} onChange={(e) => upd("note", e.target.value)} rows={2}
                     placeholder="Any additional remarks…"
                     className="w-full bg-white border border-slate-300 rounded-md px-3 py-2 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-slate-700 resize-none" />
         </div>
+        {tplOn && <TcTemplateSignExtras cert={cert} upd={upd} tpl={tpl} />}
       </section>
 
       {formError && !(isSrm && formError === SRM_NG_TEXT) && (
@@ -480,7 +491,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       )}
       <div className="rounded-xl bg-slate-200/70 p-3 md:p-5">
         <TcPreviewFrame>
-          <TrialCertificateSheet machine={machine} cert={tcWithGroup(cert, trialGroup)} remarks={narration.trim()} company={company} />
+          <TrialCertificateSheet machine={machine} cert={tcWithGroup(withTpl(cert), trialGroup)} remarks={narration.trim()} company={company} />
         </TcPreviewFrame>
       </div>
     </>
@@ -558,7 +569,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             <button type="button" onClick={() => showStage("edit")} disabled={busy} className={TC_BTN_GHOST}>
               ← Back to Edit
             </button>
-            <button type="button" onClick={() => printTrialCertificate(machine, cert, narration.trim(), company)} className={TC_BTN_GHOST}>
+            <button type="button" onClick={() => printTrialCertificate(machine, tcWithGroup(withTpl(cert), trialGroup), narration.trim(), company)} className={TC_BTN_GHOST}>
               <LeadIcon e="🖨" />Print / Save as PDF
             </button>
             <div className="ml-auto flex flex-wrap items-center gap-3">

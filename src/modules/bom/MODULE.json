@@ -10,11 +10,15 @@
     "BOMPasteLines",
     "BomChecklistSlots",
     "BomChecklistsPanel",
+    "BomEditTabs",
     "BomLineCheckPointsModal",
+    "BomLinkedMachinesStep",
     "BomPhotoField",
     "BomPhotoThumb",
     "BomPickList",
     "BomPickListButton",
+    "BomTrialReportStep",
+    "BomTrialSteps",
     "DeptDurationFields",
     "RackStatusNote",
     "bomDroppedMessage",
@@ -22,6 +26,7 @@
     "buildPickList",
     "compareNatural",
     "comparePickLines",
+    "createBomTrialTemplateHandlers",
     "durationsFormFrom",
     "durationsStoreFrom",
     "groupByRack",
@@ -81,7 +86,9 @@
       "utils/handoverLogic.js",
       "utils/rackSlots.js",
       "utils/safeUrl.js",
-      "utils/storage.js"
+      "utils/sameId.js",
+      "utils/storage.js",
+      "utils/trialTemplate.js"
     ]
   },
   "npm": [
@@ -94,7 +101,8 @@
     "037_item_check_points",
     "041_bom_dept_durations",
     "046_bom_retired",
-    "061_bom_photo"
+    "061_bom_photo",
+    "105_bom_trial_template"
   ],
   "edgeFunctions": [],
   "serverless": [],

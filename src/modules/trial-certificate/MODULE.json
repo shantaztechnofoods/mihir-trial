@@ -30,7 +30,9 @@
     "utils": [
       "utils/brandLogo.js",
       "utils/handoverLogic.js",
-      "utils/holdRule.js"
+      "utils/holdRule.js",
+      "utils/sameId.js",
+      "utils/trialTemplate.js"
     ]
   },
   "npm": [
@@ -39,7 +41,8 @@
   ],
   "migrations": [
     "032_trial_certificate",
-    "057_accept_signature"
+    "057_accept_signature",
+    "105_bom_trial_template"
   ],
   "edgeFunctions": [],
   "serverless": [],
