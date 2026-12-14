@@ -65,6 +65,14 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 48 | The tap vibration is very light (10 ms) and on unless switched off (2026-11-06) | locked |
 | 49 | Release ON HOLD needs a written reason of 3+ letters, saved in history and the audit log; every logged-in user may release (2026-12-09) | locked |
 | 50 | Trial Certificate sign-off: the main signer (Machine Set and Trial By, name + signature) is required to confirm; optional Check By Service Engineer and Assisted By (Technician); reports show only who signed (2026-12-09) | locked |
+| 51 | No mistake may reach Live. Every change must pass the static safety check (undefined names), unit tests, build, and a smoke e2e that opens every main page and every Machine Tracker card for each role, BEFORE Live promotion. Fast mode may skip waiting for the full e2e only for the Trial merge — never for Live. (2026-12-14) | locked |
+
+Rule 51 source: owner in chat, 2026-12-14 14:40 (after the 14:39 Live incident, PR #617 "TrialGroupControls is not
+defined"): "गलती हो ही ना वैसा काम करो, गलती तो करनी ही नहीं है, और कभी हो ही ना सके उसके लिए काम कर लो। ओनर एमडी में डाल दो, आपको ये पढ़ के ही काम करना है".
+Enforced by: `scripts/check-undefined.mjs` (step "Static safety check" in the `ci` job, and
+`tests/checkUndefined.test.mjs` inside `npm test`, so the Live repo's `npm test` runs it on every promotion),
+`npm test`, `npm run build`, and `tests/e2e/page-smoke.mjs` (always picked by `scripts/e2e-pick.py` for any app-code change;
+every main page + every Machine Tracker card list for admin, production head and staff).
 
 ## Process rules
 

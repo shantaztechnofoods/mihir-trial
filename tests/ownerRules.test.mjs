@@ -673,3 +673,35 @@ test("Trial Certificate sign-off: the main signer (Machine Set and Trial By, nam
   const M = readSrc("src/modules/trial-certificate/TrialCertificateModal.jsx");
   assert.match(M, /if \(mainMissing\.length > 0\) \{\s*showStage\("edit"\);\s*setFormError\(TC_MAIN_SIGN_TEXT\);/);
 });
+
+// Owner 2026-12-14 14:40 IST, after the 14:39 Live incident (PR #617: an import hidden after a `//` comment →
+// "TrialGroupControls is not defined" crashed every Active Builds machine card): "गलती हो ही ना वैसा काम करो,
+// गलती तो करनी ही नहीं है, और कभी हो ही ना सके उसके लिए काम कर लो। ओनर एमडी में डाल दो, आपको ये पढ़ के ही काम करना है".
+test("No mistake may reach Live. Every change must pass the static safety check (undefined names), unit tests, build, and a smoke e2e that opens every main page and every Machine Tracker card for each role, BEFORE Live promotion. Fast mode may skip waiting for the full e2e only for the Trial merge — never for Live. (2026-12-14)", async () => {
+  // 1. the static check exists and catches the incident shape
+  const { checkSource } = await import("../scripts/check-undefined.mjs");
+  const incident = `import { a } from "./a.js";   // note; import { TrialGroupControls } from "./T.jsx";\nexport const C = () => <div>{a}<TrialGroupControls /></div>;\n`;
+  const names = checkSource(incident).map((f) => `${f.rule}:${f.name}`);
+  assert.ok(names.includes("undefined-name:TrialGroupControls"), names.join(", "));
+  assert.ok(names.some((n) => n.startsWith("import-in-comment:")), names.join(", "));
+  // 2. it runs in the required `ci` job, before tests + build, and inside npm test (so Live's npm test runs it too)
+  const CI = readSrc(".github/workflows/ci.yml");
+  const ciJob = CI.slice(CI.indexOf("\n  ci:\n"), CI.indexOf("\n  health:\n"));
+  assert.match(ciJob, /run: node scripts\/check-undefined\.mjs\n/);
+  assert.ok(ciJob.indexOf("node scripts/check-undefined.mjs") < ciJob.indexOf("npm test > unit.log"), "static check runs before tests + build");
+  assert.match(readSrc("tests/checkUndefined.test.mjs"), /the whole of src\/ has no undefined names/);
+  assert.match(ciJob, /npm test > unit\.log/); assert.match(ciJob, /npm run build > build\.log/);
+  // 3. the smoke e2e opens every main page and every Machine Tracker card list for each role, and is always picked
+  const PS = readSrc("tests/e2e/page-smoke.mjs");
+  assert.match(PS, /\["admin", "admin123", "admin"\], \["head", "head123", "production head"\], \["mech", "mech123", "staff \(Mechanical\)"\]/);
+  assert.match(PS, /if \(label === "Machine Tracker"\) await mtCardSweep\(p, who, errs\);/);
+  assert.match(PS, /\[data-summary-card\]:visible/);
+  assert.match(PS, /Active Builds machine cards are on screen/);
+  assert.match(PS, /Machine Tracker shows working machine cards/);
+  assert.match(PS, /document\.querySelector\("\[data-safe-boundary\]"\)/);
+  const PY = readSrc("scripts/e2e-pick.py");
+  assert.match(PY, /^ALWAYS = \["page-smoke"\]$/m);
+  assert.match(PY, /if app and any\(s not in picked for s in ALWAYS\):\n\s+add\(ALWAYS,/);
+  // 4. the rule is written down for every session to read
+  assert.match(readSrc("docs/OWNER-RULES.md"), /\| 51 \| No mistake may reach Live\..*never for Live\. \(2026-12-14\) \| locked \|/);
+});

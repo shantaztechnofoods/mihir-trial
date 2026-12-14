@@ -461,7 +461,6 @@ const E2E_FULL_ONLY = {
   "motion3-moments": "motion moments; full runs only (written before this guard)",
   "mt-search": "Machine Tracker search; full runs only (written before this guard)",
   "offline-draft": "offline draft kept in popups; full runs only (written before this guard)",
-  "page-smoke": "every page opens; full runs only (SMOKE covers feature pushes)",
   "po-receive-local": "PO receive in local mode; full runs only (written before this guard)",
   "report-master": "Report Master settings; full runs only (written before this guard)",
   "reset-roles-confirm": "reset roles confirm dialog; full runs only (written before this guard)",
