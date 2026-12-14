@@ -8,7 +8,7 @@ import { tcStampSigned } from "./certRules.js";
 import { holdBlockMsg } from "../../utils/holdRule.js";
 import { tcGroupPeerIds } from "./trialGroupCert.js";   // 2026-12-14 (owner 14:07): a joined-trial certificate edit updates every machine of the group
 // 2026-12-14 (owner 17:56 / 17:58): trial video (Google Drive) before the certificate.
-import { TV_NO_PERMISSION_TEXT, tvCanReplace, tvValid } from "./trialVideoRules.js";
+import { TV_NO_PERMISSION_TEXT, tvCanReplace, tvSkipText, tvValid } from "./trialVideoRules.js";
 import { makeInFlight } from "../../utils/inFlight.js";
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
@@ -119,5 +119,28 @@ export function createTrialCertificateHandlers(shell) {
     return { success: true, saved };
   };
 
-  return { handleUpdateTrialCertificate, handleSaveTrialVideo };
+  // 2026-12-14 (coordinator, rule 51 "never block the factory") — Drive not connected / trial-video server not
+  // reachable: the Trial user continues without the video. Audit trial_video_skipped, one row per machine
+  // (the certificate saved at Trial → Ready carries trialVideo: { skipped: true, reason }). No other write.
+  const handleSkipTrialVideo = (machineIds, reason) => locked(`trial-video-skip:${[].concat(machineIds).join(",")}`, async () => {
+    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!tvCanReplace(currentUser) && !canFinishTransfer(authCanDo)) return { success: false, error: TV_NO_PERMISSION_TEXT };
+    const why = reason === "unreachable" ? "unreachable" : "not_connected";
+    const ids = (Array.isArray(machineIds) ? machineIds : [machineIds]).filter((id) => id != null);
+    let n = 0;
+    for (const id of ids) {
+      const machine = machineLog.find((m) => String(m.id) === String(id));
+      if (!machine) continue;
+      n++;
+      logAudit({
+        type: "trial_video_skipped", module: "Machine",
+        action: `${tvSkipText(why)}: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`,
+        ref: machine.bomKey, serialNo: machine.serialNo || "",
+        details: { machineId: machine.id, reason: why },
+      });
+    }
+    return { success: n > 0, skipped: n };
+  });
+
+  return { handleUpdateTrialCertificate, handleSaveTrialVideo, handleSkipTrialVideo };
 }

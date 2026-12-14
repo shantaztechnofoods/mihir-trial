@@ -16,6 +16,7 @@
   "handlers": [],
   "ownHandlers": [
     "handleSaveTrialVideo",
+    "handleSkipTrialVideo",
     "handleUpdateTrialCertificate"
   ],
   "stores": [
@@ -53,7 +54,7 @@
     "032_trial_certificate",
     "057_accept_signature",
     "105_bom_trial_template",
-    "106_trial_video"
+    "107_trial_video"
   ],
   "edgeFunctions": [
     "trial-video"

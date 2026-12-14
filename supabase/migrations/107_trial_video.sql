@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- 106 — Trial video (Google Drive link) on the machine
+-- 107 — Trial video (Google Drive link) on the machine
 -- ════════════════════════════════════════════════════════════════════════════
 -- Owner, chat 2026-12-14 17:56 (approved 17:58 "जितना हो सके उतना जल्दी और एक्यूरेसी के साथ और बिना कोई
 -- गलती के"): at Trial → Ready the Trial user uploads the machine's trial VIDEO to Google Drive (folder
@@ -14,8 +14,11 @@
 -- Who writes it: the existing machine_update RLS policy and machine_log_update_guard apply unchanged
 -- (Trial user with Finish & Transfer in Trial; Admin / Super Admin anywhere). No policy is changed.
 -- No existing row is changed by applying this file.
--- Rollback (documentation only, never run): 106_trial_video_rollback.sql
+-- Rollback (documentation only, never run): 107_trial_video_rollback.sql
 -- Tests: tests/trialVideo.test.mjs
+-- Numbering: first written as 106; renumbered 107 because #629 took 106 (106_accept_sees_sender_jobs).
+-- MIHIR TRIAL already ran this exact SQL on 2026-12-14 under the migration name "106_trial_video" (Supabase
+-- MCP). Re-applying it is harmless: the column add is IF NOT EXISTS, the CHECK is added only when missing.
 -- ════════════════════════════════════════════════════════════════════════════
 BEGIN;
 
@@ -30,6 +33,6 @@ BEGIN
 END $$;
 
 COMMENT ON COLUMN public.machine_log.trial_video IS
-  'Trial video in Google Drive {fileId,url,name,uploadedBy,uploadedById,uploadedAt} (migration 106, owner 2026-12-14 17:56)';
+  'Trial video in Google Drive {fileId,url,name,uploadedBy,uploadedById,uploadedAt} (migration 107, owner 2026-12-14 17:56)';
 
 COMMIT;

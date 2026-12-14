@@ -3,7 +3,7 @@
 // browser uploader (8 MB pieces, weak-Wi-Fi retry / resume, Drive not connected), the QR payload (decoded
 // back with jsQR), the certificate shape (old certificates unchanged), the save on every machine of a
 // joined trial group + audit, the screens (gate before the form, QR below the signatures), the Edge
-// Function trial-video rules and migration 106 (static).
+// Function trial-video rules and migration 107 (static).
 // Run:  node --experimental-test-module-mocks --test tests/trialVideo.test.mjs
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
@@ -174,14 +174,53 @@ test("uploader: too many drops → paused; Retry continues from Drive's byte cou
   assert.equal(d.calls.filter((c) => c.put).at(-1).put, `bytes 16777216-19999999/20000000`);
 });
 
-test("uploader: Drive not connected → clear message, nothing uploaded", async () => {
+test("uploader: Drive not connected at start → SKIP (amber, never blocks), nothing uploaded", async () => {
   const d = fakeDrive({ total: 1e6, connected: false });
   const evs = [];
   const up = createTrialVideoUploader({ dispatch: (e) => evs.push(e), onUploaded: async () => assert.fail("must not finish"), deps: d.deps });
   await up.start(d.file, "x.mp4");
-  const last = evs.at(-1);
-  assert.equal(last.type, "error"); assert.equal(last.code, "not_connected"); assert.equal(last.error, R.TV_NOT_CONNECTED_TEXT);
+  assert.deepEqual(evs.at(-1), { type: "skip", reason: "not_connected" });
+  const st = evs.reduce(R.tvReduce, R.TV_IDLE);
+  assert.equal(st.phase, "skipped"); assert.equal(st.error, R.TV_SKIPPED_NOT_CONNECTED_TEXT); assert.ok(!R.tvBusy(st));
+  assert.equal(R.TV_SKIPPED_NOT_CONNECTED_TEXT, "Trial video skipped — Google Drive not connected (ask Admin to connect mihir.shantaz@gmail.com)");
   assert.equal(d.calls.filter((c) => c.put).length, 0);
+});
+
+test("uploader: server not deployed / unreachable at start → SKIP (unreachable)", async () => {
+  for (const fail of [
+    async () => { throw new TypeError("Failed to fetch"); },
+    async () => ({ data: null, error: { name: "FunctionsHttpError", message: "x", context: { status: 404, json: async () => ({ code: "NOT_FOUND", message: "Requested function was not found" }) } } }),
+    async () => ({ data: null, error: { name: "FunctionsRelayError", message: "relay" } }),
+    async () => ({ data: null, error: { name: "FunctionsHttpError", message: "x", context: { status: 503, json: async () => { throw new Error("html"); } } } }),
+  ]) {
+    const evs = [];
+    const up = createTrialVideoUploader({ dispatch: (e) => evs.push(e), onUploaded: async () => assert.fail("no"), deps: { invoke: fail, put: async () => assert.fail("no PUT"), sleep: async () => {} } });
+    await up.start({ size: 10, type: "video/mp4", slice: () => ({}) }, "x.mp4");
+    assert.deepEqual(evs.at(-1), { type: "skip", reason: "unreachable" });
+  }
+  // our own JSON errors are NOT a skip: no permission stays a red error (the database / role decides)
+  const evs = [];
+  const up = createTrialVideoUploader({ dispatch: (e) => evs.push(e), onUploaded: async () => {}, deps: { invoke: async () => ({ data: null, error: { name: "FunctionsHttpError", context: { status: 403, json: async () => ({ code: "no_permission", error: "no" }) } } }), put: async () => ({}), sleep: async () => {} } });
+  await up.start({ size: 10, type: "video/mp4", slice: () => ({}) }, "x.mp4");
+  assert.equal(evs.at(-1).type, "error"); assert.equal(evs.at(-1).code, "no_permission");
+});
+
+test("probe: connected → ok (video required); not connected / unreachable (twice) → skip; old server → ok", async () => {
+  const mk = (fn) => { let n = 0; const up = createTrialVideoUploader({ dispatch: () => {}, onUploaded: async () => {}, deps: { invoke: async (name, o) => { n++; return fn(o.body, n); }, put: async () => ({}), sleep: async () => {} } }); return { up, n: () => n }; };
+  assert.equal(await mk((b) => { assert.equal(b.action, "probe"); return { data: { connected: true }, error: null }; }).up.probe(), "ok");
+  assert.equal(await mk(() => ({ data: { connected: false }, error: null })).up.probe(), "not_connected");
+  const down = mk(() => { throw new TypeError("Failed to fetch"); });
+  assert.equal(await down.up.probe(), "unreachable"); assert.equal(down.n(), 2, "asked twice before skipping");
+  const blip = mk((b, n) => { if (n === 1) throw new TypeError("blip"); return { data: { connected: true }, error: null }; });
+  assert.equal(await blip.up.probe(), "ok", "one Wi-Fi blip is not a skip");
+  assert.equal(await mk(() => ({ data: null, error: { name: "FunctionsHttpError", context: { status: 400, json: async () => ({ code: "bad_request", error: "Unknown action" }) } } })).up.probe(), "ok");
+  assert.deepEqual(["drive", "x"].map((c) => R.tvFnCode({ status: 502, code: c })), ["drive", "unreachable"]);
+  assert.equal(R.tvFnCode({ status: 409, code: "not_connected" }), "not_connected");
+  assert.equal(R.tvFnCode({ status: 418 }), "failed");
+  let st = R.tvReduce(R.TV_IDLE, { type: "checking" }); assert.equal(st.phase, "checking"); assert.ok(!R.tvBusy(st));
+  assert.equal(R.tvReduce(st, { type: "probed" }).phase, "idle");
+  st = R.tvReduce(st, { type: "skip", reason: "unreachable" }); assert.equal(st.error, R.TV_SKIPPED_UNREACHABLE_TEXT);
+  assert.equal(R.tvReduce(st, { type: "probed" }).phase, "idle", "Check again after Admin connects Drive → required again");
 });
 
 test("uploader: sharing step fails on weak Wi-Fi → retried; offline mode has no server", async () => {
@@ -195,7 +234,7 @@ test("uploader: sharing step fails on weak Wi-Fi → retried; offline mode has n
   const evs = [];
   const off = createTrialVideoUploader({ dispatch: (e) => evs.push(e), onUploaded: async () => {}, deps: { invoke: null, put: async () => ({}), sleep: async () => {} } });
   await off.start({ size: 5, type: "video/mp4", slice: () => ({}) }, "x.mp4");
-  assert.equal(evs.at(-1).type, "error");
+  assert.deepEqual(evs.at(-1), { type: "skip", reason: "unreachable" }, "no server at all: skipped, never blocked");
 });
 
 // ── record / certificate / QR ────────────────────────────────────────────────
@@ -216,6 +255,12 @@ test("saved record + certificate shape; old certificates stay the same object", 
   assert.deepEqual(R.tvTargetIds(M, [M, RM]), [11, 12]);
   assert.deepEqual(R.tvTargetIds(M, [M]), [11]);
   assert.deepEqual(R.tvTargetIds(M, null), [11]);
+  const skip = R.tvSkipRecord("not_connected", { id: "u1", name: "Ravi" }, "2026-12-14T13:00:00.000Z");
+  assert.deepEqual(skip, { skipped: true, reason: "not_connected", skippedBy: "Ravi", skippedById: "u1", skippedAt: "2026-12-14T13:00:00.000Z" });
+  assert.equal(R.tvSkipRecord("weird", null).reason, "not_connected");
+  assert.deepEqual(R.tvCertWithVideo(old, skip), { ...old, trialVideo: skip }, "a skipped video is recorded on the certificate");
+  assert.equal(R.tvQrPayload({ trialVideo: skip }), "", "no QR for a skipped video");
+  assert.equal(R.tvExisting({ ...M, trialVideo: skip }), null, "a skip is not a video: when Drive is connected later, it is asked again");
   assert.equal(R.tvGateOn({ editOnly: false, serverOn: true }), true);
   assert.equal(R.tvGateOn({ editOnly: true, serverOn: true }), false, "a correction never asks again");
   assert.equal(R.tvGateOn({ editOnly: false, serverOn: false }), false);
@@ -289,6 +334,18 @@ test("handler: replace is Admin only (audit trial_video_replaced); a saved certi
   assert.equal(r3.success, false); assert.equal(r3.error, R.TV_NO_PERMISSION_TEXT);
   const bad = await createTrialCertificateHandlers(t.shell).handleSaveTrialVideo([11], { fileId: "x", url: "https://evil.example" });
   assert.equal(bad.success, false);
+});
+
+test("handler: skip → audit trial_video_skipped on every machine of the group, nothing else written", async () => {
+  const { shell, state } = shellFor([M, RM], { id: "u1", role: "Trial", name: "Ravi" });
+  const before = JSON.stringify(state.log);
+  const r = await createTrialCertificateHandlers(shell).handleSkipTrialVideo([11, 12], "unreachable");
+  assert.deepEqual(r, { success: true, skipped: 2 });
+  assert.deepEqual(state.audits.map((a) => [a.type, a.serialNo, a.details.reason]), [["trial_video_skipped", "SZKM101026159", "unreachable"], ["trial_video_skipped", "SZKR101126159", "unreachable"]]);
+  assert.match(state.audits[0].action, /^Trial video skipped — the video upload service is not reachable/);
+  assert.equal(JSON.stringify(state.log), before, "no machine row changed");
+  const none = shellFor([M], { id: "u2", role: "Store" }, false);
+  assert.equal((await createTrialCertificateHandlers(none.shell).handleSkipTrialVideo([11], "not_connected")).success, false);
 });
 
 // ── screens ──────────────────────────────────────────────────────────────────
@@ -384,13 +441,14 @@ test("edge function trial-video: reuses the connected Drive (no new login, no to
   assert.match(src, /role: "reader", type: "anyone", allowFileDiscovery: false/);
   assert.match(src, /f\.parents\.includes\(folderId\)/, "only a video inside Trial Videos is ever shared");
   assert.match(src, /uploadType=resumable/);
+  assert.match(src, /body\.action === "probe"[\s\S]{0,200}connected: Boolean\(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && await getSecret\("google_refresh_token"\)\)/);
   assert.match(src, /headers\.Origin = origin/);
   assert.match(src, /code: "not_connected"|"not_connected"/);
   assert.match(read("src/modules/trial-certificate/trialVideoUpload.js"), /TRIAL_VIDEO_FN = "trial-video"/);
 });
 
-test("migration 106: additive column machine_log.trial_video (jsonb object or NULL), no policy change; store maps it", () => {
-  const sql = read("supabase/migrations/106_trial_video.sql");
+test("migration 107: additive column machine_log.trial_video (jsonb object or NULL), no policy change; store maps it", () => {
+  const sql = read("supabase/migrations/107_trial_video.sql");
   assert.match(sql, /ALTER TABLE public\.machine_log ADD COLUMN IF NOT EXISTS trial_video jsonb;/);
   assert.match(sql, /jsonb_typeof\(trial_video\) = 'object'/);
   assert.doesNotMatch(sql.replace(/--.*$/gm, ""), /\b(DROP|DELETE|TRUNCATE|POLICY|UPDATE public)\b/i);
@@ -399,13 +457,16 @@ test("migration 106: additive column machine_log.trial_video (jsonb object or NU
   assert.match(store, /if \(updates\.trialVideo\s+!== undefined\) row\.trial_video\s+= updates\.trialVideo\s+\|\| null;/);
   assert.ok(!/delete row\.trial_video/.test(store), "a link that cannot be saved fails loudly");
   const reg = read("tests/regression.test.mjs");
-  assert.ok(reg.includes('"trial_video_uploaded"') && reg.includes('"trial_video_replaced"'), "audit types pinned in AUDIT_EVENT_TYPES");
+  assert.ok(reg.includes('"trial_video_uploaded"') && reg.includes('"trial_video_replaced"') && reg.includes('"trial_video_skipped"'), "audit types pinned in AUDIT_EVENT_TYPES");
 });
 
 test("certificate saved at Trial → Ready carries the video; confirm is refused without it", () => {
   const src = read("src/modules/trial-certificate/TrialCertificateModal.jsx");
   assert.match(src, /onSubmit\(\{ cert: withVideo\(withTpl\(tcStampSigned\(initialCert, cert, new Date\(\)\.toISOString\(\)\)\)\),/);
-  assert.match(src, /if \(videoOn && !tvValid\(video\)\) \{ setFormError\("Upload the trial video first\."\); return; \}/);
+  assert.match(src, /if \(videoOn && !tvValid\(video\) && !videoSkip\) \{ setFormError\("Upload the trial video first\."\); return; \}/);
+  assert.match(src, /const withVideo = \(c\) => tvCertWithVideo\(c, tvValid\(video\) \? video : videoSkip\);/);
+  assert.match(src, /setVideoSkip\(tvSkipRecord\(skip, currentUser\)\); if \(onSkipTrialVideo\) onSkipTrialVideo\(tvTargetIds\(machine, trialGroup\), skip\);/);
+  assert.match(read("src/app/App.jsx"), /onSkipTrialVideo=\{handleSkipTrialVideo\}/);
   assert.match(read("src/app/App.jsx"), /onSaveTrialVideo=\{handleSaveTrialVideo\}/);
   assert.match(read("src/modules/machine-tracker/MachinePage.jsx"), /submitTrialCertificate\} currentUser=\{currentUser\} onSaveTrialVideo=\{onSaveTrialVideo\}/);
 });

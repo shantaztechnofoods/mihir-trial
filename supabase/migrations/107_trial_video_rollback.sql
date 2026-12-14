@@ -1,4 +1,4 @@
--- Rollback for 106_trial_video.sql — DOCUMENTATION ONLY, never run on Trial or Live without the owner's
+-- Rollback for 107_trial_video.sql — DOCUMENTATION ONLY, never run on Trial or Live without the owner's
 -- yes. Dropping the column loses the saved video links of machines not yet sent to Ready; certificates
 -- already saved keep their own copy (trial_certificate.trialVideo) and still print the QR code.
 -- The videos themselves stay in Google Drive ("Trial Videos").

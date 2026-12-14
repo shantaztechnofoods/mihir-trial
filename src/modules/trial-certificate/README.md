@@ -60,7 +60,7 @@ _none_
 
 Database tables touched through those stores: _none_ (the SRM certificate is the same `machine_log.trial_certificate` jsonb with `form: "srm"`; the BOM setting `trialCertForm` is stored by `stores/bomsStore.js` inside `bom_definitions.dept_durations` under the reserved key `_trialCertForm` — no migration)
 Database functions (RPC): _none_
-Migrations this module relies on (by file name in `supabase/migrations/`): `032_trial_certificate`, `057_accept_signature`, `106_trial_video` (machine_log.trial_video)
+Migrations this module relies on (by file name in `supabase/migrations/`): `032_trial_certificate`, `057_accept_signature`, `107_trial_video` (machine_log.trial_video)
 Edge Functions / serverless: `trial-video` (2026-12-14: opens the Drive resumable upload, reports how much Drive holds, shares the finished video "anyone with the link can view"; deploy with the Supabase CLI / MCP, not Vercel)
 
 ## Permissions (`canDo(module, action)` keys checked here or in its handlers)
@@ -68,7 +68,7 @@ _none checked inside the module — page access is gated by `canView(<nav id>)` 
 The database (RLS policies) is the real enforcer; the UI gates only hide buttons.
 
 ## Audit event types (written by this module or its handlers)
-`trial_video_uploaded`, `trial_video_replaced` (handleSaveTrialVideo, 2026-12-14); `trial_certificate_updated`
+`trial_video_uploaded`, `trial_video_replaced` (handleSaveTrialVideo, 2026-12-14); `trial_video_skipped` (handleSkipTrialVideo: Drive not connected / server unreachable — never blocks Trial → Ready); `trial_certificate_updated`
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests

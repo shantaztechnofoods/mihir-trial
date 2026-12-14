@@ -11,6 +11,7 @@
 // The video bytes never pass through this function: the browser PUTs them straight to a Drive RESUMABLE
 // upload session that this function opens (with the browser's Origin, so Google allows the browser).
 //
+//   POST {action:"probe"}                         → { connected }                   Drive connected? (no Google call)
 //   POST {action:"start",  name, mimeType, size}  → { sessionUrl, folderId }        opens the resumable session
 //   POST {action:"status", sessionUrl, size}      → { received } | { done, fileId } how much Drive holds (resume)
 //   POST {action:"finish", fileId}                → { fileId, url, name }          "anyone with the link can view"
@@ -130,6 +131,10 @@ serve(async (req: Request) => {
   if (!who) return json(403, { error: "You do not have permission to upload the trial video (Machines → Finish & Transfer).", code: "no_permission" });
 
   try {
+    // The app asks first; "connected: false" → the Trial user may skip the video (never block the factory).
+    if (body.action === "probe") {
+      return json(200, { connected: Boolean(GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET && await getSecret("google_refresh_token")) });
+    }
     if (body.action === "start") {
       const problem = startProblem(body as { name: string; mimeType: string; size: number });
       if (problem) return json(400, { error: problem, code: "bad_request" });

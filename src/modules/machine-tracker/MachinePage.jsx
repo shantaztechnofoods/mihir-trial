@@ -125,7 +125,7 @@ function LeftToDo({ text, ...rest }) {
   );
 }
 
-export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, onSaveTrialVideo = null, trialGroupApi = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
+export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, onSaveTrialVideo = null, onSkipTrialVideo = null, trialGroupApi = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
   // 2026-10-30 — the BOM Outward section (an embedded OutwardPage), or null
   // when this role may not issue a BOM.
   bomSection = null,
@@ -5421,7 +5421,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           editOnly={!!trialCertModal.editOnly}
           company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog}
           onClose={() => !transferBusy && setTrialCertModal(null)}
-          onSubmit={trialCertModal.editOnly ? saveTrialCertificate : submitTrialCertificate} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo}
+          onSubmit={trialCertModal.editOnly ? saveTrialCertificate : submitTrialCertificate} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} onSkipTrialVideo={onSkipTrialVideo}
         />
       )}
       {trialCertViewModal && (

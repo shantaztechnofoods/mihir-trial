@@ -71,7 +71,7 @@ function fromRow(r) {
     // Migration 104 — machines joined in Trial (M + R, up to 3) share this id; ONE Trial
     // Certificate covers them. Read only; written by join_trial_group / leave_trial_group.
     trialGroupId:        r.trial_group_id || null,
-    // Migration 106 — the machine's trial video in Google Drive ({ fileId, url, name, uploadedBy, uploadedAt });
+    // Migration 107 — the machine's trial video in Google Drive ({ fileId, url, name, uploadedBy, uploadedAt });
     // uploaded at Trial → Ready before the certificate (owner 2026-12-14 17:56). NULL = none.
     trialVideo:          (r.trial_video && typeof r.trial_video === "object") ? r.trial_video : null,
   };
@@ -214,7 +214,7 @@ export async function updateMachine(id, updates) {
   // missing-column retry below: a hold that cannot be saved must fail loudly.
   if (updates.holdActive            !== undefined) row.hold_active           = !!updates.holdActive;
   if (updates.holdReason            !== undefined) row.hold_reason           = updates.holdReason           || null;
-  // Migration 106 — trial video link (Drive). Deliberately NOT stripped on the missing-column retry
+  // Migration 107 — trial video link (Drive). Deliberately NOT stripped on the missing-column retry
   // below: a video link that cannot be saved must fail loudly (the upload screen then says so).
   if (updates.trialVideo            !== undefined) row.trial_video           = updates.trialVideo           || null;
 

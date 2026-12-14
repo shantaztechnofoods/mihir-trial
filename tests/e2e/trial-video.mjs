@@ -3,7 +3,9 @@
 // + one PUT per piece) — no network. Checks, at 390 (phone) and 1366 (laptop):
 //  - Finish Trial → Ready opens on "Upload trial video" (camera input accept="video/*" capture="environment"),
 //    "Fill trial report" locked, no certificate fields yet;
-//  - Drive not connected → "Ask Admin to connect Google Drive (mihir.shantaz@gmail.com) in Settings", nothing sent;
+//  - NEVER BLOCK THE FACTORY: Drive not connected (at open or at start) or the server down → amber
+//    "Trial video skipped — …", "Fill trial report" enabled, certificate saved with trialVideo { skipped, reason },
+//    audit trial_video_skipped; "Check again" after Drive is connected → the video is required again;
 //  - upload: name "<BOM> <serial> <YYYY-MM-DD>.mp4", progress %, a dropped piece is retried from Drive's byte
 //    count, link saved on the machine + audit trial_video_uploaded, "Fill trial report" unlocks;
 //  - the preview shows the QR below the signatures with "Scan to watch the trial video";
@@ -14,7 +16,7 @@ const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url),
 const seedSrc = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/)[0].replace("const seed = ", "").replace(/;\s*$/, "");
 const addTrialMachines = () => {
   const ms = JSON.parse(localStorage.getItem("erp_machines") || "[]");
-  for (const [id, sn] of [[6, "SN-106"], [7, "SN-107"]]) {
+  for (const [id, sn] of [[6, "SN-106"], [7, "SN-107"], [8, "SN-108"]]) {
     ms.push({ id, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: sn, stage: "Trial", status: "active", currentDepartment: "Trial",
       departmentEnteredAt: new Date(Date.now() - 20 * 60e3).toISOString(), createdDate: "27 Oct 2026", history: [] });
   }
@@ -30,6 +32,8 @@ const fakeDrive = () => {
     invoke: async (name, { body }) => {
       st.calls.push({ name, ...body });
       await new Promise((r) => setTimeout(r, 60));
+      if (st.mode === "down") throw new TypeError("Failed to fetch");
+      if (body.action === "probe") return { data: { connected: st.mode !== "off" }, error: null };
       if (st.mode === "off") return { data: null, error: { message: "Edge Function returned a non-2xx status code",
         context: { json: async () => ({ error: "Google Drive is not connected.", code: "not_connected" }) } } };
       if (body.action === "start") { st.held = 0; st.total = body.size; return { data: { sessionUrl: "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=FAKESESSION123" }, error: null }; }
@@ -71,8 +75,8 @@ let opened = await openFinish(0);
 if (!opened) { await p.setViewportSize({ width: 1366, height: 900 }); await settle(p, 400); opened = await openFinish(0); await p.setViewportSize({ width: 390, height: 844 }); }
 await settle(p, 700);
 const which = await p.locator(".tc-form header").innerText().catch(() => "");
-const sn1 = /SN-107/.test(which) ? "SN-107" : "SN-106";
-const id1 = sn1 === "SN-107" ? 7 : 6;
+const sn1 = (which.match(/SN-10[678]/) || ["SN-106"])[0];
+const id1 = Number(sn1.slice(-1));
 ok("phone: Finish Trial → Ready opens the certificate popup", opened && await p.getByText("Machine Trial Certificate").count() >= 1);
 ok("phone: step 1 is the trial video (gate), not the form", await p.locator('[data-tv-gate="todo"]').count() === 1 && await p.locator("[data-tc-step-title]").count() === 0
   && await p.getByText("Machine & Trial Details").count() === 0);
@@ -85,12 +89,21 @@ ok("phone: 'Fill trial report' locked before the upload", await p.locator("[data
 ok("phone: no sideways scroll (gate)", await noSideScroll());
 if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/trial-video-gate-390.png` }).catch(() => {});
 
-// Drive not connected
+ok("connected: Drive asked first (probe), video required", await p.evaluate(() => window.__tv.calls.some((c) => c.action === "probe")));
+
+// Drive disconnected between the probe and the upload → skipped (amber), never blocked
 await p.evaluate(() => { window.__tv.mode = "off"; });
 await p.locator('[data-tv-input="gallery"]').setInputFiles(VIDEO);
-await p.locator('[data-tv-error="not_connected"]').waitFor({ timeout: 8000 }).catch(() => {});
-ok("not connected: clear message to ask Admin (mihir.shantaz@gmail.com)", /Ask Admin to connect Google Drive \(mihir\.shantaz@gmail\.com\) in Settings/.test(await p.locator('[data-tv-error="not_connected"]').innerText().catch(() => "")));
-ok("not connected: nothing uploaded, still locked", await p.evaluate(() => window.__tv.puts) === 0 && await p.locator("[data-tv-continue]").isDisabled());
+await p.locator('[data-tv-skipped="not_connected"]').waitFor({ timeout: 8000 }).catch(() => {});
+ok("not connected at start: amber 'Trial video skipped — Google Drive not connected (ask Admin to connect mihir.shantaz@gmail.com)'",
+  (await p.locator('[data-tv-skipped="not_connected"]').innerText().catch(() => "")).includes("Trial video skipped — Google Drive not connected (ask Admin to connect mihir.shantaz@gmail.com)"));
+ok("not connected: nothing uploaded, 'Fill trial report' NOT blocked", await p.evaluate(() => window.__tv.puts) === 0 && !(await p.locator("[data-tv-continue]").isDisabled()));
+// Admin connects Drive → Check again → the video is required again
+await p.evaluate(() => { window.__tv.mode = "on"; });
+await p.locator("[data-tv-recheck]").click();
+await p.locator('[data-tv-gate="todo"]').waitFor({ timeout: 8000 }).catch(() => {});
+await settle(p, 300);
+ok("Check again (Drive connected): upload required again, button locked", await p.locator('[data-tv-gate="todo"]').count() === 1 && await p.locator("[data-tv-continue]").isDisabled() && await p.locator("[data-tv-upload]").isEnabled());
 
 // Upload (camera input), with one dropped piece on weak Wi-Fi
 await p.evaluate(() => { window.__tv.mode = "on"; window.__tv.calls = []; });
@@ -134,19 +147,56 @@ const after = await p.evaluate((id) => JSON.parse(localStorage.getItem("erp_mach
 ok("confirm: certificate saved WITH trialVideo", !!(after && after.trialCertificate && after.trialCertificate.trialByName === "Video Worker" && after.trialCertificate.trialVideo && after.trialCertificate.trialVideo.fileId === "FILE123"));
 
 // ═══ 1366 laptop ═══
+const signDesktop = async (name) => {
+  await p.locator('input[placeholder="Name (required)"]').fill(name);
+  await p.getByRole("button", { name: /Draw signature/ }).first().click(); await settle(p, 200);
+  const cv = p.locator(".tc-form canvas").last(); await cv.scrollIntoViewIfNeeded(); const bx = await cv.boundingBox();
+  await p.mouse.move(bx.x + 20, bx.y + bx.height * 0.7); await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(bx.x + 20 + i * (bx.width - 40) / 12, bx.y + bx.height * (i % 2 ? 0.3 : 0.7));
+  await p.mouse.up();
+  await p.getByRole("button", { name: "Save Signature" }).last().click(); await settle(p, 300);
+};
+const snOf = async () => ((await p.locator(".tc-form header").innerText().catch(() => "")).match(/SN-10[678]/) || [""])[0];
 await p.setViewportSize({ width: 1366, height: 900 }); await settle(p, 700);
-ok("laptop: the other Trial machine's Finish Trial → Ready", await openFinish(0));
-await settle(p, 700);
-const sn2 = /SN-107/.test(await p.locator(".tc-form header").innerText().catch(() => "")) ? "SN-107" : "SN-106";
-ok("laptop: opens on the video gate (a different machine)", sn2 !== sn1 && await p.locator('[data-tv-gate="todo"]').count() === 1 && await p.locator("[data-tv-continue]").isDisabled());
+
+// Drive NOT connected when the step opens → skipped at once, certificate filled and saved with the skip
+await p.evaluate(() => { window.__tv.mode = "off"; window.__tv.calls = []; window.__tv.puts = 0; });
+ok("laptop: Finish Trial → Ready (Drive not connected)", await openFinish(0));
+await p.locator('[data-tv-skipped="not_connected"]').waitFor({ timeout: 8000 }).catch(() => {});
+const snSkip = await snOf();
+ok("laptop, not connected: amber skip shown at once, no upload button, Fill trial report enabled",
+  await p.locator('[data-tv-gate="skipped"]').count() === 1 && await p.locator("[data-tv-upload]").count() === 0 && !(await p.locator("[data-tv-continue]").isDisabled()));
+await p.locator("[data-tv-continue]").click(); await settle(p, 500);
+ok("laptop, not connected: the form opens with the amber skip banner", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1
+  && /Trial video skipped — Google Drive not connected/.test(await p.locator("[data-tv-skip-banner]").innerText().catch(() => "")));
+await signDesktop("Skip Worker");
+await p.getByRole("button", { name: "Preview Certificate →" }).click(); await settle(p, 500);
+ok("laptop, not connected: no QR on the preview", await p.locator("[data-tc-video-qr]").count() === 0);
+await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 1200);
+const mSkip = await p.evaluate((sn) => JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.serialNo === sn), snSkip);
+const tvs = mSkip && mSkip.trialCertificate && mSkip.trialCertificate.trialVideo;
+ok("laptop, not connected: certificate saved with trialVideo { skipped: true, reason: not_connected }", !!(tvs && tvs.skipped === true && tvs.reason === "not_connected" && tvs.skippedAt && mSkip.trialCertificate.trialByName === "Skip Worker"), JSON.stringify(tvs));
+ok("laptop, not connected: audit trial_video_skipped", (await p.evaluate(() => JSON.parse(localStorage.getItem("erp_audit") || "[]"))).some((a) => a.type === "trial_video_skipped" && a.serialNo === snSkip));
+ok("laptop, not connected: nothing sent to Drive", await p.evaluate(() => window.__tv.puts) === 0);
+
+// Server down / not deployed → skipped (unreachable); then Drive back → Check again → upload required + works
+await p.evaluate(() => { window.__tv.mode = "down"; window.__tv.calls = []; window.__tv.puts = 0; window.__tv.dropPut = -1; });
+ok("laptop: last Trial machine's Finish Trial → Ready (server down)", await openFinish(0));
+await p.locator('[data-tv-skipped="unreachable"]').waitFor({ timeout: 8000 }).catch(() => {});
+const sn2 = await snOf();
+ok("laptop, server down: amber 'not reachable' skip, Fill trial report enabled", sn2 !== snSkip && sn2 !== sn1
+  && /Trial video skipped — the video upload service is not reachable/.test(await p.locator('[data-tv-skipped="unreachable"]').innerText().catch(() => "")) && !(await p.locator("[data-tv-continue]").isDisabled()));
+await p.evaluate(() => { window.__tv.mode = "on"; });
+await p.locator("[data-tv-recheck]").click();
+await p.locator('[data-tv-gate="todo"]').waitFor({ timeout: 8000 }).catch(() => {});
+ok("laptop: server back → video required again", await p.locator("[data-tv-continue]").isDisabled() && await p.locator("[data-tv-upload]").isVisible());
 ok("laptop: no certificate tables before the video", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 0);
-await p.evaluate(() => { window.__tv.calls = []; window.__tv.puts = 0; window.__tv.dropPut = -1; });
 await p.locator('[data-tv-input="gallery"]').setInputFiles({ ...VIDEO, name: "clip.MOV", mimeType: "video/quicktime" });
 await p.locator("[data-tv-done]").waitFor({ timeout: 15000 }).catch(() => {});
 const s2 = await p.evaluate(() => window.__tv.calls.find((c) => c.action === "start"));
 ok("laptop: real extension kept (.mov)", !!s2 && s2.name === `M-10 ${sn2} ${today}.mov`, s2 && s2.name);
 await p.locator("[data-tv-continue]").click(); await settle(p, 500);
-ok("laptop: the desktop form (tables) opens after the video", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1);
+ok("laptop: the desktop form (tables) opens after the video, no skip banner", await p.getByText("Parameter Set Value — Khakhra Mode").count() === 1 && await p.locator("[data-tv-skip-banner]").count() === 0);
 if (process.env.SHOTS_DIR) await p.screenshot({ path: `${process.env.SHOTS_DIR}/trial-video-form-1366.png` }).catch(() => {});
 await p.getByRole("button", { name: "Cancel" }).last().click(); await settle(p, 500);
 ok("laptop: Cancel closes; the uploaded link stays on the machine", await p.locator(".tc-form").count() === 0

@@ -13,11 +13,11 @@ import { TcJoinedBanner } from "./TcJoinedMachines.jsx"; import { tcWithGroup } 
 import { TcTemplateFields, TcTemplateSignExtras } from "./TcTemplateFields.jsx";   // 2026-12-14 (owner 14:07): trial report template per BOM (migration 105)
 import { ttCertWithTemplate, ttLabel, ttPhoneSteps, ttSignerOn, ttStepFills, ttTemplateForFill } from "../../utils/trialTemplate.js";
 import { TcVideoGate, TcVideoPanel } from "./TcVideoGate.jsx";   // 2026-12-14 (owner 17:56 / 17:58): trial video (Google Drive) before the certificate
-import { tvCanReplace, tvCertWithVideo, tvExisting, tvGateOn, tvValid } from "./trialVideoRules.js";
+import { tvCanReplace, tvCertWithVideo, tvExisting, tvGateOn, tvSkipRecord, tvSkipText, tvTargetIds, tvValid } from "./trialVideoRules.js";
 import { trialVideoServerOn } from "./trialVideoUpload.js";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
-export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null }) {
+export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null }) {
   // 2026-12-14 (owner 17:56, approved 17:58) — a NEW Trial → Ready first asks for the trial VIDEO
   // (uploaded to Google Drive); the form opens only after it is saved. A correction (editOnly) shows the
   // saved video with Admin "Replace video". The certificate carries the link (QR code on preview / print).
@@ -26,7 +26,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const [gateDone, setGateDone] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
   const gate = videoOn && !gateDone;
-  const withVideo = (c) => tvCertWithVideo(c, video);
+  // Drive not connected / server unreachable → the video is skipped (never blocks the factory); recorded on the certificate.
+  const [videoSkip, setVideoSkip] = useState(null);
+  const withVideo = (c) => tvCertWithVideo(c, tvValid(video) ? video : videoSkip);
   // While the video uploads, the first ✕ / Cancel only warns (inline, no browser dialog); the second one closes.
   const [stopArmed, setStopArmed] = useState(false);
   useEffect(() => { if (!videoBusy) setStopArmed(false); }, [videoBusy]);
@@ -179,7 +181,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       return;
     }
     if (!confirmed) return;
-    if (videoOn && !tvValid(video)) { setFormError("Upload the trial video first."); return; }
+    if (videoOn && !tvValid(video) && !videoSkip) { setFormError("Upload the trial video first."); return; }
     submittedRef.current = isSrm;
     onSubmit({ cert: withVideo(withTpl(tcStampSigned(initialCert, cert, new Date().toISOString()))), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
   };
@@ -540,8 +542,18 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           {gate ? (
             <TcVideoGate machine={machine} members={trialGroup} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo}
                          video={video} onVideo={setVideo} onBusy={setVideoBusy}
-                         onContinue={() => { if (tvValid(video)) { setGateDone(true); if (bodyRef.current) bodyRef.current.scrollTop = 0; } }} />
+                         onContinue={(skip) => {
+                           if (tvValid(video)) setVideoSkip(null);
+                           else if (skip) { setVideoSkip(tvSkipRecord(skip, currentUser)); if (onSkipTrialVideo) onSkipTrialVideo(tvTargetIds(machine, trialGroup), skip); }
+                           else return;
+                           setGateDone(true); if (bodyRef.current) bodyRef.current.scrollTop = 0;
+                         }} />
           ) : (<>
+            {videoSkip && stage === "edit" && (
+              <div data-tv-skip-banner className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-[12px] font-semibold text-amber-900">
+                <LeadIcon e="⚠" />{tvSkipText(videoSkip.reason)}
+              </div>
+            )}
             {editOnly && stage === "edit" && (
               <TcVideoPanel machine={machine} cert={initialCert} members={trialGroup} currentUser={currentUser}
                             onSaveTrialVideo={onSaveTrialVideo} video={video} onVideo={setVideo} />

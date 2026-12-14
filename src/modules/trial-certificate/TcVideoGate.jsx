@@ -57,8 +57,14 @@ function useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveT
     if (pendingRef.current) { save(pendingRef.current); return; }
     upRef.current.resume();
   };
+  const probe = async () => {
+    dispatch({ type: "checking" });
+    const res = await upRef.current.probe();
+    if (!live.current) return;
+    dispatch(res === "ok" ? { type: "probed" } : { type: "skip", reason: res });
+  };
   const canRetry = st.phase === "paused" || (st.phase === "error" && (st.code === "save" || (st.code !== "expired" && st.code !== "bad_file" && st.code !== "not_connected" && st.code !== "no_permission" && upRef.current.canResume)));
-  return { st, pick, retry, canRetry };
+  return { st, pick, retry, canRetry, probe };
 }
 
 function Progress({ st }) {
@@ -132,13 +138,17 @@ export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, v
   const targetIds = useMemo(() => tvTargetIds(machine, members), [machine, members]);
   const have = tvValid(video);
   const isAdmin = tvCanReplace(currentUser);
-  const { st, pick, retry, canRetry } = useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveTrialVideo, replace: !!have, onSaved: onVideo });
+  const { st, pick, retry, canRetry, probe } = useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveTrialVideo, replace: !!have, onSaved: onVideo });
   const busy = tvBusy(st);
   useWakeLock(busy);
   useEffect(() => { if (onBusy) onBusy(busy); }, [busy, onBusy]);
+  // Is Drive connected / the server reachable? Asked once when the step opens (only while no video is saved).
+  useEffect(() => { if (!have) probe(); }, []);
   const group = targetIds.length > 1;
+  const skipped = !have && st.phase === "skipped";
+  const checking = st.phase === "checking";
   return (
-    <div className="space-y-4" data-tv-gate={have ? "done" : "todo"}>
+    <div className="space-y-4" data-tv-gate={have ? "done" : skipped ? "skipped" : "todo"}>
       <section className={TC_CARD}>
         <div className="text-[12px] font-bold uppercase tracking-wide text-slate-500">Step 1 of 2 · Trial video</div>
         <h3 className="mt-1 text-[18px] font-black text-slate-900">Upload the machine's trial video</h3>
@@ -154,17 +164,25 @@ export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, v
               <div className="mt-1"><VideoLink video={have} /></div>
             </div>
           )}
+          {checking && <div data-tv-checking className="text-[13px] font-semibold text-slate-600" role="status">Checking Google Drive…</div>}
+          {skipped && (
+            <div data-tv-skipped={st.code} role="status" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
+              <div className="font-semibold"><LeadIcon e="⚠" />{st.error}</div>
+              <div className="mt-1 text-amber-800">You can fill the trial report now. The skip is recorded on the certificate.</div>
+              <button type="button" onClick={probe} data-tv-recheck className={TC_BTN_GHOST + " mt-2 !py-2"}>Check again</button>
+            </div>
+          )}
           {busy && <Progress st={st} />}
           <Problem st={st} canRetry={canRetry} onRetry={retry} />
-          {!have && !busy && <Pickers big onPick={pick} disabled={busy} />}
+          {!have && !busy && !skipped && <Pickers big onPick={pick} disabled={busy || checking} />}
           {have && !busy && isAdmin && <Pickers onPick={pick} disabled={busy} labelMain="Replace video" />}
         </div>
       </section>
-      <button type="button" onClick={onContinue} disabled={!have || busy} data-tv-continue
+      <button type="button" onClick={() => onContinue(skipped ? st.code : null)} disabled={!(have || skipped) || busy} data-tv-continue
               className={TC_BTN_PRIMARY + " w-full !py-4 !text-[16px] inline-flex items-center justify-center"} style={{ color: "#fff" }}>
         Fill trial report →
       </button>
-      {!have && <div className="text-center text-[12px] text-slate-500" data-tv-locked>The trial report unlocks after the video is uploaded.</div>}
+      {!have && !skipped && <div className="text-center text-[12px] text-slate-500" data-tv-locked>The trial report unlocks after the video is uploaded.</div>}
     </div>
   );
 }

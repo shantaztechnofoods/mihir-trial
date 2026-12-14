@@ -7,7 +7,7 @@
 //   { invoke(name, { body }) → { data, error },  put(url, blob, headers, onProgress) → { status, range, text } }.
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
-import { TV_MAX_TRIES, tvBackoffMs, tvErrorText, tvNextChunk, tvParseRange } from "./trialVideoRules.js";
+import { TV_MAX_TRIES, TV_SKIP_REASONS, tvBackoffMs, tvErrorText, tvFnCode, tvNextChunk, tvParseRange } from "./trialVideoRules.js";
 
 export const TRIAL_VIDEO_FN = "trial-video";
 
@@ -44,11 +44,12 @@ function xhrPut(url, blob, headers, onProgress) {
 }
 
 async function readFnError(error) {
-  try {
-    const ctx = error && error.context;
-    if (ctx && typeof ctx.json === "function") { const j = await ctx.json(); if (j) return { code: j.code || "failed", error: j.error || "" }; }
-  } catch { /* not JSON */ }
-  return { code: "failed", error: (error && error.message) || "" };
+  const ctx = error && error.context;
+  const status = ctx && typeof ctx.status === "number" ? ctx.status : 0;
+  const name = (error && error.name) || "";
+  let j = null;
+  try { if (ctx && typeof ctx.json === "function") j = await ctx.json(); } catch { /* not JSON (gateway page, not deployed) */ }
+  return { code: tvFnCode({ status, code: (j && j.code) || "", name }), error: (j && (j.error || j.message)) || (error && error.message) || "" };
 }
 
 function defaultDeps() {
@@ -73,13 +74,13 @@ export function createTrialVideoUploader({ dispatch, onUploaded, deps = null }) 
   let file = null, name = "", session = "", total = 0, fileId = "", stopped = false, running = false;
 
   const call = async (body) => {
-    if (!d.invoke) return { ok: false, code: "failed", error: "Video upload needs the server (this is the offline mode)." };
+    if (!d.invoke) return { ok: false, code: "unreachable", error: "Video upload needs the server (this is the offline mode)." };
     try {
       const { data, error } = await d.invoke(TRIAL_VIDEO_FN, { body });
       if (error) return { ok: false, ...(await readFnError(error)) };
       if (data && data.error) return { ok: false, code: data.code || "failed", error: data.error };
       return { ok: true, data: data || {} };
-    } catch (e) { return { ok: false, code: "network", error: String((e && e.message) || e) }; }
+    } catch (e) { return { ok: false, code: tvFnCode({ thrown: true }), error: String((e && e.message) || e) }; }
   };
   const fail = (code, error) => { dispatch({ type: "error", code, error: tvErrorText(code, error) }); };
 
@@ -89,7 +90,7 @@ export function createTrialVideoUploader({ dispatch, onUploaded, deps = null }) 
       const r = await call({ action: "finish", fileId });
       if (stopped) return;
       if (r.ok && r.data.fileId && r.data.url) { await onUploaded({ fileId: r.data.fileId, url: r.data.url, name: r.data.name || name }); return; }
-      if (!r.ok && r.code !== "network" && r.code !== "failed" && r.code !== "drive") { fail(r.code, r.error); return; }
+      if (!r.ok && r.code !== "unreachable" && r.code !== "failed" && r.code !== "drive") { fail(r.code, r.error); return; }
       if (t >= 3) { dispatch({ type: "paused", error: "The video is in Drive, but sharing it did not finish. Press Retry." }); return; }
       await d.sleep(tvBackoffMs(t));
     }
@@ -159,6 +160,8 @@ export function createTrialVideoUploader({ dispatch, onUploaded, deps = null }) 
       dispatch({ type: "pick", total });
       const r = await call({ action: "start", name, mimeType: (f && f.type) || "video/mp4", size: total });
       if (stopped) return;
+      // Never block the factory: Drive not connected / server not reachable → skip (amber), not an error.
+      if (!r.ok && TV_SKIP_REASONS.includes(r.code)) { dispatch({ type: "skip", reason: r.code }); return; }
       if (!r.ok || !r.data.sessionUrl) { fail(r.code || "failed", r.error); return; }
       session = r.data.sessionUrl;
       dispatch({ type: "session" });
@@ -175,6 +178,20 @@ export function createTrialVideoUploader({ dispatch, onUploaded, deps = null }) 
       if (!st.ok) { if (st.code === "expired") session = ""; dispatch({ type: "paused", error: st.code === "expired" ? "The upload expired. Press Upload again." : undefined }); return; }
       await loop(st.received);
     }),
+    /**
+     * Before the upload: is Drive connected and the server reachable? → "ok" | "not_connected" | "unreachable".
+     * Unreachable is asked twice (one weak-Wi-Fi blip is not a skip). An older server without "probe" → "ok".
+     */
+    probe: async () => {
+      for (let t = 1; t <= 2; t++) {
+        const r = await call({ action: "probe" });
+        if (r.ok) return r.data && r.data.connected === false ? "not_connected" : "ok";
+        if (r.code === "not_connected") return "not_connected";
+        if (r.code !== "unreachable") return "ok";
+        if (t < 2) await d.sleep(tvBackoffMs(1));
+      }
+      return "unreachable";
+    },
     /** Stop sending (screen closed). Drive drops an unfinished session by itself after a week. */
     stop: () => { stopped = true; },
     get canResume() { return !!(fileId || session); },

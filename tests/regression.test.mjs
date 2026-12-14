@@ -347,7 +347,7 @@ const AUDIT_EVENT_TYPES = [
   "critical_serial_added",      // 2026-12-14 (owner 11:49 IST): Admin / Super Admin adds a missing critical serial (serialCorrection.js, DB 103)
   "machine_serial_changed",     // 2026-12-14 (owner 11:49 IST): Admin / Super Admin changes a machine's MAIN serial (serialCorrection.js, DB 103)
   "machine_pair_joined",        // 2026-12-14 (owner 13:54 / 13:57): machines joined in Trial, one certificate (trialGroupHandlers.js, DB 104)
-  "trial_video_uploaded", "trial_video_replaced",   // 2026-12-14 (owner 17:56 / 17:58): trial video in Google Drive before the certificate (trial-certificate/handlers.js, DB 106)
+  "trial_video_uploaded", "trial_video_replaced", "trial_video_skipped",   // 2026-12-14 (owner 17:56 / 17:58): trial video in Google Drive before the certificate (trial-certificate/handlers.js, DB 107)
   "machine_pair_unjoined",      // 2026-12-14: a machine taken out of its Trial group (trialGroupHandlers.js, DB 104)
   "bom_trial_template_updated", // 2026-12-14 (owner 14:07): BOM trial report template saved (shared by linked BOMs) (bom/trialTemplateHandlers.js, DB 105)
   "bom_link_updated",           // 2026-12-14 (owner 14:07): BOMs linked for Trial / unlinked (bom/trialTemplateHandlers.js, DB 105)

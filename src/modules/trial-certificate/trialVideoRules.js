@@ -17,6 +17,13 @@ export const TV_NOT_VIDEO_TEXT = "This file is not a video. Choose the machine's
 export const TV_TOO_BIG_TEXT = "This video is bigger than 2 GB. Record a shorter video and try again.";
 export const TV_NO_PERMISSION_TEXT = "You do not have permission to upload the trial video (Machines → Finish & Transfer).";
 export const TV_QR_CAPTION = "Scan to watch the trial video";
+// 2026-12-14 (coordinator, rule 51 "never block the factory"): Drive not connected, or the trial-video
+// server not deployed / not reachable → the video is SKIPPED with an amber warning; the certificate is still
+// filled and the skip is recorded (trialVideo: { skipped: true, reason }) + audited (trial_video_skipped).
+// When Drive IS connected the video stays required.
+export const TV_SKIPPED_NOT_CONNECTED_TEXT = "Trial video skipped — Google Drive not connected (ask Admin to connect mihir.shantaz@gmail.com)";
+export const TV_SKIPPED_UNREACHABLE_TEXT = "Trial video skipped — the video upload service is not reachable (tell Admin)";
+export const TV_SKIP_REASONS = ["not_connected", "unreachable"];
 
 const pad2 = (n) => String(n).padStart(2, "0");
 
@@ -91,10 +98,28 @@ export function tvPercent(sent, total, done = false) {
 //  any step → error (code: not_connected | no_permission | bad_file | failed); error/paused → starting/uploading again.
 export const TV_IDLE = { phase: "idle", sent: 0, total: 0, tries: 0, error: "", code: "", video: null };
 
+/** Amber text for a skipped video. */
+export const tvSkipText = (reason) => (reason === "unreachable" ? TV_SKIPPED_UNREACHABLE_TEXT : TV_SKIPPED_NOT_CONNECTED_TEXT);
+
+/**
+ * One server failure → a code. Our function answers JSON { code } (not_connected, no_permission, bad_request,
+ * drive, expired). Anything else — the function not deployed (404), the gateway down (5xx without our code),
+ * a network / relay error, a thrown call — is "unreachable".
+ */
+export function tvFnCode({ status = 0, code = "", name = "", thrown = false } = {}) {
+  if (["not_connected", "no_permission", "bad_request", "drive", "expired"].includes(code)) return code;
+  if (thrown || name === "FunctionsFetchError" || name === "FunctionsRelayError") return "unreachable";
+  if ([0, 404, 500, 502, 503, 504].includes(Number(status))) return "unreachable";
+  return "failed";
+}
+
 export function tvReduce(state, ev) {
   const s = state || TV_IDLE;
   switch (ev && ev.type) {
     case "pick": return { ...TV_IDLE, phase: "starting", total: Number(ev.total) || 0 };
+    case "checking": return { ...TV_IDLE, phase: "checking" };
+    case "probed": return s.phase === "checking" || s.phase === "skipped" ? TV_IDLE : s;
+    case "skip": { const reason = ev.reason === "unreachable" ? "unreachable" : "not_connected"; return { ...TV_IDLE, phase: "skipped", code: reason, error: tvSkipText(reason) }; }
     case "session": return { ...s, phase: "uploading", tries: 0, error: "", code: "" };
     case "progress": return s.phase === "uploading" || s.phase === "retrying"
       ? { ...s, phase: "uploading", sent: Math.max(0, Math.min(s.total || Infinity, Number(ev.sent) || 0)) } : s;
@@ -127,7 +152,19 @@ export function tvSafeUrl(url) {
   return /^https:\/\/(drive|docs)\.google\.com\/[^\s"'<>]+$/.test(u) ? u : "";
 }
 
-/** The object saved on the machine (machine_log.trial_video, migration 106) and on its certificate. */
+/** The skip record saved on the certificate when the video could not be asked for (Drive not connected / server down). */
+export function tvSkipRecord(reason, user, nowIso = new Date().toISOString()) {
+  return {
+    skipped: true,
+    reason: reason === "unreachable" ? "unreachable" : "not_connected",
+    skippedBy: (user && (user.name || user.fullName || user.full_name || user.email)) || "",
+    skippedById: (user && user.id) || null,
+    skippedAt: nowIso,
+  };
+}
+export const tvIsSkip = (v) => !!(v && typeof v === "object" && v.skipped === true);
+
+/** The object saved on the machine (machine_log.trial_video, migration 107) and on its certificate. */
 export function tvRecord(file, user, nowIso = new Date().toISOString()) {
   if (!file || !file.fileId || !tvSafeUrl(file.url)) return null;
   return {
@@ -161,9 +198,9 @@ export function tvTargetIds(machine, members = null) {
   return [...new Set(ids.map(String))].map((s) => ids.find((id) => String(id) === s));
 }
 
-/** The certificate as saved: with the video when there is one; untouched (same object) when there is none. */
+/** The certificate as saved: with the video (or its skip record) when there is one; untouched (same object) when there is none. */
 export function tvCertWithVideo(cert, video) {
-  const v = tvValid(video);
+  const v = tvValid(video) || (tvIsSkip(video) ? video : null);
   if (!cert || !v) return cert;
   return { ...cert, trialVideo: v };
 }
