@@ -256,18 +256,22 @@ export function rptCommentGroups(pendingItems = [], { completedOnly = false, by 
 // Pending Stock (audit pending_fulfilled) and critical parts received on a
 // pending job (receipt verification). A part counts when the Item Master
 // flags it critical or a confirmation was captured for it.
+// 2026-12-14 (owner 11:49 / 11:54 IST): after an Admin changes the MAIN serial, rows written
+// under an earlier serial of the same machine still belong to it (machine.formerSerials,
+// set by applyMachineSerialChange in this session; the DB re-links them in migration 103).
+export const rptMachineSerials = (machine) => new Set([machine && machine.serialNo, ...((machine && Array.isArray(machine.formerSerials)) ? machine.formerSerials : [])].map((x) => String(x || "").trim()).filter(Boolean));
 export function rptCriticalItems({ machine, outwardLog = [], auditLog = [], items = {}, pendingItems = [], allUsers = [] }) {
   if (!machine) return [];
   const flat = Object.values(items || {}).flatMap((l) => (Array.isArray(l) ? l : []));
   const inv = (code) => flat.find((i) => i && i.code === code);
-  const sn = String(machine.serialNo || "");
-  const outward = (outwardLog || []).filter((e) => (machine.issueId && String(e.id) === String(machine.issueId)) || (e.ref === machine.bomKey && sn && e.serialNo === sn));
-  const issueAudit = (auditLog || []).find((a) => a.type === "outward_bom" && a.ref === machine.bomKey && sn && String(a.serialNo || "") === sn) || null;
+  const sns = rptMachineSerials(machine), isMine = (x) => sns.has(String(x || "").trim());
+  const outward = (outwardLog || []).filter((e) => (machine.issueId && String(e.id) === String(machine.issueId)) || (e.ref === machine.bomKey && isMine(e.serialNo)));
+  const issueAudit = (auditLog || []).find((a) => a.type === "outward_bom" && a.ref === machine.bomKey && isMine(a.serialNo)) || null;
   const rows = [
     ...outward.flatMap((e) => (e.items || []).map((it) => ({ src: "outward", fit: e.label === "Pending part fitted", code: it.code, name: it.name, unit: it.unit || "", qty: Number(it.issueQty) || 0, ci: it.criticalInput || null,
       when: (issueAudit && issueAudit.ts) || e.date || "", by: (issueAudit && issueAudit.user) || "",
       via: it.criticalInput && it.criticalInput.notIssued ? "Not issued at BOM Outward" : "Issued with BOM" }))),
-    ...(auditLog || []).filter((a) => a.type === "pending_fulfilled" && sn && String(a.serialNo || "") === sn)
+    ...(auditLog || []).filter((a) => a.type === "pending_fulfilled" && isMine(a.serialNo))
       .map((a) => ({ code: a.itemCode, name: a.itemName, unit: "", qty: Number(a.qty) || 0, ci: (a.details && a.details.criticalInput) || null,
         when: a.ts || a.date || "", by: a.user || "", via: "Given later from Pending Stock" })),
     ...(pendingItems || []).filter((p) => String(p.machineId) === String(machine.id) && p.critical && pendingItemIsPart(p)).map((p) => {
@@ -305,8 +309,8 @@ export function rptCriticalItems({ machine, outwardLog = [], auditLog = [], item
 // them that are not in the critical rows.
 export function rptIssuedLineCounts({ machine, outwardLog = [], critical = [] }) {
   if (!machine) return { issued: 0, other: 0 };
-  const sn = String(machine.serialNo || "");
-  const outward = (outwardLog || []).filter((e) => (machine.issueId && String(e.id) === String(machine.issueId)) || (e.ref === machine.bomKey && sn && e.serialNo === sn));
+  const sns = rptMachineSerials(machine);
+  const outward = (outwardLog || []).filter((e) => (machine.issueId && String(e.id) === String(machine.issueId)) || (e.ref === machine.bomKey && sns.has(String(e.serialNo || "").trim())));
   const codes = new Set(outward.flatMap((e) => (e.items || []).filter((it) => it && it.code && (Number(it.issueQty) || 0) > 0).map((it) => it.code)));
   const crit = new Set((critical || []).map((r) => r.code));
   return { issued: codes.size, other: [...codes].filter((c) => !crit.has(c)).length };

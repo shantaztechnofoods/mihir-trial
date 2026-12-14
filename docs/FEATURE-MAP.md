@@ -613,7 +613,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   serial. Supabase: `correct_critical_serial` (migration 084, SECURITY DEFINER, active super_admin only, same checks, audit row in the same
   transaction; `outwardStore.correctCriticalSerial`). Local mode: the app's copy + `logAudit` type **`critical_serial_corrected`** (old → new,
   machine, item, source record, reason). Stock and quantities never change; the machine and customer reports read the corrected record.
-  Admin, Production Head and every other role see no pencil. Tests: `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`,
+  Admin got the pencil too on 2026-12-14 (see below); Production Head and every other role see no pencil. Tests: `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`,
   `tests/db/084_correct_critical_serial_tests.sql`.
 * **Serials on every Machine Tracker card — any stage, on hold too** (owner 2026-12-10 15:09 IST: "सुपर एडमिन ... मशीन प्रोडक्शन लाइन में से भी
   किधर भी ... सीरियल नंबर को चेंज कर सकना चाहिए आसानी से ... लाइक मैकेनिकल में है ... ये हटा दिया है, दूसरा सीरियल नंबर का ये माल लगा रहा हूँ, तो मैं
@@ -623,6 +623,23 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   quick reasons **Typing mistake** / **Part replaced (new part fitted)** (`SERIAL_FIX_REASONS`, `composeSerialReason`) plus own words — a quick
   reason alone is enough. Audit keeps old → new, stage, reason and reason kind. Same handler and DB function (084) as on the rack; a held machine
   stays on hold. Serials are never cut: full text, wrapping when longer than the cell (one per row with a 44 px pencil on a phone).
+* **Admin edits serial numbers — any stage, Ready too; add a missing serial; change the MAIN serial** (owner 2026-12-14 11:49 IST: "मैं रेडी मशीन में
+  भी सीरियल नंबर डाल सकता हूँ या फिर चेंज कर सकता हूँ, एडमिन, राइट। एडमिन मेन सीरियल नंबर जो है ना मशीन का, वो भी चेंज कर सकना चाहिए"). For **Admin
+  and Super Admin** only (`canEditMachineSerials`; MachinePage passes `onCorrect` / `onAdd` / `onChangeMain` when `isAdminUser`): the card button
+  shows on every machine (label **"Edit serials"** when it has no critical part) and its sheet is titled **"Edit serial numbers"**. On top, **"Machine
+  serial number"** with **Change** (`data-machine-serial-change`) → "Change machine serial number" sheet → new serial + reason → Are you sure? old → new →
+  **Save new serial** → `handleChangeMachineSerial` (`machine-tracker/serialCorrection.js`): refused when another machine of the same model has it (any
+  stage, Ready too) or the other rack set of the same size does (`machineSerialClash`); the machine row, its BOM issue rows and Pending Stock rows take
+  the new serial in one transaction (`applyMachineSerialChange`); the old serial goes to the new column `machine_log.former_serials`
+  (`formerSerials`; audit rows are immutable, hand-overs final), and the reports match `rptMachineSerials` (current + former), so the BOM
+  issuer and parts given later from Pending Stock never drop off — every report, certificate and PDF shows the NEW main and component serials. On each part with fewer serials than its issued qty
+  (or a critical part issued without any): **+ Add serial** (`data-serial-add`, `serialAddTarget`) → "Add serial number" → **Save serial** →
+  `handleAddCriticalSerial` (appends to the BOM issue row's `criticalInput.serials`; a Confirmed / not-issued / non-critical part takes none). The
+  pencil (`handleCorrectCriticalSerial`) now works for Admin too. Supabase: migration **103** — `correct_critical_serial` (Admin allowed),
+  `add_critical_serial`, `change_machine_serial` (SECURITY DEFINER, active super_admin / Admin only, reason 3+ letters, stale value refused,
+  duplicates refused, one audit row in the same transaction: **`critical_serial_added`**, **`machine_serial_changed`**, old → new, stage, reason);
+  `outwardStore.addCriticalSerial` / `changeMachineSerial`. Stock never changes. Every other role sees the serials read-only, as before. Tests:
+  `tests/mtAdminSerialEdit103.test.mjs`, `tests/rackCriticalSerials.test.mjs`, `tests/e2e/rack-critical-serials.mjs`, `tests/db/103_mt_admin_serial_edit_tests.sql`.
 * **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
@@ -1117,6 +1134,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 28a. Critical part serials of a machine on the rack, one tap from the rack card (read-only; owner 2026-12-10).
 28b. Super Admin corrects a wrongly typed critical serial (reason, duplicate check, audit; owner 2026-12-10 14:35).
 28c. Serials button on every Machine Tracker card (any stage, on hold too) with the same Super Admin correction and quick reasons (owner 2026-12-10 15:09).
+28d. Admin and Super Admin edit serials on any machine, Ready too: correct, add a missing critical serial, change the MAIN machine serial (reason, duplicate check, audit; owner 2026-12-14 11:49).
 29. Serial-based Start Production with "Before Starting Work" checklist.
 30. Finish & Transfer with checklist, team and late narration.
 31. Accept with signature, team snapshot and optional password.

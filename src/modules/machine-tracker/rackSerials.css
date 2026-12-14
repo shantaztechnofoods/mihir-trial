@@ -180,3 +180,18 @@
   .rcs-sn:has(.rcs-fix) .rcs-n { padding-top: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .rcs-chip, .rcs-fix, .rcs-btn-1, .rcs-btn-2, .rcs-card-btn, .rcs-fix-kind { transition: none; } .rcs-chip:active, .rcs-btn-1:active, .rcs-btn-2:active, .rcs-card-btn:active { transform: none; } }
+
+/* 2026-12-14 11:49 IST (owner): Admin / Super Admin — the machine's MAIN serial with "Change",
+   and "+ Add serial" on a part whose serials are not all recorded. Same tokens as the sheet. */
+.rcs-main { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 10px 12px;
+  border-radius: 12px; background: var(--p-s2, #F5F8F9); box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4); }
+.rcs-main-k { font-size: 12px; font-weight: 700; color: var(--p-tx3, #56696E); }
+.rcs-main-sn { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 15px; font-weight: 800; color: var(--p-tx1, #0C1B1E); overflow-wrap: anywhere; }
+.rcs-add { flex: none; min-height: 36px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 800; cursor: pointer;
+  color: var(--p-pri, #007680); background: transparent; border: 1px solid var(--p-pri, #007680); transition: background-color .15s ease-out, transform .12s ease-out; }
+.rcs-part .rcs-add { margin-top: 8px; }
+.rcs-add:active { transform: scale(.97); }
+.rcs-add:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+@media (hover: hover) and (pointer: fine) { .rcs-add:hover { background: color-mix(in srgb, var(--p-pri, #007680) 10%, transparent); } }
+@media (max-width: 767px) { .rcs-add { min-height: 44px; font-size: 14px; } }
+@media (prefers-reduced-motion: reduce) { .rcs-add { transition: none; } .rcs-add:active { transform: none; } }
