@@ -5,6 +5,7 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { uploadItemMedia } from "../../utils/storage.js";
 import { PHYSICAL_RACK_LAYOUT, rackOfBom, physicalRackFamily, physicalRackSlots } from "../../utils/rackSlots.js";
 import { DURATION_DEPTS } from "./bomDurations.js";
+import { failMessage } from "../../utils/failMessage.js";
 
 // Migration 061 — one machine photo per BOM. Same uploader as the Item Master
 // photo (uploadItemMedia → item-media bucket in Supabase mode, small data: URL
@@ -21,7 +22,7 @@ export function BomPhotoField({ value, onChange }) {
     setErr(""); setBusy(true);
     try {
       const res = await uploadItemMedia("bom-photos", file);
-      if (!res.ok) { setErr("Photo upload failed: " + res.error); return; }
+      if (!res.ok) { setErr(failMessage("upload the photo", res.error)); return; }
       onChange(res.url);
     } finally { setBusy(false); }
   };

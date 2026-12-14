@@ -301,7 +301,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
             <div role="status" className="lg-notice">
               {notice}
               {onRetry && (
-                <button type="button" onClick={onRetry} className="lg-retry">Retry</button>
+                <button type="button" onClick={onRetry} className="lg-retry">Try again</button>
               )}
             </div>
           )}
