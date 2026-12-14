@@ -16,7 +16,7 @@ const newLocalGroupId = () => `tg-${Date.now().toString(36)}-${Math.random().toS
 export function createTrialGroupHandlers(shell) {
   const { currentUser, machineLog, setMachineLog, logAudit, canDo } = shell;
   const who = () => canJoinTrialGroup({ currentUser, canDo, myDepartments: (currentUser && currentUser.departments) || [], unscoped: trialGroupUnscoped(canDo) });
-  const find = (id) => (machineLog || []).find((x) => x && String(x.id) === String(id));
+  const find = (id) => (machineLog || []).find((x) => x && sameId(x.id, id));
   const label = (m) => `${m.bomKey} ${machineShortLabel(m)}`;
 
   const handleJoinTrialGroup = async ({ machineId, partnerId }) => {
@@ -24,7 +24,7 @@ export function createTrialGroupHandlers(shell) {
     if (!who()) return { success: false, error: "Only Trial (Finish & Transfer), Admin or Super Admin can join machines." };
     const a = find(machineId), b = find(partnerId);
     if (!a || !b) return { success: false, error: "Machine not found" };
-    if (String(a.id) === String(b.id)) return { success: false, error: "Pick another machine to join." };
+    if (sameId(a.id, b.id)) return { success: false, error: "Pick another machine to join." };
     for (const m of [a, b]) if (!inTrialAccepted(m)) return { success: false, error: `${label(m)} is not waiting in Trial — accept it in Trial first.` };
     if (a.trialGroupId && b.trialGroupId) return { success: false, error: sameId(a.trialGroupId, b.trialGroupId) ? "These machines are already joined." : "Both machines are already joined with other machines — unjoin one first." };
     const gid0 = a.trialGroupId || b.trialGroupId;
@@ -39,7 +39,7 @@ export function createTrialGroupHandlers(shell) {
     } else {
       gid = gid0 || newLocalGroupId();
     }
-    setMachineLog((prev) => prev.map((m) => (String(m.id) === String(a.id) || String(m.id) === String(b.id) ? { ...m, trialGroupId: gid } : m)));
+    setMachineLog((prev) => prev.map((m) => (sameId(m.id, a.id) || sameId(m.id, b.id) ? { ...m, trialGroupId: gid } : m)));
     if (!isSupabaseEnabled()) {
       const members = [...(machineLog || []).filter((x) => x && gid0 && sameId(x.trialGroupId, gid0)), ...[a, b].filter((x) => !x.trialGroupId)];
       logAudit({
@@ -66,7 +66,7 @@ export function createTrialGroupHandlers(shell) {
       if (!r.success) return { success: false, error: r.error || "Could not unjoin the machine" };
     }
     const dissolve = members.length <= 2;   // one left on its own: single again (same as the database)
-    setMachineLog((prev) => prev.map((x) => ((dissolve ? sameId(x.trialGroupId, gid) : String(x.id) === String(m.id)) ? { ...x, trialGroupId: null } : x)));
+    setMachineLog((prev) => prev.map((x) => ((dissolve ? sameId(x.trialGroupId, gid) : sameId(x.id, m.id)) ? { ...x, trialGroupId: null } : x)));
     if (!isSupabaseEnabled()) {
       logAudit({
         type: "machine_pair_unjoined", module: "Machine",
@@ -89,7 +89,7 @@ export function createTrialGroupHandlers(shell) {
  * @returns the first machine's result, plus { group: n, sent: [...ids] } for a group.
  */
 export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine, payload, readyBlock = () => "") {
-  const fresh = (machineLog || []).find((x) => x && String(x.id) === String(machine.id)) || machine;
+  const fresh = (machineLog || []).find((x) => x && sameId(x.id, machine.id)) || machine;
   const members = trialGroupMembers(machineLog, fresh);
   if (members.length < 2) return onFinishTransfer(payload);
   // A machine of the group already sent to Ready (an earlier send stopped half-way) is skipped;

@@ -1,5 +1,6 @@
 // src/modules/machine-tracker/StaffMyDashboard.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import React, { useEffect } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { useSwap } from "../../shared/ui/useSwap.js";
@@ -33,7 +34,7 @@ export function StaffMyDashboard({ departments = [], handovers = [], deptRatings
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
   const thisWeek = done.filter((h) => Date.parse(h.sentAt) >= weekStart).length;
   const thisMonth = done.filter((h) => Date.parse(h.sentAt) >= monthStart).length;
-  const machineOf = (h) => (machineLog || []).find((m) => String(m.id) === String(h.machineId)) || null;
+  const machineOf = (h) => (machineLog || []).find((m) => sameId(m.id, h.machineId)) || null;
   const card = { background: "var(--surface-card, #fff)", border: "1px solid var(--border-subtle, rgba(17,24,39,0.1))" };
   return (
     <div data-my-dashboard role="dialog" aria-modal="true" aria-label="My Dashboard"

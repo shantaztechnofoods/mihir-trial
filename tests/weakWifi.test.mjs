@@ -211,7 +211,7 @@ test("duplicate transfer: Finish & Transfer reuses one send key and adopts its o
   assert.match(src, /let res = adopt \? \{ success: true, handover: adopt, adopted: true \} : await handoverCreate\(payload\);\n\s*if \(!res\.success\) \{\n[\s\S]{0,600}if \(!mayAdoptAfterCreateFailure\(\{ retryOfSend, error: res\.error \}\)\) return \{ success: false, error: SENT_ELSEWHERE_MSG \};\n\s*const found = await fetchPendingHandoverForMachine\(machineId\);\n\s*if \(found\.success && isAdoptableHandover\(found\.handover, adoptMatch\)\)/);
   // the job saves are idempotent (Retry never inserts a second job)
   assert.match(src, /const saveJob = idempotentSave\(\{\n\s*checkFirst: !!res\.adopted,/);
-  assert.match(src, /setHandovers\(\(prev\) => \[res\.handover, \.\.\.prev\.filter\(\(h\) => h\.id !== res\.handover\.id\)\]\)/);
+  assert.match(src, /setHandovers\(\(prev\) => \[res\.handover, \.\.\.prev\.filter\(\(h\) => !sameId\(h\.id, res\.handover\.id\)\)\]\)/);
   const page = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(page, /const sendKey = finishModal\.sendKey \|\| newSendKey\(\);/);
   assert.match(page, /actingMainEmployeeId: null,\n\s*sendKey,/);
