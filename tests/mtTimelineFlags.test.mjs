@@ -1,0 +1,68 @@
+// tests/mtTimelineFlags.test.mjs — owner 2026-12-14 13:37: the Active Builds
+// card timeline shows, right on the stuck stage, a red HOLD pill (ON HOLD) or an
+// amber "Waiting accept" pill that turns red "Accept · Late" past the accept
+// window (src/modules/machine-tracker/timelineFlags.js, display only).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { timelineFlags } from "../src/modules/machine-tracker/timelineFlags.js";
+import { holdInfo } from "../src/modules/machine-tracker/machineJobsView.js";
+
+const NOW = Date.parse("2026-12-14T08:00:00Z");   // a Monday (working day)
+const m = (x = {}) => ({ id: 7, stage: "Mechanical", currentDepartment: "Mechanical", status: "in_progress", ...x });
+const ho = (x = {}) => ({ id: 1, machineId: 7, status: "pending", fromDepartment: "Mechanical", toDepartment: "Electrical", sentAt: new Date(NOW - 10 * 60000).toISOString(), acceptTimeoutMinutes: 60, ...x });
+
+test("ON HOLD → HOLD pill on the holding stage with department and reason in the tooltip", () => {
+  const machine = m({ holdActive: true, holdReason: "motor noise" });
+  const f = timelineFlags({ machine, hold: holdInfo(machine), nowMs: NOW });
+  assert.equal(f.holdStage, "Mechanical");
+  assert.equal(f.holdTip, "On hold in Mechanical — motor noise");
+  assert.equal(f.acceptStage, "");
+});
+
+test("no hold → no HOLD pill; missing reason says so", () => {
+  assert.equal(timelineFlags({ machine: m(), nowMs: NOW }).holdStage, "");
+  const machine = m({ holdActive: true, holdReason: "" });
+  assert.match(timelineFlags({ machine, hold: holdInfo(machine), nowMs: NOW }).holdTip, /no reason recorded/);
+});
+
+test("hold in Assembly (not on the timeline) gives a tooltip but no stage", () => {
+  const machine = m({ stage: "Assembly", currentDepartment: "Assembly", holdActive: true, holdReason: "x" });
+  const f = timelineFlags({ machine, hold: holdInfo(machine), nowMs: NOW });
+  assert.equal(f.holdStage, "");
+  assert.equal(f.holdTip, "On hold in Assembly — x");
+});
+
+test("pending hand-over inside the window → amber Waiting accept on the receiving stage", () => {
+  const f = timelineFlags({ machine: m(), handover: ho(), nowMs: NOW });
+  assert.equal(f.acceptStage, "Electrical");
+  assert.equal(f.acceptLate, false);
+  assert.equal(f.acceptLabel, "Waiting accept");
+  assert.match(f.acceptTip, /Waiting for Electrical to accept \(sent by Mechanical\)/);
+});
+
+test("past the accept timeout → red Accept · Late", () => {
+  const f = timelineFlags({ machine: m(), handover: ho({ sentAt: new Date(NOW - 3 * 3600000).toISOString() }), nowMs: NOW });
+  assert.equal(f.acceptStage, "Electrical");
+  assert.equal(f.acceptLate, true);
+  assert.equal(f.acceptLabel, "Accept · Late");
+  assert.match(f.acceptTip, /Not accepted in time by Electrical/);
+});
+
+test("rack hand-over not yet released, other machine, accepted, or Ready machine → no accept pill", () => {
+  assert.equal(timelineFlags({ machine: m(), handover: ho({ releaseRequired: true, releasedAt: null }), nowMs: NOW }).acceptStage, "");
+  assert.equal(timelineFlags({ machine: m(), handover: ho({ machineId: 8 }), nowMs: NOW }).acceptStage, "");
+  assert.equal(timelineFlags({ machine: m(), handover: ho({ status: "accepted" }), nowMs: NOW }).acceptStage, "");
+  assert.equal(timelineFlags({ machine: m({ status: "completed" }), handover: ho(), nowMs: NOW }).acceptStage, "");
+});
+
+test("the Active Builds card stepper renders both pills from timelineFlags", () => {
+  const src = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
+  assert.match(src, /timelineFlags\(\{ machine, hold: cardHold, handover: machineHandover\(machine\)/);
+  assert.match(src, /<StagePills stage=\{stage\} idx=\{idx\}/);
+  assert.match(src, /<OffTimelineHoldPill flags=\{tl\}/);
+  const pills = readFileSync(new URL("../src/modules/machine-tracker/TimelinePills.jsx", import.meta.url), "utf8");
+  assert.match(pills, /data-tl-hold=\{mid\}/);
+  assert.match(pills, /data-tl-accept=\{mid\}/);
+  assert.match(pills, /<PauseIcon \/>HOLD/);
+});
