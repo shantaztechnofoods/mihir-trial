@@ -205,3 +205,95 @@ export function composeSerialReason(kind, text) {
   const k = SERIAL_FIX_REASONS.find((r) => r.key === kind);
   return [k ? k.label : "", String(text || "").trim()].filter(Boolean).join(" — ");
 }
+
+// ── 2026-12-14 11:49 IST (owner) — Admin too; add a missing serial; change the MAIN serial ──
+// "मैं रेडी मशीन में भी सीरियल नंबर डाल सकता हूँ या फिर चेंज कर सकता हूँ, एडमिन, राइट। एडमिन मेन
+// सीरियल नंबर जो है ना मशीन का, वो भी चेंज कर सकना चाहिए". Same rules as the database
+// functions add_critical_serial / change_machine_serial (migration 103).
+export const canEditMachineSerials = (user) => !!user && ["super_admin", "Admin"].includes(user.role);
+
+// Where a MISSING serial of part `code` can be written on `machine`: the first BOM
+// issue line of that part with fewer serials than its issued qty, not a part left
+// out, not a "Confirmed" (checkbox) part; a line without criticalInput only when
+// the Item Master marks the part critical. null when every serial is recorded.
+export function serialAddTarget({ machine, outwardLog = [], items = {} }, code) {
+  if (!machine || !code) return null;
+  const flat = Object.values(items || {}).flatMap((l) => (Array.isArray(l) ? l : []));
+  const critical = flat.some((i) => i && i.code === code && i.isCritical);
+  for (const e of machineIssueRows(machine, outwardLog)) {
+    for (const it of e.items || []) {
+      if (!it || it.code !== code) continue;
+      const ci = it.criticalInput && typeof it.criticalInput === "object" ? it.criticalInput : null;
+      if (ci && (ci.notIssued || ci.type === "checkbox")) continue;
+      if (!ci && !critical) continue;
+      const have = serialsOf(ci).filter((s) => String(s).trim()).length;
+      if ((Number(it.issueQty) || 0) > have) return { source: "outward", recordId: e.id, have, qty: Number(it.issueQty) || 0 };
+    }
+  }
+  return null;
+}
+
+// The app's copy of the BOM issue row with serial `newSerial` added to part `code`.
+export function applyOutwardSerialAdd(outwardLog = [], recordId, code, newSerial, items = {}) {
+  const n = String(newSerial).trim();
+  let done = false;
+  return (outwardLog || []).map((e) => {
+    if (done || !e || String(e.id) !== String(recordId)) return e;
+    const lines = (e.items || []).map((it) => {
+      if (done || !it || it.code !== code) return it;
+      const t = serialAddTarget({ machine: { issueId: e.id }, outwardLog: [{ ...e, items: [it] }], items }, code);
+      if (!t) return it;
+      done = true;
+      const ci = it.criticalInput && typeof it.criticalInput === "object" ? it.criticalInput : {};
+      return { ...it, criticalInput: { ...ci, type: "serial", serials: [...serialsOf(ci).filter((s) => String(s).trim()), n] } };
+    });
+    return done ? { ...e, items: lines } : e;
+  });
+}
+
+// Add-a-serial form: typed, ≤ 80, a reason of 3+ letters or digits. "" when fine.
+export function serialAddError({ newSerial, reason }) {
+  const n = String(newSerial == null ? "" : newSerial).trim();
+  if (!n) return "Type the serial number";
+  if (n.length > 80) return "Serial number is too long (80 characters at most)";
+  if (String(reason || "").replace(/[^\p{L}\p{N}]/gu, "").length < 3) return "Write the reason (3 letters or more)";
+  return "";
+}
+
+// Main machine serial: the form rules, then the clash with another machine of the
+// same model (any stage, any status) or the other rack set of the same size.
+export function machineSerialError({ oldSerial, newSerial, reason }) {
+  const n = String(newSerial == null ? "" : newSerial).trim();
+  if (!n) return "Type the new machine serial number";
+  if (n.length > 80) return "Serial number is too long (80 characters at most)";
+  if (n === String(oldSerial == null ? "" : oldSerial).trim()) return "The new serial number is the same as the old one";
+  if (String(reason || "").replace(/[^\p{L}\p{N}]/gu, "").length < 3) return "Write the reason for the change (3 letters or more)";
+  return "";
+}
+export function machineSerialClash(machineLog = [], machine, newSerial) {
+  const t = norm(newSerial);
+  if (!machine || !t || t === norm(machine.serialNo)) return null;
+  const size = (slot) => (String(slot || "").match(/^[MR]-(\d+)-/) || [])[1] || "";
+  for (const m of machineLog || []) {
+    if (!m || String(m.id) === String(machine.id)) continue;
+    if (m.bomKey === machine.bomKey && (m.formerSerials || []).some((f) => norm(f) === t)) return { label: `another ${m.bomKey} machine (its earlier serial)` };
+    if (norm(m.serialNo) !== t) continue;
+    if (m.bomKey === machine.bomKey) return { label: `another ${m.bomKey} machine (${m.status === "completed" || m.stage === "Ready" ? "Ready" : m.stage || "—"})` };
+    if (machine.rackSlot && m.rackSlot && size(m.rackSlot) === size(machine.rackSlot) && m.status !== "completed" && ["BOM Issued", "Assembly"].includes(m.stage)) return { label: `the machine on rack set ${String(m.rackSlot).replace(/^R-/, "M-")}` };
+  }
+  return null;
+}
+
+// The app's copies after a main-serial change: the machine row, its BOM issue rows
+// and its Pending Stock rows (the links that use the serial). formerSerials lets the
+// reports (rptMachineSerials) still find rows written under the old serial (Pending
+// Stock hand-outs in the audit trail); the DB re-links those in migration 103.
+export function applyMachineSerialChange({ machineLog = [], outwardLog = [], pendingLog = [] }, machine, newSerial) {
+  const n = String(newSerial).trim(), o = String((machine && machine.serialNo) || "").trim();
+  const mine = new Set(machineIssueRows(machine, outwardLog).map((e) => String(e.id)));
+  return {
+    machineLog: (machineLog || []).map((m) => (m && String(m.id) === String(machine.id) ? { ...m, serialNo: n, formerSerials: [...(Array.isArray(m.formerSerials) ? m.formerSerials : []), o].filter((x, i, l) => x && x !== n && l.indexOf(x) === i) } : m)),
+    outwardLog: (outwardLog || []).map((e) => (e && mine.has(String(e.id)) && String(e.serialNo || "").trim() === o ? { ...e, serialNo: n } : e)),
+    pendingLog: (pendingLog || []).map((p) => (p && String(p.serialNo || "").trim() === o && o && ((machine.issueId && String(p.issueId) === String(machine.issueId)) || (!p.issueId && p.bomKey === machine.bomKey)) ? { ...p, serialNo: n } : p)),
+  };
+}

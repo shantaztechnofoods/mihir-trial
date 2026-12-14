@@ -16,7 +16,7 @@
 // every piece of this view lives here and MachinePage only places it.
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { filterRackCritical, rackCriticalView, sourceRangeLabel, locateSerial, findSerialElsewhere, serialCorrectionError, SERIAL_FIX_REASONS, composeSerialReason } from "./rackSerials.js";
+import { filterRackCritical, rackCriticalView, sourceRangeLabel, locateSerial, findSerialElsewhere, serialCorrectionError, SERIAL_FIX_REASONS, composeSerialReason, serialAddTarget, serialAddError, machineSerialError, machineSerialClash } from "./rackSerials.js";
 import { flagField } from "../pending-jobs/index.js";
 import { rptCriticalItems, rptWhen } from "../reports/index.js";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
@@ -78,7 +78,10 @@ export function RackSerialsTabLabel({ machine, data }) {
 // Machine Tracker card (any stage, on hold too) opens the same Critical Serials
 // view in its own sheet — read-only, plus the Super Admin's pencil. Portal to
 // <body> so a moving / transformed card never clips the fixed sheet.
-export function MachineSerialsButton({ machine, data, onCorrect = null }) {
+// 2026-12-14 11:49 IST (owner): Admin / Super Admin also get "+ Add serial" on a part with a
+// missing serial and "Change" on the machine's MAIN serial (onAdd / onChangeMain, passed by
+// MachinePage for admins only); for them the button shows even when no part is critical.
+export function MachineSerialsButton({ machine, data, onCorrect = null, onAdd = null, onChangeMain = null }) {
   const [open, setOpen] = useState(false);
   const cv = rackCritFor(data, machine);
   const btnRef = useRef(null);
@@ -92,25 +95,25 @@ export function MachineSerialsButton({ machine, data, onCorrect = null }) {
     window.addEventListener("keydown", onKey, true);
     return () => { window.removeEventListener("keydown", onKey, true); try { if (btn && btn.isConnected) btn.focus(); } catch { /* focus only */ } };
   }, [open]);
-  if (!machine || !cv || !cv.items) return null;
+  if (!machine || !cv || (!cv.items && !onChangeMain)) return null;
   const who = `${machine.bomLabel || machine.bomKey || "Machine"}${machine.serialNo ? ` · ${machine.serialNo}` : ""}`;
   return (
     <>
       <button ref={btnRef} type="button" data-machine-serials-btn={machine.id} className="rcs-card-btn" onClick={() => setOpen(true)} aria-haspopup="dialog"
-              title={`${cv.items} critical part${cv.items === 1 ? "" : "s"} · ${cv.serialCount} serial number${cv.serialCount === 1 ? "" : "s"}`}>
-        <LeadIcon e="🔖" />{cv.serialCount ? `Serials (${cv.serialCount})` : `Critical parts (${cv.items})`}
+              title={`${onChangeMain ? "Edit serial numbers · " : ""}${cv.items} critical part${cv.items === 1 ? "" : "s"} · ${cv.serialCount} serial number${cv.serialCount === 1 ? "" : "s"}`}>
+        <LeadIcon e="🔖" />{cv.serialCount ? `Serials (${cv.serialCount})` : cv.items ? `Critical parts (${cv.items})` : "Edit serials"}
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={kbRef} className="modal-backdrop rcs-view-backdrop" data-machine-serials-sheet={machine.id} onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={`Critical serials — ${who}`} className="rcs-view">
+          <div role="dialog" aria-modal="true" aria-label={`${onChangeMain ? "Edit serial numbers" : "Critical serials"} — ${who}`} className="rcs-view">
             <div className="rcs-sheet-head">
               <div className="min-w-0">
-                <div className="rcs-sheet-title">Critical serials</div>
+                <div className="rcs-sheet-title">{onChangeMain ? "Edit serial numbers" : "Critical serials"}</div>
                 <div className="rcs-sheet-sub">{who}{machine.stage ? ` · ${machine.stage}` : ""}{machine.holdActive ? " · ON HOLD" : ""}</div>
               </div>
               <button ref={closeRef} type="button" aria-label="Close" className="rcs-sheet-x" onClick={() => setOpen(false)}>✕</button>
             </div>
-            <div className="rcs-view-body"><RackCriticalSerials machine={machine} view={cv} data={data} onCorrect={onCorrect} /></div>
+            <div className="rcs-view-body"><RackCriticalSerials machine={machine} view={cv} data={data} onCorrect={onCorrect} onAdd={onAdd} onChangeMain={onChangeMain} /></div>
           </div>
         </div>, document.body)}
     </>
@@ -120,15 +123,15 @@ export function MachineSerialsButton({ machine, data, onCorrect = null }) {
 // onCorrect: the Super Admin's handleCorrectCriticalSerial, or null for every
 // other login (MachinePage passes it only for role super_admin) — then no
 // pencil is drawn and the view stays read-only.
-export function RackSerialsPanel({ machine, data, onCorrect = null }) {
-  return <RackCriticalSerials machine={machine} view={machine ? rackCritFor(data, machine) : null} data={data} onCorrect={onCorrect} />;
+export function RackSerialsPanel({ machine, data, onCorrect = null, onAdd = null, onChangeMain = null }) {
+  return <RackCriticalSerials machine={machine} view={machine ? rackCritFor(data, machine) : null} data={data} onCorrect={onCorrect} onAdd={onAdd} onChangeMain={onChangeMain} />;
 }
 
 const pad = (n, width) => String(n).padStart(width, "0");
 
-export function RackCriticalSerials({ machine, view, data = null, onCorrect = null }) {
+export function RackCriticalSerials({ machine, view, data = null, onCorrect = null, onAdd = null, onChangeMain = null }) {
   const [q, setQ] = useState("");
-  const [fix, setFix] = useState(null);   // { code, name, serial, n } — the serial being corrected (Super Admin)
+  const [fix, setFix] = useState(null);   // { code, name, serial, n } — the serial being corrected; { mode: "add" | "main" } (Admin / Super Admin, 2026-12-14)
   if (!machine) {
     return (
       <div data-rack-serials="empty" className="rcs-empty">
@@ -138,18 +141,32 @@ export function RackCriticalSerials({ machine, view, data = null, onCorrect = nu
     );
   }
   const who = machine.serialNo || machine.bomKey || "this machine";
+  // 2026-12-14 11:49 IST (owner): the machine's MAIN serial with a Change button (Admin / Super Admin).
+  const mainRow = onChangeMain ? (
+    <div className="rcs-main" data-machine-serial-main={machine.id}>
+      <div className="min-w-0"><div className="rcs-main-k">Machine serial number</div><div className="rcs-main-sn" data-machine-serial-now>{machine.serialNo || "—"}</div></div>
+      <button type="button" className="rcs-add" data-machine-serial-change onClick={() => setFix({ mode: "main", serial: machine.serialNo || "" })}>Change</button>
+    </div>
+  ) : null;
+  const sheet = fix && (onCorrect || onAdd || onChangeMain) && typeof document !== "undefined"
+    ? createPortal(<CorrectSerialSheet machine={machine} data={data} fix={fix} onCorrect={fix.mode === "main" ? onChangeMain : fix.mode === "add" ? onAdd : onCorrect} onClose={() => setFix(null)} />, document.body) : null;
   if (!view || !view.items) {
     return (
-      <div data-rack-serials="none" className="rcs-empty">
-        <div className="rcs-empty-title">No critical parts on this machine</div>
-        <div className="rcs-empty-sub">{who} has no part marked critical in its BOM issue or pending jobs.</div>
-      </div>
+      <>
+        {mainRow}
+        <div data-rack-serials="none" className="rcs-empty">
+          <div className="rcs-empty-title">No critical parts on this machine</div>
+          <div className="rcs-empty-sub">{who} has no part marked critical in its BOM issue or pending jobs.</div>
+        </div>
+        {sheet}
+      </>
     );
   }
   const rows = filterRackCritical(view.rows, q);
   const allOk = view.open === 0;
   return (
     <div data-rack-serials={machine.serialNo || machine.id} className="rcs">
+      {mainRow}
       <div className="rcs-head">
         <dl className="rcs-stats" aria-label={`Critical parts of ${who}`}>
           <div className="rcs-stat"><dt>Critical parts</dt><dd data-rcs-parts>{view.items}</dd></div>
@@ -187,7 +204,7 @@ export function RackCriticalSerials({ machine, view, data = null, onCorrect = nu
                       <span className="rcs-n">{pad(i + 1, width)}</span>
                       <span className="rcs-sn-text">{s}</span>
                       {onCorrect && (locateSerial({ machine, ...(data || {}) }, r.code, s) || {}).editable && (
-                        <button type="button" className="rcs-fix" data-serial-fix={s} aria-label={`Correct serial ${s}`} title="Correct this serial number (Super Admin)"
+                        <button type="button" className="rcs-fix" data-serial-fix={s} aria-label={`Correct serial ${s}`} title="Correct this serial number (Admin)"
                                 onClick={() => setFix({ code: r.code, name: r.name, serial: s, n: i + 1, of: r.serials.length })}>
                           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></svg>
                         </button>
@@ -197,6 +214,10 @@ export function RackCriticalSerials({ machine, view, data = null, onCorrect = nu
                 </ol>
               )}
               {r.missing > 0 && <div className="rcs-note" data-tone="warn">{r.missing} serial{r.missing === 1 ? "" : "s"} not recorded yet.</div>}
+              {onAdd && r.status !== "not_issued" && serialAddTarget({ machine, ...(data || {}) }, r.code) && (
+                <button type="button" className="rcs-add" data-serial-add={r.code} aria-label={`Add a serial number for ${r.name}`}
+                        onClick={() => setFix({ mode: "add", code: r.code, name: r.name, serial: "", n: r.serials.length + 1, of: Math.max(r.qty, r.serials.length + 1) })}>+ Add serial</button>
+              )}
               {r.verifyOnly && <div className="rcs-note">{r.status === "verified" ? "No serial number on this part — checked and confirmed at issue." : "No serial number or check recorded for this part yet."}</div>}
               {r.status === "not_issued" && <div className="rcs-note" data-tone="warn">Not fitted yet{r.remark ? ` — ${r.remark}` : ""}.</div>}
               <div className="rcs-src">
@@ -211,7 +232,7 @@ export function RackCriticalSerials({ machine, view, data = null, onCorrect = nu
         })}
       </ul>
       {/* Portal to <body>: a parent with backdrop-filter / transform (the card sheet, the rack panel) would otherwise trap this fixed sheet under it. */}
-      {fix && onCorrect && typeof document !== "undefined" && createPortal(<CorrectSerialSheet machine={machine} data={data} fix={fix} onCorrect={onCorrect} onClose={() => setFix(null)} />, document.body)}
+      {sheet}
     </div>
   );
 }
@@ -221,7 +242,12 @@ export function RackCriticalSerials({ machine, view, data = null, onCorrect = nu
 // A mistake only turns its box red (owner's rule); a duplicate names the
 // machine that already has it. Saving writes to the record the serial came
 // from (handleCorrectCriticalSerial → DB correct_critical_serial, migration 084).
+// 2026-12-14 11:49 IST (owner): the same two-step sheet also adds a missing serial
+// (fix.mode "add" → handleAddCriticalSerial, DB add_critical_serial) and changes the
+// machine's MAIN serial (fix.mode "main" → handleChangeMachineSerial, DB change_machine_serial).
 function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
+  const mode = fix.mode || "fix";
+  const T = { fix: ["Correct serial number", "Correct serial number", "Save correction"], add: ["Add serial number", "Serial number", "Save serial"], main: ["Change machine serial number", "New machine serial number", "Save new serial"] }[mode];
   const [serial, setSerial] = useState(fix.serial);
   const [reason, setReason] = useState("");
   const [kind, setKind] = useState("");   // quick reason (owner 15:09): typo | replaced
@@ -242,17 +268,17 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [busy, onClose]);
   const check = () => {
-    const bad = serialCorrectionError({ oldSerial: fix.serial, newSerial: serial, reason: fullReason });
+    const bad = mode === "add" ? serialAddError({ newSerial: serial, reason: fullReason }) : mode === "main" ? machineSerialError({ oldSerial: fix.serial, newSerial: serial, reason: fullReason }) : serialCorrectionError({ oldSerial: fix.serial, newSerial: serial, reason: fullReason });
     if (bad) { const field = /reason/i.test(bad) ? "reason" : "serial"; setErr({ field, text: bad }); flagField(`[data-fix-field="${field}"]`); return false; }
-    const dup = findSerialElsewhere(data || {}, fix.code, serial, fix.serial);
-    if (dup) { setErr({ field: "serial", text: `Already recorded for this part on ${dup.label}` }); flagField('[data-fix-field="serial"]'); return false; }
+    const dup = mode === "main" ? machineSerialClash((data || {}).machineLog, machine, serial) : findSerialElsewhere(data || {}, fix.code, serial, fix.serial);
+    if (dup) { setErr({ field: "serial", text: mode === "main" ? `Already used by ${dup.label}` : `Already recorded for this part on ${dup.label}` }); flagField('[data-fix-field="serial"]'); return false; }
     setErr({ field: "", text: "" }); return true;
   };
   const save = async () => {
     if (busy) return;
     setBusy(true);
     let r;
-    try { r = await onCorrect({ machineId: machine.id, itemCode: fix.code, itemName: fix.name, oldSerial: fix.serial, newSerial: serial.trim(), reason: fullReason, reasonKind: kind }); }
+    try { r = await onCorrect(mode === "main" ? { machineId: machine.id, newSerial: serial.trim(), reason: fullReason, reasonKind: kind } : { machineId: machine.id, itemCode: fix.code, itemName: fix.name, oldSerial: fix.serial, newSerial: serial.trim(), reason: fullReason, reasonKind: kind }); }
     catch (e) { r = { success: false, error: (e && e.message) || "Correction failed" }; }
     setBusy(false);
     if (r && r.success) { onClose(); return; }
@@ -263,18 +289,18 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
   };
   return (
     <div ref={kbRef} className="modal-backdrop rcs-sheet-backdrop" data-serial-fix-sheet onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label="Correct serial number" className="rcs-sheet">
+      <div role="dialog" aria-modal="true" aria-label={T[0]} className="rcs-sheet" data-fix-mode={mode}>
         <div className="rcs-sheet-head">
           <div>
-            <div className="rcs-sheet-title">{step === "edit" ? "Correct serial number" : "Are you sure?"}</div>
-            <div className="rcs-sheet-sub">{fix.name}{fix.code ? ` · ${fix.code}` : ""} · {who}{fix.of > 1 ? ` · serial ${fix.n} of ${fix.of}` : ""}</div>
+            <div className="rcs-sheet-title">{step === "edit" ? T[0] : "Are you sure?"}</div>
+            <div className="rcs-sheet-sub">{mode === "main" ? `${machine.bomLabel || machine.bomKey || "Machine"}${machine.stage ? ` · ${machine.stage}` : ""}` : `${fix.name}${fix.code ? ` · ${fix.code}` : ""} · ${who}${fix.of > 1 ? ` · serial ${fix.n} of ${fix.of}` : ""}`}</div>
           </div>
           <button type="button" aria-label="Close" className="rcs-sheet-x" onClick={onClose} disabled={busy}>✕</button>
         </div>
         {step === "edit" ? (
           <div className="rcs-sheet-body">
-            <div className="rcs-fix-row"><span className="rcs-fix-k">Now recorded</span><span className="rcs-fix-old" data-fix-old>{fix.serial}</span></div>
-            <label className="rcs-fix-label" htmlFor="rcs-fix-serial">Correct serial number</label>
+            {mode !== "add" && <div className="rcs-fix-row"><span className="rcs-fix-k">Now recorded</span><span className="rcs-fix-old" data-fix-old>{fix.serial || "—"}</span></div>}
+            <label className="rcs-fix-label" htmlFor="rcs-fix-serial">{T[1]}</label>
             <input id="rcs-fix-serial" ref={inputRef} data-fix-field="serial" className="rcs-fix-input" value={serial} maxLength={80} autoComplete="off" spellCheck="false"
                    aria-invalid={err.field === "serial"} aria-describedby={err.field === "serial" ? "rcs-fix-error" : undefined} onChange={(e) => { setSerial(e.target.value); if (err.field === "serial") setErr({ field: "", text: "" }); }} />
             <div className="rcs-fix-label" id="rcs-fix-reason-label">Reason</div>
@@ -290,13 +316,13 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
                         aria-invalid={err.field === "reason"} aria-describedby={err.field === "reason" ? "rcs-fix-error" : undefined} onChange={(e) => { setReason(e.target.value); if (err.field === "reason") setErr({ field: "", text: "" }); }} />
             </div>
             {err.text && <div className="rcs-fix-err" role="alert" id="rcs-fix-error" data-fix-error>{err.text}</div>}
-            <div className="rcs-fix-note">Only this serial number changes. Stock and everything else stay as they are; the old and new serial and the reason are saved in the audit trail.</div>
+            <div className="rcs-fix-note">{mode === "main" ? "Only the machine serial number changes; its BOM issue and Pending Stock rows follow it. Stage, stock and history stay as they are; the old and new serial and the reason are saved in the audit trail." : mode === "add" ? "The serial is added to this part's BOM issue record. Stock and everything else stay as they are; the serial and the reason are saved in the audit trail." : "Only this serial number changes. Stock and everything else stay as they are; the old and new serial and the reason are saved in the audit trail."}</div>
           </div>
         ) : (
           <div className="rcs-sheet-body">
             <div className="rcs-fix-compare" data-fix-compare>
-              <span className="rcs-fix-old">{fix.serial}</span>
-              <span className="rcs-fix-arrow" aria-hidden="true">→</span>
+              {mode !== "add" && <span className="rcs-fix-old">{fix.serial || "—"}</span>}
+              {mode !== "add" && <span className="rcs-fix-arrow" aria-hidden="true">→</span>}
               <span className="rcs-fix-new">{serial.trim()}</span>
             </div>
             <div className="rcs-fix-row"><span className="rcs-fix-k">Reason</span><span data-fix-reason-shown>{fullReason}</span></div>
@@ -312,7 +338,7 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
           ) : (
             <>
               <button type="button" className="rcs-btn-2" onClick={() => setStep("edit")} disabled={busy}>Back</button>
-              <button data-needs-net type="button" className="rcs-btn-1" data-fix-save onClick={save} disabled={busy}>{busy ? "Please wait…" : "Save correction"}</button>
+              <button data-needs-net type="button" className="rcs-btn-1" data-fix-save onClick={save} disabled={busy}>{busy ? "Please wait…" : T[2]}</button>
             </>
           )}
         </div>

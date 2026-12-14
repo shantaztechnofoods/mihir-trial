@@ -178,3 +178,31 @@ export async function correctCriticalSerial({ machineId, source, recordId, itemC
   if (error) { console.error("[outward:correctCriticalSerial] failed", error); return { success: false, error: error.message || "Correction failed" }; }
   return { success: true, result: data || null };
 }
+
+// 2026-12-14 11:49 IST (owner): Admin / Super Admin records a missing critical serial
+// (DB add_critical_serial, migration 103) and changes a machine's MAIN serial
+// (DB change_machine_serial, migration 103). Both write their audit row in the DB.
+export async function addCriticalSerial({ machineId, recordId, itemCode, newSerial, reason }) {
+  if (!isSupabaseEnabled()) return { success: true, local: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "Not connected to the database." };
+  let data, error;
+  try {
+    ({ data, error } = await c.rpc("add_critical_serial", {
+      p_machine_id: Number(machineId), p_record_id: Number(recordId), p_item_code: itemCode, p_new_serial: newSerial, p_reason: reason,
+    }));
+  } catch (e) { error = e; }
+  if (error) { console.error("[outward:addCriticalSerial] failed", error); return { success: false, error: error.message || "Serial not saved" }; }
+  return { success: true, result: data || null };
+}
+export async function changeMachineSerial({ machineId, oldSerial, newSerial, reason }) {
+  if (!isSupabaseEnabled()) return { success: true, local: true };
+  const c = getSupabase(); if (!c) return { success: false, error: "Not connected to the database." };
+  let data, error;
+  try {
+    ({ data, error } = await c.rpc("change_machine_serial", {
+      p_machine_id: Number(machineId), p_old_serial: oldSerial, p_new_serial: newSerial, p_reason: reason,
+    }));
+  } catch (e) { error = e; }
+  if (error) { console.error("[outward:changeMachineSerial] failed", error); return { success: false, error: error.message || "Serial not changed" }; }
+  return { success: true, result: data || null };
+}

@@ -12,14 +12,15 @@
 // audit row is written here. Same pattern as handleDeleteMachine.
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getAuditLog } from "../../auth/auditStore.js";
-import { correctCriticalSerial } from "../../stores/outwardStore.js";
-import { locateSerial, findSerialElsewhere, serialCorrectionError, applyOutwardSerialFix, applyPendingSerialFix } from "./rackSerials.js";
+import { correctCriticalSerial, addCriticalSerial, changeMachineSerial } from "../../stores/outwardStore.js";
+import { locateSerial, findSerialElsewhere, serialCorrectionError, applyOutwardSerialFix, applyPendingSerialFix, canEditMachineSerials, serialAddTarget, serialAddError, applyOutwardSerialAdd, machineSerialError, machineSerialClash, applyMachineSerialChange } from "./rackSerials.js";
 
 export function createSerialCorrectionHandler(shell) {
-  const { currentUser, machineLog, outwardLog, pendingHandoverItems, setOutwardLog, setPendingHandoverItems, logAudit } = shell;
+  const { currentUser, machineLog, outwardLog, pendingHandoverItems, setOutwardLog, setPendingHandoverItems, logAudit, items = {}, pendingLog = [], setMachineLog, setPendingLog } = shell;
+  const byWho = currentUser?.role === "super_admin" ? "Super Admin" : "Admin";   // 2026-12-14 11:49 IST (owner): Admin too (DB 103)
 
   const handleCorrectCriticalSerial = async ({ machineId, itemCode, itemName = "", oldSerial, newSerial, reason, reasonKind = "" }) => {
-    if (currentUser?.role !== "super_admin") return { success: false, error: "Only a Super Admin can correct a serial number." };
+    if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can correct a serial number." };
     const m = (machineLog || []).find((x) => x && String(x.id) === String(machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const oldS = String(oldSerial || "").trim(), newS = String(newSerial || "").trim(), why = String(reason || "").trim();
@@ -38,7 +39,7 @@ export function createSerialCorrectionHandler(shell) {
     } else {
       logAudit({
         type: "critical_serial_corrected", module: "Machine",
-        action: `Serial corrected by Super Admin: ${itemCode} ${oldS} → ${newS} on ${m.bomKey}${m.serialNo ? ` [${m.serialNo}]` : ""}`,
+        action: `Serial corrected by ${byWho}: ${itemCode} ${oldS} → ${newS} on ${m.bomKey}${m.serialNo ? ` [${m.serialNo}]` : ""}`,
         ref: m.bomKey, itemCode, itemName, serialNo: m.serialNo || "",
         oldValue: { serial: oldS }, newValue: { serial: newS },
         details: { machineId: m.id, stage: m.stage || "", source: loc.source, recordId: loc.recordId ?? null, reason: why, reasonKind: reasonKind || null },
@@ -49,5 +50,69 @@ export function createSerialCorrectionHandler(shell) {
     return { success: true, source: loc.source };
   };
 
-  return { handleCorrectCriticalSerial };
+  // 2026-12-14 11:49 IST (owner): "रेडी मशीन में भी सीरियल नंबर डाल सकता हूँ" — Admin / Super Admin
+  // records a serial that was never typed (fewer serials than the issued qty) in the
+  // machine's BOM issue row. Supabase: add_critical_serial (migration 103) is the
+  // authority and writes the audit row; local mode writes it here.
+  const handleAddCriticalSerial = async ({ machineId, itemCode, itemName = "", newSerial, reason, reasonKind = "" }) => {
+    if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can add a serial number." };
+    const m = (machineLog || []).find((x) => x && String(x.id) === String(machineId));
+    if (!m) return { success: false, error: "Machine not found" };
+    const newS = String(newSerial || "").trim(), why = String(reason || "").trim();
+    const bad = serialAddError({ newSerial: newS, reason: why });
+    if (bad) return { success: false, error: bad, field: /reason/i.test(bad) ? "reason" : "serial" };
+    const t = serialAddTarget({ machine: m, outwardLog, items }, itemCode);
+    if (!t) return { success: false, error: "Every serial of this part is already recorded — use the pencil to correct one." };
+    const ctx = { machine: m, machineLog, outwardLog, pendingItems: pendingHandoverItems, auditLog: getAuditLog() };
+    const dup = findSerialElsewhere(ctx, itemCode, newS);
+    if (dup) return { success: false, error: `Serial ${newS} is already recorded for this part on ${dup.label}.`, field: "serial", duplicate: dup.label };
+    if (isSupabaseEnabled()) {
+      const r = await addCriticalSerial({ machineId: m.id, recordId: t.recordId, itemCode, newSerial: newS, reason: why });
+      if (!r.success) return { success: false, error: r.error || "Serial not saved" };
+    } else {
+      logAudit({
+        type: "critical_serial_added", module: "Machine",
+        action: `Serial added by ${byWho}: ${itemCode} ${newS} on ${m.bomKey}${m.serialNo ? ` [${m.serialNo}]` : ""}`,
+        ref: m.bomKey, itemCode, itemName, serialNo: m.serialNo || "",
+        oldValue: { serials: t.have }, newValue: { serial: newS },
+        details: { machineId: m.id, stage: m.stage || "", source: "outward", recordId: t.recordId, reason: why, reasonKind: reasonKind || null },
+      });
+    }
+    setOutwardLog((prev) => applyOutwardSerialAdd(prev, t.recordId, itemCode, newS, items));
+    return { success: true, source: "outward" };
+  };
+
+  // 2026-12-14 11:49 IST (owner): "एडमिन मेन सीरियल नंबर जो है ना मशीन का, वो भी चेंज कर सकना
+  // चाहिए" — the machine's MAIN serial, any stage (Ready / on hold too). Its BOM issue rows and
+  // Pending Stock rows follow; hand-overs and the audit trail keep the old serial.
+  // Supabase: change_machine_serial (migration 103) is the authority and writes the audit row.
+  const handleChangeMachineSerial = async ({ machineId, newSerial, reason, reasonKind = "" }) => {
+    if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can change a machine serial number." };
+    const m = (machineLog || []).find((x) => x && String(x.id) === String(machineId));
+    if (!m) return { success: false, error: "Machine not found" };
+    const oldS = String(m.serialNo || "").trim(), newS = String(newSerial || "").trim(), why = String(reason || "").trim();
+    const bad = machineSerialError({ oldSerial: oldS, newSerial: newS, reason: why });
+    if (bad) return { success: false, error: bad, field: /reason/i.test(bad) ? "reason" : "serial" };
+    const clash = machineSerialClash(machineLog, m, newS);
+    if (clash) return { success: false, error: `Serial ${newS} is already used by ${clash.label}.`, field: "serial", duplicate: clash.label };
+    if (isSupabaseEnabled()) {
+      const r = await changeMachineSerial({ machineId: m.id, oldSerial: oldS, newSerial: newS, reason: why });
+      if (!r.success) return { success: false, error: r.error || "Serial not changed" };
+    } else {
+      logAudit({
+        type: "machine_serial_changed", module: "Machine",
+        action: `Machine serial changed by ${byWho}: ${m.bomKey} ${oldS || "(none)"} → ${newS}`,
+        ref: m.bomKey, serialNo: newS,
+        oldValue: { serialNo: oldS }, newValue: { serialNo: newS },
+        details: { machineId: m.id, stage: m.stage || "", status: m.status || "", reason: why, reasonKind: reasonKind || null },
+      });
+    }
+    const next = applyMachineSerialChange({ machineLog, outwardLog, pendingLog }, m, newS);
+    if (setMachineLog) setMachineLog((prev) => applyMachineSerialChange({ machineLog: prev }, m, newS).machineLog);
+    setOutwardLog((prev) => applyMachineSerialChange({ machineLog: [], outwardLog: prev }, m, newS).outwardLog);
+    if (setPendingLog) setPendingLog((prev) => applyMachineSerialChange({ machineLog: [], pendingLog: prev }, m, newS).pendingLog);
+    return { success: true, machine: next.machineLog.find((x) => String(x.id) === String(m.id)) };
+  };
+
+  return { handleCorrectCriticalSerial, handleAddCriticalSerial, handleChangeMachineSerial };
 }

@@ -6,7 +6,9 @@
 // Read-only for everyone except the Super Admin, who may correct a wrong serial (owner 14:35 IST):
 // pencil on a serial → right serial + reason → "Are you sure?" old → new → saved in the record it came
 // from (BOM issue row / pending-part receipt), audit row written, the machine report shows the new serial,
-// a duplicate is refused naming the machine, stock unchanged; Admin and Production Head see no pencil.
+// a duplicate is refused naming the machine, stock unchanged; Production Head sees no pencil.
+// 2026-12-14 11:49 IST (owner): Admin gets the pencil too, "+ Add serial" for a missing serial and
+// "Change" for the machine's MAIN serial — on a READY machine as well (checked at 1366 and 390).
 // Checked at 1366 and 390, light and dark.
 import { launch, login, settle, makeOk, ls } from "./lib/helpers.mjs";
 const seedSrc = (dark, long = false) => `(() => {
@@ -176,7 +178,7 @@ const openRack = async (p, slot) => {
   ok("super admin: no page errors", errs.length === 0, errs.join(" | "));
   await b.close();
 }
-for (const [user, pass, who] of [["adm", "adm123", "Admin"], ["head", "head123", "Production Head"]]) {
+for (const [user, pass, who] of [["head", "head123", "Production Head"]]) {
   const { b, p, errs } = await launch(seedSrc(false), { width: 1366, height: 900 });
   await login(p, user, pass);
   const dlg = await openRack(p, "M-20-1#1");
@@ -274,7 +276,79 @@ const openCardSerials = async (p, id) => {
   await login(p, "adm", "adm123");
   await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await settle(p, 1200);
   const sh = await openCardSerials(p, 204);
-  ok("Admin: card serials open read-only (no pencil)", await sh.count() === 1 && await sh.locator("[data-serial-no]").count() === 2 && await sh.locator("[data-serial-fix]").count() === 0);
+  ok("Admin: card sheet titled Edit serial numbers, with a pencil on every serial (2026-12-14)", await sh.count() === 1 && /Edit serial numbers/.test(await sh.innerText()) && await sh.locator("[data-serial-no]").count() === 2 && await sh.locator("[data-serial-fix]").count() === 2);
   ok("Admin: no page errors", errs.length === 0, errs.join(" | "));
-  await done(b);
+  await b.close();
+}
+// Production Head on a card: read-only, no add, no main-serial change.
+{
+  const { b, p, errs } = await launch(seedSrc(false), { width: 1366, height: 900 });
+  await login(p, "head", "head123");
+  await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await settle(p, 1200);
+  const sh = await openCardSerials(p, 204);
+  ok("Production Head: card serials read-only (no pencil, no + Add serial, no Change)", await sh.count() === 1 && await sh.locator("[data-serial-fix], [data-serial-add], [data-machine-serial-change]").count() === 0);
+  ok("Production Head: no page errors", errs.length === 0, errs.join(" | "));
+  await b.close();
+}
+
+// ── Admin on a READY machine (owner 2026-12-14 11:49 IST): add a missing serial, change the MAIN serial ──
+const seedReady = (dark) => seedSrc(dark).replace("for (const k of [", `
+  const ms = JSON.parse(localStorage.getItem("erp_machines"));
+  ms.push({ id: 206, bomKey: "M-20", bomLabel: "Kneading Machine 20kg", serialNo: "SN-M20-0401", stage: "Ready", status: "completed", currentDepartment: "Ready", completedDate: "05 Dec 2026", issueId: 9106, createdDate: "01 Dec 2026", history: [] });
+  localStorage.setItem("erp_machines", JSON.stringify(ms));
+  const ow = JSON.parse(localStorage.getItem("erp_outward"));
+  ow.push({ id: 9106, date: iso(300).slice(0, 10), ref: "M-20", label: "Kneading Machine 20kg", serialNo: "SN-M20-0401", units: 1, items: [
+    { code: "GBX-140", name: "Gearbox 1:40", unit: "Nos", issueQty: 2, criticalInput: { type: "serial", serials: ["GB140-40001"] } },
+    { code: "SEAL-45", name: "Oil seal 45 mm", unit: "Nos", issueQty: 2, criticalInput: { type: "checkbox", confirmed: true } } ] });
+  localStorage.setItem("erp_outward", JSON.stringify(ow));
+  for (const k of [`);
+const openReadySerials = async (p) => {
+  let btn = p.locator("[data-machine-serials-btn='206']");
+  if (!(await btn.count())) { for (const sel of ["[data-summary-card='completed']", "[data-filter='ready']"]) { const t = p.locator(sel).first(); if (await t.count()) { await t.click().catch(() => {}); await settle(p, 800); if (await btn.count()) break; } } }
+  await btn.first().evaluate((el) => el.scrollIntoView({ block: "center" })); await btn.first().click(); await settle(p, 700);
+  return p.locator("[data-machine-serials-sheet='206']");
+};
+for (const [w, h] of [[1366, 900], [390, 844]]) {
+  const tag = `Admin Ready ${w}`;
+  const { b, p, errs } = await launch(seedReady(false), { width: 1200, height: 1000 });
+  await login(p, "adm", "adm123");
+  await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await settle(p, 1200);
+  await p.setViewportSize({ width: w, height: h }); await settle(p, 800);
+  const stockBefore = JSON.stringify(await ls(p, "erp_items"));
+  const sh = await openReadySerials(p);
+  ok(`${tag}: the READY machine's sheet shows its main serial with Change`, await sh.count() === 1 && (await sh.locator("[data-machine-serial-now]").innerText()) === "SN-M20-0401" && await sh.locator("[data-machine-serial-change]").count() === 1);
+  ok(`${tag}: + Add serial on the gearbox (1 of 2), none on the Confirmed seal`, await sh.locator("[data-serial-add='GBX-140']").count() === 1 && await sh.locator("[data-serial-add='SEAL-45']").count() === 0);
+  const tap = await sh.locator("[data-serial-add='GBX-140'], [data-machine-serial-change]").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  ok(`${tag}: Add / Change tap targets ${w < 768 ? "≥ 44" : "≥ 36"} px`, tap.every((x) => x >= (w < 768 ? 44 : 36) - 0.5), String(tap));
+  await sh.locator("[data-serial-add='GBX-140']").click(); await settle(p, 400);
+  const fx = p.locator("[data-serial-fix-sheet]");
+  ok(`${tag}: Add serial number sheet opens`, /Add serial number/.test(await fx.innerText()));
+  await fx.locator("#rcs-fix-serial").fill("GB140-77777"); await fx.locator("#rcs-fix-reason").fill("Missed at BOM issue");
+  await fx.locator("[data-fix-review]").click(); await settle(p, 300);
+  ok(`${tag}: a duplicate serial is refused naming the machine`, /SN-M20-0450/.test(await fx.locator("[data-fix-error]").innerText()));
+  await fx.locator("#rcs-fix-serial").fill("GB140-40002");
+  await fx.locator("[data-fix-review]").click(); await settle(p, 300);
+  await fx.locator("[data-fix-save]").click(); await settle(p, 900);
+  const o = (await ls(p, "erp_outward")).find((e) => e.id === 9106);
+  ok(`${tag}: serial added to the BOM issue row; + Add serial gone (2 of 2)`, JSON.stringify(o.items[0].criticalInput.serials) === '["GB140-40001","GB140-40002"]' && await sh.locator("[data-serial-add='GBX-140']").count() === 0 && await sh.locator("[data-serial-no='GB140-40002']").count() === 1);
+  await sh.locator("[data-machine-serial-change]").click(); await settle(p, 400);
+  ok(`${tag}: Change machine serial number sheet shows the current serial`, /Change machine serial number/.test(await fx.innerText()) && (await fx.locator("[data-fix-old]").innerText()) === "SN-M20-0401");
+  await fx.locator("#rcs-fix-serial").fill("SN-M20-0444"); await fx.locator("[data-fix-reason-kind='typo']").click();
+  await fx.locator("[data-fix-review]").click(); await settle(p, 300);
+  ok(`${tag}: a main serial used by another M-20 is refused`, /another M-20 machine/.test(await fx.locator("[data-fix-error]").innerText()));
+  ok(`${tag}: the sheet's buttons stay inside the screen`, await fx.locator("[data-fix-review]").evaluate((el) => { const r = el.getBoundingClientRect(); return r.right <= innerWidth && r.bottom <= innerHeight; }));
+  await fx.locator("#rcs-fix-serial").fill("SN-M20-0411");
+  await fx.locator("[data-fix-review]").click(); await settle(p, 300);
+  ok(`${tag}: Are you sure? shows old → new`, /SN-M20-0401\s*→\s*SN-M20-0411/.test(await fx.locator("[data-fix-compare]").innerText()));
+  await fx.locator("[data-fix-save]").click(); await settle(p, 900);
+  const m = (await ls(p, "erp_machines")).find((x) => x.id === 206);
+  const o2 = (await ls(p, "erp_outward")).find((e) => e.id === 9106);
+  ok(`${tag}: main serial changed; stage stays Ready; its BOM issue row follows`, m.serialNo === "SN-M20-0411" && m.stage === "Ready" && m.status === "completed" && o2.serialNo === "SN-M20-0411");
+  const au = await ls(p, "erp_audit");
+  ok(`${tag}: audit — critical_serial_added and machine_serial_changed (old → new, reason)`, au.some((a) => a.type === "critical_serial_added" && a.newValue.serial === "GB140-40002")
+    && au.some((a) => a.type === "machine_serial_changed" && a.oldValue.serialNo === "SN-M20-0401" && a.newValue.serialNo === "SN-M20-0411" && a.details.reason === "Typing mistake"));
+  ok(`${tag}: stock unchanged`, JSON.stringify(await ls(p, "erp_items")) === stockBefore);
+  ok(`${tag}: no horizontal page scroll`, await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  ok(`${tag}: no page errors`, errs.length === 0, errs.join(" | "));
+  if (w === 390) await done(b); else await b.close();
 }
