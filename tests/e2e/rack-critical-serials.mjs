@@ -182,7 +182,7 @@ for (const [user, pass, who] of [["head", "head123", "Production Head"]]) {
   const { b, p, errs } = await launch(seedSrc(false), { width: 1366, height: 900 });
   await login(p, user, pass);
   const dlg = await openRack(p, "M-20-1#1");
-  ok(`${who}: sees the serials but no pencil (read-only)`, await dlg.locator("[data-serial-no]").count() === 4 && await dlg.locator("[data-serial-fix]").count() === 0);
+  ok(`${who}: sees the serials but no pencil, no + Add serial, no Change (read-only)`, await dlg.locator("[data-serial-no]").count() === 4 && await dlg.locator("[data-serial-fix], [data-serial-add], [data-machine-serial-change]").count() === 0);
   ok(`${who}: no page errors`, errs.length === 0, errs.join(" | "));
   await b.close();
 }
@@ -280,17 +280,6 @@ const openCardSerials = async (p, id) => {
   ok("Admin: no page errors", errs.length === 0, errs.join(" | "));
   await b.close();
 }
-// Production Head on a card: read-only, no add, no main-serial change.
-{
-  const { b, p, errs } = await launch(seedSrc(false), { width: 1366, height: 900 });
-  await login(p, "head", "head123");
-  await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await settle(p, 1200);
-  const sh = await openCardSerials(p, 204);
-  ok("Production Head: card serials read-only (no pencil, no + Add serial, no Change)", await sh.count() === 1 && await sh.locator("[data-serial-fix], [data-serial-add], [data-machine-serial-change]").count() === 0);
-  ok("Production Head: no page errors", errs.length === 0, errs.join(" | "));
-  await b.close();
-}
-
 // ── Admin on a READY machine (owner 2026-12-14 11:49 IST): add a missing serial, change the MAIN serial ──
 const seedReady = (dark) => seedSrc(dark).replace("for (const k of [", `
   const ms = JSON.parse(localStorage.getItem("erp_machines"));
