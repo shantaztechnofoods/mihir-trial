@@ -8,3 +8,5 @@ export { durationsFormFrom, durationsStoreFrom, validateDurationsForm } from "./
 export { BomPhotoField, BomPhotoThumb, DeptDurationFields, RackStatusNote } from "./BomFields.jsx";
 export { BomLineCheckPointsModal } from "./BomLineCheckPointsModal.jsx";
 export { BOMPasteLines } from "./BOMPasteLines.jsx";
+export { BomPickList, BomPickListButton } from "./BomPickList.jsx";
+export { buildPickList, splitLocation, compareNatural, comparePickLines, groupByRack } from "./pickList.js";
