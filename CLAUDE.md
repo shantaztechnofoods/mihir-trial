@@ -18,6 +18,15 @@ Rollback tag: **`erp-pre-restore-32e3ffe`**
 >
 > Enforced by the `ci` step "Logic lock" (`scripts/logic-lock.mjs`) — see rule 15.
 
+### Required tools on every task (owner 2026-12-14 14:48)
+
+* **At start**, every session and agent loads `shantaz-erp-tool-router` and `shantaz-erp-zero-mistake-gate`.
+* **Before any merge**, run the `review-council` skill and `code-review:code-review` on the diff, and
+  `qa-my-app:verify` (headless, in the cloud container only).
+* **After any Live deploy**, run `shantaz-erp-post-deploy-watch`.
+* **The report** names every tool that ran, or says why a tool did not run.
+* See also owner rule 51 in `docs/OWNER-RULES.md`: no mistake may reach Live.
+
 ## 1. What this repo is
 
 A single-tenant purchase-and-inventory ERP for Shantaz Technofoods. One
