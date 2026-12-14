@@ -4,7 +4,7 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { getAuditLog, subscribeAudit } from "../../auth/auditStore.js";
-import { fetchAuditFromSupabase, AUDIT_PAGE_SIZE } from "./auditFetch.js";
+import { fetchAuditPageSafe, AUDIT_PAGE_SIZE } from "./auditFetch.js";
 import { mergeAuditRows, combinePages, auditRowDate, escapeHtml, singleFlight } from "./auditMerge.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { localIsoDate } from "../../stores/localDate.js";
@@ -183,7 +183,7 @@ export default function AuditHistoryPage() {
     let cancelled = false;
     // singleFlight: a burst of local writes → one read now + one after it (2026-12-07).
     const pull = singleFlight(async () => {
-      const newest = await fetchAuditFromSupabase({ limit: AUDIT_PAGE_SIZE, offset: 0 });
+      const newest = await fetchAuditPageSafe({ limit: AUDIT_PAGE_SIZE, offset: 0 });
       if (cancelled || !newest) return;
       const prev = remoteRef.current;
       const remote = prev ? combinePages(newest, prev) : newest;
@@ -207,7 +207,7 @@ export default function AuditHistoryPage() {
     if (loadingOlder) return;
     setLoadingOlder(true); setOlderError("");
     const have = remoteRef.current || [];
-    const chunk = await fetchAuditFromSupabase({ limit: AUDIT_PAGE_SIZE, offset: have.length });
+    const chunk = await fetchAuditPageSafe({ limit: AUDIT_PAGE_SIZE, offset: have.length });
     setLoadingOlder(false);
     if (!chunk) { setOlderError("Could not load older entries. Try again."); return; }
     // 2026-12-07 (hardening) — join with the rows read SO FAR, not the copy taken before
