@@ -75,6 +75,7 @@
       "utils/lazyImport.js",
       "utils/rackSlots.js",
       "utils/safeList.js",
+      "utils/settle.js",
       "utils/stockEntryUndo.js"
     ]
   },

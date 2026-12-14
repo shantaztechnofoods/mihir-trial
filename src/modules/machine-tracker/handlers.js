@@ -166,7 +166,7 @@ export function createMachineTrackerHandlers(shell) {
           fullHistory: [...(m.history || []), entry],
           expectedStage: "BOM Issued",
           updates: { stage: "Assembly", status: "active", currentDepartment: "Assembly", departmentEnteredAt: nowIso },
-        });
+        }).catch((e) => ({ success: false, error: e?.message || String(e) })); // hardening 2026-12-14: a throw shows "not saved", never a silent loss
       })).then((results) => {
         if (results.some((r) => r.stale)) {
           flashSaveError("Start Production", STALE_MACHINE_MSG);

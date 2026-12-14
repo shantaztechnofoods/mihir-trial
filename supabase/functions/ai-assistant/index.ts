@@ -434,7 +434,10 @@ serve(async (req: Request) => {
   // 2) Parse request
   let body: { question?: string; history?: { role: string; text: string }[]; snapshot?: Snapshot };
   try { body = await req.json(); } catch { return json(400, { error: "Invalid JSON body" }); }
-  const question = (body.question || "").trim();
+  // Hardening 2026-12-14: a body of null / an array / a number, or a question that is not text,
+  // used to throw here (outside any try) and answer 500. It is a bad request: 400.
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json(400, { error: "Invalid JSON body" });
+  const question = (typeof body.question === "string" ? body.question : "").trim();
   if (!question) return json(400, { error: "question is required" });
   // Security 2026-12-11 (16-owasp #7): size limits, so one call cannot send an
   // unbounded prompt to Gemini on the company key. A typed or spoken question is far

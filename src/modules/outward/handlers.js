@@ -13,6 +13,9 @@ import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from ".
 import { getSupabase } from "../../supabase/client.js";
 import { holdBlockMsg } from "../../utils/holdRule.js";
 import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
+// Hardening 2026-12-14: settle() turns a thrown store call into { success:false } so the
+// existing "not saved" toast shows instead of an unhandled rejection that hid the failure.
+import { settle } from "../../utils/settle.js";
 
 export function createOutwardHandlers(shell) {
   const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, notSaved, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog } = shell;
@@ -42,7 +45,7 @@ export function createOutwardHandlers(shell) {
       // Losing these leaves the Pending Stock page empty after a reload, so the
       // shortfall is never chased and the machine sits blocked with no visible
       // reason why.
-      if (isSupabaseEnabled()) bulkCreatePending(rows).then((r) => {
+      if (isSupabaseEnabled()) settle(bulkCreatePending(rows)).then((r) => {
         if (!r.success) {
           saveFailed("Pending bulk-create", r.error);
           flashSaveError("Pending Stock shortfall",
@@ -133,7 +136,7 @@ export function createOutwardHandlers(shell) {
       if (!it || !it.code) continue;
       const qtyTxt = it.qty ? ` × ${it.qty}${it.unit ? ` ${it.unit}` : ""}` : "";
       const rackTxt = rackSlot ? ` · rack ${slotLabel(rackSlot)}` : "";
-      createPendingItem({
+      settle(createPendingItem({
         machineId,
         raisedInHandoverId: null,
         raisedInDepartment: "Stores",
@@ -145,7 +148,7 @@ export function createOutwardHandlers(shell) {
         // "Not verified" critical lines are critical jobs; lines simply left
         // unselected carry their Item Master flag (migration 052 `source`).
         critical: it.critical !== false && !(it.criticalInput && it.criticalInput.unselected && !it.criticalInput.critical), source: "not_issued",
-      }).then((pr) => {
+      })).then((pr) => {
         if (!pr.success) {
           saveFailed("Not-issued pending job", pr.error);
           flashSaveError("Pending job not saved", `${bomKey}${serialNo ? ` · ${serialNo}` : ""}: part not issued ${it.name || it.code}${qtyTxt} — ${pr.error || "unknown error"}. Raise it from the machine card.`);
@@ -170,7 +173,7 @@ export function createOutwardHandlers(shell) {
       const partName = j.itemName || j.itemCode || "part";
       const qtyTxt   = j.qty ? ` × ${j.qty}` : "";
       const snTxt    = j.partSerialNo ? ` · part S/N ${j.partSerialNo}` : "";
-      createPendingItem({
+      settle(createPendingItem({
         machineId,
         raisedInHandoverId: null,
         raisedInDepartment: "Stores",
@@ -181,7 +184,7 @@ export function createOutwardHandlers(shell) {
         itemCode: j.itemCode || "", itemName: j.itemName || "", qty: j.qty ?? null, reason: j.reason || "",
         critical: !!j.critical, partSerialNo: j.partSerialNo || "", source: "bom_outward",
         criticalChecks: j.criticalChecks || null,
-      }).then((pr) => {
+      })).then((pr) => {
         if (!pr.success) {
           saveFailed("Outward pending item", pr.error);
           flashSaveError("Pending item not saved", `${bomKey}${serialNo ? ` · ${serialNo}` : ""}: ${partName}${qtyTxt} — ${pr.error || "unknown error"}. Raise it from the machine card.`);

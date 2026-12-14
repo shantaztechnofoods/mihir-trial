@@ -13,8 +13,8 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
   // Latest rows for async callers (a voice transcript lands after a re-render).
   const latestRows = useRef(list); latestRows.current = list;
   const setDescLater = (i) => (fn) => onChange(latestRows.current.map((r, idx) => idx === i ? { ...r, description: fn(r.description || "") } : r));
-  const codes = inventory.slice(0, 2000);
-  const invHit = (code) => !!(code || "").trim() && codes.some((it) => it.code.toLowerCase() === code.trim().toLowerCase());
+  const codes = (Array.isArray(inventory) ? inventory : []).filter((it) => it && it.code != null && it.code !== "").slice(0, 2000); // hardening 2026-12-14: null list / a row without a code no longer crashes the form
+  const invHit = (code) => !!(code || "").trim() && codes.some((it) => String(it.code).toLowerCase() === code.trim().toLowerCase());
   const listId = "pending-job-codes";
   const inp = "min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none";
   const bd = { background: "var(--surface-elevated)", border: `1px solid ${accent}66` };
@@ -232,7 +232,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
             <input value={r.itemCode} disabled={disabled} list={codes.length ? listId : undefined}
                    onChange={(e) => {
                      const code = e.target.value;
-                     const hit = codes.find((it) => it.code.toLowerCase() === code.trim().toLowerCase());
+                     const hit = codes.find((it) => String(it.code).toLowerCase() === code.trim().toLowerCase());
                      set(i, { itemCode: code, itemName: hit ? hit.name : r.itemName });
                    }}
                    placeholder="Part / item code" className={`${inp} font-mono`} style={bd} />
