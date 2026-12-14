@@ -4,7 +4,7 @@
 //   K2 on a 390 / 360 px phone the Report Issue boxes come up above the keyboard.
 // Real Machine Tracker screen, localStorage-mode build. LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { BASE, login, makeOk, ls, settle, track } from "./lib/helpers.mjs";
+import { BASE, login, makeOk, ls, settle, track, signReceipt } from "./lib/helpers.mjs";
 
 const MIN = 60e3;
 const seed = () => {
@@ -75,14 +75,14 @@ const job = async (p, id) => (await ls(p, "erp_pending_handover_items")).find((i
 
   // E3 — Part received: the receipt carries the dialog key; one save = one receipt
   await row(52).locator("button", { hasText: /Part received/ }).click(); await settle(p, 600);
-  await p.locator("[data-receive-qty]").fill("2"); await p.locator("[data-receive-check]").check();
+  await p.locator("[data-receive-qty]").fill("2"); await p.locator("[data-receive-check]").check(); await signReceipt(p);
   await p.locator("[data-job-submit]").click(); await settle(p, 1000);
   const j52 = await job(p, 52);
   ok("E3: 2 of 5 received → one receipt, 3 still pending", j52.receipts.length === 1 && j52.receivedQty === 2 && j52.status === "open", JSON.stringify({ n: j52.receipts.length, q: j52.receivedQty }));
   ok("E3: the receipt carries the dialog's retry key", /^rcv-/.test(j52.receipts[0].clientRef || ""), j52.receipts[0].clientRef || "(none)");
   const k1 = j52.receipts[0].clientRef;
   await row(52).locator("button", { hasText: /Part received/ }).click(); await settle(p, 600);
-  await p.locator("[data-receive-qty]").fill("1"); await p.locator("[data-receive-check]").check();
+  await p.locator("[data-receive-qty]").fill("1"); await p.locator("[data-receive-check]").check(); await signReceipt(p);
   await p.locator("[data-job-submit]").click(); await settle(p, 1000);
   const j52b = await job(p, 52);
   ok("E3: a NEW dialog is a new receipt with a new key (real partial receipts are both kept)", j52b.receipts.length === 2 && j52b.receivedQty === 3 && j52b.receipts[1].clientRef !== k1);

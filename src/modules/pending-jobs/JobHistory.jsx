@@ -29,6 +29,7 @@ export function JobHistory({ item, users = [], compact = false, reportDates = fa
           rc.remainingQty != null ? (rc.remainingQty > 0 ? `${rc.remainingQty} still pending` : "nothing left pending") : "",
           rc.stockInwarded ? `${rc.qtyReceived} inwarded to stock` : (rc.itemCode ? "" : "not in Item Master — no stock movement"),
           v ? (v.kind === "serial" || serials.length ? `Serial${serials.length === 1 ? "" : "s"}: ${serials.join(", ")}` : (v.critical ? "Critical item physically verified" : "Physically received & checked")) : "",
+          v && v.receivedByPerson ? `Received by ${v.receivedByPerson}${v.signatureSvg ? " · signed" : ""}` : "",   // 2026-12-14 (owner): who received + signature
         ].filter(Boolean) : [];
         return (
           <li key={`${e.kind}-${ei}`} data-job-history={e.kind} className="flex items-start gap-2 text-[10.5px] leading-snug">

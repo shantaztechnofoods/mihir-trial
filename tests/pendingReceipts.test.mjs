@@ -122,7 +122,9 @@ test("app: the receive popup asks for the received quantity and the handler uses
 });
 
 test("app: critical receiving needs verification; manual critical items get optional serials", () => {
-  assert.match(app, /const critical = !!\(inv && inv\.isCritical\) \|\| !!p\.critical;/);
+  // 2026-12-14 (owner 11:57) — critical is still Item Master OR the job's own flag (receiveRequirement);
+  // a critical item now always needs its serials (tests/machineJobsView.test.mjs).
+  assert.match(app, /const req = receiveRequirement\(\{ inv, job: p \}\); const critical = req\.critical;/);
   assert.match(app, /data-receive-serials-manual/);
   assert.match(app, /Serial "\$\{used\}" has already been recorded\./);
 });

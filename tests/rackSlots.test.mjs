@@ -414,10 +414,13 @@ test("App: Part received asks for the item's configured verification and gates t
   const path = await import("node:path");
   const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
   const app = appSource();
-  assert.match(app, /const inputType = inv && inv\.isCritical && inv\.outwardInputType === "serial" \? "serial" : "checkbox";/);
+  // 2026-12-14 (owner 11:57: a critical item is received with its serial number, a normal one with OK;
+  // who received it signs) — every critical item asks for a serial per unit, whatever the Item Master
+  // input type; the rule itself is receiveRequirement / receiveMissing (tests/machineJobsView.test.mjs).
+  assert.match(app, /const inputType = critical \? "serial" : "checkbox";/);
   // a pending item the operator classified Critical is critical even when it is not in the Item Master
-  assert.match(app, /const critical = !!\(inv && inv\.isCritical\) \|\| !!p\.critical;/);
-  assert.match(app, /const receiveReady = !isReceive \|\| p\.receivedAt \|\| \(!qtyProblem && !serialProblem && \(critical && inputType === "serial" \? true : !!jobAction\.verified\)\);/);
+  assert.match(app, /const req = receiveRequirement\(\{ inv, job: p \}\); const critical = req\.critical;/);
+  assert.match(app, /const receiveReady = !isReceive \|\| p\.receivedAt \|\| \(!qtyProblem && !serialProblem && !recvMissing\);/);
   // 2026-11-03 — the refused save also turns the missing box red (flagMissing)
   assert.match(app, /if \(isReceive && !receiveReady\) \{ setJobAction\(\(prev\) => prev \? \{ \.\.\.prev, error: receiveWhy \} : prev\); flagMissing\(\); return; \}/);
   assert.match(app, /data-job-submit onClick=\{submit\} disabled=\{jobAction\.busy \|\| \(isReceive && !receiveReady\) \|\| remarkMissing \|\| partNotReceived\}/);

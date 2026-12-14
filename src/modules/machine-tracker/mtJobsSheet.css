@@ -1,0 +1,154 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   MACHINE — PENDING JOBS SHEET + ON HOLD BANNER (owner 2026-12-14 11:54 / 11:57)
+   "Pending jobs (N)" on the production card, its two-sided sheet (parts |
+   departments), the red ON HOLD banner and the checklist-remarks note on a
+   card. Colours come from the ERP --p-* tokens, so light and dark follow the
+   app theme.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── the card button ─────────────────────────────────────────────────────── */
+.mjs-card-btn {
+  display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border-radius: 8px; cursor: pointer; font-family: inherit;
+  font-size: 11px; font-weight: 900; white-space: nowrap; background: var(--p-s1, #FFFFFF); color: var(--p-tx2, #34484C);
+  border: 1px solid var(--p-line, #D9E2E4); transition: background-color .15s ease-out, transform .12s ease-out;
+}
+.mjs-card-btn.has { background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); border-color: var(--p-warnLine, rgba(140, 75, 0, .35)); }
+.mjs-card-btn.is-hold { background: var(--p-badBg, #FDECEC); color: var(--p-badTx, #B42318); border-color: var(--p-badLine, rgba(180, 35, 24, .4)); }
+/* staff cards: every button is touch-sized (44 px, as the rest of the staff dashboard) */
+[data-staff-dashboard] .mjs-card-btn { min-height: 44px; padding: 0 14px; font-size: 13px; }
+.mjs-card-btn:active { transform: scale(.97); }
+.mjs-card-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+
+/* ── ON HOLD banner: big, red, impossible to miss ────────────────────────── */
+.mjs-hold {
+  display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 12px;
+  background: var(--p-badBg, #FDECEC); color: var(--p-badTx, #B42318);
+  box-shadow: inset 0 0 0 1.5px var(--p-badLine, rgba(180, 35, 24, .45)), inset 4px 0 0 var(--p-badSolid, #C8282E);
+}
+.mjs-hold-tag {
+  flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; font-weight: 900; background: var(--p-badSolid, #C8282E); color: #FFFFFF;
+}
+.mjs-hold-body { min-width: 0; }
+.mjs-hold-title { font-size: 14px; font-weight: 900; letter-spacing: .02em; line-height: 1.2; }
+.mjs-hold-dept { font-weight: 800; }
+.mjs-hold-why { margin-top: 2px; font-size: 13px; font-weight: 700; color: var(--p-tx1, #0C1B1E); overflow-wrap: anywhere; }
+.mjs-hold-meta { margin-top: 2px; font-size: 11.5px; font-weight: 600; color: var(--p-tx3, #56696E); }
+.mjs-hold.is-compact { padding: 8px 10px; }
+.mjs-hold.is-compact .mjs-hold-tag { width: 24px; height: 24px; font-size: 12px; }
+.mjs-hold.is-compact .mjs-hold-title { font-size: 12.5px; }
+.mjs-hold.is-compact .mjs-hold-why { font-size: 12px; }
+/* on the production card the banner takes the full card width */
+.mt-card .mjs-hold { margin-top: 10px; width: 100%; }
+
+/* ── checklist remarks note on a card ────────────────────────────────────── */
+.mjs-rnote {
+  margin-top: 8px; padding: 8px 10px; border-radius: 10px; font-size: 12px; line-height: 1.35;
+  background: var(--p-warnBg, #FFF0D9); color: var(--p-tx1, #0C1B1E); box-shadow: inset 0 0 0 1px var(--p-warnLine, rgba(140, 75, 0, .3));
+}
+.mjs-rnote-head { font-size: 11px; font-weight: 900; color: var(--p-warnTx, #8C4B00); margin-bottom: 3px; }
+.mjs-rnote ul { margin: 0; padding-left: 16px; list-style: disc; }
+.mjs-rnote li { overflow-wrap: anywhere; }
+.mjs-rnote li span { color: var(--p-tx2, #34484C); }
+.mjs-rnote-more { margin-top: 4px; min-height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 11.5px; font-weight: 800; color: var(--p-warnTx, #8C4B00); cursor: pointer; text-decoration: underline; }
+.mt-card .mjs-rnote { width: 100%; }
+
+/* ── the sheet ───────────────────────────────────────────────────────────── */
+.mjs-backdrop { position: fixed; inset: 0; z-index: 67 !important; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(12, 27, 30, .45); backdrop-filter: blur(8px); }
+.mjs-sheet {
+  width: 100%; max-width: 1040px; max-height: calc(100dvh - 32px); display: flex; flex-direction: column; overflow: hidden; border-radius: 18px;
+  background: var(--p-s1, #FFFFFF); color: var(--p-tx1, #0C1B1E); box-shadow: 0 0 0 1px var(--p-line, #D9E2E4), 0 24px 70px rgba(12, 27, 30, .25);
+}
+.mjs-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 12px; border-bottom: 1px solid var(--p-hair, rgba(12, 27, 30, .08)); }
+.mjs-title { font-size: 18px; font-weight: 800; }
+.mjs-sub-head { margin-top: 2px; font-size: 12.5px; color: var(--p-tx3, #56696E); overflow-wrap: anywhere; }
+.mjs-x { width: 44px; height: 44px; flex-shrink: 0; margin: -8px -10px 0 0; border: 0; border-radius: 10px; background: transparent; color: var(--p-tx2, #34484C); font-size: 16px; font-weight: 700; cursor: pointer; }
+.mjs-x:hover { background: var(--p-muted2, rgba(12, 27, 30, .065)); }
+.mjs-x:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+.mjs-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 14px 18px 18px; }
+
+.mjs-body { display: flex; flex-direction: column; gap: 14px; font-variant-numeric: tabular-nums; }
+.mjs-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.mjs-col { min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.mjs-col-t { margin: 0; display: flex; align-items: baseline; gap: 8px; font-size: 12px; font-weight: 900; letter-spacing: .04em; text-transform: uppercase; color: var(--p-tx2, #34484C); }
+.mjs-col-n { font-size: 11px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--p-tx3, #56696E); }
+.mjs-none { padding: 14px 12px; border-radius: 12px; font-size: 12.5px; color: var(--p-tx3, #56696E); background: var(--p-muted, rgba(12, 27, 30, .035)); }
+
+/* a part = a card with its status on the left edge */
+.mjs-parts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mjs-part {
+  border-radius: 14px; padding: 10px 12px; background: var(--p-s1, #FFFFFF);
+  box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4), inset 3px 0 0 var(--p-warnSolid, #D98A0B);
+}
+.mjs-part[data-tone="partial"] { box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4), inset 3px 0 0 var(--p-infoTx, #3A3FB0); }
+.mjs-part[data-tone="fitted"], .mjs-part[data-tone="closed"] { box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4), inset 3px 0 0 var(--p-okSolid, #1D8A50); }
+.mjs-part-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.mjs-part-name { font-size: 14px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.mjs-part-meta { margin-top: 3px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; color: var(--p-tx2, #34484C); }
+.mjs-part-desc { margin-top: 4px; font-size: 12px; color: var(--p-tx3, #56696E); overflow-wrap: anywhere; }
+.mjs-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; padding: 1px 6px; border-radius: 6px; background: var(--p-muted2, rgba(12, 27, 30, .065)); }
+.mjs-crit { font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px; background: var(--p-badBg, #FDECEC); color: var(--p-badTx, #B42318); }
+.mjs-pill { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 800; white-space: nowrap; background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); }
+.mjs-pill[data-tone="partial"] { background: var(--p-infoBg, #ECECFB); color: var(--p-infoTx, #3A3FB0); }
+.mjs-pill[data-tone="fitted"], .mjs-pill[data-tone="closed"] { background: var(--p-okBg, #E3F3E8); color: var(--p-okTx, #11703F); }
+.mjs-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.mjs-rcpts { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.mjs-rcpt { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px; border-radius: 8px; font-size: 11.5px; background: var(--p-muted, rgba(12, 27, 30, .035)); color: var(--p-tx2, #34484C); }
+.mjs-serials { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; color: var(--p-tx1, #0C1B1E); overflow-wrap: anywhere; }
+.mjs-sig { flex-shrink: 0; height: 34px; max-width: 110px; border-radius: 6px; background: #FFFFFF; box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4); }
+.mjs-recv {
+  margin-top: 8px; min-height: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer; font: inherit; font-size: 12.5px; font-weight: 800;
+  background: var(--p-pri, #007680); color: var(--p-onPri, #FFFFFF); border: 0;
+}
+.mjs-recv:active { transform: scale(.98); }
+.mjs-recv:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--p-ringHalo, rgba(0, 118, 128, .3)); }
+
+/* a department = one card */
+.mjs-dept { border-radius: 14px; padding: 10px 12px; background: var(--p-s2, #F5F8F9); box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4); display: flex; flex-direction: column; gap: 8px; }
+.mjs-dept-head { display: flex; align-items: center; gap: 8px; }
+.mjs-dept-name { font-size: 14px; font-weight: 900; }
+.mjs-dept-hold { font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 999px; background: var(--p-badSolid, #C8282E); color: #FFFFFF; }
+.mjs-dept-n { margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--p-tx3, #56696E); }
+.mjs-sub-t { font-size: 10.5px; font-weight: 800; letter-spacing: .03em; text-transform: uppercase; color: var(--p-tx3, #56696E); margin-bottom: 3px; }
+.mjs-sub ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.mjs-sub li { padding: 6px 8px; border-radius: 8px; font-size: 12.5px; line-height: 1.3; background: var(--p-s1, #FFFFFF); box-shadow: inset 0 0 0 1px var(--p-hair, rgba(12, 27, 30, .08)); overflow-wrap: anywhere; }
+.mjs-sub li.is-done { opacity: .62; }
+.mjs-sub li.is-done b { text-decoration: line-through; text-decoration-thickness: 1px; }
+.mjs-remark { margin-top: 2px; font-size: 11.5px; color: var(--p-tx2, #34484C); }
+.mjs-must { font-size: 11px; font-weight: 800; color: var(--p-badTx, #B42318); }
+
+.mjs-all { align-self: flex-start; min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--p-line, #D9E2E4); background: transparent; font: inherit; font-size: 12px; font-weight: 800; color: var(--p-priTx, #00636B); cursor: pointer; }
+.mjs-all:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+
+/* inline in the machine detail (History) */
+.mjs-inline { margin-bottom: 16px; }
+.mjs-inline-t { font-size: 10px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--p-tx3, #56696E); margin-bottom: 8px; }
+
+/* receive dialog: who received + signature */
+.mjs-recv-sign { border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; background: var(--p-s2, #F5F8F9); box-shadow: inset 0 0 0 1px var(--p-line, #D9E2E4); }
+.mjs-recv-sign label { display: block; font-size: 11px; font-weight: 800; color: var(--p-tx2, #34484C); margin-bottom: 4px; }
+.mjs-recv-sign input[type="text"] { width: 100%; min-height: 44px; padding: 0 12px; border-radius: 10px; font-size: 14px; background: var(--p-s1, #FFFFFF); color: var(--p-tx1, #0C1B1E); border: 1px solid var(--p-line2, #B8C7CA); outline: none; }
+.mjs-recv-sign input[type="text"]:focus-visible { border-color: var(--p-ring, #007680); box-shadow: 0 0 0 3px var(--p-ringHalo, rgba(0, 118, 128, .22)); }
+.mjs-ok {
+  width: 100%; min-height: 48px; border-radius: 12px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 900;
+  background: var(--p-s1, #FFFFFF); color: var(--p-okTx, #11703F); border: 2px solid var(--p-okLine, rgba(17, 112, 63, .45));
+}
+.mjs-ok[aria-pressed="true"] { background: var(--p-okBg, #E3F3E8); border-color: var(--p-okSolid, #1D8A50); }
+.mjs-ok:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--p-ringHalo, rgba(0, 118, 128, .3)); }
+
+@media (max-width: 767px) {
+  .mjs-backdrop { align-items: flex-end; padding: 0; }
+  .mjs-sheet { max-width: none; max-height: 92dvh; border-radius: 18px 18px 0 0; }
+  .mjs-scroll { padding: 12px 16px max(16px, env(safe-area-inset-bottom)); }
+  .mjs-cols { grid-template-columns: minmax(0, 1fr); }
+  .mjs-card-btn { min-height: 44px; padding: 0 14px; font-size: 13px; }
+  .mjs-recv { min-height: 48px; width: 100%; font-size: 14px; }
+  /* phone floor: nothing in the sheet, the banner or the note is under 12px */
+  .mjs-crit, .mjs-dept-hold, .mjs-pill, .mjs-col-n, .mjs-sub-t, .mjs-rnote-head, .mjs-serials, .mjs-must,
+  .mjs-code, .mjs-rcpt, .mjs-dept-n, .mjs-hold-meta, .mjs-remark, .mjs-recv-sign label, .mjs-rnote-more { font-size: 12px; }
+  .mjs-part-meta, .mjs-part-desc, .mjs-rnote, .mjs-sub li { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mjs-card-btn, .mjs-recv { transition: none; }
+  .mjs-card-btn:active, .mjs-recv:active { transform: none; }
+}
