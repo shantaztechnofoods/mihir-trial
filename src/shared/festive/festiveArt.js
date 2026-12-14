@@ -133,6 +133,23 @@ export function paintFestive(host, place, fest) {
   } else if (place === "dash") {
     const z = host.querySelector(".fx-zone"); if (z) host.style.setProperty("--fx-fw", `${Math.round(z.getBoundingClientRect().width)}px`);
   }
+  // Typing never competes with the animation (owner 2026-12-14): the moment a login field gets focus or a
+  // key, Santa's flight ends at once (settled) and everything but the light CSS snow rests (fx-quiet).
+  let onType = null;
+  if (place === "login" || place === "card") {
+    onType = (e) => {
+      const t = e && e.target;
+      if (e.type === "focusin" && !(t && t.matches && t.matches("input, textarea, select"))) return;
+      host.classList.add("fx-quiet");
+      if (place === "login" && host.dataset.fxPhase !== "settled") {
+        released = true; clearTimeout(holdTimer); clearTimeout(capTimer); clearTimeout(phaseTimer); if (holdMo) holdMo.disconnect();
+        host.classList.remove("fx-hold"); host.dataset.fxPhase = "settled"; host.classList.add("fx-settled");
+      }
+      document.removeEventListener("focusin", onType, true); document.removeEventListener("keydown", onType, true); document.removeEventListener("pointerdown", onType, true);
+    };
+    document.addEventListener("focusin", onType, true); document.addEventListener("keydown", onType, true); document.addEventListener("pointerdown", onType, true);
+    // (the Username box's autofocus happened before this paint: it does not cancel the flight; a tap or key does)
+  }
   // pause every animation while the tab is hidden
   const onVis = () => host.classList.toggle("fx-paused", document.hidden);
   document.addEventListener("visibilitychange", onVis); onVis();
@@ -143,5 +160,5 @@ export function paintFestive(host, place, fest) {
     mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   }
   if (t0) host.dataset.fxPaintMs = String(Math.round(performance.now() - t0));   // measured by tests/e2e/login-festival.mjs
-  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); clearTimeout(settleTimer); clearTimeout(phaseTimer); clearTimeout(holdTimer); clearTimeout(capTimer); if (holdMo) holdMo.disconnect(); host.innerHTML = ""; };
+  return () => { document.removeEventListener("visibilitychange", onVis); if (mo) mo.disconnect(); if (ro) ro.disconnect(); if (onType) { document.removeEventListener("focusin", onType, true); document.removeEventListener("keydown", onType, true); document.removeEventListener("pointerdown", onType, true); } clearTimeout(settleTimer); clearTimeout(phaseTimer); clearTimeout(holdTimer); clearTimeout(capTimer); if (holdMo) holdMo.disconnect(); host.innerHTML = ""; };
 }

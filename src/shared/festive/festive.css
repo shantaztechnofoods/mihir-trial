@@ -81,7 +81,12 @@ html:not([data-theme="dark"]) .fx-zone .fx-snow--near { background-image: url("d
 }
 /* hold: while the 3D logo compiles and draws its first frames, the snow and Santa wait at their first frame */
 .fx--login.fx-hold .fx-sleigh, .fx--login.fx-hold .fx-sleigh-arc, .fx--login.fx-hold .fx-snow { animation-play-state: paused; }
-.fx--login.fx-settled .fx-sleigh { visibility: hidden; }   /* flown away: no layer left behind */
+.fx--login.fx-settled .fx-sleigh { visibility: hidden; }
+/* quiet (a login field has focus / a key was pressed): the sleigh is gone and every animation rests except
+   the light CSS snow, so typing never competes with the scene */
+.fx--login.fx-settled .fx-sleigh, .fx--login.fx-settled .fx-sleigh-arc { animation: none; }
+.fx.fx-quiet *:not(.fx-snow), .fx.fx-quiet .fx-greet::before, .fx.fx-quiet .fx-greet .shine::after { animation-play-state: paused !important; }
+.fx.fx-quiet .fx-snow, .fx.fx-quiet .fx-stars, .fx.fx-quiet .fx-sky, .fx.fx-quiet .fx-orb, .fx.fx-quiet .fx-cap, .fx.fx-quiet .fx-greet, .fx.fx-quiet .fx-gifts { opacity: 1; }   /* flown away: no layer left behind */
 @media (max-width: 767.98px) { .fx--login .fx-sleigh { --fx-sw: min(150px, calc(var(--fx-top-h, 90px) * 1.45)); } }
 /* soft entrances: snow fades in while already falling (no pop, no pause) */
 .fx--login .fx-snow { opacity: 0; }

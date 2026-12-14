@@ -97,6 +97,8 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   await p.locator("#login-username").click();
   await p.keyboard.type("admin", { delay: 40 });
   ok(`${w}: typing works during the flight`, (await p.locator("#login-username").inputValue()).endsWith("admin"));
+  const quiet = await p.evaluate(() => { const fx = document.querySelector(".fx--login"); return { phase: fx.dataset.fxPhase, quiet: fx.classList.contains("fx-quiet") }; });
+  ok(`${w}: a tap / key in the form ends the flight at once (settled + quiet)`, quiet.phase === "settled" && quiet.quiet, JSON.stringify(quiet));
 
   // Settled
   await p.locator(".fx--login[data-fx-phase=settled]").waitFor({ state: "attached", timeout: 15000 });
@@ -110,8 +112,8 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
       glow: !!greet && greet.getAnimations({ subtree: true }).some((a) => a.playState === "running" && a.animationName === "fx-glow"),
       sleighGone: getComputedStyle(fx.querySelector(".fx-sleigh")).visibility === "hidden" };
   });
-  ok(`${w}: settled — snow keeps falling, stars twinkle, the moon halo breathes`, st.snow && st.stars && st.halo, JSON.stringify(st));
-  ok(`${w}: settled — the greeting sign keeps a gentle breathing glow`, st.glow, JSON.stringify(st));
+  // after typing the scene is quiet: only the light CSS snow keeps moving (the breathing rests while you type)
+  ok(`${w}: settled while typing — the snow keeps falling, nothing else competes`, st.snow && !st.stars && !st.halo && !st.glow, JSON.stringify(st));
   ok(`${w}: settled — the sleigh has flown away (no layer left)`, st.sleighGone);
   const endLogo = await logoVisible();
   ok(`${w}: the SHANTAZ logo is still visible after the animation`, endLogo.any, JSON.stringify(endLogo));

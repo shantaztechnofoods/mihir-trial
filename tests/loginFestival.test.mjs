@@ -89,3 +89,10 @@ test("no stutter at the start: snow and Santa wait (hold) until the 3D logo is u
   assert.match(art, /root\.getAttribute\("data-logo3d"\) === "started"/);
   assert.match(art, /capTimer = setTimeout\(fly, 6000\)/);
 });
+
+test("typing never competes with the animation: a tap / key ends the flight and rests everything but the snow", () => {
+  assert.match(art, /document\.addEventListener\("keydown", onType, true\)/);
+  assert.match(art, /document\.addEventListener\("pointerdown", onType, true\)/);
+  assert.match(art, /host\.classList\.add\("fx-quiet"\)/);
+  assert.match(css, /\.fx\.fx-quiet \*:not\(\.fx-snow\)[^{]*\{ animation-play-state: paused !important; \}/);
+});
