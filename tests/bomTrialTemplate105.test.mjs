@@ -136,6 +136,9 @@ test("phone steps and step fills follow the template", () => {
 test("linked BOMs: symmetric group of up to 3; a template save writes the SAME template to every member", () => {
   let defs = { "M-10": { label: "M" }, "R-10": { label: "R", trialTemplate: custom() }, "D-10": { label: "D" }, "X-1": { label: "X" }, "OLD": { label: "O", retiredAt: "2026-01-01" } };
   assert.deepEqual(T.ttLinkCandidates(defs, "M-10"), ["D-10", "R-10", "X-1"], "archived BOMs are not offered");
+  // 2026-12-14: with only ONE live BOM there is nothing to link (the e2e fixture must seed a second BOM).
+  assert.deepEqual(T.ttLinkCandidates({ "M-10": { label: "M" } }, "M-10"), []);
+  assert.deepEqual(T.ttLinkCandidates({ "M-10": { label: "M" }, "R-10": { label: "R" } }, "M-10"), ["R-10"], "every OTHER live BOM is offered");
   assert.equal(T.ttLinkProblem("M-10", ["M-10"]), "A BOM cannot be linked with itself.");
   assert.match(T.ttLinkProblem("M-10", ["R-10", "D-10", "X-1"]), /At most 3/);
   defs = T.ttApplyLinks(defs, "M-10", ["R-10"], "g1");
