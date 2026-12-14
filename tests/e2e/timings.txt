@@ -8,6 +8,7 @@ big-ui 23
 bom-checklists 27
 bom-create-dialog 15
 bom-photo 34
+bom-pick-list 30
 bom-unselected 67
 compact-checklist 27
 dashboard-3d-phone 128
@@ -54,6 +55,7 @@ part-serial-search 183
 pending-blocks-ready 22
 pending-part-or-comment 56
 perf-budget 27
+phone-fit 90
 po-full-cycle 25
 po-receive-local 16
 po-reverse-receive 40

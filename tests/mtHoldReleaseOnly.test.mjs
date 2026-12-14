@@ -35,7 +35,8 @@ const R = await import("../src/utils/holdRule.js");
 const allow = () => true;
 const deny = () => false;
 const ADMIN = { id: "u-admin", role: "Admin", username: "admin" };
-const STAFF = { id: "u-staff", role: "Department Staff", username: "elec", name: "Elec Staff", departments: ["Electrical"] };
+// 2026-12-11 — real authStore users carry fullName (the hold history now names fullName first; tests/mtLockedItem10a.test.mjs).
+const STAFF = { id: "u-staff", role: "Department Staff", username: "elec", fullName: "Elec Staff", name: "Elec Staff", departments: ["Electrical"] };
 const HELD = { holdActive: true, holdReason: "Waiting for motor", holdBy: "u-admin", holdAt: "2026-12-09T04:00:00.000Z" };
 const machine = (o = {}) => ({ id: 7, bomKey: "M-10", serialNo: "SN-7", stage: "Mechanical", currentDepartment: "Mechanical", status: "active", history: [], ...o });
 const handover = (o = {}) => ({ id: 11, machineId: 7, bomKey: "M-10", serialNo: "SN-7", status: "pending", fromDepartment: "Mechanical", toDepartment: "Electrical", sentBy: "u-admin", sentAt: new Date().toISOString(), acceptTimeoutMinutes: 120, ...o });

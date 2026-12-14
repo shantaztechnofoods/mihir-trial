@@ -20,7 +20,10 @@ export const MODULES = [
   { folder: "08 Users and Settings", master: "Users and Settings MASTER.xlsx", tables: ["users", "roles", "settings", "backup_runs"] },
 ];
 export const OTHER_MODULE = { folder: "09 Other", master: "Other MASTER.xlsx", tables: [] };
-export const SKIP_TABLES = new Set(["backup_secrets", "backup_files"]);
+// 2026-12-11 (fix/backup-residuals, audit 11-9): sheet_sync_clients holds the Google
+// Sheet pairing-key hashes (credentials) — never copied to Drive, same as the
+// db-backup ZIP and "Backup Now" (BACKUP_EXCLUDED_TABLES).
+export const SKIP_TABLES = new Set(["backup_secrets", "backup_files", "sheet_sync_clients"]);
 
 export const SHEET_NAMES = {
   machine_log: "Machines", handover_events: "Stage moves", pending_handover_items: "Pending items",

@@ -14,6 +14,7 @@ import { adminCreateUser, adminDeactivateUser, adminDeleteUser, adminResetPasswo
 import { generatePassword, loginShareText, lastLoginText, filterUsers } from "../../auth/passwordKit.js";
 import { UmDialog, UsernameRules, PasswordFields, CopyButton, LoginDetails, StatusChip, roleHelp, DEPT_HELP } from "./UserMgmtParts.jsx";
 import { Search, UserPlus, KeyRound, Pencil, Ban, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Users } from "lucide-react";
+import { failMessage } from "../../utils/failMessage.js";
 
 function genId() {
   return "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -332,7 +333,7 @@ export default function UserManagementPage({ canDo }) {
         console.log("[UserManagement] adminDeleteUser response", res);
         if (!res.success) {
           // Do NOT touch local state on failure — operator sees the row stayed = the delete didn't happen
-          showToast(`Delete failed: ${res.error}`, "error");
+          showToast(failMessage("delete this login", res.error), "error");
           setDeleteError(res.error || "Could not delete. Please try again.");
           setDeleteCode(res.code || "");
           refreshUsers();
@@ -379,7 +380,7 @@ export default function UserManagementPage({ canDo }) {
         const res = await adminDeactivateUser({ userId: user.id, status: newStatus });
         if (!res.success) {
           setUsers((prev) => prev.map((u) => u.id !== user.id ? u : { ...u, status: user.status }));
-          showToast(`Status change failed: ${res.error}`, "error");
+          showToast(failMessage("change the status", res.error), "error");
           setStatusError(res.error || "Not changed. Please try again.");
           refreshUsers();
           return false;
@@ -424,7 +425,7 @@ export default function UserManagementPage({ canDo }) {
       if (isSupabaseEnabled()) {
         const res = await adminResetPassword({ userId: resetPw.userId, newPassword: resetPw.pw });
         if (!res.success) {
-          showToast(`Reset failed: ${res.error}`, "error");
+          showToast(failMessage("reset the password", res.error), "error");
           setResetError(res.error || "Password not changed. Please try again.");
           refreshUsers();
           if (res.code === "user_missing") setShowResetModal(false);
@@ -830,7 +831,7 @@ export default function UserManagementPage({ canDo }) {
               </div>
               <div className="um-dlg-foot">
                 <button type="button" onClick={() => setShowResetModal(false)} className="um-btn um-btn-ghost">Cancel</button>
-                <button type="submit" className="um-btn um-btn-pri">Continue</button>
+                <button type="submit" className="um-btn um-btn-pri">Next: confirm</button>
               </div>
             </form>
           )}
