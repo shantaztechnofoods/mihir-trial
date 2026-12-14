@@ -28,14 +28,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Festival decorations** (owner 2026-12-10 17:46 / 17:49 IST, yes 18:38): a light, decorative layer on the **Login page** (behind the logo,
   never over it: a soft hole where the 3D / flat logo sits; snow rim + greeting on the sign-in card) and in the **Dashboard header** (a small
   scene in the header's free middle; on phones only a snow rim / thin kite-colour line). **Christmas** 1–31 Dec (moon, slow snow, a gold sleigh
-  crossing every 52 s, gift boxes), "Happy New Year <year>" from 31 Dec 18:00 through 1 Jan; **Uttarayan** 1–31 Jan (winter sun, patang kites,
+  crossing every 52 s on the Dashboard, gift boxes), "Happy New Year <year>" from 31 Dec 18:00 through 1 Jan; **Uttarayan** 1–31 Jan (winter sun, patang kites,
   five kites + "Happy Uttarayan" on 13–15 Jan, "Happy Republic Day" on 26 Jan). Dates are data (`shared/festive/festivals.js`
   `FESTIVALS` / `GREETINGS`, `activeFestival`, `pickFestival`); host `shared/festive/FestiveLayer.jsx`; artwork + CSS are a lazy chunk
   (`festiveArt.js` `paintFestive`, `festive.css`): transform / opacity only, paused when the tab is hidden, still picture under reduced motion,
-  fewer particles and no sleigh on phones, aria-hidden, pointer-events none, zero layout shift. **Settings → Appearance → Festival decorations:
+  fewer particles on phones, aria-hidden, pointer-events none, zero layout shift. **Settings → Appearance → Festival decorations:
   Auto / Off** (Super Admin only; saved via `handleSaveSettings`, audit `settings_updated`; Login reads the device's cached settings).
   Test date `?festive-date=` works only in dev / local-mode builds; browser test runs get no layer unless they pass it.
   Tests: `tests/festive.test.mjs`, `tests/e2e/festive-layer.mjs`. Topbar takes an optional `decor` (used only by the Dashboard).
+  **Login flight (login-fx, owner 2026-12-11 13:5x):** the login scene paints at once (`FestiveLayer eager`, before the 3D logo intro),
+  Santa's sleigh flies across the sky ONCE on a smooth swoop (dives in from above, glides past the moon, climbs out; phones too;
+  `flightSeconds`, `SLEIGH_MIN_BAND`), then settles (`data-fx-phase="settled"`): snow keeps falling, stars twinkle, the moon halo
+  and the greeting glow breathe. If the 3D logo gives up, the flat logo returns at once in the same place (`.lg-poster.is-back`).
+  Reduced motion: one still frame with the sleigh parked. Test: `tests/e2e/login-festival.mjs` (screenshots 0 s / mid-flight / settled at 390 + 1366).
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:18`), collapse/expand `Sidebar.jsx:135`,
   Search button `Sidebar.jsx:55`. On a phone, a bottom bar with "More" / "All pages" `app/App.jsx:1739`.
 * **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
