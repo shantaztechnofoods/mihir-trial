@@ -25,6 +25,10 @@ on:
     # "no-test-needed" label re-runs the root-cause guard (step "Fix PR must ship a test");
     # the "owner-approved-logic" label or "Owner approval:" body line re-runs the logic lock.
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+  # GitHub merge queue (off until the owner enables it on main): the queue tests the PR combined with
+  # main and every PR ahead of it, with the FULL e2e (see e2e-plan), before it merges — so a PR no longer
+  # has to update-branch and re-run CI after every merge. Without a queue this event never fires.
+  merge_group:
 
 # Least privilege for the GITHUB_TOKEN; jobs that need more ask for it (e2e-shard).
 permissions:
@@ -33,9 +37,11 @@ permissions:
 # One run per workflow + ref at a time: on a branch/PR a newer push cancels the superseded
 # in-flight run (its result no longer matters; the newer commit gets a full run).
 # main is never cancelled: every merge commit keeps its full e2e verdict (efb8e45 was
-# cancelled mid-run on 2026-12-11). Runs on main queue instead.
+# cancelled mid-run on 2026-12-11). On main the group is per commit, not per ref: GitHub keeps only ONE
+# pending run per group and cancels the older pending one, so with a shared "main" group a merge commit
+# landed while two main runs were waiting lost its run (run 48755020401, #582's merge, 2026-12-11 09:48).
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -190,7 +196,7 @@ jobs:
   # functional suite still runs in the blocking shards.
   e2e-plan:
     name: e2e plan
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 3
     outputs:
@@ -200,13 +206,15 @@ jobs:
       shards: ${{ steps.plan.outputs.shards }}
       perf: ${{ steps.plan.outputs.perf }}
     steps:
-      - name: Full run? (main, batch/**, modules/**, ci/**, or "[full e2e]" in the commit message)
+      - name: Full run? (main, batch/**, modules/**, ci/**, a merge-queue group, or "[full e2e]" in the commit message)
         id: full
         env:
           REF: ${{ github.ref_name }}
           MSG: ${{ github.event.head_commit.message }}
+          EVENT: ${{ github.event_name }}
         run: |
           case "$REF" in main|batch/*|modules/*|ci/*) full=1 ;; *) full=0 ;; esac
+          [ "$EVENT" = merge_group ] && full=1   # the queue's run is the last gate before main: always every suite
           case "$MSG" in *"[full e2e]"*) full=1 ;; esac
           echo "full=$full" >>"$GITHUB_OUTPUT"; echo "branch $REF -> full=$full"
 
@@ -240,7 +248,7 @@ jobs:
 
   e2e-build:
     name: e2e build
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || github.event_name == 'merge_group'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -280,7 +288,7 @@ jobs:
   e2e-shard:
     name: e2e shard ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: e2e-plan
-    if: github.event_name == 'push' && needs.e2e-plan.outputs.shards != '[]'
+    if: (github.event_name == 'push' || github.event_name == 'merge_group') && needs.e2e-plan.outputs.shards != '[]'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -388,8 +396,11 @@ jobs:
   # scripts/ship.sh ignores its check. continue-on-error keeps a setup hiccup from turning it red.
   e2e-perf:
     name: e2e perf (report-only)
-    needs: e2e-plan
-    if: github.event_name == 'push' && needs.e2e-plan.outputs.perf != ''
+    # Starts AFTER the functional shards (it still always runs when planned): on a 20-runner account it
+    # no longer takes a runner from a gating shard while ~10 PRs queue (measured 2026-12-11: shard queue
+    # median 274 s, p90 836 s vs run 331 s). It never gates, so "e2e" is not delayed by this order.
+    needs: [e2e-plan, e2e-shard]
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'merge_group') && needs.e2e-plan.result == 'success' && needs.e2e-plan.outputs.perf != '' }}
     continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -497,7 +508,7 @@ jobs:
     name: ${{ needs.e2e-plan.outputs.mode == 'pick' && 'e2e (affected)' || 'e2e' }}
     # !cancelled(): a cancelled run (superseded push) shows grey, not red; any real
     # failure upstream still runs this job and fails it.
-    if: ${{ !cancelled() && github.event_name == 'push' }}
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'merge_group') }}
     needs: [e2e-plan, e2e-build, e2e-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
