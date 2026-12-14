@@ -61,9 +61,11 @@ for (const [user, pass, who] of [["admin", "admin123", "admin"], ["head", "head1
 async function mtCardSweep(p, who, errs) {
   const tiles = await p.locator("[data-summary-card]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("data-summary-card")));
   if (tiles.length === 0) {
-    // staff layout: its own working cards
+    // staff layout: its own working cards. The seed gives the Mechanical staff a working machine; the
+    // production head's floor view may legitimately have none (count is logged, the boundary check still runs).
     const cards = await p.locator("[data-staff-actions]").count();
-    ok(`${who}: Machine Tracker shows working machine cards`, cards > 0, `${cards} cards`);
+    if (who.startsWith("staff")) ok(`${who}: Machine Tracker shows working machine cards`, cards > 0, `${cards} cards`);
+    else console.log(`info  ${who}: Machine Tracker floor view shows ${cards} working machine card(s)`);
     const bad = await broken(p);
     ok(`${who}: every working machine card renders (no error boundary)`, !bad, bad);
     return;
