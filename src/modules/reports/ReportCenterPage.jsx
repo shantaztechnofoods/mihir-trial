@@ -463,7 +463,7 @@ export function ReportCenterPage({
               </select>
             </div>
             <div>
-              <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Serial number</div>
+              <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">Serial no.</div>
               <input type="text" value={serialFilter} onChange={(e) => setSerialFilter(e.target.value)} data-filter-serial
                      placeholder="e.g. 123456789"
                      className="bg-slate-50 border border-slate-200 rounded px-2 py-1.5 text-[11px] text-slate-900 outline-none" />

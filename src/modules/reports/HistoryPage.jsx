@@ -156,7 +156,7 @@ export const HRFilterBar = React.memo(function HRFilterBar({ search, setSearch, 
         </select>
       )}
       {showSerial && (
-        <input value={serialFilter} onChange={(e) => setSerialFilter(e.target.value)} placeholder="Serial No…"
+        <input value={serialFilter} onChange={(e) => setSerialFilter(e.target.value)} placeholder="Serial no."
           className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-400 outline-none focus:border-blue-500/40 w-32" />
       )}
       {(search||dateFrom||dateTo||vendorFilter||itemFilter||machineFilter||serialFilter) && (
@@ -279,7 +279,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   const machineCols = [
     { key: "bomKey",        label: "Machine" },
     { key: "bomLabel",      label: "Model" },
-    { key: "serialNo",      label: "Serial No" },
+    { key: "serialNo",      label: "Serial No." },
     { key: "stage",         label: "Current Stage" },
     { key: "status",        label: "Status" },
     { key: "createdDate",   label: "Created Date" },
@@ -411,7 +411,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "code",    label: "Item Code" },
     { key: "name",    label: "Item Name" },
     { key: "bomKey",  label: "BOM / Machine" },
-    { key: "serialNo",label: "Serial No" },
+    { key: "serialNo",label: "Serial No." },
     { key: "pendingQty", label: "Pending Qty" },
     { key: "date",    label: "Issued Date" },
     { key: "status",  label: "Status" },
@@ -802,7 +802,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
             <div className="flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Vendor History</div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{vendorRows.length} vendors — purchase value and delivery performance</div>
+                <div className="text-[10px] text-slate-500 mt-0.5">{countOf(vendorRows.length, "vendor")} — purchase value and delivery performance</div>
               </div>
               <HRExportBar onCSV={()=>hrExportCSV(vendorExport,vendorCols,"vendor-history")} onExcel={()=>hrExportExcel(vendorExport,vendorCols,"vendor-history")} onPDF={()=>hrExportPDF("Vendor History",vendorExport,vendorCols,rptCompany(settings))} />
             </div>
@@ -882,7 +882,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <div className="grid-table rounded-xl" style={{ border:"1px solid rgba(17,24,39,0.06)", "--gt-min": "640px" }}>
                 <div className="grid text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5"
                      style={{ gridTemplateColumns:"90px 1fr 130px 110px 80px 80px", background:"rgba(17,24,39,0.03)", borderBottom:"1px solid rgba(17,24,39,0.06)" }}>
-                  <div>Code</div><div>Item Name</div><div>BOM / Machine</div><div>Serial No</div><div className="text-right">Qty</div><div className="text-center">Status</div>
+                  <div>Code</div><div>Item Name</div><div>BOM / Machine</div><div>Serial No.</div><div className="text-right">Qty</div><div className="text-center">Status</div>
                 </div>
                 {pendingAllRows.map((p, i) => (
                   <div key={i} className="grid items-center px-4 py-2.5 text-xs hover:bg-transparent transition-all"
@@ -985,7 +985,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               }}
                 className="px-4 py-2.5 rounded-xl text-xs font-bold text-white transition-all hover:scale-[1.02] active:scale-[0.98]"
                 style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                <LeadIcon e="📥" />Download Report
+                <LeadIcon e="📥" />Download report
               </button>
             </div>
 

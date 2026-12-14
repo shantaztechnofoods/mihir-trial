@@ -1,6 +1,6 @@
 // src/modules/vendors/VendorsPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useRowMotion } from "../../shared/motion/useRowMotion.js";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { openVendorWhatsApp, waErrorToast } from "../../utils/whatsapp.js";
@@ -16,6 +16,7 @@ import { dateSortValue } from "../../utils/parseDate.js";
 import { archiveConfirmTitle } from "../../utils/archive.js";
 import { failMessage } from "../../utils/failMessage.js";
 import { posForVendor, poCountsByVendorId } from "./vendorMatch.js";
+import { countOf } from "../../shared/format.js";
 
 // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
 
@@ -55,15 +56,24 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
   // Hide archived vendors from the active list — they live on so PO/item references
   // still resolve, but they shouldn't show up in cards or selectors.
-  const activeVendors = vendorList.filter((v) => !v.archived);
+  // perf/list-render (04-speed 04-7): the derived lists below are memoised, so opening
+  // "+ Add Vendor", a toast or a profile no longer rebuilds them (400 flattened items, PO counts,
+  // on-time per vendor) on every render. Same inputs, same results.
+  const activeVendors = useMemo(() => vendorList.filter((v) => !v.archived), [vendorList]);
 
-  const allFlatItems = Object.entries(items).flatMap(([cat, list]) =>
+  const allFlatItems = useMemo(() => Object.entries(items).flatMap(([cat, list]) =>
     list.map((item) => ({ ...item, category: cat }))
-  );
+  ), [items]);
 
   // POs link to a vendor by vendorId first, then by name (older POs), so a
   // renamed vendor keeps its PO count and history.
-  const vendorPOCounts = poCountsByVendorId(pos, vendorList);
+  const vendorPOCounts = useMemo(() => poCountsByVendorId(pos, vendorList), [pos, vendorList]);
+  // On-time delivery per vendor card (keyed by the vendor object itself), computed once per POs / vendors change.
+  const onTimeByVendor = useMemo(() => {
+    const m = new Map();
+    for (const v of activeVendors) m.set(v, vendorOnTime(v.name, posForVendor(pos, v).map((p) => (p.vendor === v.name ? p : { ...p, vendor: v.name }))));
+    return m;
+  }, [activeVendors, pos]);
 
   // Pre-compute usage so the delete-confirm modal can choose archive vs hard delete.
   const usageFor = (v) => {
@@ -78,12 +88,12 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
   const cardsRef = useRef(null);
   useRowMotion(cardsRef, search);
 
-  const filtered = activeVendors.filter((v) => {
+  const filtered = useMemo(() => activeVendors.filter((v) => {
     const q = search.toLowerCase();
     return (v.name     || "").toLowerCase().includes(q)
         || (v.category || "").toLowerCase().includes(q)
         || (v.location || "").toLowerCase().includes(q);
-  });
+  }), [activeVendors, search]);
 
   const perfColor = (p) => p > 85 ? "#15803d" : p > 65 ? "#d97706" : p > 50 ? "#B45309" : "#dc2626";
 
@@ -96,28 +106,6 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
           <div className="text-xs font-black text-slate-900">{toast}</div>
           <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
-      )}
-
-      {showModal && (
-        <VendorModal
-          initialVendor={editingVendor}
-          existingNames={vendorList.map((v) => v.name)}
-          saving={savingVendor}
-          onSave={async (data) => {
-            // Wait for the save; say "added"/"updated" only when it really saved.
-            // On failure the handler already shows the error and the form stays open.
-            if (savingVendor) return;
-            setSavingVendor(true);
-            let res;
-            try { res = await (editingVendor ? onEditVendor(data) : onAddVendor(data)); }
-            catch (err) { res = { success: false, error: err?.message }; }
-            finally { setSavingVendor(false); }
-            if (!res?.success) return;
-            showToast(`${data.name} ${editingVendor ? "updated" : "added"}`);
-            setShowModal(false); setEditingVendor(null);
-          }}
-          onClose={() => { setShowModal(false); setEditingVendor(null); }}
-        />
       )}
 
       {showImport && (
@@ -146,8 +134,8 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
           (it.vendorLinks || []).some((l) => l.vendorId === confirmDelete.id) || it.vendor === confirmDelete.name
         ).length;
         return (
-          <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+          <div className="modal-backdrop vendor-dim fixed inset-0 z-50 flex items-center justify-center p-4"
+               style={{ background: "rgba(17,24,39,0.55)" }}
                onClick={(e) => e.target === e.currentTarget && setConfirmDelete(null)}>
             <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: "var(--surface-elevated)", border: `1px solid ${use.anyRefs ? "rgba(234,179,8,0.4)" : "rgba(239,68,68,0.35)"}` }}>
               <div className="text-sm font-black text-slate-900 mb-2">
@@ -215,7 +203,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
         );
       })()}
 
-      <Topbar title="Vendor Management" subtitle={`${activeVendors.length} suppliers · ${activeVendors.filter((v) => v.status === "preferred").length} preferred`}>
+      <Topbar title="Vendors" subtitle={`${countOf(activeVendors.length, "vendor")} · ${activeVendors.filter((v) => v.status === "preferred").length} preferred`}>
         <DebouncedSearchInput ref={searchRef} value={search} onChange={setSearch}
                aria-label="Search vendors" placeholder="Search vendors..." className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 placeholder-slate-400 outline-none min-w-0 flex-1 w-auto md:flex-none md:w-44 focus:border-[#2E50D6]/40 focus:outline-none transition-colors" />
         {canDo("vendors","add") && (
@@ -274,7 +262,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
                   {/* On-time delivery, computed from received POs (eta vs received date) */}
                   {(() => {
-                    const ot = vendorOnTime(v.name, posForVendor(pos, v).map((p) => (p.vendor === v.name ? p : { ...p, vendor: v.name })));
+                    const ot = onTimeByVendor.get(v);
                     if (!ot) return (
                       <div className="bg-slate-50 rounded-lg px-3 py-2.5 mb-3 text-[11px] text-slate-400 font-semibold" data-testid="vendor-ontime-empty">
                         No delivery data yet
@@ -301,7 +289,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
                   {/* Tags */}
                   <div className="flex flex-wrap gap-1 mb-3">
-                    {[v.category, v.leadDays != null ? `Lead: ${v.leadDays}d` : null, v.annualValue || null, `${vendorPOCounts[v.id] || 0} POs`].filter(Boolean).map((tag) => (
+                    {[v.category, v.leadDays != null ? `Lead: ${v.leadDays}d` : null, v.annualValue || null, countOf(vendorPOCounts[v.id] || 0, "PO")].filter(Boolean).map((tag) => (
                       <span key={tag} className="text-[9px] font-semibold text-slate-600 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">{tag}</span>
                     ))}
                   </div>
@@ -334,7 +322,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
             <div className="col-span-full">
               <ArchivedSection kind="vendor" testId="vendors" rows={vendorList.filter((v) => v.archived)}
                                getKey={(v) => v.id} getName={(v) => v.name}
-                               getMeta={(v) => `${v.category || "—"} · ${vendorPOCounts[v.id] || 0} POs`}
+                               getMeta={(v) => `${v.category || "—"} · ${countOf(vendorPOCounts[v.id] || 0, "PO")}`}
                                canRestore={!!onRestoreVendor && canDo("vendors","delete")}
                                onRestore={async (v) => { const r = await onRestoreVendor(v); if (r?.success) showToast(`${v.name} restored`); return r; }} />
             </div>
@@ -581,6 +569,32 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
           })()}
         </div>
       </div>
+
+      {/* perf/list-render (04-speed 04-7): the Add / Edit Vendor form is drawn AFTER the page
+          (as Item Master does since perf/inp-modal-order). Inserting it in front of the page made
+          the browser restyle every following element on each open. Same form, same layer
+          (fixed, z-index). */}
+      {showModal && (
+        <VendorModal
+          initialVendor={editingVendor}
+          existingNames={vendorList.map((v) => v.name)}
+          saving={savingVendor}
+          onSave={async (data) => {
+            // Wait for the save; say "added"/"updated" only when it really saved.
+            // On failure the handler already shows the error and the form stays open.
+            if (savingVendor) return;
+            setSavingVendor(true);
+            let res;
+            try { res = await (editingVendor ? onEditVendor(data) : onAddVendor(data)); }
+            catch (err) { res = { success: false, error: err?.message }; }
+            finally { setSavingVendor(false); }
+            if (!res?.success) return;
+            showToast(`${data.name} ${editingVendor ? "updated" : "added"}`);
+            setShowModal(false); setEditingVendor(null);
+          }}
+          onClose={() => { setShowModal(false); setEditingVendor(null); }}
+        />
+      )}
     </div>
   );
 }

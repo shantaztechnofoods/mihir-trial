@@ -23,6 +23,8 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `issueQtyInput.js` | 20 — BOM issue box: negative / decimal-Nos / too-large value → inline error instead of a silent 0 (2026-12-07) |
 | `rackZeroLines.js` | 41 — rack BOM issue: in-stock parts typed as 0 are listed before confirming (`rackZeroLines`, `rackZeroGate`, owner 2026-12-11 11:47, item 8) |
 | `RackZeroWarn.jsx` | 36 — the "parts set to 0" warning shown by `doIssue` (Go back and fix / Issue anyway) |
+| `pickList.js` | 76 — READ-ONLY pick list rules: `buildPickList` (qty × units, photo, location), `splitLocation`, natural rack → place → code order, `groupByRack` (idea 6, 2026-12-11) |
+| `BomPickList.jsx` | 90 — "Pick list" button in the BOM drawer header + overlay (portal on body): photo, code, name, qty, location, tap to tick (local only, never saved); `bomPickList.css` prints only the list |
 | `OutwardSaveGuard.jsx` | 74 — 2026-12-07 guard (hunt finding 1): BOMDrawer waits for the outward_log save and stays open with a red "Not saved — retry" until it is saved |
 | `handlers.js` | 249 |
 | `index.js` | 9 |
@@ -70,7 +72,7 @@ Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test
 
 ## Tests
 Unit / static tests that read this module: `tests/goLiveApp.test.mjs`, `tests/checklist-scope.test.mjs` (bomChecklistSlot + point helpers); plus `tests/regression.test.mjs` (inventory + size floor for this folder).
-Browser suites (`tests/e2e/`): `bom-checklists`, `bom-unselected`, `bom-photo`, `settings-bom-organised`, `fill-rack-pending-item`, `go-live-workflows`
+Browser suites (`tests/e2e/`): `bom-pick-list`, `bom-checklists`, `bom-unselected`, `bom-photo`, `settings-bom-organised`, `fill-rack-pending-item`, `go-live-workflows`
 
 ## How to verify it
 Create a BOM, paste lines from Excel, set durations and a photo, duplicate it, rename it, try to delete a BOM that is in use (must refuse) and one that is not.

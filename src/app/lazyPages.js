@@ -8,7 +8,9 @@
 // Pure loading change: the components, props and behaviour are exactly the same.
 // Every import goes through the module's index.js (folder-replace rule, tests/moduleManifest.test.mjs);
 // pages of one module (e.g. inventory's four) therefore share one chunk.
-import { importWithReload, browserSaysOffline, runPrefetchQueue } from "../utils/lazyImport.js";
+import { importWithReload, browserSaysOffline, runPrefetchQueue, roleAwareLoad, saveDataConnection } from "../utils/lazyImport.js";
+// 2026-12-11 (perf/role-aware-prefetch): App.jsx also skips the charts warm-up on Data saver.
+export { saveDataConnection };
 // 2026-12-07 (fix/ux-offline): a page opened while offline shows an in-app
 // "No internet — Try again" card instead of reloading into the browser error page.
 import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
@@ -73,13 +75,16 @@ export function prefetchPage(id) {
 
 let idleStarted = false;
 /** Once the app is idle, fetch the other pages one at a time (most used first),
- *  so the network and main thread stay free for whatever the user is doing. */
-export function prefetchPagesWhenIdle(order) {
+ *  so the network and main thread stay free for whatever the user is doing.
+ *  2026-12-11 (perf/role-aware-prefetch, audit 04-8): `canOpen(id)` limits the
+ *  warm-up to pages the role may open; nothing is warmed on Data saver / 2G. */
+export function prefetchPagesWhenIdle(order, canOpen) {
   if (idleStarted || typeof window === "undefined") return;
   idleStarted = true;
+  if (saveDataConnection()) return;
   const queue = (order && order.length ? order : Object.keys(loaders)).filter((id) => loaders[id]);
   const idle = window.requestIdleCallback || ((cb) => setTimeout(() => cb({ timeRemaining: () => 0 }), 200));
   // Paused while offline, resumed after "online" (utils/lazyImport.js runPrefetchQueue).
-  const next = runPrefetchQueue(queue, { load, idle: (cb) => idle(cb, { timeout: 1000 }) });
+  const next = runPrefetchQueue(queue, { load: roleAwareLoad(load, canOpen), idle: (cb) => idle(cb, { timeout: 1000 }) });
   setTimeout(() => idle(next, { timeout: 1000 }), 300);
 }

@@ -27,6 +27,21 @@ stored files themselves, up to 400 MB (variable `BACKUP_MEDIA_MAX_MB`).
 also left out of "Backup Now"); WhatsApp / AI keys in Settings (shown as `•••• hidden in backup`).
 After a restore, people get new passwords, the keys are typed in again and the Sheet is paired again.
 
+**What each backup covers (logins, photos and files)** (2026-12-11, audit 11-8 / 11-9):
+
+| Backup | ERP tables | Logins (`auth.users`) | Photos, videos, voice notes, PDFs (Storage) |
+|---|---|---|---|
+| 1 Daily database backup | every public table | **no** | list only (`storage/objects.json`) |
+| 2 GitHub off-site copy | every public table | **no** | list + the files in `-media.zip` (up to 400 MB) |
+| 3 Google Drive | every public table except `backup_secrets`, `backup_files`, `sheet_sync_clients` | **no** | yes (Drive folders per machine) |
+| 4 "Backup Now" (online) | the tables in `BACKUP_TABLES` (`src/modules/settings/backupData.js`), only the rows the signed-in person may see | **no** | **no** (only the rows that point to the files) |
+| 4 "Backup Now" (offline / dev mode) | this browser's saved data: the 11 original `erp_*` keys plus Machine Tracker hand-overs, pending items, checklists, ratings, photo list, signatures, archived items and roles | **no** (`erp_users` and sessions are never saved) | **no** |
+
+No backup holds logins or passwords. After any restore, recreate each user with the ERP's
+"create user" (`admin-create-user`, same user id where possible) and give a new password
+(section D, step 6). Photos and files come back only from backup 2 (`-media.zip`) or backup 3
+(Drive); keep at least one of them green.
+
 **Red alert:** when no backup 1 was saved in the last 26 hours, Super Admin sees a red bell
 alert, "No database backup in the last 26 hours". It opens Settings. The same check also starts
 one backup by itself (at most once every 6 hours).

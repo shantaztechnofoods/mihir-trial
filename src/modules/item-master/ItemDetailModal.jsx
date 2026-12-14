@@ -303,7 +303,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                 <button onClick={handleAdjust}
                         className="px-4 py-2 rounded-xl text-xs font-bold text-white transition-all duration-200"
                         style={{ background: "#2640B0", border: "1px solid rgba(38, 64, 176,0.5)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                  Confirm
+                  {adjustMode === "add" ? "Add stock" : "Remove stock"}
                 </button>
                 <button onClick={() => { setAdjustMode(null); setAdjustQty(""); }}
                         className="px-3 py-2 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 bg-slate-50 border border-slate-200 transition-all">
@@ -529,7 +529,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                 {/* Consumption by Machine S/N */}
                 {Object.keys(byMachine).length > 0 && (
                   <div className="px-3.5 py-3 rounded-xl" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
-                    <div className="text-[9px] font-black uppercase tracking-[0.06em] text-slate-600 mb-2">By Machine Serial No.</div>
+                    <div className="text-[9px] font-black uppercase tracking-[0.06em] text-slate-600 mb-2">By machine serial no.</div>
                     <div className="space-y-1.5">
                       {Object.entries(byMachine).map(([sn, qty]) => {
                         const machine = machineLog.find((m) => m.serialNo === sn);
@@ -558,7 +558,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                     <table className="w-full">
                       <thead>
                         <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
-                          {["Date","BOM / Source","Serial No","Qty Used"].map((h) => (
+                          {["Date","BOM / Source","Serial No.","Qty Used"].map((h) => (
                             <th key={h} className="text-left text-[9px] font-medium text-slate-500 uppercase tracking-wider px-2.5 py-1.5">{h}</th>
                           ))}
                         </tr>
