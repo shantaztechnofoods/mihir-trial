@@ -122,6 +122,8 @@ SELECT pg_temp.chk('old serial kept in former_serials; audit rows untouched (imm
   (SELECT former_serials='{SN-M20-0901}' FROM public.machine_log WHERE id=301)
   AND (SELECT count(*)=4 FROM public.audit_log WHERE serial_no='SN-M20-0901' AND type IN ('outward_bom','pending_fulfilled','machine_stage')));
 SELECT pg_temp.chk('a serial this machine used before cannot go to another M-20', pg_temp.as_user(:ADM,$q$SELECT public.change_machine_serial(302,'SN-M20-0902','SN-M20-0901','plate stamped wrong')$q$) LIKE '23505%');
+SELECT pg_temp.chk('department user: direct UPDATE of former_serials refused (42501)', pg_temp.as_user(:PRD,$q$UPDATE public.machine_log SET former_serials='{SN-M20-0904}' WHERE id=302$q$) LIKE '42501%' AND (SELECT former_serials='{}' FROM public.machine_log WHERE id=302));
+SELECT pg_temp.chk('Store Manager: direct UPDATE of former_serials refused (42501)', pg_temp.as_user(:SH,$q$UPDATE public.machine_log SET former_serials='{X}' WHERE id=301$q$) LIKE '42501%' OR (SELECT former_serials='{SN-M20-0901}' FROM public.machine_log WHERE id=301));
 SELECT pg_temp.chk('department staff cannot rewrite the serial (identity guard)', pg_temp.as_user(:PRD,$q$UPDATE public.machine_log SET serial_no='X-1' WHERE id=301$q$) <> '00000' OR (SELECT serial_no='SN-M20-0991' FROM public.machine_log WHERE id=301));
 SELECT pg_temp.chk('other machines untouched', (SELECT serial_no='SN-M20-0902' FROM public.machine_log WHERE id=302) AND (SELECT serial_no='SN-M20-0902' FROM public.outward_log WHERE issue_id=9302));
 SELECT pg_temp.chk('Super Admin may change it too (case-only change is not a duplicate)', pg_temp.as_user(:SA,$q$SELECT public.change_machine_serial(301,'SN-M20-0991','sn-m20-0991','lower case on plate')$q$) = '00000');

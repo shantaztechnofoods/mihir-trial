@@ -30,7 +30,7 @@
 -- All three: SECURITY DEFINER, search_path pinned, reason required (3+ letters),
 -- old value must still be there (a stale screen is refused), one audit_log row
 -- in the same transaction, stock / quantities never touched.
--- Additive: replaces one function body, adds three functions and one column with
+-- Additive: replaces two function bodies (084's, 053's guard + former_serials), adds three functions and one column with
 -- a safe default. No table, policy or trigger change; no row is changed by applying this file.
 -- Rollback (documentation only, never run): 103_mt_admin_serial_edit_rollback.sql
 -- Tests: tests/db/103_mt_admin_serial_edit_tests.sql, tests/mtAdminSerialEdit103.test.mjs
@@ -39,6 +39,64 @@ BEGIN;
 
 -- Earlier MAIN serials of a machine (written only by change_machine_serial below).
 ALTER TABLE public.machine_log ADD COLUMN IF NOT EXISTS former_serials text[] NOT NULL DEFAULT '{}';
+
+-- 053's machine_log_update_guard, SAME body, plus former_serials in the identity columns
+-- (watcher 2026-12-14): staff with a machine-update right can never rewrite it directly; and
+-- since a user with machines.updateStage passes 053's early return, a non-admin change of
+-- former_serials is refused before it. change_machine_serial (Admin / Super Admin) still passes.
+CREATE OR REPLACE FUNCTION public.machine_log_update_guard()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = public, pg_temp
+AS $$
+DECLARE
+  v_incoming jsonb;
+  v_entry    jsonb;
+BEGIN
+  -- History is append-only and merge-safe for everyone: two devices sending
+  -- their own copy of the array both keep their entry, and nothing is lost.
+  IF NEW.history IS DISTINCT FROM OLD.history THEN
+    v_incoming := COALESCE(NEW.history, '[]'::jsonb);
+    IF jsonb_typeof(v_incoming) <> 'array' THEN v_incoming := '[]'::jsonb; END IF;
+    NEW.history := COALESCE(OLD.history, '[]'::jsonb);
+    IF jsonb_typeof(NEW.history) <> 'array' THEN NEW.history := '[]'::jsonb; END IF;
+    FOR v_entry IN SELECT value FROM jsonb_array_elements(v_incoming) LOOP
+      IF NOT (NEW.history @> jsonb_build_array(v_entry)) THEN
+        NEW.history := NEW.history || jsonb_build_array(v_entry);
+      END IF;
+    END LOOP;
+  END IF;
+
+  -- 103: former_serials (earlier MAIN serials, read by the reports) is written only by
+  -- change_machine_serial — an active Admin / Super Admin — never by a direct UPDATE of anyone else.
+  IF NEW.former_serials IS DISTINCT FROM OLD.former_serials
+     AND NOT public.is_service_caller()
+     AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = auth.uid() AND u.status = 'active' AND u.role_key IN ('super_admin', 'Admin')) THEN
+    RAISE EXCEPTION 'Only an admin can change machine identity (BOM, serial, issue, durations)' USING ERRCODE = '42501';
+  END IF;
+
+  IF public.is_service_caller() OR public.has_permission('machines', 'updateStage') THEN
+    RETURN NEW;
+  END IF;
+
+  -- Department staff: workflow columns only.
+  IF NEW.id           IS DISTINCT FROM OLD.id           OR
+     NEW.issue_id     IS DISTINCT FROM OLD.issue_id     OR
+     NEW.bom_key      IS DISTINCT FROM OLD.bom_key      OR
+     NEW.bom_label    IS DISTINCT FROM OLD.bom_label    OR
+     NEW.serial_no    IS DISTINCT FROM OLD.serial_no    OR
+     NEW.created_date IS DISTINCT FROM OLD.created_date OR
+     NEW.created_at   IS DISTINCT FROM OLD.created_at   OR
+     NEW.created_by   IS DISTINCT FROM OLD.created_by   OR
+     NEW.dept_durations IS DISTINCT FROM OLD.dept_durations OR
+     NEW.former_serials IS DISTINCT FROM OLD.former_serials THEN
+    RAISE EXCEPTION 'Only an admin can change machine identity (BOM, serial, issue, durations)' USING ERRCODE = '42501';
+  END IF;
+  RETURN NEW;
+END
+$$;
+REVOKE ALL ON FUNCTION public.machine_log_update_guard() FROM PUBLIC;
+
 
 -- Internal: who already carries serial p_new for part p_code (any machine, any
 -- record — the 084 duplicate rule). NULL when nobody. Not callable by app users.

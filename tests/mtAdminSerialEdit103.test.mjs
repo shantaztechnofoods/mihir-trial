@@ -163,6 +163,9 @@ test("migration 103: Admin + Super Admin, SECURITY DEFINER, search_path pinned, 
   assert.equal((sql.match(/ERRCODE = '23505'/g) || []).length >= 4, true, "duplicates refused");
   assert.deepEqual(sql.match(/\bALTER\s+TABLE[^;]*;/gi), ["ALTER TABLE public.machine_log ADD COLUMN IF NOT EXISTS former_serials text[] NOT NULL DEFAULT '{}';"], "one additive column only");
   assert.doesNotMatch(sql, /\b(CREATE|DROP)\s+(POLICY|TABLE|TRIGGER)\b|\bDROP\s+COLUMN\b/i);
+  assert.match(sql, /CREATE OR REPLACE FUNCTION public\.machine_log_update_guard\(\)/, "053 guard re-created");
+  assert.match(sql, /NEW\.dept_durations IS DISTINCT FROM OLD\.dept_durations OR\s+NEW\.former_serials IS DISTINCT FROM OLD\.former_serials THEN/, "former_serials is an identity column for staff");
+  assert.match(sql, /IF NEW\.former_serials IS DISTINCT FROM OLD\.former_serials\s+AND NOT public\.is_service_caller\(\)\s+AND NOT EXISTS \(SELECT 1 FROM public\.users u WHERE u\.id = auth\.uid\(\) AND u\.status = 'active' AND u\.role_key IN \('super_admin', 'Admin'\)\)/, "only an admin (via change_machine_serial) may change it");
   assert.match(sql, /former_serials = CASE WHEN v_old = '' OR v_old = ANY \(former_serials\) THEN former_serials ELSE former_serials \|\| v_old END/);
   assert.doesNotMatch(sql, /\bDELETE\s+FROM\b|\bTRUNCATE\b|INSERT INTO public\.(?!audit_log)/i);
   assert.doesNotMatch(sql, /stock_movements|\bstock\s*=/i);
