@@ -63,7 +63,7 @@ COMPONENT_MAP = [
     (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
     (r"^(OwnerBrief|computeOwnerBrief)$", ["owner-brief"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
-    (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
+    (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage"]),
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search", "part-serial-search"]),
     (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed", "login-ease", "festive-layer", "login-festival"]),
@@ -109,7 +109,7 @@ PATH_MAP = [
     # 2026-12-11 idea 6: read-only BOM pick list (button in the BOM drawer)
     (r"^(src/modules/bom/(pickList|BomPickList|bomPickList)|tests/e2e/bom-pick-list)", ["bom-pick-list", "bom-unselected"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
-    (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "fill-rack-shortage"]),
+    (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes"]),
     (r"^src/modules/outward/", ["store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
     (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load"]),

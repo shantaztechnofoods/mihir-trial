@@ -7,6 +7,8 @@ import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, 
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { TC_MAIN_SIGNER_TITLE, TC_MAIN_SIGN_TEXT, TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcMainSignMissing, tcNeedsReason, tcStampSigned } from "./certRules.js";
 import { SrmCertFields } from "./SrmCertFields.jsx";
+import { TC_PHONE_CSS, TcPhoneCheckPoints, TcPhoneModeFields, TcPhoneStepBar, tcStepFills, useTcPhone } from "./TcPhoneForm.jsx";
+import { tcClampStep, tcPhoneSteps } from "./tcPhoneSteps.js";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
 export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [] }) {
@@ -48,6 +50,15 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     if (el) { el.scrollIntoView({ block: "center" }); el.focus(); }
     setJumpTo(null);
   }, [stage, jumpTo]);
+  // 2026-12-14 (owner, layout only) — on a phone the form is filled one small step at a time.
+  const phone = useTcPhone();
+  const pSteps = tcPhoneSteps(isSrm);
+  const [pStep, setPStep] = useState(0);
+  const sid = phone ? pSteps[pStep][0] : null;
+  const ph = (...ids) => (phone && !ids.includes(sid) ? { display: "none" } : undefined);
+  const goStep = (i) => { setPStep(tcClampStep(i, pSteps.length)); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
+  const goStepId = (id) => { const i = pSteps.findIndex((x) => x[0] === id); if (i >= 0) goStep(i); };
+  const [coOpen, setCoOpen] = useState(false);
   const srmUpdate = (fn) => { dirtyRef.current = true; setCert(fn); };
   const discardDraft = () => { clearSrmDraft(machine.id); dirtyRef.current = false; setCert(srmInitialCert(initialCert)); setDraftBar(false); setCopiedFrom(""); };
   const copyLast = () => {
@@ -130,6 +141,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     if (mainMissing.length > 0) {
       showStage("edit");
       setFormError(TC_MAIN_SIGN_TEXT);
+      if (phone) goStepId("sign");
       flagSignoff(mainMissing[0] === "name" ? "[data-tc-main-name]" : "[data-tc-main-sign]");
       return;
     }
@@ -229,7 +241,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
         {ngMissing.map((x) => (
           <button key={x.list + x.key} type="button" data-srm-jump={`${x.list}-${x.key}`}
-                  onClick={() => { showStage("edit"); setJumpTo(`${x.list}-${x.key}`); }}
+                  onClick={() => { showStage("edit"); if (phone) goStepId(x.list === "checks" ? "checks" : "inspection"); setJumpTo(`${x.list}-${x.key}`); }}
                   className="text-[11px] font-semibold underline underline-offset-2 hover:text-red-900">
             {x.list === "checks" ? "Check point" : "Inspection"} {x.no}: {x.label} →
           </button>
@@ -238,8 +250,14 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     </div>
   );
 
+  const fills = phone ? tcStepFills({ cert, isSrm, frqFields: TC_FRQ_FIELDS, timingFields: TC_TIMING_FIELDS, checkpoints: TRIAL_CHECKPOINTS }) : null;
+  const phoneSpeed = sid && sid.startsWith("speed") ? sid : "speed1";
+  const coHas = !!(cert.checkByName || cert.checkBySignature || cert.helper2Name || cert.helper2Signature);
+  const coHide = phone && !coOpen && !coHas ? { display: "none" } : undefined;
+
   const renderEdit = () => (
     <>
+      {phone && <TcPhoneStepBar steps={pSteps} step={pStep} fills={fills} onPick={goStep} />}
       {isSrm && draftBar && (
         <div data-srm-draft className="rounded-lg border border-slate-200 bg-white px-4 py-2 flex items-center gap-3 text-[12px] text-slate-700">
           <span className="flex-1 min-w-0">Draft restored · your unsaved entries are back.</span>
@@ -247,11 +265,11 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         </div>
       )}
       {isSrm && (
-        <SrmCertFields machine={machine} cert={cert} upd={upd} medians={medians} last={peers[0] || null}
+        <SrmCertFields machine={machine} cert={cert} upd={upd} medians={medians} last={peers[0] || null} phoneStep={sid}
                        copiedFrom={copiedFrom} onCopy={copyLast} onMarkAllOk={(id) => srmUpdate((prev) => srmMarkAllOk(prev, id))} />
       )}
       {!isSrm && (<>
-      <section className={TC_CARD}>
+      <section className={TC_CARD} style={ph("details")}>
         <TcSectionHead title="Machine & Trial Details" />
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <TcReadOnly label="BOM Key" value={machine.bomKey} />
@@ -265,6 +283,25 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         </div>
       </section>
 
+      {phone && (
+        <section className={TC_CARD} data-tc-phone-step="khakhra" style={ph("speed1", "speed2", "speed3")}>
+          <TcSectionHead title={"Khakhra Mode · " + (TC_SPEEDS.find(([s]) => s === phoneSpeed) || [, ""])[1]} />
+          <TcPhoneModeFields key={phoneSpeed} cert={cert} upd={upd} base={`khakhraMode.${phoneSpeed}`} frqFields={TC_FRQ_FIELDS} timingFields={TC_TIMING_FIELDS} />
+        </section>
+      )}
+      {phone && (
+        <section className={TC_CARD} data-tc-phone-step="bhakhri" style={ph("bhakhri")}>
+          <TcSectionHead title="Bhakhri Mode" />
+          <TcPhoneModeFields cert={cert} upd={upd} base="bakhriMode" frqFields={TC_FRQ_FIELDS} timingFields={TC_TIMING_FIELDS} />
+        </section>
+      )}
+      {phone && (
+        <section className={TC_CARD} data-tc-phone-step="checks" style={ph("checks")}>
+          <TcSectionHead title="Check Points" />
+          <TcPhoneCheckPoints cert={cert} upd={upd} checkpoints={TRIAL_CHECKPOINTS} />
+        </section>
+      )}
+      {!phone && (<>
       <section className={TC_CARD}>
         <TcSectionHead title="Parameter Set Value — Khakhra Mode" />
         <div className="overflow-x-auto">
@@ -360,8 +397,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           </table>
         </div>
       </section>
+      </>)}
 
-      <section className={TC_CARD}>
+      <section className={TC_CARD} style={ph("electrical")}>
         <TcSectionHead title="Electrical Load (AMP)" />
         <div className="grid grid-cols-3 gap-3 max-w-md">
           {[["rPhase", "R Phase"], ["yPhase", "Y Phase"], ["bPhase", "B Phase"]].map(([k, l]) => (
@@ -369,16 +407,16 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               <TcLabel>{l} (AMP)</TcLabel>
               <input value={cert.electricalLoad[k] ?? ""}
                      onChange={(e) => upd("electricalLoad." + k, e.target.value)}
-                     placeholder="0.0" className={TC_CELL} />
+                     placeholder="0.0" className={TC_CELL} inputMode="decimal" data-tc-field={"electricalLoad." + k} />
             </div>
           ))}
         </div>
       </section>
       </>)}
 
-      {renderReason()}
+      {(!phone || sid === "sign") && renderReason()}
 
-      <section className={TC_CARD}>
+      <section className={TC_CARD} style={ph("sign")}>
         <TcSectionHead title="Sign-off" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           <div className="space-y-2" data-tc-signer="main">
@@ -390,13 +428,18 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             </div>
             <div className="text-[11px] text-slate-500">Required: name and signature.</div>
           </div>
-          <div className="space-y-2" data-tc-signer="check">
+          {phone && !coOpen && !coHas && (
+            <button type="button" onClick={() => setCoOpen(true)} data-tc-co-open className={TC_BTN_GHOST + " w-full !py-3"}>
+              + Add co-signers (optional)
+            </button>
+          )}
+          <div className="space-y-2" data-tc-signer="check" style={coHide}>
             <TcLabel>Check By Service Engineer <span className="font-normal text-slate-500">(optional)</span></TcLabel>
             <input value={cert.checkByName} onChange={(e) => upd("checkByName", e.target.value)}
                    placeholder="Name (optional)" className={TC_INP} />
             {renderSig("checkBySignature", checkSigOpen, setCheckSigOpen, "Check By signature")}
           </div>
-          <div className="space-y-2" data-tc-signer="assist">
+          <div className="space-y-2" data-tc-signer="assist" style={coHide}>
             <TcLabel>Assisted By (Technician) <span className="font-normal text-slate-500">(optional)</span></TcLabel>
             <input value={cert.helper2Name || ""} onChange={(e) => upd("helper2Name", e.target.value)}
                    placeholder="Technician name (optional)" className={TC_INP} />
@@ -445,8 +488,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   return (
     // A tap outside the form does NOT close it (it used to, losing everything
     // typed). Close only with Cancel or the ✕ button.
-    <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm">
+    <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm" data-tc-fill>
       <style>{TC_SHEET_CSS}</style>
+      <style>{TC_PHONE_CSS}</style>
       <div className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
            style={{ maxWidth: 980, maxHeight: "94vh" }}>
 
@@ -466,7 +510,36 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           {stage === "edit" ? renderEdit() : renderPreview()}
         </div>
 
-        {stage === "edit" ? (
+        {stage === "edit" && phone ? (
+          <footer data-tc-nav className="px-4 pt-3 border-t border-slate-200 bg-white flex-shrink-0 space-y-2">
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => goStep(pStep - 1)} disabled={busy || pStep === 0} data-tc-back
+                      className={TC_BTN_GHOST + " !py-3 !text-[15px]"}>← Back</button>
+              {pStep < pSteps.length - 1 ? (
+                <button type="button" onClick={() => goStep(pStep + 1)} disabled={busy} data-tc-next
+                        className={TC_BTN_PRIMARY + " !py-3 !text-[15px]"} style={{ color: "#fff" }}>
+                  Next: {pSteps[pStep + 1][1]} →
+                </button>
+              ) : (
+                <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-next
+                        className={TC_BTN_PRIMARY + " !py-3 !text-[15px]"} style={{ color: "#fff" }}>
+                  Preview Certificate →
+                </button>
+              )}
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => !busy && onClose()} disabled={busy} className={TC_BTN_GHOST + " !border-0 !px-2"}>
+                Cancel
+              </button>
+              {pStep < pSteps.length - 1 && (
+                <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-save
+                        className={TC_BTN_GHOST + " ml-auto"}>
+                  {"Preview Certificate & Save"}
+                </button>
+              )}
+            </div>
+          </footer>
+        ) : stage === "edit" ? (
           <footer className="px-4 md:px-6 py-3 border-t border-slate-200 bg-white flex items-center gap-3 flex-shrink-0">
             <div className="text-[11px] text-slate-500 hidden sm:block">Nothing is saved until you confirm the certificate.</div>
             <div className="ml-auto flex items-center gap-2">
