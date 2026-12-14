@@ -12,7 +12,7 @@ Read-only view of the append-only audit log (who did what, when).
 | file | lines |
 |---|---|
 | `AuditHistoryPage.jsx` | 437 |
-| `auditFetch.js` | 48 — `fetchAuditFromSupabase` (reads `audit_log`), moved verbatim from `src/auth/auditStore.js` (modules/fold-audit-trail, 2026-11-27); only this page reads it. The write path (`appendAudit*`, `getAuditLog`, `subscribeAudit`) stays in `src/auth/auditStore.js` — every module writes audit entries. No re-export at the old path: nothing else imported it, and core may not import a module folder (tests/moduleManifest). |
+| `auditFetch.js` | 70 — `fetchAuditFromSupabase` (reads `audit_log`) + `fetchAuditPageSafe` (same read; a throw = null, 2026-12-14 hardening), moved verbatim from `src/auth/auditStore.js` (modules/fold-audit-trail, 2026-11-27); only this page reads it. The write path (`appendAudit*`, `getAuditLog`, `subscribeAudit`) stays in `src/auth/auditStore.js` — every module writes audit entries. No re-export at the old path: nothing else imported it, and core may not import a module folder (tests/moduleManifest). |
 | `index.js` | 6 |
 | `auditMerge.js` | 78 — pure helpers: merge local + DB audit rows without duplicates (`mergeAuditRows`, `isSameAction`), page joining, row date |
 

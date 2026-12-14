@@ -53,3 +53,18 @@ export async function fetchAuditFromSupabase({ limit = AUDIT_PAGE_SIZE, offset =
     details:  r.details,
   }));
 }
+
+// Hardening 2026-12-14 — the same read, but a THROWN error (a network drop inside
+// supabase-js, a bad row) counts as a failed read (null), like an error reply does.
+// Before, a throw left "Load older" stuck on loading forever with no message.
+export async function fetchAuditPageSafe(opts) {
+  try {
+    return await fetchAuditFromSupabase(opts);
+  } catch (e) {
+    if (typeof console !== "undefined") {
+      // eslint-disable-next-line no-console
+      console.warn("[audit] Supabase read threw:", (e && e.message) || e);
+    }
+    return null;
+  }
+}
