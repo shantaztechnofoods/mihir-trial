@@ -56,6 +56,39 @@ export const BACKUP_TABLES = [
 // fail. The receipts themselves are backed up in pending_item_receipts.
 export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "pending_receipt_requests", "db_backup_runs"];
 
+// 2026-12-11 (fix/backup-residuals, audit 11-7) — offline (localStorage) mode:
+// "Backup Now" saved only the first 11 erp_* keys and left out the Machine
+// Tracker workflow history kept on this device (hand-overs, pending items,
+// checklists, ratings, photos list, signatures) and the archived items.
+// These are the extra DATA keys the stores write in local mode. Never added:
+// sessions (erp_session, erp_supabase_session) and erp_users (local logins).
+export const LOCAL_BACKUP_EXTRA_KEYS = [
+  "erp_handovers", "erp_pending_handover_items", "erp_checklist_templates", "erp_checklist_responses",
+  "erp_dept_ratings", "erp_attachments", "erp_items_archived", "erp_roles",
+];
+// Per-employee signatures are saved one key each (erp_signature_<id>).
+const LOCAL_BACKUP_PREFIXES = ["erp_signature_"];
+const LOCAL_BACKUP_NEVER = new Set(["erp_session", "erp_supabase_session", "erp_users"]);
+
+/** Extra localStorage keys for the offline "Backup Now" file, beyond `base`
+ *  (the original 11). Pure except for reading key names from `storage`. */
+export function extraLocalBackupKeys(storage, base = []) {
+  const have = new Set(base);
+  const out = [];
+  const push = (k) => { if (k && !have.has(k) && !LOCAL_BACKUP_NEVER.has(k)) { have.add(k); out.push(k); } };
+  LOCAL_BACKUP_EXTRA_KEYS.forEach(push);
+  try {
+    const n = storage && typeof storage.length === "number" ? storage.length : 0;
+    const found = [];
+    for (let i = 0; i < n; i += 1) {
+      const k = storage.key(i);
+      if (k && LOCAL_BACKUP_PREFIXES.some((p) => k.startsWith(p))) found.push(k);
+    }
+    found.sort().forEach(push);
+  } catch { /* storage blocked: the fixed list is still saved */ }
+  return out;
+}
+
 // Backup Now is open to every role that can open Settings (the Data & Backup
 // tab is only reachable from the Settings page), as it was before #406. The
 // owner restored this on 2026-12-07 (regression-hunt 13 #3). In Supabase mode

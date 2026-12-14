@@ -1,0 +1,78 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PHONE FIT (2026-12-11, phone audit 01) — LAYOUT / SIZE ONLY. Loaded last (main.jsx).
+   No logic, words, order, colour or permission change; nothing is hidden from any role.
+   Every rule is phone-only (max-width 767.98px) or touch-only (pointer: coarse), so the
+   desktop is unchanged. Machine Tracker / Pending Jobs / Trial Certificate (LOCKED) are
+   left out with main:not([data-page="machines"]).
+   Proof: tests/e2e/phone-fit.mjs (360 / 390 / 430, with and without the keyboard).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* 1 · Keyboard up: a focused box never lands under the bottom tab bar.
+   Audit Trail "Rows per page" sat at 480-524 of 524 under the tab bar, because the
+   page root (overflow hidden, not .overflow-y-auto) is the box the browser scrolls on
+   focus, and the scroll-padding rule in world-ui.css only covered .overflow-y-auto. */
+@media screen and (max-width: 767.98px) {
+  html body .app-shell > main:not([data-page="machines"]) > .flex-1,
+  html body .app-shell > main:not([data-page="machines"]) > .flex-1 .overflow-y-auto:not(.modal-backdrop *):not(.bom-drawer *) {
+    scroll-padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* 2 · Page titles and subtitles: wrap to two lines instead of "Good mor…".
+   The full text still sits in the title tooltip (PageHeader.jsx / Topbar.jsx). */
+@media screen and (max-width: 767.98px) {
+  html body .app-shell main:not([data-page="machines"]) .page-header h1 {
+    white-space: normal !important; overflow-wrap: anywhere; text-overflow: clip !important;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+    line-height: 1.2 !important;
+  }
+  html body .app-shell main:not([data-page="machines"]) .page-header h1 + :is(p, div) {
+    white-space: normal !important; overflow-wrap: anywhere; text-overflow: clip !important;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
+  }
+}
+
+/* 3 · Keyboard up (short screen, <= 620px tall; a 360x640 phone without the keyboard is not
+   affected): the page header stays short so the form keeps its room.
+   Item Master (176px) and Order Pipeline (184px) headers took ~40% of a 460px screen.
+   The action buttons stay on one row that scrolls sideways — every button is still there. */
+@media screen and (max-width: 767.98px) and (max-height: 620px) {
+  html body .app-shell main:not([data-page="machines"]) .page-header {
+    padding-top: max(8px, env(safe-area-inset-top)) !important; padding-bottom: 8px !important; row-gap: 6px !important;
+  }
+  html body .app-shell main:not([data-page="machines"]) .page-header > .page-header-actions.page-header-actions {
+    flex-wrap: nowrap !important; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  html body .app-shell main:not([data-page="machines"]) .page-header > .page-header-actions.page-header-actions::-webkit-scrollbar { display: none; }
+  html body .app-shell main:not([data-page="machines"]) .page-header > .page-header-actions.page-header-actions > * { flex: 0 0 auto !important; }
+  html body .app-shell main:not([data-page="machines"]) .page-header h1 + :is(p, div) { -webkit-line-clamp: 1; line-clamp: 1; }
+}
+
+/* 4 · Header Light/Dark switch: 44x44 on every page (it was 44x40 on Analytics,
+   AI Assistant, Audit Trail and Role Management). */
+@media screen and (max-width: 767.98px) {
+  html body .app-shell main:not([data-page="machines"]) .page-header .theme-switch:not(.theme-switch-full) button[aria-checked="true"] {
+    min-width: 44px !important; min-height: 44px !important; height: 44px !important;
+  }
+}
+
+/* 5 · Small touch targets in Role Management and User Management (were 28x44 / 40x44).
+   The colour dot keeps its 28px look; the 8px ring around it is now part of the tap area. */
+@media (pointer: coarse) {
+  html body .re-modal .flex:has(> button[aria-label^="Colour "][aria-pressed]) { flex-wrap: wrap; }
+  html body .re-modal button[aria-label^="Colour "][aria-pressed] {
+    width: 44px !important; height: 44px !important; min-width: 44px; min-height: 44px;
+    padding: 8px !important; background-clip: content-box !important; flex: 0 0 auto;
+  }
+  html body .re-link { min-width: 44px; min-height: 44px; }
+  html body .um-eye { width: 44px; height: 44px; right: 0; }
+}
+
+/* 6 · Build badge: off the bottom tab bar on phones (it sat between the tab labels);
+   it moves to the top edge, as the mobile QA rules expect. Still pointer-events none. */
+@media screen and (max-width: 767.98px) {
+  html:root body #erp-build-badge, html:root body:has(.mt-premium) #erp-build-badge {
+    top: max(1px, env(safe-area-inset-top)) !important; bottom: auto !important;
+  }
+}

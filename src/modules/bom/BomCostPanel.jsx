@@ -95,7 +95,7 @@ export function BomCostPanel({ lines, findInv, pos = [], units = 1, canSetRate =
       </div>
       {!canSetRate && sum.missingRate > 0 && (
         <div className="px-4 py-2 text-[10px]" style={{ color: "var(--text-dim)", borderTop: "1px solid var(--border-subtle)" }}>
-          Missing rates can be entered by a user with Inventory → Edit permission (Item Master, or here).
+          Missing rates can be entered by a user with Item Master → Edit permission (in Item Master, or here).
         </div>
       )}
     </div>
