@@ -4,7 +4,12 @@
 import fs from "fs";
 import { launch, loginAdmin, gotoMachineTracker, makeOk } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
-const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/); const seed = eval("(" + m[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
+const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/);
+// 2026-12-14: the shared seed has ONE BOM (M-10), so "Linked machines" had no other BOM to list
+// ("No other BOM matches." — correct product behaviour). Add a second BOM (R-10) for this test only.
+const seedOne = m[0].replace("const seed = ", "").replace(/;\s*$/, "");
+const seed = eval("(() => { (" + seedOne + ")(); const d = JSON.parse(localStorage.getItem(\"erp_bomdefs\") || \"{}\"); "
+  + "d[\"R-10\"] = { label: \"Roti Machine 10\", rackCapacity: 2, items: [{ code: \"N-1\", qty: 1 }] }; localStorage.setItem(\"erp_bomdefs\", JSON.stringify(d)); })");
 const { ok, done } = makeOk();
 const { b, p, errs } = await launch(seed);
 await loginAdmin(p); await gotoMachineTracker(p);
@@ -42,7 +47,7 @@ ok("step headings carry numbers 1-7", JSON.stringify(await p.locator("[data-org-
 ok("tab bar lists the 7 sections", JSON.stringify(await p.locator("[data-bom-edit-tab]").allInnerTexts()) === JSON.stringify(["Details", "Parts", "Department times", "Checklists", "Photo", "Trial report", "Linked machines"]));
 ok("Trial report step holds the form dropdown + builder + Save trial report", await p.locator('[data-org-step="trial"] #bom-trial-cert-form').count() === 1
    && await p.locator('[data-org-step="trial"] [data-bom-trial-report]').count() === 1 && await p.getByRole("button", { name: "Save trial report" }).count() >= 1);
-ok("Linked machines step lists other BOMs with Save links", await p.locator('[data-org-step="links"] [data-btl-bom]').count() >= 1 && await p.getByRole("button", { name: "Save links" }).count() === 1);
+ok("Linked machines step lists other BOMs with Save links", await p.locator('[data-org-step="links"] [data-btl-bom="R-10"]').count() === 1 && await p.getByRole("button", { name: "Save links" }).count() === 1);
 const sbd = await p.getByRole("button", { name: /Save BOM/ }).boundingBox();
 ok("Save BOM is right-sized on desktop (44-56px tall, not full width)", sbd && sbd.height >= 44 && sbd.height <= 56 && sbd.width < 400, JSON.stringify(sbd));
 ok("Details holds BOM key + model name", await p.locator('[data-org-step="details"] input').count() >= 2);
