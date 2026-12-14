@@ -48,8 +48,44 @@ for (const [user, pass, who] of [["admin", "admin123", "admin"], ["head", "head1
     const bad = await broken(p);
     ok(`${who}: ${label} renders`, !bad, bad);
     ok(`${who}: ${label} — no browser error`, errs.length === before, errs.slice(before).join(" ; "));
+    if (label === "Machine Tracker") await mtCardSweep(p, who, errs);
   }
   await ctx.close();
+}
+
+// 2026-12-14 14:39 incident (PR #617, "TrialGroupControls is not defined"): every Active Builds machine
+// card crashed into its card-level error boundary on Live. Owner rule 51 (docs/OWNER-RULES.md, 14:40):
+// the smoke opens every Machine Tracker card list for each role and proves the cards REALLY render —
+// a seed with no cards must not let a crash pass. Admin / head: tap every summary tile (Pending
+// Acceptance, On HOLD, On Rack, Active Builds, Ready, Pending Jobs); staff: the working cards.
+async function mtCardSweep(p, who, errs) {
+  const tiles = await p.locator("[data-summary-card]:visible").evaluateAll((els) => els.map((e) => e.getAttribute("data-summary-card")));
+  if (tiles.length === 0) {
+    // staff layout: its own working cards. The seed gives the Mechanical staff a working machine; the
+    // production head's floor view may legitimately have none (count is logged, the boundary check still runs).
+    const cards = await p.locator("[data-staff-actions]").count();
+    if (who.startsWith("staff")) ok(`${who}: Machine Tracker shows working machine cards`, cards > 0, `${cards} cards`);
+    else console.log(`info  ${who}: Machine Tracker floor view shows ${cards} working machine card(s)`);
+    const bad = await broken(p);
+    ok(`${who}: every working machine card renders (no error boundary)`, !bad, bad);
+    return;
+  }
+  for (const key of tiles) {
+    const before = errs.length;
+    const tile = p.locator(`[data-summary-card="${key}"]`).first();
+    const value = Number((await tile.locator(".mt-kpi-value").innerText().catch(() => "0")).replace(/[^\d]/g, "")) || 0;
+    if (await tile.getAttribute("aria-current") === "page") await tile.click();   // a second tap would clear it: reset first
+    await tile.click();
+    await p.waitForTimeout(900);
+    const bad = await broken(p);
+    ok(`${who}: Machine Tracker "${key}" cards render (no error boundary)`, !bad, bad);
+    ok(`${who}: Machine Tracker "${key}" — no browser error`, errs.length === before, errs.slice(before).join(" ; "));
+    if (key === "active") {
+      const cards = await p.locator(".mt-list-card[data-mt-mid]").count();
+      if (who === "admin") ok(`${who}: Active Builds has machines in the seed`, value > 0, `tile shows ${value}`);
+      if (value > 0) ok(`${who}: Active Builds machine cards are on screen`, cards > 0, `tile ${value}, cards ${cards}`);
+    }
+  }
 }
 
 // Staff on a phone: the Machine Tracker staff layout renders without errors.
@@ -58,6 +94,8 @@ for (const [user, pass, who] of [["admin", "admin123", "admin"], ["head", "head1
   await p.waitForTimeout(800);
   const bad = await broken(p);
   ok("staff phone: landing page renders", !bad, bad);
+  const phoneCards = await p.locator("[data-staff-actions]").count();
+  ok("staff phone: working machine cards are on screen", phoneCards > 0, `${phoneCards} cards`);
   ok("staff phone: no browser error", errs.length === 0, errs.join(" ; "));
   await ctx.close();
 }

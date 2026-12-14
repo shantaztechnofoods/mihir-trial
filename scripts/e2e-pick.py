@@ -35,6 +35,9 @@ UI_GUARD = "visible-ui-guard"
 # alert types, form sections) at 1366 and 390 must not silently disappear. Any UI change, any role /
 # permission code and any change to its snapshot (tests/snapshots/role-visibility.json) runs it.
 ROLE_GUARD = ["role-visibility"]
+# Always-run smoke (owner rule 51, 2026-12-14 14:40): any change to code the browser runs picks these.
+ALWAYS = ["page-smoke"]
+ALWAYS_FILE = re.compile(r"^(src/|index\.html$|vite\.config|package(-lock)?\.json$|public/)")
 ROLE_FILE = re.compile(r"^(tests/snapshots/role-visibility\.json$|src/auth/|src/modules/users-roles/|src/app/layout/(notifAccess|navItems|Sidebar))")
 # Frame-time / INP budget suites (p95 frame time, max frame, input-to-paint at 4x CPU throttle). On shared
 # GitHub runners they are timing-noisy (frame-budget "1280 page Machine Tracker" p95 33 ms vs 25 ms failed 4 of
@@ -270,6 +273,12 @@ def changed(base):
         add([UI_GUARD], f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''})")
     if ui and ROLE_GUARD[0] not in picked:
         add(ROLE_GUARD, f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''}): role visibility")
+    # 2026-12-14 owner rule 51 ("No mistake may reach Live"): ANY change to code the browser runs also runs
+    # the page smoke — every main page for each role + every Machine Tracker card list (Active Builds …),
+    # no error boundary, no browser error. Incident: PR #617, "TrialGroupControls is not defined".
+    app = sorted(f for f in files if ALWAYS_FILE.match(f))
+    if app and any(s not in picked for s in ALWAYS):
+        add(ALWAYS, f"app code change ({app[0]}{' …' if len(app) > 1 else ''}): page smoke always runs")
     return picked, why
 
 

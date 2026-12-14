@@ -82,6 +82,15 @@ jobs:
         if: steps.deps.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
 
+      - name: Static safety check (undefined names / JSX components, import hidden in a comment)
+        # Owner rule 2026-12-14 14:40 (docs/OWNER-RULES.md): "No mistake may reach Live." Incident:
+        # PR #617 put an import after a `//` comment on the same line; tests + Vite build were green
+        # (Vite never checks undefined identifiers) and every Active Builds card crashed on Live with
+        # "TrialGroupControls is not defined". Same check as ESLint no-undef + react/jsx-no-undef,
+        # via @babel/parser scope analysis. ~4 s. Logic + tests: scripts/check-undefined.mjs,
+        # tests/checkUndefined.test.mjs.
+        run: node scripts/check-undefined.mjs
+
       - name: Run tests (unit + regression) and production build in parallel
         # tests/regression.test.mjs is the tripwire that would have blocked
         # the 2b71bbc mass-deletion. The build catches missing imports, JSX
