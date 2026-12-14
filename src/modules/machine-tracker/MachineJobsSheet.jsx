@@ -6,6 +6,7 @@
 // sent at Finish & Transfer, Report Issue calls, owed work and the current ON
 // HOLD. Display only: the one action calls the page's existing Part received
 // dialog. `inline` renders the same body inside the machine detail (History).
+import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import React, { useEffect, useRef } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { fmtDate, svgDataUri } from "../../shared/format.js";
@@ -22,7 +23,7 @@ const when = (iso) => {
   return `${fmtDate(d)} ${d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
 };
 const svgSrc = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
-const nameOf = (users, id) => { if (!id) return ""; const u = (users || []).find((x) => x && String(x.id) === String(id)); return u ? (u.fullName || u.username || "") : ""; };
+const nameOf = (users, id) => { if (!id) return ""; const u = (users || []).find((x) => x && sameId(x.id, id)); return u ? (u.fullName || u.username || "") : ""; };
 
 // The red ON HOLD banner: department, reason, who and since when.
 export function HoldBanner({ hold, compact = false, mid = null }) {
@@ -278,7 +279,7 @@ export function AcceptRemarks({ remarks = [], fromDepartment = "" }) {
 // saved checklist (points already listed as an open job are skipped).
 export function AcceptStillPending({ machine, handover, items = [], checklistResponses = [] }) {
   if (!handover) return null;
-  const open = (items || []).filter((p) => String(p.machineId) === String(handover.machineId) && pendingItemIsOpen(p));
+  const open = (items || []).filter((p) => sameId(p.machineId, handover.machineId) && pendingItemIsOpen(p));
   const openIds = new Set(open.map((p) => String(p.id)));
   const remarks = machine ? machineRemarks({ machine, items, checklistResponses, handoverId: handover.id }).filter((r) => r.open && !(r.jobId != null && openIds.has(String(r.jobId)))) : [];
   return (
@@ -304,7 +305,7 @@ export function AcceptStillPending({ machine, handover, items = [], checklistRes
 // ── Machine detail: every pending job on the machine with its full history ──
 // (was inline in MachinePage; now shown whether or not a hand-over exists yet)
 export function JobsHistoryList({ machineId, items = [], users = [] }) {
-  const jobs = (items || []).filter((p) => String(p.machineId) === String(machineId))
+  const jobs = (items || []).filter((p) => sameId(p.machineId, machineId))
     .slice().sort((a, b) => String(a.raisedAt || "").localeCompare(String(b.raisedAt || "")));
   if (!jobs.length) return null;
   return (
