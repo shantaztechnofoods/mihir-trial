@@ -38,6 +38,7 @@ await p.locator("button, a").filter({ hasText: /^Outward/ }).first().click(); aw
 await p.locator('button[title="BOM actions"]').first().click(); await p.waitForTimeout(200);
 await p.getByRole("menu").getByText("Edit BOM").click(); await p.waitForTimeout(800);
 await p.getByRole("button", { name: /Edit BOM/ }).first().click(); await p.waitForTimeout(500);
+await p.locator('[data-bom-edit-tab="photo"]').click(); await p.waitForTimeout(200);   // BOM edit real tabs (2026-12-14 17:47)
 const field = p.locator("[data-bom-photo-field]");
 ok("Edit BOM shows the Machine photo block", await field.count() === 1 && /Machine photo/.test(await field.innerText()));
 ok("current photo is previewed", await field.locator("img[data-bom-photo-preview]").count() === 1);
