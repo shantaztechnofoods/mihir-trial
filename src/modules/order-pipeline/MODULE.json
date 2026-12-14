@@ -11,6 +11,7 @@
   ],
   "dependsOn": {},
   "handlers": [
+    "handleLowStockDraftsDone",
     "handleUpdateStock"
   ],
   "ownHandlers": [

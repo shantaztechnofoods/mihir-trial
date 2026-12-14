@@ -98,6 +98,21 @@ await shot(p, "zero-rate-390");
 await ask.getByRole("button", { name: "Go back and fix" }).click(); await settle(p, 300);
 ok("390: Go back and fix returns to the PO form, nothing saved", await ask.count() === 0 && await dlg.count() === 1 && (await pos()).length === 2);
 
+// ── WP3 (08 #7): the ₹0 rate can be typed in place; Go back and fix puts the cursor there ──
+const rateBoxes = dlg.locator("[data-po-lines] input[data-po-line-rate]");
+ok("each ₹0 line has its own Rate box in the lines table", await rateBoxes.count() === 2);
+ok("Go back and fix put the cursor in the first ₹0 Rate box", await rateBoxes.first().evaluate((el) => el === document.activeElement).catch(() => false));
+ok("the Rate box is named for screen readers", (await rateBoxes.first().getAttribute("aria-label")) === "Rate (₹) for Bearing 6204");
+await rateBoxes.nth(0).fill("150"); await settle(p, 200);
+ok("the box stays while typing (still 2 boxes after a rate is typed)", await rateBoxes.count() === 2);
+await rateBoxes.nth(1).fill("40"); await settle(p, 200);
+await dlg.getByRole("button", { name: /Submit for Approval/ }).click(); await settle(p, 1000);
+all = await pos();
+const fixed = all.find((x) => x.status === "pending" && x.lineItems?.some((l) => l.code === "BEARING-6204"));
+ok("rates typed in place: Submit saves with no ₹0 question", await ask.count() === 0 && !!fixed, JSON.stringify(all.map((x) => x.status)));
+ok("saved lines carry the typed rates and amount = qty × rate", !!fixed && fixed.lineItems.every((l) => (l.code === "BEARING-6204" ? l.rate === 150 : l.rate === 40) && l.amount === l.qty * l.rate), JSON.stringify(fixed?.lineItems?.map((l) => [l.code, l.qty, l.rate, l.amount])));
+ok("390: no sideways scroll after typing rates", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
+
 ok("never a browser confirm()/alert() popup", nativeDialogs === 0);
 ok("no page errors", errs.length === 0, errs.join(" | "));
 await done(b);
