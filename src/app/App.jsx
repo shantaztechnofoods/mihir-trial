@@ -45,6 +45,8 @@ import { fetchAllAttachments, uploadAttachment, deleteAttachment } from "../stor
 import { fetchRatings } from "../stores/ratingsStore.js";
 import { useRealtimeTables } from "../realtime/useRealtimeTables.js";
 import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
+// perf/smooth-ops (2026-12-14): a realtime refetch that changed nothing keeps the same list (no re-render).
+import { adoptShared } from "../realtime/shareStructure.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
 import { isReadyPopupRole, newReadySince, readyAtOf, trialSignedBy, readLastSeenReady } from "../utils/readyPopup.js";
 import { runHealthChecks } from "../utils/dataHealth.js";
@@ -88,6 +90,18 @@ import { SkeletonLoader, PageSkeleton } from "../shared/ui/primitives.jsx";
 import { Topbar } from "../shared/ui/Topbar.jsx";
 import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
+// One flat copy of the items map per items object (the bell list); WeakMap so an old map is freed.
+const bellFlatCache = new WeakMap();
+function flatItemsForBell(safeItems) {
+  let flat = bellFlatCache.get(safeItems);
+  if (!flat) {
+    flat = Object.entries(safeItems).flatMap(([cat, list]) =>
+      Array.isArray(list) ? list.map((i) => ({ ...(i || {}), category: cat })) : []
+    );
+    bellFlatCache.set(safeItems, flat);
+  }
+  return flat;
+}
 
 // 2026-11-04 (fix/perf-1) — admin-only pages load on first open (smaller first bundle).
 // 2026-12-10 — User and Role Management share one loader (one chunk): once one has
@@ -494,7 +508,7 @@ export default function App() {
     const keepLive = !!(opts && opts.keepLiveOnFail === true);
     if (reconcileTimer.current) clearTimeout(reconcileTimer.current);
     reconcileTimer.current = setTimeout(() => {
-      latestRef.current.items(fetchItems(), (i) => { if (i && !(keepLive && isStaleList(i))) setItems(i); });
+      latestRef.current.items(fetchItems(), (i) => { if (i && !(keepLive && isStaleList(i))) setItems(adoptShared(i)); });
     }, 150);
   }, []);
   const rtItems = useCallback(() => reconcileItems({ keepLiveOnFail: true }), [reconcileItems]);
@@ -596,23 +610,23 @@ export default function App() {
   const latestRef = useRef(null);
   if (!latestRef.current) latestRef.current = { items: makeLatest(), pos: makeLatest(), inward: makeLatest(), outward: makeLatest(), mach: makeLatest(), pending: makeLatest(), handovers: makeLatest(), pendingItems: makeLatest(), responses: makeLatest(), ratings: makeLatest(), attachments: makeLatest(), boms: makeLatest(), templates: makeLatest(), settings: makeLatest(), vendors: makeLatest(), followups: makeLatest() };
   // 2026-12-09 (H1) weak wifi: a failed refetch returns the cache flagged stale (markStaleList); every rt* keeps the live list.
-  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && !isStaleList(p) && setPos(p)); }, []);
-  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && !isStaleList(x) && setInwardLog(x)); }, []);
-  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && !isStaleList(x) && setOutwardLog(x)); }, []);
-  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(m)); }, []);   // weak wifi: a failed refetch keeps the live list
-  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && !isStaleList(p) && setPendingLog(p)); }, []);
+  const rtPos     = useCallback(() => { latestRef.current.pos(fetchPOs(), (p) => p && !isStaleList(p) && setPos(adoptShared(p))); }, []);
+  const rtInward  = useCallback(() => { latestRef.current.inward(fetchInward(), (x) => x && !isStaleList(x) && setInwardLog(adoptShared(x))); }, []);
+  const rtOutward = useCallback(() => { latestRef.current.outward(fetchOutward(), (x) => x && !isStaleList(x) && setOutwardLog(adoptShared(x))); }, []);
+  const rtMach    = useCallback(() => { latestRef.current.mach(fetchMachines(), (m) => m && !isStaleList(m) && setMachineLog(adoptShared(m))); }, []);   // weak wifi: a failed refetch keeps the live list
+  const rtPending = useCallback(() => { latestRef.current.pending(fetchPending(), (p) => p && !isStaleList(p) && setPendingLog(adoptShared(p))); }, []);
   // Phase A — handovers refresh. Falls back silently if table doesn't exist
   // (store handles the error).
-  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(h); }); }, []);
+  const rtHandovers = useCallback(() => { latestRef.current.handovers(fetchHandovers(), (h) => { if (h && !isStaleList(h)) setHandovers(adoptShared(h)); }); }, []);
   // 2026-11-04 (fix/live-sync) — the five tables added to the realtime
   // publication: BOM definitions (incl. photos), checklist templates, the org
   // settings row (company name / logo / employees), vendors and follow-ups.
   // Same refetch-whole-table, latest-wins shape as the handlers above.
-  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(b); }); }, []);
-  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(x); }); }, []);
+  const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(adoptShared(b)); }); }, []);
+  const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(adoptShared(x)); }); }, []);
   const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
-  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(x); }); }, []);
-  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(x); }); }, []);
+  const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(adoptShared(x)); }); }, []);
+  const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(adoptShared(x)); }); }, []);
   // 2026-11-03 — local (offline-dev) mode has no realtime channel: pick up a
   // write made by another tab of this browser (hand-overs first, for the staff
   // arrival alert). 2026-11-04 (fix/live-sync) — every persisted slice now,
@@ -640,10 +654,10 @@ export default function App() {
   // Migration 053 — the four Machine Tracker side tables. Same shape as the
   // login hydration below; also used as the rollback path when one of these
   // writes fails after an optimistic update.
-  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(x); }); }, []);
-  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(x); }); }, []);
-  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(x); }); }, []);
-  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(x); }); }, []);
+  const rtPendingItems = useCallback(() => { latestRef.current.pendingItems(fetchPendingItems(), (x) => { if (x && !isStaleList(x)) setPendingHandoverItems(adoptShared(x)); }); }, []);
+  const rtResponses    = useCallback(() => { latestRef.current.responses(fetchResponses(), (x) => { if (x && !isStaleList(x)) setChecklistResponses(adoptShared(x)); }); }, []);
+  const rtRatings      = useCallback(() => { latestRef.current.ratings(fetchRatings(), (x) => { if (x && !isStaleList(x)) setDeptRatings(adoptShared(x)); }); }, []);
+  const rtAttachments  = useCallback(() => { latestRef.current.attachments(fetchAllAttachments(), (x) => { if (x && !isStaleList(x)) setAttachments(adoptShared(x)); }); }, []);
   useRealtimeTables({
     onItemsChange:     rtItems,
     onMovementsChange: rtItems,          // a ledger movement means stock changed → reconcile
@@ -961,9 +975,8 @@ export default function App() {
   const safeFollowUps = Array.isArray(followUps)  ? followUps  : [];
   const safePending   = Array.isArray(pendingLog) ? pendingLog : [];
   const safeMachines  = Array.isArray(machineLog) ? machineLog : [];
-  const allItemsForNotif = Object.entries(safeItems).flatMap(([cat, list]) =>
-    Array.isArray(list) ? list.map((i) => ({ ...(i || {}), category: cat })) : []
-  );
+  // perf/smooth-ops (2026-12-14): the flat copy is rebuilt only when `items` changes (was: on every App render).
+  const allItemsForNotif = flatItemsForBell(safeItems);
   // 2026-11-04 (MT audit, owner decision) — "machine waiting for you": every
   // pending hand-over addressed to one of my departments (to accept, or on the
   // rack for me to take). Read-only, derived from the same `handovers` state
