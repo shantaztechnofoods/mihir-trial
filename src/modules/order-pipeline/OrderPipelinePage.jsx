@@ -7,7 +7,8 @@ import { isoToDisplayDate } from "../../utils/parseDate.js";
 import { sendPOWhatsApp, waErrorToast } from "../../utils/whatsapp.js";
 import { poTaxLines } from "../../utils/gst.js";
 import { getActiveCompany, normalizePOSettings } from "../../utils/poTemplate.js";
-import { POModal } from "./POModal.jsx";
+// 2026-12-11 (perf WP8, audit 04-6) — the PO wizard loads after the page draws (same component, same props).
+import { POModal } from "./lazyPOModal.jsx";
 import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { receivedLabel, arrivedText, remainingQty } from "../../utils/poReceive.js";

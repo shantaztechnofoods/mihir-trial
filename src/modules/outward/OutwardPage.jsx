@@ -6,7 +6,11 @@ import ItemSearchSelect from "../../shared/components/ItemSearchSelect.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms } from "../../utils/rackSlots.js";
-import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal, BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm, bomDroppedMessage, bomDroppedToastMs } from "../bom/index.js";
+import { BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm, bomDroppedMessage, bomDroppedToastMs } from "../bom/index.js";
+// 2026-12-11 (perf WP8, audit 04-5) — the BOM editor parts load after the page draws (same components, same props).
+import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal } from "./lazyBom.jsx";
+// 2026-12-11 (audit 07-6) — a half-filled Manual Outward survives a refresh, like Inward.
+import { readOutwardDraft, writeOutwardDraft, clearOutwardDraft, OUTWARD_DRAFT_RESTORED_TEXT } from "./outwardDraft.js";
 import { fmtDate, parseStoreQty, roundQty, countOf } from "../../shared/format.js";
 import { Btn, SectionHeader, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -25,6 +29,8 @@ import { activeSerialClash } from "./issueGuards.js";
 import { historyQtyLabel } from "./historyQty.js";
 import { toastDurationMs } from "./toastDuration.js";
 import { cleanRows, isRow } from "../../utils/safeList.js";
+
+const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
@@ -46,7 +52,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // 2026-10-31 fixed racks: free slot on a BOM's own rack, and Fill requests.
   rackFreeSlotFor = null, rackFreeSlotsFor = null, bomOpenRequest = null,
   // 2026-12-05 — admin Undo of a Manual Outward entry (null = not allowed).
-  onUndoEntry = null, undoneEntryMap = null }) {
+  onUndoEntry = null, undoneEntryMap = null,
+  // 2026-12-11 (audit 07-6) — signed-in user id: one Manual Outward draft per user.
+  userKey = "" }) {
   // Feature 3: confirm + remove rack machine. The button only appears when a
   // remover prop is provided AND the operator has the permission. Stays in
   // local state so the confirmation persists across re-renders of the modal.
@@ -70,10 +78,18 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   const [pendingSerial, setPendingSerial] = useState("");
   const [serialErr,     setSerialErr]     = useState("");
   const [bomUnits,      setBomUnits]      = useState({});
-  const [manualCode,    setManualCode]    = useState("");
-  const [manualQty,     setManualQty]     = useState("");
-  const [manualDept,    setManualDept]    = useState("");
-  const [manualNotes,   setManualNotes]   = useState("");
+  // 2026-12-11 (audit 07-6) — read the Manual Outward draft once on open (the
+  // embedded Machine Tracker strip has no manual form, so it never reads one).
+  const [restoredManual] = useState(() => (embedded ? null : readOutwardDraft(draftStorage(), userKey)));
+  const [manualCode,    setManualCode]    = useState(() => restoredManual?.manualCode || "");
+  const [manualQty,     setManualQty]     = useState(() => restoredManual?.manualQty || "");
+  const [manualDept,    setManualDept]    = useState(() => restoredManual?.manualDept || "");
+  const [manualNotes,   setManualNotes]   = useState(() => restoredManual?.manualNotes || "");
+  const [manualDraftNote, setManualDraftNote] = useState(() => (restoredManual ? OUTWARD_DRAFT_RESTORED_TEXT : ""));
+  useEffect(() => {
+    if (embedded) return;
+    writeOutwardDraft(draftStorage(), userKey, { manualCode, manualQty, manualDept, manualNotes });
+  }, [embedded, userKey, manualCode, manualQty, manualDept, manualNotes]);
   const [manualError,   setManualError]   = useState("");
   const [manualBusy,    setManualBusy]    = useState(false);
   // 2026-12-07 (F3) — synchronous lock: 3 clicks in one task all passed the
@@ -257,6 +273,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       showToast(`Issued: ${n} ${inv.unit} of ${inv.name}`, manualDept || "Manual");
       // 2026-12-05 — keep the department for the next issue (fewer repeated taps).
       setManualCode(""); setManualQty(""); setManualNotes("");
+      setManualDraftNote(""); clearOutwardDraft(draftStorage(), userKey);
     } finally {
       setManualBusy(false);
       manualLock.releaseAfterRender();
@@ -1132,6 +1149,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             <h2 className="text-sm font-extrabold text-slate-900"><LeadIcon e="✋" />Manual Outward</h2>
             <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">Ad-hoc Issue</span>
           </div>
+          {manualDraftNote && (
+            <div data-outward-draft-restored="" className="mb-4 px-3 py-2 rounded-lg text-[11px] font-semibold"
+                 style={{ background: "rgba(46,80,214,0.08)", color: "#2640B0", border: "1px solid rgba(46,80,214,0.25)" }}>
+              {manualDraftNote}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div data-manual-item="">
               <OLabel text="Select Item" req />
@@ -1198,7 +1221,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           )}
 
           <div className="mt-5 flex justify-end gap-2">
-            <Btn variant="ghost" size="sm" onClick={() => { setManualCode(""); setManualQty(""); setManualDept(""); setManualNotes(""); setManualError(""); }}>Clear</Btn>
+            <Btn variant="ghost" size="sm" onClick={() => { setManualCode(""); setManualQty(""); setManualDept(""); setManualNotes(""); setManualError(""); setManualDraftNote(""); clearOutwardDraft(draftStorage(), userKey); }}>Clear</Btn>
             {canDo("outward","manual") && (
               <button onClick={handleManualSubmit} disabled={manualBusy}
                       className="relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-white border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
