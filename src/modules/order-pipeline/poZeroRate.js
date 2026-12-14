@@ -30,7 +30,26 @@ export const ZERO_RATE_FIX_LABEL = "Go back and fix";
 export const ZERO_RATE_SAVE_LABEL = "Save with ₹0";
 // 2026-12-11 (PO audit 08 #7) — after "Go back and fix" the line's rate cannot be typed in place,
 // and nothing said how to fix it. This line says how.
-export const ZERO_RATE_FIX_HINT = "To fix it: remove the line with ✕, then add it again with its rate.";
+export const ZERO_RATE_FIX_HINT = "To fix it: type the rate in the line's Rate box, or remove the line with ✕, then add it again with its rate.";
+
+// 2026-12-11 (PO audit 08 #7, WP3) — a ₹0 line's rate can now be typed in place in the PO lines
+// table. Same arithmetic as "+ Add" (amount = qty × rate); blank, 0, negative or not-a-number
+// text counts as rate 0, so the ₹0 question still asks before saving.
+export function withLineRate(line, text) {
+  const n = parseFloat(text);
+  const rate = Number.isFinite(n) && n > 0 ? n : 0;
+  const qty = Number(line?.qty);
+  return { ...line, rate, amount: (Number.isFinite(qty) ? qty : 0) * rate };
+}
+
+// 2026-12-11 (PO audit 08 #9, WP3) — the chosen vendor's payment terms and location, shown under
+// the vendor in the PO form: "Payment: 45 days · Rajkot". Empty when the vendor has neither.
+export function vendorTermsText(vendor) {
+  if (!vendor) return "";
+  const terms = String(vendor.paymentTerms || "").trim();
+  const place = String(vendor.location || vendor.city || "").trim();
+  return [terms ? `Payment: ${terms}` : "", place].filter(Boolean).join(" · ");
+}
 
 // 2026-12-11 (PO audit 08 #8) — shown under the item search when the chosen vendor has no linked
 // items (a vendor added just now). The filter itself is unchanged; this only says how to recover.
