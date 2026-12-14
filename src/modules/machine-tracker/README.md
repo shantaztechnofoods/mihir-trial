@@ -47,6 +47,8 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtKeyboard.js` (2026-12-11 owner K2: on a phone the box being typed in comes up above the soft keyboard; installed by `useMtMotion`, layout / scroll only) | 120 |
 | `lazyReports.jsx` (2026-12-11 owner item 10: the Company / Customer / On-hold / Pending-jobs report screens load on demand — `React.lazy` + `importWithReload`, a skeleton while loading, `SafeBoundary` on failure; warmed when idle) | 84 |
 | `serialCorrection.js` (2026-12-10 owner 14:35: `handleCorrectCriticalSerial`, Super Admin corrects one critical serial in its source record; DB `correct_critical_serial`, migration 084) | 53 |
+| `MachineJobsSheet.jsx` (2026-12-14 owner 11:54 / 11:57: "Pending jobs (N)" on the production card instead of the 3D button; its sheet LEFT = parts owed to the machine with status + Part received, RIGHT = by department: checklist remarks, Report Issue calls, owed work, ON HOLD; the red ON HOLD banner, the checklist-remarks note, the Part received "Received by" + signature block, the Accept "Still pending" list and the detail's jobs history; display only) + `mtJobsSheet.css` | 327 |
+| `machineJobsView.js` (2026-12-14: pure view model for that sheet — `machineJobsView`, `machineRemarks`, `holdInfo`, `partStatus`, `receiveRequirement` / `receiveMissing`) | 157 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `MachinePage`, `ReadyMachinesPopup`

@@ -5,7 +5,7 @@
 // owed) that a rack fill uses — never a Pending Stock row (no double counting) —
 // shows "Missing" on the production card and is received later via Part received.
 // LOCAL TEST DATA ONLY (localStorage-mode build).
-import { launch, login, gotoMachineTracker, makeOk, ls } from "./lib/helpers.mjs";
+import { launch, login, gotoMachineTracker, makeOk, ls, signReceipt } from "./lib/helpers.mjs";
 const seed = (short) => {
   const pw = (s) => btoa(unescape(encodeURIComponent(s)));
   localStorage.clear();
@@ -61,7 +61,7 @@ for (const SHORT of [false, true]) {
       if (await recv.count()) {
         await recv.click(); await p.waitForTimeout(500);
         await p.locator("[data-receive-qty]").fill("1");
-        await p.locator("[data-receive-check]").check();
+        await p.locator("[data-receive-check]").check(); await signReceipt(p);
         await p.locator("[data-job-submit]").click(); await p.waitForTimeout(1200);
         const after = ((await ls(p, "erp_pending_handover_items")) || []).find((j) => j.itemCode === "FRM-10");
         ok(tag + "Part received records the receipt on the same job (received 1)", !!after && Number(after.receivedQty) === 1 && !!after.receivedAt, JSON.stringify(after && [after.status, after.receivedQty, after.receivedAt]));

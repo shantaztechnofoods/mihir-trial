@@ -8,7 +8,7 @@
 // The same holds for Direct Production from the BOM screen when the rack is full.
 // Companion static guard: chaukidar 14 (tests/chaukidar.test.mjs).
 // LOCAL TEST DATA ONLY (localStorage-mode build).
-import { launch, login, gotoMachineTracker, makeOk, ls, settle } from "./lib/helpers.mjs";
+import { launch, login, gotoMachineTracker, makeOk, ls, settle, signReceipt } from "./lib/helpers.mjs";
 
 // (a) BOM M-10 needs Bolt set × 2 (20 in stock) and Frame 10kg × 3 (only 1 in
 // stock → 2 short). Slot M-10-1#2 already holds SN-OCC, slot M-10-1#1 is empty,
@@ -116,7 +116,7 @@ const recvOpen = await tap(row.locator("button", { hasText: /Part received/ }));
 if (recvOpen) {
   ok("(f) receipt defaults to the short quantity 2", (await p.locator("[data-receive-qty]").inputValue().catch(() => "")) === "2");
   await p.locator("[data-receive-qty]").fill("2");
-  await p.locator("[data-receive-check]").check().catch(() => {});
+  await p.locator("[data-receive-check]").check().catch(() => {}); await signReceipt(p);
   await tap(p.locator("[data-job-submit]"));
 } else ok("(f) Part received opens the receipt sheet", false);
 const j1r = j1 ? ((await ls(p, "erp_pending_handover_items")) || []).find((j) => j.id === j1.id) : null;

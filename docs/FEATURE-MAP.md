@@ -627,6 +627,29 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
   **voice notes** (upload/delete `MachinePage.jsx:4139`, `:4163` → `handleUploadAttachment` `handlers.js:1367`, `handleDeleteAttachment` `:1386`).
+* **Pending jobs (N) on the production card** (owner 2026-12-14 11:54 / 11:57, display only; replaces the board card's "3D view" text
+  button — the 3D view stays on the staff photo badge; the Dashboard is untouched): `PendingJobsButton` (`data-card-pending-view`,
+  `MachineJobsSheet.jsx`) on the Active Builds card and on the staff "In your department" card, plus an "N pending" tag under the current
+  stage (`data-stage-jobs`). It opens ONE sheet (`MachineJobsSheet`, view model `machineJobsView.js`): LEFT **Parts** — BOM short parts,
+  Add Pending Item and parts owed at a hand-over, each with status Owed / Partly received · x of y / Received · fitted, receipts (who, when,
+  serials, signature) and the existing **Part received** action; RIGHT **By department** — checklist remarks sent at Finish & Transfer,
+  Report Issue calls ("called by Trial"), owed work and the current ON HOLD. "Open every job with its full history →" opens the old drawer.
+  The machine detail (History) shows the same overview (`data-detail-jobs-overview`), and its **Pending jobs · history** now shows even
+  before the first hand-over (bug fix, `JobsHistoryList`, `data-detail-jobs-history`).
+  **ON HOLD** on the card: a full-width red banner `HoldBanner` (`data-hold-banner`: ON HOLD in <department> · reason · by <name> · since),
+  the current stage circle turns red with "⏸ / ON HOLD" (`data-stage-held`); the staff badge adds "in <department> · by · since"
+  (`data-staff-hold-meta`); an overdue accept says "ON HOLD · waiting for <department> to accept". Department = the machine's current
+  department (`holdInfo`), derived at render, nothing stored.
+  **Checklist remarks travel**: `RemarksNote` (`data-card-remarks`) on the Active Builds card, the staff "To accept" and "In your department"
+  cards; the Accept screen's **Still pending** list (`AcceptStillPending`) shows each job's remark (`data-accept-still-remark`) and
+  "Remarks from <dept> · still pending" from the hand-over's saved Before Transfer checklist (`data-accept-remarks`, `machineRemarks`).
+  Known gap, separate PR (RLS, needs human review): in Supabase mode a scoped receiving-department user cannot read the sender's open
+  jobs before Accept (`pending_handover_items_select`); the checklist remarks above still show because `checklist_responses` is readable.
+  **Part received** (owner 11:57): a CRITICAL item (Item Master or marked critical) needs its serial number per unit, whatever the Item
+  Master input type; a normal item a simple OK tick; every receipt needs **Received by** (defaults to the login's name) and a
+  **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb
+  (`receivedByPerson`, `signatureSvg`, `signedAt`) — no migration; the audit row records `signed: true`, not the drawing. Rules:
+  `receiveRequirement` / `receiveMissing`. Tests `tests/machineJobsView.test.mjs`, `tests/e2e/mt-pending-sheet.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
@@ -1168,6 +1191,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
 89. Picture pick list at BOM issue, sorted by rack / location, tap to tick, printable (2026-12-11, idea 6; read-only, §5).
 90. Machine Tracker report screens load on demand; phone text floor 12 / 13 px in the tracker (2026-12-11, item 10).
+91. Machine card "Pending jobs (N)" sheet (parts | departments), red ON HOLD banner with department, checklist remarks that travel with the machine, Part received with serial for critical + Received by + signature (2026-12-14, owner 11:54 / 11:57; §9).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
