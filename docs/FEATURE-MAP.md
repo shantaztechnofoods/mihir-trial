@@ -608,6 +608,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   → `handleFillRack` `handlers.js:223` (reserve that unit, open that rack's BOM; `handleReserveRackSlot` `:216`);
   **Assign here** (pin a machine to a slot) `MachinePage.jsx:5029` → `handleAssignRackSlot` `handlers.js:243`; **Remove from rack (restore materials to stock)** `MachinePage.jsx:5122`;
   R-crate "Issue now (received)" `MachinePage.jsx:3118`; "BOM Ready · N Pending" chip `MachinePage.jsx:2934`.
+  **Not filled for N days** (owner 2026-12-14 17:56 / 17:58): an empty unit (Fill Rack) left unfilled for MORE than 48 h of clock
+  time turns the crate red with "Not filled for N days" (`RackEmptyAge.jsx`, `rackEmptyAge.js` `rackEmptySince` / `rackEmptyAge`,
+  `rackEmptyAge.css`; `data-rack-empty-overdue`; tooltip "Empty since <IST date, time> IST"). When a unit was emptied comes from
+  migration **106** `machine_log.rack_left_slot` / `rack_left_at` (stamped by trigger `machine_log_zz_rack_left_stamp` when a machine
+  leaves its unit; backfilled from `rack_slot_released` audit rows) or a released rack hand-over; no evidence → never red. Display only.
+  Tests `tests/partArrivedRackRed.test.mjs`, `tests/db/106_rack_left_stamp_tests.sql`, e2e `tests/e2e/part-arrived-rack-red.mjs`.
 * **Critical part serials on the rack** (owner 2026-12-10 11:04 IST: "जो हमने बीओएम करके रैक में रखा है ... क्रिटिकल आइटम ... उसके सीरियल नंबर क्या है ... उसकी फैसिलिटी ही नहीं है। तो वो तो होना चाहिए";
   preview approved 14:23 IST: "हाँ, रैक सीरियल वाला ठीक है, आप वैसे ही करो और अच्छे से ऑर्गेनाइज लगे"), read-only: a rack card whose machine has critical
   parts shows a **"🔖 Serials (N)"** chip (`data-rack-serials-chip`); one tap opens the Rack Details panel on its new **Critical Serials** tab
@@ -726,6 +732,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   from an Admin head): MT "Departments called" bell + panel, staff "Pending jobs for your department", and the main bell alert
   **Department called** (`dept_called`, `calledBellNotifications`, opens Machine Tracker). Live via realtime `pending_handover_items`.
   `handleRaisePendingItem` compares machine ids as strings. Test `tests/mtCallDepartment.test.mjs`.
+* **Part arrived — collect from Store** (owner 2026-12-14 17:56 / 17:58): main bell alert `part_arrived` (`pending-jobs/partArrived.js`
+  `partArrivedBellNotifications`, `arrivedPartLines`, `owedPartLines`, `holdingDepartment`): an open pending job with a part (Stores owed /
+  not issued at BOM Outward / any job naming an item) or a BOM-short Pending Materials line of a machine in production, whose still-owed qty
+  is now covered by Item Master stock (one item owed to several machines is shared out oldest first) →
+  "Part arrived for <BOM> <serial>: <item> × qty — collect from Store". Seen by the department holding the machine (BOM Issued = Assembly;
+  assigned + headed departments) and Admin / Super Admin; opens Machine Tracker; dismissible per alert (id = job + qty). Derived from data,
+  no table, live via realtime. Test `tests/partArrivedRackRed.test.mjs`.
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
 * **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
   **Release only while held** (owner, 2026-12-09 09:48 IST, `src/utils/holdRule.js`): a machine ON HOLD allows ONLY Release. Start production

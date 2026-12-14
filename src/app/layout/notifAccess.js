@@ -9,6 +9,7 @@ import { istIsoDate } from "../../stores/localDate.js";
 export const NOTIF_NAV = Object.freeze({
   machine_waiting: "machines",
   dept_called:     "machines",   // 2026-12-14 (owner 11:57) — a department was called (Report Issue)
+  part_arrived:    "machines",   // 2026-12-14 (owner 17:58) — a part owed to a machine is in stock: collect from Store
   critical:        "inventory",
   warning:         "inventory",
   approval:        "pipeline",

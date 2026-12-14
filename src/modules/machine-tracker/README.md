@@ -21,6 +21,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `StaffEmpty.jsx` | 14 |
 | `StaffMyDashboard.jsx` | 110 |
 | `TrialGroupControls.jsx` (2026-12-14 owner 13:54 / 13:57: "Join machine" picker, "Unjoin", "Joined with <serial>" on Trial cards; migration 104) | 125 |
+| `RackEmptyAge.jsx` + `rackEmptyAge.js` + `rackEmptyAge.css` (2026-12-14 owner 17:58: an empty rack unit not filled for more than 48 h turns red, "Not filled for N days"; reads machine_log.rack_left_slot / rack_left_at, migration 106) | 18 + 59 |
 | `trialGroupRules.js` (2026-12-14: pure Trial-group helpers — members, join candidates by serial ending, who may join, group certificate block, Ready pre-check; up to 3 machines) | 125 |
 | `trialGroupHandlers.js` (2026-12-14: `handleJoinTrialGroup` / `handleLeaveTrialGroup`, DB `join_trial_group` / `leave_trial_group`, migration 104; `finishTrialWithGroup` sends a joined group to Ready with one certificate) | 120 |
 | `checklists.jsx` | 142 |

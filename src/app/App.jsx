@@ -78,6 +78,7 @@ import { createBomHandlers } from "../modules/bom/handlers.js";
 import { createBomTrialTemplateHandlers } from "../modules/bom/index.js";   // 2026-12-14 (owner 14:07): BOM trial report template + linked BOMs (migration 105)
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
 import { calledBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 (owner 11:57): "Department called" bell
+import { partArrivedBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 17:58 (owner): "Part arrived — collect from Store" bell
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createTrialGroupHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines (migration 104)
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
@@ -1013,6 +1014,8 @@ export default function App() {
     // 2026-12-14 (owner 11:57) — "Department called": every open Report Issue call to my
     // departments (assigned + headed); Admin / Super Admin see every department's calls.
     ...calledBellNotifications({ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines }),
+    // 2026-12-14 17:58 (owner) — a part owed to a machine is in stock now: tell the department holding it (+ Admin).
+    ...partArrivedBellNotifications({ items: pendingHandoverItems, pendingLog: safePending, machines: safeMachines, stockItems: allItemsForNotif, user: currentUser, settings }),
     ...allItemsForNotif.filter((i) => i?.status === "critical").map((i) => ({
       id: stockAlertId("critical", i, bellNowMs), type: "critical",
       title: `Critical: ${i.name}`,
