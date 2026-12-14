@@ -17,7 +17,7 @@ import { vendorOnTime } from "../../utils/vendorOnTime.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { vendorRankShort } from "../../utils/vendorPreference.js";
 import { useRowKeys } from "../../shared/rowKeys.js";
-import { zeroRateLines, PO_NO_LINKED_ITEMS_HINT } from "./poZeroRate.js";
+import { zeroRateLines, PO_NO_LINKED_ITEMS_HINT, poLineRate, withLineRate, vendorTermsText } from "./poZeroRate.js";
 import { ZeroRateConfirm } from "./ZeroRateConfirm.jsx";
 
 // ─── PO MODAL ─────────────────────────────────────────────────────────────────
@@ -86,6 +86,21 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
   // 2026-12-11 (owner 10:36) — a line with rate ₹0 (or blank) asks in-page before saving.
   // Holds the status ("draft" / "pending") the user pressed while the question is open.
   const [zeroAsk, setZeroAsk] = useState(null);
+  // 2026-12-11 (PO audit 08 #7) — text typed into a ₹0 line's in-place Rate box, by line key.
+  // A line stays editable while it has a draft here, so the box does not vanish mid-typing.
+  const [rateDrafts, setRateDrafts] = useState({});
+  const setLineRate = (idx, key, text) => {
+    setRateDrafts((d) => ({ ...d, [key]: text }));
+    setForm((f) => ({ ...f, lineItems: f.lineItems.map((x, i) => (i === idx ? withLineRate(x, text) : x)) }));
+  };
+  // "Go back and fix" (and Esc) closes the ₹0 question and puts the cursor in the first ₹0 Rate box.
+  const fixZeroRate = () => {
+    setZeroAsk(null);
+    setTimeout(() => {
+      const el = document.querySelector("[data-po-lines] [data-po-line-rate]");
+      if (el) { try { el.focus(); el.scrollIntoView?.({ block: "nearest", inline: "nearest" }); } catch { /* gone */ } }
+    }, 30);
+  };
   // 2026-12-07 (F1) — phone Back: closes an untouched PO; asks "Discard this
   // entry?" (in-page) when something was typed, instead of leaving the ERP.
   const poDirty = JSON.stringify(form) !== initialFormJsonRef.current || !!addCode || String(addQty).trim() !== "";
@@ -450,6 +465,11 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
               </div>
             )}
 
+            {/* 2026-12-11 (PO audit 08 #9) — the chosen vendor's payment terms and location. */}
+            {vendorTermsText(selectedVendorObj) && (
+              <div data-po-vendor-terms="" className="col-span-2 -mt-1 text-[12px] text-slate-600">{vendorTermsText(selectedVendorObj)}</div>
+            )}
+
             <div>
               <PLabel id="po-issued-by-company" text="Issued By (Company)" />
               <select aria-labelledby="po-issued-by-company" value={form.companyId} onChange={(e) => setF("companyId", e.target.value)} className={`w-full ${inpCls}`} style={selStyle}>
@@ -645,8 +665,26 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
                           <div className="text-[9px] text-slate-500 font-mono">{li.code} · {li.unit}</div>
                         </td>
                         <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{li.qty}</td>
-                        <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{(Number(li.rate) || 0).toLocaleString("en-IN")}
-                          <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: initialPO?.id })} rate={li.rate} /></td>
+                        {(() => {
+                          // 2026-12-11 (PO audit 08 #7) — a ₹0 line gets a Rate box right here, so
+                          // "Go back and fix" is a real fix (no need to remove and re-add the line).
+                          const k = lineKeys.keyAt(idx);
+                          if (poLineRate(li) !== 0 && !(k in rateDrafts)) {
+                            return (
+                              <td className="px-3 py-2 text-xs font-mono text-slate-500 text-right">{(Number(li.rate) || 0).toLocaleString("en-IN")}
+                                <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: initialPO?.id })} rate={li.rate} /></td>
+                            );
+                          }
+                          return (
+                            <td className="px-2 py-1.5 text-right">
+                              <input type="number" min="0" step="any" inputMode="decimal" data-po-line-rate=""
+                                     aria-label={`Rate (₹) for ${li.name || li.code}`} placeholder="0"
+                                     value={rateDrafts[k] ?? ""} onChange={(e) => setLineRate(idx, k, e.target.value)}
+                                     className={`w-20 text-right no-spin ${inpCls}`}
+                                     style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif", minHeight: 40 }} />
+                            </td>
+                          );
+                        })()}
                         <td className="px-3 py-2 text-xs font-bold font-mono text-green-700 text-right">₹{poLineAmount(li).toLocaleString("en-IN")}</td>
                         {/* Phase 3 — per-line "Attach Design" checkbox. Enabled only when the
                             item has a design file; disabled+tooltip otherwise. Unchecked = no
@@ -752,7 +790,7 @@ export function POModal({ initialPO, vendorList, items, onSave, onClose, prefill
     <DiscardEntryConfirm guard={backGuard} what="purchase order" />
     {zeroAsk && (
       <ZeroRateConfirm lines={zeroRateLines(form.lineItems)}
-                       onFix={() => setZeroAsk(null)}
+                       onFix={fixZeroRate}
                        onSaveAnyway={() => handleSave(zeroAsk, true)} />
     )}
     </>
