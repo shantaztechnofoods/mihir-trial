@@ -27,7 +27,7 @@ const seed = `(() => {
     { id: 62, machineId: 301, description: "Part not issued at BOM Outward", itemCode: "BRG-6205", itemName: "Bearing 6205", qty: 4, assignedDepartment: "Stores", raisedInDepartment: "Stores", kind: "owed", status: "open", raisedAt: iso(30), source: "not_issued", receivedQty: 0, receipts: [] },
   ]);
   S("erp_checklist_responses", []); S("erp_dept_ratings", []); S("erp_attachments", []);
-})`;
+})()`;
 const { ok, done } = makeOk();
 const TITLE = "Part arrived for M-10 SN-M10-0301: Gearbox 1:40 × 2 — collect from Store";
 const bellBtn = (p) => p.locator("button:has(svg.lucide-bell)").first();
