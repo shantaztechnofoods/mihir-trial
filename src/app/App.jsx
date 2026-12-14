@@ -1337,6 +1337,12 @@ export default function App() {
   };
   const { handleSaveModules, handleAdminCleanupDone, handleCreateChecklistTemplate, handleUpdateChecklistTemplate, handleDeleteChecklistTemplate, handleSaveUserDepartments } = createSettingsHandlers(shell);
   const { handleCreatePO, handleUpdatePO, handleReceivePO, handleDeletePO, handleReverseReceive, handleConfirmOrder, handleFollowUpDone } = createOrderPipelineHandlers(shell);
+  // IDEA-1 (2026-12-11): one summary audit row after "Create draft POs for low stock". Each draft itself went
+  // through handleCreatePO (its own po_created row); this only records the batch. Type fixed here.
+  const handleLowStockDraftsDone = (entry) => {
+    if (!canDo("pipeline", "create") || !entry) return;
+    logAudit({ ...entry, type: "po_low_stock_drafts", module: "Purchase" });
+  };
   const { handleAddVendor, handleEditVendor, handleDeleteVendor, handleRestoreVendor, handleBulkAddVendors } = createVendorsHandlers(shell);
   const { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine } = createOutwardHandlers(shell);
   const { handleClearPending, handleFulfillPending, handleFulfillGroup } = createPendingStockHandlers(shell);
@@ -1397,6 +1403,8 @@ export default function App() {
     rackFreeSlotFor: (k) => firstFreeSlot(k, rackViewLog(machineLog, handovers), new Set((handovers || []).filter((h) => h && h.status === "pending" && h.releaseRequired && !h.releasedAt).map((h) => String(h.machineId))), rackSlotReservationRef.current && rackSlotReservationRef.current.bomKey === k ? rackSlotReservationRef.current.slotId : null),
     bomOpenRequest,
     bomDefs, onUpdateBOM: handleUpdateBOM,
+    // 2026-12-11 (audit 07-6) — one Manual Outward draft per signed-in user.
+    userKey: currentUser?.id || "",
     onCreateBOM: handleCreateBOM, onRenameBOM: handleRenameBOM,
     outwardLog, onAddOutward: handleAddOutward, onRaiseNotIssued: raiseNotIssuedJobs,
     onUndoEntry: canUndoStockEntries ? handleUndoStockEntry : null, undoneEntryMap,
@@ -1453,7 +1461,8 @@ export default function App() {
                               settings={settings}
                               isSuperAdmin={currentUser?.role === "super_admin"}
                               onReverseReceive={handleReverseReceive}
-                              onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined} />,
+                              onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined}
+                              onLowStockDraftsDone={handleLowStockDraftsDone} />,
     machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown

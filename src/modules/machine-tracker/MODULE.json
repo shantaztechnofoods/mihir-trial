@@ -128,6 +128,7 @@
       "utils/handoverLogic.js",
       "utils/haptics.js",
       "utils/holdRule.js",
+      "utils/lazyImport.js",
       "utils/online.js",
       "utils/rackSlots.js",
       "utils/ratingLogic.js",

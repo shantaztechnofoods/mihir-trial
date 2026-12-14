@@ -28,14 +28,19 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Festival decorations** (owner 2026-12-10 17:46 / 17:49 IST, yes 18:38): a light, decorative layer on the **Login page** (behind the logo,
   never over it: a soft hole where the 3D / flat logo sits; snow rim + greeting on the sign-in card) and in the **Dashboard header** (a small
   scene in the header's free middle; on phones only a snow rim / thin kite-colour line). **Christmas** 1–31 Dec (moon, slow snow, a gold sleigh
-  crossing every 52 s, gift boxes), "Happy New Year <year>" from 31 Dec 18:00 through 1 Jan; **Uttarayan** 1–31 Jan (winter sun, patang kites,
+  crossing every 52 s on the Dashboard, gift boxes), "Happy New Year <year>" from 31 Dec 18:00 through 1 Jan; **Uttarayan** 1–31 Jan (winter sun, patang kites,
   five kites + "Happy Uttarayan" on 13–15 Jan, "Happy Republic Day" on 26 Jan). Dates are data (`shared/festive/festivals.js`
   `FESTIVALS` / `GREETINGS`, `activeFestival`, `pickFestival`); host `shared/festive/FestiveLayer.jsx`; artwork + CSS are a lazy chunk
   (`festiveArt.js` `paintFestive`, `festive.css`): transform / opacity only, paused when the tab is hidden, still picture under reduced motion,
-  fewer particles and no sleigh on phones, aria-hidden, pointer-events none, zero layout shift. **Settings → Appearance → Festival decorations:
+  fewer particles on phones, aria-hidden, pointer-events none, zero layout shift. **Settings → Appearance → Festival decorations:
   Auto / Off** (Super Admin only; saved via `handleSaveSettings`, audit `settings_updated`; Login reads the device's cached settings).
   Test date `?festive-date=` works only in dev / local-mode builds; browser test runs get no layer unless they pass it.
   Tests: `tests/festive.test.mjs`, `tests/e2e/festive-layer.mjs`. Topbar takes an optional `decor` (used only by the Dashboard).
+  **Login flight (login-fx, owner 2026-12-11 13:5x):** the login scene paints at once (`FestiveLayer eager`, before the 3D logo intro),
+  Santa's sleigh flies across the sky ONCE on a smooth swoop (dives in from above, glides past the moon, climbs out; phones too;
+  `flightSeconds`, `SLEIGH_MIN_BAND`), then settles (`data-fx-phase="settled"`): snow keeps falling, stars twinkle, the moon halo
+  and the greeting glow breathe. If the 3D logo gives up, the flat logo returns at once in the same place (`.lg-poster.is-back`).
+  Reduced motion: one still frame with the sleigh parked. Test: `tests/e2e/login-festival.mjs` (screenshots 0 s / mid-flight / settled at 390 + 1366).
 * **Sidebar** `app/layout/Sidebar.jsx`: 16 pages in sections (`app/layout/navItems.js:18`), collapse/expand `Sidebar.jsx:135`,
   Search button `Sidebar.jsx:55`. On a phone, a bottom bar with "More" / "All pages" `app/App.jsx:1739`.
 * **Global search** `app/layout/GlobalSearch.jsx`: search items, POs, vendors and machines (each type only for roles that
@@ -163,7 +168,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   cancelled) with their ₹ total (opens Order Pipeline), (5) ₹ received this week (Mon → today, PO `receivedDate` in IST,
   short receipts by `receivedQty`) vs the SAME days of last week, Mon → today's weekday (2026-12-11, owner 11:47; the sub-line
   says e.g. "Last week ₹10.0K (Mon–Thu)") (opens Order Pipeline). Rejected / cancelled POs are never money (Analytics
-  `isCountedPO`). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
+  `isCountedPO`). **POs without a price** (2026-12-11, numbers audit 10 #14, display only): lines 4 and 5 and the
+  Dashboard "Open PO Value" tile add " · n without price" when some of those POs have no amount (`withoutPriceNote` in
+  `shared/format.js`; counts `openPOs().unpriced`, `unpricedReceivedBetween`). Totals are unchanged.
+  **One money format** (2026-12-11, PO audit 08 #11): `rupees()` in `shared/format.js` — whole rupees "₹2,879", else 2 decimals
+  "₹932.20" — on History & Reports, Order Pipeline cards / receive view and PO detail. **Empty months** (10 #12): Analytics
+  "PO Value by Month" (`monthlyPOValueWithGaps`) and Reports "Monthly Purchase Value" (`reportMonthlyPOChart`) show months with no
+  PO as 0 (`utils/monthGaps.js`, at most 60 months). Lines 2-4 compare with the value this login last saw yesterday on this device (localStorage
   `erp_owner_brief_snap_<user>`); no such value → "—". Missing data → "—". Hide / Show remembered per login
   (`erp_owner_brief_collapsed_<user>`, try/catch). Phone: one column of 5 rows (≥ 60 px); desktop: one row of 5.
   Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
@@ -357,6 +368,11 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Critical items at issue**: a critical item needs a tick or serial numbers at outward (migration 026, 056).
 * **Pending Stock banner** linking to Pending Stock `OutwardPage.jsx:1083`.
 * **Manual Outward** `OutwardPage.jsx:1101` (`handleManualSubmit` `OutwardPage.jsx:225`): item, qty, department/machine, notes, Issue Stock `:1179`.
+  Draft (2026-12-11, audit 07-6): the half-filled form survives a refresh, per user, a day at most, the department alone is not a
+  draft (`outward/outwardDraft.js`, "Restored your unsaved entry from earlier"); removed after Issue Stock or Clear; nothing is issued
+  from a draft. Speed (perf WP8): the BOM editor parts (`BOMDrawer`, Paste from Excel, line check points, checklist slots) load from
+  their own chunk after the page draws (`outward/lazyBom.jsx`); Order Pipeline's PO wizard likewise (`order-pipeline/lazyPOModal.jsx`).
+  Test `tests/outwardPipelineFirstOpen.test.mjs`.
   The department/machine stays selected after each issue (2026-12-05); only item, qty and notes clear.
   2026-12-07: a burst of Issue Stock clicks issues once and the stock is re-checked inside the lock; max 1,000,000 and whole numbers for Nos.
 * **BOM issue safety** (2026-12-07): a burst of Rack / Direct Production clicks commits once (`BOMDrawer` sync lock) and the serial is checked
@@ -436,6 +452,18 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 * **Create PO from a Low Stock card** (qty picker with Current / Min / Shortage / Recommended) `:1066`.
 * **Phone Back in the PO popup** (2026-12-07): an untouched PO just closes; with changes an in-page "Discard this entry?" asks first
   (`shared/components/BackGuard.jsx`, also used by the BOM issue screen). It never leaves the ERP.
+* **Create draft POs for low stock** (IDEA-1, 2026-12-11; button at the top of the Low Stock column, only for
+  `canDo("pipeline","create")`): groups every Low Stock card's item by its **default vendor** (1st linked vendor by preference,
+  else the legacy vendorId / vendor name; never "first vendor in the list") and opens a preview sheet `LowStockDraftsSheet.jsx`:
+  vendor → items, **suggested qty = the Low Stock card's "Recommended" qty, max(2×min − stock, min)** (manager decision
+  2026-12-11: no new number; one helper `lowStockRecommendedQty` feeds the card, the order-qty modal and the drafts), rate = last purchase rate else default rate. Each vendor has a tick (all ticked).
+  Items with no vendor (or a vendor not in the Vendor list) are listed as **"Unassigned (no vendor) — not created"**; items
+  with no positive Recommended qty are listed as "nothing to order". **Create draft POs** saves one PO per ticked vendor with
+  **status draft**, one after another, through the existing `onCreatePO` = `handleCreatePO` (PO number, `po_created` audit,
+  approval all unchanged; nothing is sent to a vendor or approved). A ₹0 rate asks in-page first (same words as the PO wizard).
+  After the batch the page calls `handleLowStockDraftsDone` (`src/app/App.jsx`) → one summary audit `po_low_stock_drafts`.
+  Pure helpers `modules/order-pipeline/lowStockDrafts.js` (`lowStockRecommendedQty`, `groupLowStockByVendor`, `suggestedDraftQty`, `buildDraftPO`,
+  `createLowStockDrafts`). Tests `tests/lowStockDrafts.test.mjs`, e2e `tests/e2e/low-stock-drafts.mjs` (1366 + 390).
 * **Create Vendor PO wizard** `OrderPipelinePage.jsx:293`, `OrderPipelinePage.jsx:624`: pick a vendor that has preferred low-stock items, items are pre-filled.
   This is the closest thing to "auto-PO": **no PO is ever created without a person pressing save.**
 * **PO wizard** (`POModal.jsx`, `handleSave` `:235`): vendor, lines with item search, GST purchase type (`utils/gst.js`), rate auto-fill
@@ -673,6 +701,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   screen, accept handler, cards, bell, Dashboard). Releasing the hold still asks for its reason (rule 49). Reports of past accepts keep the old clock.
 * **Phone keyboard** (owner 2026-12-11, K2): on a phone a Machine Tracker box being typed in (Report Issue and every other tracker form)
   is scrolled above the soft keyboard; a bottom sheet sits above it (`mtKeyboard.js`, installed by `useMtMotion`; `--mt-kb`, phone only).
+  Since 2026-12-11 (owner item 10) the Critical serials sheets, portaled to `<body>`, install the same lift (`RackCriticalSerials.jsx`).
+* **Report screens on demand + phone text floor** (owner approved item 10, 2026-12-11 11:47): the Company / Customer / On-hold /
+  Pending-jobs report screens load when a report opens (warmed when idle; `lazyReports.jsx`, skeleton while loading), so the
+  Machine Tracker download no longer carries them (CI "Bundle budget" checks it, `scripts/lib/chunk-graph.mjs`). On a phone
+  tracker text is never under 12px and sentences / form labels never under 13px (`mtMotion.css`, size only; print previews keep their scale).
+  Phone taps (audit 01-phone #1/#3/#7/#9/#11): sheet boxes scroll clear of the sticky action row, the Departments Called ✕ and report ✕
+  are 44 × 44, "Completed jobs" is 44px tall, and the ON HOLD sheet has a header ✕ (closes like Cancel, saves nothing).
 * **Time ON HOLD does not count** (2026-12-06): the department timer, late status and overrun use `machineDeptTimer` (`handoverLogic.js`),
   which takes off the paused working minutes (`holdIntervals` / `holdPausedMinutes`, from history entries stamped `at` + `kind` by
   `handleSetMachineHold` — a release also saves `holdFrom` so a hold set before 2026-12-06 keeps its paused time — plus the live `holdAt`); a machine on hold right now has its timer frozen at `holdAt`. Used by the staff timer,
@@ -1044,6 +1079,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 6. Recommended order quantity on a low-stock item (max(2×min − stock, min)).
 7. Rejected PO puts the item back in Low Stock automatically.
 8. Vendor PO wizard pre-filled with that vendor's preferred low-stock items.
+8a. "Create draft POs for low stock": one draft PO per default vendor for all Low Stock items (qty = the Low Stock card's Recommended, max(2×min − stock, min)), Unassigned items not created (2026-12-11, §7).
 9. Low Stock report tab in History & Reports.
 10. AI Assistant greeting that lists critical and warning items.
 11. "Can this rack crate be filled from current stock?" check on the Production Rack View.
@@ -1131,6 +1167,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 87. Accept clock stops while the machine is ON HOLD (2026-12-11, J3).
 88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
 89. Picture pick list at BOM issue, sorted by rack / location, tap to tick, printable (2026-12-11, idea 6; read-only, §5).
+90. Machine Tracker report screens load on demand; phone text floor 12 / 13 px in the tracker (2026-12-11, item 10).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
@@ -1295,6 +1332,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `handleIssuePendingPart` | `src/modules/pending-jobs/handlers.js:292` |
 | `handleKeyDown` | `src/app/layout/GlobalSearch.jsx:161` |
 | `handleLogoUpload` | `src/modules/settings/SettingsPage.jsx:87` |
+| `handleLowStockDraftsDone` | `src/app/App.jsx` |
 | `handleManualSubmit` | `src/modules/outward/OutwardPage.jsx:225` |
 | `handleOverrideRating` | `src/modules/machine-tracker/handlers.js:1402` |
 | `handlePullBackHandover` | `src/modules/machine-tracker/handlers.js:1174` |

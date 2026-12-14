@@ -39,17 +39,21 @@ const crossing = () => p.evaluate(async () => {
   const band = sl.parentElement.getBoundingClientRect();
   const hit = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
   const bad = []; let seen = 0;
+  const was = anims.map((a) => [a, a.playState, a.currentTime]);
   anims.forEach((a) => a.pause());
-  for (let ms = 2500; ms <= 2500 + 52000 * 0.22; ms += 200) {
+  // login-fx (2026-12-11): one flight (delay + duration from the animation itself), not the old 52 s loop
+  const tm = anims[0].effect.getComputedTiming(), from = tm.delay || 0, to = from + (tm.activeDuration || 0);
+  for (let ms = from; ms <= to; ms += Math.max(50, (to - from) / 80)) {
     anims.forEach((a) => { a.currentTime = ms; });
     const r = sl.querySelector("svg").getBoundingClientRect();
     const v = { left: Math.max(r.left, band.left), right: Math.min(r.right, band.right), top: Math.max(r.top, band.top), bottom: Math.min(r.bottom, band.bottom) };
     if (v.right <= v.left || v.bottom <= v.top) continue;           // off-screen at this moment
     seen++;
     if (hit(v, logo) || hit(v, card)) bad.push(`${ms}ms ${Math.round(v.left)},${Math.round(v.top)}-${Math.round(v.right)},${Math.round(v.bottom)}`);
-    if (r.top < band.top - 1 || r.bottom > band.bottom + 1) bad.push(`${ms}ms outside its band`);
+    // it dives in from above the screen (clipped by the band), but never reaches below its band
+    if (r.bottom > band.bottom + 1) bad.push(`${ms}ms below its band`);
   }
-  anims.forEach((a) => a.play());
+  was.forEach(([a, st, t]) => { if (st === "finished") a.finish(); else { a.currentTime = t; a.play(); } });
   return { seen, bad: bad.slice(0, 5), logoTop: Math.round(logo.top), cardTop: Math.round(card.top), band: Math.round(band.height) };
 });
 for (const [w, h] of [[1366, 768], [1920, 1080]]) {

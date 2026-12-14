@@ -21,6 +21,17 @@ import { flagField } from "../pending-jobs/index.js";
 import { rptCriticalItems, rptWhen } from "../reports/index.js";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import "./rackSerials.css";
+import { installKeyboardLift } from "./mtKeyboard.js";
+
+// 2026-12-11 (owner approved item 10, 11:47): these sheets are portaled to <body>,
+// outside the tracker root where mtKeyboard.js lifts a focused box above the phone
+// keyboard (#569), so each sheet installs the same lift on its own backdrop.
+// Layout / scroll only, phone only (mtKeyboard.js).
+function useKeyboardLift(on) {
+  const ref = useRef(null);
+  useEffect(() => (on && ref.current ? installKeyboardLift(ref.current) : undefined), [on]);
+  return ref;
+}
 
 // One cache for the whole page: reset whenever one of the source lists is a
 // new array (every save replaces the list), so a shown serial is never stale.
@@ -72,6 +83,7 @@ export function MachineSerialsButton({ machine, data, onCorrect = null }) {
   const cv = rackCritFor(data, machine);
   const btnRef = useRef(null);
   const closeRef = useRef(null);
+  const kbRef = useKeyboardLift(open);
   useEffect(() => {
     if (!open) return undefined;
     try { closeRef.current?.focus(); } catch { /* focus only */ }
@@ -89,7 +101,7 @@ export function MachineSerialsButton({ machine, data, onCorrect = null }) {
         <LeadIcon e="🔖" />{cv.serialCount ? `Serials (${cv.serialCount})` : `Critical parts (${cv.items})`}
       </button>
       {open && typeof document !== "undefined" && createPortal(
-        <div className="modal-backdrop rcs-view-backdrop" data-machine-serials-sheet={machine.id} onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
+        <div ref={kbRef} className="modal-backdrop rcs-view-backdrop" data-machine-serials-sheet={machine.id} onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
           <div role="dialog" aria-modal="true" aria-label={`Critical serials — ${who}`} className="rcs-view">
             <div className="rcs-sheet-head">
               <div className="min-w-0">
@@ -219,6 +231,7 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
   const [err, setErr] = useState({ field: "", text: "" });
   const inputRef = useRef(null);
   const who = machine.serialNo || machine.bomKey || "this machine";
+  const kbRef = useKeyboardLift(true);
   // Focus goes into the sheet and back to the pencil that opened it on close.
   useEffect(() => { const back = document.activeElement; try { inputRef.current?.focus(); inputRef.current?.select(); } catch { /* focus only */ }
     return () => { try { if (back && back.isConnected) back.focus(); } catch { /* focus only */ } }; }, []);
@@ -249,7 +262,7 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
     flagField(`[data-fix-field="${field}"]`);
   };
   return (
-    <div className="modal-backdrop rcs-sheet-backdrop" data-serial-fix-sheet onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
+    <div ref={kbRef} className="modal-backdrop rcs-sheet-backdrop" data-serial-fix-sheet onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Correct serial number" className="rcs-sheet">
         <div className="rcs-sheet-head">
           <div>

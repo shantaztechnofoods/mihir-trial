@@ -22,6 +22,7 @@ dept-heads 104
 dept-staff-create 52
 direct-production-rack-full 46
 festive-layer 34
+login-festival 60
 fill-rack-pending-item 27
 fill-rack-shortage 40
 frame-budget 104
@@ -35,6 +36,7 @@ keyboard-rows-cards 16
 live-sync 37
 login-ease 87
 login-speed 114
+low-stock-drafts 35
 machine-journey-ready 55
 mobile-sweep 131
 motion3-moments 101
