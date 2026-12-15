@@ -4,11 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { showPassSent, BP_SENT_MS } from "../src/modules/machine-tracker/passSent.js";
+import { existsSync } from "node:fs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
-const BP = read("src/modules/machine-tracker/BoardingPass.jsx") + read("src/modules/machine-tracker/passSent.js");
+const BP = read("src/modules/machine-tracker/BoardingPass.jsx");
 const CSS = read("src/modules/machine-tracker/boardingPass.css");
 const slice = (src, a, b) => { const i = src.indexOf(a); assert.ok(i >= 0, a); const j = src.indexOf(b, i); assert.ok(j > i, b); return src.slice(i, j); };
 const finishSheet = slice(MP, "{/* ── Phase A — Finish & Transfer modal ── */}", "{/* ── Migration 032 — Trial Certificate");
@@ -63,28 +63,12 @@ test("The pass is display only: no handler, store, setState or permission inside
   assert.doesNotMatch(BP, /onClick|onChange|useState|useEffect/, "the pass has no interaction or state");
 });
 
-test("✓ Sent stamp: only after the existing save resolved, next to the appreciation moment", () => {
-  const fin = slice(MP, "const submitFinishTransfer = async", "const openAcceptModal = async");
-  const acc = slice(MP, "const submitAcceptHandover = async", "// ── Phase 1 — My Work");
-  for (const [src, text] of [[fin, "`Sent to ${toDepartment}`"], [acc, "`Accepted into ${handover.toDepartment}`"]]) {
-    const i = src.indexOf("showPassSent("); assert.ok(i > 0);
-    assert.ok(src.indexOf(text, i) > i, text);
-    assert.ok(i > src.indexOf("afterPaint(() =>") && src.indexOf("afterPaint(() =>") > src.indexOf("res.success === false"), "inside the success-only afterPaint block");
-  }
-});
-
-test("showPassSent: non-blocking, aria-hidden, removed after BP_SENT_MS, never throws", () => {
-  const made = [];
-  const el = () => { const n = { attrs: {}, children: [], className: "", textContent: "", setAttribute(k, v) { this.attrs[k] = v; }, append(...c) { this.children.push(...c); }, appendChild(c) { this.children.push(c); }, remove() { n.removed = true; } }; made.push(n); return n; };
-  const doc = { createElement: el, body: { appendChild(n) { doc.added = n; } } };
-  assert.equal(showPassSent({ text: "Sent to Trial", serial: "SN-1", doc }), true);
-  assert.equal(doc.added.className, "bp-sent");
-  assert.equal(doc.added.attrs["aria-hidden"], "true");
-  assert.equal(showPassSent({ text: "", doc }), false);
-  assert.equal(showPassSent({ text: "x", doc: { body: null } }), false);
-  assert.equal(showPassSent({ text: "x", doc: { body: {}, createElement() { throw new Error("boom"); } } }), false);
-  assert.ok(BP_SENT_MS <= 2000);
-  assert.match(CSS, /\.bp-sent \{[^}]*pointer-events: none/);
+test("No extra success stamp: item 8 (a ✓ Done message after Accept / Finish) was rejected by the owner", () => {
+  assert.ok(!existsSync(new URL("../src/modules/machine-tracker/passSent.js", import.meta.url)), "passSent.js is gone");
+  assert.doesNotMatch(MP + BP + CSS, /showPassSent|bp-sent|data-pass-sent/);
+  // the existing success signals stay exactly as they were (toast + appreciation moment)
+  assert.match(MP, /appreciate\(res, \{ kind: backToRack \? "rack" : "transfer"/);
+  assert.match(MP, /appreciate\(res, \{ kind: handover\.toDepartment === "Ready" \? "ready" : "accept"/);
 });
 
 test("Motion: slide-up entrance, transform / opacity only, off with prefers-reduced-motion; notch + perforation", () => {

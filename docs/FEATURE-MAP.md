@@ -733,9 +733,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   ticket (`BoardingPass.jsx`: `FinishPass`, `AcceptPass`, `data-boarding-pass`) — From → To with a big arrow, model + serial in large
   mono, Target / Actual / Status (Accept: the board's own `acceptTiming` Window / Waiting / On time · On hold), chips for the checklist,
   pending items and (Accept) the signature; dashed perforation with side notches (`boardingPass.css`), a slide-up entrance (phone: the
-  shared bottom sheet; laptop replaces the pop) and the confirm button as the one wide primary action. After a SUCCESSFUL save only, a
-  brief non-blocking "✓ Sent to <Dept>" / "✓ Accepted into <Dept>" stamp (`passSent.js` `showPassSent`, next to the appreciation
-  moment). Reduced motion: no slide, the stamp just fades. Every field, button, gate and handler unchanged. Test `tests/mtBoardingPass.test.mjs`.
+  shared bottom sheet; laptop replaces the pop) and the confirm button as the one wide primary action. No extra success message
+  (owner rejected item 8): the existing toast + appreciation moment stay. Reduced motion: no slide. Every field, button, gate and handler unchanged. Test `tests/mtBoardingPass.test.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in

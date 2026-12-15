@@ -48,7 +48,7 @@ import "./mtPolish.css";
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
-import { FinishPass, AcceptPass } from "./BoardingPass.jsx"; import { showPassSent } from "./passSent.js";   // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
+import { FinishPass, AcceptPass } from "./BoardingPass.jsx";   // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
@@ -691,7 +691,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       if (partial) { offerFollowUpRetry(res, finishVerb({ bomKey: machine.bomKey, toDepartment, backToRack, rackLabel: backToRack ? slotLabel(machine.rackSlot) : "" }), res.handover?.id); return; }
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
         appreciate(res, { kind: backToRack ? "rack" : "transfer", user: currentUser, toDepartment, onTime: expectedDurationMinutes > 0 && !isOverrun });   // appreciation moment: only after a successful save (visual only)
-        showPassSent({ text: backToRack ? `Back on ${slotLabel(machine.rackSlot)}` : `Sent to ${toDepartment}`, serial: machine.serialNo || "" });   // 2026-12-15 (owner item 6): boarding-pass stamp, visual only, after the save resolved
         sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · Ready` : `${machine.bomKey} sent to ${toDepartment}`,
           { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — an admin sends it to ${toDepartment} from the Rack View`
             : `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}${overrunMinutes > 0 ? `Awaiting accept · Overrun ${formatDuration(overrunMinutes)}` : "Awaiting accept"}` });
@@ -828,7 +827,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const raisedCount = Number.isFinite(res.raisedJobs) ? res.raisedJobs : pendingItemsToRaise.length;
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
       appreciate(res, { kind: handover.toDepartment === "Ready" ? "ready" : "accept", user: currentUser, toDepartment: handover.toDepartment, onTime: !acceptingLate });   // appreciation moment: only after a successful save (visual only)
-      showPassSent({ text: `Accepted into ${handover.toDepartment}`, serial: handover.serialNo || "" });   // 2026-12-15 (owner item 6): boarding-pass stamp, visual only, after the save resolved
       sonnerToast.success(`${handover.bomKey} accepted`,
         { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${raisedCount ? ` · ${raisedCount} pending item${raisedCount === 1 ? "" : "s"} raised` : ""}` });
     });
