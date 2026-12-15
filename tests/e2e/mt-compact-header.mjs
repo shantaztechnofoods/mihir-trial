@@ -45,6 +45,15 @@ const drag = async (ctx, p, y0, y1) => {
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await p.waitForTimeout(450);
 };
+// Wait until the list has stopped gliding (scrollTop unchanged for 300 ms, max 4 s). Chromium uses a tap made
+// during a fling to stop the fling and fires no click for it, as a phone does (CI 2026-12-16: the ⋯ tap at
+// scroll 749 → 780 was swallowed). A worker's tap after the list stops is what we check.
+const still = (p) => p.evaluate(() => new Promise((res) => {
+  const m = document.querySelector(".mt-premium"); let last = m.scrollTop, since = performance.now(); const t0 = since;
+  const tick = () => { const n = performance.now(); if (m.scrollTop !== last) { last = m.scrollTop; since = n; }
+    if (n - since >= 300 || n - t0 >= 4000) res(); else requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}));
 const state = (p) => p.evaluate(() => {
   const h = document.querySelector(".mt-premium > .page-header"); const r = h.getBoundingClientRect();
   const vis = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden" && +getComputedStyle(el).opacity > 0.5;
@@ -78,6 +87,8 @@ const state = (p) => p.evaluate(() => {
   // ⋯ brings every top button back, then Reports opens as before
   const themeBefore = await p.evaluate(() => document.documentElement.getAttribute("data-theme") || "");
   await p.evaluate(() => { window.__mtMoreClicks = 0; document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-mt-hd-more]")) window.__mtMoreClicks++; }, true); });
+  await still(p);
+  ok("390 still collapsed once the list has stopped", (await state(p)).attr === "collapsed");
   await p.locator("[data-mt-hd-more]").tap(); await p.waitForTimeout(400);
   ok("390 the ⋯ tap's click lands on ⋯ itself (nothing under it is tapped, theme unchanged)",
     await p.evaluate(() => window.__mtMoreClicks) === 1 && await p.evaluate(() => document.documentElement.getAttribute("data-theme") || "") === themeBefore);
