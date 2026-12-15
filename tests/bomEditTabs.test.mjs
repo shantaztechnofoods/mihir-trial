@@ -116,3 +116,18 @@ test("Checklists tab: grouped per department and per stage (When accepting / Whe
   assert.equal((h.match(/class="bcl-tab-n"/g) || []).length, 4, "each department tab shows lists made");
   assert.match(h, /0(<!-- -->)?\/(<!-- -->)?2/);
 });
+
+// 2026-12-15 (owner item 7): three short steps and ONE Save trial report (was two Save buttons + a long paragraph).
+test("Trial report: three numbered steps and exactly one Save trial report button, dirty or not", () => {
+  const h = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: {}, bomDefs: {}, canEdit: true, onSave() {} });
+  assert.equal((h.match(/data-bte-step=/g) || []).length, 3, "three steps");
+  for (const s of ["Choose which checks show", "Add a field", "Preview"]) assert.ok(h.includes(s), s);
+  assert.equal((h.match(/>Save trial report</g) || []).length, 1, "one Save trial report");
+  assert.equal((h.match(/data-bte-save=/g) || []).length, 1);
+  assert.ok(!h.includes("this tab has its own Save"), "long paragraph gone");
+  const h2 = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: { trialTemplate: T.ttSetSectionOn(T.defaultTrialTemplate(), "bhakhri", false) }, bomDefs: {}, canEdit: true, onSave() {} });
+  assert.equal((h2.match(/>Save trial report</g) || []).length, 1, "custom template: still one Save");
+  const src = read("src/modules/bom/BomTrialReport.jsx");
+  assert.equal((src.match(/onClick=\{save\}|save\(\)/g) || []).length >= 1, true);
+  assert.ok(!/<button[^>]*disabled=\{busy \|\| !dirty\}[^>]*onClick=\{save\}/.test(src), "Save is never a dead button; with no change it explains");
+});
