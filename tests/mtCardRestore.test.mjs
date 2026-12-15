@@ -71,7 +71,7 @@ test("polish: tidy groups main · work · records · danger, equal heights, Dele
   assert.match(row, /openFinishModal\(machine\)\} data-act="main"/);
   assert.equal((row.match(/className="mt-act-sep"/g) || []).length, 3, "three layout breaks between four groups");
   assert.match(CSS, /> \[data-act="main"\] \{ order: 10; \}/);
-  assert.match(CSS, /> \[data-act="danger"\] \{ order: 40; margin-left: auto; \}/);
+  assert.match(CSS, /> \[data-act="danger"\] \{ order: 40; margin-left: auto !important; \}/);
   assert.match(CSS, /\{\s*min-height: 40px; display: inline-flex;[^}]*border-radius: 10px !important; font-size: 13px !important;/, "one height, radius and size for every action");
   assert.match(CSS, /\.mt-act-sep \{ flex: 0 0 100%; height: 0; \}/, "phone: each group on its own row");
   assert.match(CSS, /\[data-act="danger"\] \{\s*color: #b42318 !important;/);

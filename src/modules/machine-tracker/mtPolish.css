@@ -43,7 +43,7 @@ html body .mt-premium .mt-card-actions > * { order: 20; }
 html body .mt-premium .mt-card-actions > [data-act="main"] { order: 10; }
 html body .mt-premium .mt-card-actions > [data-act="records"],
 html body .mt-premium .mt-card-actions > .rcs-card-btn { order: 30; }
-html body .mt-premium .mt-card-actions > [data-act="danger"] { order: 40; margin-left: auto; }
+html body .mt-premium .mt-card-actions > [data-act="danger"] { order: 40; margin-left: auto !important; }
 html body .mt-premium .mt-card-actions > .mt-act-sep { display: block; flex: 0 0 8px; height: 1px; }
 html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="1"] { order: 15; }
 html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="2"] { order: 25; }
