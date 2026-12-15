@@ -38,6 +38,21 @@ export const ROLE_MODULE_ACTIONS = {
   roles:     ["view", "create", "edit", "delete"],
 };
 
+// 2026-12-15 (feat/roles-organize, owner 16:03): keys the screens and the database
+// already check (canDo / has_permission) but this editor never showed, so a role —
+// above all a NEW role — could not be given or refused them here. Only ADDED to
+// the list; a missing key and `false` already meant the same (resolveCanDo,
+// has_permission), so showing them changes nobody's access. Labels and help:
+// auth/permissionCatalog.js. tests/permissionCatalog.test.mjs keeps every canDo
+// key used in src/ on this list.
+export const ROLE_EXTRA_ACTIONS = {
+  machines: ["accept", "finishTransfer", "release", "configDept"],
+  outward:  ["delete"],
+};
+for (const [m, keys] of Object.entries(ROLE_EXTRA_ACTIONS)) {
+  for (const k of keys) if (!ROLE_MODULE_ACTIONS[m].includes(k)) ROLE_MODULE_ACTIONS[m].push(k);
+}
+
 // Plain-English names for the action chips. Unknown keys fall back to the key itself.
 export const ACTION_LABELS = {
   add: "Add", edit: "Edit", delete: "Delete", adjust: "Adjust stock",

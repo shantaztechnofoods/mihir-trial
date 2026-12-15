@@ -29,6 +29,29 @@ export function usernameChecklist(raw, taken = []) {
   ];
 }
 
+// ── Password checklist (feat/roles-organize, 2026-12-15) ───────────────────
+// The password RULES, shown as a live list next to the box so the Super Admin
+// sees them before Save (they were only in the placeholder / an error before).
+// Same limits as passwordError (userEditLogic.js) and the server's
+// passwordRuleError (userAdmin.js): all ok ⇔ passwordError(pw, { required: true,
+// confirm, needConfirm }) === null. tests/passwordKit.test.mjs proves it.
+export const PASSWORD_MIN = 6;   // = MIN_PASSWORD_LENGTH (userEditLogic.js / userAdmin.js)
+export const PASSWORD_MAX = 72;  // Supabase Auth (bcrypt) maximum
+/**
+ * @param {string} pw
+ * @param {{ confirm?: string, needConfirm?: boolean }} [opts]
+ * @returns {{ id: string, label: string, ok: boolean }[]}
+ */
+export function passwordChecklist(pw, { confirm = "", needConfirm = true } = {}) {
+  const p = String(pw || "");
+  const list = [
+    { id: "length", label: `${PASSWORD_MIN} to ${PASSWORD_MAX} characters`, ok: p.length >= PASSWORD_MIN && p.length <= PASSWORD_MAX },
+    { id: "spaces", label: "No space at the start or end", ok: !!p && p === p.trim() },
+  ];
+  if (needConfirm) list.push({ id: "match", label: "Both boxes match", ok: !!p && p === String(confirm || "") });
+  return list;
+}
+
 // ── Strength bar (advice only; never blocks a password the rules accept) ────
 const COMMON = new Set([
   "123456", "1234567", "12345678", "123456789", "1234567890", "111111", "000000", "123123", "654321",

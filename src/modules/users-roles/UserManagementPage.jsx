@@ -96,6 +96,14 @@ export default function UserManagementPage({ canDo }) {
     setResetPw((r) => (r.pw || r.confirm ? { ...r, pw: "", confirm: "" } : r));
   }, [showResetModal]);
 
+  // 2026-12-15 (feat/roles-organize): the same for the Add / Edit form — a typed or
+  // generated password used to stay in React state after ✕ / Cancel / Esc / Save
+  // until the next Add or Edit opened. Cleared as soon as the form closes.
+  useEffect(() => {
+    if (showModal) return;
+    setForm((f) => (f.password || f.confirm ? { ...f, password: "", confirm: "" } : f));
+  }, [showModal]);
+
   const isSuperAdmin = currentUser?.role === "super_admin";
   // With Supabase on, the admin-* Edge Functions and the users_update policy
   // refuse everyone but a Super Admin, so only a Super Admin sees the login buttons.

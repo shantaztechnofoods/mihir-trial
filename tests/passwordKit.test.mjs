@@ -172,3 +172,38 @@ test("User Management: confirm before Disable / Enable, delete refusal offers Di
   assert.match(page, /\{!isSelf && !isSA && canManage && \(isSuperAdmin \|\| canDo\?\.\("users", "edit"\)\) && \(/);
   assert.match(page, /\{!isSelf && !isSA && canManage && \(isSuperAdmin \|\| canDo\?\.\("users", "delete"\)\) && \(/);
 });
+
+// feat/roles-organize (2026-12-15): the password RULES are shown as a live checklist
+// (before: only a placeholder, then an error after Save). The list must say exactly
+// what passwordError / the server accept — never more, never less.
+import { passwordChecklist, PASSWORD_MIN, PASSWORD_MAX } from "../src/auth/passwordKit.js";
+import { MIN_PASSWORD_LENGTH } from "../src/auth/userEditLogic.js";
+import * as UA from "../supabase/functions/admin-create-user/userAdmin.js";
+import { readFileSync as readSrc } from "node:fs";
+
+test("password checklist: all ticked ⇔ passwordError accepts it (same limits as the server)", () => {
+  assert.equal(PASSWORD_MIN, MIN_PASSWORD_LENGTH);
+  assert.equal(PASSWORD_MIN, UA.MIN_PASSWORD_LENGTH);
+  assert.equal(PASSWORD_MAX, UA.MAX_PASSWORD_LENGTH);
+  const cases = ["", "a", "12345", "123456", " secret1", "secret1 ", "River-Lamp-4827", "x".repeat(72), "x".repeat(73), "pass word", "abcdef"];
+  for (const pw of cases) for (const confirm of [pw, pw + "x", ""]) {
+    const allOk = passwordChecklist(pw, { confirm, needConfirm: true }).every((r) => r.ok);
+    assert.equal(allOk, passwordError(pw, { required: true, confirm, needConfirm: true }) === null, JSON.stringify([pw, confirm]));
+    const serverOk = UA.passwordRuleError(pw) === null;
+    assert.equal(passwordChecklist(pw, { needConfirm: false }).every((r) => r.ok), serverOk, `server ${JSON.stringify(pw)}`);
+  }
+  assert.deepEqual(passwordChecklist("abc", { needConfirm: false }).map((r) => r.id), ["length", "spaces"]);
+});
+
+test("password rules are shown next to every password box; the Add / Edit form forgets the password on close", () => {
+  const parts = readSrc(new URL("../src/modules/users-roles/UserMgmtParts.jsx", import.meta.url), "utf8");
+  assert.ok(parts.includes("<PasswordRules value={value} confirm={confirm} needConfirm={false} />"));
+  assert.ok(parts.includes('aria-label="Password rules"'));
+  // own attribute: data-rule="length" belongs to the Username checklist (e2e user-lifecycle reads it)
+  const pr = parts.slice(parts.indexOf("export function PasswordRules"), parts.indexOf("// ── Strength bar"));
+  assert.ok(pr.includes("data-pw-rule={r.id}") && !pr.includes("data-rule="), "PasswordRules must not reuse data-rule");
+  const page = readSrc(new URL("../src/modules/users-roles/UserManagementPage.jsx", import.meta.url), "utf8");
+  assert.match(page, /if \(showModal\) return;\s*\n\s*setForm\(\(f\) => \(f\.password \|\| f\.confirm \? \{ \.\.\.f, password: "", confirm: "" \} : f\)\);\s*\n\s*\}, \[showModal\]\);/);
+  // never log a typed password
+  for (const src of [parts, page]) assert.ok(!/console\.(log|warn|error)\([^)]*password/i.test(src), "no password in console output");
+});
