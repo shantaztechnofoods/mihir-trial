@@ -1,0 +1,80 @@
+/* src/modules/machine-tracker/mtHeader.css — phone compact header (owner item 4,
+   2026-12-15 23:20, UI only). The state attribute data-mt-hd="open|collapsed" is
+   set by installCompactHeader (mtHeader.js, installed by useMtMotion), which also adds
+   the ⋯ button; this file is @imported by mtMotion.css.
+
+   Collapsed (phone <= 430 px, scrolling down): the header slides up by the height
+   of its actions row (--mt-hd-d) plus a little of its padding (--mt-hd-x top,
+   --mt-hd-y bottom), and its title row slides down by the same amount, so the
+   title stays put while the bar under it gets slim. Transform + opacity only:
+   nothing below the header moves. The actions row, the theme switch and the
+   route subtitle fade out (visibility hidden once faded, so they cannot be hit
+   by mistake); the ⋯ button fades in where the theme switch was.
+   Laptop / tablet (> 430 px): nothing here applies; the ⋯ button never shows.
+   prefers-reduced-motion: the same states, switched instantly (no slide, no fade). */
+
+.mt-hd-more { display: none; }
+
+@media screen and (max-width: 430px) {
+  html body .app-shell .mt-premium > .page-header {
+    --mt-hd-ease: cubic-bezier(.23, 1, .32, 1);
+    --mt-hd-x: calc(max(12px, env(safe-area-inset-top, 0px)) - max(6px, env(safe-area-inset-top, 0px)));
+    --mt-hd-y: 4px;
+    transition: transform 240ms var(--mt-hd-ease), box-shadow 200ms ease-out;
+  }
+  html body .app-shell .mt-premium > .page-header > *,
+  html body .app-shell .mt-premium > .page-header > .flex-1 > h1,
+  html body .app-shell .mt-premium > .page-header > .flex-1 > h1 + p {
+    transition: transform 240ms var(--mt-hd-ease), opacity 140ms ease-out, visibility 0s linear 0s;
+  }
+
+  /* the ⋯ button: same 44 px tile as the ☰ menu button, at the theme switch's place */
+  html body .app-shell .mt-premium > .page-header > .mt-hd-more {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: absolute; top: var(--mt-hd-t, 12px); right: var(--mt-hd-r, 16px);
+    width: 44px; height: var(--mt-hd-h, 44px); min-height: 44px; padding: 0; margin: 0;
+    border: 0; border-radius: 12px; cursor: pointer;
+    color: var(--ink, var(--text-strong, #111827));
+    background: var(--paper, var(--surface-card, #fff));
+    box-shadow: var(--e1, 0 1px 2px rgba(11, 18, 32, .08));
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform 240ms var(--mt-hd-ease), opacity 120ms ease-out, visibility 0s linear 120ms;
+  }
+  html body .app-shell .mt-premium > .page-header > .mt-hd-more:focus-visible { outline: 2px solid #2640B0; outline-offset: 2px; }
+  html body .app-shell .mt-premium > .page-header > .mt-hd-more svg { transition: transform 120ms ease-out; }
+  html body .app-shell .mt-premium > .page-header > .mt-hd-more:active svg { transform: scale(.88); }
+
+  /* ── collapsed ─────────────────────────────────────────────────────────── */
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] {
+    transform: translate3d(0, calc(-1 * (var(--mt-hd-d, 0px) + var(--mt-hd-x) + var(--mt-hd-y))), 0);
+  }
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > :not(.page-header-actions) {
+    transform: translate3d(0, calc(var(--mt-hd-d, 0px) + var(--mt-hd-y)), 0);
+  }
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .page-header-actions,
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .theme-switch {
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform 240ms var(--mt-hd-ease), opacity 120ms ease-out, visibility 0s linear 120ms;
+  }
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .flex-1 > h1 + p { opacity: 0; }
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .flex-1 > h1 { transform: translate3d(0, var(--mt-hd-s, 0px), 0); }
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .mt-hd-more {
+    opacity: 1; visibility: visible; pointer-events: auto;
+    transition: transform 240ms var(--mt-hd-ease), opacity 160ms ease-out 60ms, visibility 0s linear 0s;
+  }
+}
+
+/* Reduced motion: the same two states, switched instantly. */
+@media screen and (max-width: 430px) and (prefers-reduced-motion: reduce) {
+  html body .app-shell .mt-premium > .page-header,
+  html body .app-shell .mt-premium > .page-header > *,
+  html body .app-shell .mt-premium > .page-header > .flex-1 > h1,
+  html body .app-shell .mt-premium > .page-header > .flex-1 > h1 + p,
+  html body .app-shell .mt-premium > .page-header > .mt-hd-more,
+  html body .app-shell .mt-premium > .page-header > .mt-hd-more svg,
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .page-header-actions,
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .theme-switch,
+  html body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .mt-hd-more {
+    transition: none;
+  }
+}
