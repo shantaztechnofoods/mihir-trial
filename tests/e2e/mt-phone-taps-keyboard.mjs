@@ -4,7 +4,7 @@
 //   #9 "Completed jobs" disclosure is 44px tall; #11 the ON HOLD sheet has a 44 × 44 ✕ in its header.
 // Checked at 360, 390 and 430 px. Real Machine Tracker screen, localStorage-mode build. LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { BASE, login, makeOk, settle, track } from "./lib/helpers.mjs";
+import { BASE, login, makeOk, settle, track, revealInMore } from "./lib/helpers.mjs";
 
 const seed = () => {
   const ago = (m) => new Date(Date.now() - m * 60e3).toISOString();
@@ -107,7 +107,7 @@ for (const [w, h] of [[360, 780], [390, 844], [430, 932]]) {
   ok(`${w}: no sideways scroll`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
   // #1 Report Issue
-  const rep = p.locator("button", { hasText: /^Report Issue$/ }).first();
+  const rep = await revealInMore(p, p.locator("button", { hasText: /^Report Issue$/ }).first());
   await rep.scrollIntoViewIfNeeded(); await rep.click(); await settle(p, 700);
   for (const [sel, label] of [["#raise-dept", "department box"], ["#raise-desc", "issue text"]]) {
     const r = await kbCheck(p, w, h, p.locator(`.modal-backdrop ${sel}`).first(), ".modal-backdrop > div");
@@ -152,7 +152,7 @@ for (const [w, h] of [[360, 780], [390, 844], [430, 932]]) {
   ok(`${w}: tapping Pending Jobs again returns to the machine cards`, await p.locator("[data-jobs-board]").count() === 0);
 
   // #11 ON HOLD sheet ✕
-  const holdBtn = p.locator('[data-card-hold="1"]').first();
+  const holdBtn = await revealInMore(p, p.locator('[data-card-hold="1"]').first());
   await holdBtn.scrollIntoViewIfNeeded().catch(() => {}); await holdBtn.click(); await settle(p, 700);
   const hx = p.locator("[data-hold-modal] [data-modal-close]");
   ok(`#11 ${w}: ON HOLD sheet has a ✕ in its header`, await hx.count() === 1);

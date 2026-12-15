@@ -4,7 +4,7 @@
 //   K2 on a 390 / 360 px phone the Report Issue boxes come up above the keyboard.
 // Real Machine Tracker screen, localStorage-mode build. LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { BASE, login, makeOk, ls, settle, track, signReceipt } from "./lib/helpers.mjs";
+import { BASE, login, makeOk, ls, settle, track, signReceipt, revealInMore } from "./lib/helpers.mjs";
 
 const MIN = 60e3;
 const seed = () => {
@@ -64,7 +64,7 @@ const job = async (p, id) => (await ls(p, "erp_pending_handover_items")).find((i
 {
   const p = await page({ width: 1440, height: 900 }, false);
   // E1 — qty 0 part job: Close job is offered and closes it the existing way
-  await p.locator('[data-card-jobs="1"]').first().click(); await settle(p, 800);
+  await (await revealInMore(p, '[data-card-jobs="1"]')).click(); await settle(p, 800);
   const row = (id) => p.locator(`[data-jobs-drawer] [data-job-row="${id}"]`);
   ok("E1: the qty-0 part job shows Close job", await row(51).locator("[data-job-close]").count() === 1);
   if (await row(51).locator("[data-job-close]").count()) {
@@ -108,7 +108,7 @@ const job = async (p, id) => (await ls(p, "erp_pending_handover_items")).find((i
 // ── phones 390 and 360: K2 keyboard lift on Report Issue ─────────────────────
 for (const [w, h] of [[390, 844], [360, 780]]) {
   const p = await page({ width: w, height: h }, true);
-  const rep = p.locator("button", { hasText: /^Report Issue$/ }).first();
+  const rep = await revealInMore(p, p.locator("button", { hasText: /^Report Issue$/ }).first());
   await rep.scrollIntoViewIfNeeded(); await rep.click(); await settle(p, 700);
   ok(`K2 ${w}: Report Issue sheet is open`, await p.getByText("Report an issue").count() >= 1);
   // The soft keyboard: Chrome resizes the page (interactive-widget=resizes-content) to what is left above it.

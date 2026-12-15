@@ -592,7 +592,7 @@ test("App: Machine Tracker — Ready is the final stage, filters clear, cards ar
   assert.match(css, /\.mt-premium \.mt-chip \{/);
   assert.match(css, /--mt-gold:\s+#2E50D6;/);
   assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*?\.mt-premium/);
-  assert.match(app, /<Topbar title="Machine Tracker" subtitle="Mechanical → Electrical → Trial → Ready">/);
+  assert.match(app, /<Topbar title="Machine Tracker" subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready">/);   // 2026-12-15 (owner 17:48, MT-04): the whole journey
   assert.match(app, /data-open-reports[\s\S]{0,200}h-9 px-3 rounded-lg/);
   assert.match(app, /tabular-nums hidden sm:flex/, "clock visible from small screens up");
 });
@@ -715,9 +715,9 @@ test("App: rack crate face is condition-aware and the panel is untouched", async
 
   // one line per condition, and nothing from the production stage list
   assert.match(face, /sl\.status === "empty"\s+\? "Empty"/);
-  assert.match(face, /\? \(short > 0 \? "Waiting for material" : "Ready for Assembly"\)/);
+  assert.match(face, /\? \(short > 0 \? "Waiting for material" : "Filled"\)/);   // 2026-12-15 (MT-05): one word per rack state
   assert.match(face, /: sl\.status === "assembling" \? "In assembly"/);
-  assert.match(face, /: "Assembly complete"/);
+  assert.match(face, /: "Assembled"/);
   assert.doesNotMatch(face, /Mechanical → |DISPLAY_STAGES|Stage \{dispIdx/, "no production stages on a rack card");
   assert.doesNotMatch(face, /Ready for a BOM/, "the empty rack offers the action instead of a label");
 

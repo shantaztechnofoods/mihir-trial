@@ -722,6 +722,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb
   (`receivedByPerson`, `signatureSvg`, `signedAt`) — no migration; the audit row records `signed: true`, not the drawing. Rules:
   `receiveRequirement` / `receiveMissing`. Tests `tests/machineJobsView.test.mjs`, `tests/e2e/mt-pending-sheet.mjs`.
+* **UI polish batch 1** (owner 2026-12-15 17:48, UI only, logic unchanged; findings MT-01…MT-20 of the 15 Dec audit): the card shows its
+  primary action(s) + one **Pending jobs (N)** + a **⋯ More** disclosure (`CardMoreMenu`, `data-card-more-toggle`) holding Report Issue,
+  Put ON HOLD, **Mark jobs done** (the old drawer entry, `data-card-jobs`), Customer report, Serials, History and — last, behind a divider —
+  Delete (every gate unchanged). The subtitle and card stepper show the whole journey Rack → Assembly → Mechanical → Electrical → Trial →
+  Ready (`JourneyPreStops`, `journeyIndex`, `mtPolish.js`); a summary tile tap scrolls the list into view (`jumpToList`); rack states read
+  Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks **Signed ✓** when the pen lifts
+  (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px chips. Test `tests/mtUiPolish1.test.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in

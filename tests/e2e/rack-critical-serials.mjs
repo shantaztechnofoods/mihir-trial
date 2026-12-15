@@ -10,7 +10,7 @@
 // 2026-12-14 11:49 IST (owner): Admin gets the pencil too, "+ Add serial" for a missing serial and
 // "Change" for the machine's MAIN serial — on a READY machine as well (checked at 1366 and 390).
 // Checked at 1366 and 390, light and dark.
-import { launch, login, settle, makeOk, ls } from "./lib/helpers.mjs";
+import { launch, login, settle, makeOk, ls, revealInMore } from "./lib/helpers.mjs";
 const seedSrc = (dark, long = false) => `(() => {
   const iso = (h) => new Date(Date.now() - h * 3600e3).toISOString();
   const pw = (s) => btoa(unescape(encodeURIComponent(s)));
@@ -214,7 +214,8 @@ for (const [user, pass, who] of [["admin", "admin123", "Super Admin"], ["adm", "
 const openCardSerials = async (p, id) => {
   let btn = p.locator(`[data-machine-serials-btn='${id}']`);
   if (!(await btn.count())) { await p.locator("[data-mt-filter='hold'], [data-filter='hold']").first().click().catch(() => {}); await settle(p, 800); btn = p.locator(`[data-machine-serials-btn='${id}']`); }
-  await btn.first().evaluate((el) => el.scrollIntoView({ block: "center" })); await btn.first().click(); await settle(p, 700);
+  await revealInMore(p, btn.first());   // 2026-12-15 (MT-03): Serials lives in the card's ⋯ More
+  await btn.first().evaluate((el) => el.scrollIntoView({ block: "center" })); openCardSerials.h = await btn.first().evaluate((el) => el.getBoundingClientRect().height); await btn.first().click(); await settle(p, 700);
   return p.locator(`[data-machine-serials-sheet='${id}']`);
 };
 {
@@ -261,7 +262,7 @@ const openCardSerials = async (p, id) => {
   await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 800);
   const sh = await openCardSerials(p, 204);
   const topIs = (sel) => p.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return false; const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !!t && (t === el || el.contains(t)) && r.bottom <= innerHeight && r.top >= 0; }, sel);
-  ok("390: the card's Serials button is ≥ 44 px", await p.locator("[data-machine-serials-btn='204']").evaluate((el) => el.getBoundingClientRect().height >= 43.5));
+  ok("390: the card's Serials button is ≥ 44 px", (openCardSerials.h || 0) >= 43.5, `${openCardSerials.h}`);   // measured when tapped (the ⋯ More panel closes on tap)
   ok("390: card serials sheet — Close is on top and inside the screen", await topIs("[data-machine-serials-sheet='204'] button[aria-label=Close]"));
   await sh.locator("[data-serial-fix='KM3-250001']").click(); await settle(p, 500);
   ok("390: correct-serial sheet over the card sheet — Review, a quick reason and Close are on top and tappable",
@@ -294,6 +295,7 @@ const seedReady = (dark) => seedSrc(dark).replace("for (const k of [", `
 const openReadySerials = async (p) => {
   let btn = p.locator("[data-machine-serials-btn='206']");
   if (!(await btn.count())) { for (const sel of ["[data-summary-card='completed']", "[data-filter='ready']"]) { const t = p.locator(sel).first(); if (await t.count()) { await t.click().catch(() => {}); await settle(p, 800); if (await btn.count()) break; } } }
+  await revealInMore(p, btn.first());
   await btn.first().evaluate((el) => el.scrollIntoView({ block: "center" })); await btn.first().click(); await settle(p, 700);
   return p.locator("[data-machine-serials-sheet='206']");
 };

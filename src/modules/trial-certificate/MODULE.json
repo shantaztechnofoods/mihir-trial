@@ -46,6 +46,7 @@
     ]
   },
   "npm": [
+    "lucide-react",
     "qrcode-generator",
     "react",
     "react-dom"

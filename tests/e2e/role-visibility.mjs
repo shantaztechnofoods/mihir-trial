@@ -194,13 +194,15 @@ const E = [
   ["mt.delay-reasons", "Machine Tracker", /^Why machines got delayed/],
   ["mt.rack-slot", "Machine Tracker", /^M-10 \(1\): /],
   ["mt.fill-rack", "Machine Tracker", /Fill Rack$/],
-  ["mt.report-issue", "Machine Tracker", /^Report Issue$/],
-  ["mt.hold", "Machine Tracker", /^(ON HOLD|Put on hold)$/],
+  // 2026-12-15 (owner 17:48, MT-03): these five sit in each card's "⋯ More" panel (group cardMore) —
+  // same roles, one tap away. The group opens every card's More, so "visible" still means "on some card".
+  ["mt.report-issue", "Machine Tracker", /^Report Issue$/, CTL, "cardMore"],
+  ["mt.hold", "Machine Tracker", /^(ON HOLD|Put on hold)$/, CTL, "cardMore"],
   ["mt.finish-transfer", "Machine Tracker", /^Finish (& Transfer|→)/],
   ["mt.accept", "Machine Tracker", /^(✓ Accept Machine|Accept into )/],
-  ["mt.delete-machine", "Machine Tracker", /^Delete$/],
-  ["mt.customer-report", "Machine Tracker", /^Customer report$/],
-  ["mt.history", "Machine Tracker", /^History$/],
+  ["mt.delete-machine", "Machine Tracker", /^Delete$/, CTL, "cardMore"],
+  ["mt.customer-report", "Machine Tracker", /^Customer report$/, CTL, "cardMore"],
+  ["mt.history", "Machine Tracker", /^History$/, CTL, "cardMore"],
   ["mt.work-completed", "Machine Tracker", /Work completed$/],
   ["mt.my-dashboard", "Machine Tracker", /^My Dashboard$/],                                          // [47]
   ["mt.arrival-alert", "Machine Tracker", /^Arrival alert/],                                         // [49]
@@ -252,6 +254,9 @@ const GROUPS = {
   // 2026-12-14 17:47: BOM edit has real tabs; the Standard / SRM choice lives in the "Trial report" tab.
   editBom:        { open: [[/^BOM actions$/, "button"], [/Edit BOM$/, "[role=menu] button"], [/Edit BOM$/, "button"], [/Trial report$/, "button[data-bom-edit-tab]"]], root: "body", reload: true },
   settingsBackup: { open: [[/^Data & Backup$/, CTL]], root: "main", reload: true },
+  // kind "all": open EVERY card's ⋯ More (an action may be on one card and not another).
+  // Roles without board cards (department staff) see these on their own cards: nothing to open, same check as before.
+  cardMore:       { open: [[/^More actions$/, "button[data-card-more-toggle]", null, "all"]], root: null },
 };
 
 // ── In-page: for each spec find the candidates and say why each is or is not visible ─────────────────
@@ -415,6 +420,10 @@ const runOne = async (role, user, pass, W) => {
       // the opener: one or more taps (each must be visible), e.g. ⋮ → Edit BOM → ✏️ Edit BOM
       let blocked = "";
       for (const [rx, css, root, kind] of G.open) {
+        if (kind === "all") {   // open every card's ⋯ More, if there are any (none on a staff board)
+          await p.evaluate(() => document.querySelectorAll('[data-card-more-toggle][aria-expanded="false"]').forEach((t) => t.click()));
+          await settle(p, 1000, 150); continue;
+        }
         const w = await check(css, rx, root || null);
         if (w) { blocked = w; break; }
         // a fold toggle that is already open (aria-expanded="true", or its "▲ Hide" label) is left open

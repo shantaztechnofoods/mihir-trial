@@ -2,6 +2,7 @@
 // against a production build served on :5183 (see go-live-workflows.mjs).
 // LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
+import { revealInMore } from "./lib/helpers.mjs";
 const BASE = process.env.E2E_BASE || "http://localhost:5183/";
 const b = await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const results = [];
@@ -129,8 +130,8 @@ ok("none of them went to Pending Stock", !(pstock || []).length);
 await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await p.waitForTimeout(1000);
 await p.locator("[data-summary-card=\"active\"]").first().click(); await p.waitForTimeout(600);
 const chip = p.locator("[data-card-jobs]");
-ok("the machine card shows the Pending Jobs button with all three jobs", await chip.count() === 1 && /Pending Jobs · 7/.test(await chip.first().innerText()));
-await chip.first().click(); await p.waitForTimeout(700);
+ok("the machine card shows the Pending Jobs button with all three jobs", await chip.count() === 1 && /Mark jobs done · 7/.test(await chip.first().evaluate((e) => e.textContent)));   // 2026-12-15 (MT-02): the drawer entry, in ⋯ More
+await (await revealInMore(p, chip.first())).click(); await p.waitForTimeout(700);
 ok("drawer: Pending Parts and Pending Work sections with counts; Completed is collapsed", await p.locator('[data-jobs-drawer] [data-jobs-section="parts"]').count() === 1 && await p.locator('[data-jobs-drawer] [data-jobs-section="work"]').count() === 1 && await p.locator("[data-jobs-drawer] details").evaluate((d) => !d.open) && Number(await p.locator('[data-jobs-drawer] [data-jobs-count="parts"]').innerText()) >= 5);
 const drawer = await p.locator("[data-jobs-drawer]").innerText();
 ok("opening Pending Jobs lists both jobs with name, qty and reason", /Cover sheet/.test(drawer) && /Gearbox/.test(drawer) && /Special coupling/.test(drawer) && /Check points at Outward: 1\/2 ticked/.test(drawer) && /Not selected at BOM Outward/.test(drawer));

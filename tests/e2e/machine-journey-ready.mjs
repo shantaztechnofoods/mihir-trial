@@ -32,7 +32,7 @@ const pendingHo = async () => { const m = await mach(); return (await handovers(
 const stock = async (code) => Object.values(await ls(p, "erp_items")).flat().find((i) => i.code === code)?.stock;
 const logout = async () => { await p.evaluate(() => { localStorage.removeItem("erp_session"); sessionStorage.clear(); }); await p.reload({ waitUntil: "networkidle" }); await settle(p, 600);
   await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" }); };
-const slot = async () => { await p.locator('[data-slot="M-10-1#1"]').first().click(); await settle(p, 600); };
+const slot = async () => { await p.locator('[data-slot="M-10-1#1"]').first().click({ position: { x: 8, y: 8 } }); await settle(p, 600); };   // the crate itself, never the button in its middle (rows change height with the labels)
 // Draw on the last signature canvas and save it.
 const sign = async (scope = "") => {
   const c = p.locator(`${scope} canvas`.trim()).last(); await c.scrollIntoViewIfNeeded(); const bb = await c.boundingBox();

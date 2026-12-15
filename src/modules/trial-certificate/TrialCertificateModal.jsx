@@ -305,7 +305,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           <TcReadOnly label="BOM Label" value={machine.bomLabel} />
           <div>
             <TcLabel>Trial Date</TcLabel>
-            <input type="date" value={cert.trialDate}
+            <input type="date" value={cert.trialDate} aria-label="Trial Date"
                    onChange={(e) => upd("trialDate", e.target.value)} className={TC_INP} />
           </div>
         </div>

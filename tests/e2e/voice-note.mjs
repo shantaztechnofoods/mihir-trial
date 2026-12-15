@@ -8,7 +8,7 @@
 // voice-transcribe call via an init script. LOCAL TEST DATA ONLY.
 import fs from "fs";
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { BASE, makeOk, login, ls } from "./lib/helpers.mjs";
+import { BASE, makeOk, login, ls, revealInMore } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/); const seed = eval("(" + m[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
 const SHOTS = process.env.SHOT_DIR || "";
@@ -183,7 +183,7 @@ const pb = await p.evaluate(() => window.__played);
 await cardNotes.first().locator("[data-voice-play]").click(); await p.waitForTimeout(300);
 ok("admin ▶ plays the old note", await p.evaluate(() => window.__played) > pb);
 // Admin Report Issue: same mic, text only, no Remove control
-const issueBtn = p.locator("button", { hasText: /^Report Issue$/ }).first();
+const issueBtn = await revealInMore(p, p.locator("button", { hasText: /^Report Issue$/ }).first());
 if (await issueBtn.count()) {
   await issueBtn.click(); await p.waitForTimeout(500);
   const r2 = p.locator("[data-voice-recorder='Report Issue']");

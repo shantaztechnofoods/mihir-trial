@@ -11,7 +11,7 @@
 // machine → Admin pulls a hand-over back → Admin keeps the full tracker and
 // the machine report; staff cannot open it. LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { track, settle, waitSignedIn, signReceipt } from "./lib/helpers.mjs";
+import { track, settle, waitSignedIn, signReceipt, revealInMore } from "./lib/helpers.mjs";
 const BASE = process.env.E2E_BASE || "http://localhost:5183/";
 const b = track(await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] }));
 const results = [];
@@ -215,7 +215,7 @@ ok("admin keeps the full tracker", adm.nav && !adm.dash);
 // 2026-11-02 — machine card: Accept is on the card itself (this is not the Transfer & Accept tab)
 ok("the waiting hand-over has Accept directly on its machine card", await p.locator("[data-card-accept]").count() > 0);
 // Pending Jobs drawer shows every department's job with its origin and the receipt history
-await p.locator('[data-card-jobs="1"]').first().click(); await p.waitForTimeout(700);
+await (await revealInMore(p, '[data-card-jobs="1"]')).click(); await p.waitForTimeout(700);
 // the fully received gearbox (job 3) has moved to Completed; open that section to read its receipts
 const fullyMoved = await p.evaluate(() => { const d = document.querySelector("[data-jobs-drawer]"); return { inParts: !!d.querySelector('[data-jobs-section="parts"] [data-job-row="3"]'), inDone: !!d.querySelector('[data-jobs-done-group="parts"] [data-job-row="3"]'), partial: !!d.querySelector('[data-jobs-section="parts"] [data-job-row="2"]') }; });
 ok("fully received part left Pending Parts for Completed; the partly received one stays in Pending Parts", !fullyMoved.inParts && fullyMoved.inDone && fullyMoved.partial);
@@ -271,7 +271,7 @@ await p.locator("button", { hasText: /← Back/ }).first().click().catch(() => {
 await p.locator('[data-summary-card="active"]').first().click().catch(() => {}); await p.waitForTimeout(600);
 const holdBtn = p.locator('[data-card-hold="3"]');
 ok("Admin sees ON HOLD directly on the machine card", await holdBtn.count() === 1);
-await holdBtn.click(); await p.waitForTimeout(400);
+await (await revealInMore(p, holdBtn)).click(); await p.waitForTimeout(400);
 await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(400);
 ok("ON HOLD needs a reason (refused empty)", await p.locator("[data-hold-modal]").count() === 1 && !(await ls(p, "erp_machines")).find((m) => m.id === 3).holdActive);
 await p.locator("[data-hold-reason]").fill("waiting for motor"); await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(700);

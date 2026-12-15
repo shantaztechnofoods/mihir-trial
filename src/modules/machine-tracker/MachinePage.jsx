@@ -44,6 +44,7 @@ import Count from "../../shared/ui/Count.jsx";
 import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
+import "./mtPolish.css";
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
@@ -54,7 +55,7 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
-import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx";   // 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
+import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { CardMoreMenu } from "./CardMoreMenu.jsx"; import { JourneyPreStops } from "./JourneyPreStops.jsx"; import { journeyIndex, jumpToList } from "./mtPolish.js";   // 2026-12-15 (owner 17:48): UI polish batch 1 (More menu, 6-stop journey, tile jump) | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1728,7 +1729,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       </div>
       </div>
 
-      <Topbar title="Machine Tracker" subtitle="Mechanical → Electrical → Trial → Ready">
+      <Topbar title="Machine Tracker" subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready">
         {/* 2026-10-31 — the Report Center opens from here (no sidebar entry). */}
         {/* 2026-11-03 — one Reports menu: the four PDF reports, plus the full
             Report Center link inside it. */}
@@ -1804,7 +1805,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                      const v = e.target.value; setSearchQ(v); if (v.trim()) setMtTab("production");
                      if (v.trim()) setTimeout(() => { try { document.querySelector("[data-view-header]")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } }, 80);
                    }}
-                   placeholder="Search machine or serial no."
+                   placeholder="Search machine or serial no." aria-label="Search machine or serial number"
                    className="w-full rounded-2xl bg-white border-2 border-slate-300 focus:border-blue-600 outline-none pl-12 pr-12 text-[16px] font-semibold text-slate-900"
                    style={{ minHeight: 52 }} />
             {searchQ && (
@@ -2770,7 +2771,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const cards = [
             { key: "pendingAccept", tab: "transfer",   label: "Pending Acceptance", value: pendingAccept.length,   sub: "waiting for next dept",   color: "#b45309", strip: "status-strip-yellow" },
             { key: "hold",          tab: "transfer",   label: "On HOLD",            value: onHold.length,          sub: "overdue or put on hold",    color: "#dc2626", strip: "status-strip-red" },
-            { key: "onRack",        tab: "production", label: "On Rack",            value: onRackMachines.length,  sub: "awaiting head release",   color: "#4338ca", strip: "status-strip-purple" },
+            { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple" },
             { key: "active",        tab: "production", label: "Active Builds",      value: active.length,          sub: "in production",           color: "#b45309", strip: "status-strip-blue" },
             { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green" },
             { key: "jobs",          tab: "pending",    label: "Pending Jobs",       value: openJobsScoped.length,  sub: "parts & work still open", color: "#b91c1c", strip: "status-strip-red" },
@@ -2783,7 +2784,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <button key={c.key} data-summary-card={c.key} aria-current={isOn ? "page" : undefined}
                           onClick={() => {
                             if (isOn) { setMtTab("production"); setFilter("all"); return; }
-                            setMtTab(c.tab);
+                            setMtTab(c.tab); jumpToList();   // 2026-12-15 (MT-01): the list comes into view
                             if (c.tab !== "pending") setFilter(c.key);
                           }}
                           className={`kpi-tile status-strip ${c.strip} text-left`} data-ready-count={c.key === "completed" ? c.value : undefined}
@@ -2926,9 +2927,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                  title={short > 0 && sl.status === "set" ? `Waiting for material — ${short} line${short === 1 ? "" : "s"} short in store` : st.label}>
                               <span className="w-1.5 h-1.5 rounded-full" style={{ background: st.dot }} />
                               {sl.status === "empty"      ? "Empty"
-                               : sl.status === "set"      ? (short > 0 ? "Waiting for material" : "Ready for Assembly")
+                               : sl.status === "set"      ? (short > 0 ? "Waiting for material" : "Filled")
                                : sl.status === "assembling" ? "In assembly"
-                               : "Assembly complete"}
+                               : "Assembled"}
                             </div>
                             {m ? (
                               <>
@@ -3437,7 +3438,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             const stageColor = STAGE_COLORS[dispStage] || "#2E50D6";
             const pct = isComplete ? 100 : Math.round((curIdx / (MACHINE_STAGES.length - 1)) * 100);
             // Display-only stage index for the card stepper (see DISPLAY_STAGES).
-            const dispIdx = DISPLAY_STAGES.indexOf(dispStage);
+            const dispIdx = DISPLAY_STAGES.indexOf(dispStage); const jIdx = journeyIndex(dispStage);   // 2026-12-15 (MT-04): index on Rack → Assembly → … → Ready
             // Phase 1 — open pending items, split by what they block.
             //   fault: someone found something wrong and called the department
             //          responsible. The machine stays put until it is fixed.
@@ -3514,9 +3515,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           const dueTxt = due ? `${fmtDate(due)} ${due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
                           return (
                             <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
-                              <span className="font-bold px-2 py-0.5 rounded-full" title={`Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun ? ` · due ${dueTxt}` : ""}`}
+                              <span className={`font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun ? ` · due ${dueTxt}` : ""}`}
                                     style={t.isOverrun ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
-                                <LeadIcon e="⏱" />{formatDuration(t.actualMinutes)} / {formatDuration(target)}
+                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{formatDuration(t.actualMinutes)} / {formatDuration(target)}{closedToday ? " · paused" : ""}
                                 {t.isOverrun ? ` · Late by ${formatDuration(t.overrunMinutes)}` : ""}
                               </span>
                               {/* 2026-11-03 — said once, next to the Today line; kept here (hidden) as the per-card hook. */}
@@ -3527,15 +3528,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       </div>
                     </div>
 
-                    {/* Progress timeline — display only. Production stages are
-                        Mechanical → Electrical → Trial → Ready (final); the
-                        BOM Issued / Assembly phase is shown as the status pill
-                        above, not as a stage. MACHINE_STAGES and every handler
-                        are unchanged. Hidden for a floor login, who only acts on
-                        their own stage. */}
+                    {/* Progress timeline — display only: Rack · Assembly (lighter, pre-production, 2026-12-15 MT-04) then
+                        Mechanical → Electrical → Trial → Ready (final). MACHINE_STAGES and every handler are unchanged. Hidden for a floor login. */}
                     {!isFloorLogin && (
                     <div className="mt-card-stages flex-1 min-w-[260px]">
-                      <div className="flex items-center" data-step-glide={dispIdx}>
+                      <div className="flex items-center" data-step-glide={jIdx}>
+                        <JourneyPreStops jIdx={jIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} />
                         {DISPLAY_STAGES.map((stage, idx) => {
                           const done    = idx <= dispIdx;
                           const current = idx === dispIdx;
@@ -3551,13 +3549,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                        color: done ? sc : "#6b7280",
                                        boxShadow: heldHere ? `0 0 0 3px ${sc}33, 0 0 10px ${sc}66` : current ? `0 0 10px ${sc}55` : "none",
                                      }} data-stage-held={heldHere ? "" : undefined}>
-                                  {heldHere ? "⏸" : done && !current ? "✓" : idx + 1}
+                                  {heldHere ? "⏸" : done && !current ? "✓" : idx + 3}
                                 </div>
-                                <div className="text-[9px] font-bold text-center leading-tight whitespace-nowrap"
-                                     style={{ color: done ? sc : "#6b7280", maxWidth: 44 }}>
+                                <div className={`mt-jlabel text-[9px] font-bold text-center leading-tight whitespace-nowrap${current ? " is-now" : ""}`}
+                                     style={{ color: done ? sc : "#6b7280", maxWidth: 52 }}>
                                   {heldHere ? "ON HOLD" : stage}
                                 </div>
-                                {current && machineOpenAll.length > 0 && <button type="button" data-stage-jobs={machine.id} onClick={() => setJobsSheet(machine.id)} className="text-[9px] font-black px-1.5 rounded-full leading-[16px]" style={{ background: "rgba(217,119,6,0.14)", color: "#b45309" }} title="Pending jobs on this machine — tap to see them">{machineOpenAll.length} pending</button>}
+                                {current && machineOpenAll.length > 0 && <button type="button" data-stage-jobs={machine.id} onClick={() => setJobsSheet(machine.id)} className="mt-tl-jobs" title="Pending jobs on this machine — tap to see them">{machineOpenAll.length} pending</button>}
                               </div>
                               {idx < DISPLAY_STAGES.length - 1 && (
                                 <div className="flex-1 h-0.5 mx-1 rounded-full transition-all"
@@ -3567,11 +3565,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           );
                         })}
                       </div>
-                      {dispIdx < 0 && (
-                        <div className="text-[10px] mt-1.5" style={{ color: "var(--text-muted, #6b7280)" }}>
-                          {machine.stage === "BOM Issued" ? "BOM issued — production starts at Mechanical." : "Assembly in progress — production stages start at Mechanical."}<OffTimelineHoldPill flags={tl} mid={machine.id} />
-                        </div>
-                      )}
+                      {jIdx < 0 && <div className="text-[10px] mt-1.5"><OffTimelineHoldPill flags={tl} mid={machine.id} /></div>}
                     </div>
                     )}
 
@@ -3638,64 +3632,23 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <LeadIcon e="📋" />During-Work Checks
                         </button>
                       )}
-                      {/* Phase 1 — report a fault to the department responsible.
-                          Lets Trial call Mechanical back without the machine
-                          itself moving backwards, which is how Shantaz works. */}
-                      {!isComplete && machine.stage !== "BOM Issued" && !machine.pendingHandoverId && onRaisePendingItem && canDo("machines","accept") && (
-                        <button onClick={() => { setRaiseModal({ machine }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); }}
-                                className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#dc2626" }}
-                                disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "issue" : undefined} title={holdBlockMsg(machine) || "Report a fault and call the department responsible"}>
-                          Report Issue
-                        </button>
-                      )}
-                      {/* 2026-11-01 — issues and pending jobs are TRACKING, not
-                          gates. The disabled "Blocked · N open issues" and
-                          "Cannot be Ready · N pending jobs" buttons are gone:
-                          an open item never freezes Finish & Transfer, accept,
-                          a stage update or any other workflow. What is
-                          outstanding is still shown — as the clickable chip
-                          below, which opens the same drawer where an
-                          authorised user reads the detail and marks it
-                          resolved. */}
-                      {/* 2026-11-02 — manual ON HOLD / Release, straight on the
-                          card. Same permission the database enforces: Admin,
-                          or Finish & Transfer / Update Stage. The automatic
-                          "hand-over not accepted in time" hold is separate. */}
+                      {/* 2026-11-01 — issues and pending jobs are TRACKING, never gates (no "Blocked" buttons). 2026-11-02 — manual ON HOLD / Release on the
+                          card, same permission as the database. 2026-12-15 (owner 17:48, MT-03): Release stays on the card, Put ON HOLD sits in ⋯ More. */}
                       {machine.holdActive && (
                         <span data-card-hold-badge={machine.id} className="text-[10px] font-black px-2 py-1 rounded-lg"
                               style={{ background: "rgba(239,68,68,0.15)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.45)" }}
                               title={`Put on hold${machine.holdAt ? ` ${new Date(machine.holdAt).toLocaleString()}` : ""}: ${machine.holdReason || "no reason recorded"}`}>
-                          🛑 ON HOLD{machine.holdReason ? ` · ${machine.holdReason.length > 40 ? `${machine.holdReason.slice(0, 40)}…` : machine.holdReason}` : ""}
+                          <LeadIcon e="⏸" />ON HOLD{machine.holdReason ? ` · ${machine.holdReason.length > 40 ? `${machine.holdReason.slice(0, 40)}…` : machine.holdReason}` : ""}
                         </span>
                       )}
-                      {!isComplete && (machine.holdActive ? canReleaseMachine(machine) : canHoldMachine(machine)) && (
-                        machine.holdActive ? (
+                      {!isComplete && machine.holdActive && canReleaseMachine(machine) && (
                           <button data-needs-net type="button" data-card-release-hold={machine.id}
                                   onClick={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })}
                                   className="wu-cardbtn wu-cardbtn-ok"
                                   title="Release this machine from ON HOLD">
                             <LeadIcon e="▶" />Release ON HOLD
                           </button>
-                        ) : (
-                          <button data-needs-net type="button" data-card-hold={machine.id}
-                                  onClick={() => setHoldModal({ machine, release: false, reason: "", busy: false, error: "" })}
-                                  className="wu-cardbtn wu-cardbtn-bad"
-                                  title="Put this machine ON HOLD (a reason is required)">
-                            <LeadIcon e="⏸" />ON HOLD
-                          </button>
-                        )
                       )}
-                      {/* 2026-11-03 — Super Admin only: delete an Active Build or a Ready
-          machine. The database function refuses anyone else. */}
-      {currentUser?.role === "super_admin" && onDeleteMachine && machine.stage !== "BOM Issued" && (
-        <button type="button" data-card-delete={machine.id}
-                onClick={() => setDeleteModal({ machine, reason: "", busy: false, error: "" })}
-                className="wu-cardbtn wu-cardbtn-bad"
-                title="Delete this machine (Super Admin only)">
-          <Trash2 size={13} className="inline -mt-0.5 mr-1" aria-hidden="true" />Delete
-        </button>
-      )}
       {!isComplete && nextDepartment(machine.currentDepartment || machine.stage) && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer && (
                         <button data-needs-net onClick={() => openFinishModal(machine)}
                                 className={`font-black text-white rounded-lg transition-all ${isFloorLogin ? "text-[14px] px-5 py-2.5" : "text-[11px] px-3 py-1.5"}`}
@@ -3749,8 +3702,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 <LeadIcon e="🚦" />ON HOLD{h ? ` · waiting for ${h.toDepartment} to accept` : ""}
                               </span>
                             ) : (
-                              <span className="text-[10px] font-black px-2 py-1 rounded-lg"
-                                    style={{ background: "rgba(217, 119, 6,0.12)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.35)" }}>
+                              <span className="mt-await-pill text-[10px] font-black px-2 py-1 rounded-lg"
+                                    style={{ background: "rgba(217, 119, 6,0.12)", color: "#92400e", border: "1px solid rgba(217, 119, 6,0.35)" }}>
                                 <LeadIcon e="⏳" />Awaiting accept{h ? ` · ${h.toDepartment}` : ""}
                               </span>
                             )}
@@ -3767,22 +3720,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           </div>
                         );
                       })()}
-                      {/* 2026-10-31 / 2026-11-01 — the one chip for everything
-                          still open on this machine. It opens the drawer with
-                          the full detail and the Part received / Work completed
-                          actions, so an open issue can be read and resolved
-                          from the card without ever gating the workflow. */}
-                      {machineOpenAll.length > 0 && (
-                        <button type="button" data-card-jobs={machine.id} data-card-issues={machineOpenItems.length || undefined}
-                                onClick={() => setJobsDrawer(machine.id)}
-                                className="text-[10px] font-black px-2.5 py-1.5 rounded-lg border transition-all"
-                                style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}
-                                title={`${machineOpenItems.length ? `${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"} · ` : ""}${machineOpenAll.length} item${machineOpenAll.length === 1 ? "" : "s"} open on ${machine.serialNo || machine.bomKey} — tap to see the detail and mark them resolved. Tracking only: nothing is blocked.`}>
-                          {machineOpenItems.length > 0
-                            ? `⚠ ${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"}${machineOpenAll.length > machineOpenItems.length ? ` · ${machineOpenAll.length - machineOpenItems.length} owed` : ""}`
-                            : `⏳ Pending Jobs · ${machineOpenAll.length}`}
-                        </button>
-                      )}
                       {/* 2026-12-07 (owner) — parts short at BOM issue (rack or
                           direct) follow the machine: named on its card, tap opens
                           the same drawer with Part received. Display only. */}
@@ -3792,17 +3729,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.35)", color: "#b45309" }}
                                 title={notIssuedOpenFor(machine).map(missingLabel).join(", ")}>
                           Missing: {notIssuedOpenFor(machine).slice(0, 2).map(missingLabel).join(", ")}{notIssuedOpenFor(machine).length > 2 ? ` +${notIssuedOpenFor(machine).length - 2} more` : ""}
-                        </button>
-                      )}
-                      {/* 2026-11-02 — completed jobs stay visible: when nothing is
-                          open any more, the same drawer is still reachable to
-                          read who completed what, and when. */}
-                      {machineOpenAll.length === 0 && (pendingHandoverItems || []).some((p) => sameId(p.machineId, machine.id)) && (
-                        <button type="button" data-card-jobs-done={machine.id} onClick={() => setJobsDrawer(machine.id)}
-                                className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all"
-                                style={{ background: "rgba(22,163,74,0.06)", border: "1px solid rgba(22,163,74,0.3)", color: "#15803d" }}
-                                title="All pending jobs on this machine are completed — tap to see the completion details">
-                          ✓ Pending Jobs · all done ({(pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id)).length})
                         </button>
                       )}
                       <TrialGroupControls machine={machine} machineLog={machineLog} api={trialGroupApi} />{/* Migration 032 — Certificate view button for Trial-completed machines */}
@@ -3831,20 +3757,70 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           Company report
                         </button>
                       )}
+                      {/* 2026-12-14 (owner 11:57: put the pending jobs option there) — Pending jobs (N) replaces the 3D button here; 3D stays on the staff photo badge. */}
+                      <PendingJobsButton machine={machine} count={machineOpenAll.length} hold={!!cardHold} onOpen={() => setJobsSheet(machine.id)} />
+                      <CardMoreMenu mid={machine.id}>{/* 2026-12-15 (owner 17:48, MT-02 / MT-03): one primary action on the card; the rest here, Delete last */}
+                        {/* Phase 1 — report a fault to the department responsible (Trial calls Mechanical back; the machine does not move). */}
+                      {!isComplete && machine.stage !== "BOM Issued" && !machine.pendingHandoverId && onRaisePendingItem && canDo("machines","accept") && (
+                        <button onClick={() => { setRaiseModal({ machine }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); }}
+                                className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#dc2626" }}
+                                disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "issue" : undefined} title={holdBlockMsg(machine) || "Report a fault and call the department responsible"}>
+                          <AlertOctagon size={16} aria-hidden="true" />Report Issue
+                        </button>
+                      )}
+                        {!isComplete && !machine.holdActive && canHoldMachine(machine) && (
+                          <button data-needs-net type="button" data-card-hold={machine.id}
+                                  onClick={() => setHoldModal({ machine, release: false, reason: "", busy: false, error: "" })}
+                                  className="wu-cardbtn wu-cardbtn-bad"
+                                  title="Put this machine ON HOLD (a reason is required)">
+                            <LeadIcon e="⏸" />ON HOLD
+                          </button>
+                        )}
+                        {/* 2026-10-31 — the drawer with Part received / Work completed (one entry on the card is Pending jobs (N); this is its "mark done" view, 2026-12-15 MT-02). */}
+                      {machineOpenAll.length > 0 && (
+                        <button type="button" data-card-jobs={machine.id} data-card-issues={machineOpenItems.length || undefined}
+                                onClick={() => setJobsDrawer(machine.id)}
+                                className="text-[10px] font-black px-2.5 py-1.5 rounded-lg border transition-all"
+                                style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}
+                                title={`${machineOpenItems.length ? `${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"} · ` : ""}${machineOpenAll.length} item${machineOpenAll.length === 1 ? "" : "s"} open on ${machine.serialNo || machine.bomKey} — tap to see the detail and mark them resolved. Tracking only: nothing is blocked.`}>
+                          <LeadIcon e="✅" />{machineOpenItems.length > 0
+                            ? `Mark done · ${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"}${machineOpenAll.length > machineOpenItems.length ? ` · ${machineOpenAll.length - machineOpenItems.length} owed` : ""}`
+                            : `Mark jobs done · ${machineOpenAll.length}`}
+                        </button>
+                      )}
+                        {/* 2026-11-02 — completed jobs stay reachable: who completed what, and when. */}
+                      {machineOpenAll.length === 0 && (pendingHandoverItems || []).some((p) => sameId(p.machineId, machine.id)) && (
+                        <button type="button" data-card-jobs-done={machine.id} onClick={() => setJobsDrawer(machine.id)}
+                                className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all"
+                                style={{ background: "rgba(22,163,74,0.06)", border: "1px solid rgba(22,163,74,0.3)", color: "#15803d" }}
+                                title="All pending jobs on this machine are completed — tap to see the completion details">
+                          <LeadIcon e="✅" />Completed jobs · all done ({(pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id)).length})
+                        </button>
+                      )}
                       {canOpenRep("customer") && (
                         <button type="button" data-card-customer-report={machine.id} onClick={() => openReport("customer", machine.id)}
                                 className="text-[11px] font-black px-3 py-1.5 rounded-lg border transition-all"
                                 style={{ background: "var(--surface-card)", border: "1px solid var(--border-rim)", color: "var(--text-strong)" }}
                                 title="Customer report — clean PDF to send to the customer">
-                          Customer report
+                          <LeadIcon e="📄" />Customer report
                         </button>
                       )}
-                      {/* 2026-12-14 (owner 11:57: put the pending jobs option there) — Pending jobs (N) replaces the 3D button here; 3D stays on the staff photo badge. */}
-                      <PendingJobsButton machine={machine} count={machineOpenAll.length} hold={!!cardHold} onOpen={() => setJobsSheet(machine.id)} /><MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
-                      <button onClick={() => setExpanded(isExpanded ? null : machine.id)}
-                              className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">
-                        {isExpanded ? "Hide" : "History"}
-                      </button>
+                        <MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
+                        <button onClick={() => setExpanded(isExpanded ? null : machine.id)} data-card-history={machine.id}
+                                className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">
+                          <History size={16} aria-hidden="true" />{isExpanded ? "Hide" : "History"}
+                        </button>
+                        {/* 2026-11-03 — Super Admin only (the database function refuses anyone else); last, behind a divider (mtPolish.css). */}
+      {currentUser?.role === "super_admin" && onDeleteMachine && machine.stage !== "BOM Issued" && (
+        <button type="button" data-card-delete={machine.id}
+                onClick={() => setDeleteModal({ machine, reason: "", busy: false, error: "" })}
+                className="wu-cardbtn wu-cardbtn-bad"
+                title="Delete this machine (Super Admin only)">
+          <Trash2 size={13} className="inline -mt-0.5 mr-1" aria-hidden="true" />Delete
+        </button>
+      )}
+                      </CardMoreMenu>
                     </div>
                   </div>
                 </div>
@@ -5463,7 +5439,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           </div>
         );
         const whyNot = busy ? "" : (acceptDeptEmps.length > 0 && selectedTeam.filter(Boolean).length === 0) ? "Pick who is accepting."
-          : !sigSvg ? "Please sign above and press Save Signature."
+          : !sigSvg ? "Please sign in the box above."
           : (workflow.require_password_at_accept && !password) ? "Enter your password." : "";
         return (
           <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
@@ -5590,7 +5566,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {/* 2026-11-02 — mandatory Digital Signature for every acceptance */}
                     <div data-accept-signature className="accept-step rounded-xl px-3 py-3" style={{ background: "#fff", border: "1px solid rgba(14,23,38,0.12)" }}>
                       {stepHead(acceptDeptEmps.length > 0 ? 2 : 1, "Sign here (Digital signature)", !!sigSvg)}
-                      {sigSvg ? (
+                      {sigSvg && !acceptModal.sigLive ? (
                         <div>
                           <div className="rounded bg-white border border-emerald-200 p-1 flex items-center justify-center" style={{ height: 72 }}>
                             <img alt="Saved signature" src={svgDataUri(sigSvg)} style={{ maxHeight: 64, maxWidth: "100%" }} />
@@ -5602,7 +5578,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           </div>
                         </div>
                       ) : (
-                        <SignaturePad onSave={(svg) => setField({ sigSvg: svg, error: "" })} />
+                        <><SignaturePad onSave={(svg) => setField({ sigSvg: svg, sigLive: false, error: "" })} onInk={(svg) => setField({ sigSvg: svg, sigLive: !!svg, error: "" })} />{/* 2026-12-15 (MT-11): signed when the pen lifts; Save Signature still locks it */}
+                        {sigSvg && <div data-accept-signed className="accept-pop mt-2 rounded-lg px-3 py-2 text-[13px] font-bold text-emerald-800" style={{ background: "rgba(21,128,61,0.08)", border: "1px solid rgba(21,128,61,0.35)" }}>Signed ✓ — you can confirm now</div>}</>
                       )}
                     </div>
                     {/* Phase B — carry-forward: previously unresolved items for this machine, with the remark written at Finish & Transfer, and the sender's Before Transfer remarks for THIS hand-over from its saved checklist (2026-12-14, owner 11:57). */}

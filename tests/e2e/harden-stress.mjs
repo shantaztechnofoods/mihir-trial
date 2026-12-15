@@ -7,7 +7,7 @@
 //   3. 10 rapid taps on "Put on hold" write ONE hold, ONE history line, ONE audit.
 //   4. Two tabs on one machine: tab B sees tab A's hold after reload, and 10
 //      rapid taps on Release in tab B write ONE release.
-import { launch, seedBase, loginAdmin, gotoMachineTracker, makeOk, ls, BASE } from "./lib/helpers.mjs";
+import { launch, seedBase, loginAdmin, gotoMachineTracker, makeOk, ls, BASE, revealInMore } from "./lib/helpers.mjs";
 
 const { ok, done } = makeOk();
 const seed = () => {
@@ -41,7 +41,7 @@ console.log(`   (cards that fell back to their own "Something went wrong" box: $
 ok("app shell (sidebar) still usable", (await p.locator("button, a").filter({ hasText: /^Dashboard/ }).count()) > 0);
 
 // 3 ─ 10 rapid taps on Put on hold
-await p.locator('[data-card-hold="1"]').first().click(); await p.waitForTimeout(400);
+await (await revealInMore(p, '[data-card-hold="1"]')).click(); await p.waitForTimeout(400);
 await p.locator("[data-hold-reason]").fill("motor late");
 await p.evaluate(() => { const btn = document.querySelector("[data-hold-confirm]"); for (let i = 0; i < 10; i++) btn && btn.click(); });
 await p.waitForTimeout(1200);

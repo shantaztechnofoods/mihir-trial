@@ -4,7 +4,7 @@
 // signature prints small (≤ 160 × 60 css px). LOCAL TEST DATA ONLY.
 // Screenshots: set REPORT_SHOTS=<dir> to save one per report (1280 wide, print media).
 import fs from "fs";
-import { launch, loginAdmin, gotoMachineTracker, makeOk } from "./lib/helpers.mjs";
+import { launch, loginAdmin, gotoMachineTracker, makeOk, revealInMore } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const seedSrc = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/)[0].replace("const seed = ", "").replace(/;\s*$/, "");
 
@@ -180,7 +180,7 @@ await close();
 // ── per-machine buttons on the Ready card ──
 await p.locator('[data-summary-card="completed"]').click(); await p.waitForTimeout(500);
 ok("Ready card has Customer report and Company report buttons", await p.locator('[data-card-customer-report="5"]').count() === 1 && await p.locator('[data-card-report="5"]').count() === 1);
-await p.locator('[data-card-customer-report="5"]').click(); await p.waitForTimeout(600);
+await (await revealInMore(p, '[data-card-customer-report="5"]')).click(); await p.waitForTimeout(600);
 ok("card Customer report opens the customer report", await p.locator('[data-report-kind="customer"]').count() === 1);
 await close();
 

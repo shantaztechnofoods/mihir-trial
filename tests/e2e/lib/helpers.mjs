@@ -79,3 +79,13 @@ export const signReceipt = async (p) => {
   await p.locator("[data-receive-signed]").waitFor({ timeout: 3000 }).catch(() => {});
   return (await p.locator("[data-receive-signed]").count()) > 0;
 };
+// 2026-12-15 (owner 17:48, MT-03): Report Issue, Put ON HOLD, Mark jobs done, Customer report, serials,
+// History and Delete live in each card's "⋯ More" panel. Opens the panel that holds the element (when it is
+// not visible yet) and returns the locator, ready to click — the same tap a worker makes.
+export async function revealInMore(p, target) {
+  const l = typeof target === "string" ? p.locator(target).first() : target;
+  if (await l.isVisible().catch(() => false)) return l;
+  await l.evaluate((el) => { const t = el.closest("[data-card-more]")?.querySelector("[data-card-more-toggle]"); if (t && t.getAttribute("aria-expanded") !== "true") t.click(); }).catch(() => {});
+  await l.waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
+  return l;
+}
