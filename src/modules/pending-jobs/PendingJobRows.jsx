@@ -100,7 +100,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
               </>
             ) : (<>
             <div className="grid grid-cols-[1fr_96px] gap-1.5">
-              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part name</span>
+              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Item name</span>
               <input value={r.itemName} disabled={disabled} data-job-name
                      onChange={(e) => set(i, { itemName: e.target.value })}
                      placeholder="Item name *" className={inp} style={bd} />
@@ -258,7 +258,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
               created in Inventory and no stock moves — the name lives on the
               job. The field fills itself when the code matches an item. */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-1.5">
-            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part name</span>
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Item name</span>
             <input value={r.itemName} disabled={disabled} data-job-name
                    onChange={(e) => set(i, { itemName: e.target.value })}
                    placeholder={itemMode ? "Item name *" : invHit(r.itemCode) ? "Item name" : "Item name — type it if the part is not in Item Master"}

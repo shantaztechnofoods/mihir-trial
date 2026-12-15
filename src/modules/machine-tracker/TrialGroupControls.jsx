@@ -8,6 +8,7 @@ import { createPortal } from "react-dom";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { toast } from "../../shared/ui/toast.js";
 import { inTrialAccepted, trialGroupPartners, trialJoinCandidates, canJoinTrialGroup, canLeaveTrialGroup, canLeavePartlySentTrialGroup, machineShortLabel, trialGroupUnscoped, TRIAL_GROUP_MAX } from "./trialGroupRules.js";
+import { failText } from "./failText.js";
 
 const CHIP = "text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed";
 const LINK = { background: "rgba(79,70,229,0.08)", border: "1px solid rgba(79,70,229,0.35)", color: "#4338ca" };
@@ -87,7 +88,7 @@ export function TrialGroupControls({ machine, machineLog, api }) {
     setBusy(true);
     try {
       const r = await api.onJoin({ machineId: machine.id, partnerId: partner.id });
-      if (!r || r.success === false) { toast.error("Could not join", { description: (r && r.error) || "Check your internet and try again." }); return; }
+      if (!r || r.success === false) { toast.error("Could not join", { description: failText(r) }); return; }
       setOpen(false);
       toast.success("Machines joined", { description: `${machineShortLabel(machine)} + ${machineShortLabel(partner)} · one Trial Certificate covers both` });
     } finally { setBusy(false); }
@@ -99,7 +100,7 @@ export function TrialGroupControls({ machine, machineLog, api }) {
     setBusy(true);
     try {
       const r = await api.onLeave({ machineId: machine.id });
-      if (!r || r.success === false) { toast.error("Could not unjoin", { description: (r && r.error) || "Check your internet and try again." }); return; }
+      if (!r || r.success === false) { toast.error("Could not unjoin", { description: failText(r) }); return; }
       toast.success("Machine unjoined", { description: `${machineShortLabel(machine)} now needs its own Trial Certificate` });
     } finally { setBusy(false); }
   };

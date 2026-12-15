@@ -6,6 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { failText, NO_NET_TEXT, NOT_AVAILABLE_TEXT } from "../src/modules/machine-tracker/failText.js";
 
 const src = (p) => readFileSync(new URL(`../src/${p}`, import.meta.url), "utf8");
 const MP = "modules/machine-tracker/MachinePage.jsx";
@@ -29,8 +30,11 @@ test("toast fallbacks never show 'Unknown error' or an empty body", () => {
     const s = src(p);
     assert.ok(!/"Unknown error"|"unknown error"/.test(s), `${p} still shows Unknown error`);
     assert.ok(!/showToast\([^;\n]*error\)? \|\| "", "urgent"\)/.test(s), `${p} has a toast with an empty error body`);
-    assert.match(s, /\|\| "Check your internet and try again\."/);
+    assert.ok(!/\|\| "Check your internet and try again\."/.test(s), `${p}: use failText(), not a bare "check your internet" fallback`);
+    assert.match(s, /import \{ failText[^}]*\} from "\.\/failText\.js";/);
   }
+  const mpFail = (src(MP).match(/showToast\("[^"]+", failText\((?:r|res|e)\), "urgent"\)/g) || []).length;
+  assert.ok(mpFail >= 16, `MachinePage failure toasts use failText (found ${mpFail})`);
   const mp = src(MP);
   assert.ok(!mp.includes("Remove unavailable") && !mp.includes("Permission missing") && !mp.includes('"Failed to remove"'));
   assert.match(mp, /showToast\("You can't remove this machine", "Ask your admin for permission\.", "warning"\)/);
@@ -81,11 +85,35 @@ test("empty Machine Tracker: short title, one short line, Go to Outward", () => 
 
 test("placeholder-only inputs get visible labels; pinned placeholders kept", () => {
   const pj = src("modules/pending-jobs/PendingJobRows.jsx");
-  for (const l of ["Part name", "Quantity", "Part code", "Reason", "Serial no. (optional)"]) {
+  for (const l of ["Item name", "Quantity", "Part code", "Reason", "Serial no. (optional)"]) {
     assert.match(pj, new RegExp(`<label className="block min-w-0[^"]*"><span [^>]*>${l.replace(/[.()]/g, "\\$&")}</span>`), `PendingJobRows label ${l}`);
   }
+  assert.ok(!pj.includes(">Part name</span>"), "label matches the pinned Item name placeholder");
   assert.ok(pj.includes('placeholder="Item name *"') && pj.includes('placeholder="Quantity *"'), "e2e-pinned placeholders kept");
   const mp = src(MP);
   for (const l of ["Part code", "Quantity", "Reason"]) assert.match(mp, new RegExp(`<span [^>]*>${l}</span>`));
   assert.match(src("modules/bom/BOMDrawer.jsx"), /text-slate-600">Quantity <input type="number" min="0\.1"/);
+});
+
+test("failText: permission refusals say 'not available', a real message stays, nothing says 'check your internet'", () => {
+  assert.equal(NO_NET_TEXT, "Check your internet and try again.");
+  assert.equal(NOT_AVAILABLE_TEXT, "This action is not available. Tell your admin.");
+  // nothing at all → internet
+  assert.equal(failText(undefined), NO_NET_TEXT);
+  assert.equal(failText(null), NO_NET_TEXT);
+  assert.equal(failText({ success: false }), NO_NET_TEXT);
+  assert.equal(failText({ success: false, error: "" }), NO_NET_TEXT);
+  assert.equal(failText({ success: false, error: "   " }), NO_NET_TEXT);
+  assert.equal(failText(new Error("")), NO_NET_TEXT);
+  // permission / RLS / 42501 → not available, never "check your internet"
+  assert.equal(failText({ success: false, code: "42501" }), NOT_AVAILABLE_TEXT);
+  assert.equal(failText({ success: false, error: { code: "42501", message: "" } }), NOT_AVAILABLE_TEXT);
+  assert.equal(failText({ success: false, error: "permission denied for table machine_log" }), NOT_AVAILABLE_TEXT);
+  assert.equal(failText({ success: false, error: 'new row violates row-level security policy for table "handover_events"' }), NOT_AVAILABLE_TEXT);
+  assert.equal(failText(new Error("permission denied for function promote_handover")), NOT_AVAILABLE_TEXT);
+  // a real handler message is shown as it is
+  assert.equal(failText({ success: false, error: "You are signed out. Sign in again." }), "You are signed out. Sign in again.");
+  assert.equal(failText({ success: false, error: "You do not have permission to issue a BOM" }), "You do not have permission to issue a BOM");
+  assert.equal(failText({ success: false, error: { message: "Rack is full" } }), "Rack is full");
+  assert.equal(failText(new Error("timeout")), "timeout");
 });

@@ -55,6 +55,7 @@ import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
+import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { CardMoreMenu } from "./CardMoreMenu.jsx"; import { JourneyPreStops } from "./JourneyPreStops.jsx"; import { journeyIndex, jumpToList } from "./mtPolish.js";   // 2026-12-15 (owner 17:48): UI polish batch 1 (More menu, 6-stop journey, tile jump) | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 
@@ -551,7 +552,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const machine = queue[idx];
     const already = hasChecklistResponse(checklistResponses, machine.id, template?.id, "before_receive");
     const r = already ? { success: true } : await onSubmitDuringWorkChecklist({ machine, template, answers, stage: "before_receive", department: "Assembly" });
-    if (r && r.success === false) { setStartChk((prev) => prev ? { ...prev, busy: false, error: r.error || "Not saved. Check your internet and try again." } : prev); return; }
+    if (r && r.success === false) { setStartChk((prev) => prev ? { ...prev, busy: false, error: failText(r) === NO_NET_TEXT ? "Not saved. Check your internet and try again." : failText(r) } : prev); return; }
     if (idx + 1 < queue.length) {
       const t = startChkTemplate(queue[idx + 1]);
       setStartChk({ ...startChk, idx: idx + 1, template: t, answers: startChecklistResponse(t), busy: false, error: "" });
@@ -570,7 +571,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     setTransferBusy(true);
     try {
       const res = onUpdateTrialCertificate ? await onUpdateTrialCertificate(machine.id, cert) : { success: false, error: "This action is not available. Tell your admin." };
-      if (res && res.success === false) { showToast("Could not save", res.error || "Check your internet and try again.", "urgent"); return; }
+      if (res && res.success === false) { showToast("Could not save", failText(res), "urgent"); return; }
       setTrialCertModal(null);
       showToast(`${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""}`, "Trial Certificate updated.");
     } finally {
@@ -599,7 +600,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         trialCertificate: cert,
       }, (x) => trialToReadyBlock({ fromDepartment: "Trial", toDepartment: "Ready", pendingItems: pendingHandoverItems, machineId: x.id }));
       if (res && res.success === false) {
-        showToast("Transfer failed", res.error || "Check your internet and try again.", "urgent");
+        showToast("Transfer failed", failText(res), "urgent");
         return;
       }
       setTrialCertModal(null);
@@ -675,7 +676,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       });
       if (!res || res.success === false) {
         draftOutcomeRef.current.finish.failed = true;
-        showToast("Transfer failed", (res && res.error) || "Check your internet and try again.", "urgent");
+        showToast("Transfer failed", failText(res), "urgent");
         return;
       }
       // 2026-12-06 (weak-wifi safety) — sent, but some owed jobs / the
@@ -696,7 +697,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       });
     } catch (e) {
       draftOutcomeRef.current.finish.failed = true;
-      showToast("Transfer failed", (e && e.message) || "Check your internet and try again.", "urgent");
+      showToast("Transfer failed", failText(e), "urgent");
     } finally {
       setTransferBusy(false);
     }
@@ -1673,7 +1674,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const newStage = stageMap[machine.id];
     if (!newStage || newStage === machine.stage) return;
     const r = await onUpdateStage(machine.id, newStage);
-    if (r && r.success === false) { showToast("Stage not changed", r.error || "Check your internet and try again.", "urgent"); return; }
+    if (r && r.success === false) { showToast("Stage not changed", failText(r), "urgent"); return; }
     showToast(`${machine.bomKey || "Machine"}${machine.serialNo ? ` — ${machine.serialNo}` : ""}`, `Stage: ${machine.stage || "—"} → ${newStage}`);
     setStageMap((p) => ({ ...p, [machine.id]: "" }));
   };
@@ -2102,7 +2103,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                       setRackTakeBusy(h.id);
                                       const r = await onReleaseHandover(h.id);
                                       setRackTakeBusy(null);
-                                      if (!r || r.success === false) { showToast("Could not take", r?.error || "Check your internet and try again.", "urgent"); return; }
+                                      if (!r || r.success === false) { showToast("Could not take", failText(r), "urgent"); return; }
                                       openAcceptModal({ ...h, ...(r.handover || {}), releasedAt: (r.handover && r.handover.releasedAt) || new Date().toISOString() });
                                     }}>
                               <LeadLabel text={rackTakeBusy === h.id ? "⏳ Please wait…" : "📥 Take from Rack"} />
@@ -2885,7 +2886,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const faceFill = (e) => {
                         e.stopPropagation();
                         const r = onFillRack(sl.id, rack.bom.primary);
-                        if (!r || r.success === false) { showToast("Cannot fill this rack", (r && r.error) || "Check your internet and try again.", "urgent"); return; }
+                        if (!r || r.success === false) { showToast("Cannot fill this rack", failText(r), "urgent"); return; }
                         if (!bomOpen) toggleBom();
                         setTimeout(() => { try { document.getElementById("mt-bom-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch {} }, 60);
                       };
@@ -2893,7 +2894,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         e.stopPropagation();
                         setRackSendAsk({ name: `${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}`, to: faceHo.toDepartment, run: async () => {
                         const r = await onReleaseHandover(faceHo.id);
-                        if (r && r.success === false) { showToast("Could not send", r.error || "Check your internet and try again.", "urgent"); return; }
+                        if (r && r.success === false) { showToast("Could not send", failText(r), "urgent"); return; }
                         showToast(`${m.bomKey}${m.serialNo ? ` — ${m.serialNo}` : ""}`, `Transferred to ${faceHo.toDepartment}. ${slotLabel(sl.id)} is empty again.`);
                         } });
                       };
@@ -3040,7 +3041,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               .sort((x, y) => String(y.ts || y.timestamp || "").localeCompare(String(x.ts || x.timestamp || ""))).slice(0, 40);
             const doFill = () => {
               const r = onFillRack(sl.id, rack.bom.primary);
-              if (!r || r.success === false) { showToast("Cannot fill this rack", (r && r.error) || "Check your internet and try again.", "urgent"); return; }
+              if (!r || r.success === false) { showToast("Cannot fill this rack", failText(r), "urgent"); return; }
               setRackPanel(null);
               if (!bomOpen) toggleBom();
               setTimeout(() => { try { document.getElementById("mt-bom-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch {} }, 60);
@@ -3051,7 +3052,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 if (crate.state === "pending") { showToast("Fill the R crate first", `${slotLabel(pairSlotOf(sl.setId))} — ${rKey} for ${m.serialNo || m.bomKey || "this machine"}`, "urgent"); return; }
                 startWithChecklist([m.id], (res) => {
                   if (isBusyResult(res)) return;   // 2026-12-15: second Assemble tap while the first is saving — ignored
-                  if (res && res.success === false) { showToast("Could not start assembly", res.error || "Check your internet and try again.", "urgent"); return; }
+                  if (res && res.success === false) { showToast("Could not start assembly", failText(res), "urgent"); return; }
                   showToast(`${slotLabel(sl.id)} — ${m.serialNo || m.bomKey}`, "Assembly started. The machine keeps this rack until it is sent to Mechanical.");
                 });
               } else if (sl.status === "assembling") {
@@ -3063,7 +3064,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               if (!ho) return;
               setRackSendAsk({ name: `${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}`, to: ho.toDepartment, run: async () => {
               const r = await onReleaseHandover(ho.id);
-              if (r && r.success === false) { showToast("Could not send", r.error || "Check your internet and try again.", "urgent"); return; }
+              if (r && r.success === false) { showToast("Could not send", failText(r), "urgent"); return; }
               showToast(`${m.bomKey}${m.serialNo ? ` — ${m.serialNo}` : ""}`, `Transferred to ${ho.toDepartment}. ${slotLabel(sl.id)} is empty again.`);
               setRackPanel(null);
               } });
@@ -3122,7 +3123,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 if (p2.receivedAt) {
                                   return canCompleteJob(p2) && onResolvePendingItem ? (
                                     <button data-needs-net type="button" data-pending-action="complete" disabled={busy}
-                                            onClick={async () => { setPendIssueBusy(p2.id); const r = await onResolvePendingItem(p2.id, { notes: "Part fitted — completed from Rack View" }); setPendIssueBusy(null); if (!r || r.success === false) showToast("Could not complete", (r && r.error) || "Check your internet and try again.", "urgent"); else showToast("Pending part completed", p2.itemName || p2.itemCode || ""); }}
+                                            onClick={async () => { setPendIssueBusy(p2.id); const r = await onResolvePendingItem(p2.id, { notes: "Part fitted — completed from Rack View" }); setPendIssueBusy(null); if (!r || r.success === false) showToast("Could not complete", failText(r), "urgent"); else showToast("Pending part completed", p2.itemName || p2.itemCode || ""); }}
                                             className="text-[10.5px] font-bold px-2 py-1 rounded-md text-white disabled:opacity-50" style={{ background: "#15803d" }}>✓ Mark completed</button>
                                   ) : null;
                                 }
@@ -3134,7 +3135,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     <span className="inline-flex items-center gap-1">
                                       <button data-needs-net type="button" data-pending-action="confirm" disabled={busy}
                                               onClick={async () => { setPendIssueBusy(p2.id); const r = await settleSave(() => onIssuePendingPart(p2.id), "Could not issue."); setPendIssueBusy(null); setPendIssueAsk(null);
-                                                if (!r || r.success === false) showToast("Could not issue", (r && r.error) || "Check your internet and try again.", "urgent");
+                                                if (!r || r.success === false) showToast("Could not issue", failText(r), "urgent");
                                                 else showToast(`${p2.itemName || p2.itemCode} × ${p2.qty} issued`, r.partial ? r.error : `${m.serialNo || m.bomKey} — stock deducted once, job completed`); }}
                                               className="text-[10.5px] font-bold px-2 py-1 rounded-md text-white disabled:opacity-50" style={{ background: "#b45309" }}>{busy ? "Issuing…" : `Confirm issue × ${p2.qty}`}</button>
                                       <button type="button" disabled={busy} onClick={() => setPendIssueAsk(null)} className="text-[10.5px] font-bold px-2 py-1 rounded-md border border-slate-300">Cancel</button>
@@ -4205,7 +4206,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const dept = machine.currentDepartment || machine.stage;
           const r = await onUploadAttachment({ machineId: machine.id, department: dept, stage: dept, file, caption: "", isCustomerVisible: customer });
           setAttachAsk(null);
-          if (r && r.success === false) showToast("Could not upload the file", r.error || "Check your internet and try again.", "urgent");
+          if (r && r.success === false) showToast("Could not upload the file", failText(r), "urgent");
           else showToast("Attachment uploaded", file.name);
         };
         const doDelete = async () => {
@@ -4213,7 +4214,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           setAttachAsk((prev) => prev ? { ...prev, busy: true } : prev);
           const r = await onDeleteAttachment(a.id);
           setAttachAsk(null);
-          if (r && r.success === false) showToast("Could not delete the file", r.error || "Check your internet and try again.", "urgent");
+          if (r && r.success === false) showToast("Could not delete the file", failText(r), "urgent");
           else showToast("Attachment deleted", "");
         };
         const big = { minHeight: 52, fontSize: 15 };
@@ -5229,7 +5230,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             const remaining = rackMachinesFor(startProd?.key || "").filter((m) => !sameId(m.id, cfm.machineId));
                             if (startProd && remaining.length === 0) setStartProd(null);
                           } else {
-                            showToast("Could not remove the machine", res?.error || "Check your internet and try again.", "urgent");
+                            showToast("Could not remove the machine", failText(res), "urgent");
                           }
                         }}
                       className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-4 py-1.5 text-white border transition-all"
