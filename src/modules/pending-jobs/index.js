@@ -9,3 +9,4 @@ export { partArrivedBellNotifications, arrivedPartLines, owedPartLines, holdingD
 export { jobCheckTitle, jobCheckMeta, jobCanBulkDone, togglePick, livePicks, bulkDoneDefaultNote, runMarkSelectedDone } from "./jobChecklist.js";
 export { MarkSelectedDoneBar } from "./MarkSelectedDoneBar.jsx";
 export { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar } from "./JobChecklist.jsx";
+export { JobDetailLines } from "./JobDetailLines.jsx";

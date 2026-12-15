@@ -31,7 +31,7 @@ import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
-import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, jobCanBulkDone } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
+import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -1246,32 +1246,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // the Pending Jobs tab and by the "Pending Jobs" drawer opened from a
   // machine card (same rows, same Part received / Work completed actions).
   // 2026-12-15 (owner item 5) — one copy of a job's detail / chips / buttons for the tab and the drawer checklist.
-  const jobDetail = (p) => (<>
-      {(p.itemCode || p.itemName) && (
-        <div className="mt-1 text-[10.5px] text-slate-500" data-job-part>
-          Part {p.itemCode
-            ? <><span className="font-mono font-bold text-slate-700">{p.itemCode}</span>{p.itemName ? ` · ${p.itemName}` : ""}</>
-            : <span className="font-bold text-slate-700">{p.itemName}</span>}
-          {p.qty != null ? ` × ${p.qty}` : ""}
-          {p.qty != null && (Number(p.receivedQty) || 0) > 0 ? <span data-job-qty> · {p.receivedQty} received · <b>{pendingItemRemaining(p)} pending</b></span> : null}
-          {p.partSerialNo ? <> · part S/N <span className="font-mono font-bold text-slate-700">{p.partSerialNo}</span></> : null}
-          {!p.itemCode && p.itemName ? " · not in Item Master" : ""}
-        </div>
-      )}
-      {p.critical && p.criticalChecks && p.criticalChecks.mode && (
-        <div data-job-mode className="mt-1 text-[10.5px] text-slate-500">
-          Critical option: {(CRITICAL_MODES.find(([k]) => k === p.criticalChecks.mode) || [])[1]}
-        </div>
-      )}
-      {p.criticalChecks && Array.isArray(p.criticalChecks.points) && p.criticalChecks.points.length > 0 && (
-        <div data-job-checks className="mt-1 text-[10.5px] text-slate-600">
-          Check points at Outward: {p.criticalChecks.points.filter((x) => x.ok).length}/{p.criticalChecks.points.length} ticked
-          {" — "}{p.criticalChecks.points.map((x) => `${x.ok ? "✓" : "☐"} ${x.text}`).join(" · ")}
-        </div>
-      )}
-      {/* Permanent history: original reason, receive remark, completion. */}
-      <JobHistory item={p} users={allUsers} />
-  </>);
+  const jobDetail = (p) => <JobDetailLines p={p} users={allUsers} />;
   const jobOrigin = (p) => p.raisedInDepartment ? (<span data-job-origin className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}
           title="Department where this job was raised">from {p.raisedInDepartment}</span>) : null;
   const jobChips = (p, chip) => (<>

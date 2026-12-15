@@ -16,6 +16,7 @@
     "pending-jobs": [
       "CRITICAL_MODES",
       "JobChecklistGroup",
+      "JobDetailLines",
       "JobHistory",
       "JobsDrawerDoneBar",
       "JobsDrawerHead",
