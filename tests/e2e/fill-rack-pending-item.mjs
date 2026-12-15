@@ -35,7 +35,7 @@ await p.locator("button", { hasText: /✕ Close/ }).first().click(); await p.wai
 
 // ── B. Fill Rack from the Machine Tracker rack view ──
 await gotoMachineTracker(p);
-await p.locator('[data-slot="M-10-1#1"]').first().click(); await p.waitForTimeout(500);
+await p.locator('[data-slot="M-10-1#1"]').first().click({ position: { x: 8, y: 8 } });   // the crate itself, never the button in its middle (rows change height with the labels) await p.waitForTimeout(500);
 await p.locator('.rack-panel [data-action="fill"]').click(); await p.waitForTimeout(900);
 await fillSerial("SN-RACK-1");
 const rack = await controls();

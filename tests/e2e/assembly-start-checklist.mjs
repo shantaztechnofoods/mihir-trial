@@ -26,7 +26,7 @@ await login(p, "admin", "admin123"); await gotoMT();
 const mach = async (id) => (await ls(p, "erp_machines")).find((x) => x.id === id);
 
 // ── 1. BOM with a template: Assemble opens the checklist first ──
-await p.locator('[data-slot="R-10-1#1"]').first().click(); await p.waitForTimeout(400);
+await p.locator('[data-slot="R-10-1#1"]').first().click({ position: { x: 8, y: 8 } });   // the crate itself, never the button in its middle (rows change height with the labels) await p.waitForTimeout(400);
 await p.locator('.rack-panel [data-action="assemble"]').click(); await p.waitForTimeout(400);
 const sheet = p.locator("[data-start-checklist]");
 ok("Assemble opens the Before Starting Work checklist", await sheet.count() === 1 && /Before Starting Work/.test(await sheet.innerText()));
@@ -71,7 +71,7 @@ ok("audit: checklist_submitted_assembly_start + production_started", JSON.string
 // ── 2. BOM without a template starts exactly as before ──
 await p.keyboard.press("Escape"); await p.waitForTimeout(200);
 if (await p.locator(".rack-panel").count()) { await p.locator('.rack-panel button[aria-label="Close"]').click(); await p.waitForTimeout(300); }
-await p.locator('[data-slot="M-10-1#2"]').first().click(); await p.waitForTimeout(400);
+await p.locator('[data-slot="M-10-1#2"]').first().click({ position: { x: 8, y: 8 } });   // the crate itself, never the button in its middle (rows change height with the labels) await p.waitForTimeout(400);
 await p.locator('.rack-panel [data-action="assemble"]').click(); await p.waitForTimeout(700);
 ok("BOM without a template: no checklist, machine starts directly", await sheet.count() === 0 && (await mach(72)).stage === "Assembly");
 

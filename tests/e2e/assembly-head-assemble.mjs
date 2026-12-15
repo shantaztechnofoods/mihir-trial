@@ -33,7 +33,7 @@ const { b, p, errs } = await launch(seed, { width: 390, height: 844 });
 const mach = async (id) => (await ls(p, "erp_machines")).find((x) => x.id === id);
 await login(p, "sonu", "sonu123"); await gotoMT(p);
 ok("Sonu (Assembly) sees the Production Rack View", await p.locator(".rack-shelf").count() === 1);
-await p.locator('[data-slot="M-10-1#2"]').first().click(); await p.waitForTimeout(500);
+await p.locator('[data-slot="M-10-1#2"]').first().click({ position: { x: 8, y: 8 } });   // the crate itself, never the button in its middle (rows change height with the labels) await p.waitForTimeout(500);
 const asm = p.locator('.rack-panel [data-action="assemble"]');
 ok("Assemble is enabled for Sonu", await asm.count() === 1 && await asm.isEnabled());
 ok("Remove From Rack stays hidden for Sonu", await p.locator('.rack-panel [data-action="remove"]').count() === 0);

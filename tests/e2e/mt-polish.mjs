@@ -53,7 +53,7 @@ ok("every disabled Fill Rack has a visible reason under it", off.length > 0 && o
 ok("disabled Fill Rack is plain grey (not faded blue)", off.every((f) => f.bg === "rgb(229, 231, 235)"), off[0] && off[0].bg);
 ok("an enabled Fill Rack shows no reason line", fills.filter((f) => !f.off).every((f) => !f.why));
 if (off.length) {
-  await p.locator(`[data-slot="${off[0].id}"]`).click(); await p.waitForTimeout(400);
+  await p.locator(`[data-slot="${off[0].id}"]`).click({ position: { x: 8, y: 8 } });   // the crate itself, never the button in its middle (rows change height with the labels) await p.waitForTimeout(400);
   const pw = p.locator('.rack-panel [data-rack-action-why="fill"]');
   ok("rack panel: the same short reason is printed under its disabled Fill Rack", await p.locator('.rack-panel [data-action="fill"]').isDisabled() && (await pw.innerText()).trim() === off[0].why.trim(), await pw.innerText());
   ok("build tag hidden while the rack panel is open", await p.evaluate(() => getComputedStyle(document.getElementById("erp-build-badge")).display === "none"));
@@ -78,7 +78,7 @@ ok("Update Stage is hidden behind 'Change stage (admin)'", await tg.count() === 
 await tg.click(); await p.waitForTimeout(200);
 ok("the toggle shows the same Update Stage select", await p.locator("[data-stage-edit-select]").count() === 1 && /Update Stage/.test(await p.locator("[data-stage-edit-select]").innerText()));
 await p.locator('button[aria-label="Close stage change"]').click(); await p.waitForTimeout(200);
-await p.locator("button", { hasText: /^Hide$/ }).first().click(); await p.waitForTimeout(300);
+await (await revealInMore(p, p.locator("button", { hasText: /^Hide$/ }).first())).click(); await p.waitForTimeout(300);
 
 // ── 8. Send to Mechanical asks first; No keeps it; Yes runs the same handler ──
 const badge = () => p.evaluate(() => { const e = document.getElementById("erp-build-badge"); return !!e && getComputedStyle(e).display !== "none"; });
