@@ -3654,15 +3654,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <AlertOctagon size={16} aria-hidden="true" />Report Issue
                         </button>
                       )}
-                      {/* 2026-11-01 — issues and pending jobs are TRACKING, not
-                          gates. The disabled "Blocked · N open issues" and
-                          "Cannot be Ready · N pending jobs" buttons are gone:
-                          an open item never freezes Finish & Transfer, accept,
-                          a stage update or any other workflow. What is
-                          outstanding is still shown — as the clickable chip
-                          below, which opens the same drawer where an
-                          authorised user reads the detail and marks it
-                          resolved. */}
+                      {/* 2026-11-01 — issues and pending jobs are TRACKING, not gates: no "Blocked · N open issues" /
+                          "Cannot be Ready" buttons; an open item never freezes Finish & Transfer, accept or a stage update.
+                          What is outstanding shows as the clickable chip below (the drawer, where it is marked resolved). */}
                       {/* 2026-11-02 — manual ON HOLD / Release, straight on the
                           card. Same permission the database enforces: Admin,
                           or Finish & Transfer / Update Stage. The automatic
