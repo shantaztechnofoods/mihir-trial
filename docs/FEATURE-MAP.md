@@ -77,6 +77,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Since 2026-12-10 no page code is requested while offline (browser offline AND server check fails → the card, no request),
   and the background page prefetch pauses offline and resumes 2 s after "online" (`runPrefetchQueue`): a shared chunk that
   failed offline stayed failed in those browsers, and the fresh-URL retry could not reach it. Tests `tests/smallBugBatch1210.test.mjs`.
+  Since 2026-12-16 (fix/lazy-import-recover) a shared chunk that failed right after "online" no longer forces the reload: when the
+  fresh page URL also fails, `recoverChunkDeep` fetches the page chunk once, points each failed import at a fresh copy (modules
+  that already loaded keep their plain URL, one instance; a recovered copy is reused for the whole tab) and imports the rewritten
+  page from a blob: URL. The browser's "offline" event also marks the tab (`noteWentOffline`), so the backoff retries run even when
+  no page was opened during the outage. Only when that fails too (new build 404, cycle) does the existing reload-once run, after a
+  notice "Reconnecting…" / "Loading the latest ERP…" — "The page reloads in a moment. Drafts saved on this device come back after
+  it." (`showReloadNotice`); the reload-loop guard is unchanged. Tests `tests/lazyImportRecover.test.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
