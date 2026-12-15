@@ -36,6 +36,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { installKeyboardLift } from "./mtKeyboard.js";
 import { installCompactHeader } from "./mtHeader.js";   // 2026-12-15 23:20 (owner item 4): phone header collapses on scroll, UI only
+import { listMotionQuiet, trackLate, stopLate } from "./mtMotionPack.js";   // 2026-12-15 motion pack (list fade, calm late, TC sheet)
 
 // motion-mt (2026-11-27): popups / sheets / rack drawer exit on the Motion v2
 // timing system (world-ui.css --m-*): exits 140-160 ms ease-in, dim 140 ms.
@@ -115,14 +116,20 @@ function cardGhost(node, vp, to) {
 // ── Dialog / sheet exit ghost ─────────────────────────────────────────────
 export function dialogGhost(node) {
   if (!node || node.isConnected || !canAnimate(node)) return;
-  const panel = node.firstElementChild;
+  // motion pack (2026-12-15, item 1): the Trial Certificate form (.tc-form) leaves
+  // like the other sheets; its panel is the first <div> (a <style> comes first).
+  const tc = node.classList.contains("tc-form");
+  const tcFill = tc && node.hasAttribute("data-tc-fill");
+  const panel = tc ? node.querySelector(":scope > div") : node.firstElementChild;
   // A sheet the worker dragged down is already off screen — nothing to play.
   if (panel && panel.style && panel.style.transform) return;
   try {
     neuter(node);
+    if (tcFill) node.setAttribute("data-tc-fill", "");   // keeps the phone full-screen layout while it leaves
     ghostHost().appendChild(node);
     const reduce = reducedMotion();
     const phone = window.innerWidth < 768;
+    const tcPhone = tc && window.innerWidth < 640;
     // Rack View / Pending-jobs drawer: slides back out to the right (laptop)
     const drawer = node.classList.contains("rack-panel-backdrop");
     const dur = reduce ? DUR.fade : phone ? DUR.sheet : DUR.dialog;
@@ -130,7 +137,10 @@ export function dialogGhost(node) {
     if (panel && !reduce && canAnimate(panel)) {
       panel.style.animation = "none";
       panel.animate(
-        phone
+        tcPhone
+          ? [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(24px)" }]
+          : tc ? [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.97)" }]
+          : phone
           ? [{ transform: "none" }, { transform: "translateY(100%)" }]
           : drawer
             ? [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(32px)" }]
@@ -234,6 +244,7 @@ function playMoves(root, s) {
   const before = s.snap;
   s.snap = next;
   if (!before || before.tooMany || next.tooMany) return;
+  if (listMotionQuiet()) return;                   // the list fade (motion pack) is playing this change
   const gone = [], came = [];
   before.forEach((v, k) => { if (!next.has(k)) gone.push(v); });
   next.forEach((v, k) => { if (!before.has(k)) came.push(v); });
@@ -275,6 +286,7 @@ function playMoves(root, s) {
 
 export function useMtMotion(rootRef) {
   const st = useRef({ snap: null, keys: null, raf: 0 });
+  const lateSt = useRef({});
 
   // Card entrance plays once, when the page opens (CSS keys off .mt-enter).
   useLayoutEffect(() => {
@@ -297,6 +309,7 @@ export function useMtMotion(rootRef) {
     const root = rootRef.current;
     if (!root) return;
     placeRoutePill(root);
+    trackLate(root, lateSt.current);                // motion pack item 3: one cue when a machine turns late
     const s = st.current;
     const keys = cardKeys(root);
     if (keys === s.keys) return;
@@ -304,6 +317,7 @@ export function useMtMotion(rootRef) {
     if (s.raf) return;                              // already scheduled for this frame
     s.raf = requestAnimationFrame(() => { s.raf = 0; if (rootRef.current) playMoves(rootRef.current, s); });
   });
+  useLayoutEffect(() => { const ls = lateSt.current; return () => stopLate(ls); }, []);
 
   // Keep the "before" picture fresh while idle (photos loading, resize,
   // panels opening) — debounced, read in a quiet moment, never per frame.
@@ -329,6 +343,7 @@ export function useMtMotion(rootRef) {
           if (!DIALOG_GHOST) break;
           m.removedNodes.forEach((n) => {
             if (n.nodeType === 1 && n.classList && (n.classList.contains("modal-backdrop") || n.classList.contains("rack-panel-backdrop"))) dialogGhost(n);
+            else if (n.nodeType === 1 && n.classList && n.classList.contains("tc-form")) dialogGhost(n);   // motion pack item 1
           });
         }
         refresh();

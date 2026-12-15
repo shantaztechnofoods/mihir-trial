@@ -73,6 +73,43 @@ export function celebrate(label = "Done", { big = false } = {}) {
   } catch { /* decoration must never break an action */ }
 }
 
+// ── Sheet drag maths (motion pack 2026-12-15, item 2). Pure, unit-tested. ──
+// Dim strength while the sheet is pulled down: 1 at rest, 0.4 at a full pull.
+export function sheetDimFor(dy, h) {
+  const d = Math.max(0, Number(dy) || 0); const hh = Math.max(1, Number(h) || 1);
+  return Math.round((1 - Math.min(d / hh, 1) * 0.6) * 1000) / 1000;
+}
+// Upward pull: a soft rubber band, never more than 12 px.
+export function sheetRubber(raw) {
+  const up = Math.max(0, -(Number(raw) || 0));
+  return Math.min(12, Math.sqrt(up) * 2);
+}
+// Close duration after a throw: the rest of the way at the throw's speed
+// (at least 0.8 px/ms), never faster than 140 ms nor slower than 240 ms.
+export function sheetCloseMs(remainingPx, vPxPerMs) {
+  const rem = Math.max(0, Number(remainingPx) || 0);
+  const v = Math.max(0.8, Number(vPxPerMs) || 0);
+  return Math.round(Math.min(240, Math.max(140, rem / v)));
+}
+// The dim moves to the backdrop's ::before while dragging (sheet.css), so only
+// the dim fades — never the sheet itself (it is the backdrop's child).
+function startDim(panel) {
+  const bd = panel.parentElement;
+  if (!bd || !bd.classList || !bd.classList.contains("modal-backdrop")) return null;
+  try { bd.style.setProperty("--wu-dim-bg", getComputedStyle(bd).backgroundColor); } catch { return null; }
+  bd.style.setProperty("--wu-dim", "1");
+  bd.classList.add("wu-dragging");
+  return bd;
+}
+function settleDim(bd, to, ms, ease) {
+  bd.style.setProperty("--wu-dim-t", `opacity ${ms}ms ${ease}`);
+  bd.style.setProperty("--wu-dim", String(to));
+}
+function clearDim(bd) {
+  bd.classList.remove("wu-dragging");
+  ["--wu-dim", "--wu-dim-bg", "--wu-dim-t"].forEach((k) => bd.style.removeProperty(k));
+}
+
 export function installSheetGestures() {
   if (typeof window === "undefined" || window.__wuSheetGestures) return;
   window.__wuSheetGestures = true;
@@ -88,25 +125,53 @@ export function installSheetGestures() {
     if (e.target.closest("button, input, textarea, select, a, canvas, [contenteditable], [data-signature-pad]")) return;
     const r = panel.getBoundingClientRect();
     if (e.clientY - r.top > 64) return;              // header / grabber zone only
-    drag = { panel, y0: e.clientY, t0: performance.now(), dy: 0 };
+    const now = performance.now();
+    drag = { panel, y0: e.clientY, t0: now, dy: 0, h: r.height, raw: 0, ly: e.clientY, lt: now, vi: 0, raf: 0, dim: null };
   }, { passive: true });
+  // motion pack (2026-12-15, item 2): the dim follows the finger, an upward pull
+  // rubber-bands a few px, and a flick closes as fast as it was thrown. Writes are
+  // batched in one rAF (transform + one custom property, compositor-only).
+  const paint = () => {
+    if (!drag) return;
+    drag.raf = 0;
+    const { panel, raw } = drag;
+    const y = raw >= 0 ? raw : -sheetRubber(raw);
+    panel.style.transition = "none";
+    panel.style.transform = `translateY(${y}px)`;
+    if (drag.dim) drag.dim.style.setProperty("--wu-dim", String(sheetDimFor(drag.dy, drag.h)));
+  };
   document.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    drag.dy = Math.max(0, e.clientY - drag.y0);
-    drag.panel.style.transition = "none";
-    drag.panel.style.transform = `translateY(${drag.dy}px)`;
+    drag.raw = e.clientY - drag.y0;
+    drag.dy = Math.max(0, drag.raw);
+    const now = performance.now();
+    if (now > drag.lt) { drag.vi = (e.clientY - drag.ly) / (now - drag.lt); drag.ly = e.clientY; drag.lt = now; }
+    if (!drag.dim && drag.dy > 0 && !reduced()) drag.dim = startDim(drag.panel);
+    if (!drag.raf) drag.raf = requestAnimationFrame(paint);
   }, { passive: true });
   const end = () => {
     if (!drag) return;
-    const { panel, dy, t0 } = drag; drag = null;
+    const { panel, dy, t0, h, vi, dim } = drag;
+    if (drag.raf) cancelAnimationFrame(drag.raf);
+    drag = null;
     const v = dy / Math.max(1, performance.now() - t0);   // px per ms
     const btn = closeBtnOf(panel);
-    panel.style.transition = "transform 320ms cubic-bezier(.32,.72,0,1)";
+    const still = reduced();
     if ((dy > 120 || (dy > 40 && v > 0.6)) && btn && !btn.disabled) {
+      const ms = still ? 0 : sheetCloseMs(h - dy, vi);
+      panel.style.transition = still ? "none" : `transform ${ms}ms cubic-bezier(.32,.72,0,1)`;
       panel.style.transform = "translateY(100%)";
-      setTimeout(() => { btn.click(); if (panel.isConnected) panel.style.transform = ""; }, 200);
+      if (dim) settleDim(dim, 0, ms, "cubic-bezier(.32,.72,0,1)");
+      setTimeout(() => {
+        btn.click();
+        // one frame later: React has removed a dialog that closed; one that stayed open comes back
+        requestAnimationFrame(() => { if (panel.isConnected) { panel.style.transform = ""; panel.style.transition = ""; } if (dim) clearDim(dim); });
+      }, ms);
     } else {
+      panel.style.transition = still ? "none" : "transform 200ms cubic-bezier(.23,1,.32,1)";
       panel.style.transform = "";
+      if (dim) settleDim(dim, 1, 200, "cubic-bezier(.23,1,.32,1)");
+      setTimeout(() => { if (!drag || drag.panel !== panel) { panel.style.transition = ""; if (dim) clearDim(dim); } }, still ? 0 : 220);
     }
   };
   document.addEventListener("pointerup", end, { passive: true });

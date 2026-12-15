@@ -47,7 +47,7 @@ import Count from "../../shared/ui/Count.jsx";
 import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
-import "./mtPolish.css";
+import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
@@ -274,7 +274,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // Phase 1 motion (visual only): cards glide between sections, the route
   // pill slides, closing sheets animate out. See ./mtMotion.js.
   const mtRootRef = useRef(null);
-  useMtMotion(mtRootRef);
+  useMtMotion(mtRootRef); useMtListMotion(mtRootRef);   // 2026-12-15 motion pack item 5: list fade (display only)
   // Fast tap (see DeferredBoard): a fresh stamp every render; the deferred copy
   // lags one render behind during a tap, which lets the board wait its turn.
   const boardStamp = useDeferredValue({});
@@ -2798,7 +2798,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       <div className="mt-kpi-label text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: c.color }}>{c.label}</div>
                       <span className="w-2 h-2 rounded-full" style={{ background: c.color }} />
                     </div>
-                    <div className="mt-kpi-value text-[26px] font-extrabold leading-none tabular-nums tracking-[-0.02em]" style={{ color: c.color }}><Count value={c.value} intro="mt" /></div>
+                    <div className="mt-kpi-value text-[26px] font-extrabold leading-none tabular-nums tracking-[-0.02em]" style={{ color: c.color }}><Count value={c.value} intro="mt" delta /></div>
                     <div className="mt-kpi-sub text-[10px] mt-2" style={{ color: "var(--text-dim)" }}>{c.sub}</div>
                   </button>
                 );
@@ -2807,7 +2807,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           );
         })()}
 
-        {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}
+        {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8: space kept until it joins */}
         {isAdminUser && !staffMode && idleReady && (
           <DelayReasonsCard machines={machineLog} handovers={handovers} pendingItems={pendingHandoverItems} lateNow={lateNowCount} />
         )}
@@ -2817,6 +2817,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             first working department's job, so a floor login elsewhere in the
             line has no use for this and it is hidden from them. Staff see it
             as Production Head or as the Assembly floor login (2026-11-04). */}
+        {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
         {idleReady && (staffMode ? (isProdHead || isAssemblyFloor) : mtTab === "production") && (
         <div>
           <div className="flex items-center justify-between mb-3">
