@@ -38,7 +38,8 @@ import { fmtDate, svgDataUri } from "../../shared/format.js";
 import { DISPLAY_STAGES, DISPLAY_STAGE_COLORS, MACHINE_STAGES, STAGE_COLORS, displayStageOf } from "../../shared/machineStages.js";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
-import { focusMachineCard } from "../../shared/ui/focusCard.js"; import "../../shared/ui/a11yTouch.css";   // 2026-12-15 (owner 23:37): focus back on the card after Accept / Finish; 44px targets, lite blur, contrast
+import "../../shared/ui/a11yTouch.css";   // 2026-12-15 (owner 23:37): 44px targets, lite / phone blur off, focus ring, TC check boxes
+import { focusMachineCard } from "../../shared/ui/focusCard.js";   // 2026-12-15 (owner 23:37): focus back on the card after Accept / Finish; 44px targets, lite blur, contrast
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
