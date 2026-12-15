@@ -34,7 +34,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
               <button type="button" disabled={disabled} data-pending-item-edit onClick={() => set(i, { saved: false })}
                       className="text-[11px] font-bold text-slate-600 px-2 rounded-lg border border-slate-200" style={{ minHeight: 32 }}>Edit</button>
               <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200" style={{ minHeight: 32 }}>Remove</button>
+                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 pj-remove" style={{ minHeight: 32 }}>Remove</button>
             </span>
           </div>
         ) : r.saved ? (
@@ -52,7 +52,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
               <button type="button" disabled={disabled} data-pending-item-edit onClick={() => set(i, { saved: false })}
                       className="text-[11px] font-bold text-slate-600 px-2 rounded-lg border border-slate-200">Edit</button>
               <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200">Remove</button>
+                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 pj-remove">Remove</button>
             </span>
           </div>
         ) : (
@@ -88,24 +88,28 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                   <button type="button" disabled={disabled} data-pending-item-save
                           onClick={() => { if (!r.description.trim()) { flagField("[data-job-comment]"); return; } set(i, { saved: true }); }}
                           className="text-[12px] font-black text-white px-5 rounded-lg transition-all disabled:opacity-50"
-                          style={{ minHeight: 40, background: r.description.trim() ? "#15803d" : "#94a3b8", color: "#ffffff" }}
+                          style={{ minHeight: 40, background: r.description.trim() ? "#15803d" : "#64748b", color: "#ffffff" }}
                           title={r.description.trim() ? "Save this pending comment" : "Write what is pending first"}>
                     Save
                   </button>
                   <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                          className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-3 rounded-lg border border-slate-200" style={{ minHeight: 40 }}>
+                          className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-3 rounded-lg border border-slate-200 pj-remove" style={{ minHeight: 40 }}>
                     Remove
                   </button>
                 </div>
               </>
             ) : (<>
             <div className="grid grid-cols-[1fr_96px] gap-1.5">
+              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Item name</span>
               <input value={r.itemName} disabled={disabled} data-job-name
                      onChange={(e) => set(i, { itemName: e.target.value })}
                      placeholder="Item name *" className={inp} style={bd} />
+              </label>
+              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Quantity</span>
               <input type="number" min="0" step="any" value={r.qty} disabled={disabled} data-job-qty-input
                      onChange={(e) => set(i, { qty: e.target.value })}
                      placeholder="Quantity *" className={`${inp} text-right`} style={bd} />
+              </label>
             </div>
             {/* 2026-11-03 (owner) — no voice on a 📦 Part row: name + qty say it all. */}
             <div className="flex items-center gap-1.5 flex-wrap" data-job-class>
@@ -159,7 +163,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                       </label>
                       <button type="button" disabled={disabled} data-critical-check-remove aria-label="Remove check point"
                               onClick={() => set(i, { cpList: pts.filter((_, n) => n !== k) })}
-                              className="text-[11px] text-slate-400 hover:text-red-600 px-1">✕</button>
+                              className="text-[11px] text-slate-400 hover:text-red-600 px-1 pj-remove">✕</button>
                     </div>
                   ))}
                   <div className="flex gap-1.5">
@@ -189,12 +193,12 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                         set(i, { saved: true, criticalChecks, criticalMode: mode, partSerialNo: (r.critical && mode === "checks") ? "" : r.partSerialNo, cpDraft: "", cpList: criticalChecks ? criticalChecks.points : [] });
                       }}
                       className="text-[11px] font-black text-white px-4 py-1.5 rounded-lg transition-all disabled:opacity-50"
-                      style={{ background: (r.itemName.trim() && Number(r.qty) > 0) ? "#15803d" : "#94a3b8", color: "#ffffff" }}
+                      style={{ background: (r.itemName.trim() && Number(r.qty) > 0) ? "#15803d" : "#64748b", color: "#ffffff" }}
                       title={(r.itemName.trim() && Number(r.qty) > 0) ? "Save this pending item" : "Enter the item name and quantity first"}>
                 Save
               </button>
               <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200">
+                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 pj-remove">
                 Remove
               </button>
             </div>
@@ -224,11 +228,12 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                    placeholder={itemMode ? "Note (optional) — e.g. needed for the gearbox cover" : "What is pending? e.g. fit the gearbox cover once it arrives"}
                    className={`flex-1 min-w-0 ${inp}`} style={bd} />
             <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                    className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 flex-shrink-0">
+                    className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 flex-shrink-0 pj-remove">
               Remove
             </button>
           </div>
           <div className="grid grid-cols-[1fr_72px] sm:grid-cols-[150px_72px_1fr] gap-1.5">
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part code</span>
             <input value={r.itemCode} disabled={disabled} list={codes.length ? listId : undefined}
                    onChange={(e) => {
                      const code = e.target.value;
@@ -236,25 +241,34 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                      set(i, { itemCode: code, itemName: hit ? hit.name : r.itemName });
                    }}
                    placeholder="Part / item code" className={`${inp} font-mono`} style={bd} />
+            </label>
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Quantity</span>
             <input type="number" min="0" step="any" value={r.qty} disabled={disabled}
                    onChange={(e) => set(i, { qty: e.target.value })}
                    placeholder={itemMode ? "Pending qty *" : "Qty"} data-job-qty-input className={`${inp} text-right`} style={bd} />
+            </label>
+            <label className="block min-w-0 col-span-2 sm:col-span-1"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Reason</span>
             <input value={r.reason} disabled={disabled}
                    onChange={(e) => set(i, { reason: e.target.value })}
                    placeholder="Reason — e.g. not in store, on order, damaged"
                    className={`col-span-2 sm:col-span-1 ${inp}`} style={bd} />
+            </label>
           </div>
           {/* An item that is not in the Item Master is named here. Nothing is
               created in Inventory and no stock moves — the name lives on the
               job. The field fills itself when the code matches an item. */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-1.5">
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Item name</span>
             <input value={r.itemName} disabled={disabled} data-job-name
                    onChange={(e) => set(i, { itemName: e.target.value })}
                    placeholder={itemMode ? "Item name *" : invHit(r.itemCode) ? "Item name" : "Item name — type it if the part is not in Item Master"}
                    className={inp} style={bd} />
+            </label>
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Serial no. (optional)</span>
             <input value={r.partSerialNo} disabled={disabled} data-job-serial
                    onChange={(e) => set(i, { partSerialNo: e.target.value })}
                    placeholder="Part serial no. (optional)" className={`${inp} font-mono`} style={bd} />
+            </label>
           </div>
           <div className="flex items-center gap-1.5" data-job-class>
             {itemMode && <span className="text-[10.5px] font-bold text-slate-600 mr-0.5">Critical item?</span>}

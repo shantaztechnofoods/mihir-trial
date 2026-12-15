@@ -15,3 +15,12 @@ export function poLineAmount(li) {
   if (a !== undefined && a !== null && a !== "" && Number.isFinite(Number(a))) return Number(a);
   return num(li.qty) * num(li.rate);
 }
+
+/**
+ * fix/po-view-amounts (2026-12-15): the PO subtotal as the View PO popup shows it — the sum of
+ * poLineAmount() over the lines. The popup summed `li.amount || 0`, so a line without a stored amount
+ * counted ₹0 (and showed "—" in its Amount cell) and a text amount ("50") joined the total as text.
+ */
+export function poSubtotal(lineItems) {
+  return (Array.isArray(lineItems) ? lineItems : []).reduce((s, li) => s + poLineAmount(li), 0);
+}

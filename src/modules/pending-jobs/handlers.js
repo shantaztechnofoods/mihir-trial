@@ -25,7 +25,7 @@ export function createPendingJobsHandlers(shell) {
   // department at handover, this one calls any department back to a machine
   // that is already being worked on. The machine never moves backwards.
   const handleRaisePendingItem = async ({ machineId, description, assignedDepartment, raisedInDepartment, itemCode = "", itemName = "", qty = null, reason = "" }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const desc = String(description || "").trim();
     if (!desc) return { success: false, error: "Describe the issue." };
     const machine = machineLog.find((m) => sameId(m.id, machineId));   // 2026-12-14 (owner 11:57): bigint vs string id
@@ -110,7 +110,7 @@ export function createPendingJobsHandlers(shell) {
   // arrived. 2026-11-03: the receipt that completes the quantity also completes
   // the job (no separate "Work completed" for part jobs).
   const handleReceivePendingItem = async (id, { qty, notes, verification = null, clientRef = "" }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const p = pendingHandoverItems.find((x) => sameId(x.id, id));
     if (!p) return { success: false, error: "Pending job not found." };
     {
@@ -301,7 +301,7 @@ export function createPendingJobsHandlers(shell) {
   //   3. write the outward record (same machine serial, so Remove From Rack
   //      still returns it), then close the job as completed.
   const handleIssuePendingPart = async (id) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!authCanDo("outward", "bom")) return { success: false, error: "You do not have permission to issue BOM stock (Outward → BOM)." };
     if (issuePendingRef.current.has(id)) return { success: false, error: "Already being issued" };
     const p = pendingHandoverItems.find((x) => sameId(x.id, id));
