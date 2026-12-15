@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo } from "react";
 import { PURCHASE_TYPES, PURCHASE_TYPE_BY_KEY } from "../../utils/gst.js";
 import { getActiveCompany, normalizePOSettings, openPOPdf } from "../../utils/poTemplate.js";
+import { dateSortValue, isoToDisplayDate } from "../../utils/parseDate.js";
 import DebouncedSearchInput from "../../shared/components/DebouncedSearchInput.jsx";
 
 // ─── PDF GENERATOR ────────────────────────────────────────────────────────────
@@ -37,18 +38,23 @@ export function POSearchCenter({
     return pos.filter((p) => {
       if (searchStatus !== "all" && p.status !== searchStatus) return false;
       if (searchPurchaseType !== "all" && p.purchaseType !== searchPurchaseType) return false;
-      // ISO date comparison works as string compare for yyyy-mm-dd.
-      const pd = p.poDate || p.date || "";
-      if (searchDateFrom && pd && pd < searchDateFrom) return false;
-      if (searchDateTo   && pd && pd > searchDateTo)   return false;
+      // fix/po-search-center (2026-12-15): a PO date is "2026-12-02" (po_date) or "2 Dec 2026" (older rows).
+      // Comparing the text with the date picker's "yyyy-mm-dd" dropped every "2 Dec 2026" PO from a From
+      // filter; both sides are now compared as dates. A PO with no readable date is kept, as before.
+      const pd = dateSortValue(p.poDate || p.date);
+      if (searchDateFrom && pd && pd < dateSortValue(searchDateFrom)) return false;
+      if (searchDateTo   && pd && pd > dateSortValue(searchDateTo))   return false;
       if (!q) return true;
-      if ((p.id     || "").toLowerCase().includes(q)) return true;
-      if ((p.vendor || "").toLowerCase().includes(q)) return true;
+      // String(): a number id / item code (e.g. 12345 from an imported sheet) has no toLowerCase and
+      // crashed the whole Search view on the first keystroke.
+      if (String(p.id     ?? "").toLowerCase().includes(q)) return true;
+      if (String(p.vendor ?? "").toLowerCase().includes(q)) return true;
       // Line item names / codes
       const lis = p.lineItems || [];
       for (const li of lis) {
-        if ((li.code || "").toLowerCase().includes(q)) return true;
-        if ((li.name || "").toLowerCase().includes(q)) return true;
+        if (!li) continue;
+        if (String(li.code ?? "").toLowerCase().includes(q)) return true;
+        if (String(li.name ?? "").toLowerCase().includes(q)) return true;
       }
       return false;
     });
@@ -56,9 +62,11 @@ export function POSearchCenter({
 
   const sorted = useMemo(() => {
     return [...filtered].sort((a, b) => {
-      const ad = a.poDate || a.date || "";
-      const bd = b.poDate || b.date || "";
-      if (ad !== bd) return ad < bd ? 1 : -1;       // newest first
+      // Compared as dates, not text: "9 Dec 2026" sorted after "10 Dec 2026" and every ISO date before
+      // every "2 Dec 2026" style date.
+      const ad = dateSortValue(a.poDate || a.date);
+      const bd = dateSortValue(b.poDate || b.date);
+      if (ad !== bd) return bd - ad;                 // newest first
       return String(b.id || "").localeCompare(String(a.id || ""));
     });
   }, [filtered]);
@@ -100,7 +108,8 @@ export function POSearchCenter({
                     className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none"
                     style={{ background: "var(--surface-elevated)" }}>
               <option value="all">All</option>
-              {["draft","pending","approved","ordered","received","overdue","rejected","review"].map((s) => <option key={s} value={s}>{s}</option>)}
+              {/* "partial" (partly received, owner 2026-12-11) was missing, so those POs could not be filtered. */}
+              {["draft","pending","approved","ordered","partial","received","overdue","rejected","review"].map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </div>
           <div>
@@ -165,7 +174,7 @@ export function POSearchCenter({
                       style={{ fontWeight: "inherit", borderLeft: `4px solid ${po.status === "received" ? "#16a34a" : po.status === "ordered" || po.status === "approved" ? "#2563eb" : po.status === "pending" ? "#d97706" : "#7c3aed"}` }}>
                     <td className="px-4 py-3 text-xs font-mono font-bold text-blue-400 whitespace-nowrap">{po.id}</td>
                     <td className="px-4 py-3 text-xs font-semibold text-slate-900 max-w-[200px]"><div className="truncate">{po.vendor}</div></td>
-                    <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap font-mono">{po.poDate || po.date || "—"}</td>
+                    <td className="px-4 py-3 text-xs text-slate-400 whitespace-nowrap font-mono">{isoToDisplayDate(po.poDate || po.date) || "—"}</td>
                     <td className="px-4 py-3 text-[11px] text-slate-400 max-w-[180px]"><div className="truncate">{pt?.label || <span style={{ color: "var(--text-faint)" }}>—</span>}</div></td>
                     <td className="px-4 py-3 whitespace-nowrap">
                       <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full"

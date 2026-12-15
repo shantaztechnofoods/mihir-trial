@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { DEFAULT_ROLES } from "../../auth/authStore.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
 import { failMessage } from "../../utils/failMessage.js";
+import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { settle } from "../../utils/settle.js";
 import {
   LayoutDashboard, Package, ArrowDownToLine, ArrowUpFromLine, Hourglass, RefreshCw, Wrench, Factory,
@@ -327,7 +328,7 @@ export default function RoleManagementPage({ canDo }) {
 
       {/* Edit/Add Modal */}
       {showModal && editForm && (
-        <div role="dialog" aria-modal="true" aria-label={isNew ? "New role" : `Edit role ${editForm.label}`} className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}>
+        <RoleDialog role="dialog" label={isNew ? "New role" : `Edit role ${editForm.label}`} className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}>
           <div className="re-modal w-full max-w-4xl rounded-2xl flex flex-col mx-4" style={{ background: "#ffffff", border: "1px solid rgba(26,31,46,0.1)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)", maxHeight: "min(90vh, 90dvh)" }}>
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(26,31,46,0.07)" }}>
@@ -339,21 +340,22 @@ export default function RoleManagementPage({ canDo }) {
               {/* Basic Info */}
               <div className="grid grid-cols-2 gap-3 mb-5">
                 <div className="col-span-2">
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Role Label *</label>
-                  <input value={editForm.label} onChange={(e) => setEditForm((f) => ({ ...f, label: e.target.value }))}
+                  <label htmlFor="re-role-label" className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Role Label *</label>
+                  <input id="re-role-label" value={editForm.label} onChange={(e) => setEditForm((f) => ({ ...f, label: e.target.value }))}
                     placeholder="e.g. Purchase Manager" className={inputCls} style={inputStyle} />
                 </div>
                 {isNew && (
                   <div className="col-span-2">
-                    <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Role Key (unique) *</label>
-                    <input value={newRoleKey} onChange={(e) => { setNewRoleKey(e.target.value); setKeyErr(""); }}
+                    <label htmlFor="re-role-key" className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Role Key (unique) *</label>
+                    <input id="re-role-key" value={newRoleKey} onChange={(e) => { setNewRoleKey(e.target.value); setKeyErr(""); }}
+                      aria-invalid={keyErr ? true : undefined} aria-describedby={keyErr ? "re-role-key-err" : undefined}
                       placeholder="e.g. Purchase Manager" className={inputCls} style={inputStyle} />
-                    {keyErr && <div className="text-red-600 text-[10px] mt-1">{keyErr}</div>}
+                    {keyErr && <div id="re-role-key-err" role="alert" className="text-red-600 text-[10px] mt-1">{keyErr}</div>}
                   </div>
                 )}
                 <div>
-                  <label className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Badge Text</label>
-                  <input value={editForm.badge} onChange={(e) => setEditForm((f) => ({ ...f, badge: e.target.value }))}
+                  <label htmlFor="re-role-badge" className="block text-[10px] font-semibold text-slate-600 mb-1.5 uppercase tracking-wide">Badge Text</label>
+                  <input id="re-role-badge" value={editForm.badge} onChange={(e) => setEditForm((f) => ({ ...f, badge: e.target.value }))}
                     placeholder="e.g. Full Access" className={inputCls} style={inputStyle} />
                 </div>
                 <div className="role-icon-field">
@@ -514,12 +516,12 @@ export default function RoleManagementPage({ canDo }) {
               </div>
             </div>
           </div>
-        </div>
+        </RoleDialog>
       )}
 
       {/* Reset to Defaults confirm (in-app, not window.confirm) */}
       {resetConfirm && (
-        <div role="alertdialog" aria-modal="true" aria-label="Reset all roles?" data-reset-roles-confirm className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}
+        <RoleDialog role="alertdialog" label="Reset all roles?" data-reset-roles-confirm className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}
              onClick={(e) => e.target === e.currentTarget && setResetConfirm(false)}>
           <div className="w-full max-w-sm rounded-2xl p-6 mx-4" style={{ background: "#ffffff", border: "1px solid rgba(239,68,68,0.25)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
             <div className="text-center">
@@ -528,7 +530,7 @@ export default function RoleManagementPage({ canDo }) {
               <p className="text-xs text-slate-600">Reset all roles to default permissions? This changes every role's access.</p>
             </div>
             <div className="flex gap-2.5 mt-6">
-              <button onClick={() => setResetConfirm(false)} autoFocus
+              <button onClick={() => setResetConfirm(false)}
                 className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
                 style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
                 Cancel
@@ -540,12 +542,12 @@ export default function RoleManagementPage({ canDo }) {
               </button>
             </div>
           </div>
-        </div>
+        </RoleDialog>
       )}
 
       {/* Delete Confirm */}
       {deleteConfirm && (
-        <div role="alertdialog" aria-modal="true" aria-label="Delete role?" className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}>
+        <RoleDialog role="alertdialog" label="Delete role?" className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}>
           <div className="w-full max-w-sm rounded-2xl p-6 mx-4" style={{ background: "#ffffff", border: "1px solid rgba(239,68,68,0.25)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
             <div className="text-center">
               <div className="text-3xl mb-3">⚠️</div>
@@ -565,8 +567,19 @@ export default function RoleManagementPage({ canDo }) {
               </button>
             </div>
           </div>
-        </div>
+        </RoleDialog>
       )}
     </div>
   );
+}
+
+// fix/roles-dialog-focus (2026-12-15): the role editor, "Reset all roles?" and "Delete role?"
+// pop-ups did not take keyboard focus (Tab walked through the page behind the backdrop) and
+// focus was lost on close. Same behaviour as every other ERP pop-up now (useDialogFocus):
+// focus moves to the first field / button inside, Tab stays inside, focus returns to the
+// button that opened it. Esc is still handled by the page (see the effect at the top).
+export function RoleDialog({ role = "dialog", label, children, ...rest }) {
+  const ref = useRef(null);
+  useDialogFocus(ref);
+  return <div ref={ref} role={role} aria-modal="true" aria-label={label} {...rest}>{children}</div>;
 }
