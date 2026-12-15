@@ -36,7 +36,7 @@ test("MT-03 / P-01: Delete, Report Issue, Put ON HOLD, Customer report, serials,
   assert.match(more, /onRaisePendingItem && canDo\("machines","accept"\)/);
   assert.match(more, /\{canOpenRep\("customer"\) && \(/);
   assert.ok(more.indexOf("data-card-delete") > more.indexOf("History"), "Delete is the last action");
-  assert.match(CSS, /\.mt-more-panel > \[data-card-delete\] \{\s*order: 99;[^}]*border-top/, "Delete last, behind a divider");
+  assert.match(CSS, /\.mt-more-list > \[data-card-delete\] \{\s*order: 99;[^}]*border-top/, "Delete last, behind a divider");
   // the primary actions stay on the card
   const row = slice(MP, 'className="mt-card-actions', "<CardMoreMenu mid={machine.id}>");
   for (const keep of ["Finish & Transfer →", "data-card-accept={h.id}", "data-card-release-hold={machine.id}", "data-card-report={machine.id}", "<PendingJobsButton machine={machine}"])

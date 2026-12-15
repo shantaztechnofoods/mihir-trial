@@ -42,7 +42,7 @@ export function CardMoreMenu({ mid, children }) {
         <MoreHorizontal size={18} strokeWidth={2.2} aria-hidden="true" /><span className="mt-more-txt" aria-hidden="true">More</span>
       </button>
       <div id={panelId} role="group" aria-label="More actions" className="mt-more-panel" hidden={!open} onClick={onPanelClick}>
-        {children}
+        <div className="mt-more-list">{children}</div>
       </div>
     </div>
   );
