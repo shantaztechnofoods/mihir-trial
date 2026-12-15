@@ -11,7 +11,9 @@ const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
 const CSS = read("src/modules/machine-tracker/mtHeader.css");
 const HOOK = read("src/modules/machine-tracker/mtHeader.js");
-const MORE = read("src/modules/machine-tracker/MtHeaderMore.jsx");
+const MOTION = read("src/modules/machine-tracker/mtMotion.js");
+const MOTION_CSS = read("src/modules/machine-tracker/mtMotion.css");
+const MORE = HOOK;   // the ⋯ is built by ensureMoreButton in mtHeader.js
 
 // the CSS with every @media block (and its nested rules) removed
 const stripMedia = (css) => {
@@ -83,16 +85,16 @@ test("item 4: every top button stays in the page; collapsed ones are hidden, nev
   assert.match(MP, /\{canConfigureDept\(canDo\) && \(\s*<button data-mt-settings/);
   // the Topbar line is unchanged; the ⋯ goes into the header through a portal (no shared file changed)
   assert.match(MP, /<Topbar title="Machine Tracker" subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready">/);
-  assert.match(MP, /<\/Topbar>\n\s*<MtHeaderMore rootRef=\{mtRootRef\} \/>/);
-  assert.match(MORE, /createPortal\(/);
-  assert.match(MORE, /const header = useMtCompactHeader\(rootRef\);/);
-  assert.match(MORE, /import "\.\/mtHeader\.css";/);
+  assert.doesNotMatch(MP, /mtHeader|data-mt-hd/, "MachinePage.jsx is not touched (it is at its line cap)");
+  assert.match(MOTION, /useEffect\(\(\) => installCompactHeader\(rootRef\.current\), \[rootRef\]\);/, "useMtMotion installs it on the scroll box");
+  assert.match(MOTION_CSS, /^@import "\.\/mtHeader\.css";/, "the CSS is the first rule of mtMotion.css");
+  assert.match(MORE, /head\.appendChild\(btn\);/);
   // collapsed: hidden with visibility (not display:none, not removed), ⋯ shown
   assert.match(CSS, /\[data-mt-hd="collapsed"\] > \.page-header-actions,[^{]*\{\s*opacity: 0; visibility: hidden; pointer-events: none;/);
   assert.match(CSS, /\[data-mt-hd="collapsed"\] > \.mt-hd-more \{\s*opacity: 1; visibility: visible; pointer-events: auto;/);
   // ⋯ only expands the header: no handler, no store, no permission
-  assert.doesNotMatch(MORE, /stores\/|canDo|handle[A-Z]|setState|localStorage/);
-  assert.match(MORE, /aria-label="Show all top buttons"/);
+  assert.match(MORE, /export const MT_HD_MORE_LABEL = "Show all top buttons";/);
+  assert.match(MORE, /btn\.setAttribute\("aria-label", MT_HD_MORE_LABEL\);/);
   assert.doesNotMatch(HOOK, /stores\/|canDo\(|handle[A-Z]|localStorage|[Ss]upabase/);
   // keyboard focus on a header button brings the full bar back
   assert.match(HOOK, /addEventListener\("focusin", onFocusIn\)/);
@@ -130,6 +132,6 @@ test("item 4: the controller never collapses without a gesture or on a laptop", 
 
 test("item 4: focus on the ⋯ itself does not open the bar (its click does), so the tap is never re-targeted", () => {
   assert.match(HOOK, /closest\("\[data-mt-hd-more\]"\)\) return;/);
-  assert.match(MORE, /onClick=\{\(e\) => \{\s*onOpen\(\);/);
-  assert.match(MORE, /const onOpen = \(\) => header\.expand\(\);/);
+  assert.match(MORE, /btn\.addEventListener\("click", \(e\) => \{\s*onOpen\(\);/);
+  assert.match(MORE, /ensureMoreButton\(h, expand\);/);
 });

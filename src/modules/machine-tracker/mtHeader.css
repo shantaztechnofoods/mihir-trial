@@ -1,6 +1,7 @@
 /* src/modules/machine-tracker/mtHeader.css — phone compact header (owner item 4,
    2026-12-15 23:20, UI only). The state attribute data-mt-hd="open|collapsed" is
-   set by useMtCompactHeader (mtHeader.js); the ⋯ button is MtHeaderMore.jsx.
+   set by installCompactHeader (mtHeader.js, installed by useMtMotion), which also adds
+   the ⋯ button; this file is @imported by mtMotion.css.
 
    Collapsed (phone <= 430 px, scrolling down): the header slides up by the height
    of its actions row (--mt-hd-d) plus a little of its padding (--mt-hd-x top,

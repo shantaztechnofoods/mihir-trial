@@ -61,7 +61,6 @@ import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/ho
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { CardMoreMenu } from "./CardMoreMenu.jsx"; import { JourneyPreStops } from "./JourneyPreStops.jsx"; import { journeyIndex, jumpToList } from "./mtPolish.js";   // 2026-12-15 (owner 17:48): UI polish batch 1 (More menu, 6-stop journey, tile jump) | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
-import { MtHeaderMore } from "./MtHeaderMore.jsx";   // 2026-12-15 23:20 (owner item 4): phone header collapses on scroll (+ its ⋯), UI only
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1789,7 +1788,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           </button>
         )}
       </Topbar>
-      <MtHeaderMore rootRef={mtRootRef} />{/* 2026-12-15 (owner item 4): phone header collapse + its ⋯ (portal into the header above); display only */}
 
       <div className="p-4 sm:p-6 space-y-5">
 

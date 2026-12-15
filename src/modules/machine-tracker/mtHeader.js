@@ -10,13 +10,18 @@
 // a tap on ⋯ or keyboard focus on a header button brings the full bar back.
 // Every button stays in the DOM and is one tap away (⋯ re-opens the full bar).
 //
+// Installed by useMtMotion (mtMotion.js) on the Machine Tracker scroll box, like
+// the keyboard lift; its CSS (mtHeader.css) is @imported by mtMotion.css. So
+// MachinePage.jsx (at its 5800-line cap) is not touched. The ⋯ is a plain DOM
+// button the installer appends to the page's own header (React never renders
+// it; the shared Topbar is untouched) and removes on cleanup.
+//
 // The collapse is transform + opacity only (mtHeader.css), so nothing below the
 // header moves; prefers-reduced-motion switches the slide off (instant change).
 //
 // A programmatic scroll (scrollIntoView, a tile's jump to the list, a test
 // script) never collapses the bar — only a real scroll gesture does — so a
 // button that code or a test scrolls to is never hidden behind the slim bar.
-import { useEffect, useRef } from "react";
 
 export const MT_HD_PHONE_QUERY = "(max-width: 430px)";
 export const MT_HD_TOP_ZONE = 72;     // px from the top: the full bar always shows here
@@ -85,59 +90,85 @@ export function measureHeader(head) {
   head.style.setProperty("--mt-hd-h", `${Math.round(h)}px`);
 }
 
-// useMtCompactHeader(rootRef): rootRef = the Machine Tracker scroll box (.mt-premium),
-// whose direct child is the sticky .page-header. Returns { expand } for the ⋯ button.
-export function useMtCompactHeader(rootRef) {
-  const api = useRef({ expand: () => {} });
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root || typeof window === "undefined") return undefined;
-    let mq = null;
-    try { mq = window.matchMedia ? window.matchMedia(MT_HD_PHONE_QUERY) : null; } catch { mq = null; }
-    const phone = () => !!(mq && mq.matches);
-    const head = () => root.querySelector(":scope > .page-header");
-    const ctl = createHeaderController();
-    ctl.start(root.scrollTop);
-    let shown = null;   // the state last written to the header
-    const apply = (next) => {
-      const h = head();
-      if (!h) return;
-      if (next === shown && h.hasAttribute("data-mt-hd")) return;
-      if (next) measureHeader(h);
-      shown = next;
-      h.setAttribute("data-mt-hd", next ? "collapsed" : "open");
-    };
-    const expand = () => apply(ctl.expand());
-    api.current.expand = expand;
-    const onGesture = () => ctl.gesture();
-    const onKey = (e) => { if (SCROLL_KEYS.has(e.key)) ctl.gesture(); };
-    const onScroll = () => apply(ctl.scroll(root.scrollTop, phone()));
-    // a keyboard user who tabs into a header button gets the full bar. Not for the ⋯ itself: a tap
-    // focuses it before its click, and opening on focus hid the ⋯ under the finger, so the click
-    // landed on whatever was under it (found 2026-12-16). The ⋯ opens the bar from its own click.
-    const onFocusIn = (e) => {
-      const h = head();
-      if (!ctl.collapsed || !h || !h.contains(e.target)) return;
-      if (e.target && e.target.closest && e.target.closest("[data-mt-hd-more]")) return;
-      expand();
-    };
-    const onMq = () => { if (!phone()) expand(); };
-    apply(false);
-    root.addEventListener("scroll", onScroll, { passive: true });
-    root.addEventListener("touchmove", onGesture, { passive: true });
-    root.addEventListener("wheel", onGesture, { passive: true });
-    root.addEventListener("keydown", onKey);
-    root.addEventListener("focusin", onFocusIn);
-    if (mq && mq.addEventListener) mq.addEventListener("change", onMq);
-    return () => {
-      root.removeEventListener("scroll", onScroll);
-      root.removeEventListener("touchmove", onGesture);
-      root.removeEventListener("wheel", onGesture);
-      root.removeEventListener("keydown", onKey);
-      root.removeEventListener("focusin", onFocusIn);
-      if (mq && mq.removeEventListener) mq.removeEventListener("change", onMq);
-      api.current.expand = () => {};
-    };
-  }, [rootRef]);
-  return api.current;
+export const MT_HD_MORE_LABEL = "Show all top buttons";
+// lucide "more-horizontal", drawn once (the ⋯ is not a React element)
+const MORE_SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>';
+
+// Append the ⋯ button to the header once (again if the header was re-created).
+export function ensureMoreButton(head, onOpen) {
+  if (!head) return null;
+  let btn = head.querySelector(":scope > [data-mt-hd-more]");
+  if (btn) return btn;
+  btn = head.ownerDocument.createElement("button");
+  btn.type = "button";
+  btn.className = "mt-hd-more";
+  btn.setAttribute("data-mt-hd-more", "");
+  btn.setAttribute("aria-label", MT_HD_MORE_LABEL);
+  btn.title = MT_HD_MORE_LABEL;
+  btn.innerHTML = MORE_SVG;
+  btn.addEventListener("click", (e) => {
+    onOpen();
+    // keyboard activation: move focus to the first top button that came back
+    if (e.detail === 0) {
+      const first = head.querySelector(":scope > .page-header-actions button");
+      if (first) setTimeout(() => first.focus(), 0);
+    }
+  });
+  head.appendChild(btn);
+  return btn;
+}
+
+// installCompactHeader(root): root = the Machine Tracker scroll box (.mt-premium),
+// whose direct child is the sticky .page-header. Returns the cleanup.
+export function installCompactHeader(root) {
+  if (!root || typeof window === "undefined") return undefined;
+  let mq = null;
+  try { mq = window.matchMedia ? window.matchMedia(MT_HD_PHONE_QUERY) : null; } catch { mq = null; }
+  const phone = () => !!(mq && mq.matches);
+  const head = () => root.querySelector(":scope > .page-header");
+  const ctl = createHeaderController();
+  ctl.start(root.scrollTop);
+  let shown = null;   // the state last written to the header
+  const apply = (next) => {
+    const h = head();
+    if (!h) return;
+    ensureMoreButton(h, expand);
+    if (next === shown && h.hasAttribute("data-mt-hd")) return;
+    if (next) measureHeader(h);
+    shown = next;
+    h.setAttribute("data-mt-hd", next ? "collapsed" : "open");
+  };
+  function expand() { apply(ctl.expand()); }
+  const onGesture = () => ctl.gesture();
+  const onKey = (e) => { if (SCROLL_KEYS.has(e.key)) ctl.gesture(); };
+  const onScroll = () => apply(ctl.scroll(root.scrollTop, phone()));
+  // a keyboard user who tabs into a header button gets the full bar. Not for the ⋯ itself: a tap
+  // focuses it before its click, and opening on focus hid the ⋯ under the finger, so the click
+  // landed on whatever was under it (found 2026-12-16). The ⋯ opens the bar from its own click.
+  const onFocusIn = (e) => {
+    const h = head();
+    if (!ctl.collapsed || !h || !h.contains(e.target)) return;
+    if (e.target && e.target.closest && e.target.closest("[data-mt-hd-more]")) return;
+    expand();
+  };
+  const onMq = () => { if (!phone()) expand(); };
+  apply(false);
+  root.addEventListener("scroll", onScroll, { passive: true });
+  root.addEventListener("touchmove", onGesture, { passive: true });
+  root.addEventListener("wheel", onGesture, { passive: true });
+  root.addEventListener("keydown", onKey);
+  root.addEventListener("focusin", onFocusIn);
+  if (mq && mq.addEventListener) mq.addEventListener("change", onMq);
+  return () => {
+    root.removeEventListener("scroll", onScroll);
+    root.removeEventListener("touchmove", onGesture);
+    root.removeEventListener("wheel", onGesture);
+    root.removeEventListener("keydown", onKey);
+    root.removeEventListener("focusin", onFocusIn);
+    if (mq && mq.removeEventListener) mq.removeEventListener("change", onMq);
+    const h = head();
+    const btn = h && h.querySelector(":scope > [data-mt-hd-more]");
+    if (btn) btn.remove();
+    if (h) h.removeAttribute("data-mt-hd");
+  };
 }
