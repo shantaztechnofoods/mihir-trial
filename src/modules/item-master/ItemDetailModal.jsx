@@ -5,7 +5,7 @@ import { PriceHistoryPanel } from "../../shared/components/PriceHistory.jsx";
 import { buildPriceHistory } from "../../utils/priceHistory.js";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { monthIndex } from "../../utils/parseDate.js";
-import { parseStoreQty } from "../../shared/format.js";
+import { parseStoreQty, roundQty, rupees } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { stockCorrectionPreview } from "./stockCorrection.js";
 import { monthKeyOf, compareDateDesc, displayItemDate, inCustomDayRange } from "./itemDates.js";
@@ -216,7 +216,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               { label: "Last Updated",     value: lastUpdated                         },
               { label: "Storage Location", value: item.location || "—",  full: true  },
               { label: "Last Rate",        value: item.lastPurchaseRate ? `₹ ${Number(item.lastPurchaseRate).toLocaleString("en-IN")} / ${item.unit}` : "—", mono: true },
-              { label: "Inventory Value",  value: invValue ? `₹ ${invValue.toLocaleString("en-IN")}` : "—", mono: true, highlight: true },
+              { label: "Inventory Value",  value: invValue ? rupees(invValue) : "—", mono: true, highlight: true },
             ].map(({ label, value, mono, full, highlight }) => (
               <div key={label} className={`px-3.5 py-3 rounded-xl ${full ? "col-span-2" : ""}`}
                    style={{ background: highlight ? "rgba(34,197,94,0.04)" : "rgba(17,24,39,0.03)", border: highlight ? "1px solid rgba(34,197,94,0.18)" : "1px solid rgba(17,24,39,0.06)" }}>
@@ -411,14 +411,14 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               return li?.issueQty || 0;
             };
 
-            const totalConsumed = itemOutward.reduce((s, e) => s + getQty(e), 0);
+            const totalConsumed = itemOutward.reduce((s, e) => roundQty(s + getQty(e)), 0);
             const lastConsDate  = itemOutward[0]?.date ? displayItemDate(itemOutward[0].date) : null;
 
             // By BOM
             const byBOM = {};
             itemOutward.forEach((e) => {
               if (e.type === "bom" && e.ref) {
-                byBOM[e.ref] = (byBOM[e.ref] || 0) + getQty(e);
+                byBOM[e.ref] = roundQty((byBOM[e.ref] || 0) + getQty(e));
               }
             });
 
@@ -426,7 +426,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
             const byMachine = {};
             itemOutward.forEach((e) => {
               if (e.serialNo) {
-                byMachine[e.serialNo] = (byMachine[e.serialNo] || 0) + getQty(e);
+                byMachine[e.serialNo] = roundQty((byMachine[e.serialNo] || 0) + getQty(e));
               }
             });
 
@@ -441,7 +441,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               const yr    = String(d.getFullYear());
               const key   = `${abbr}-${yr}`;
               const short = `${abbr} '${yr.slice(2)}`;
-              const qty   = itemOutward.reduce((s, e) => parseMonthYear(e.date) === key ? s + getQty(e) : s, 0);
+              const qty   = itemOutward.reduce((s, e) => parseMonthYear(e.date) === key ? roundQty(s + getQty(e)) : s, 0);
               return { short, qty };
             });
             const maxQty = Math.max(...months.map((m) => m.qty), 1);
@@ -722,8 +722,8 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                 <div className="flex gap-3 text-[10px]">
                   <span className="text-slate-600">{filtered.length} transaction{filtered.length !== 1 ? "s" : ""}</span>
                   {(() => {
-                    const totalIn  = filtered.reduce((s, m) => s + m.qtyIn,  0);
-                    const totalOut = filtered.reduce((s, m) => s + m.qtyOut, 0);
+                    const totalIn  = filtered.reduce((s, m) => roundQty(s + m.qtyIn),  0);
+                    const totalOut = filtered.reduce((s, m) => roundQty(s + m.qtyOut), 0);
                     return (
                       <>
                         {totalIn  > 0 && <span className="text-green-700 font-mono font-bold">+{totalIn} {item.unit}</span>}
