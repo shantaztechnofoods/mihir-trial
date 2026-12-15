@@ -8,6 +8,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { pendingOrderStatus, pendingOrderLabel } from "../../utils/pendingOrderStatus.js";
 import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAllocation.js";
 import { cleanRows } from "../../utils/safeList.js";
+import { displayDay } from "../../shared/displayDay.js";
 import "./pending-stock.css";
 
 // Read-only "when will it come" chip on a short line (owner, 5 Dec 2026:
@@ -672,7 +673,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                             )}
                           </div>
                           <div className="text-[10px] text-slate-500 mt-0.5">
-                            Issued {group.date} · {group.items.length} item{group.items.length !== 1 ? "s" : ""} pending
+                            Issued {displayDay(group.date)} · {group.items.length} item{group.items.length !== 1 ? "s" : ""} pending
                           </div>
                         </div>
 

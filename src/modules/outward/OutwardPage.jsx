@@ -27,6 +27,7 @@ import { safeQty } from "../../shared/num.js";
 import { flagField } from "../pending-jobs/index.js";
 import { activeSerialClash } from "./issueGuards.js";
 import { historyQtyLabel } from "./historyQty.js";
+import { displayDay } from "../../shared/displayDay.js";
 import { toastDurationMs } from "./toastDuration.js";
 import { cleanRows, isRow } from "../../utils/safeList.js";
 
@@ -1252,7 +1253,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                   {outwardLog.slice(0, outwardLogRows.shown).map((entry) => { const undone = isEntryUndone("outward", entry, undoneEntryMap); return (
                     <tr key={entry.id} data-undone={undone ? "1" : undefined} style={undone ? { textDecoration: "line-through", opacity: 0.6 } : undefined}
                         className="border-b border-slate-200 hover:bg-transparent transition-colors">
-                      <td className="px-4 py-2 text-[10px] text-slate-500 font-mono">{entry.date}</td>
+                      <td className="px-4 py-2 text-[10px] text-slate-500 font-mono">{displayDay(entry.date)}</td>
                       <td className="px-4 py-2">
                         <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
                               style={{ background: entry.type === "bom" ? "rgba(217, 119, 6,0.1)" : "rgba(46, 80, 214,0.1)", color: entry.type === "bom" ? "#B45309" : "#2640B0", border: `1px solid ${entry.type === "bom" ? "rgba(217, 119, 6,0.2)" : "rgba(46, 80, 214,0.2)"}` }}>
