@@ -54,7 +54,7 @@ export function DeptEmployeesRow({ dept, assigned, notAssigned, canConfig, onSav
               {u.fullName || u.username}
               {canConfig && (
                 <button onClick={() => removeWorker(u)} disabled={busy}
-                        title="Remove from this department"
+                        title="Remove from this department" aria-label={`Remove ${u.fullName || u.username} from ${dept}`}
                         className="st-x ml-0.5 text-slate-400 hover:text-red-300 disabled:opacity-40">×</button>
               )}
             </span>
@@ -63,7 +63,7 @@ export function DeptEmployeesRow({ dept, assigned, notAssigned, canConfig, onSav
       )}
       {canConfig && (
         <div className="flex items-center gap-2 flex-wrap">
-          <select value={pickValue} onChange={(e) => setPickValue(e.target.value)} disabled={busy || notAssigned.length === 0}
+          <select value={pickValue} onChange={(e) => setPickValue(e.target.value)} disabled={busy || notAssigned.length === 0} aria-label={`Add a worker to ${dept}`}
                   className="flex-1 min-w-[180px] bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-blue-500/40 disabled:opacity-50"
                   style={{ background: "var(--surface-input)", color: "var(--text)" }}>
             <option value="">
@@ -174,8 +174,8 @@ export function EmployeeMembersPanel({ members = [], canConfig = false, onSave }
             {members.some((m) => m.id === editing.id) ? "Edit Employee" : "New Employee"}
           </div>
           <div>
-            <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Display Name *</label>
-            <input type="text" value={editing.name}
+            <label htmlFor="emp-display-name" className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-1">Display Name *</label>
+            <input id="emp-display-name" type="text" value={editing.name}
                    onChange={(e) => setEditing((prev) => prev ? { ...prev, name: e.target.value } : prev)}
                    placeholder="e.g. Raju Kumar"
                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-[12px] placeholder-slate-400 outline-none focus:border-blue-500/40" />
