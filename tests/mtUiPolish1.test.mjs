@@ -20,47 +20,11 @@ test("MT-04: the journey is Rack → Assembly → Mechanical → Electrical → 
   assert.equal(journeyIndex("Nonsense"), -1);
   assert.ok(isPreStop(0) && isPreStop(1) && !isPreStop(2) && !isPreStop(-1));
   assert.match(MP, /subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready"/);
-  assert.match(MP, /<JourneyPreStops jIdx=\{jIdx\}/, "the card stepper draws Rack and Assembly before the production stages");
-  assert.match(MP, /data-step-glide=\{jIdx\}/, "the stepper glide counts the whole journey");
-  assert.match(MP, /done && !current \? "✓" : idx \+ 3\}/, "production stops are numbered 3-6 after Rack 1 and Assembly 2");
-  assert.doesNotMatch(MP, /production stages start at Mechanical/, "no more empty bar + note for a machine in Assembly");
+  // 2026-12-16 00:08 (owner): the CARD keeps its earlier 4-step stepper — see tests/mtCardRestore.test.mjs.
 });
 
-test("MT-03 / P-01: Delete, Report Issue, Put ON HOLD, Customer report, serials, History sit in ⋯ More; the gates are unchanged", () => {
-  const more = slice(MP, "<CardMoreMenu mid={machine.id}>", "</CardMoreMenu>");
-  for (const hook of ["Report Issue", "data-card-hold={machine.id}", "data-card-jobs={machine.id}", "data-card-jobs-done={machine.id}",
-    "data-card-customer-report={machine.id}", "<MachineSerialsButton machine={machine}", '{isExpanded ? "Hide" : "History"}', "data-card-delete={machine.id}"])
-    assert.ok(more.includes(hook), `${hook} is inside the More menu`);
-  // same gates as before the move
-  assert.match(more, /currentUser\?\.role === "super_admin" && onDeleteMachine && machine\.stage !== "BOM Issued"/);
-  assert.match(more, /onRaisePendingItem && canDo\("machines","accept"\)/);
-  assert.match(more, /\{canOpenRep\("customer"\) && \(/);
-  assert.ok(more.indexOf("data-card-delete") > more.indexOf("History"), "Delete is the last action");
-  assert.match(CSS, /\.mt-more-list > \[data-card-delete\] \{\s*order: 99;[^}]*border-top/, "Delete last, behind a divider");
-  // the primary actions stay on the card
-  const row = slice(MP, 'className="mt-card-actions', "<CardMoreMenu mid={machine.id}>");
-  for (const keep of ["Finish & Transfer →", "data-card-accept={h.id}", "data-card-release-hold={machine.id}", "data-card-report={machine.id}", "<PendingJobsButton machine={machine}"])
-    assert.ok(row.includes(keep), `${keep} stays visible on the card`);
-});
-
-test("MT-02: one visible pending-jobs entry on the card; the drawer view is 'Mark jobs done' inside More", () => {
-  const row = slice(MP, 'className="mt-card-actions', "<CardMoreMenu mid={machine.id}>");
-  assert.doesNotMatch(row, /data-card-jobs=\{machine\.id\}/);
-  assert.doesNotMatch(MP, /`⏳ Pending Jobs · \$\{machineOpenAll\.length\}`/, "no second, emoji-led 'Pending Jobs ·' button");
-  assert.match(MP, /`Mark jobs done · \$\{machineOpenAll\.length\}`/);
-});
-
-test("More menu: accessible disclosure, children stay mounted, Escape closes, reduced motion", () => {
-  const src = read("src/modules/machine-tracker/CardMoreMenu.jsx");
-  assert.match(src, /aria-expanded=\{open\}/);
-  assert.match(src, /aria-controls=\{panelId\}/);
-  assert.match(src, /aria-label="More actions"/);
-  assert.match(src, /hidden=\{!open\}/, "closed = hidden attribute, so the Serials sheet it owns stays mounted");
-  assert.match(src, /e\.key !== "Escape"/);
-  assert.match(src, /btnRef\.current\?\.focus\(\)/, "focus returns to the ⋯ button");
-  assert.match(CSS, /\.mt-more-panel \{[^}]*animation: mtMoreIn \.18s ease-out/);
-  assert.match(CSS, /prefers-reduced-motion: reduce\)[\s\S]*\.mt-card-actions \.mt-more-panel \{ animation: none; \}/);
-});
+// 2026-12-16 00:08 / 00:12 (owner): the "⋯ More" card menu (MT-02 / MT-03 / P-01) is removed — every action is
+// visible on the card again. Those checks now live, inverted, in tests/mtCardRestore.test.mjs.
 
 test("MT-01: a summary tile tap scrolls the list header into view (motion-safe)", () => {
   assert.match(MP, /setMtTab\(c\.tab\); jumpToList\(\);/);
@@ -80,7 +44,7 @@ test("MT-05: one word per rack state and the tile says what it counts", () => {
 
 test("MT-07: timeline pending pill 28 px / 12 px with AA amber; Awaiting accept darker", () => {
   assert.match(CSS, /\.mt-tl-jobs \{\s*min-height: 28px;[^}]*font-size: 12px;[^}]*color: #92400e;/);
-  assert.match(MP, /className="mt-tl-jobs"/);
+  assert.match(read("src/modules/machine-tracker/CardStepper.jsx"), /className="mt-tl-jobs"/);   // the card stepper moved to CardStepper.jsx (2026-12-16)
   assert.match(MP, /mt-await-pill[\s\S]{0,140}color: "#92400e"/);
 });
 
@@ -128,6 +92,6 @@ test("MT-18: on a closed day the timer pill itself says paused", () => {
 });
 
 test("MT-20: card actions are 40 px on desktop and 44 px on touch", () => {
-  assert.match(CSS, /@media \(min-width: 768px\) \{[\s\S]*?\.mt-card-actions > button,[\s\S]*?min-height: 40px;/);
+  assert.match(CSS, /html body \.mt-premium \.mt-card-actions > button,[\s\S]*?\{\s*min-height: 40px;/);
   assert.match(CSS, /@media \(pointer: coarse\) \{\s*\.mt-premium \.mt-card-actions button, \.mt-premium \.mt-card-actions select \{ min-height: 44px; \}/);
 });
