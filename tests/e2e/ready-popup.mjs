@@ -2,11 +2,13 @@
 // Seeds the go-live data plus one machine accepted into Ready an hour ago.
 import fs from "fs";
 import { launch, login, makeOk } from "./lib/helpers.mjs";
+import { todayAgoMs } from "./lib/clock.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/); const baseSeed = eval("(" + m[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
 const seed = new Function(`(${baseSeed.toString()})();
   const ms = JSON.parse(localStorage.getItem("erp_machines") || "[]");
-  const at = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+  // an hour ago, but never before today's midnight (00:00-01:00 runs used to read "Ready Yesterday")
+  const at = new Date((${todayAgoMs.toString()})(60)).toISOString();
   ms.push({ id: 901, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: "SN-901", stage: "Ready", status: "completed",
     currentDepartment: "Ready", completedDate: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }),
     createdDate: "28 Oct 2026", trialCertificate: { trialByName: "Suresh Patel", trialDate: at.slice(0, 10) },

@@ -437,13 +437,13 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                     <input type="checkbox" checked={!!rc.showLogo} disabled={!canEdit} onChange={(e) => setRc({ showLogo: e.target.checked })} className="accent-red-600 w-4 h-4" />
                     Show the company logo
                   </label>
-                  <input value={rc.companyLine} disabled={!canEdit} onChange={(e) => setRc({ companyLine: e.target.value })}
+                  <input value={rc.companyLine} disabled={!canEdit} aria-label="Extra line under the company name" onChange={(e) => setRc({ companyLine: e.target.value })}
                          placeholder="Extra line under the company name (e.g. Mfg. of food processing machinery)"
                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none disabled:opacity-60" />
                 </div>
                 <div>
-                  <SLabel text="Report footer" hint="A note printed at the bottom of every report (e.g. 'Computer-generated report', a signature line, or a contact)." />
-                  <input value={rc.footerNote} disabled={!canEdit} onChange={(e) => setRc({ footerNote: e.target.value })}
+                  <SLabel text="Report footer" htmlFor="rc-footer-note" hint="A note printed at the bottom of every report (e.g. 'Computer-generated report', a signature line, or a contact)." />
+                  <input id="rc-footer-note" value={rc.footerNote} disabled={!canEdit} onChange={(e) => setRc({ footerNote: e.target.value })}
                          placeholder="e.g. This is a computer-generated report. For queries call +91 …"
                          className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none disabled:opacity-60" />
                 </div>
@@ -457,7 +457,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                              onChange={(e) => { const f = e.target.files && e.target.files[0]; if (!f) return; const bad = imageFileProblem(f, 300 * 1024); if (bad) { alert(bad); e.target.value = ""; return; } const r = new FileReader(); r.onload = () => setRc({ signatureImage: String(r.result || "") }); r.readAsDataURL(f); e.target.value = ""; }} />
                     </label>
                     {rc.signatureImage && canEdit && <button type="button" onClick={() => setRc({ signatureImage: "" })} className="text-[11px] font-bold text-red-600 underline">Remove</button>}
-                    <input value={rc.signatureLabel || ""} disabled={!canEdit} onChange={(e) => setRc({ signatureLabel: e.target.value })} placeholder="Label under the signature (e.g. Authorised Signatory)"
+                    <input value={rc.signatureLabel || ""} disabled={!canEdit} aria-label="Label under the signature" onChange={(e) => setRc({ signatureLabel: e.target.value })} placeholder="Label under the signature (e.g. Authorised Signatory)"
                            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none disabled:opacity-60 min-w-[240px]" />
                   </div>
                 </div>
@@ -518,8 +518,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
         {/* ── Inventory tab ─────────────────────────────────────────────────── */}
         {tab === "inventory" && (
           <Section icon="📦" title="Inventory">
-            <SLabel text="Currency" hint="Shown throughout the ERP" />
-            <select value={settings.currency} onChange={(e) => upd("currency", e.target.value)}
+            <SLabel text="Currency" htmlFor="st-currency" hint="Shown throughout the ERP" />
+            <select id="st-currency" value={settings.currency} onChange={(e) => upd("currency", e.target.value)}
                     className={inpCls} style={{ background: "var(--surface-input)", color: "var(--text)" }}>
               {["INR (₹)", "USD ($)", "EUR (€)", "GBP (£)", "AED (د.إ)"].map((c) => (
                 <option key={c} value={c}>{c}</option>
@@ -583,19 +583,19 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                       return (
                         <div key={d} className="org-dur-row grid grid-cols-5 gap-2 px-3 py-2 items-center border-t border-slate-200">
                           <div className="text-[12px] font-semibold text-slate-700">{d}</div>
-                          <input type="number" min="0" step="1" value={days} disabled={!canConfig}
+                          <input type="number" min="0" step="1" value={days} disabled={!canConfig} aria-label={`${d} time limit: days`}
                                  onChange={(e) => {
                                    const nd = Math.max(0, parseInt(e.target.value, 10) || 0);
                                    setMinutes(nd * 24 * 60 + hours * 60 + minutes);
                                  }}
                                  className="w-20 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs text-slate-900 outline-none focus:border-blue-500/40 disabled:opacity-60" />
-                          <input type="number" min="0" max="23" step="1" value={hours} disabled={!canConfig}
+                          <input type="number" min="0" max="23" step="1" value={hours} disabled={!canConfig} aria-label={`${d} time limit: hours`}
                                  onChange={(e) => {
                                    const nh = Math.max(0, Math.min(23, parseInt(e.target.value, 10) || 0));
                                    setMinutes(days * 24 * 60 + nh * 60 + minutes);
                                  }}
                                  className="w-20 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs text-slate-900 outline-none focus:border-blue-500/40 disabled:opacity-60" />
-                          <input type="number" min="0" max="59" step="1" value={minutes} disabled={!canConfig}
+                          <input type="number" min="0" max="59" step="1" value={minutes} disabled={!canConfig} aria-label={`${d} time limit: minutes`}
                                  onChange={(e) => {
                                    const nm = Math.max(0, Math.min(59, parseInt(e.target.value, 10) || 0));
                                    setMinutes(days * 24 * 60 + hours * 60 + nm);
@@ -612,7 +612,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                 <div className="rounded-lg p-3" style={{ background: "rgba(46, 80, 214,0.04)", border: "1px solid rgba(46, 80, 214,0.2)" }}>
                   <SLabel text="Acceptance timeout (receiving dept)" hint="A handover not accepted within this window shows as OVERDUE / HOLD in Machine Tracker and reports. Separate from the department's work-duration limit." />
                   <div className="flex items-center gap-2 flex-wrap">
-                    <input type="number" min="0" step="1"
+                    <input type="number" min="0" step="1" aria-label="Acceptance timeout: hours"
                            value={Math.floor(current.accept_timeout_minutes / 60)}
                            disabled={!canConfig}
                            onChange={(e) => {
@@ -622,7 +622,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
                            }}
                            className="w-20 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500/40 disabled:opacity-60" />
                     <span className="text-[11px] text-slate-400">hours</span>
-                    <input type="number" min="0" max="59" step="1"
+                    <input type="number" min="0" max="59" step="1" aria-label="Acceptance timeout: minutes"
                            value={current.accept_timeout_minutes % 60}
                            disabled={!canConfig}
                            onChange={(e) => {
@@ -872,8 +872,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
 
               {/* API Key */}
               <div>
-                <SLabel text="API Key (Chakra HQ)" hint="Chakra HQ Dashboard → Settings → API → Copy Bearer Token" />
-                <input type="password" value={settings.waApiKey || ""} onChange={(e) => upd("waApiKey", e.target.value)}
+                <SLabel text="API Key (Chakra HQ)" htmlFor="wa-api-key" hint="Chakra HQ Dashboard → Settings → API → Copy Bearer Token" />
+                <input id="wa-api-key" type="password" value={settings.waApiKey || ""} onChange={(e) => upd("waApiKey", e.target.value)}
                        placeholder="Paste bearer token"
                        className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none"
                        style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.12)" }} />
@@ -881,8 +881,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
 
               {/* Phone Number ID */}
               <div>
-                <SLabel text="Phone Number ID" hint="Chakra HQ → WhatsApp → Phone Number ID" />
-                <input type="text" value={settings.waPhoneId || ""} onChange={(e) => upd("waPhoneId", e.target.value)}
+                <SLabel text="Phone Number ID" htmlFor="wa-phone-id" hint="Chakra HQ → WhatsApp → Phone Number ID" />
+                <input id="wa-phone-id" type="text" value={settings.waPhoneId || ""} onChange={(e) => upd("waPhoneId", e.target.value)}
                        placeholder="e.g. 1234567890"
                        className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none"
                        style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.12)" }} />
@@ -890,8 +890,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
 
               {/* Owner Phone */}
               <div>
-                <SLabel text="Owner / Admin Phone" hint="With country code — e.g. 919876543210 (91 = India)" />
-                <input type="text" value={settings.waOwnerPhone || ""} onChange={(e) => upd("waOwnerPhone", e.target.value.replace(/[^0-9]/g, ""))}
+                <SLabel text="Owner / Admin Phone" htmlFor="wa-owner-phone" hint="With country code — e.g. 919876543210 (91 = India)" />
+                <input id="wa-owner-phone" type="text" value={settings.waOwnerPhone || ""} onChange={(e) => upd("waOwnerPhone", e.target.value.replace(/[^0-9]/g, ""))}
                        placeholder="919876543210"
                        className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none font-mono"
                        style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.12)" }} />
@@ -899,8 +899,8 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
 
               {/* Dept head numbers */}
               <div>
-                <SLabel text="Department Heads (comma-separated)" hint="Phone numbers of department heads — alerts go to them" />
-                <input type="text" value={settings.waGroupNumbers || ""} onChange={(e) => upd("waGroupNumbers", e.target.value)}
+                <SLabel text="Department Heads (comma-separated)" htmlFor="wa-group-numbers" hint="Phone numbers of department heads — alerts go to them" />
+                <input id="wa-group-numbers" type="text" value={settings.waGroupNumbers || ""} onChange={(e) => upd("waGroupNumbers", e.target.value)}
                        placeholder="919876543210, 919876543211, 919876543212"
                        className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none font-mono"
                        style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.12)" }} />

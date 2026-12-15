@@ -9,6 +9,7 @@ import { pendingOrderStatus, pendingOrderLabel } from "../../utils/pendingOrderS
 import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAllocation.js";
 import { cleanRows } from "../../utils/safeList.js";
 import "./pending-stock.css";
+import { PartsArrivedPanel } from "./PartsArrivedPanel.jsx";   // 2026-12-16: Parts arrived for machines — Issue now
 
 // Read-only "when will it come" chip on a short line (owner, 5 Dec 2026:
 // show only, never block). Colours: ok = green, warn = amber, bad = red.
@@ -29,7 +30,7 @@ function OrderChip({ st }) {
 
 // ─── PENDING PAGE ────────────────────────────────────────────────────────────
 
-export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFulfillGroup, items, bomDefs, machineLog = [], handleUpdateStock, onNavigate = () => {}, canDo = () => true, outwardLog = [], pos = [] }) {
+export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFulfillGroup, items, bomDefs, machineLog = [], handleUpdateStock, onNavigate = () => {}, canDo = () => true, outwardLog = [], pos = [], pendingJobs = [], onIssuePendingPart = null }) {
   const [viewBOM,  setViewBOM]  = useState(null);
   const [toast,    setToast]    = useState(null);
   // Pending-fulfill confirmation modal (2026-10-20). All three issue actions
@@ -577,6 +578,9 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
       <Topbar title="Pending Stock" subtitle="BOM shortfall tracking — linked with Machine Tracker and Item Master" />
 
       <div className="p-6 space-y-5">
+
+        {/* 2026-12-16 — Stores-owed parts that are in stock again, with the existing Issue now (read-only list) */}
+        <PartsArrivedPanel jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} />
 
         {/* Summary */}
         <div className="grid grid-cols-3 gap-4">
