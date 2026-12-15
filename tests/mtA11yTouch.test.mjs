@@ -49,7 +49,7 @@ test("no plain <div role=\"dialog\"> is left in the three modules (Machine3DShee
 test("both Trial Certificate modals are FocusDialogs with a name", () => {
   const tc = readSrc("src/modules/trial-certificate/TrialCertificateModal.jsx");
   assert.equal((tc.match(/<FocusDialog aria-label="Machine Trial Certificate"/g) || []).length, 2);
-  assert.equal((tc.match(/<\/FocusDialog>/g) || []).length, 2);
+  assert.equal((tc.match(/<\/FocusDialog>/g) || []).length, 3, "two forms + the Discard ask");
   assert.match(tc, /import \{ FocusDialog \} from "\.\.\/\.\.\/shared\/ui\/useDialogFocus\.js"/);
 });
 
@@ -172,4 +172,29 @@ test("contrast: no white on #d97706 amber, no #94a3b8 / #9ca3af text greys, focu
   assert.match(css, /:focus-visible:not\(\[data-focus-dialog\]\):not\(\[role="dialog"\]\) \{\s*outline: 2px solid #2E50D6 !important;/);
   assert.match(css, /box-shadow: 0 0 0 4px rgba\(46, 80, 214, 0\.35\) !important;/);
   assert.match(css, /outline-color: #8FA6FF !important;/, "dark theme ring");
+});
+
+test("Trial Certificate: Esc on a Standard form with changes asks Keep editing / Discard (no browser dialog)", () => {
+  const tc = readSrc("src/modules/trial-certificate/TrialCertificateModal.jsx");
+  assert.match(tc, /const \[discardAsk, setDiscardAsk\] = useState\(false\);/);
+  assert.match(tc, /dirty: \(\) => !isSrm && \(dirtyRef\.current \|\| !!String\(narration \|\| ""\)\.trim\(\)\)/);
+  // capture phase, so it runs before the Machine Tracker's Esc list closes the form
+  assert.match(tc, /window\.addEventListener\("keydown", onKey, true\);/);
+  assert.match(tc, /if \(!st\.dirty\(\)\) return;\s*\n\s*e\.stopImmediatePropagation\(\); e\.preventDefault\(\); setDiscardAsk\(true\);/);
+  assert.match(tc, /if \(st\.busy\) \{ e\.stopImmediatePropagation\(\);/, "Esc never closes the form while it saves");
+  assert.match(tc, />Keep editing<\/button>/);
+  assert.match(tc, /onClick=\{\(\) => \{ setDiscardAsk\(false\); onClose\(\); \}\} data-tc-discard/);
+  assert.doesNotMatch(tc, /window\.confirm\(/);
+});
+
+test("Trial Certificate: every Standard-form input has an accessible name", () => {
+  const tc = readSrc("src/modules/trial-certificate/TrialCertificateModal.jsx");
+  const fill = tc.slice(0, tc.indexOf("export function TrialCertificatePrintModal"));
+  // each <input ...> tag (up to its closing />) must carry aria-label, or sit inside a <label>
+  const tags = fill.match(/<input\b[\s\S]*?\/>/g) || [];
+  assert.ok(tags.length >= 12);
+  const unnamed = tags.filter((t) => !/aria-label/.test(t) && !/data-cert-confirm/.test(t));
+  assert.deepEqual(unnamed, []);
+  assert.match(fill, /aria-label=\{`Khakhra \$\{label\} – \$\{sl\}`\}/);
+  assert.match(css, /\.tc-form label > input\[type="checkbox"\] \{ width: 24px !important; height: 24px !important; \}/);
 });

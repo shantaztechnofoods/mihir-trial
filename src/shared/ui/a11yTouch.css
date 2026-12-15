@@ -67,3 +67,13 @@ html[data-theme="dark"] :is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop
   :is(input, select, textarea):focus-visible {
   border-color: #8FA6FF !important; box-shadow: 0 0 0 4px rgba(143, 166, 255, 0.35) !important;
 }
+
+/* ── 4. Trial Certificate check boxes: 24 × 24 visible box, whole label row a 44px-tall target ──
+   (UX audit #05: 16 × 16 boxes.) The label already toggles the box; the invisible ::after makes
+   the row's tap area at least 44 px tall without moving anything around it. */
+.tc-form label > input[type="checkbox"] { width: 24px !important; height: 24px !important; }
+.tc-form label:has(> input[type="checkbox"]) { position: relative; }
+.tc-form label:has(> input[type="checkbox"])::after {
+  content: ""; position: absolute; left: 50%; top: 50%;
+  width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%);
+}
