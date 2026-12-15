@@ -6,11 +6,18 @@
 //
 // It is rendered into the page's own sticky .page-header (a portal) as that
 // header's last child, so the shared Topbar and its actions row are untouched.
+// It also runs the collapse itself (useMtCompactHeader on the page's scroll box)
+// and loads its CSS, so MachinePage only mounts <MtHeaderMore rootRef={…} />
+// (MachinePage.jsx is at its 5800-line cap, tests/moduleGuards.test.mjs).
 import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { MoreHorizontal } from "lucide-react";
+import { useMtCompactHeader } from "./mtHeader.js";
+import "./mtHeader.css";
 
-export function MtHeaderMore({ rootRef, onOpen }) {
+export function MtHeaderMore({ rootRef }) {
+  const header = useMtCompactHeader(rootRef);
+  const onOpen = () => header.expand();
   const [head, setHead] = useState(null);
   useEffect(() => {
     const root = rootRef && rootRef.current;
@@ -22,7 +29,7 @@ export function MtHeaderMore({ rootRef, onOpen }) {
     <button type="button" className="mt-hd-more" data-mt-hd-more
             aria-label="Show all top buttons" title="Show all top buttons"
             onClick={(e) => {
-              if (onOpen) onOpen();
+              onOpen();
               // keyboard activation: move focus to the first top button that came back
               if (e.detail === 0) {
                 const first = head.querySelector(":scope > .page-header-actions button");

@@ -83,9 +83,10 @@ test("item 4: every top button stays in the page; collapsed ones are hidden, nev
   assert.match(MP, /\{canConfigureDept\(canDo\) && \(\s*<button data-mt-settings/);
   // the Topbar line is unchanged; the ⋯ goes into the header through a portal (no shared file changed)
   assert.match(MP, /<Topbar title="Machine Tracker" subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready">/);
-  assert.match(MP, /<\/Topbar>\n[^\n]*\n\s*<MtHeaderMore rootRef=\{mtRootRef\} onOpen=\{\(\) => mtHeader\.expand\(\)\} \/>/);
+  assert.match(MP, /<\/Topbar>\n\s*<MtHeaderMore rootRef=\{mtRootRef\} \/>/);
   assert.match(MORE, /createPortal\(/);
-  assert.match(MP, /const mtHeader = useMtCompactHeader\(mtRootRef\);/);
+  assert.match(MORE, /const header = useMtCompactHeader\(rootRef\);/);
+  assert.match(MORE, /import "\.\/mtHeader\.css";/);
   // collapsed: hidden with visibility (not display:none, not removed), ⋯ shown
   assert.match(CSS, /\[data-mt-hd="collapsed"\] > \.page-header-actions,[^{]*\{\s*opacity: 0; visibility: hidden; pointer-events: none;/);
   assert.match(CSS, /\[data-mt-hd="collapsed"\] > \.mt-hd-more \{\s*opacity: 1; visibility: visible; pointer-events: auto;/);
@@ -129,5 +130,6 @@ test("item 4: the controller never collapses without a gesture or on a laptop", 
 
 test("item 4: focus on the ⋯ itself does not open the bar (its click does), so the tap is never re-targeted", () => {
   assert.match(HOOK, /closest\("\[data-mt-hd-more\]"\)\) return;/);
-  assert.match(MORE, /onClick=\{\(e\) => \{\s*if \(onOpen\) onOpen\(\);/);
+  assert.match(MORE, /onClick=\{\(e\) => \{\s*onOpen\(\);/);
+  assert.match(MORE, /const onOpen = \(\) => header\.expand\(\);/);
 });
