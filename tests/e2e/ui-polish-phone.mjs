@@ -103,7 +103,10 @@ for (const theme of ["light", "dark"]) {
   const c1366 = await attach.evaluate(contrast);
   ok(`${theme} 1366: ticked Attach text contrast >= 4.5:1`, c1366 >= 4.5, String(c1366));
   await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 500);
-  const m = await x.evaluate(xState);
+  // CI flake (2026-12-15, dark 390 once: top=false with the box already in place): the resize re-lays out the
+  // popup and a transition can still sit over the ✕ for a frame. Wait until it settles (max 2 s); still must be topmost.
+  let m = await x.evaluate(xState);
+  for (let k = 0; k < 8 && !m.top; k++) { await p.waitForTimeout(250); m = await x.evaluate(xState); }
   ok(`${theme} 390: PO ✕ is on screen without swiping (inside the lines box)`, m.inBox && m.inViewport, JSON.stringify(m));
   ok(`${theme} 390: PO ✕ is topmost at its centre (tappable)`, m.top, JSON.stringify(m));
   ok(`${theme} 390: PO ✕ is at least 44x44`, m.w >= 44 && m.h >= 44, JSON.stringify(m));
