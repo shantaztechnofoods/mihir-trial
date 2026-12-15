@@ -1,0 +1,113 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+   PENDING JOBS CHECKLIST (owner item 5, 2026-12-15 23:20)
+   The "Mark jobs done" drawer reads like a checklist inbox: machine + serial
+   once in the header, each row = tick box + short title + one muted line,
+   done rows struck through and dimmed, a sticky "Mark selected done" bar.
+   Colours come from the ERP --p-* tokens (light and dark follow the theme).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── drawer header: machine + serial once ─────────────────────────────────── */
+.pjc-head {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 14px 16px 12px; background: var(--p-s1, #FFFFFF); color: var(--p-tx1, #0C1B1E);
+  box-shadow: 0 1px 0 var(--p-line, #D9E2E4);
+}
+.pjc-head-title { font-size: 17px; font-weight: 900; line-height: 1.25; text-wrap: balance; }
+.pjc-head-sub { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--p-tx3, #56696E); overflow-wrap: anywhere; }
+.pjc-head-sub .pjc-serial { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; color: var(--p-tx2, #34484C); }
+.pjc-head-counts { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pjc-head-counts span { padding: 2px 8px; border-radius: 999px; background: var(--p-s2, #F2F5F6); color: var(--p-tx2, #34484C); }
+.pjc-head-counts .is-warn { background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); }
+.pjc-head-counts .is-ok { background: var(--p-okBg, #E6F4EA); color: var(--p-okTx, #146C2E); }
+.pjc-close {
+  flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; font-size: 18px; font-weight: 900; cursor: pointer;
+  background: var(--p-s2, #F2F5F6); color: var(--p-tx1, #0C1B1E); border: 1px solid var(--p-line, #D9E2E4);
+  transition: background-color .15s ease-out, transform .12s ease-out;
+}
+.pjc-close:active { transform: scale(.97); }
+.pjc-close:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+
+/* ── the list ─────────────────────────────────────────────────────────────── */
+.pjc-list { display: flex; flex-direction: column; gap: 8px; }
+.pjc-after-ready { align-self: flex-start; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+  background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); box-shadow: inset 0 0 0 1px var(--p-warnLine, rgba(140, 75, 0, .35)); }
+.pjc-row {
+  border-radius: 14px; padding: 10px 12px; background: var(--p-s1, #FFFFFF);
+  box-shadow: 0 0 0 1px var(--p-line, #D9E2E4), 0 1px 2px rgba(12, 27, 30, .04);
+  transition: box-shadow .15s ease-out, background-color .15s ease-out, opacity .15s ease-out;
+}
+.pjc-row.is-picked { box-shadow: 0 0 0 2px var(--p-okSolid, #1E8E3E), 0 1px 2px rgba(12, 27, 30, .04); background: var(--p-okBg, #E6F4EA); }
+.pjc-main { display: flex; align-items: flex-start; gap: 10px; }
+
+/* tick box: 24 px box inside a 44 px tap area */
+.pjc-tick { position: relative; flex-shrink: 0; width: 44px; height: 44px; margin: -10px -6px -10px -10px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; border-radius: 10px; }
+.pjc-tick input { width: 24px; height: 24px; margin: 0; cursor: pointer; accent-color: var(--p-okSolid, #1E8E3E); }
+.pjc-tick input:focus-visible { outline: 2px solid var(--p-ring, #007680); outline-offset: 2px; }
+.pjc-tick-static { cursor: default; font-size: 16px; }
+.pjc-tick-static .pjc-box { width: 24px; height: 24px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900; }
+.pjc-tick-static .pjc-box.is-part { background: var(--p-infoBg, #E8F1FB); color: var(--p-infoTx, #1D4ED8); box-shadow: inset 0 0 0 1.5px var(--p-infoLine, rgba(29, 78, 216, .35)); }
+.pjc-tick-static .pjc-box.is-done { background: var(--p-okSolid, #1E8E3E); color: #FFFFFF; }
+.pjc-tick-static .pjc-box.is-locked { background: var(--p-s2, #F2F5F6); box-shadow: inset 0 0 0 1.5px var(--p-line2, #B8C7CA); }
+
+.pjc-text { min-width: 0; flex: 1; }
+.pjc-title { font-size: 14px; font-weight: 800; line-height: 1.3; color: var(--p-tx1, #0C1B1E); overflow-wrap: anywhere; text-wrap: pretty; }
+.pjc-crit { margin-left: 6px; vertical-align: 1px; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px;
+  background: var(--p-badBg, #FDECEC); color: var(--p-badTx, #B42318); box-shadow: inset 0 0 0 1px var(--p-badLine, rgba(180, 35, 24, .4)); }
+.pjc-meta { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--p-tx3, #56696E); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* done rows: struck through and dimmed */
+.pjc-row.is-done { opacity: .62; box-shadow: 0 0 0 1px var(--p-line, #D9E2E4); }
+.pjc-row.is-done .pjc-title { text-decoration: line-through; text-decoration-thickness: 1.5px; color: var(--p-tx3, #56696E); }
+
+/* per-row actions (Part received / Work completed / Close job) + Show details */
+.pjc-actions { margin-top: 8px; padding-left: 34px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pjc-actions:empty { display: none; }
+.pjc-actions > button { min-height: 36px; }
+.pjc-more-btn { display: none; font-size: 12px; font-weight: 800; padding: 0 10px; border-radius: 10px; cursor: pointer;
+  background: transparent; color: var(--p-tx2, #34484C); border: 1px solid var(--p-line, #D9E2E4); }
+.pjc-more-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+.pjc-more { margin-top: 6px; padding-left: 34px; }
+.pjc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+
+/* ── sticky bottom bar ────────────────────────────────────────────────────── */
+.pjc-bar {
+  flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px;
+  padding-bottom: max(10px, env(safe-area-inset-bottom)); background: var(--p-s1, #FFFFFF);
+  box-shadow: 0 -1px 0 var(--p-line, #D9E2E4), 0 -8px 24px rgba(12, 27, 30, .06);
+}
+.pjc-bar-main {
+  flex: 1 1 220px; min-height: 52px; border-radius: 14px; font-size: 15px; font-weight: 900; cursor: pointer; font-variant-numeric: tabular-nums;
+  background: var(--p-s2, #F2F5F6); color: var(--p-tx2, #34484C); border: 1px solid var(--p-line2, #B8C7CA);
+  transition: background-color .15s ease-out, color .15s ease-out, transform .12s ease-out;
+}
+.pjc-bar-main.is-ready { background: var(--p-okSolid, #1E8E3E); color: #FFFFFF; border-color: transparent; }
+.pjc-bar-main:active, .pjc-bar-cancel:active, .pjc-bar-link:active { transform: scale(.97); }
+.pjc-bar-main:focus-visible, .pjc-bar-cancel:focus-visible, .pjc-bar-link:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--p-ring, #007680); }
+.pjc-bar-main[aria-busy] { opacity: .85; cursor: progress; }
+.pjc-bar-link { min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer;
+  background: transparent; color: var(--p-tx2, #34484C); border: 1px solid var(--p-line, #D9E2E4); transition: transform .12s ease-out; }
+.pjc-bar-hint { width: 100%; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--p-tx3, #56696E); }
+.pjc-bar-confirm { width: 100%; display: flex; flex-direction: column; gap: 6px; }
+.pjc-bar-label { font-size: 13px; font-weight: 800; color: var(--p-tx1, #0C1B1E); }
+.pjc-bar-input { width: 100%; border-radius: 12px; padding: 8px 10px; font-size: 15px; resize: vertical; outline: none;
+  background: var(--surface-elevated, #FFFFFF); color: var(--p-tx1, #0C1B1E); border: 1px solid var(--p-line2, #B8C7CA); }
+.pjc-bar-input:focus { border-color: var(--p-ring, #007680); box-shadow: 0 0 0 2px var(--p-ringHalo, rgba(0, 118, 128, .2)); }
+.pjc-bar-err { font-size: 12.5px; font-weight: 800; color: var(--p-badTx, #B42318); }
+.pjc-bar-row { display: flex; gap: 8px; }
+.pjc-bar-cancel { flex: 0 0 auto; min-height: 52px; padding: 0 18px; border-radius: 14px; font-size: 14px; font-weight: 800; cursor: pointer;
+  background: transparent; color: var(--p-tx2, #34484C); border: 1px solid var(--p-line2, #B8C7CA); transition: transform .12s ease-out; }
+
+/* ── phone: the clean checklist; details one tap away ─────────────────────── */
+@media (max-width: 767px) {
+  .pjc-row { padding: 12px; }
+  .pjc-title { font-size: 15px; }
+  .pjc-meta { font-size: 13px; }
+  .pjc-actions > button { min-height: 44px; font-size: 13px !important; padding-left: 14px !important; padding-right: 14px !important; }
+  .pjc-more-btn { display: inline-flex; align-items: center; min-height: 44px; }
+  .pjc-row:not([data-open]) .pjc-more { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pjc-row, .pjc-close, .pjc-bar-main, .pjc-bar-link, .pjc-bar-cancel { transition: none; }
+  .pjc-close:active, .pjc-bar-main:active, .pjc-bar-cancel:active, .pjc-bar-link:active { transform: none; }
+}
