@@ -17,12 +17,22 @@
 const reduced = () => { try { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 const COLORS = ["#15803D", "#2E50D6", "#E8962E", "#4F3FC4", "#22A05A", "#8FA6FF"];
 
+// Lite when the phone reports at most this much memory (GB) or this many CPU cores (was memory <= 2).
+export const LITE_MAX_MEMORY_GB = 4;
+export const LITE_MAX_CORES = 4;
+
 export function isLiteDevice(nav = typeof navigator !== "undefined" ? navigator : undefined, win = typeof window !== "undefined" ? window : undefined) {
   try {
     if (win && win.matchMedia && win.matchMedia("(prefers-reduced-data: reduce)").matches) return true;
     if (!nav) return false;
     if (nav.connection && nav.connection.saveData) return true;
-    return typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2;
+    if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= 2) return true;
+    // 2026-12-15 (owner 23:37, MT a11y/touch pack): a typical 3-4 GB / 4-core Android reported 4 and
+    // still got full blur. Visual extras only (blur, confetti) — content and actions never change.
+    // Browsers only (a window): Node's own navigator reports the build machine's cores.
+    if (!win) return false;
+    if (typeof nav.deviceMemory === "number" && nav.deviceMemory <= LITE_MAX_MEMORY_GB) return true;
+    return typeof nav.hardwareConcurrency === "number" && nav.hardwareConcurrency > 0 && nav.hardwareConcurrency <= LITE_MAX_CORES;
   } catch { return false; }
 }
 

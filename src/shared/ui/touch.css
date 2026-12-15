@@ -54,6 +54,17 @@
   html body .app-shell .page-header .page-header-actions { flex: 1 0 100% !important; order: 9; justify-content: flex-start; gap: 8px; }
 }
 
+/* ── Phone menu taps: 44px (2026-12-16, role sweep) ──────────────────────────
+   The ☰ "Open navigation" button (the only way to the menu / Sign Out for a
+   one-page login such as Department Staff) was 36 × 36, and inside the "All
+   pages" drawer the bell / search buttons were 36 × 36 and each page entry 40px
+   tall. Size only: same buttons, same places, same words. */
+@media screen and (max-width: 767.98px) {
+  html body .nav-menu-btn { width: 44px !important; height: 44px !important; }
+  html body .app-shell .app-sidebar :is(.sb-iconbtn, .sb-search) { min-width: 44px; min-height: 44px; }
+  html body .app-shell .app-sidebar .sb-item { min-height: 44px; }
+}
+
 /* ── B5 · Phone tab bar: readable labels, even rhythm ────────────────────────
    Labels were 10.5px with 20px icons. 12px semibold labels, 24px icons, 2px
    label gap, one 56px row — same five places, same words. */
