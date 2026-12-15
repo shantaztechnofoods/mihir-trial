@@ -5,6 +5,7 @@ import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
+import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import { TC_MAIN_SIGNER_TITLE, TC_MAIN_SIGN_TEXT, TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcMainSignMissing, tcNeedsReason, tcStampSigned } from "./certRules.js";
 import { SrmCertFields } from "./SrmCertFields.jsx";
 import { TC_PHONE_CSS, TcPhoneCheckPoints, TcPhoneModeFields, TcPhoneStepBar, tcStepFills, useTcPhone } from "./TcPhoneForm.jsx";
@@ -522,7 +523,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm" data-tc-fill>
       <style>{TC_SHEET_CSS}</style>
       <style>{TC_PHONE_CSS}</style>
-      <div className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+      <FocusDialog aria-label="Machine Trial Certificate" className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
            style={{ maxWidth: 980, maxHeight: "94vh" }}>
 
         <header className="px-5 md:px-6 py-3.5 border-b border-slate-200 bg-white flex items-center gap-4 flex-shrink-0">
@@ -649,7 +650,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             </div>
           </footer>
         )}
-      </div>
+      </FocusDialog>
     </div>
   );
 }
@@ -665,7 +666,7 @@ export function TrialCertificatePrintModal({ machine, onClose, company = null, c
     <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm"
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <style>{TC_SHEET_CSS}</style>
-      <div className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+      <FocusDialog aria-label="Machine Trial Certificate" className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
            style={{ maxWidth: 980, maxHeight: "94vh" }}>
         <header className="px-5 md:px-6 py-3.5 border-b border-slate-200 bg-white flex items-center gap-3 flex-shrink-0">
           <div className="min-w-0 flex-1">
@@ -686,7 +687,7 @@ export function TrialCertificatePrintModal({ machine, onClose, company = null, c
             <TrialCertificateSheet machine={machine} cert={cert} company={company} />
           </TcPreviewFrame>
         </div>
-      </div>
+      </FocusDialog>
     </div>
   );
 }

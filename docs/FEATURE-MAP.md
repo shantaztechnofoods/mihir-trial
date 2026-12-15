@@ -871,6 +871,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * WhatsApp triggers (when WhatsApp is on): deadline exceeded once per handover `MachinePage.jsx:384`, transfer complete `handlers.js:572`.
 * Permissions: `machines.updateStage`, `machines.finishTransfer`, `machines.accept`, `machines.configDept`, `machines.release`,
   `outward.bom`, `outward.delete`, `inward.submit`; department staff see only their own departments (migration 058).
+* **Accessibility + touch pack** (owner 2026-12-15 23:37, UI only): every Machine Tracker / Pending Jobs / Trial Certificate pop-up is a
+  `FocusDialog` (Tab stays inside, Esc closes where a close exists, focus returns to the opener); after Accept / Finish & Transfer
+  `focusMachineCard` (`shared/ui/focusCard.js`) puts keyboard focus back on the machine card; `shared/ui/a11yTouch.css` drops
+  backdrop blur on phones (≤430px) and in lite mode (`isLiteDevice`: ≤4 GB or ≤4 cores or Save-Data), gives icon / close /
+  Pending Jobs remove buttons a 44 × 44 hit area (invisible `::after`, no layout change) and a ≥3:1 focus ring; no white on amber-600.
 
 ---
 

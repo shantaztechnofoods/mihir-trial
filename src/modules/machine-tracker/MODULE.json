@@ -104,6 +104,7 @@
     "shared/ui/Count.jsx",
     "shared/ui/SignaturePad.jsx",
     "shared/ui/Topbar.jsx",
+    "shared/ui/focusCard.js",
     "shared/ui/toast.js",
     "shared/ui/useDialogFocus.js",
     "shared/ui/useSwap.js",
