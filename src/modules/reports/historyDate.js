@@ -3,12 +3,18 @@
 // the UTC day, so in India "5 Dec 2026" (local midnight = 4 Dec 18:30 UTC)
 // fell outside From=To=2026-12-05, and anything done 00:00-05:30 showed on
 // the previous day.
-import { localIsoDate } from "../../stores/localDate.js";
+//
+// 2026-12-15 (bug hunt) — a plain "2026-12-05" (a Supabase date column) is a
+// calendar day already and is read as written. new Date("2026-12-05") is UTC
+// midnight, so on a device west of UTC it became 4 Dec and the row fell out of
+// From=To=2026-12-05 (same rule as itemDates.js: plain days never shift).
+import { localIsoDate, parseLocalDay } from "../../stores/localDate.js";
 
 export function matchDateRange(dateStr, from, to) {
   if (!from && !to) return true;
   if (!dateStr) return false;
-  const d = new Date(dateStr);
+  const plain = parseLocalDay(dateStr);
+  const d = plain || new Date(dateStr);
   if (isNaN(d.getTime())) return false;
   const day = localIsoDate(d);
   if (from && day < from) return false;
