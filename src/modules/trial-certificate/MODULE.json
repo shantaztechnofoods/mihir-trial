@@ -26,7 +26,8 @@
   "shared": [
     "shared/components/LeadIcon.jsx",
     "shared/printFormat.js",
-    "shared/ui/SignaturePad.jsx"
+    "shared/ui/SignaturePad.jsx",
+    "shared/ui/useDialogFocus.js"
   ],
   "core": {
     "config": [

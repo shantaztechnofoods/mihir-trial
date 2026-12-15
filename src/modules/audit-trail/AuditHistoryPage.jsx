@@ -107,7 +107,10 @@ function shortVal(v) {
   try { return JSON.stringify(v); } catch { return String(v); }
 }
 
-function exportCSV(rows) {
+// The CSV file's text (pure; exported for tests/auditTrailCsvBom.test.mjs).
+// 2026-12-15 (bug hunt) — starts with the UTF-8 byte-order mark, like the History & Reports and
+// Settings exports, so Excel shows ₹, — and → instead of "â‚¹". Header and rows are unchanged.
+export function auditCsvText(rows) {
   const cols = ["timestamp","date","user","role","module","action_type","action","reference","vendor","item_code","qty","amount","old_value","new_value"];
   const head = cols.map((c) => `"${c}"`).join(",");
   const body = rows.map((r) =>
@@ -119,7 +122,11 @@ function exportCSV(rows) {
       shortVal(r.oldValue), shortVal(r.newValue),
     ].map(csvCell).join(",")
   ).join("\n");
-  const blob = new Blob([head + "\n" + body], { type: "text/csv;charset=utf-8;" });
+  return "\ufeff" + head + "\n" + body;
+}
+
+function exportCSV(rows) {
+  const blob = new Blob([auditCsvText(rows)], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a"); a.href = url;
   a.download = `audit_trail_${localIsoDate()}.csv`; a.click();
@@ -478,7 +485,7 @@ export default function AuditHistoryPage() {
                               {r.vendor   && <span><span className="text-slate-500">Vendor:</span> <span className="text-slate-700">{r.vendor}</span></span>}
                               {r.serialNo && <span><span className="text-slate-500">S/N:</span> <span className="text-slate-700 font-mono">{r.serialNo}</span></span>}
                               {r.qty      ? <span><span className="text-slate-500">Qty:</span> <span className="text-slate-700">{r.qty}</span></span> : null}
-                              {r.amount   ? <span><span className="text-slate-600">Amount:</span> <span className="text-green-700 font-mono">₹{r.amount.toLocaleString("en-IN")}</span></span> : null}
+                              {r.amount   ? <span><span className="text-slate-600">Amount:</span> <span className="text-green-700 font-mono">₹{Number.isFinite(Number(r.amount)) ? Number(r.amount).toLocaleString("en-IN") : String(r.amount)}</span></span> : null}
                             </div>
                           )}
                         </div>

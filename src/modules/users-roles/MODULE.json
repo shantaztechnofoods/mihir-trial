@@ -14,7 +14,8 @@
     "stores/adminApi.js"
   ],
   "shared": [
-    "shared/components/PageHeader.jsx"
+    "shared/components/PageHeader.jsx",
+    "shared/ui/useDialogFocus.js"
   ],
   "core": {
     "auth": [
