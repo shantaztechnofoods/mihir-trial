@@ -76,9 +76,10 @@ html body .mt-premium .mt-card-actions > button[data-act="main"][title^="Finish 
 html body .mt-premium .mt-card-actions > [data-act="main"] > button[data-card-accept] {
   box-shadow: 0 1px 2px rgba(17, 24, 39, .14), 0 6px 14px -8px rgba(21, 128, 61, .7) !important;
 }
-/* danger: Delete reads as destructive at a glance (red text, red hairline, faint red wash) */
+/* danger: Delete reads as destructive at a glance (red text, red hairline, faint red wash). Theme text token, not a
+   fixed red: --p-badTx is #B42318 light (6.6:1) and #FF8F86 dark (7.8:1) — a fixed #b42318 was 2.4:1 in dark mode. */
 html body .mt-premium .mt-card-actions > [data-act="danger"] {
-  color: #b42318 !important; border-color: rgba(220, 38, 38, .4) !important; background: rgba(220, 38, 38, .04) !important;
+  color: var(--p-badTx, #b42318) !important; border-color: var(--p-badLine, rgba(220, 38, 38, .4)) !important; background: rgba(220, 38, 38, .04) !important;
 }
 @media (hover: hover) and (pointer: fine) {
   html body .mt-premium .mt-card-actions > [data-act="danger"]:hover { background: rgba(220, 38, 38, .09) !important; border-color: rgba(220, 38, 38, .6) !important; }
@@ -100,6 +101,12 @@ html body .mt-premium .mt-card-sn { font-size: 12px; letter-spacing: .02em; font
 html body .mt-premium .mt-card-timer { font-size: 12px; padding: 2px 8px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
 html body .mt-premium .mt-step-label { font-size: 10px; }
 html body .mt-premium .mt-stage-note { font-size: 11px; }
+
+/* ON HOLD stop on the card stepper: text and ⏸ from the theme text token, not the fixed #C8282E
+   (4.48:1 light, 2.69:1 dark). --p-badTx is #B42318 light (6.6:1) and #FF8F86 dark (7.8:1). */
+html body .mt-premium .mt-card-stages [data-stage-held],
+html body .mt-premium .mt-card-stages [data-stage-held] + .mt-step-label { color: var(--p-badTx, #B91C1C) !important; }
+html body .mt-premium .mt-card-stages [data-stage-held] { border-color: var(--p-badTx, #B91C1C) !important; }
 
 /* one colour meaning for the open-jobs count on every card (coordinator UX audit 6-8, 2026-12-16):
    a count of open jobs is AMBER (waiting work) — on "Pending Jobs · N", "Pending jobs (N)" and the staff

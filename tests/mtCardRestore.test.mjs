@@ -74,7 +74,11 @@ test("polish: tidy groups main · work · records · danger, equal heights, Dele
   assert.match(CSS, /> \[data-act="danger"\] \{ order: 40; margin-left: auto !important; \}/);
   assert.match(CSS, /\{\s*min-height: 40px; display: inline-flex;[^}]*border-radius: 10px !important; font-size: 13px !important;/, "one height, radius and size for every action");
   assert.match(CSS, /\.mt-act-sep \{ flex: 0 0 100%; height: 0; \}/, "phone: each group on its own row");
-  assert.match(CSS, /\[data-act="danger"\] \{\s*color: #b42318 !important;/);
+  // Delete red comes from the theme text token (dark #FF8F86, 7.8:1) — never a fixed red (2.4:1 in dark mode)
+  assert.match(CSS, /\[data-act="danger"\] \{\s*color: var\(--p-badTx, #b42318\) !important;/);
+  const ws = read("src/world-ui.css");
+  assert.match(ws, /--p-badTx: #FF8F86;/, "dark theme defines a light red text token");
+  assert.doesNotMatch(CSS, /\[data-act="danger"\] \{[^}]*color: #/, "no fixed hex text colour on Delete");
   // nothing hidden by the polish
   assert.doesNotMatch(CSS, /mt-card-actions[^{]*\{[^}]*(display:\s*none|visibility:\s*hidden)/);
 });
@@ -83,6 +87,12 @@ test("polish: one colour for the open-jobs count (amber), zero is calm, CRITICAL
   assert.match(CSS, /> \[data-card-jobs\]:not\(\[data-card-issues\]\),[\s\S]*?\.mjs-card-btn\.is-hold\.has \{\s*background: var\(--p-warnBg/);
   assert.match(CSS, /\.mjs-card-btn\.is-hold:not\(\.has\) \{\s*background: var\(--p-s1/);
   assert.match(CSS, /\.mjs-crit,\s*html body \.mt-premium \[data-job-critical-chip\] \{[^}]*--p-badTx/);
+});
+
+test("ON HOLD stop on the stepper uses the theme red text token (AA in light and dark)", () => {
+  assert.match(MP, /data-stage-held=\{heldHere \? "" : undefined\}>\s*\{heldHere \? "⏸"/);
+  assert.match(MP, /className="mt-step-label /, "the held label follows the held circle");
+  assert.match(CSS, /\.mt-card-stages \[data-stage-held\],\s*html body \.mt-premium \.mt-card-stages \[data-stage-held\] \+ \.mt-step-label \{ color: var\(--p-badTx, #B91C1C\) !important; \}/);
 });
 
 test("polish: name / serial / timer hierarchy with tabular numbers", () => {
