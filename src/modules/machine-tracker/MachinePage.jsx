@@ -38,6 +38,8 @@ import { fmtDate, svgDataUri } from "../../shared/format.js";
 import { DISPLAY_STAGES, DISPLAY_STAGE_COLORS, MACHINE_STAGES, STAGE_COLORS, displayStageOf } from "../../shared/machineStages.js";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
+import "../../shared/ui/a11yTouch.css";   // 2026-12-15 (owner 23:37): 44px targets, lite / phone blur off, focus ring, TC check boxes
+import { focusMachineCard } from "../../shared/ui/focusCard.js";   // 2026-12-15 (owner 23:37): focus back on the card after Accept / Finish; 44px targets, lite blur, contrast
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
@@ -691,6 +693,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       // 2026-12-07 — a rack machine goes back on its rack, not "sent to Mechanical".
       if (partial) { offerFollowUpRetry(res, finishVerb({ bomKey: machine.bomKey, toDepartment, backToRack, rackLabel: backToRack ? slotLabel(machine.rackSlot) : "" }), res.handover?.id); return; }
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
+        focusMachineCard(machine.id);   // a11y: keyboard focus returns to the machine card, not <body>
         appreciate(res, { kind: backToRack ? "rack" : "transfer", user: currentUser, toDepartment, onTime: expectedDurationMinutes > 0 && !isOverrun });   // appreciation moment: only after a successful save (visual only)
         sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · Ready` : `${machine.bomKey} sent to ${toDepartment}`,
           { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — an admin sends it to ${toDepartment} from the Rack View`
@@ -830,6 +833,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // 2026-12-06 (review #5) — the count of pending items actually saved.
     const raisedCount = Number.isFinite(res.raisedJobs) ? res.raisedJobs : pendingItemsToRaise.length;
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
+      focusMachineCard(handover.machineId);   // a11y: keyboard focus returns to the machine card, not <body>
       appreciate(res, { kind: handover.toDepartment === "Ready" ? "ready" : "accept", user: currentUser, toDepartment: handover.toDepartment, onTime: !acceptingLate });   // appreciation moment: only after a successful save (visual only)
       sonnerToast.success(`${handover.bomKey} accepted`,
         { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${raisedCount ? ` · ${raisedCount} pending item${raisedCount === 1 ? "" : "s"} raised` : ""}` });
@@ -1496,17 +1500,21 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         [reportMachineId,    () => setReportMachineId(null)],
         [reportDoc,          () => setReportDoc(null)],
         [reportsMenu,        () => setReportsMenu(false)],
+        [attachAsk,          () => !attachAsk?.busy && setAttachAsk(null)],   // 2026-12-15 (owner 23:37): Esc also closes the file ask, rack send ask, Fill Rack and Start Production
         [trialCertModal,    () => setTrialCertModal(null)],
         [trialCertViewModal, () => setTrialCertViewModal(null)],
         [finishModal,        () => !transferBusy && setFinishModal(null)],
         [acceptModal,        () => !acceptModal?.busy && setAcceptModal(null)],
         [duringWorkModal,    () => !duringWorkModal?.busy && setDuringWorkModal(null)],
         [removeRackConfirm,  () => setRemoveRackConfirm(null)],
+        [startProd,          () => setStartProd(null)],
+        [fillSlot,           () => setFillSlot(null)],
         [pullBack,           () => !pullBack?.busy && setPullBack(null)],
         [undoAsk,            () => !undoAsk?.busy && setUndoAsk(null)],
         [holdModal,          () => !holdModal?.busy && setHoldModal(null)],
         [deleteModal,        () => !deleteModal?.busy && setDeleteModal(null)],
         [raiseModal,        () => !raiseBusy && setRaiseModal(null)],
+        [rackSendAsk,        () => !rackSendAsk?.busy && setRackSendAsk(null)],
         [jobsDrawer,         () => setJobsDrawer(null)],
         [jobsSheet,          () => setJobsSheet(null)],
         [rackPanel,          () => setRackPanel(null)],
@@ -2622,7 +2630,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="fixed inset-0 z-40 flex items-start justify-end p-3 sm:p-6 sm:pt-20"
                style={{ background: "rgba(17,24,39,0.30)" }}
                onClick={(e) => e.target === e.currentTarget && setShowCalled(false)}>
-            <div className="w-full max-w-4xl max-h-[82vh] overflow-y-auto rounded-2xl relative"
+            <FocusDialog aria-label="Departments called" className="w-full max-w-4xl max-h-[82vh] overflow-y-auto rounded-2xl relative"
                  style={{ background: "var(--surface-card)", boxShadow: "0 30px 80px rgba(17,24,39,0.25)" }}>
               <button type="button" onClick={() => setShowCalled(false)} aria-label="Close" data-called-close
                       className="absolute top-3 right-3 z-10 w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 text-xs font-bold">✕</button>
@@ -2705,7 +2713,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             No department has been called — nothing is open.
           </div>
         )}
-            </div>
+            </FocusDialog>
           </div>
         )}
 
@@ -2716,7 +2724,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           return (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setIssuePopup(null)}>
               <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.4)" }} />
-              <div className="relative w-full max-w-md max-h-[80vh] overflow-y-auto rounded-2xl p-5"
+              <FocusDialog aria-label="Issue detail" className="relative w-full max-w-md max-h-[80vh] overflow-y-auto rounded-2xl p-5"
                    style={{ background: "var(--surface-card)", border: "1px solid var(--border-subtle)", boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}
                    onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center justify-between mb-4">
@@ -2752,7 +2760,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     );
                   })}
                 </div>
-              </div>
+              </FocusDialog>
             </div>
           );
         })()}
@@ -3081,7 +3089,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             return (
               <div className="rack-panel-backdrop fixed inset-0 z-[65] flex justify-end" style={{ background: "rgba(17,24,39,0.35)" }}
                    onClick={(e) => e.target === e.currentTarget && setRackPanel(null)}>
-                <div role="dialog" aria-label={`${slotLabel(sl.id)} rack details`} className="rack-panel h-full w-full max-w-[560px] flex flex-col" style={{ background: "var(--surface-card)", boxShadow: "-20px 0 60px rgba(17,24,39,0.25)" }}>
+                <FocusDialog role="dialog" aria-label={`${slotLabel(sl.id)} rack details`} className="rack-panel h-full w-full max-w-[560px] flex flex-col" style={{ background: "var(--surface-card)", boxShadow: "-20px 0 60px rgba(17,24,39,0.25)" }}>
                   <div className="flex items-center justify-between px-5 py-3.5 text-white" style={{ background: color }}>
                     <div className="text-[18px] font-black">{slotLabel(sl.id)} Rack Details</div>
                     <button type="button" aria-label="Close" onClick={() => setRackPanel(null)} className="w-9 h-9 rounded-lg flex items-center justify-center text-[18px] font-bold" style={{ background: "rgba(255,255,255,0.15)" }}>✕</button>
@@ -3234,7 +3242,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     <div className="grid grid-cols-3 gap-2">
                       {[
                         { key: "fill", label: "＋ Fill Rack", sub: `Issues ${rack.bom.primary} · own serial`, ok: canFill, bg: "#1d4ed8", fn: doFill, why: sl.status === "empty" && !canFill ? rackFillShortWhy(ownChk, perm) : fillWhy },
-                        { key: "assemble", label: `🔧 ${assembleLabel}`, sub: sl.status === "assembling" ? "Back on this rack" : "Start assembly work", ok: assembleOk && !rackHeld, bg: "#d97706", fn: doAssemble, why: assembleWhy },
+                        { key: "assemble", label: `🔧 ${assembleLabel}`, sub: sl.status === "assembling" ? "Back on this rack" : "Start assembly work", ok: assembleOk && !rackHeld, bg: "#b45309", fn: doAssemble, why: assembleWhy },
                         { key: "send", label: "→ Transfer to Mechanical", sub: "Rack becomes empty", ok: sendOk && !rackHeld, bg: "#15803d", fn: doSend, why: rackHeld ? rackHeld : sl.status !== "assembled" ? "Assemble first" : !canSendFromRack ? "Admin / production head only" : "" },
                       ].map((b) => (
                         <div key={b.key} className="flex flex-col items-center gap-1">
@@ -3272,7 +3280,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       </button>
                     )}
                   </div>
-                </div>
+                </FocusDialog>
               </div>
             );
           })()}
@@ -3947,7 +3955,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                         <td className="py-1.5 pr-3" style={{ color: held > 0 ? "#dc2626" : "#6b7280" }}>
                                           {held > 0 ? `${formatDuration(held)} late` : "on time"}
                                         </td>
-                                        <td className="py-1.5 font-bold" style={{ color: rating ? (rating.rating >= 4 ? "#15803d" : "#dc2626") : "#9ca3af" }}>
+                                        <td className="py-1.5 font-bold" style={{ color: rating ? (rating.rating >= 4 ? "#15803d" : "#dc2626") : "var(--text-dim)" }}>
                                           {rating ? `${rating.rating}/5` : "—"}
                                         </td>
                                       </tr>
@@ -4223,7 +4231,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div data-attach-ask className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
                onClick={(e) => e.target === e.currentTarget && close()}>
-            <div className="w-full max-w-sm rounded-2xl p-5 space-y-3" style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.15)" }}>
+            <FocusDialog aria-label={attachAsk.kind === "upload" ? "Show on customer report" : "Delete file"} className="w-full max-w-sm rounded-2xl p-5 space-y-3" style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.15)" }}>
               {attachAsk.kind === "upload" ? (
                 <>
                   <div className="text-[16px] font-black text-slate-900">Show this on the Customer Progress Report?</div>
@@ -4240,7 +4248,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <button disabled={attachAsk.busy} onClick={close} className="w-full rounded-xl font-black text-slate-800 bg-white border-2 border-slate-300" style={big}>No, keep it</button>
                 </>
               )}
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4258,7 +4266,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           and Close; the report sheet scrolls under it. Print shows only the
           report (see .print-machine-report in index.css). */}
       {reportMachineId && (
-        <div className="mt-report-modal fixed inset-0 z-[95] flex flex-col" role="dialog" aria-label="Machine report"
+        <FocusDialog className="mt-report-modal fixed inset-0 z-[95] flex flex-col" role="dialog" aria-label="Machine report"
              style={{ background: "rgba(17,24,39,0.55)", backdropFilter: "blur(6px)" }}>
           <div className="mt-report-bar flex items-center gap-2 px-3 sm:px-5 py-2.5 flex-shrink-0"
                style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>
@@ -4283,7 +4291,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                  auditLog={auditLog} allUsers={allUsers} generatedBy={currentUser?.fullName || currentUser?.name || currentUser?.username || ""} />
             </div>
           </div>
-        </div>
+        </FocusDialog>
       )}
 
       <div className="mt-sheet-host" style={{ display: "contents" }}>
@@ -4308,7 +4316,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div data-reports-chooser className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(6px)" }}
                onClick={(e) => e.target === e.currentTarget && setReportsMenu(false)}>
-            <div className="w-full max-w-xl rounded-2xl p-5 rpt-menu" style={{ background: "var(--surface-elevated)", border: "1px solid var(--border-subtle)", boxShadow: "0 24px 60px rgba(17,24,39,0.22)" }}>
+            <FocusDialog aria-label="Reports" className="w-full max-w-xl rounded-2xl p-5 rpt-menu" style={{ background: "var(--surface-elevated)", border: "1px solid var(--border-subtle)", boxShadow: "0 24px 60px rgba(17,24,39,0.22)" }}>
               <div className="flex items-start gap-3 mb-4">
                 <div className="flex-1 min-w-0">
                   <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Reports</h3>
@@ -4338,7 +4346,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   Report Center →
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4352,7 +4360,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         const heading = { customer: "Customer report", company: "Company full report", hold: "On hold report", pending: "Pending jobs report" }[reportDoc.kind];
         const deptOptions = [...new Set((pendingHandoverItems || []).map((p) => p.assignedDepartment || "Unassigned"))].sort();
         return (
-          <div className="mt-report-modal fixed inset-0 z-[95] flex flex-col" role="dialog" aria-label={heading} data-report-viewer={reportDoc.kind}
+          <FocusDialog className="mt-report-modal fixed inset-0 z-[95] flex flex-col" role="dialog" aria-label={heading} data-report-viewer={reportDoc.kind}
                style={{ background: "rgba(17,24,39,0.55)", backdropFilter: "blur(6px)" }}>
             <div className="mt-report-bar flex items-center gap-2 px-3 sm:px-5 py-2.5 flex-shrink-0 flex-wrap"
                  style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>
@@ -4398,7 +4406,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 {reportDoc.kind === "pending" && <PendingJobsReport includeDone={pendIncludeDone} dept={pendDept} machineLog={machineLog} pendingHandoverItems={pendingHandoverItems} allUsers={allUsers} settings={settings} generatedBy={by} />}
               </div>
             </div>
-          </div>
+          </FocusDialog>
         );
       })()}
 
@@ -4417,7 +4425,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div data-delete-modal className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && !deleteModal.busy && setDeleteModal(null)}>
-            <div className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
+            <FocusDialog aria-label="Delete this machine" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
               <h3 className="text-base font-black text-red-700 mb-1">Delete this machine?</h3>
               <div data-delete-target className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.3)" }}>
                 <div className="text-[14px] font-black text-slate-900">{m.bomKey}</div>
@@ -4437,7 +4445,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {deleteModal.busy ? "Deleting…" : "Delete machine"}
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4513,7 +4521,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[72] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && !pullBack.busy && setPullBack(null)}>
-            <div className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
+            <FocusDialog aria-label="Pull back" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
               <h3 className="text-base font-black text-slate-800 mb-1">Pull back from {h.toDepartment}</h3>
               <p className="text-[11px] text-slate-500 mb-3">{h.bomKey}{h.serialNo ? ` · S/N ${h.serialNo}` : ""} · sent by {h.fromDepartment}</p>
               <p className="text-[11px] text-slate-600 mb-3">The hand-over to {h.toDepartment} is cancelled and the machine stays with {h.fromDepartment}, which can finish and transfer it again. The cancelled hand-over and your reason stay in the history.</p>
@@ -4530,7 +4538,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {pullBack.busy ? "Pulling back…" : "↩ Pull back machine"}
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4551,7 +4559,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[75] flex items-end sm:items-center justify-center p-3 sm:p-4" data-rack-send-ask
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)", zIndex: 75 }}
                onClick={(e) => e.target === e.currentTarget && !rackSendAsk.busy && setRackSendAsk(null)}>
-            <div role="dialog" aria-modal="true" aria-label="Confirm send" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(21,128,61,0.45)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
+            <FocusDialog role="dialog" aria-modal="true" aria-label="Confirm send" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(21,128,61,0.45)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
               <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Are you sure?</h3>
               <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Send {rackSendAsk.name} to {rackSendAsk.to}?</p>
               <p className="text-[12.5px] mt-1" style={{ color: "var(--text-dim)" }}>The rack becomes empty.</p>
@@ -4565,7 +4573,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {rackSendAsk.busy ? "⏳ Please wait…" : `Yes, send to ${rackSendAsk.to}`}
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4585,7 +4593,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[72] flex items-end sm:items-center justify-center p-3 sm:p-4" data-sender-undo-ask
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && !undoAsk.busy && setUndoAsk(null)}>
-            <div className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(245,158,11,0.5)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
+            <FocusDialog aria-label="Confirm take back" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(245,158,11,0.5)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
               <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Are you sure?</h3>
               <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Take {name} back from {h.toDepartment}?</p>
               <div className="flex gap-2 mt-4">
@@ -4598,7 +4606,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {undoAsk.busy ? "⏳ Please wait…" : "Yes, take it back"}
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4620,7 +4628,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         return (
           <div className="rack-panel-backdrop fixed inset-0 z-[66] flex justify-end" style={{ background: "rgba(17,24,39,0.35)", pointerEvents: jobAction ? "none" : "auto" }}
                onClick={(e) => e.target === e.currentTarget && !jobAction && setJobsDrawer(null)}>
-            <div role="dialog" aria-label={`Pending jobs for ${m?.serialNo || m?.bomKey || "machine"}`} data-jobs-drawer className="rack-panel h-full w-full max-w-[640px] flex flex-col" style={{ background: "var(--surface-card)", boxShadow: "-20px 0 60px rgba(17,24,39,0.25)" }}>
+            <FocusDialog role="dialog" aria-label={`Pending jobs for ${m?.serialNo || m?.bomKey || "machine"}`} data-jobs-drawer className="rack-panel h-full w-full max-w-[640px] flex flex-col" style={{ background: "var(--surface-card)", boxShadow: "-20px 0 60px rgba(17,24,39,0.25)" }}>
               <div className="px-4 sm:px-5 py-4 flex items-center justify-between gap-3" style={{ background: "#b91c1c", color: "#fff" }}>
                 <div>
                   <div className="text-[17px] font-black"><LeadIcon e="⏳" />Pending Jobs · {m?.bomKey || "Machine"}{m?.serialNo ? ` · S/N ${m.serialNo}` : ""}</div>
@@ -4631,7 +4639,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
                 {renderJobBoard(all, { detailsKey: "drawer-completed" })}
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -4727,7 +4735,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   inline value beats both stylesheets. */
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)", zIndex: 96 }}
                onClick={(e) => e.target === e.currentTarget && !jobAction.busy && setJobAction(null)}>
-            <div className="relative w-full max-w-md rounded-2xl p-5 overflow-y-auto" data-job-action-sheet
+            <FocusDialog aria-label={isReceive ? "Part received" : "Work completed"} className="relative w-full max-w-md rounded-2xl p-5 overflow-y-auto" data-job-action-sheet
                  style={{ maxHeight: "calc(100dvh - 32px)", background: "var(--surface-raised)", border: `1px solid ${isReceive ? "rgba(37,99,235,0.35)" : "rgba(22,163,74,0.35)"}`, boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
               <ModalX onClose={() => setJobAction(null)} disabled={!!jobAction.busy} />
               <h3 className="text-base font-black text-slate-800 mb-1">{isReceive ? "Part received" : "Work completed"}</h3>
@@ -4863,7 +4871,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </button>
                 </span>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -5001,7 +5009,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={(e) => e.target === e.currentTarget && setFillSlot(null)}>
-          <div className="w-full max-w-md rounded-2xl p-6 space-y-4"
+          <FocusDialog aria-label="Fill rack" className="w-full max-w-md rounded-2xl p-6 space-y-4"
                style={{ background: "var(--surface-elevated)", border: `1px solid ${f.color}66`, boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg" style={{ background: f.color + "22", color: f.color }}>＋</div>
@@ -5065,7 +5073,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               </div>
             )}
             {fillErr && <div className="text-[11px] font-semibold" style={{ color: "#b91c1c" }}><LeadIcon e="⚠" />{fillErr}</div>}
-          </div>
+          </FocusDialog>
         </div>
         );
       })()}
@@ -5074,7 +5082,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={(e) => e.target === e.currentTarget && setStartProd(null)}>
-          <div className="w-full max-w-md rounded-2xl p-6 space-y-4"
+          <FocusDialog aria-label="Start production" className="w-full max-w-md rounded-2xl p-6 space-y-4"
                style={{ background: "var(--surface-elevated)", border: "1px solid rgba(34,197,94,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg" style={{ background: "rgba(34,197,94,0.15)" }}>▶</div>
@@ -5177,7 +5185,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 ▶ Start Production
               </button>
             </div>
-          </div>
+          </FocusDialog>
         </div>
       )}
 
@@ -5189,7 +5197,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={(e) => e.target === e.currentTarget && setRemoveRackConfirm(null)}>
-          <div className="relative w-full max-w-sm rounded-2xl overflow-hidden"
+          <FocusDialog aria-label="Remove machine from rack" className="relative w-full max-w-sm rounded-2xl overflow-hidden"
                style={{ background: "var(--surface-elevated)", border: "1px solid rgba(239,68,68,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
             <ModalX onClose={() => setRemoveRackConfirm(null)} />
             <div className="px-5 py-4 border-b border-slate-200" style={{ background: "rgba(239,68,68,0.06)" }}>
@@ -5233,7 +5241,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 <LeadIcon e="🗑" />Remove
               </button>
             </div>
-          </div>
+          </FocusDialog>
         </div>
       )}
 
@@ -5674,7 +5682,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
                onClick={(e) => e.target === e.currentTarget && !busy && setDuringWorkModal(null)}>
-            <div className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
+            <FocusDialog aria-label="During-work checks" className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
                  style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)", maxHeight: "90vh" }}>
               <ModalX onClose={() => setDuringWorkModal(null)} disabled={!!busy} />
               <div className="px-6 py-4 border-b border-slate-200 flex-shrink-0"
@@ -5716,7 +5724,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {busy ? "Saving…" : "✓ Save Checks"}
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
@@ -5735,7 +5743,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div data-start-checklist className="modal-backdrop fixed inset-0 z-[97] flex items-center justify-center p-3"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)", zIndex: 97 }}
                onClick={(e) => e.target === e.currentTarget && !busy && setStartChk(null)}>
-            <div className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
+            <FocusDialog aria-label="Before starting work" className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
                  style={{ background: "var(--surface-elevated)", border: "1px solid rgba(217,119,6,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)", maxHeight: "90dvh" }}>
               <ModalX onClose={() => setStartChk(null)} disabled={!!busy} />
               <div className="px-5 py-3 border-b border-slate-200 flex-shrink-0 pr-14"
@@ -5769,11 +5777,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </button>
                 <button data-start-chk-submit data-ready={ready ? "1" : "0"} onClick={submitStartChk} disabled={busy}
                         className="flex-1 text-[14px] font-black h-12 rounded-lg transition-all active:scale-[.98] disabled:opacity-60"
-                        style={ready ? { background: "#d97706", color: "#ffffff", boxShadow: "0 1px 2px rgba(17,24,39,0.14)" } : { background: "#e2e8f0", color: "#64748b" }}>
+                        style={ready ? { background: "#b45309", color: "#ffffff", boxShadow: "0 1px 2px rgba(17,24,39,0.14)" } : { background: "#e2e8f0", color: "#64748b" }}>
                   {busy ? "Please wait…" : idx + 1 < queue.length ? "Save · Next machine" : "🔧 Start Assembly"}
                 </button>
               </div>
-            </div>
+            </FocusDialog>
           </div>
         );
       })()}
