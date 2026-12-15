@@ -85,6 +85,15 @@ export async function serverReachable(fetchFn = typeof fetch !== "undefined" ? f
 // never offline behaves exactly as before.
 export const RECOVER_DELAYS_MS = [0, 300, 800, 1500, 3000];
 let sawOffline = false;
+// 2026-12-16 (fix/lazy-import-recover) — the tab also counts as "has been
+// offline" when the browser said so, even if no page was opened during the
+// outage: the first requests after the Wi-Fi returns can fail then too, and
+// they used to go straight to the reload instead of the backoff retries.
+/** Record that this tab has been offline (called on the browser's "offline" event). */
+export function noteWentOffline() { sawOffline = true; }
+try {
+  if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("offline", noteWentOffline);
+} catch { /* no window events: nothing to listen to */ }
 
 // Some browsers (the CI Chromium, older Safari / Firefox) remember a failed
 // dynamic import: import() of the same URL fails again at once, with no
@@ -113,6 +122,124 @@ function retryFailedStyles(tag) {
 }
 
 const importFresh = (url) => import(/* @vite-ignore */ url);
+
+// 2026-12-16 (fix/lazy-import-recover) — the case the ?erp_retry= retry above
+// cannot reach (owner note 2026-12-16, PR #678): when the Wi-Fi comes back and
+// the first requests fail, a SHARED chunk the page imports (e.g. adminApi, used
+// by Settings AND User Management) can fail and the browser then remembers that
+// failure for the life of the page. The fresh page URL still imports the shared
+// chunk by its plain URL, so every retry failed and the app did its one-time
+// reload — anything unsaved on screen was lost. Now, when the fresh page URL
+// also fails, the page chunk's source is fetched once (with a fresh query), each
+// relative import is pointed at an absolute URL — the plain one when that module
+// loads, else a fresh copy of it, recovered the same way (depth-limited) — and
+// the rewritten page module is imported from a blob: URL. Modules that already
+// loaded keep their one instance (plain URL). A recovered URL is remembered per
+// chunk for the life of the tab, so a later page shares the same copy. Any
+// failure here (new build: 404; cycles; no Blob) falls back to the existing
+// reload-once path, unchanged.
+export const DEEP_RECOVER_MAX_DEPTH = 4;
+const SPEC_RE = /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(["'])(\.{1,2}\/[^"'\s]+?\.js)\2/g;
+const plainUrl = (u) => String(u).split(/[?#]/)[0];
+
+/** Pure: the absolute URLs of the relative .js imports (static, re-export, dynamic) in a chunk. */
+export function chunkDepsOf(code, baseUrl) {
+  const out = new Set();
+  for (const m of String(code).matchAll(SPEC_RE)) {
+    try { out.add(new URL(m[3], baseUrl).href); } catch { /* not a URL */ }
+  }
+  return [...out];
+}
+
+/** Pure: point each relative .js import at `urlFor(absoluteUrl)` (default: the absolute URL). */
+export function rewriteChunkImports(code, baseUrl, urlFor = (u) => u) {
+  return String(code).replace(SPEC_RE, (all, head, q, spec) => {
+    let abs; try { abs = new URL(spec, baseUrl).href; } catch { return all; }
+    return `${head}${q}${urlFor(abs)}${q}`;
+  });
+}
+
+const recovered = new Map();   // plain chunk URL -> Promise<url that imports>
+/** Test helper: forget the recovered chunk URLs of this tab. */
+export function resetChunkRecovery() { recovered.clear(); }
+
+const blobModuleUrl = (code) => URL.createObjectURL(new Blob([code], { type: "text/javascript" }));
+const loads = (p) => p.then(() => true, () => false);
+
+/** A URL from which `url`'s module imports in this tab, even when the browser
+ *  remembers a failed import of it or of a chunk it imports. Rejects when it
+ *  cannot (then the caller keeps its old path). */
+export function recoverChunkUrl(url, {
+  importUrl = importFresh,
+  fetchFn = typeof fetch !== "undefined" ? fetch : undefined,
+  makeModuleUrl = blobModuleUrl,
+  depth = 0,
+  stack = new Set(),
+} = {}) {
+  const key = plainUrl(url);
+  if (recovered.has(key)) return recovered.get(key);
+  const run = (async () => {
+    const tagged = `${key}?erp_retry=${Date.now()}`;
+    if (await loads(importUrl(tagged))) return tagged;      // its imports load: the fresh URL is enough
+    if (depth >= DEEP_RECOVER_MAX_DEPTH || !fetchFn) throw new Error("chunk recovery: give up");
+    const res = await fetchFn(tagged, { cache: "no-store" });
+    if (!res || !res.ok || typeof res.text !== "function") throw new Error("chunk recovery: chunk not served");
+    const code = await res.text();
+    const inner = new Set(stack); inner.add(key);
+    const map = new Map();
+    for (const dep of chunkDepsOf(code, key)) {
+      if (await loads(importUrl(dep))) { map.set(dep, dep); continue; }   // loaded (or loads): keep its one instance
+      if (inner.has(plainUrl(dep))) throw new Error("chunk recovery: import cycle");
+      map.set(dep, await recoverChunkUrl(dep, { importUrl, fetchFn, makeModuleUrl, depth: depth + 1, stack: inner }));
+    }
+    const fresh = makeModuleUrl(rewriteChunkImports(code, key, (u) => map.get(u) || u));
+    if (!(await loads(importUrl(fresh)))) throw new Error("chunk recovery: rewritten chunk failed");
+    return fresh;
+  })();
+  recovered.set(key, run);
+  run.catch(() => { if (recovered.get(key) === run) recovered.delete(key); });
+  return run;
+}
+
+/** Import `url`'s module through recoverChunkUrl. */
+export function recoverChunkDeep(url, opts = {}) {
+  const importUrl = opts.importUrl || importFresh;
+  return recoverChunkUrl(url, { ...opts, importUrl }).then((u) => importUrl(u));
+}
+
+// Before the one unavoidable reload, say so in plain English. Drafts (Inward
+// form, Machine Tracker Accept / Finish) are already saved on every change by
+// their own pages and come back after the reload; nothing here touches them.
+export const RELOAD_NOTICE_TITLE_OFFLINE = "Reconnecting…";
+export const RELOAD_NOTICE_TITLE_UPDATE = "Loading the latest ERP…";
+export const RELOAD_NOTICE_TEXT = "The page reloads in a moment. Drafts saved on this device come back after it.";
+export function showReloadNotice(afterOffline, doc = typeof document !== "undefined" ? document : undefined) {
+  try {
+    if (!doc || !doc.body || !doc.createElement) return null;
+    const box = doc.createElement("div");
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-live", "polite");
+    box.setAttribute("data-erp-reload-notice", afterOffline ? "offline" : "update");
+    box.style.cssText = "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;max-width:calc(100vw - 32px);"
+      + "padding:12px 16px;border-radius:12px;background:var(--surface-card,#fff);color:var(--text-strong,#111827);"
+      + "border:1px solid var(--border-rim,#e5e7eb);box-shadow:0 12px 32px rgba(15,20,28,.16);font:600 14px/1.4 system-ui,sans-serif;";
+    const title = doc.createElement("div");
+    title.textContent = afterOffline ? RELOAD_NOTICE_TITLE_OFFLINE : RELOAD_NOTICE_TITLE_UPDATE;
+    const text = doc.createElement("div");
+    text.textContent = RELOAD_NOTICE_TEXT;
+    text.style.cssText = "font-weight:400;opacity:.8;";
+    box.appendChild(title); box.appendChild(text);
+    doc.body.appendChild(box);
+    return box;
+  } catch { return null; }
+}
+
+/** Reload after the notice has painted (two frames); at once where there are no frames. */
+function reloadAfterPaint() {
+  const raf = typeof window !== "undefined" && typeof window.requestAnimationFrame === "function" ? window.requestAnimationFrame.bind(window) : null;
+  if (raf) raf(() => raf(() => window.location.reload()));
+  else window.location.reload();
+}
 
 function markOffline(e) {
   sawOffline = true;
@@ -175,6 +302,10 @@ function importWithReloadInner(load, recoverDelays, importUrl) {
               const tag = Date.now();
               retryFailedStyles(tag);
               m = await importUrl(`${url}?erp_retry=${tag}`).then((mod) => ({ mod }), (err) => ({ err }));
+              if (m.err && isChunkLoadError(m.err)) {          // a SHARED chunk it imports is the one remembered
+                const deep = await recoverChunkDeep(url, { importUrl }).then((mod) => ({ mod }), () => null);
+                if (deep) m = deep;
+              }
             }
             if (!m.err) { try { sessionStorage.removeItem(FLAG); } catch {} return m.mod; }
             if (!isChunkLoadError(m.err)) { realBug = m.err; break; }   // a real bug: to the error boundary
@@ -182,7 +313,8 @@ function importWithReloadInner(load, recoverDelays, importUrl) {
         }
         if (realBug) throw realBug;
         if (shouldReloadForChunkError(e, sessionStorage)) {
-          window.location.reload();
+          showReloadNotice(sawOffline);                        // say what is happening before the page goes
+          reloadAfterPaint();
           return new Promise(() => {});
         }
       }
