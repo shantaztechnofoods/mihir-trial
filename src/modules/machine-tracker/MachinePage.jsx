@@ -31,6 +31,7 @@ import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
+import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -247,6 +248,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const [jobAction, setJobAction] = useState(null); // { item, action: "receive"|"complete", notes, busy, error }
   // 2026-10-31 — machine whose pending jobs are open in the card drawer.
   const [jobsDrawer, setJobsDrawer] = useState(null); // machine id
+  const [jobsPick, setJobsPick] = useState({ mid: null, ids: [], open: [] }); // 2026-12-15 (owner item 5): ticked rows + opened details in the drawer
   const [jobsSheet, setJobsSheet] = useState(null);   // 2026-12-14 (owner) — machine id whose "Pending jobs" sheet is open
   const [jobsView,  setJobsView]  = useState("open"); // Pending Jobs tab: open | done | all
   const [pullBack,  setPullBack]  = useState(null);   // { handover, reason, busy, error } — admin pull back
@@ -1244,6 +1246,49 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-10-30 / 2026-10-31 — one machine's jobs with their actions. Used by
   // the Pending Jobs tab and by the "Pending Jobs" drawer opened from a
   // machine card (same rows, same Part received / Work completed actions).
+  // 2026-12-15 (owner item 5) — one copy of a job's detail / chips / buttons for the tab and the drawer checklist.
+  const jobDetail = (p) => <JobDetailLines p={p} users={allUsers} />;
+  const jobOrigin = (p) => p.raisedInDepartment ? (<span data-job-origin className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}
+          title="Department where this job was raised">from {p.raisedInDepartment}</span>) : null;
+  const jobChips = (p, chip) => (<>
+      {jobOrigin(p)}
+      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.1)", color: "#b91c1c" }}>
+        {p.assignedDepartment || "Unassigned"}
+      </span>
+      {p.critical && (
+        <span data-job-critical-chip className="text-[10px] font-black px-2 py-0.5 rounded-full"
+              style={{ background: "rgba(220,38,38,0.12)", color: "#b91c1c", border: "1px solid rgba(220,38,38,0.4)" }}
+              title="Classified critical when it was raised">CRITICAL</span>
+      )}
+      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: chip.bg, color: chip.fg }}>{chip.label}</span>
+  </>);
+  const jobActions = (p) => (<>
+      {onReceivePendingItem && pendingItemIsPart(p) && canReceiveJob(p) && p.status === "open" && !p.receivedAt && (
+        <button data-needs-net type="button" onClick={() => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" })}
+                className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
+                style={{ background: "rgba(37,99,235,0.08)", border: "1px solid rgba(37,99,235,0.35)", color: "#1d4ed8" }}>
+          <LeadLabel text="📦 Part received" />
+        </button>
+      )}
+      {canCompleteJob(p) && onResolvePendingItem && p.status === "open" && !pendingItemIsPart(p) && (
+        <button data-needs-net type="button" onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}
+                className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
+                style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
+          Work completed
+        </button>
+      )}
+      {canCompleteJob(p) && onResolvePendingItem && pendingJobNeedsClose(p) && (
+        <button data-needs-net data-job-close type="button" onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}
+                className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
+                style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
+          Close job
+        </button>
+      )}
+  </>);
+  // 2026-12-15 (owner item 5) — drawer checklist (JobChecklist.jsx); a tick only where the per-row done button shows (same canCompleteJob gate).
+  const pickFor = (st) => (sameId(st.mid, jobsDrawer) ? st : { mid: jobsDrawer, ids: [], open: [] });
+  const setPick = (fn) => setJobsPick((prev) => ({ ...fn(pickFor(prev)), mid: jobsDrawer }));
+  const renderCheckGroup = (m, list, key) => <JobChecklistGroup key={key} machine={m} list={list} pick={pickFor(jobsPick)} setPick={setPick} canTick={(p) => !!onResolvePendingItem && jobCanBulkDone(p, canCompleteJob)} renderActions={jobActions} renderDetail={jobDetail} renderOrigin={jobOrigin} />;
   const renderJobGroup = (m, list, key) => {
     return (
                   <div key={key} className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
@@ -1276,68 +1321,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <div key={p.id} data-job-row={p.id} data-job-kind={pendingItemIsPart(p) ? "part" : "work"} className="px-3 py-2.5 flex items-start gap-3 flex-wrap">
                             <div className="flex-1 min-w-[200px]">
                               <div className="text-[12px] text-slate-800 font-semibold">{p.description}</div>
-                              {(p.itemCode || p.itemName) && (
-                                <div className="mt-1 text-[10.5px] text-slate-500" data-job-part>
-                                  Part {p.itemCode
-                                    ? <><span className="font-mono font-bold text-slate-700">{p.itemCode}</span>{p.itemName ? ` · ${p.itemName}` : ""}</>
-                                    : <span className="font-bold text-slate-700">{p.itemName}</span>}
-                                  {p.qty != null ? ` × ${p.qty}` : ""}
-                                  {p.qty != null && (Number(p.receivedQty) || 0) > 0 ? <span data-job-qty> · {p.receivedQty} received · <b>{pendingItemRemaining(p)} pending</b></span> : null}
-                                  {p.partSerialNo ? <> · part S/N <span className="font-mono font-bold text-slate-700">{p.partSerialNo}</span></> : null}
-                                  {!p.itemCode && p.itemName ? " · not in Item Master" : ""}
-                                </div>
-                              )}
-                              {p.critical && p.criticalChecks && p.criticalChecks.mode && (
-                                <div data-job-mode className="mt-1 text-[10.5px] text-slate-500">
-                                  Critical option: {(CRITICAL_MODES.find(([k]) => k === p.criticalChecks.mode) || [])[1]}
-                                </div>
-                              )}
-                              {p.criticalChecks && Array.isArray(p.criticalChecks.points) && p.criticalChecks.points.length > 0 && (
-                                <div data-job-checks className="mt-1 text-[10.5px] text-slate-600">
-                                  Check points at Outward: {p.criticalChecks.points.filter((x) => x.ok).length}/{p.criticalChecks.points.length} ticked
-                                  {" — "}{p.criticalChecks.points.map((x) => `${x.ok ? "✓" : "☐"} ${x.text}`).join(" · ")}
-                                </div>
-                              )}
-                              {/* Permanent history: original reason, receive remark, completion. */}
-                              <JobHistory item={p} users={allUsers} />
+                              {jobDetail(p)}
                             </div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {p.raisedInDepartment && (
-                                <span data-job-origin className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}
-                                      title="Department where this job was raised">
-                                  from {p.raisedInDepartment}
-                                </span>
-                              )}
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(239,68,68,0.1)", color: "#b91c1c" }}>
-                                {p.assignedDepartment || "Unassigned"}
-                              </span>
-                              {p.critical && (
-                                <span data-job-critical-chip className="text-[10px] font-black px-2 py-0.5 rounded-full"
-                                      style={{ background: "rgba(220,38,38,0.12)", color: "#b91c1c", border: "1px solid rgba(220,38,38,0.4)" }}
-                                      title="Classified critical when it was raised">CRITICAL</span>
-                              )}
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: chip.bg, color: chip.fg }}>{chip.label}</span>
-                              {onReceivePendingItem && pendingItemIsPart(p) && canReceiveJob(p) && p.status === "open" && !p.receivedAt && (
-                                <button data-needs-net type="button" onClick={() => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" })}
-                                        className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
-                                        style={{ background: "rgba(37,99,235,0.08)", border: "1px solid rgba(37,99,235,0.35)", color: "#1d4ed8" }}>
-                                  <LeadLabel text="📦 Part received" />
-                                </button>
-                              )}
-                              {canCompleteJob(p) && onResolvePendingItem && p.status === "open" && !pendingItemIsPart(p) && (
-                                <button data-needs-net type="button" onClick={() => setJobAction({ item: p, action: "complete", notes: "", busy: false, error: "" })}
-                                        className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
-                                        style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
-                                  Work completed
-                                </button>
-                              )}
-                              {canCompleteJob(p) && onResolvePendingItem && pendingJobNeedsClose(p) && (
-                                <button data-needs-net data-job-close type="button" onClick={() => setJobAction({ item: { ...p, receivedAt: p.receivedAt || new Date().toISOString() }, action: "complete", notes: "Part fully received", busy: false, error: "" })}
-                                        className="text-[10.5px] font-bold px-2.5 py-1 rounded-lg border transition-all"
-                                        style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.35)", color: "#15803d" }}>
-                                  Close job
-                                </button>
-                              )}
+                              {jobChips(p, chip)}
+                              {jobActions(p)}
                             </div>
                           </div>
                         );
@@ -1352,6 +1340,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // work when marked Work completed. Used by the Pending Jobs tab and the
   // machine drawer; rows and actions come from renderJobGroup.
   const renderJobBoard = (items, { detailsKey = "completed" } = {}) => {
+    const group = detailsKey === "drawer-completed" ? renderCheckGroup : renderJobGroup;   // 2026-12-15 (owner item 5): the drawer reads as a checklist
     const list = Array.isArray(items) ? items : [];
     const openParts = list.filter((p) => pendingItemIsOpen(p) && pendingItemIsPart(p));
     const openWork  = list.filter((p) => pendingItemIsOpen(p) && !pendingItemIsPart(p));
@@ -1368,7 +1357,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </div>
         {arr.length === 0
           ? <div className="rounded-lg px-3 py-2.5 text-[11px] font-semibold" style={{ background: "rgba(22,163,74,0.06)", color: "#15803d" }}>{empty}</div>
-          : byMach(arr).map(({ id, m, list: l }) => renderJobGroup(m, l, `${key}-${id}`))}
+          : byMach(arr).map(({ id, m, list: l }) => group(m, l, `${key}-${id}`))}
       </section>
     );
     return (
@@ -1385,8 +1374,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             {donePartsL.length + doneWorkL.length === 0
               ? <div className="text-[11px] italic px-1">Nothing completed yet.</div>
               : <>
-                  {donePartsL.length > 0 && <div data-jobs-done-group="parts"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed parts</div><div className="space-y-2">{byMach(donePartsL).map(({ id, m, list: l }) => renderJobGroup(m, l, `dp-${id}`))}</div></div>}
-                  {doneWorkL.length > 0 && <div data-jobs-done-group="work"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed work</div><div className="space-y-2">{byMach(doneWorkL).map(({ id, m, list: l }) => renderJobGroup(m, l, `dw-${id}`))}</div></div>}
+                  {donePartsL.length > 0 && <div data-jobs-done-group="parts"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed parts</div><div className="space-y-2">{byMach(donePartsL).map(({ id, m, list: l }) => group(m, l, `dp-${id}`))}</div></div>}
+                  {doneWorkL.length > 0 && <div data-jobs-done-group="work"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed work</div><div className="space-y-2">{byMach(doneWorkL).map(({ id, m, list: l }) => group(m, l, `dw-${id}`))}</div></div>}
                 </>}
           </div>
         </details>
@@ -4609,16 +4598,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="rack-panel-backdrop fixed inset-0 z-[66] flex justify-end" style={{ background: "rgba(17,24,39,0.35)", pointerEvents: jobAction ? "none" : "auto" }}
                onClick={(e) => e.target === e.currentTarget && !jobAction && setJobsDrawer(null)}>
             <FocusDialog role="dialog" aria-label={`Pending jobs for ${m?.serialNo || m?.bomKey || "machine"}`} data-jobs-drawer className="rack-panel h-full w-full max-w-[640px] flex flex-col" style={{ background: "var(--surface-card)", boxShadow: "-20px 0 60px rgba(17,24,39,0.25)" }}>
-              <div className="px-4 sm:px-5 py-4 flex items-center justify-between gap-3" style={{ background: "#b91c1c", color: "#fff" }}>
-                <div>
-                  <div className="text-[17px] font-black"><LeadIcon e="⏳" />Pending Jobs · {m?.bomKey || "Machine"}{m?.serialNo ? ` · S/N ${m.serialNo}` : ""}</div>
-                  <div className="text-[11px] opacity-90">{openPartsN} part{openPartsN === 1 ? "" : "s"} · {open.length - openPartsN} work pending · {done.length} completed · now in {m?.status === "completed" ? "Ready" : (m?.currentDepartment || m?.stage || "—")}</div>
-                </div>
-                <button type="button" aria-label="Close" onClick={() => setJobsDrawer(null)} className="w-9 h-9 rounded-lg text-[18px] font-black" style={{ background: "rgba(255,255,255,0.18)", color: "#fff" }}>✕</button>
-              </div>
+              <JobsDrawerHead machine={m} parts={openPartsN} work={open.length - openPartsN} done={done.length} onClose={() => setJobsDrawer(null)} />{/* 2026-12-15 (owner item 5): machine + serial once */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
                 {renderJobBoard(all, { detailsKey: "drawer-completed" })}
               </div>
+              <JobsDrawerDoneBar jobs={all} machine={m} pick={pickFor(jobsPick)} setPick={setPick} canComplete={canCompleteJob} resolve={onResolvePendingItem} toast={showToast} />
             </FocusDialog>
           </div>
         );
