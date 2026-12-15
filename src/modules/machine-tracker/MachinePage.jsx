@@ -5428,7 +5428,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <TrialCertificatePrintModal
           machine={trialCertViewModal}
           company={rptCompany(settings)}
-          onClose={() => setTrialCertViewModal(null)} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo}
+          onClose={() => setTrialCertViewModal(null)} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} members={trialGroupMembers(machineLog, trialCertViewModal)}
         />
       )}
 

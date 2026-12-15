@@ -657,7 +657,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
 // Read-only view of an already-saved certificate. Print/PDF never saves.
 export function TrialCertificatePrintModal({ machine, onClose, company = null, currentUser = null, onSaveTrialVideo = null, members = null }) {
   // 2026-12-14 (owner 17:56) — the saved trial video (QR on the sheet); Admin can replace it here too.
-  const [video, setVideo] = useState(() => tvExisting(machine, null, machine.trialCertificate));
+  const [video, setVideo] = useState(() => tvExisting(machine, members, machine.trialCertificate));   // 2026-12-15 (owner 13:42): joined trial — same video as the group (#633)
   const saved = machine.trialCertificate;
   if (!saved) return null;
   const cert = tvCertWithVideo(saved, video);
