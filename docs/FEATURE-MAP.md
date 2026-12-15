@@ -765,6 +765,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   pending items and (Accept) the signature; dashed perforation with side notches (`boardingPass.css`), a slide-up entrance (phone: the
   shared bottom sheet; laptop replaces the pop) and the confirm button as the one wide primary action. No extra success message
   (owner rejected item 8): the existing toast + appreciation moment stay. Reduced motion: no slide. Every field, button, gate and handler unchanged. Test `tests/mtBoardingPass.test.mjs`.
+* **Phone compact header** (owner approved item 4, 2026-12-15 23:20, UI only, logic unchanged): on a phone (<= 430 px) the Machine
+  Tracker top bar shrinks to a slim **Machine Tracker + ⋯** strip while a finger scrolls the list down (`data-mt-hd="collapsed"`): the
+  route subtitle, the Reports / Departments called / Settings row and the theme switch slide and fade away (transform + opacity only,
+  nothing below moves); any scroll up, the top of the page, the **⋯** button (`ensureMoreButton`, `data-mt-hd-more`, "Show all top buttons")
+  or keyboard focus brings the full bar back. Programmatic scrolls never collapse it; prefers-reduced-motion switches instantly; laptop
+  and tablet unchanged. Every button keeps its own handler and gate. `installCompactHeader` (run by `useMtMotion`; `MachinePage.jsx` unchanged) / `nextHeaderCollapsed` / `createHeaderController` (`mtHeader.js`),
+  `mtHeader.css`. Tests `tests/mtCompactHeader.test.mjs`, `tests/e2e/mt-compact-header.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
