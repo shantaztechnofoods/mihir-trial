@@ -951,6 +951,16 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   "…could NOT be put back into stock. Ask Stores to add N back.", is a failed save and audit `pending_item_issue_undo_failed` (E2,
   `pendingStockSafety.js` `returnIssuedStock`). **Part received** sends one key per dialog (`newReceiptKey`): a retry after a lost
   answer is not recorded twice (E3; DB `receive_pending_part_once`, migration 090; falls back to `receive_pending_part` without 090).
+* **Checklist drawer + Mark selected done** (owner item 5, 2026-12-15 23:20, locked module, owner-approved): the drawer opened by
+  **Mark jobs done · N** (`data-jobs-drawer`, `JobChecklist.jsx`: `JobsDrawerHead`, `JobChecklistGroup`, `JobsDrawerDoneBar`) shows the machine + serial once in its header (`data-jobs-drawer-head`); each row is a
+  tick box + short title + one muted line department · reason (`jobCheckTitle` / `jobCheckMeta`, `jobChecklist.js`); done rows are
+  struck through and dimmed; on a phone the row detail (origin, part line, check points, history) is behind **Show details**
+  (`data-check-more`), on desktop it stays visible. A sticky bottom bar **Mark selected done · N** (`MarkSelectedDoneBar.jsx`,
+  `data-bulk-done`) asks one remark (**What was done?**, `data-bulk-remark`; starts as "Part fully received" when every ticked row is a
+  fully received part) and calls the EXISTING `handleResolvePendingItem` once per ticked row (`runMarkSelectedDone`); failures say
+  NOT SAVED and stay ticked. Only rows that show today's per-row **Work completed** / **Close job** can be ticked (`jobCanBulkDone`, same
+  `canCompleteJob` gate); a part still to arrive keeps **Part received**. No new database logic, no new permission. Every per-row
+  button stays. The Pending Jobs tab keeps its layout. Test `tests/pendingJobsChecklist.test.mjs`.
 
 ---
 
