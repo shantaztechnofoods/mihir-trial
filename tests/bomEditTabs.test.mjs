@@ -131,3 +131,18 @@ test("Trial report: three numbered steps and exactly one Save trial report butto
   assert.equal((src.match(/onClick=\{save\}|save\(\)/g) || []).length >= 1, true);
   assert.ok(!/<button[^>]*disabled=\{busy \|\| !dirty\}[^>]*onClick=\{save\}/.test(src), "Save is never a dead button; with no change it explains");
 });
+
+// 2026-12-16 (follow-up to item 7): on a phone the Reset / Save bar sticks above the Save BOM footer; laptop unchanged.
+test("Trial report: phone-only sticky Save bar sits above the Save BOM footer; the save message lives in the bar", () => {
+  const src = read("src/modules/bom/BomTrialReport.jsx");
+  const phone = src.match(/@media \(max-width:767\.98px\)\{([\s\S]*?)\n\}/);
+  assert.ok(phone, "phone media block");
+  assert.match(phone[1], /\.bts-bar\{order:1;position:sticky;bottom:var\(--bts-footer-h,72px\)/, "bar pinned above the 72px Save BOM footer");
+  const outside = src.replace(phone[0], "");
+  assert.ok(!/\.bts-bar\{[^}]*position:sticky/.test(outside), "laptop: the bar is not sticky");
+  assert.match(src, /className="bte-note bts-msg" role="status"/, "save message inside the bar, so it shows next to Save");
+  const css = read("src/index.css");
+  assert.match(css, /\.org-edit-footer \{ position: sticky; bottom: 0;/, "Save BOM footer is the sticky bottom bar this offset assumes");
+  const h = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: {}, bomDefs: {}, canEdit: true, onSave() {} });
+  assert.equal((h.match(/>Save trial report</g) || []).length, 1, "still exactly one Save trial report");
+});

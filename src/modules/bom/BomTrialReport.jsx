@@ -113,6 +113,15 @@ const CSS = `
 .bts-acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
 .bts-save{min-width:180px}
 .bts-save[aria-disabled="true"]{background:#86c29b;border-color:#86c29b}
+.bts-msg{flex-basis:100%}
+/* Phone (2026-12-16, follow-up to item 7): the Reset / Save bar moves under the sections and stays
+   pinned just above the drawer's sticky Save BOM footer (.org-edit-footer, 72px), so a long form never
+   needs a scroll back up. Offset = the footer's height; the footer owns the bottom edge, so the iPhone
+   home-bar inset is never added twice. Laptop (>767px) is unchanged: the bar stays above the sections. */
+@media (max-width:767.98px){
+  .btr{display:flex;flex-direction:column}
+  .bts-bar{order:1;position:sticky;bottom:var(--bts-footer-h,72px);z-index:2;padding:8px 0;background:var(--surface-page,#f4f6fa);box-shadow:0 -8px 12px -10px rgba(17,24,39,.35)}
+}
 @media (max-width:640px){
   .bts-acts{margin-left:0;width:100%;display:grid;grid-template-columns:1fr 1.4fr}
   .bts-acts .bte-btn{min-height:48px;font-size:15px;min-width:0}
@@ -337,8 +346,8 @@ export function BomTrialReportStep({ bomKey, bom, bomDefs = {}, isSrm = false, c
             {busy ? "Saving…" : "Save trial report"}
           </button>
         </div>
+        {msg && <div className="bte-note bts-msg" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
       </div>
-      {msg && <div className="bte-note" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
       <div className="btr-grid">
         <div className="space-y-3 min-w-0" data-bte-builder="">
           {tpl.sections.map((sec) => <SectionCard key={sec.id} sec={sec} setTpl={setTpl} />)}
