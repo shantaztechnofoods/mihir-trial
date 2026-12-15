@@ -6,6 +6,9 @@
 // machineDeptTimer from that machine's departmentEnteredAt). The certificate machine keeps the time
 // its popup showed; who / stage / certificate / narration / partly-sent skip are unchanged.
 // No DB change: handover_events stores the minutes the app sends (handoverStore.js).
+// Guardian (PR #648 review): the DB CHECK handover_narration_when_over (021) refuses an over-target
+// hand-over with no reason — so the certificate asks for the reason when ANY joined machine still in
+// Trial is over its own target (trialGroupOverrun), and the group send refuses before anything moves.
 // Run:  node --experimental-test-module-mocks --test tests/mtTrialGroupOwnTime.test.mjs
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +24,8 @@ mock.module(new URL("../src/supabase/client.js", import.meta.url).href, {
 });
 
 const H = await import("../src/modules/machine-tracker/trialGroupHandlers.js");
-const { machineDeptTimer } = await import("../src/utils/handoverLogic.js");
+const { machineDeptTimer, trialGroupOverrun } = await import("../src/utils/handoverLogic.js");
+const C = await import("../src/modules/trial-certificate/certRules.js");
 const { finishTrialWithGroup, trialTimeOf } = H;
 
 // Wednesday 2026-12-16 15:00 IST — a working day, well inside working hours.
@@ -42,8 +46,9 @@ const send = async (log, machine) => {
 };
 
 test("trialTimeOf is the single-send formula: machineDeptTimer from the machine's own entry, per-machine target first", () => {
-  assert.deepEqual(trialTimeOf(b, WF, NOW), { expectedDurationMinutes: 120, actualDurationMinutes: machineDeptTimer(b, 120, NOW).actualMinutes });
-  assert.deepEqual(trialTimeOf(c, WF, NOW), { expectedDurationMinutes: 600, actualDurationMinutes: machineDeptTimer(c, 600, NOW).actualMinutes });
+  const tb = machineDeptTimer(b, 120, NOW), tc = machineDeptTimer(c, 600, NOW);
+  assert.deepEqual(trialTimeOf(b, WF, NOW), { expectedDurationMinutes: 120, actualDurationMinutes: tb.actualMinutes, overrunMinutes: tb.overrunMinutes });
+  assert.deepEqual(trialTimeOf(c, WF, NOW), { expectedDurationMinutes: 600, actualDurationMinutes: tc.actualMinutes, overrunMinutes: tc.overrunMinutes });
   assert.equal(trialTimeOf(T(9, "x", null), {}, NOW).expectedDurationMinutes, 0);
 });
 
@@ -88,4 +93,60 @@ test("single machine and callers without timeFor: payload passed through exactly
 test("Machine Tracker passes each machine's own time into the group send", () => {
   const src = readSrc("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(src, /finishTrialWithGroup\(onFinishTransfer, machineLog, machine,[\s\S]{0,900}?\(x\) => trialTimeOf\(x, workflow, nowTick\)\)/);
+});
+
+// ── Guardian case: certificate machine UNDER its target, joined peer OVER its own target ──
+const under = T(11, "SZKM1", "2026-12-16T08:30:00Z");   // 1 h in Trial: under the 120-min target
+const late  = T(12, "SZKM2", "2026-12-15T03:45:00Z");   // since yesterday: over target
+const tUnder = trialTimeOf(under, WF, NOW);
+
+test("fixture: certificate machine is under target, the peer is over its own target", () => {
+  assert.equal(tUnder.overrunMinutes, 0);
+  assert.ok(trialTimeOf(late, WF, NOW).overrunMinutes > 0);
+});
+
+test("certificate asks for the reason when a joined machine is over ITS OWN target (same tcNeedsReason / tcConfirmBlock)", () => {
+  const g = trialGroupOverrun([under, late], under, WF, NOW);
+  assert.equal(g.isOverrun, true);
+  assert.equal(g.overrunMinutes, trialTimeOf(late, WF, NOW).overrunMinutes);
+  assert.deepEqual(g.labels, ["M-10 · S/N SZKM2"]);
+  assert.equal(C.tcNeedsReason({ isOverrun: false || g.isOverrun, editOnly: false }), true);
+  assert.equal(C.tcConfirmBlock({ isOverrun: g.isOverrun, editOnly: false, narration: "" }), C.TC_REASON_REQUIRED_TEXT);
+  assert.equal(C.tcNeedsReason({ isOverrun: g.isOverrun, editOnly: true }), false, "a correction still needs no reason");
+  // Not counted: the certificate machine itself, a peer already sent (hand-over waiting), a peer under target, no group.
+  assert.equal(trialGroupOverrun([late, under], late, WF, NOW).isOverrun, false);
+  assert.equal(trialGroupOverrun([under, { ...late, pendingHandoverId: 9 }], under, WF, NOW).isOverrun, false);
+  assert.equal(trialGroupOverrun([under, b], under, { dept_durations: { Trial: { minutes: 100000 } } }, NOW).isOverrun, false);
+  assert.equal(trialGroupOverrun(null, under, WF, NOW).isOverrun, false);
+});
+
+test("group send with an over-target peer and NO reason is refused before anything moves (DB would reject the insert)", async () => {
+  const calls = [];
+  const r = await finishTrialWithGroup(async (p) => { calls.push(p); return { success: true }; }, [under, late], under,
+    { machineId: 11, fromDepartment: "Trial", toDepartment: "Ready", ...tUnder, overrunNarration: "", trialCertificate: {} }, () => "", (x) => trialTimeOf(x, WF, NOW));
+  assert.equal(r.success, false);
+  assert.match(r.error, /SZKM2: Trial took longer than the target — write the reason to continue\./);
+  assert.equal(calls.length, 0);
+});
+
+test("with the reason, every over-target machine is sent with it (DB CHECK satisfied on every hand-over)", async () => {
+  const calls = [];
+  const r = await finishTrialWithGroup(async (p) => { calls.push(p); return { success: true }; }, [under, late], under,
+    { machineId: 11, fromDepartment: "Trial", toDepartment: "Ready", ...tUnder, overrunNarration: "waited for flour", trialCertificate: {} }, () => "", (x) => trialTimeOf(x, WF, NOW));
+  assert.equal(r.success, true, r.error);
+  assert.deepEqual(calls.map((p) => p.machineId), [11, 12]);
+  for (const p of calls) {
+    const over = Math.max(0, p.actualDurationMinutes - p.expectedDurationMinutes);
+    assert.ok(over === 0 || String(p.overrunNarration || "").trim(), `machine ${p.machineId}: overrun ${over} needs a reason`);
+  }
+  assert.ok(calls[1].actualDurationMinutes > calls[1].expectedDurationMinutes);
+  assert.equal(calls[1].overrunNarration, "waited for flour");
+});
+
+test("Trial Certificate popup uses the group overrun for the existing reason box", () => {
+  const src = readSrc("src/modules/trial-certificate/TrialCertificateModal.jsx");
+  assert.match(src, /const groupOver = trialGroupOverrun\(trialGroup, machine, workflow, nowTick\);/);
+  assert.match(src, /const needReason = tcNeedsReason\(\{ isOverrun: isOverrun \|\| groupOver\.isOverrun, editOnly \}\);/);
+  assert.match(src, /const reasonBlock = tcConfirmBlock\(\{ isOverrun: isOverrun \|\| groupOver\.isOverrun, editOnly, narration \}\);/);
+  assert.match(src, /narration: needReason \? narration\.trim\(\) : ""/);
 });
