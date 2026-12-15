@@ -6,6 +6,20 @@ import { changePasswordError, MIN_PASSWORD_LENGTH } from "../../auth/userEditLog
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getSupabase } from "../../supabase/client.js";
 import { failMessage } from "../../utils/failMessage.js";
+import { useDialogFocus } from "../ui/useDialogFocus.js";
+
+// a11y + phone fit (2026-12-15, fix/profile-dialogs-a11y): My Profile and Change Password are
+// real modal dialogs (role, name, focus move / trap / restore, Esc closes), the panel never grows
+// past the screen (its body scrolls, the buttons stay reachable at 360x560), the ✕ has a name and
+// a 44px tap area, and every field label is tied to its input. UI only: no save logic changed.
+const DIALOG_PANEL_STYLE = { maxHeight: "calc(100dvh - 32px)", display: "flex", flexDirection: "column" };
+function useEscClose(onClose, blocked = false) {
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape" && !blocked) { e.stopPropagation(); onClose(); } };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose, blocked]);
+}
 
 function fmtDateTime(iso) {
   if (!iso) return "Never";
@@ -40,6 +54,16 @@ export default function UserProfileMenu({ collapsed = false }) {
     return () => document.removeEventListener("mousedown", handler);
   }, [isOpen]);
 
+  // When My Profile / Change Password closes, focus goes back to the account-menu button.
+  // (The menu item that opened the pop-up is gone by then — the dropdown closes first —
+  // and Change Password's autoFocus field is what useDialogFocus would otherwise remember.)
+  const anyDialogOpen = showProfileModal || showPasswordModal;
+  const hadDialog = useRef(false);
+  useEffect(() => {
+    if (hadDialog.current && !anyDialogOpen) { try { triggerRef.current?.focus({ preventScroll: true }); } catch { /* gone */ } }
+    hadDialog.current = anyDialogOpen;
+  }, [anyDialogOpen]);
+
   // Close on Escape
   useEffect(() => {
     if (!isOpen) return;
@@ -69,6 +93,8 @@ export default function UserProfileMenu({ collapsed = false }) {
         onClick={() => setIsOpen((v) => !v)}
         className={`sb-user-trigger w-full flex items-center gap-2.5 px-2 py-2 rounded-xl transition-all ${collapsed ? "justify-center" : ""} ${isOpen ? "is-open" : ""}`}
         title={collapsed ? `${displayName} — ${roleLabel}` : ""}
+        aria-label={collapsed ? `${displayName}, ${roleLabel}: account menu` : undefined}
+        aria-expanded={isOpen}
       >
         {/* Avatar */}
         <div className="relative flex-shrink-0">
@@ -307,6 +333,10 @@ function ProfileModal({ user, roleLabel, roleColor, onClose, onSave }) {
   const inputStyle = { background: "#ffffff", border: "1px solid rgba(15,20,28,0.14)", color: "#0f141c" };
   const initials = (fullName || user.username || "U").split(/\s+/).map((s) => (s.match(/[A-Za-z0-9]/) || [""])[0]).join("").slice(0, 2).toUpperCase() || "U";
 
+  const panelRef = useRef(null);
+  useDialogFocus(panelRef, { initial: "dialog" });
+  useEscClose(onClose);
+
   const handleSave = () => {
     const e = {};
     if (!fullName.trim()) e.fullName = "Required";
@@ -316,13 +346,15 @@ function ProfileModal({ user, roleLabel, roleColor, onClose, onSave }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: "rgba(15,20,28,0.45)", backdropFilter: "blur(4px)" }}>
-      <div className="w-full max-w-md rounded-2xl overflow-hidden user-menu-anim"
-           style={{ background: "#ffffff", border: "1px solid rgba(15,20,28,0.10)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="profile-dialog-title" tabIndex={-1} data-profile-dialog
+           className="w-full max-w-md rounded-2xl overflow-hidden user-menu-anim outline-none"
+           style={{ ...DIALOG_PANEL_STYLE, background: "#ffffff", border: "1px solid rgba(15,20,28,0.10)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
         {/* Header */}
-        <div className="p-5" style={{ background: `linear-gradient(135deg,${roleColor}12,${roleColor}04)`, borderBottom: "1px solid rgba(15,20,28,0.08)" }}>
+        <div className="p-5 flex-shrink-0" style={{ background: `linear-gradient(135deg,${roleColor}12,${roleColor}04)`, borderBottom: "1px solid rgba(15,20,28,0.08)" }}>
           <div className="flex items-center justify-between mb-4">
-            <h3 className="font-bold text-sm" style={{ color: "#0f141c" }}>My Profile</h3>
-            <button onClick={onClose} className="text-lg leading-none transition-colors" style={{ color: "#6b7280" }}>✕</button>
+            <h3 id="profile-dialog-title" className="font-bold text-sm" style={{ color: "#0f141c" }}>My Profile</h3>
+            <button type="button" onClick={onClose} aria-label="Close My Profile"
+              className="w-11 h-11 -m-3 flex items-center justify-center rounded-full text-lg leading-none transition-colors" style={{ color: "#6b7280" }}>✕</button>
           </div>
           <div className="flex items-center gap-3">
             <div className="w-14 h-14 rounded-full flex items-center justify-center text-base font-black"
@@ -338,33 +370,33 @@ function ProfileModal({ user, roleLabel, roleColor, onClose, onSave }) {
         </div>
 
         {/* Body */}
-        <div className="p-5 space-y-3.5">
+        <div className="p-5 space-y-3.5 overflow-y-auto min-h-0" style={{ flex: "1 1 auto" }}>
           <div>
-            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Full Name *</label>
-            <input value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} style={inputStyle} />
+            <label htmlFor="profile-full-name" className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Full Name *</label>
+            <input id="profile-full-name" value={fullName} onChange={(e) => setFullName(e.target.value)} className={inputCls} style={inputStyle} />
             {errors.fullName && <div className="text-red-600 text-[12px] mt-1">{errors.fullName}</div>}
           </div>
           <div>
-            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Mobile</label>
-            <input value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="e.g. 9876543210"
+            <label htmlFor="profile-mobile" className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Mobile</label>
+            <input id="profile-mobile" value={mobile} onChange={(e) => setMobile(e.target.value)} placeholder="e.g. 9876543210"
                    className={inputCls} style={inputStyle} />
           </div>
           <div>
-            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Username</label>
-            <input value={user.username} disabled className={inputCls}
+            <label htmlFor="profile-username" className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Username</label>
+            <input id="profile-username" value={user.username} disabled className={inputCls}
                    style={{ ...inputStyle, opacity: 0.6, cursor: "not-allowed" }} />
             <div className="text-[12px] mt-1" style={{ color: "#6b7280" }}>Username cannot be changed</div>
           </div>
           <div>
-            <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Role</label>
-            <input value={roleLabel} disabled className={inputCls}
+            <label htmlFor="profile-role" className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Role</label>
+            <input id="profile-role" value={roleLabel} disabled className={inputCls}
                    style={{ ...inputStyle, opacity: 0.6, cursor: "not-allowed" }} />
             <div className="text-[12px] mt-1" style={{ color: "#6b7280" }}>Contact admin to change role</div>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex gap-2.5 p-5" style={{ borderTop: "1px solid rgba(15,20,28,0.08)" }}>
+        <div className="flex gap-2.5 p-5 flex-shrink-0" style={{ borderTop: "1px solid rgba(15,20,28,0.08)" }}>
           <button onClick={onClose}
             className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all"
             style={{ background: "#faf8f5", border: "1px solid rgba(15,20,28,0.12)", color: "#475569" }}>
@@ -426,6 +458,10 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
     return                  { score: 3, label: "Strong", color: "#15803d" };
   })();
 
+  const panelRef = useRef(null);
+  useDialogFocus(panelRef);
+  useEscClose(onClose, saving);
+
   const handleSave = async () => {
     if (saving) return;
     setError("");
@@ -468,35 +504,37 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center px-4" style={{ background: "rgba(15,20,28,0.45)", backdropFilter: "blur(4px)" }}>
-      <div className="w-full max-w-sm rounded-2xl overflow-hidden user-menu-anim"
-           style={{ background: "#ffffff", border: "1px solid rgba(15,20,28,0.10)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
-        <div className="p-5" style={{ borderBottom: "1px solid rgba(15,20,28,0.08)" }}>
+      <div ref={panelRef} role="dialog" aria-modal="true" aria-labelledby="password-dialog-title" tabIndex={-1} data-password-dialog
+           className="w-full max-w-sm rounded-2xl overflow-hidden user-menu-anim outline-none"
+           style={{ ...DIALOG_PANEL_STYLE, background: "#ffffff", border: "1px solid rgba(15,20,28,0.10)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
+        <div className="p-5 flex-shrink-0" style={{ borderBottom: "1px solid rgba(15,20,28,0.08)" }}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2.5">
               <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base"
                    style={{ background: "rgba(217,32,40,0.08)", color: "#d92028" }}>🔐</div>
               <div>
-                <h3 className="font-bold text-sm" style={{ color: "#0f141c" }}>Change Password</h3>
+                <h3 id="password-dialog-title" className="font-bold text-sm" style={{ color: "#0f141c" }}>Change Password</h3>
                 <p className="text-[12px] mt-0.5" style={{ color: "#64748b" }}>Update your account password</p>
               </div>
             </div>
-            <button onClick={onClose} className="text-lg leading-none transition-colors" style={{ color: "#6b7280" }}>✕</button>
+            <button type="button" onClick={onClose} aria-label="Close Change Password"
+              className="w-11 h-11 -m-3 flex items-center justify-center rounded-full text-lg leading-none transition-colors" style={{ color: "#6b7280" }}>✕</button>
           </div>
         </div>
 
         {success ? (
-          <div className="px-5 py-10 text-center">
+          <div className="px-5 py-10 text-center" role="status">
             <div className="text-4xl mb-3">✅</div>
             <div className="text-sm font-bold mb-1" style={{ color: "#15803d" }}>Password Changed</div>
             <div className="text-[12px]" style={{ color: "#64748b" }}>Your password has been updated successfully</div>
           </div>
         ) : (
           <>
-            <div className="p-5 space-y-3.5">
+            <div className="p-5 space-y-3.5 overflow-y-auto min-h-0" style={{ flex: "1 1 auto" }}>
               <div>
-                <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Current Password</label>
+                <label htmlFor="pw-current" className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Current Password</label>
                 <div className="relative">
-                  <input type={showCur ? "text" : "password"} value={currentPw}
+                  <input id="pw-current" type={showCur ? "text" : "password"} value={currentPw}
                     onChange={(e) => { setCurrentPw(e.target.value); setError(""); }}
                     placeholder="Enter current password" className={inputCls} style={inputStyle} autoFocus />
                   <button type="button" onClick={() => setShowCur((v) => !v)}
@@ -507,9 +545,9 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
                 </div>
               </div>
               <div>
-                <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>New Password</label>
+                <label htmlFor="pw-new" className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>New Password</label>
                 <div className="relative">
-                  <input type={showNew ? "text" : "password"} value={newPw}
+                  <input id="pw-new" type={showNew ? "text" : "password"} value={newPw}
                     onChange={(e) => { setNewPw(e.target.value); setError(""); }}
                     placeholder={`Min ${MIN_PASSWORD_LENGTH} characters`} className={inputCls} style={inputStyle} />
                   <button type="button" onClick={() => setShowNew((v) => !v)}
@@ -529,8 +567,8 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
                 )}
               </div>
               <div>
-                <label className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Confirm New Password</label>
-                <input type={showNew ? "text" : "password"} value={confirmPw}
+                <label htmlFor="pw-confirm" className="block text-[12px] font-semibold mb-1.5 uppercase tracking-wide" style={{ color: "#64748b" }}>Confirm New Password</label>
+                <input id="pw-confirm" type={showNew ? "text" : "password"} value={confirmPw}
                   onChange={(e) => { setConfirmPw(e.target.value); setError(""); }}
                   placeholder="Repeat new password" className="w-full px-3 py-2.5 rounded-lg text-sm outline-none transition-all" style={inputStyle} />
                 {confirmPw && confirmPw !== newPw && (
@@ -539,14 +577,14 @@ function ChangePasswordModal({ user, onClose, onLocalSave, onSupabaseSaved }) {
               </div>
 
               {error && (
-                <div className="px-3 py-2 rounded-lg text-[12px]"
+                <div role="alert" className="px-3 py-2 rounded-lg text-[12px]"
                      style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.22)", color: "#b91c1c" }}>
                   {error}
                 </div>
               )}
             </div>
 
-            <div className="flex gap-2.5 p-5" style={{ borderTop: "1px solid rgba(15,20,28,0.08)" }}>
+            <div className="flex gap-2.5 p-5 flex-shrink-0" style={{ borderTop: "1px solid rgba(15,20,28,0.08)" }}>
               <button onClick={onClose} disabled={saving}
                 className="flex-1 py-2 rounded-xl text-xs font-semibold transition-all"
                 style={{ background: "#faf8f5", border: "1px solid rgba(15,20,28,0.12)", color: "#475569", opacity: saving ? 0.5 : 1 }}>
