@@ -442,6 +442,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   ("Tap to rename"), single fields / speeds / ↑ ↓ folded under "Customise fields", "+ Add field" opens a tiny form, and a live
   "Certificate preview" (`TrialCertPreview`, model `bom/trialPreviewModel.js` → `trialPreviewModel`) beside the builder on a laptop
   and above it on a phone; hidden sections are listed under the preview. Same template and save as below.
+* **Trial report — 3 steps, one Save** (owner 2026-12-15 23:20, item 7): `BomTrialReportStep` shows three numbered steps
+  ("Choose which checks show", "Add a field", "Preview") and ONE "Save trial report" (was a long paragraph + two Save buttons calling the
+  same `save`). Same `handleSaveBomTrialTemplate`, same template; with no change, Save says "No changes to save yet" and saves nothing.
 * **Checklists tab — easier** (owner 2026-12-14 17:47): `BomChecklistsPanel` shows per department "n/2 lists made", and names the two
   lists by when workers tick them — "When accepting" (Before receive) and "When sending" (Before transfer); an empty list says what to
   type and tap; ↑ ↓ reorder also on a phone (own row of 44 px buttons).
