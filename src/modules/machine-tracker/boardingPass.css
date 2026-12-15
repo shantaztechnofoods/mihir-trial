@@ -1,0 +1,104 @@
+/* src/modules/machine-tracker/boardingPass.css — "boarding pass" look for the Finish & Transfer and
+   Accept sheets (owner-approved item 6, 2026-12-15 23:20). UI only.
+   Motion: transform / opacity only, 200-300 ms ease-out; under prefers-reduced-motion it is
+   instant (no translate, no scale). Tested by tests/mtBoardingPass.test.mjs. */
+
+.bp-dialog { --bp-sheet: var(--paper, #fff); --bp-ink: var(--ink, #0B1220); --bp-ink3: var(--ink-3, #667085);
+  --bp-line: var(--line, #E6E8EC); --bp-ok: var(--ok, #12804A); --bp-ok-wash: var(--ok-wash, #ECF7F1);
+  --bp-wait: var(--wait, #B45309); --bp-wait-wash: var(--wait-wash, #FFF6EA);
+  --bp-bad: var(--bad, #C8282E); --bp-bad-wash: var(--bad-wash, #FDF0F0); }
+
+/* ── The ticket ─────────────────────────────────────────────────────────── */
+.bp-ticket { position: relative; border: 1px solid var(--bp-line); border-radius: 18px; background: var(--bp-sheet);
+  color: var(--bp-ink); box-shadow: 0 1px 2px rgba(11, 18, 32, .05), 0 8px 24px -16px rgba(11, 18, 32, .22); }
+.bp-top { padding: 14px 16px 14px; }
+.bp-model { font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--bp-ink3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bp-serial { margin-top: 2px; font: 700 22px/1.15 ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-variant-numeric: tabular-nums; letter-spacing: .01em; color: var(--bp-ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bp-route { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 10px; margin-top: 14px; }
+.bp-stop { min-width: 0; display: flex; flex-direction: column; }
+.bp-stop.is-to { text-align: right; align-items: flex-end; }
+.bp-k { font-size: 12px; font-weight: 600; color: var(--bp-ink3); }
+.bp-v { font-size: 22px; line-height: 1.15; font-weight: 800; letter-spacing: -.01em; color: var(--bp-ink);
+  max-width: 100%; overflow-wrap: anywhere; }
+.bp-stop.is-to .bp-v { color: var(--bp-ok); }
+.bp-arrow { width: 44px; height: 44px; border-radius: 999px; display: grid; place-items: center; margin-bottom: -6px;
+  color: var(--bp-ok); background: var(--bp-ok-wash); }
+
+/* Perforation: a dashed tear line with a half-circle notch on each edge.
+   The notches are drawn in the sheet colour over the ticket border. */
+.bp-perf { position: relative; height: 0; border-top: 2px dashed var(--bp-line); margin: 0 14px; }
+.bp-perf::before, .bp-perf::after { content: ""; position: absolute; top: -12px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--bp-sheet-out, var(--bp-sheet)); border: 1px solid var(--bp-line); }
+.bp-perf::before { left: -26px; clip-path: inset(0 0 0 50%); }
+.bp-perf::after { right: -26px; clip-path: inset(0 50% 0 0); }
+
+.bp-stats-k { padding: 10px 16px 0; font-size: 12px; font-weight: 600; color: var(--bp-ink3); text-align: center; }   /* the "Time" label the old box had */
+.bp-stats { display: grid; margin: 0; padding: 12px 8px 10px; text-align: center; }
+.bp-stats-k + .bp-stats { padding-top: 4px; }
+.bp-stats > div { min-width: 0; padding: 0 4px; }
+.bp-stats dt { font-size: 12px; font-weight: 600; color: var(--bp-ink3); }
+.bp-stats dd { margin: 2px 0 0; font-size: 15px; font-weight: 800; color: var(--bp-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.bp-stats .is-bad dd { color: var(--bp-bad); }
+.bp-stats .is-ok dd { color: var(--bp-ok); }
+.bp-stats .is-wait dd { color: var(--bp-wait); }
+
+.bp-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 12px; justify-content: center; }
+.bp-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 2px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 700; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.bp-chip i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: 0 0 auto; }
+.bp-chip.is-ok { color: var(--bp-ok); background: var(--bp-ok-wash); }
+.bp-chip.is-wait { color: var(--bp-wait); background: var(--bp-wait-wash); }
+.bp-chip.is-bad { color: var(--bp-bad); background: var(--bp-bad-wash); }
+.bp-chip.is-info { color: var(--bp-ink3); background: var(--sunk, #F0F2F5); }
+
+/* ── One clear primary action: the confirm button grows, Cancel stays quiet ── */
+.bp-dialog .bp-foot { gap: 10px; }
+.bp-dialog .bp-foot > span { flex: 1 1 auto; min-width: 0; display: flex; justify-content: flex-end; }
+/* Phone, and any screen up to 1000 px tall (laptops): a compact stub, so the first fields of the sheet
+   (Accept: people + signature pad) stay where they were reachable before the ticket existed */
+@media (max-width: 767.98px), (max-height: 1000px) {
+  .bp-top { padding: 10px 14px 8px; }
+  .bp-id { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .bp-id .bp-serial { order: -1; flex: 0 1 auto; margin-top: 0; }
+  .bp-id .bp-model { flex: 1 1 0; min-width: 0; }
+  .bp-model { font-size: 11.5px; }
+  .bp-serial { font-size: 18px; }
+  .bp-route { margin-top: 6px; }
+  .bp-k { font-size: 11.5px; }
+  .bp-v { font-size: 18px; }
+  .bp-arrow { width: 36px; height: 36px; margin-bottom: -4px; }
+  .bp-stats-k { padding-top: 8px; }
+  .bp-stats { padding: 8px 6px; }
+  .bp-stats > div { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0 5px; }
+  .bp-stats > .is-bare dt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }   /* the chip says it; the label stays for screen readers */
+  /* Accept: the signature pad must stay in view on open; the pending list, step ticks and progress bar below already say the same */
+  [data-boarding-pass="accept"] .bp-chips { display: none; }
+  .bp-stats dd { margin: 0; font-size: 14px; }
+  .bp-stats .bp-chip { min-height: 22px; padding: 1px 8px; }
+  .bp-chips { padding: 0 10px 10px; gap: 4px; }
+  .bp-chip { min-height: 22px; padding: 1px 8px; font-size: 11.5px; }
+}
+@media (max-width: 767.98px) {
+  .bp-dialog .bp-foot > span > button { width: 100%; min-height: 56px !important; border-radius: 16px !important; }
+  .bp-dialog .bp-foot > .mt-cancel { flex: 0 0 auto; min-height: 56px !important; border-radius: 16px !important; }
+}
+@media (max-width: 359.98px) { .bp-v { font-size: 16px; } .bp-arrow { width: 32px; height: 32px; } }
+
+/* ── Entrance: gentle slide-up (phone: the shared bottom-sheet slide already runs;
+   laptop: replaces the scale "pop" for these two sheets). The ticket rises a beat later. ── */
+@media (prefers-reduced-motion: no-preference) {
+  @media (min-width: 768px) {
+    .modal-backdrop > .bp-dialog { animation: bp-up 280ms var(--ease-enter, cubic-bezier(.23, 1, .32, 1)) backwards; }
+  }
+  .bp-dialog .bp-ticket { animation: bp-rise 300ms var(--ease-enter, cubic-bezier(.23, 1, .32, 1)) 70ms backwards; }
+  .bp-dialog .bp-arrow svg { animation: bp-nudge 420ms var(--ease-enter, cubic-bezier(.23, 1, .32, 1)) 220ms backwards; }
+}
+@keyframes bp-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes bp-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes bp-nudge { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop > .bp-dialog, .bp-dialog .bp-ticket, .bp-dialog .bp-arrow svg { animation: none; }
+}
