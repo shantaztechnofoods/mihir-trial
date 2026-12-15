@@ -465,6 +465,17 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `pos` passed in read-only from `app/App.jsx` (`OrderChip` in `PendingPage.jsx`). Tests: `tests/pendingOrderStatus.test.mjs`.
   Not shown in Machine Tracker yet.
 * Permissions `pending.fulfill`, `pending.clear`.
+* **Parts arrived for machines — Issue now** (2026-12-16, owner 00:00): a panel at the top of Pending Stock (`PartsArrivedPanel.jsx`,
+  pure selector `partsArrivedIssue.js` `partsArrivedForIssue`) lists every open Stores-owed part job (part not issued at BOM Outward,
+  owner rule 7: `source` not_issued / that description / owed + Stores) whose Item Master stock now covers the FULL owed qty, oldest job
+  first (a younger job never jumps the queue). It lists only what `handleIssuePendingPart` would accept (open, never received, item + qty,
+  machine known, exact item code). Each row: item × qty, code, machine BOM + serial, holding department, stock, and the EXISTING
+  **Issue now → Confirm issue × qty** (same handler `handleIssuePendingPart`, same gate `canDo("outward","bom")` as the Rack View).
+  Nothing owed → no panel; owed but not in stock → "No owed parts have arrived yet" with the count still owed. Main bell alert
+  `parts_arrived_issue` (`partsArrivedIssueBell`): "<item> arrived · N machines waiting", one per item, only for logins with Outward → BOM,
+  opens Pending Stock (the store keeper has no Machine Tracker, rule 44); dismissible per alert (id = item + jobs + qty).
+  Read-only and derived: no new write, no new permission, Inward / PO receive handlers unchanged; the `part_arrived` "collect from Store"
+  bell (§10) is unchanged. Test `tests/partsArrivedIssue.test.mjs`.
 * **Give one line** reduces that line's own row (by id) when a machine has two lines with the same item code (2026-12-07 bug hunt;
   before, the first line was saved and both were reduced on screen). Tests `tests/inwardPendingHunt.test.mjs`.
 * **Two devices, one line** (2026-12-07, data safety C-6): Give one line / Give All save the pending row only while its qty is still
@@ -1345,6 +1356,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 90. Machine Tracker report screens load on demand; phone text floor 12 / 13 px in the tracker (2026-12-11, item 10).
 91. Machine card "Pending jobs (N)" sheet (parts | departments), red ON HOLD banner with department, checklist remarks that travel with the machine, Part received with serial for critical + Received by + signature (2026-12-14, owner 11:54 / 11:57; §9).
 92. Active Builds card timeline: red HOLD pill (pause icon, tooltip "On hold in <dept> — <reason>") and amber "Waiting accept" / red "Accept · Late" pill right on the stuck stage (`timelineFlags`, `machine-tracker/timelineFlags.js`; 2026-12-14, owner 13:37; §9).
+93. Pending Stock "Parts arrived for machines" list with Issue now + bell `parts_arrived_issue` for parts owed by Stores that are in stock again (2026-12-16, §6).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
