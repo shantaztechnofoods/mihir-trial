@@ -51,6 +51,7 @@ import { TimeRing } from "./TimeRing.jsx";
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
+import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
@@ -418,8 +419,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const showToast = (text, sub, priority) => {
     const p = priority || "info";
     const dur = p === "urgent" ? 6000 : p === "warning" ? 4500 : 3000;
-    setToast({ text, sub, priority: p });
-    setTimeout(() => setToast(null), dur);
+    showOwnToast(setToast, { text, sub, priority: p }, dur);   // 2026-12-15: an older toast's timer never clears a newer one
   };
   // Big red message when any save did not reach the server.
   useEffect(() => {
@@ -805,8 +805,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     } catch (e) {
       res = { success: false, error: (e && e.message) || "Accept failed." };
     } finally {
-      if (!res || res.success === false) draftOutcomeRef.current.accept.failed = true;
+      if ((!res || res.success === false) && !isBusyResult(res)) draftOutcomeRef.current.accept.failed = true;
     }
+    // 2026-12-15 — a second tap while the first Accept is still saving: keep the
+    // sheet on "Saving…"; the first save's own answer closes or re-enables it.
+    if (isBusyResult(res)) return;
     // Remember the receiving crew for the next machine into this department.
     // Only on a confirmed accept.
     if (res && res.success !== false) {
@@ -1659,6 +1662,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (shortSel.length) { setStartErr(`Cannot start — still waiting for components: ${shortSel.map((m) => m.serialNo || m.bomKey).join(", ")}. Receive the pending stock first.`); return; }
     const key = startProd.key;
     startWithChecklist(ids, (res) => {
+      if (isBusyResult(res)) return;   // 2026-12-15: second Assemble tap while the first is saving — ignored
       if (res?.success === false) { setStartErr(res.error || "Failed to start production"); return; }
       showToast(`${key} — ${res.count} machine(s) into production`, (res.serials || []).join(", ") || "Assembly stage active");
       setStartProd(null); setStartErr("");
@@ -3046,6 +3050,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 if (pend.length) { showToast("Waiting for material", `${pend.length} component(s) still to collect`, "urgent"); return; }
                 if (crate.state === "pending") { showToast("Fill the R crate first", `${slotLabel(pairSlotOf(sl.setId))} — ${rKey} for ${m.serialNo || m.bomKey || "this machine"}`, "urgent"); return; }
                 startWithChecklist([m.id], (res) => {
+                  if (isBusyResult(res)) return;   // 2026-12-15: second Assemble tap while the first is saving — ignored
                   if (res && res.success === false) { showToast("Could not start assembly", res.error || "Check your internet and try again.", "urgent"); return; }
                   showToast(`${slotLabel(sl.id)} — ${m.serialNo || m.bomKey}`, "Assembly started. The machine keeps this rack until it is sent to Mechanical.");
                 });
@@ -3128,7 +3133,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   return (
                                     <span className="inline-flex items-center gap-1">
                                       <button data-needs-net type="button" data-pending-action="confirm" disabled={busy}
-                                              onClick={async () => { setPendIssueBusy(p2.id); const r = await onIssuePendingPart(p2.id); setPendIssueBusy(null); setPendIssueAsk(null);
+                                              onClick={async () => { setPendIssueBusy(p2.id); const r = await settleSave(() => onIssuePendingPart(p2.id), "Could not issue."); setPendIssueBusy(null); setPendIssueAsk(null);
                                                 if (!r || r.success === false) showToast("Could not issue", (r && r.error) || "Check your internet and try again.", "urgent");
                                                 else showToast(`${p2.itemName || p2.itemCode} × ${p2.qty} issued`, r.partial ? r.error : `${m.serialNo || m.bomKey} — stock deducted once, job completed`); }}
                                               className="text-[10.5px] font-bold px-2 py-1 rounded-md text-white disabled:opacity-50" style={{ background: "#b45309" }}>{busy ? "Issuing…" : `Confirm issue × ${p2.qty}`}</button>
@@ -4401,7 +4406,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         const submit = async () => {
           if (deleteModal.busy) return;
           setDeleteModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-          const r = await onDeleteMachine({ machineId: m.id, reason: deleteModal.reason.trim() });
+          const r = await settleSave(() => onDeleteMachine({ machineId: m.id, reason: deleteModal.reason.trim() }), "Could not delete.");
           if (r && r.success === false) { setDeleteModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not delete." } : prev); return; }
           setDeleteModal(null);
           showToast(`${m.bomKey}${m.serialNo ? ` · S/N ${m.serialNo}` : ""} deleted`);
@@ -4445,7 +4450,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const whyErr = holdModal.release ? releaseReasonError(holdModal.reason) : holdReasonError(holdModal.chip, holdModal.reason);
           if (whyErr) { setHoldModal((prev) => prev ? { ...prev, error: holdModal.release ? whyErr : whyErr === "Write the reason." ? whyErr : "Write why the machine is being put on hold — or pick a reason." } : prev); try { document.querySelector("[data-hold-reason]")?.focus(); } catch { /* ignore */ } return; }
           setHoldModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-          const r = await onSetMachineHold({ machineId: m.id, hold: !holdModal.release, reason: why });
+          const r = await settleSave(() => onSetMachineHold({ machineId: m.id, hold: !holdModal.release, reason: why }));
           if (r && r.success === false) { setHoldModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setHoldModal(null);
           showToast(`${m.bomKey}${m.serialNo ? ` · S/N ${m.serialNo}` : ""} ${holdModal.release ? "released from hold" : "put ON HOLD"}`);
@@ -4497,7 +4502,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           if (pullBack.busy) return;
           if (!pullBack.reason.trim()) { setPullBack((prev) => prev ? { ...prev, error: "Write the reason for pulling this machine back." } : prev); return; }
           setPullBack((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-          const r = await onPullBackHandover({ handoverId: h.id, reason: pullBack.reason.trim() });
+          const r = await settleSave(() => onPullBackHandover({ handoverId: h.id, reason: pullBack.reason.trim() }), "Could not pull back.");
           if (r && r.success === false) { setPullBack((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not pull back." } : prev); return; }
           setPullBack(null);
           showToast(`${h.bomKey}${h.serialNo ? ` · S/N ${h.serialNo}` : ""} pulled back`, `Stays in ${h.fromDepartment} · hand-over to ${h.toDepartment} cancelled`);
@@ -4569,7 +4574,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         const yes = async () => {
           if (undoAsk.busy) return;
           setUndoAsk((prev) => prev ? { ...prev, busy: true } : prev);
-          const r = await onPullBackHandover({ handoverId: h.id, bySender: true });
+          const r = await settleSave(() => onPullBackHandover({ handoverId: h.id, bySender: true }), "Could not take it back.");
           setUndoAsk(null);
           if (r && r.success === false) { showToast("Cannot undo", r.error || "Could not take it back.", "urgent"); return; }
           showToast("Taken back", `${name} is back in ${h.fromDepartment}`);
@@ -4701,9 +4706,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 ? { kind: "serial", critical: true, serials: filledSerials, ...(checkPoints.length ? { checkPoints } : {}), ...signed }
                 : { kind: "checkbox", critical, verified: true, checkPoints, ...(filledSerials.length ? { serials: filledSerials } : {}), ...signed })
             : null;
-          const r = isReceive
+          const r = await settleSave(async () => (isReceive   // 2026-12-15: a thrown save never leaves this dialog stuck on "Please wait"
             ? await onReceivePendingItem(p.id, { qty: recvQty, notes: jobAction.notes.trim(), verification, clientRef: recvKey })
-            : await onResolvePendingItem(p.id, { notes: jobAction.notes.trim() });
+            : await onResolvePendingItem(p.id, { notes: jobAction.notes.trim() })));
           if (r && r.success === false) { setJobAction((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setJobAction(null);
           // 2026-12-06 — a received part is fitted to the machine: the receipt

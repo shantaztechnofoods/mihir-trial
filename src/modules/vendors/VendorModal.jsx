@@ -17,7 +17,14 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
     window.addEventListener("keydown", h);
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
-  const [form, setForm] = useState(isEdit ? { ...initialVendor } : {
+  // fix/vendor-profile-form (2026-12-15): a vendor read from the database has leadDays / performance null
+  // when blank (vendorsStore.fromRow). null in an <input value> is an uncontrolled input (React warns, and
+  // the first keystroke flips it to controlled); blank text fields are "" here, the saved values unchanged.
+  const [form, setForm] = useState(isEdit ? {
+    ...initialVendor,
+    leadDays:    initialVendor.leadDays    ?? "",
+    performance: initialVendor.performance ?? "",
+  } : {
     name: "", contactPerson: "", phone: "", email: "", gst: "", location: "", category: "",
     paymentTerms: "30 days", status: "active", priority: "Approved", leadDays: "", performance: "",
     address: "", notes: "", rating: 4.0, years: 1, annualValue: "₹0", poCount: 0,
@@ -28,7 +35,7 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
 
   const handleSave = () => {
     const e = {};
-    if (!form.name.trim())  e.name  = "Required";
+    if (!String(form.name ?? "").trim())  e.name  = "Required";
     // POs, item links and vendor stats find a vendor by its NAME, so two
     // vendors with the same name got their POs and totals mixed together.
     else {
