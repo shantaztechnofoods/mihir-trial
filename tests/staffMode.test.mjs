@@ -44,7 +44,7 @@ test("staff dashboard: department header, the four sections, and no-department m
 });
 
 test("staff actions reuse the existing modals and are permission-gated; buttons are touch sized", () => {
-  const sd = mp.slice(mp.indexOf("{staffMode && <DeferredBoard stamp={boardStamp} render={() => {"), mp.indexOf("data-staff-dashboard") + 20000);
+  const sd = mp.slice(mp.indexOf("{staffMode && <DeferredBoard stamp={boardStamp} render={() => {"), mp.indexOf("data-staff-dashboard") + 20500);   // 2026-12-15: +500 for the "Only an admin can accept into Ready" note
   assert.match(sd, /const canAccept\s*=\s*canAcceptHandover\(canDo\) && !!onAcceptHandover;/);
   assert.match(sd, /const canFinish\s*=\s*canFinishTransfer\(canDo\) && !!onFinishTransfer;/);
   assert.match(sd, /const canReport\s*=\s*!!onRaisePendingItem && canDo\("machines", "accept"\);/);

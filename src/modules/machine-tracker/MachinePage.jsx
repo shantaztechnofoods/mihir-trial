@@ -2137,8 +2137,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           </div>)}
                           {canAccept && m && m.holdActive && heldNote(m, "accept it")}
                           {m && m.holdActive && holdBtn(m)}
-                          {canAccept && !canAcceptHandover(canDo, h.toDepartment) && <div className="wu-note" data-ready-accept-admin={h.id}><LeadIcon e="🔒" />Only an admin can accept into Ready</div>}
-                          {canAccept && canAcceptHandover(canDo, h.toDepartment) && !(m && m.holdActive) && (
+                          {canAccept && !canAcceptHandover(canDo, h.toDepartment) && <div className="wu-note" data-ready-accept-admin={h.id}><LeadIcon e="🔒" />Only an admin can accept into Ready</div>}{canAccept && canAcceptHandover(canDo, h.toDepartment) && !(m && m.holdActive) && (
                             <NextStepButton data-needs-net step={{ kind: "accept", label: `Accept into ${h.toDepartment}` }} data-staff-accept={h.id}
                                             disabled={!!acceptModal} onClick={() => { if (!acceptModal) openAcceptModal(h); }} />
                           )}

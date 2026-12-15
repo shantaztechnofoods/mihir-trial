@@ -10,8 +10,7 @@ import { getSupabase } from "../../supabase/client.js";
 import { fetchMachines, updateMachine as machineUpdate, deleteMachine as machineDelete, fetchMachineLockState, fetchMachineLockStateWithCertificate, appendMachineHistory as machineAppendHistory, releaseMachineHold as machineReleaseHold, STALE_MACHINE_MSG } from "../../stores/machinesStore.js";
 import { createHandover as handoverCreate, acceptHandover as handoverAccept, releaseHandover, adminCancelHandover, fetchHandoverById, fetchPendingHandoverForMachine } from "../../stores/handoverStore.js";
 import { getMySignature, saveMySignature, reauthenticateByPassword } from "../../stores/signaturesStore.js";
-import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration, isAcceptOverdue } from "../../utils/handoverLogic.js";
-import { canAcceptIntoReady, READY_ACCEPT_DENIED_TEXT } from "../../utils/handoverLogic.js";   // 2026-12-15 (owner): Accept into Ready permission
+import { readDeptWorkflowSettings, isHoldOverdue, handoverClockStart, RACK_RELEASE_HOPS, canAcceptHandover, READY_ACCEPT_DENIED_TEXT, canFinishTransfer, canStartAssembly, senderUndoState, saveWithRetry, pendingHandoverForMachine, runPendingSaves, canResumeAccept, isAdoptableHandover, findSameJob, idempotentSave, moveAcceptedMachineOnce, acceptTiming, keyedPendingJobs, findSameChecklistResponse, formatDuration, isAcceptOverdue } from "../../utils/handoverLogic.js";
 import { createResponse, fetchResponsesForHandover } from "../../stores/checklistsStore.js";
 import { createPendingItem, pendingItemIsOpen, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
 import { uploadAttachment, deleteAttachment } from "../../stores/attachmentsStore.js";
@@ -831,14 +830,9 @@ export function createMachineTrackerHandlers(shell) {
       }
     }
 
-    // 2026-12-15 16:01 (owner): Accept into Ready needs Machines → Accept into Ready
-    // (Admin / Super Admin by default; the owner can give it to any role).
-    if (handover.toDepartment === "Ready" && !canAcceptIntoReady(authCanDo)) {
-      return { success: false, error: READY_ACCEPT_DENIED_TEXT };
-    }
     // Permission check (receiving dept role; auto-mapped from updateStage).
     if (!canAcceptHandover(authCanDo, handover.toDepartment)) {
-      return { success: false, error: "You don't have permission to accept into this department." };
+      return { success: false, error: handover.toDepartment === "Ready" ? READY_ACCEPT_DENIED_TEXT : "You don't have permission to accept into this department." };   // 2026-12-15 16:01 (owner): Accept into Ready permission
     }
     // 2026-12-07 (guard, audit finding 5) — READY needs the Trial Certificate
     // on the machine itself: re-read it (the link step after the Trial → Ready

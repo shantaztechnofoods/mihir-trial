@@ -54,7 +54,7 @@ test("the owner can give Accept into Ready to any role (role grid) or one user (
 
 test("handler refuses Accept into Ready without the permission, naming an admin", () => {
   const h = readFileSync(new URL("../src/modules/machine-tracker/handlers.js", import.meta.url), "utf8");
-  assert.match(h, /if \(handover\.toDepartment === "Ready" && !canAcceptIntoReady\(authCanDo\)\) \{\s*return \{ success: false, error: READY_ACCEPT_DENIED_TEXT \};/);
+  assert.match(h, /if \(!canAcceptHandover\(authCanDo, handover\.toDepartment\)\) \{\s*return \{ success: false, error: handover\.toDepartment === "Ready" \? READY_ACCEPT_DENIED_TEXT : /);
   assert.match(READY_ACCEPT_DENIED_TEXT, /admin/i);
   assert.match(READY_ACCEPT_DENIED_TEXT, /Accept into Ready/);
 });
