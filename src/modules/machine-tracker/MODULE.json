@@ -15,7 +15,11 @@
     ],
     "pending-jobs": [
       "CRITICAL_MODES",
+      "JobChecklistGroup",
+      "JobDetailLines",
       "JobHistory",
+      "JobsDrawerDoneBar",
+      "JobsDrawerHead",
       "PendingJobRows",
       "calledJobsFor",
       "canActOnPendingJob",
@@ -24,6 +28,7 @@
       "emptyPendingJob",
       "fitToastTitle",
       "flagField",
+      "jobCanBulkDone",
       "newReceiptKey",
       "pendingItemsProblem",
       "pendingJobNeedsClose"
