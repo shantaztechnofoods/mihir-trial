@@ -9,13 +9,19 @@ import { settle } from "../../utils/settle.js";
 import {
   LayoutDashboard, Package, ArrowDownToLine, ArrowUpFromLine, Hourglass, RefreshCw, Wrench, Factory,
   BarChart3, Bot, ScrollText, ShieldCheck, Settings, User, KeyRound, MessageCircle, FileText, Search, Lock, Eye,
+  Info, Table2, Check, Minus,
 } from "lucide-react";
 import {
-  ROLE_PAGE_ROWS, ROLE_MODULE_ACTIONS, ACTION_LABELS, lockedPagesFor, normalizeRoleForm, applyLocks,
-  setPage, setAction, setRow, rowState, copyPermissionsFrom, pageSummary, previewPages, filterRows, isDirty,
+  ROLE_PAGE_ROWS, lockedPagesFor, normalizeRoleForm, applyLocks,
+  setPage, setAction, setRow, rowState, copyPermissionsFrom, pageSummary, previewPages, isDirty,
 } from "../../utils/roleEditor.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { canWriteSuperAdminOnly, ROLES_SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
+// 2026-12-15 (feat/roles-organize): sections by department, clear labels + help per switch,
+// fixed rules shown read-only, and Compare roles. Display only — who may do what is unchanged.
+import {
+  sectionedRows, searchRows, orderedActions, actionLabel, actionHelp, PAGE_HELP, fixedRulesFor, compareMatrix,
+} from "../../auth/permissionCatalog.js";
 
 // Rows, action keys and labels live in utils/roleEditor.js (pure, unit-tested).
 const PAGE_LABELS = Object.fromEntries(ROLE_PAGE_ROWS.map((r) => [r.page, r.label]));
@@ -78,6 +84,9 @@ export default function RoleManagementPage({ canDo }) {
   const [pageQuery, setPageQuery] = useState("");
   const [showPreview, setShowPreview] = useState(false);
   const [copySource, setCopySource] = useState("");
+  // Compare roles (read-only overview on the page, outside the editor).
+  const [showCompare, setShowCompare] = useState(false);
+  const [compareQuery, setCompareQuery] = useState("");
 
   const resetEditorExtras = () => { setPageQuery(""); setShowPreview(false); setCopySource(""); };
 
@@ -180,6 +189,10 @@ export default function RoleManagementPage({ canDo }) {
     <div className="um-page flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <PageHeader title="Role Management" subtitle={`${Object.keys(roles).length} role${Object.keys(roles).length !== 1 ? "s" : ""} configured`}>
+          <button type="button" onClick={() => setShowCompare((v) => !v)} aria-pressed={showCompare} data-compare-roles-toggle
+            className="um-act rm-compare-btn px-3 py-1.5 rounded-lg text-xs font-medium transition-all">
+            <Table2 size={14} aria-hidden="true" /> {showCompare ? "Hide comparison" : "Compare roles"}
+          </button>
           {isSuperAdmin && (
             <button onClick={() => setResetConfirm(true)}
               className="um-act px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 transition-all"
@@ -205,6 +218,57 @@ export default function RoleManagementPage({ canDo }) {
 
       {/* Role Cards */}
       <div className="rm-grid flex-1 overflow-y-auto px-6 py-5">
+        {showCompare && (() => {
+          const cmp = compareMatrix(roles);
+          const q = compareQuery.trim().toLowerCase();
+          const sections = cmp.sections
+            .map((sec) => ({ ...sec, lines: q ? sec.lines.filter((l) => l.label.toLowerCase().includes(q) || sec.label.toLowerCase().includes(q)) : sec.lines }))
+            .filter((sec) => sec.lines.length);
+          const cols = cmp.roleKeys.length + 2;
+          return (
+            <section className="rc-panel" data-compare-roles aria-label="Compare roles">
+              <div className="rc-head">
+                <div>
+                  <h4>Compare roles</h4>
+                  <p className="re-muted">Every switch, every role, side by side. Read-only — use Edit on a role to change it.</p>
+                </div>
+                <label className="re-search">
+                  <Search size={14} aria-hidden="true" />
+                  <span className="sr-only">Search permissions</span>
+                  <input type="search" value={compareQuery} onChange={(e) => setCompareQuery(e.target.value)} placeholder="Search permissions" />
+                </label>
+              </div>
+              <div className="rc-scroll" tabIndex={0} role="region" aria-label="Permissions by role (scrolls sideways on small screens)">
+                <table className="rc-table">
+                  <thead>
+                    <tr>
+                      <th scope="col" className="rc-first">Permission</th>
+                      <th scope="col">Super Admin</th>
+                      {cmp.roleKeys.map((k) => <th scope="col" key={k}>{roles[k]?.label || k}</th>)}
+                    </tr>
+                  </thead>
+                  {sections.map((sec) => (
+                    <tbody key={sec.id}>
+                      <tr className="rc-sec"><th scope="rowgroup" colSpan={cols}>{sec.label}</th></tr>
+                      {sec.lines.map((l) => (
+                        <tr key={l.id} className={l.kind === "page" ? "rc-pageline" : undefined} data-compare-line={l.id}>
+                          <th scope="row" className="rc-first">{l.label}</th>
+                          <td><Check size={14} aria-label="Yes" className="rc-yes" /></td>
+                          {l.cells.map((v, i) => (
+                            <td key={cmp.roleKeys[i]}>{v ? <Check size={14} aria-label="Yes" className="rc-yes" /> : <Minus size={14} aria-label="No" className="rc-no" />}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  ))}
+                </table>
+                {sections.length === 0 && (
+                  <div className="re-empty">No permission matches “{compareQuery}”. <button type="button" className="re-link" onClick={() => setCompareQuery("")}>Clear search</button></div>
+                )}
+              </div>
+            </section>
+          );
+        })()}
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {/* Super Admin — always shown, not editable */}
           <div className="rounded-2xl p-5" style={{ background: "rgba(236,72,153,0.06)", border: "1px solid rgba(236,72,153,0.2)" }}>
@@ -328,8 +392,8 @@ export default function RoleManagementPage({ canDo }) {
                   <div className="re-tools">
                     <label className="re-search">
                       <Search size={14} aria-hidden="true" />
-                      <span className="sr-only">Search pages</span>
-                      <input type="search" value={pageQuery} onChange={(e) => setPageQuery(e.target.value)} placeholder="Search pages" />
+                      <span className="sr-only">Search pages or permissions</span>
+                      <input type="search" value={pageQuery} onChange={(e) => setPageQuery(e.target.value)} placeholder="Search pages or permissions" />
                     </label>
                     <label className="re-copy">
                       <span className="sr-only">Copy from role</span>
@@ -368,12 +432,20 @@ export default function RoleManagementPage({ canDo }) {
                     <span role="columnheader">Can do</span>
                     <span role="columnheader" className="re-right">Whole row</span>
                   </div>
-                  {filterRows(pageQuery).map((row) => {
+                  {sectionedRows(searchRows(pageQuery)).map((section) => (
+                    <div key={section.id} role="rowgroup" className="re-section" data-perm-section={section.id} aria-label={section.label}>
+                      <div role="row" className="re-section-head">
+                        <span role="columnheader" aria-colspan={4}>{section.label}
+                          <span className="re-section-count">{section.rows.filter((r) => (editForm.pages || []).includes(r.page)).length} of {section.rows.length} pages on</span>
+                        </span>
+                      </div>
+                  {section.rows.map((row) => {
                     const Icon = PAGE_ICONS[row.page] || FileText;
                     const on = (editForm.pages || []).includes(row.page);
                     const locked = lockedPagesFor(formKey).includes(row.page);
                     const state = rowState(editForm, row.page);
-                    const acts = ROLE_MODULE_ACTIONS[row.module] || [];
+                    const acts = row.module ? orderedActions(row.module) : [];
+                    const fixed = fixedRulesFor(row.page);
                     return (
                       <div key={row.page} className={`re-row${on ? " is-on" : ""}`} role="row" data-page-row={row.page}>
                         <span className="re-page" role="cell"><Icon size={16} aria-hidden="true" />{row.label}</span>
@@ -388,10 +460,12 @@ export default function RoleManagementPage({ canDo }) {
                         <span role="cell" className="re-acts">
                           {acts.length ? acts.map((a) => {
                             const checked = !!editForm.actions?.[row.module]?.[a];
+                            const label = actionLabel(row.module, a);
                             return (
-                              <button key={a} type="button" className="re-pill" aria-pressed={checked}
-                                aria-label={`${row.label}: ${ACTION_LABELS[a] || a}`} onClick={() => toggleAction(row.module, a)}>
-                                {ACTION_LABELS[a] || a}
+                              <button key={a} type="button" className="re-pill" aria-pressed={checked} data-perm={`${row.module}.${a}`}
+                                title={actionHelp(row.module, a) || undefined}
+                                aria-label={`${row.label}: ${label}`} onClick={() => toggleAction(row.module, a)}>
+                                {label}
                               </button>
                             );
                           }) : <span className="re-muted">View only</span>}
@@ -400,11 +474,28 @@ export default function RoleManagementPage({ canDo }) {
                           <button type="button" className="re-link" disabled={state === "all"} onClick={() => setWholeRow(row.page, true)} aria-label={`${row.label}: turn all on`}>All</button>
                           <button type="button" className="re-link" disabled={state === "none" || locked} onClick={() => setWholeRow(row.page, false)} aria-label={`${row.label}: turn all off`}>None</button>
                         </span>
+                        <details className="re-info" data-perm-help={row.page}>
+                          <summary><Info size={13} aria-hidden="true" /> What these switches do{fixed.length ? ` · ${fixed.length} fixed rule${fixed.length > 1 ? "s" : ""}` : ""}</summary>
+                          <dl>
+                            <div><dt>Can open</dt><dd>{PAGE_HELP[row.page] || row.label}</dd></div>
+                            {acts.map((a) => (
+                              <div key={a}><dt>{actionLabel(row.module, a)}</dt><dd>{actionHelp(row.module, a) || "—"}</dd></div>
+                            ))}
+                          </dl>
+                          {fixed.length > 0 && (
+                            <div className="re-fixed" data-fixed-rules={row.page}>
+                              <div className="re-fixed-head"><Lock size={12} aria-hidden="true" /> Fixed rules — no switch changes these</div>
+                              <ul>{fixed.map((f) => <li key={f.text}><b>{f.text}:</b> {f.who}</li>)}</ul>
+                            </div>
+                          )}
+                        </details>
                       </div>
                     );
                   })}
-                  {filterRows(pageQuery).length === 0 && (
-                    <div className="re-empty">No page matches “{pageQuery}”. <button type="button" className="re-link" onClick={() => setPageQuery("")}>Clear search</button></div>
+                    </div>
+                  ))}
+                  {searchRows(pageQuery).length === 0 && (
+                    <div className="re-empty">No page or permission matches “{pageQuery}”. <button type="button" className="re-link" onClick={() => setPageQuery("")}>Clear search</button></div>
                   )}
                 </div>
                 <p className="re-muted re-foot-note">The database enforces these rules too; hiding a page here is not the only lock.</p>

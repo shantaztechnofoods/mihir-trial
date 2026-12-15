@@ -1142,6 +1142,20 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
   **Copy from role** `:320`, "Sees N of 17 pages" chip, **Preview as this role** `:327`, unsaved bar, search, phone cards;
   logic `utils/roleEditor.js`. Create Role / Save Changes `RoleManagementPage.jsx:404` (`handleSave` `RoleManagementPage.jsx:110`), Delete Role `RoleManagementPage.jsx:456` (`handleDelete` `RoleManagementPage.jsx:131`),
   **Reset to Defaults** `RoleManagementPage.jsx:177` (`handleReset` `RoleManagementPage.jsx:144`).
+* **Role Management — organised (feat/roles-organize, owner 2026-12-15 16:03)**: the grid is grouped by department
+  (Stores & Purchase, Production, Reports & Insights, Administration, with "N of M pages on"); every switch the screens and the
+  database check is now shown — **Accept machine**, **Finish & Transfer**, **Send off rack**, **Department setup** (Machine Tracker)
+  and **Remove from rack** (Outward) were checked by `canDo` / `has_permission` but missing from the editor; each switch has a clear
+  label + one line of help ("What these switches do"), and role-only rules nobody can switch (delete machine, serial edit, trial video
+  replace, pull back, Call department view, manage logins …) show read-only as **Fixed rules**. Search finds a switch by what it does
+  ("trial video", "serial"). **Compare roles** (page header): every switch × every role, read-only, sticky first column, scrolls
+  sideways inside its box on a phone. Logic `auth/permissionCatalog.js` (`sectionedRows`, `searchRows`, `compareMatrix`,
+  `orderedActions`), `utils/roleEditor.js` `ROLE_EXTRA_ACTIONS`. Nobody's access changed. Test `tests/permissionCatalog.test.mjs`.
+* **Password rules checklist** (2026-12-15): every password box (Add, Edit, Reset) shows the rules live — 6 to 72 characters,
+  "No space at the start or end" ("Both match" stays under Confirm) — the same limits as the server (`passwordChecklist` in `auth/passwordKit.js`,
+  `PasswordRules` in `UserMgmtParts.jsx`). The Add / Edit form forgets a typed password when it closes. `admin-create-user` now
+  creates a **Disabled** login already banned from signing in (Enable lifts it). Tests `tests/passwordKit.test.mjs`,
+  `tests/userAdminHandlers.test.mjs`.
 * Owner rule: never create users or change permissions without the owner's clear yes.
 
 ---

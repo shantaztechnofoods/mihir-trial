@@ -55,15 +55,25 @@ Edge Functions / serverless:
 - `admin-create-user`, `admin-reset-password`, `admin-deactivate-user`, `admin-delete-user` (secrets `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`)
 
 ## Permissions (`canDo(module, action)` keys checked here or in its handlers)
-_none checked inside the module — page access is gated by `canView(<nav id>)` in the app shell_
-The database (RLS policies) is the real enforcer; the UI gates only hide buttons.
+`users.create`, `users.edit`, `users.delete` (User Management buttons, AND Super Admin with Supabase on — `canManageLogins`),
+`roles.create`, `roles.edit`, `roles.delete` (Role Management buttons, AND Super Admin with Supabase on — `canWriteSuperAdminOnly`).
+Page access is gated by `canView(<nav id>)` in the app shell.
+The database (RLS policies, Edge Functions) is the real enforcer; the UI gates only hide buttons.
+
+### The permission catalog (feat/roles-organize, owner 2026-12-15 16:03)
+`src/auth/permissionCatalog.js` (pure, display only) groups the editor by department, gives every switch a label + help,
+lists the FIXED role-only rules (owner rules 9, 20, 21, 32, 36, 37, 42, 43, 45, 49; serial edit 103; trial video replace) read-only,
+powers the search (by what a switch does) and **Compare roles**. `utils/roleEditor.js` `ROLE_EXTRA_ACTIONS` adds the keys the
+code and database already checked but the editor never showed: `machines.accept`, `machines.finishTransfer`, `machines.release`,
+`machines.configDept`, `outward.delete`. A missing key and `false` mean the same everywhere, so nobody's access changed.
+`tests/permissionCatalog.test.mjs` fails when a `canDo` key in `src/` or a `has_permission` key in a migration is not a switch.
 
 ## Audit event types (written by this module or its handlers)
 `role_delete`, `role_reset`, `user_create`, `user_delete`, `user_edit`, `user_password_reset`
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests
-Unit / static tests that read this module: `tests/departmentRls.test.mjs`, `tests/deptStaffCreate.test.mjs`, `tests/passwordKit.test.mjs`, `tests/userMgmtClient.test.mjs`, `tests/userEditSave.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
+Unit / static tests that read this module: `tests/permissionCatalog.test.mjs`, `tests/roleEditor.test.mjs`, `tests/userAdminHandlers.test.mjs`, `tests/departmentRls.test.mjs`, `tests/deptStaffCreate.test.mjs`, `tests/passwordKit.test.mjs`, `tests/userMgmtClient.test.mjs`, `tests/userEditSave.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
 Browser suites (`tests/e2e/`): `dept-staff-create`, `user-lifecycle`
 
 ## How to verify it
