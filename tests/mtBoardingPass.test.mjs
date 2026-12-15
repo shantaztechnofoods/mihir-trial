@@ -20,10 +20,12 @@ test("Finish & Transfer: the boarding pass shows From → To, model + serial, Ta
   assert.match(finishSheet, /fromDepartment=\{fromDepartment\}/);
   assert.match(finishSheet, /toLabel=\{rackReturn \? "Returns to" : "To"\} to=\{rackReturn \? `Rack \$\{slotLabel\(machine\.rackSlot\)\}` : toDepartment\}/);
   assert.match(finishSheet, /expectedMin=\{expectedMin\} actualMinutes=\{actualMinutes\} overrunMinutes=\{overrunMinutes\} isOverrun=\{isOverrun\}/);
+  assert.match(finishSheet, /openN=\{\(pendingHandoverItems \|\| \[\]\)\.filter\(\(p\) => sameId\(p\.machineId, machine\.id\) && pendingItemIsOpen\(p\)\)\.length\}/, "the machine's open jobs, as on its card");
+  assert.match(BP, /data-bp-pending>\{openN \? `\$\{openN\} open job/);
   assert.match(finishSheet, /owedN=\{cleanPendingJobs\(finishModal\.owedItems \|\| \[\]\)\.length\}/);
   const fp = slice(BP, "export function FinishPass", "\n}\n");
   for (const k of ['<BoardingPass kind="finish" model={machine.bomKey}', 'serial={machine.serialNo || ""}', 'k: "Target", v: formatDuration(expectedMin)',
-    'k: "Actual", v: formatDuration(actualMinutes)', "`Delay ${formatDuration(overrunMinutes)}`", '"On time"', "<ChecklistChip", "data-bp-pending"])
+    'k: "Actual", v: formatDuration(actualMinutes)', "`Delay ${formatDuration(overrunMinutes)}`", '"On time"', "<ChecklistChip", "<OpenJobsChip openN={openN} />", "data-bp-new-pending"])
     assert.ok(fp.includes(k), k);
   assert.match(BP, /data-bp-checklist>Checklist · \{ckTotal - ckLeft\} of \{ckTotal\} done/);
 });

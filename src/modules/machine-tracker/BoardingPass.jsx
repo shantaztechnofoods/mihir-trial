@@ -64,8 +64,12 @@ export function BoardingPass({ kind, model, name, serial, from, to, toLabel = "T
 const ChecklistChip = ({ ckTotal, ckLeft }) => (ckTotal > 0
   ? <PassChip tone={ckLeft ? "wait" : "ok"} data-bp-checklist>Checklist · {ckTotal - ckLeft} of {ckTotal} done</PassChip> : null);
 
+// Open pending jobs on this machine (tracking only — they never block, except Trial → Ready, which the handler checks).
+const OpenJobsChip = ({ openN }) => (
+  <PassChip tone={openN ? "wait" : "ok"} data-bp-pending>{openN ? `${openN} open job${openN === 1 ? "" : "s"}` : "No open jobs"}</PassChip>);
+
 /** Finish & Transfer: Target / Actual / Status (On time | Delay …) + checklist and pending chips. */
-export function FinishPass({ machine, name, fromDepartment, toLabel, to, expectedMin, actualMinutes, overrunMinutes, isOverrun, ckTotal = 0, ckLeft = 0, owedN = 0 }) {
+export function FinishPass({ machine, name, fromDepartment, toLabel, to, expectedMin, actualMinutes, overrunMinutes, isOverrun, ckTotal = 0, ckLeft = 0, openN = 0, owedN = 0 }) {
   return (
     <BoardingPass kind="finish" model={machine.bomKey} name={name} serial={machine.serialNo || ""} from={fromDepartment} toLabel={toLabel} to={to}
       stats={[
@@ -75,7 +79,8 @@ export function FinishPass({ machine, name, fromDepartment, toLabel, to, expecte
       ]}
       chips={<>
         <ChecklistChip ckTotal={ckTotal} ckLeft={ckLeft} />
-        <PassChip tone={owedN ? "wait" : "ok"} data-bp-pending>{owedN ? `${owedN} pending item${owedN === 1 ? "" : "s"}` : "No pending items"}</PassChip>
+        <OpenJobsChip openN={openN} />
+        {owedN > 0 && <PassChip tone="wait" data-bp-new-pending>+{owedN} new pending item{owedN === 1 ? "" : "s"}</PassChip>}
       </>} />
   );
 }
@@ -93,7 +98,7 @@ export function AcceptPass({ handover, machine, bomDefs, timing, late, signed, o
       ]}
       chips={<>
         <ChecklistChip ckTotal={ckTotal} ckLeft={ckLeft} />
-        <PassChip tone={openN ? "wait" : "ok"} data-bp-pending>{openN ? `${openN} still pending` : "No pending jobs"}</PassChip>
+        <OpenJobsChip openN={openN} />
         <PassChip tone={signed ? "ok" : "info"} data-bp-signed>{signed ? "Signed" : "Not signed yet"}</PassChip>
       </>} />
   );

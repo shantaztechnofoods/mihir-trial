@@ -5285,7 +5285,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   expectedMin={expectedMin} actualMinutes={actualMinutes} overrunMinutes={overrunMinutes} isOverrun={isOverrun}
                   ckTotal={finishModal.template && Array.isArray(finishModal.answers) ? finishModal.answers.length : 0}
                   ckLeft={finishModal.template && Array.isArray(finishModal.answers) && finishModal.answers.length ? validateChecklistAnswers(finishModal.answers).missing.length : 0}
-                  owedN={cleanPendingJobs(finishModal.owedItems || []).length} />
+                  owedN={cleanPendingJobs(finishModal.owedItems || []).length} openN={(pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id) && pendingItemIsOpen(p)).length} />
                 {isOverrun && (
                   <div data-transfer-delay className="rounded-xl">
                     <label className="text-[13px] font-bold text-slate-700 block mb-1.5">
