@@ -53,6 +53,7 @@ import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
+import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { CardMoreMenu } from "./CardMoreMenu.jsx"; import { JourneyPreStops } from "./JourneyPreStops.jsx"; import { journeyIndex, jumpToList } from "./mtPolish.js";   // 2026-12-15 (owner 17:48): UI polish batch 1 (More menu, 6-stop journey, tile jump) | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
@@ -597,7 +598,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeId: null,
         mainEmployeeSignatureSvg: null,
         trialCertificate: cert,
-      }, (x) => trialToReadyBlock({ fromDepartment: "Trial", toDepartment: "Ready", pendingItems: pendingHandoverItems, machineId: x.id }));
+      }, (x) => trialToReadyBlock({ fromDepartment: "Trial", toDepartment: "Ready", pendingItems: pendingHandoverItems, machineId: x.id }),
+      (x) => trialTimeOf(x, workflow, nowTick));   // 2026-12-16: each joined machine keeps its own Trial time
       if (res && res.success === false) {
         showToast("Transfer failed", res.error || "Unknown error", "urgent");
         return;

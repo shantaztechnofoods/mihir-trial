@@ -9,6 +9,7 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { sameId } from "../../utils/sameId.js";
 import { joinTrialGroup, leaveTrialGroup } from "../../stores/machinesStore.js";
+import { machineDeptTimer } from "../../utils/handoverLogic.js";
 import { inTrialAccepted, trialGroupMembers, canJoinTrialGroup, canLeaveTrialGroup, canLeavePartlySentTrialGroup, trialGroupSentToReady, groupCertificate, trialGroupReadyProblem, TRIAL_GROUP_MAX, machineShortLabel, trialGroupUnscoped } from "./trialGroupRules.js";
 
 const newLocalGroupId = () => `tg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -84,13 +85,28 @@ export function createTrialGroupHandlers(shell) {
 }
 
 /**
+ * 2026-12-16 (owner 00:00): each machine of a joined trial records ITS OWN Trial time — the same
+ * formula the single-machine send uses (TrialCertificateModal: per-machine deptDurations override,
+ * else the workflow setting; machineDeptTimer from that machine's departmentEnteredAt, hold paused).
+ * @returns { expectedDurationMinutes, actualDurationMinutes } for machine m.
+ */
+export function trialTimeOf(m, workflow, nowMs = Date.now()) {
+  const fromDepartment = (m && (m.currentDepartment || m.stage)) || "Trial";
+  const expectedCfg = (m && m.deptDurations && m.deptDurations[fromDepartment])
+    || (workflow && workflow.dept_durations && workflow.dept_durations[fromDepartment]);
+  const expectedDurationMinutes = (expectedCfg && expectedCfg.minutes) || 0;
+  const { actualMinutes } = machineDeptTimer(m, expectedDurationMinutes, nowMs);
+  return { expectedDurationMinutes, actualDurationMinutes: actualMinutes };
+}
+
+/**
  * Trial → Ready for the machine the certificate was filled on. Joined group: the SAME certificate
  * (with the group block listing every machine) goes on every machine and each one is sent to Ready
  * through the normal Finish & Transfer (its own hand-over and audit), checked first so a problem on
  * one machine stops the send before anything moves. Single machine: one call, exactly as before.
  * @returns the first machine's result, plus { group: n, sent: [...ids] } for a group.
  */
-export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine, payload, readyBlock = () => "") {
+export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine, payload, readyBlock = () => "", timeFor = null) {
   const fresh = (machineLog || []).find((x) => x && sameId(x.id, machine.id)) || machine;
   const members = trialGroupMembers(machineLog, fresh);
   if (members.length < 2) return onFinishTransfer(payload);
@@ -104,7 +120,9 @@ export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine
   const sent = [];
   let first = null;
   for (const m of toSend) {
-    const res = await onFinishTransfer({ ...payload, machineId: m.id, trialCertificate: cert });
+    // 2026-12-16: the certificate's machine keeps the time the popup showed; every other machine its own.
+    const own = timeFor && m !== fresh ? timeFor(m) : null;
+    const res = await onFinishTransfer({ ...payload, ...(own ? { expectedDurationMinutes: own.expectedDurationMinutes, actualDurationMinutes: own.actualDurationMinutes } : {}), machineId: m.id, trialCertificate: cert });
     if (!first) first = res;
     if (res && res.success === false) {
       if (!sent.length) return res;

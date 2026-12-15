@@ -692,6 +692,9 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   before. Supabase: migration **104** — column `machine_log.trial_group_id` (guarded: only the functions write it), `join_trial_group` /
   `leave_trial_group` (SECURITY DEFINER; audit **`machine_pair_joined`** / **`machine_pair_unjoined`**). Tests: `tests/mtTrialGroup104.test.mjs`,
   `tests/db/104_mt_trial_group_join_tests.sql`.
+  Each machine's hand-over records ITS OWN Trial time (2026-12-16, owner 00:00): `trialTimeOf` (same formula as the single send —
+  per-machine target, else the workflow setting; `machineDeptTimer` from that machine's own entry into Trial), passed by MachinePage as the
+  `timeFor` argument of `finishTrialWithGroup`; before, every machine got the first machine's minutes (`tests/mtTrialGroupOwnTime.test.mjs`).
 * **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
