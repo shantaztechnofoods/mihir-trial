@@ -24,7 +24,7 @@ import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, f
 import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js"; import { readyAcceptNewJobsError } from "./readyRules.js";
 export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
-import { fmtDate } from "../../shared/format.js";
+import { fmtDate } from "../../shared/format.js"; import { BUSY_RESULT, settleError, rollbackStageRow, restoreRackRows, claimStart } from "./mtReliability.js";   // 2026-12-15 (owner 23:27): reliability fixes, no logic change
 
 export function createMachineTrackerHandlers(shell) {
   // 2026-12-06 — Hold / Change stage double tap: the same inFlight lock as
@@ -90,7 +90,7 @@ export function createMachineTrackerHandlers(shell) {
         stage:         newStage,
         status:        isComplete ? "completed" : "active",
         completedDate: isComplete ? dateStr : m.completedDate,
-        history:       [...m.history, { stage: newStage, date: dateStr }],
+        history:       [...(m.history || []), { stage: newStage, date: dateStr }],   // 2026-12-15: old local data may have no history
         // Phase A: reset the department clock on every stage transition.
         currentDepartment:   newStage,
         departmentEnteredAt: nowIso,
@@ -115,7 +115,7 @@ export function createMachineTrackerHandlers(shell) {
           departmentEnteredAt: nowIso,
         },
         audit: stageAuditEntry,
-      });
+      }).catch(settleError); if (r.stale || !r.success) setMachineLog((prev) => prev.map((m) => rollbackStageRow(m, machine, machineId, newStage)));   // 2026-12-15: a refused / thrown save puts the screen back on the stage the database kept
       if (r.stale) {
         flashSaveError("Stage not changed", `${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${STALE_MACHINE_MSG}`);
         rtMach();
@@ -142,7 +142,7 @@ export function createMachineTrackerHandlers(shell) {
     const idArr  = Array.isArray(machineIds) ? machineIds : [machineIds];
     const idSet  = new Set(idArr);
     const targets = machineLog.filter((m) => idSet.has(m.id) && m.stage === "BOM Issued");
-    if (targets.length === 0) return { success: false, error: "Select at least one machine on the rack" }; const heldStart = refuseIfHeld(targets.find((m) => m.holdActive), null, true); if (heldStart) return heldStart;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
+    if (targets.length === 0) return { success: false, error: "Select at least one machine on the rack" }; const heldStart = refuseIfHeld(targets.find((m) => m.holdActive), null, true); if (heldStart) return heldStart; const releaseStart = claimStart(targets); if (!releaseStart) return BUSY_RESULT;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js) | 2026-12-15: a second tap while the first start is saving is ignored
     const dateStr = fmtDate(new Date());
     const nowIso  = new Date().toISOString();
     setMachineLog((prev) => prev.map((m) => {
@@ -179,7 +179,7 @@ export function createMachineTrackerHandlers(shell) {
         // UPDATE that matched no rows. Both halves are fixed now; this half
         // makes sure the operator is told.
         const failed = results.filter((r) => !r.success && !r.stale);
-        if (failed.length) {
+        if (failed.length) { setMachineLog((prev) => restoreRackRows(prev, results, targets)); rtMach();   // 2026-12-15: the database kept these on the rack — show them there again, then refetch
           saveFailed("Start production", failed);
           failed.forEach((r, i) => {
             const m = targets[results.indexOf(r)] || targets[i];
@@ -187,8 +187,8 @@ export function createMachineTrackerHandlers(shell) {
               `${m?.serialNo || m?.bomKey || "machine"}: ${r.error || "unknown error"}`);
           });
         }
-      });
-    }
+      }).finally(releaseStart);
+    } else setTimeout(releaseStart, 0);
     const serials = targets.map((m) => m.serialNo).filter(Boolean);
     logAudit({
       type: "production_started", module: "Machine",
@@ -1359,7 +1359,7 @@ export function createMachineTrackerHandlers(shell) {
         fullHistory: nextHistory,
         updates: { holdActive: patch.holdActive, holdReason: hold ? why : "" },
         audit: holdAuditEntry,
-      });
+      }).catch(settleError);   // 2026-12-15: a throw runs the same rollback as a refusal
       if (!r.success) {
         setMachineLog((prev) => prev.map((x) => sameId(x.id, machineId) ? { ...x, ...before } : x));
         return { success: false, error: r.error || "The hold could not be saved." };
