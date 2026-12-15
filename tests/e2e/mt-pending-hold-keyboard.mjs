@@ -5,6 +5,7 @@
 // Real Machine Tracker screen, localStorage-mode build. LOCAL TEST DATA ONLY.
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
 import { BASE, login, makeOk, ls, settle, track, signReceipt, revealInMore } from "./lib/helpers.mjs";
+import { FIXED_WORKING_NOW } from "./lib/clock.mjs";
 
 const MIN = 60e3;
 const seed = () => {
@@ -41,8 +42,11 @@ const seed = () => {
 };
 
 const { ok, done } = makeOk();
+// 2026-12-16 — the browser clock is pinned to a fixed Thursday working time (FIXED_WORKING_NOW, 16:00 IST)
+// before seeding: "sent 4 h ago" used to cross midnight into the Tuesday weekly off after 00:00 IST on a
+// Wednesday, so the control machine had only ~30 working minutes and J3 control failed every night.
 // Today a closed day (Tuesday / holiday) in IST? Then no working minute passes and the control machine cannot be late.
-const istDay = new Date(Date.now() + 5.5 * 3600e3).getUTCDay();
+const istDay = new Date(FIXED_WORKING_NOW.getTime() + 5.5 * 3600e3).getUTCDay();
 const workingDay = istDay !== 2;
 
 const b = track(await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] }));
@@ -50,6 +54,7 @@ const errs = [];
 async function page(viewport, mobile) {
   const ctx = await b.newContext({ viewport, ...(mobile ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}) });
   const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(String(e).slice(0, 200)));
+  await p.clock.install({ time: FIXED_WORKING_NOW });
   await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(seed); await p.reload({ waitUntil: "networkidle" });
   await p.locator("#login-username").waitFor({ timeout: 15000 });
   await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
