@@ -56,6 +56,8 @@ import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedBy
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { CardMoreMenu } from "./CardMoreMenu.jsx"; import { JourneyPreStops } from "./JourneyPreStops.jsx"; import { journeyIndex, jumpToList } from "./mtPolish.js";   // 2026-12-15 (owner 17:48): UI polish batch 1 (More menu, 6-stop journey, tile jump) | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
+import { useMtCompactHeader } from "./mtHeader.js"; import { MtHeaderMore } from "./MtHeaderMore.jsx";   // 2026-12-15 23:20 (owner item 4): phone header collapses on scroll, UI only
+import "./mtHeader.css";
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -267,6 +269,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // pill slides, closing sheets animate out. See ./mtMotion.js.
   const mtRootRef = useRef(null);
   useMtMotion(mtRootRef);
+  const mtHeader = useMtCompactHeader(mtRootRef);   // 2026-12-15 (owner item 4): display only
   // Fast tap (see DeferredBoard): a fresh stamp every render; the deferred copy
   // lags one render behind during a tap, which lets the board wait its turn.
   const boardStamp = useDeferredValue({});
@@ -1773,6 +1776,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           </button>
         )}
       </Topbar>
+      {/* 2026-12-15 (owner item 4): the ⋯ of the slim phone header, placed inside the header above (portal); display only */}
+      <MtHeaderMore rootRef={mtRootRef} onOpen={() => mtHeader.expand()} />
 
       <div className="p-4 sm:p-6 space-y-5">
 

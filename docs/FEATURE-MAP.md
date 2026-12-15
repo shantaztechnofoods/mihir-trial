@@ -729,6 +729,13 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Ready (`JourneyPreStops`, `journeyIndex`, `mtPolish.js`); a summary tile tap scrolls the list into view (`jumpToList`); rack states read
   Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks **Signed ✓** when the pen lifts
   (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px chips. Test `tests/mtUiPolish1.test.mjs`.
+* **Phone compact header** (owner approved item 4, 2026-12-15 23:20, UI only, logic unchanged): on a phone (<= 430 px) the Machine
+  Tracker top bar shrinks to a slim **Machine Tracker + ⋯** strip while a finger scrolls the list down (`data-mt-hd="collapsed"`): the
+  route subtitle, the Reports / Departments called / Settings row and the theme switch slide and fade away (transform + opacity only,
+  nothing below moves); any scroll up, the top of the page, the **⋯** button (`MtHeaderMore`, `data-mt-hd-more`, "Show all top buttons")
+  or keyboard focus brings the full bar back. Programmatic scrolls never collapse it; prefers-reduced-motion switches instantly; laptop
+  and tablet unchanged. Every button keeps its own handler and gate. `useMtCompactHeader` / `nextHeaderCollapsed` (`mtHeader.js`),
+  `mtHeader.css`. Tests `tests/mtCompactHeader.test.mjs`, `tests/e2e/mt-compact-header.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
