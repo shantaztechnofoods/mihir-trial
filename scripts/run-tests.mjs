@@ -35,21 +35,26 @@ const groups = [
   { name: "mocks", flags: ["--experimental-test-module-mocks"], files: files.filter(needsMocks) },
 ];
 
+// 2026-12-16 (fix/offline-page-load-dep-race) — `--list` used to print with console.log and
+// then call process.exit(0) at once. Into a pipe (chaukidar 11 reads it via execFileSync)
+// Node writes stdout asynchronously, so on a busy machine the tail — the "# mocks" header —
+// was cut off and chaukidar 11 failed now and then. Now --list writes one string and lets
+// the process end by itself (process.exitCode), so every byte is flushed.
 if (process.argv.includes("--list")) {
+  const lines = [];
   for (const g of groups) {
-    console.log(`# ${g.name} (${g.files.length})`);
-    for (const f of g.files) console.log(f);
+    lines.push(`# ${g.name} (${g.files.length})`);
+    for (const f of g.files) lines.push(f);
   }
-  process.exit(0);
-}
-
-if (files.length === 0) {
+  process.stdout.write(lines.join("\n") + "\n");
+  process.exitCode = 0;
+} else if (files.length === 0) {
   console.error("run-tests: no tests/*.test.mjs found");
   process.exit(1);
-}
-
-for (const g of groups) {
-  if (g.files.length === 0) continue;
-  const r = spawnSync(process.execPath, ["--test", ...g.flags, ...g.files], { cwd: ROOT, stdio: "inherit" });
-  if (r.status !== 0) process.exit(r.status ?? 1);
+} else {
+  for (const g of groups) {
+    if (g.files.length === 0) continue;
+    const r = spawnSync(process.execPath, ["--test", ...g.flags, ...g.files], { cwd: ROOT, stdio: "inherit" });
+    if (r.status !== 0) process.exit(r.status ?? 1);
+  }
 }
