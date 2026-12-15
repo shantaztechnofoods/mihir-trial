@@ -59,7 +59,7 @@ import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedBy
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
-import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
+import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -3550,45 +3550,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         are unchanged. Hidden for a floor login, who only acts on
                         their own stage. */}
                     {!isFloorLogin && (
-                    <div className="mt-card-stages flex-1 min-w-[260px]">
-                      <div className="flex items-center" data-step-glide={dispIdx}>
-                        {DISPLAY_STAGES.map((stage, idx) => {
-                          const done    = idx <= dispIdx;
-                          const current = idx === dispIdx;
-                          const heldHere = current && !!cardHold;   // 2026-12-14 (owner): ON HOLD shows on the timeline itself
-                          const sc      = heldHere ? "#C8282E" : DISPLAY_STAGE_COLORS[stage];
-                          return (
-                            <div key={stage} className="flex items-center flex-1 last:flex-none">
-                              <div className="relative flex flex-col items-center gap-1 flex-shrink-0"><StagePills stage={stage} idx={idx} count={DISPLAY_STAGES.length} flags={tl} mid={machine.id} />
-                                <div className="w-7 h-7 rounded-full flex items-center justify-center text-[9px] font-black transition-all"
-                                     style={{
-                                       background: done ? sc + "22" : "rgba(17,24,39,0.04)",
-                                       border: `2px solid ${done ? sc : "rgba(17,24,39,0.10)"}`,
-                                       color: done ? sc : "#6b7280",
-                                       boxShadow: heldHere ? `0 0 0 3px ${sc}33, 0 0 10px ${sc}66` : current ? `0 0 10px ${sc}55` : "none",
-                                     }} data-stage-held={heldHere ? "" : undefined}>
-                                  {heldHere ? "⏸" : done && !current ? "✓" : idx + 1}
-                                </div>
-                                <div className="mt-step-label text-[9px] font-bold text-center leading-tight whitespace-nowrap"
-                                     style={{ color: done ? sc : "#6b7280", maxWidth: 44 }}>
-                                  {heldHere ? "ON HOLD" : stage}
-                                </div>
-                                {current && machineOpenAll.length > 0 && <button type="button" data-stage-jobs={machine.id} onClick={() => setJobsSheet(machine.id)} className="mt-tl-jobs" title="Pending jobs on this machine — tap to see them">{machineOpenAll.length} pending</button>}
-                              </div>
-                              {idx < DISPLAY_STAGES.length - 1 && (
-                                <div className="flex-1 h-0.5 mx-1 rounded-full transition-all"
-                                     style={{ background: idx < dispIdx ? (DISPLAY_STAGE_COLORS[DISPLAY_STAGES[idx + 1]] + "55") : "rgba(17,24,39,0.06)" }} />
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {dispIdx < 0 && (
-                        <div className="mt-stage-note text-[10px] mt-1.5" style={{ color: "var(--text-muted, #6b7280)" }}>
-                          {machine.stage === "BOM Issued" ? "BOM issued — production starts at Mechanical." : "Assembly in progress — production stages start at Mechanical."}<OffTimelineHoldPill flags={tl} mid={machine.id} />
-                        </div>
-                      )}
-                    </div>
+                    <CardStepper dispIdx={dispIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} machineStage={machine.stage} />
                     )}
 
                     {/* 2026-12-14 (owner 11:54 / 11:57) — a full-width red ON HOLD banner (department, reason, who, since) and the checklist remarks travelling with the machine. */}

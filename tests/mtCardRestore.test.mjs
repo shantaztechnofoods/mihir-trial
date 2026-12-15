@@ -9,6 +9,7 @@ import { readFileSync, existsSync } from "node:fs";
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
 const CSS = read("src/modules/machine-tracker/mtPolish.css");
+const STEP = read("src/modules/machine-tracker/CardStepper.jsx");   // the card stepper, moved out of MachinePage (size cap)
 const row = (() => {
   const i = MP.indexOf('<div className="mt-card-actions');
   const j = MP.indexOf("{/* ── Stage History + Phase B pending items + attachments ── */}", i);
@@ -57,10 +58,13 @@ test("earlier labels: Pending Jobs · N and Pending Jobs · all done (not 'Mark 
 test("earlier 4-step stepper Mechanical → Electrical → Trial → Ready, with the Assembly line", () => {
   assert.doesNotMatch(MP, /JourneyPreStops|journeyIndex\(/);
   assert.ok(!existsSync(new URL("../src/modules/machine-tracker/JourneyPreStops.jsx", import.meta.url)));
-  assert.match(MP, /data-step-glide=\{dispIdx\}/);
-  assert.match(MP, /done && !current \? "✓" : idx \+ 1\}/);
-  assert.match(MP, /Assembly in progress — production stages start at Mechanical\./);
-  assert.match(MP, /BOM issued — production starts at Mechanical\./);
+  assert.match(MP, /\{!isFloorLogin && \(\s*<CardStepper dispIdx=\{dispIdx\} held=\{!!cardHold\} flags=\{tl\} mid=\{machine\.id\} jobs=\{machineOpenAll\.length\} onJobs=\{\(\) => setJobsSheet\(machine\.id\)\} machineStage=\{machine\.stage\} \/>/);
+  assert.match(STEP, /\{DISPLAY_STAGES\.map\(\(stage, idx\) => \{/);
+  assert.match(STEP, /data-step-glide=\{dispIdx\}/);
+  assert.match(STEP, /done && !current \? "✓" : idx \+ 1\}/);
+  assert.match(STEP, /Assembly in progress — production stages start at Mechanical\./);
+  assert.match(STEP, /BOM issued — production starts at Mechanical\./);
+  assert.match(STEP, /<OffTimelineHoldPill flags=\{flags\} mid=\{mid\} \/>/);
   assert.doesNotMatch(CSS, /mt-jlabel:not\(\.is-now\)\s*\{\s*visibility: hidden/, "no stage name is hidden on a phone");
 });
 
@@ -90,8 +94,8 @@ test("polish: one colour for the open-jobs count (amber), zero is calm, CRITICAL
 });
 
 test("ON HOLD stop on the stepper uses the theme red text token (AA in light and dark)", () => {
-  assert.match(MP, /data-stage-held=\{heldHere \? "" : undefined\}>\s*\{heldHere \? "⏸"/);
-  assert.match(MP, /className="mt-step-label /, "the held label follows the held circle");
+  assert.match(STEP, /data-stage-held=\{heldHere \? "" : undefined\}>\s*\{heldHere \? "⏸"/);
+  assert.match(STEP, /className="mt-step-label /, "the held label follows the held circle");
   assert.match(CSS, /\.mt-card-stages \[data-stage-held\],\s*html body \.mt-premium \.mt-card-stages \[data-stage-held\] \+ \.mt-step-label \{ color: var\(--p-badTx, #B91C1C\) !important; \}/);
 });
 

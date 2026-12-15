@@ -737,7 +737,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   "every button visible, no More menu"): the 15 Dec "⋯ More" card menu and 6-stop card journey are gone. Every action is on the card again —
   Report Issue, ON HOLD / Release, Delete, Finish & Transfer →, **Pending Jobs · N** (`data-card-jobs`, the drawer), Customer report,
   **Pending jobs (N)** (the sheet), serials, History — and the 4-step stepper Mechanical → Electrical → Trial → Ready with the
-  "Assembly in progress — production stages start at Mechanical." line. Polish only (`mtPolish.css`): the row is ordered in groups
+  "Assembly in progress — production stages start at Mechanical." line (`CardStepper.jsx`, moved out of `MachinePage.jsx` unchanged). Polish only (`mtPolish.css`): the row is ordered in groups
   main · work · records · danger (`data-act`, `.mt-act-sep`; each group its own row on a phone), every action 40 px (44 px touch / phone),
   10 px radius, 13 px text, 16 px line icon; Finish & Transfer stands out, Delete is last and clearly red; name 16 px / serial 12 px /
   timer 12 px with tabular numbers. Test `tests/mtCardRestore.test.mjs`.

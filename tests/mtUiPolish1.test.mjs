@@ -44,7 +44,7 @@ test("MT-05: one word per rack state and the tile says what it counts", () => {
 
 test("MT-07: timeline pending pill 28 px / 12 px with AA amber; Awaiting accept darker", () => {
   assert.match(CSS, /\.mt-tl-jobs \{\s*min-height: 28px;[^}]*font-size: 12px;[^}]*color: #92400e;/);
-  assert.match(MP, /className="mt-tl-jobs"/);
+  assert.match(read("src/modules/machine-tracker/CardStepper.jsx"), /className="mt-tl-jobs"/);   // the card stepper moved to CardStepper.jsx (2026-12-16)
   assert.match(MP, /mt-await-pill[\s\S]{0,140}color: "#92400e"/);
 });
 
