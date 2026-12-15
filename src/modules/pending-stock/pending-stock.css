@@ -20,6 +20,12 @@
   html body .app-shell .empty-glyph[data-tone="muted"] { color: var(--ink-3); }
 }
 
+/* WCAG AA (feat/erp-contrast-dark, 2026-12-16), light mode: the "Can Issue Now" tile label
+   (.text-green-500 → #15803d) on the tile's green wash measured 4.37:1 → #166534 6.21:1. */
+@media screen {
+  html:not([data-theme="dark"]) body .app-shell .pending-kpi .text-green-500 { color: #166534 !important; }
+}
+
 /* Parts arrived for machines (2026-12-16, PartsArrivedPanel.jsx) — a Stores-owed part is in stock
    again; one row per machine with the existing Issue now. Green = go (part ready), tokens only,
    phone: row stacks and the action is a full-width 48 px button in the thumb zone. */

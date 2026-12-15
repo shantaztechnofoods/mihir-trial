@@ -564,3 +564,9 @@
   @media (max-width: 767px) { .dash-brief-wrap { padding: 16px 16px 0; } }
   @media (prefers-reduced-motion: reduce) { .ob-arrow { transition: none; } .ob-row:active { transform: none; } }
 }
+
+/* WCAG AA (feat/erp-contrast-dark, 2026-12-16), light mode: the Active Machines count pill paints
+   #2563eb (inline) on its own 8% blue tint over the card: 4.24:1 → #1d4ed8 5.50:1. Dark keeps its remap. */
+@media screen {
+  html:not([data-theme="dark"]) .status-strip-blue span.rounded-full[style*="color: rgb(37, 99, 235)"] { color: #1d4ed8 !important; }
+}
