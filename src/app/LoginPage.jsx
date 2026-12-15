@@ -174,7 +174,14 @@ export default function LoginPage({ notice = "", onRetry = null }) {
     if (loading) return;
     const username = String(userRef.current?.value || "").trim();
     const password = String(passRef.current?.value || "");
-    if (!username || !password) { setError({ code: "empty", title: "Please enter username and password.", hint: "", tone: "bad" }); return; }
+    if (!username || !password) {
+      // fix/login-sidebar-a11y: name the empty box(es) and put the cursor in the first one,
+      // instead of leaving focus on Sign In with nothing saying which box is empty.
+      const empty = [!username && "user", !password && "pass"].filter(Boolean);
+      setError({ code: "empty", title: "Please enter username and password.", hint: "", tone: "bad", fields: empty });
+      (empty[0] === "user" ? userRef.current : passRef.current)?.focus();
+      return;
+    }
     // the signed-in app downloads + starts while the auth call is in flight
     loadApp().catch(() => { /* main.jsx retries (and reloads once on a stale chunk) */ });
     setLoading(true);
@@ -195,6 +202,9 @@ export default function LoginPage({ notice = "", onRetry = null }) {
     }
   };
 
+  // Which box a screen reader hears as invalid: only the empty one(s) for the empty-box
+  // check; both for a refused sign-in (same boxes the red border marks).
+  const badField = (f) => !!error && error.tone !== "warn" && (!Array.isArray(error.fields) || error.fields.includes(f));
   const focusOn  = (e) => { e.target.closest(".lg-field")?.classList.add("is-focus"); };
   const focusOff = (e) => { e.target.closest(".lg-field")?.classList.remove("is-focus"); };
 
@@ -326,6 +336,8 @@ export default function LoginPage({ notice = "", onRetry = null }) {
                 spellCheck={false}
                 autoFocus
                 onInput={() => error && setError("")}
+                aria-invalid={badField("user") || undefined}
+                aria-describedby={error ? "login-error" : undefined}
                 className={`lg-input text-[16px] sm:text-[13px]${error && error.tone !== "warn" ? " is-bad" : ""}`}
                 onFocus={focusOn}
                 onBlur={focusOff}
@@ -356,6 +368,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
                   onPointerDown={unlockPw}
                   onInput={() => error && setError("")}
                   className={`lg-input lg-input-pw text-[16px] sm:text-[13px]${error && error.tone !== "warn" ? " is-bad" : ""}`}
+                  aria-invalid={badField("pass") || undefined}
                   aria-describedby={capsOn ? "login-caps" : undefined}
                   onFocus={(e) => { unlockPw(); focusOn(e); }}
                   onBlur={focusOff}
@@ -380,7 +393,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
             </div>
 
             {error && (
-              <div role="alert" className={`lg-error${error.tone === "warn" ? " is-warn" : ""}`} data-login-error={error.code || undefined}>
+              <div role="alert" className={`lg-error${error.tone === "warn" ? " is-warn" : ""}`} id="login-error" data-login-error={error.code || undefined}>
                 <span className="lg-error-icon" aria-hidden="true">
                   {error.code === "offline" || error.code === "unreachable" ? <WifiOff size={16} /> : error.code === "disabled" ? <Lock size={16} /> : error.tone === "warn" ? <Clock size={16} /> : <AlertCircle size={16} />}
                 </span>

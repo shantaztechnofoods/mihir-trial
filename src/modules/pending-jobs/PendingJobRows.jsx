@@ -34,7 +34,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
               <button type="button" disabled={disabled} data-pending-item-edit onClick={() => set(i, { saved: false })}
                       className="text-[11px] font-bold text-slate-600 px-2 rounded-lg border border-slate-200" style={{ minHeight: 32 }}>Edit</button>
               <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200" style={{ minHeight: 32 }}>Remove</button>
+                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 pj-remove" style={{ minHeight: 32 }}>Remove</button>
             </span>
           </div>
         ) : r.saved ? (
@@ -52,7 +52,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
               <button type="button" disabled={disabled} data-pending-item-edit onClick={() => set(i, { saved: false })}
                       className="text-[11px] font-bold text-slate-600 px-2 rounded-lg border border-slate-200">Edit</button>
               <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200">Remove</button>
+                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 pj-remove">Remove</button>
             </span>
           </div>
         ) : (
@@ -88,12 +88,12 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                   <button type="button" disabled={disabled} data-pending-item-save
                           onClick={() => { if (!r.description.trim()) { flagField("[data-job-comment]"); return; } set(i, { saved: true }); }}
                           className="text-[12px] font-black text-white px-5 rounded-lg transition-all disabled:opacity-50"
-                          style={{ minHeight: 40, background: r.description.trim() ? "#15803d" : "#94a3b8", color: "#ffffff" }}
+                          style={{ minHeight: 40, background: r.description.trim() ? "#15803d" : "#64748b", color: "#ffffff" }}
                           title={r.description.trim() ? "Save this pending comment" : "Write what is pending first"}>
                     Save
                   </button>
                   <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                          className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-3 rounded-lg border border-slate-200" style={{ minHeight: 40 }}>
+                          className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-3 rounded-lg border border-slate-200 pj-remove" style={{ minHeight: 40 }}>
                     Remove
                   </button>
                 </div>
@@ -163,7 +163,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                       </label>
                       <button type="button" disabled={disabled} data-critical-check-remove aria-label="Remove check point"
                               onClick={() => set(i, { cpList: pts.filter((_, n) => n !== k) })}
-                              className="text-[11px] text-slate-400 hover:text-red-600 px-1">✕</button>
+                              className="text-[11px] text-slate-400 hover:text-red-600 px-1 pj-remove">✕</button>
                     </div>
                   ))}
                   <div className="flex gap-1.5">
@@ -193,12 +193,12 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                         set(i, { saved: true, criticalChecks, criticalMode: mode, partSerialNo: (r.critical && mode === "checks") ? "" : r.partSerialNo, cpDraft: "", cpList: criticalChecks ? criticalChecks.points : [] });
                       }}
                       className="text-[11px] font-black text-white px-4 py-1.5 rounded-lg transition-all disabled:opacity-50"
-                      style={{ background: (r.itemName.trim() && Number(r.qty) > 0) ? "#15803d" : "#94a3b8", color: "#ffffff" }}
+                      style={{ background: (r.itemName.trim() && Number(r.qty) > 0) ? "#15803d" : "#64748b", color: "#ffffff" }}
                       title={(r.itemName.trim() && Number(r.qty) > 0) ? "Save this pending item" : "Enter the item name and quantity first"}>
                 Save
               </button>
               <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200">
+                      className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 pj-remove">
                 Remove
               </button>
             </div>
@@ -228,7 +228,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                    placeholder={itemMode ? "Note (optional) — e.g. needed for the gearbox cover" : "What is pending? e.g. fit the gearbox cover once it arrives"}
                    className={`flex-1 min-w-0 ${inp}`} style={bd} />
             <button type="button" disabled={disabled} onClick={() => onChange(list.filter((_, idx) => idx !== i))}
-                    className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 flex-shrink-0">
+                    className="text-[11px] font-bold text-slate-500 hover:text-red-600 px-2 rounded-lg border border-slate-200 flex-shrink-0 pj-remove">
               Remove
             </button>
           </div>

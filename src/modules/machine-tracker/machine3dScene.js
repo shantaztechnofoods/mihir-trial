@@ -90,9 +90,12 @@ export function mountMachine3D(host, { labels = {}, dark = false, reduce = false
       target.x + dist * Math.sin(yaw) * Math.cos(cur.polar),
       target.y + dist * Math.sin(cur.polar),
       target.z + dist * Math.cos(yaw) * Math.cos(cur.polar));
+    if (settleK < 1) cam.position.sub(target).multiplyScalar(1 + 0.12 * (1 - settleK)).add(target); // intro: one dolly-in settle
     cam.lookAt(target);
   };
 
+  // Depth pack (2026-12-15): one 1.2 s camera settle (power4.out) on open, then frames stop.
+  let settleT = 0, settleK = reduce ? 1 : 0;
   const v = new THREE.Vector3();
   const pins = model.parts.map((p) => ({ ...p, el: labels[p.key] })).filter((p) => p.el);
   const placePins = () => {
@@ -116,6 +119,7 @@ export function mountMachine3D(host, { labels = {}, dark = false, reduce = false
     raf = 0; if (dead) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60; last = now; // slow device: same speed, small sub-steps
     let busy = dragging;
+    if (settleK < 1) { settleT += dt; settleK = 1 - Math.pow(1 - Math.min(1, settleT / 1.2), 4); busy = true; }
     if (reduce) { cur = clampRotation(goal); vel = { azimuth: 0, polar: 0 }; }
     else {
       // drag: follows the finger closely; release / intro: soft spring
