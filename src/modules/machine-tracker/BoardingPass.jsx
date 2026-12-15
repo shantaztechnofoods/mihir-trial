@@ -27,12 +27,14 @@ export function PassChip({ tone = "info", children, ...rest }) {
  * stats:   [{ k, v, tone? }] — up to 3 cells under the perforation
  * chips:   React nodes (PassChip) — status line at the bottom
  */
-export function BoardingPass({ kind, model, name, serial, from, to, toLabel = "To", stats = [], chips = null }) {
+export function BoardingPass({ kind, model, name, serial, from, to, toLabel = "To", statsLabel = "", stats = [], chips = null }) {
   return (
     <section className="bp-ticket" data-boarding-pass={kind} aria-label={`${from} to ${to}`}>
       <div className="bp-top">
-        <div className="bp-model">{model}{name && name !== model ? ` · ${name}` : ""}</div>
-        {serial ? <div className="bp-serial" title={serial}>{serial}</div> : null}
+        <div className="bp-id">
+          <div className="bp-model">{model}{name && name !== model ? ` · ${name}` : ""}</div>
+          {serial ? <div className="bp-serial" title={serial}>{serial}</div> : null}
+        </div>
         <div className="bp-route">
           <div className="bp-stop">
             <span className="bp-k">From</span>
@@ -46,10 +48,11 @@ export function BoardingPass({ kind, model, name, serial, from, to, toLabel = "T
         </div>
       </div>
       <div className="bp-perf" aria-hidden="true" />
+      {statsLabel && stats.length > 0 ? <div className="bp-stats-k">{statsLabel}</div> : null}
       {stats.length > 0 && (
         <dl className="bp-stats" style={{ gridTemplateColumns: `repeat(${stats.length}, minmax(0, 1fr))` }}>
           {stats.map((s) => (
-            <div key={s.k} className={s.tone ? `is-${s.tone}` : undefined}>
+            <div key={s.k} className={[s.tone ? `is-${s.tone}` : "", s.bare ? "is-bare" : ""].filter(Boolean).join(" ") || undefined}>
               <dt>{s.k}</dt>
               <dd>{s.v}</dd>
             </div>
@@ -71,11 +74,11 @@ const OpenJobsChip = ({ openN }) => (
 /** Finish & Transfer: Target / Actual / Status (On time | Delay …) + checklist and pending chips. */
 export function FinishPass({ machine, name, fromDepartment, toLabel, to, expectedMin, actualMinutes, overrunMinutes, isOverrun, ckTotal = 0, ckLeft = 0, openN = 0, owedN = 0 }) {
   return (
-    <BoardingPass kind="finish" model={machine.bomKey} name={name} serial={machine.serialNo || ""} from={fromDepartment} toLabel={toLabel} to={to}
+    <BoardingPass kind="finish" model={machine.bomKey} name={name} serial={machine.serialNo || ""} from={fromDepartment} toLabel={toLabel} to={to} statsLabel="Time"
       stats={[
         { k: "Target", v: formatDuration(expectedMin) },
         { k: "Actual", v: formatDuration(actualMinutes), tone: isOverrun ? "bad" : undefined },
-        { k: "Status", v: <PassChip tone={isOverrun ? "bad" : "ok"} data-bp-time>{isOverrun ? `Delay ${formatDuration(overrunMinutes)}` : "On time"}</PassChip> },
+        { k: "Status", bare: true, v: <PassChip tone={isOverrun ? "bad" : "ok"} data-bp-time>{isOverrun ? `Delay ${formatDuration(overrunMinutes)}` : "On time"}</PassChip> },
       ]}
       chips={<>
         <ChecklistChip ckTotal={ckTotal} ckLeft={ckLeft} />
@@ -94,7 +97,7 @@ export function AcceptPass({ handover, machine, bomDefs, timing, late, signed, o
       stats={[
         { k: "Window", v: formatDuration(timing?.timeoutMinutes) },
         { k: "Waiting", v: formatDuration(timing?.minutes), tone: late ? "bad" : undefined },
-        { k: "Status", v: <PassChip tone={late ? "bad" : "ok"} data-bp-time>{late ? "On hold" : "On time"}</PassChip> },
+        { k: "Status", bare: true, v: <PassChip tone={late ? "bad" : "ok"} data-bp-time>{late ? "On hold" : "On time"}</PassChip> },
       ]}
       chips={<>
         <ChecklistChip ckTotal={ckTotal} ckLeft={ckLeft} />

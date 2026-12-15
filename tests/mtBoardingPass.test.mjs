@@ -27,6 +27,9 @@ test("Finish & Transfer: the boarding pass shows From → To, model + serial, Ta
   for (const k of ['<BoardingPass kind="finish" model={machine.bomKey}', 'serial={machine.serialNo || ""}', 'k: "Target", v: formatDuration(expectedMin)',
     'k: "Actual", v: formatDuration(actualMinutes)', "`Delay ${formatDuration(overrunMinutes)}`", '"On time"', "<ChecklistChip", "<OpenJobsChip openN={openN} />", "data-bp-new-pending"])
     assert.ok(fp.includes(k), k);
+  // the e2e pending-part-or-comment keeps the old short labels From / To / Time on the Transfer popup
+  assert.ok(fp.includes('statsLabel="Time"'), "the Time label stays");
+  assert.match(BP, /statsLabel && stats\.length > 0 \? <div className="bp-stats-k">\{statsLabel\}<\/div>/);
   assert.match(BP, /data-bp-checklist>Checklist · \{ckTotal - ckLeft\} of \{ckTotal\} done/);
 });
 
@@ -79,6 +82,14 @@ test("Motion: slide-up entrance, transform / opacity only, off with prefers-redu
   assert.match(CSS, /\.bp-perf \{[^}]*border-top: 2px dashed/);
   assert.match(CSS, /\.bp-perf::before, \.bp-perf::after \{[^}]*border-radius: 50%/);
   assert.match(CSS, /\.bp-serial \{[^}]*monospace/);
+});
+
+test("Phone: compact stub keeps the Accept signature pad in view (e2e offline-draft draws on it without scrolling)", () => {
+  const phone = slice(CSS, "@media (max-width: 767.98px) {", "\n}\n");
+  assert.match(phone, /\.bp-id \{ display: flex;/, "serial and model share one row");
+  assert.match(phone, /\.bp-stats > \.is-bare dt \{[^}]*clip-path: inset\(50%\)/, "Status label kept for screen readers");
+  assert.match(phone, /\[data-boarding-pass="accept"\] \.bp-chips \{ display: none; \}/);
+  assert.equal((BP.match(/k: "Status", bare: true/g) || []).length, 2);
 });
 
 test("English only on the pass", () => {
