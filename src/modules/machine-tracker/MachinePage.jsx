@@ -423,7 +423,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   };
   // Big red message when any save did not reach the server.
   useEffect(() => {
-    const onFail = () => showToast("❌ NOT SAVED", "Check your internet, then press the button again.", "urgent");
+    const onFail = () => showToast("❌ Not saved", "Check your internet, then press the button again.", "urgent");
     window.addEventListener("erp-save-failed", onFail);
     return () => window.removeEventListener("erp-save-failed", onFail);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -551,7 +551,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const machine = queue[idx];
     const already = hasChecklistResponse(checklistResponses, machine.id, template?.id, "before_receive");
     const r = already ? { success: true } : await onSubmitDuringWorkChecklist({ machine, template, answers, stage: "before_receive", department: "Assembly" });
-    if (r && r.success === false) { setStartChk((prev) => prev ? { ...prev, busy: false, error: r.error || "NOT SAVED" } : prev); return; }
+    if (r && r.success === false) { setStartChk((prev) => prev ? { ...prev, busy: false, error: r.error || "Not saved. Check your internet and try again." } : prev); return; }
     if (idx + 1 < queue.length) {
       const t = startChkTemplate(queue[idx + 1]);
       setStartChk({ ...startChk, idx: idx + 1, template: t, answers: startChecklistResponse(t), busy: false, error: "" });
@@ -569,8 +569,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     if (tcHeld) { showToast("Certificate not saved", tcHeld, "urgent"); return; }
     setTransferBusy(true);
     try {
-      const res = onUpdateTrialCertificate ? await onUpdateTrialCertificate(machine.id, cert) : { success: false, error: "Not available" };
-      if (res && res.success === false) { showToast("Could not save", res.error || "Unknown error", "urgent"); return; }
+      const res = onUpdateTrialCertificate ? await onUpdateTrialCertificate(machine.id, cert) : { success: false, error: "This action is not available. Tell your admin." };
+      if (res && res.success === false) { showToast("Could not save", res.error || "Check your internet and try again.", "urgent"); return; }
       setTrialCertModal(null);
       showToast(`${machine.bomKey}${machine.serialNo ? ` · S/N ${machine.serialNo}` : ""}`, "Trial Certificate updated.");
     } finally {
@@ -599,7 +599,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         trialCertificate: cert,
       }, (x) => trialToReadyBlock({ fromDepartment: "Trial", toDepartment: "Ready", pendingItems: pendingHandoverItems, machineId: x.id }));
       if (res && res.success === false) {
-        showToast("Transfer failed", res.error || "Unknown error", "urgent");
+        showToast("Transfer failed", res.error || "Check your internet and try again.", "urgent");
         return;
       }
       setTrialCertModal(null);
@@ -675,7 +675,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       });
       if (!res || res.success === false) {
         draftOutcomeRef.current.finish.failed = true;
-        showToast("Transfer failed", (res && res.error) || "Unknown error", "urgent");
+        showToast("Transfer failed", (res && res.error) || "Check your internet and try again.", "urgent");
         return;
       }
       // 2026-12-06 (weak-wifi safety) — sent, but some owed jobs / the
@@ -696,7 +696,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       });
     } catch (e) {
       draftOutcomeRef.current.finish.failed = true;
-      showToast("Transfer failed", (e && e.message) || "Unknown error", "urgent");
+      showToast("Transfer failed", (e && e.message) || "Check your internet and try again.", "urgent");
     } finally {
       setTransferBusy(false);
     }
@@ -1669,7 +1669,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const newStage = stageMap[machine.id];
     if (!newStage || newStage === machine.stage) return;
     const r = await onUpdateStage(machine.id, newStage);
-    if (r && r.success === false) { showToast("Stage not changed", r.error || "", "urgent"); return; }
+    if (r && r.success === false) { showToast("Stage not changed", r.error || "Check your internet and try again.", "urgent"); return; }
     showToast(`${machine.bomKey || "Machine"}${machine.serialNo ? ` — ${machine.serialNo}` : ""}`, `Stage: ${machine.stage || "—"} → ${newStage}`);
     setStageMap((p) => ({ ...p, [machine.id]: "" }));
   };
@@ -2098,7 +2098,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                       setRackTakeBusy(h.id);
                                       const r = await onReleaseHandover(h.id);
                                       setRackTakeBusy(null);
-                                      if (!r || r.success === false) { showToast("Could not take", r?.error || "", "urgent"); return; }
+                                      if (!r || r.success === false) { showToast("Could not take", r?.error || "Check your internet and try again.", "urgent"); return; }
                                       openAcceptModal({ ...h, ...(r.handover || {}), releasedAt: (r.handover && r.handover.releasedAt) || new Date().toISOString() });
                                     }}>
                               <LeadLabel text={rackTakeBusy === h.id ? "⏳ Please wait…" : "📥 Take from Rack"} />
@@ -2881,7 +2881,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const faceFill = (e) => {
                         e.stopPropagation();
                         const r = onFillRack(sl.id, rack.bom.primary);
-                        if (!r || r.success === false) { showToast("Cannot fill this rack", (r && r.error) || "", "urgent"); return; }
+                        if (!r || r.success === false) { showToast("Cannot fill this rack", (r && r.error) || "Check your internet and try again.", "urgent"); return; }
                         if (!bomOpen) toggleBom();
                         setTimeout(() => { try { document.getElementById("mt-bom-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch {} }, 60);
                       };
@@ -2889,7 +2889,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         e.stopPropagation();
                         setRackSendAsk({ name: `${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}`, to: faceHo.toDepartment, run: async () => {
                         const r = await onReleaseHandover(faceHo.id);
-                        if (r && r.success === false) { showToast("Could not send", r.error || "", "urgent"); return; }
+                        if (r && r.success === false) { showToast("Could not send", r.error || "Check your internet and try again.", "urgent"); return; }
                         showToast(`${m.bomKey}${m.serialNo ? ` — ${m.serialNo}` : ""}`, `Transferred to ${faceHo.toDepartment}. ${slotLabel(sl.id)} is empty again.`);
                         } });
                       };
@@ -3036,7 +3036,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               .sort((x, y) => String(y.ts || y.timestamp || "").localeCompare(String(x.ts || x.timestamp || ""))).slice(0, 40);
             const doFill = () => {
               const r = onFillRack(sl.id, rack.bom.primary);
-              if (!r || r.success === false) { showToast("Cannot fill this rack", (r && r.error) || "", "urgent"); return; }
+              if (!r || r.success === false) { showToast("Cannot fill this rack", (r && r.error) || "Check your internet and try again.", "urgent"); return; }
               setRackPanel(null);
               if (!bomOpen) toggleBom();
               setTimeout(() => { try { document.getElementById("mt-bom-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch {} }, 60);
@@ -3046,7 +3046,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 if (pend.length) { showToast("Waiting for material", `${pend.length} component(s) still to collect`, "urgent"); return; }
                 if (crate.state === "pending") { showToast("Fill the R crate first", `${slotLabel(pairSlotOf(sl.setId))} — ${rKey} for ${m.serialNo || m.bomKey || "this machine"}`, "urgent"); return; }
                 startWithChecklist([m.id], (res) => {
-                  if (res && res.success === false) { showToast("Could not start assembly", res.error || "", "urgent"); return; }
+                  if (res && res.success === false) { showToast("Could not start assembly", res.error || "Check your internet and try again.", "urgent"); return; }
                   showToast(`${slotLabel(sl.id)} — ${m.serialNo || m.bomKey}`, "Assembly started. The machine keeps this rack until it is sent to Mechanical.");
                 });
               } else if (sl.status === "assembling") {
@@ -3058,7 +3058,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               if (!ho) return;
               setRackSendAsk({ name: `${m.bomKey}${m.serialNo ? ` · ${m.serialNo}` : ""}`, to: ho.toDepartment, run: async () => {
               const r = await onReleaseHandover(ho.id);
-              if (r && r.success === false) { showToast("Could not send", r.error || "", "urgent"); return; }
+              if (r && r.success === false) { showToast("Could not send", r.error || "Check your internet and try again.", "urgent"); return; }
               showToast(`${m.bomKey}${m.serialNo ? ` — ${m.serialNo}` : ""}`, `Transferred to ${ho.toDepartment}. ${slotLabel(sl.id)} is empty again.`);
               setRackPanel(null);
               } });
@@ -3117,7 +3117,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 if (p2.receivedAt) {
                                   return canCompleteJob(p2) && onResolvePendingItem ? (
                                     <button data-needs-net type="button" data-pending-action="complete" disabled={busy}
-                                            onClick={async () => { setPendIssueBusy(p2.id); const r = await onResolvePendingItem(p2.id, { notes: "Part fitted — completed from Rack View" }); setPendIssueBusy(null); if (!r || r.success === false) showToast("Could not complete", (r && r.error) || "", "urgent"); else showToast("Pending part completed", p2.itemName || p2.itemCode || ""); }}
+                                            onClick={async () => { setPendIssueBusy(p2.id); const r = await onResolvePendingItem(p2.id, { notes: "Part fitted — completed from Rack View" }); setPendIssueBusy(null); if (!r || r.success === false) showToast("Could not complete", (r && r.error) || "Check your internet and try again.", "urgent"); else showToast("Pending part completed", p2.itemName || p2.itemCode || ""); }}
                                             className="text-[10.5px] font-bold px-2 py-1 rounded-md text-white disabled:opacity-50" style={{ background: "#15803d" }}>✓ Mark completed</button>
                                   ) : null;
                                 }
@@ -3129,7 +3129,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     <span className="inline-flex items-center gap-1">
                                       <button data-needs-net type="button" data-pending-action="confirm" disabled={busy}
                                               onClick={async () => { setPendIssueBusy(p2.id); const r = await onIssuePendingPart(p2.id); setPendIssueBusy(null); setPendIssueAsk(null);
-                                                if (!r || r.success === false) showToast("Could not issue", (r && r.error) || "", "urgent");
+                                                if (!r || r.success === false) showToast("Could not issue", (r && r.error) || "Check your internet and try again.", "urgent");
                                                 else showToast(`${p2.itemName || p2.itemCode} × ${p2.qty} issued`, r.partial ? r.error : `${m.serialNo || m.bomKey} — stock deducted once, job completed`); }}
                                               className="text-[10.5px] font-bold px-2 py-1 rounded-md text-white disabled:opacity-50" style={{ background: "#b45309" }}>{busy ? "Issuing…" : `Confirm issue × ${p2.qty}`}</button>
                                       <button type="button" disabled={busy} onClick={() => setPendIssueAsk(null)} className="text-[10.5px] font-bold px-2 py-1 rounded-md border border-slate-300">Cancel</button>
@@ -3400,7 +3400,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {!staffMode && mtTab !== "pending" && tabList.length === 0 && (
           <div className="bg-white border border-slate-200 rounded-xl py-20 text-center">
             <div className="text-5xl mb-4">🔧</div>
-            <div className="text-sm font-bold text-slate-900 mb-2">No Machines Tracked</div>
+            <div className="text-sm font-bold text-slate-900 mb-2">{filter !== "all" && filter !== "active" ? "No machines here" : "No machines yet"}</div>
             {filter !== "all" && filter !== "active" ? (
               <div className="text-[11px] text-slate-500">
                 No machines under <strong>{MT_FILTER_LABELS[filter] || filter}</strong> right now.{" "}
@@ -3408,7 +3408,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               </div>
             ) : (
               <div className="text-[11px] text-slate-500">
-                Issue a BOM from Outward to add a machine to the rack, then use the Production Rack View above to start a build.{" "}
+                Issue a BOM in Outward to add a machine.{" "}
                 <button onClick={() => onNavigate("outward")}
                         className="text-blue-400 underline hover:text-blue-300 transition-colors">
                   Go to Outward →
@@ -4200,7 +4200,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const dept = machine.currentDepartment || machine.stage;
           const r = await onUploadAttachment({ machineId: machine.id, department: dept, stage: dept, file, caption: "", isCustomerVisible: customer });
           setAttachAsk(null);
-          if (r && r.success === false) showToast("Upload failed", r.error || "", "urgent");
+          if (r && r.success === false) showToast("Could not upload the file", r.error || "Check your internet and try again.", "urgent");
           else showToast("Attachment uploaded", file.name);
         };
         const doDelete = async () => {
@@ -4208,7 +4208,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           setAttachAsk((prev) => prev ? { ...prev, busy: true } : prev);
           const r = await onDeleteAttachment(a.id);
           setAttachAsk(null);
-          if (r && r.success === false) showToast("Delete failed", r.error || "", "urgent");
+          if (r && r.success === false) showToast("Could not delete the file", r.error || "Check your internet and try again.", "urgent");
           else showToast("Attachment deleted", "");
         };
         const big = { minHeight: 52, fontSize: 15 };
@@ -4227,10 +4227,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </>
               ) : (
                 <>
-                  <div className="text-[16px] font-black text-slate-900">Are you sure you want to delete this file?</div>
+                  <div className="text-[16px] font-black text-slate-900">Delete this file?</div>
                   <div className="text-[13px] font-bold text-slate-700 break-all">{attachAsk.a?.fileName || attachAsk.a?.name || attachAsk.a?.caption || "This attachment"}</div>
-                  <button disabled={attachAsk.busy} onClick={doDelete} className="w-full rounded-xl font-black text-white disabled:opacity-60" style={{ ...big, background: "#dc2626" }}>{attachAsk.busy ? "⏳ Please wait…" : "Yes, delete"}</button>
-                  <button disabled={attachAsk.busy} onClick={close} className="w-full rounded-xl font-black text-slate-800 bg-white border-2 border-slate-300" style={big}>No, keep it</button>
+                  <button disabled={attachAsk.busy} onClick={doDelete} className="w-full rounded-xl font-black text-white disabled:opacity-60" style={{ ...big, background: "#dc2626" }}>{attachAsk.busy ? "⏳ Please wait…" : "Delete file"}</button>
+                  <button disabled={attachAsk.busy} onClick={close} className="w-full rounded-xl font-black text-slate-800 bg-white border-2 border-slate-300" style={big}>Keep file</button>
                 </>
               )}
             </div>
@@ -4545,17 +4545,17 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)", zIndex: 75 }}
                onClick={(e) => e.target === e.currentTarget && !rackSendAsk.busy && setRackSendAsk(null)}>
             <div role="dialog" aria-modal="true" aria-label="Confirm send" className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(21,128,61,0.45)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
-              <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Are you sure?</h3>
-              <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Send {rackSendAsk.name} to {rackSendAsk.to}?</p>
+              <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Send {rackSendAsk.name} to {rackSendAsk.to}?</h3>
+              <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Are you sure?</p>
               <p className="text-[12.5px] mt-1" style={{ color: "var(--text-dim)" }}>The rack becomes empty.</p>
               <div className="flex gap-2 mt-4">
                 <button type="button" data-rack-send-no onClick={() => setRackSendAsk(null)} disabled={rackSendAsk.busy}
                         className="flex-1 min-h-[48px] rounded-xl text-[15px] font-bold border transition-all active:scale-[0.97] disabled:opacity-40"
-                        style={{ borderColor: "rgba(17,24,39,0.15)", color: "#334155" }}>No</button>
+                        style={{ borderColor: "rgba(17,24,39,0.15)", color: "#334155" }}>Keep here</button>
                 <button data-needs-net type="button" data-rack-send-yes onClick={yes} disabled={rackSendAsk.busy}
                         className="flex-[2] min-h-[48px] rounded-xl text-[15px] font-black text-white transition-all active:scale-[0.97] disabled:opacity-80"
                         style={{ background: "#15803d" }}>
-                  {rackSendAsk.busy ? "⏳ Please wait…" : `Yes, send to ${rackSendAsk.to}`}
+                  {rackSendAsk.busy ? "⏳ Please wait…" : `Send to ${rackSendAsk.to}`}
                 </button>
               </div>
             </div>
@@ -4579,16 +4579,16 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && !undoAsk.busy && setUndoAsk(null)}>
             <div className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-raised)", border: "1px solid rgba(245,158,11,0.5)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
-              <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Are you sure?</h3>
-              <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Take {name} back from {h.toDepartment}?</p>
+              <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)" }}>Take {name} back from {h.toDepartment}?</h3>
+              <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Are you sure?</p>
               <div className="flex gap-2 mt-4">
                 <button type="button" onClick={() => setUndoAsk(null)} disabled={undoAsk.busy}
                         className="flex-1 min-h-[48px] rounded-xl text-[15px] font-bold border transition-all active:scale-[0.97] disabled:opacity-40"
-                        style={{ borderColor: "rgba(17,24,39,0.15)", color: "#334155" }}>No</button>
+                        style={{ borderColor: "rgba(17,24,39,0.15)", color: "#334155" }}>Cancel</button>
                 <button data-needs-net type="button" data-sender-undo-yes onClick={yes} disabled={undoAsk.busy}
                         className="flex-[2] min-h-[48px] rounded-xl text-[15px] font-black transition-all active:scale-[0.97] disabled:opacity-80"
                         style={{ background: "#f59e0b", color: "#1f1300" }}>
-                  {undoAsk.busy ? "⏳ Please wait…" : "Yes, take it back"}
+                  {undoAsk.busy ? "⏳ Please wait…" : "Take back"}
                 </button>
               </div>
             </div>
@@ -4924,19 +4924,25 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {inventoryFlat.slice(0, 2000).map((it) => <option key={it.code} value={it.code}>{it.name}</option>)}
                 </datalist>
               )}
+              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part code</span>
               <input value={raisePart.itemCode} disabled={raiseBusy} list={inventoryFlat.length ? "raise-part-codes" : undefined}
                      onChange={(e) => { const code = e.target.value; const hit = inventoryFlat.find((it) => it.code.toLowerCase() === code.trim().toLowerCase()); setRaisePart((p) => ({ ...p, itemCode: code, itemName: hit ? hit.name : p.itemName })); }}
                      placeholder="Part / item code" className="min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none"
                      style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
+              </label>
+              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Quantity</span>
               <input type="number" min="0" step="any" value={raisePart.qty} disabled={raiseBusy}
                      onChange={(e) => setRaisePart((p) => ({ ...p, qty: e.target.value }))}
                      placeholder="Qty" className="min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none text-right"
                      style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
+              </label>
+              <label className="block min-w-0 col-span-2 sm:col-span-1"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Reason</span>
               <input value={raisePart.reason} disabled={raiseBusy}
                      onChange={(e) => setRaisePart((p) => ({ ...p, reason: e.target.value }))}
                      placeholder="Reason — e.g. not in store, on order"
                      className="col-span-2 sm:col-span-1 min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none"
                      style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
+              </label>
             </div>
             {raisePart.itemName && <div className="text-[10px] text-slate-500 mt-1">{raisePart.itemName}</div>}
 
@@ -5030,7 +5036,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       <button type="button"
                               onClick={async () => {
                                 setFillErr("");
-                                const r = onAssignRackSlot ? await onAssignRackSlot(m.id, fillSlot.slotId) : { success: false, error: "Not available" };
+                                const r = onAssignRackSlot ? await onAssignRackSlot(m.id, fillSlot.slotId) : { success: false, error: "This action is not available. Tell your admin." };
                                 if (!r || r.success === false) { setFillErr((r && r.error) || "Could not assign"); return; }
                                 showToast(`${m.bomKey} — ${m.serialNo || ""}`, `Placed in ${slotLabel(fillSlot.slotId)}`);
                                 setFillSlot(null);
@@ -5211,14 +5217,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               <button onClick={async () => {
                           const cfm = removeRackConfirm;
                           setRemoveRackConfirm(null);
-                          if (!onRemoveRackMachine) { showToast("Remove unavailable", "Permission missing", "warning"); return; }
+                          if (!onRemoveRackMachine) { showToast("You can't remove this machine", "Ask your admin for permission.", "warning"); return; }
                           const res = await onRemoveRackMachine(cfm.machineId);
                           if (res?.success) {
                             showToast(`Removed ${cfm.bomKey}${cfm.serialNo ? ` · ${cfm.serialNo}` : ""}`, `${res.restored || 0} component(s) returned to stock`);
                             const remaining = rackMachinesFor(startProd?.key || "").filter((m) => !sameId(m.id, cfm.machineId));
                             if (startProd && remaining.length === 0) setStartProd(null);
                           } else {
-                            showToast("Failed to remove", res?.error || "unknown error", "urgent");
+                            showToast("Could not remove the machine", res?.error || "Check your internet and try again.", "urgent");
                           }
                         }}
                       className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-4 py-1.5 text-white border transition-all"

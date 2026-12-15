@@ -20,7 +20,7 @@ export function createTrialGroupHandlers(shell) {
   const label = (m) => `${m.bomKey} ${machineShortLabel(m)}`;
 
   const handleJoinTrialGroup = async ({ machineId, partnerId }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!who()) return { success: false, error: "Only Trial (Finish & Transfer), Admin or Super Admin can join machines." };
     const a = find(machineId), b = find(partnerId);
     if (!a || !b) return { success: false, error: "Machine not found" };
@@ -53,7 +53,7 @@ export function createTrialGroupHandlers(shell) {
   };
 
   const handleLeaveTrialGroup = async ({ machineId }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!who()) return { success: false, error: "Only Trial (Finish & Transfer), Admin or Super Admin can unjoin machines." };
     const m = find(machineId);
     if (!m) return { success: false, error: "Machine not found" };

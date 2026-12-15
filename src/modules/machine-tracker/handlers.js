@@ -330,7 +330,7 @@ export function createMachineTrackerHandlers(shell) {
     // looks for the hand-over the earlier attempt may have committed.
     sendKey = null,
   }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!canFinishTransfer(authCanDo)) return { success: false, error: "You do not have permission to finish and transfer (Machines → Finish & Transfer)." };
     const machine = machineLog.find((m) => sameId(m.id, machineId));
     if (!machine) return { success: false, error: "Machine not found" };
@@ -801,7 +801,7 @@ export function createMachineTrackerHandlers(shell) {
   };
 
   const handleAcceptHandover = async ({ handoverId, password, pendingItemsToRaise = [], checklistTemplate = null, checklistAnswers = null, stage = null, department = null, acceptTeamMembers = [], signatureSvg = null, holdReason = "" }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const handover = handovers.find((h) => sameId(h.id, handoverId));
     if (!handover) return { success: false, error: "Handover not found" };
     // 2026-11-05 — "try again" after a half-saved accept: the hand-over is
@@ -1144,7 +1144,7 @@ export function createMachineTrackerHandlers(shell) {
   // becomes a pending job owed by that department, exactly like an unticked
   // Before Transfer item. During-Work behaviour is unchanged.
   const handleSubmitDuringWorkChecklist = async ({ machine, template, answers, stage = "during_work", department = null }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!machine || !template) return { success: false, error: "Missing machine or template" };
     const heldCheck = refuseIfHeld(machineLog.find((m) => sameId(m.id, machine.id)) || machine); if (heldCheck) return heldCheck;   // 2026-12-09 12:09 IST (owner): a held machine also refuses the checklist (utils/holdRule.js)
     const isStart = stage !== "during_work";
@@ -1203,7 +1203,7 @@ export function createMachineTrackerHandlers(shell) {
   // accepted (senderUndoState). Re-checked on a fresh read right before the
   // write; the database cancel policy (053/058) is the authority.
   const handlePullBackHandover = async ({ handoverId, reason, bySender = false }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const isAdmin = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
     const senderUndo = !!bySender;
     if (!isAdmin && !senderUndo) return { success: false, error: "Only an admin can pull a hand-over back." };
@@ -1311,7 +1311,7 @@ export function createMachineTrackerHandlers(shell) {
   // stamps hold_by / hold_at itself. A refused save is rolled back on screen.
   const handleSetMachineHold = async (args) => mtHoldStageLocks.run(`mt-hold:${args?.machineId}`, () => setMachineHoldOnce(args || {}));
   const setMachineHoldOnce = async ({ machineId, hold, reason }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const m = machineLog.find((x) => sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const isAdmin = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
@@ -1403,7 +1403,7 @@ export function createMachineTrackerHandlers(shell) {
   };
 
   const handleReleaseHandover = async (handoverId) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     // 2026-10-31 — no Production Manager login yet: an Admin may release.
     const isAdmin = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
     if (!authCanDo("machines", "release") && !isAdmin) return { success: false, error: "Only an admin or a production head can transfer a machine off the rack." };
@@ -1440,7 +1440,7 @@ export function createMachineTrackerHandlers(shell) {
   };
 
   const handleUploadAttachment = async ({ machineId, department, stage, file, caption, isCustomerVisible }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const heldUpload = refuseIfHeld(machineLog.find((m) => sameId(m.id, machineId))); if (heldUpload) return heldUpload;   // 2026-12-09 12:09 IST (owner): a held machine also refuses adding a file (utils/holdRule.js)
     const res = await uploadAttachment({
       machineId, department, stage, file, caption,
@@ -1477,7 +1477,7 @@ export function createMachineTrackerHandlers(shell) {
 
   // ── Phase B — Rating override (admin only) ────────────────────────────────
   const handleOverrideRating = async (id, { rating, reason }) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const res = await overrideRating(id, { rating, reason, overriddenBy: currentUser.id });
     if (!res.success) return res;
     setDeptRatings((prev) => prev.map((r) => r.id === id

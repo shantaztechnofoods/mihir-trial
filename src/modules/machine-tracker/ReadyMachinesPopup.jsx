@@ -52,7 +52,7 @@ export function ReadyMachinesPopup({ items = [], bomDefs = {}, onOk, onView }) {
         </ul>
         <div className="rp-foot">
           <button type="button" className="rp-btn rp-btn-ghost" data-ready-view onClick={onView}>View in Machine Tracker</button>
-          <button type="button" ref={okRef} className="rp-btn rp-btn-primary" data-ready-ok onClick={onOk}>OK</button>
+          <button type="button" ref={okRef} className="rp-btn rp-btn-primary" data-ready-ok onClick={onOk}>Close</button>
         </div>
       </div>
     </div>

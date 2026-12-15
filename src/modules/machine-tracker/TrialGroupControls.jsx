@@ -87,7 +87,7 @@ export function TrialGroupControls({ machine, machineLog, api }) {
     setBusy(true);
     try {
       const r = await api.onJoin({ machineId: machine.id, partnerId: partner.id });
-      if (!r || r.success === false) { toast.error("Could not join", { description: (r && r.error) || "Unknown error" }); return; }
+      if (!r || r.success === false) { toast.error("Could not join", { description: (r && r.error) || "Check your internet and try again." }); return; }
       setOpen(false);
       toast.success("Machines joined", { description: `${machineShortLabel(machine)} + ${machineShortLabel(partner)} · one Trial Certificate covers both` });
     } finally { setBusy(false); }
@@ -99,7 +99,7 @@ export function TrialGroupControls({ machine, machineLog, api }) {
     setBusy(true);
     try {
       const r = await api.onLeave({ machineId: machine.id });
-      if (!r || r.success === false) { toast.error("Could not unjoin", { description: (r && r.error) || "Unknown error" }); return; }
+      if (!r || r.success === false) { toast.error("Could not unjoin", { description: (r && r.error) || "Check your internet and try again." }); return; }
       toast.success("Machine unjoined", { description: `${machineShortLabel(machine)} now needs its own Trial Certificate` });
     } finally { setBusy(false); }
   };

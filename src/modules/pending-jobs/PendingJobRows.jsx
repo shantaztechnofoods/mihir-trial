@@ -100,12 +100,16 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
               </>
             ) : (<>
             <div className="grid grid-cols-[1fr_96px] gap-1.5">
+              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part name</span>
               <input value={r.itemName} disabled={disabled} data-job-name
                      onChange={(e) => set(i, { itemName: e.target.value })}
                      placeholder="Item name *" className={inp} style={bd} />
+              </label>
+              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Quantity</span>
               <input type="number" min="0" step="any" value={r.qty} disabled={disabled} data-job-qty-input
                      onChange={(e) => set(i, { qty: e.target.value })}
                      placeholder="Quantity *" className={`${inp} text-right`} style={bd} />
+              </label>
             </div>
             {/* 2026-11-03 (owner) — no voice on a 📦 Part row: name + qty say it all. */}
             <div className="flex items-center gap-1.5 flex-wrap" data-job-class>
@@ -229,6 +233,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
             </button>
           </div>
           <div className="grid grid-cols-[1fr_72px] sm:grid-cols-[150px_72px_1fr] gap-1.5">
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part code</span>
             <input value={r.itemCode} disabled={disabled} list={codes.length ? listId : undefined}
                    onChange={(e) => {
                      const code = e.target.value;
@@ -236,25 +241,34 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                      set(i, { itemCode: code, itemName: hit ? hit.name : r.itemName });
                    }}
                    placeholder="Part / item code" className={`${inp} font-mono`} style={bd} />
+            </label>
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Quantity</span>
             <input type="number" min="0" step="any" value={r.qty} disabled={disabled}
                    onChange={(e) => set(i, { qty: e.target.value })}
                    placeholder={itemMode ? "Pending qty *" : "Qty"} data-job-qty-input className={`${inp} text-right`} style={bd} />
+            </label>
+            <label className="block min-w-0 col-span-2 sm:col-span-1"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Reason</span>
             <input value={r.reason} disabled={disabled}
                    onChange={(e) => set(i, { reason: e.target.value })}
                    placeholder="Reason — e.g. not in store, on order, damaged"
                    className={`col-span-2 sm:col-span-1 ${inp}`} style={bd} />
+            </label>
           </div>
           {/* An item that is not in the Item Master is named here. Nothing is
               created in Inventory and no stock moves — the name lives on the
               job. The field fills itself when the code matches an item. */}
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_150px] gap-1.5">
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part name</span>
             <input value={r.itemName} disabled={disabled} data-job-name
                    onChange={(e) => set(i, { itemName: e.target.value })}
                    placeholder={itemMode ? "Item name *" : invHit(r.itemCode) ? "Item name" : "Item name — type it if the part is not in Item Master"}
                    className={inp} style={bd} />
+            </label>
+            <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Serial no. (optional)</span>
             <input value={r.partSerialNo} disabled={disabled} data-job-serial
                    onChange={(e) => set(i, { partSerialNo: e.target.value })}
                    placeholder="Part serial no. (optional)" className={`${inp} font-mono`} style={bd} />
+            </label>
           </div>
           <div className="flex items-center gap-1.5" data-job-class>
             {itemMode && <span className="text-[10.5px] font-bold text-slate-600 mr-0.5">Critical item?</span>}
