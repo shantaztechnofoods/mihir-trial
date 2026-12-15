@@ -199,6 +199,9 @@ test("password rules are shown next to every password box; the Add / Edit form f
   const parts = readSrc(new URL("../src/modules/users-roles/UserMgmtParts.jsx", import.meta.url), "utf8");
   assert.ok(parts.includes("<PasswordRules value={value} confirm={confirm} needConfirm={false} />"));
   assert.ok(parts.includes('aria-label="Password rules"'));
+  // own attribute: data-rule="length" belongs to the Username checklist (e2e user-lifecycle reads it)
+  const pr = parts.slice(parts.indexOf("export function PasswordRules"), parts.indexOf("// ── Strength bar"));
+  assert.ok(pr.includes("data-pw-rule={r.id}") && !pr.includes("data-rule="), "PasswordRules must not reuse data-rule");
   const page = readSrc(new URL("../src/modules/users-roles/UserManagementPage.jsx", import.meta.url), "utf8");
   assert.match(page, /if \(showModal\) return;\s*\n\s*setForm\(\(f\) => \(f\.password \|\| f\.confirm \? \{ \.\.\.f, password: "", confirm: "" \} : f\)\);\s*\n\s*\}, \[showModal\]\);/);
   // never log a typed password

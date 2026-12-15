@@ -80,7 +80,7 @@ export function PasswordRules({ value, confirm, needConfirm = true }) {
   return (
     <ul className="um-rules" aria-label="Password rules" data-password-rules>
       {list.map((r) => (
-        <li key={r.id} className={r.ok ? "is-ok" : typed ? "is-no" : ""} data-rule={r.id} data-ok={r.ok ? "1" : "0"}>
+        <li key={r.id} className={r.ok ? "is-ok" : typed ? "is-no" : ""} data-pw-rule={r.id} data-ok={r.ok ? "1" : "0"}>
           {r.ok ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Circle size={11} aria-hidden="true" />}
           <span>{r.label}</span>
           <span className="sr-only">{r.ok ? " — done" : " — not yet"}</span>
