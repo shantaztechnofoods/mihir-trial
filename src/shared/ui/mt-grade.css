@@ -56,30 +56,36 @@
   html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.font-light, .font-extralight, .font-thin) { font-weight: var(--mt-fw-regular) !important; }
   html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(b, strong, th, .mjs-hold-title, .mjs-hold-dept, .mjs-hold-why, .mjs-hold-tag, .mjs-dept-hold,
     .mjs-rnote-head, .mjs-crit, .mjs-must, .mjs-col-n, .mjs-sub-t, .mjs-inline-t, .mjs-recv-sign label, .mjs-dept-n, .mjs-pill,
-    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-n, .rcs-sheet-title, .m3d-text-btn, .mt-tl-jobs, .mtx-today-item b, .wu-step-n) {
+    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-n, .rcs-sheet-title, .m3d-text-btn, .mt-tl-jobs, .mtx-today-item b, .wu-step-n,
+    .mjs-card-btn, .mt-more-txt, .wu-section-title, .wu-hero-dept) {
     font-weight: var(--mt-fw-strong) !important;
   }
+
+  html body .mt-premium .theme-switch-word { font-weight: var(--mt-fw-medium) !important; }
 
   /* ── 2 · Type scale 12 / 14 / 16 / 24 — nothing under 12 px ─────────── */
   /* meta 12: every arbitrary size below 12 px */
   html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
     .mjs-hold-meta, .mjs-rnote-head, .mjs-col-n, .mjs-code, .mjs-crit, .mjs-serials, .mjs-dept-hold, .mjs-dept-n, .mjs-sub-t, .mjs-remark, .mjs-must, .mjs-inline-t, .mjs-recv-sign label,
-    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-n, .rcs-fix-note, .m3d-text-btn, .mt-chip, .wu-eyebrow) {
+    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-n, .rcs-fix-note, .m3d-text-btn, .mt-chip, .wu-eyebrow, .mjs-card-btn, .m3d-badge) {
     font-size: var(--mt-fs-meta) !important;
   }
+  html body .mt-premium .m3d-badge { font-family: var(--font-ui) !important; font-weight: var(--mt-fw-strong) !important; line-height: 14px !important; }
+  /* staff step bar labels and counts (12.5 px from world-ui) sit on the 12 px step */
+  html body .mt-premium:not(#_) :is(.wu-step-l, .wu-count) { font-size: var(--mt-fs-meta) !important; }
   /* small 14: 12.5–13.5 px */
-  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]) {
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop):not(#_) :is(.mt-more-txt, .wu-cardbtn, .mtx-today-item, .mtx-today-lead, .wu-hero-k, .wu-section-hint, .wu-timer, .wu-chip, .wu-alert, .page-header h1 + p, .text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]) {
     font-size: var(--mt-fs-sm) !important;
   }
   html body .app-shell .mt-premium .mt-kpis .mt-kpi-label { font-size: var(--mt-fs-sm) !important; }
   /* body 16: 15–19 px and text-lg */
-  html body .mt-premium :is(.text-\[15px\], .text-\[15\.5px\], .text-\[17px\], .text-\[18px\], .text-\[19px\], .text-lg, .rcs-sheet-title, [style*="font-size: 15px"], [style*="font-size: 17px"], [style*="font-size: 18px"]) {
+  html body .mt-premium:not(#_) :is(.text-\[16px\], .wu-title, .wu-btn, .wu-sent, .wu-mydash, .wu-section-title, .text-\[15px\], .text-\[15\.5px\], .text-\[17px\], .text-\[18px\], .text-\[19px\], .text-lg, .rcs-sheet-title, [style*="font-size: 15px"], [style*="font-size: 17px"], [style*="font-size: 18px"]) {
     font-size: var(--mt-fs-md) !important;
   }
   html body .rcs-sheet-backdrop .rcs-sheet-title { font-size: var(--mt-fs-md) !important; }
   /* large 24: page title, KPI numbers, big counts (the 40/48 px star row in
      My Dashboard is a glyph meter, not text, and keeps its size) */
-  html body .mt-premium :is(.text-xl, .text-2xl, .text-3xl, .text-4xl, .text-\[22px\], .text-\[26px\], .text-\[30px\], .mt-kpi-value, .page-header h1) {
+  html body .mt-premium:not(#_) :is(.wu-step-n, .wu-hero-dept, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-\[22px\], .text-\[26px\], .text-\[30px\], .mt-kpi-value, .page-header h1) {
     font-size: var(--mt-fs-lg) !important; line-height: var(--mt-lh-lg) !important;
     font-weight: var(--mt-fw-strong) !important; letter-spacing: -0.01em !important;
   }
@@ -94,7 +100,6 @@
   html body .mt-tring.is-hold .mt-tring-val { stroke: var(--hold) !important; }
   /* KPI tile: the dot and the strip carry the colour, ink carries the words */
   html body .mt-premium [data-summary-card="hold"] > div:first-child > span { background: var(--hold) !important; }
-  html body .mt-premium .kpi-tile.status-strip-red { border-left-color: var(--hold) !important; }
   /* Today strip: "N on hold" pause icon (was amber) and the red "N late" chip */
   html body .mt-premium [data-today-part="held"]:not(.is-zero) svg { color: var(--hold-tx) !important; }
   html body .mt-premium [data-mt-today-chip="hold"] { color: var(--hold-tx) !important; background: var(--hold-wash) !important; border-color: var(--hold-line) !important; }
@@ -134,13 +139,8 @@
     border-radius: var(--mt-r-card) !important;
     -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
   }
-  /* status strips stay (4px left edge carries the tile's meaning) */
-  html body .mt-premium .kpi-tile.status-strip { border-left-width: 4px !important; }
-  html body .mt-premium .kpi-tile.status-strip-green  { border-left-color: var(--ok) !important; }
-  html body .mt-premium .kpi-tile.status-strip-yellow { border-left-color: var(--wait) !important; }
-  html body .mt-premium .kpi-tile.status-strip-blue   { border-left-color: var(--action) !important; }
-  html body .mt-premium .kpi-tile.status-strip-purple { border-left-color: var(--rack) !important; }
-  html body .mt-premium .kpi-tile.status-strip-red    { border-left-color: var(--hold) !important; }
+  /* no coloured side stripes on the tiles (world-ui: "no coloured stripes"): one
+     neutral border; the hold tile keeps its red dot and red words */
   /* the tile you are on: a 2px ring in its own colour (≥ 3:1 on paper) */
   html body .mt-premium .kpi-tile[aria-current="page"] { box-shadow: 0 0 0 2px var(--action), var(--mt-shadow) !important; }
   html body .mt-premium .kpi-tile[data-summary-card="hold"][aria-current="page"] { box-shadow: 0 0 0 2px var(--hold), var(--mt-shadow) !important; }
