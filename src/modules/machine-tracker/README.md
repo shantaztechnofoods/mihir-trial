@@ -42,6 +42,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtMotion.js` | 351 |
 | `mtUx.js` | 230 |
 | `mtSafety.js` (2026-12-07 regression fixes: send, retry, hold and accept helpers; pure) | 102 |
+| `mtReliability.js` (2026-12-15 owner 23:27, reliability fixes with no logic change: a thrown save never leaves a dialog on "Saving…" (`settleSave`), one toast's timer never clears a newer toast (`showOwnToast`), a refused Change stage / failed Assemble goes back to what the database kept (`rollbackStageRow`, `restoreRackRows`), a second Assemble / Accept tap while saving is ignored (`claimStart`, `isBusyResult`); pure) | 65 |
 | `mtGuards.js` (2026-12-07 guards, hunt findings 3/5/8: cancelled-link repair, Ready needs the certificate, second acceptor; pure, DB injected) | 91 |
 | `readyRules.js` (2026-12-09 owner: an open pending job refuses Trial → Ready only — card button, Finish & Transfer, Accept into Ready; pure. 2026-12-09 14:08: no new pending job at Accept into Ready) | 49 |
 | `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
