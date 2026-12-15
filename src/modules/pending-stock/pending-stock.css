@@ -25,3 +25,45 @@
 @media screen {
   html:not([data-theme="dark"]) body .app-shell .pending-kpi .text-green-500 { color: #166534 !important; }
 }
+
+/* Parts arrived for machines (2026-12-16, PartsArrivedPanel.jsx) — a Stores-owed part is in stock
+   again; one row per machine with the existing Issue now. Green = go (part ready), tokens only,
+   phone: row stacks and the action is a full-width 48 px button in the thumb zone. */
+.parts-arrived { background: var(--surface-card, #fff); border: 1px solid color-mix(in srgb, #15803d 28%, transparent);
+  border-left: 4px solid #15803d; border-radius: 18px; padding: 16px 18px; box-shadow: 0 1px 2px rgba(17, 24, 39, .05); }
+.parts-arrived__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.parts-arrived__title { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 15px; font-weight: 800; color: var(--text-strong, #111827); letter-spacing: -0.01em; }
+.parts-arrived__count { min-width: 24px; height: 24px; padding: 0 8px; border-radius: 999px; display: inline-grid; place-items: center;
+  font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: #fff; background: #15803d; }
+.parts-arrived__sub { margin: 4px 0 0; font-size: 12.5px; color: var(--text-muted, #374151); }
+.parts-arrived__list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.parts-arrived__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, #15803d 5%, transparent); border: 1px solid color-mix(in srgb, #15803d 16%, transparent); }
+.parts-arrived__info { min-width: 0; }
+.parts-arrived__part { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.parts-arrived__name { font-size: 14px; font-weight: 800; color: var(--text-strong, #111827); }
+.parts-arrived__qty { font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-strong, #111827); }
+.parts-arrived__meta { margin-top: 2px; font-size: 12px; color: var(--text-dim, #45505f); overflow-wrap: anywhere; }
+.parts-arrived__stock { font-weight: 700; color: #15803d; font-variant-numeric: tabular-nums; }
+.parts-arrived__actions { display: flex; gap: 8px; flex-shrink: 0; }
+.parts-arrived__btn { min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 800; white-space: nowrap;
+  transition: transform .12s ease-out, background-color .15s ease-out, box-shadow .15s ease-out; }
+.parts-arrived__btn:active:not(:disabled) { transform: scale(.97); }
+.parts-arrived__btn:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+.parts-arrived__btn:disabled { opacity: .5; cursor: not-allowed; }
+.parts-arrived__btn--issue { color: #fff; background: #15803d; box-shadow: 0 1px 2px rgba(21, 128, 61, .3); }
+.parts-arrived__btn--issue:hover:not(:disabled) { background: #166534; }
+.parts-arrived__btn--go { color: #fff; background: #b45309; }
+.parts-arrived__btn--go:hover:not(:disabled) { background: #92400e; }
+.parts-arrived__btn--ghost { color: var(--text-muted, #374151); background: transparent; border: 1px solid var(--border-subtle, rgba(17,24,39,.12)); }
+.parts-arrived__empty { margin-top: 6px; }
+.parts-arrived__empty-title { font-size: 13.5px; font-weight: 800; color: var(--text-strong, #111827); }
+.parts-arrived__empty-sub { margin-top: 2px; font-size: 12.5px; color: var(--text-muted, #374151); }
+html[data-theme="dark"] .parts-arrived__stock { color: #4ade80; }
+@media (max-width: 767px) {
+  .parts-arrived { padding: 14px; border-radius: 16px; }
+  .parts-arrived__row { flex-direction: column; align-items: stretch; }
+  .parts-arrived__actions { width: 100%; }
+  .parts-arrived__actions > .parts-arrived__btn { flex: 1 1 0; min-height: 48px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .parts-arrived__btn { transition: none; } .parts-arrived__btn:active:not(:disabled) { transform: none; } }

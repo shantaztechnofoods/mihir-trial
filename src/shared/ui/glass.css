@@ -831,7 +831,7 @@
   /* WCAG 2.4.7 / 1.4.11 (feat/erp-contrast-dark, 2026-12-16): the resting field rule above matches
      :is(input:not(…)×5, …) — specificity 0,5,1 — so it beat the two :focus-visible rules (0,1,1) and a
      focused field kept its faint resting edge with a 1.1:1 halo. Same declarations, same selector
-     weight, so the accent edge shows on keyboard focus (light #2F5BEA 5.0:1, dark --p-ring 8:1+).
+     weight, so the accent edge shows on keyboard focus (light #2F5BEA 5.0:1, dark --p-ring #7ab8ff 7.6:1+).
      Machine Tracker / Trial Certificate containers keep their own focus style (shared/ui/a11yTouch.css). */
   html body :is(.app-shell, .modal-backdrop) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea):where(:not(.lg-input, .tc-form *, .mr-paper *)):where(:not(:is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop, .mjs-backdrop, [data-trial-join-sheet]) *)):focus-visible {
     background-color: #fff !important; border-color: var(--action) !important; box-shadow: 0 0 0 3px var(--action-ring), inset 0 1px 2px rgba(20, 40, 50, .04) !important; outline: none;
@@ -1064,6 +1064,11 @@
   html body #root [data-page="item-master"] div.flex.gap-0\.5.rounded-lg > button { border-radius: var(--pd-r-chip) !important; }
   html body #root [data-page="item-master"] div.flex.gap-0\.5.rounded-lg > button[class*="border-blue"], html body #root [data-page="item-master"] div.flex.gap-0\.5.rounded-lg > button[style*="border"] { border-color: var(--pd-line-accent) !important; }
   html body #root [data-page="item-master"] :is(input, select):not([type="checkbox"]):not([type="radio"]) { border-color: var(--g-field-line) !important; border-radius: var(--pd-r-ctl) !important; }
+  /* Keyboard focus on Item Master fields (feat/erp-contrast-dark follow-up): the rule above carries #root, so it
+     out-ranked every class-based :focus-visible rule and a focused field kept its resting edge. Same #root weight
+     plus :focus-visible → accent edge #2F5BEA 5.0:1 (light) / --p-ring (dark, #7ab8ff in glass) 7.6:1+, ≥3:1 (SC 1.4.11). */
+  html body #root [data-page="item-master"] :is(input, select):not([type="checkbox"]):not([type="radio"]):focus-visible { border-color: var(--action) !important; }
+  html[data-theme="dark"] body #root [data-page="item-master"] :is(input, select):not([type="checkbox"]):not([type="radio"]):focus-visible { border-color: var(--p-ring) !important; }
   html body #root [data-page="item-master"] div.bg-white.border.rounded-xl { border-color: var(--pd-line-1) !important; border-radius: var(--pd-r-card) !important; }
   html body #root [data-page="item-master"] .border-t.border-slate-200 { border-top-color: var(--pd-line-1) !important; }
   html body #root [data-page="item-master"] .wu-cat { border-color: var(--pd-line-1) !important; }

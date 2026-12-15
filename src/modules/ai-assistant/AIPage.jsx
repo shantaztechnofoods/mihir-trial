@@ -7,15 +7,18 @@ import { getSupabase } from "../../supabase/client.js";
 import { Btn, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { AI_NOT_SET_UP, aiErrorMessage } from "./aiErrors.js";
+import { aiBoldParts } from "./aiText.js";
 
 // ─── AI ASSISTANT PAGE ────────────────────────────────────────────────────────
 
 
 export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog = [], pendingLog = [], settings = {} }) {
-  const allItems   = Object.values(items).flat();
+  // 2026-12-15 (bug hunt) — a null items / pos prop, a null category list or a null row
+  // no longer throws (the page went blank), as on the Analytics page. Valid data: same counts.
+  const allItems   = Object.values(items && typeof items === "object" ? items : {}).flat().filter(Boolean);
   const critItems  = allItems.filter((i) => i.status === "critical");
   const warnItems  = allItems.filter((i) => i.status === "warning");
-  const pendingPOs = pos.filter((p) => ["pending", "review"].includes(p.status));
+  const pendingPOs = (Array.isArray(pos) ? pos : []).filter((p) => p && ["pending", "review"].includes(p.status));
 
   const initialGreeting = (() => {
     const lines = ["👋 Hello! I've analyzed your live inventory.\n"];
@@ -129,7 +132,8 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
                   style={msg.role === "user"
                     ? { background: "linear-gradient(135deg,#6d28d9,#5b21b6)", color: "#fff", borderBottomRightRadius: 6 }
                     : { background: "var(--surface-card)", color: "var(--text)", border: "1px solid var(--border-subtle)", borderBottomLeftRadius: 6 }}>
-                  {msg.text}
+                  {/* 2026-12-15 — AI text: **bold** runs drawn bold, markers hidden (aiText.js). The user's own text is shown as typed. */}
+                  {msg.role === "user" ? msg.text : aiBoldParts(msg.text).map((part, j) => (part.bold ? <strong key={j}>{part.text}</strong> : <React.Fragment key={j}>{part.text}</React.Fragment>))}
                 </div>
               </div>
             ))}

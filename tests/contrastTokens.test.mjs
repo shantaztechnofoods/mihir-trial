@@ -78,7 +78,7 @@ test("keyboard focus on a field shows the accent edge: focus rules carry the res
   assert.ok(glass.indexOf(light) > glass.indexOf("border-color: var(--g-field-line) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3);"));
   // accent edges against the field surroundings
   assert.ok(ratio(hex("#2f5beA"), hex("#f2f5f7")) >= 3, "light --action edge");
-  assert.ok(ratio(hex("#5ad0cf"), hex("#0e1e21")) >= 3, "dark --p-ring edge");
+  assert.ok(ratio(hex("#7ab8ff"), hex("#0b141b")) >= 3, "dark --p-ring edge (#7ab8ff, glass.css dark)");
 });
 
 // White words on the primary capsule: sheen(t) over lerp(top, bottom, t), worst over the label band.
@@ -139,4 +139,17 @@ test("light-only overrides stay light-only (dark mode keeps its own remaps)", ()
   assert.match(um, /html:not\(\[data-theme="dark"\]\) body \.um-page \.rm-grid span\.text-pink-300/);
   assert.match(dash, /html:not\(\[data-theme="dark"\]\) \.status-strip-blue/);
   assert.match(pend, /html:not\(\[data-theme="dark"\]\) body \.app-shell \.pending-kpi \.text-green-500/);
+});
+
+test("Item Master: keyboard focus shows the accent edge (the page's #root field rule no longer hides it)", () => {
+  const S = '#root [data-page="item-master"] :is(input, select):not([type="checkbox"]):not([type="radio"])';
+  const rest = `html body ${S} { border-color: var(--g-field-line) !important;`;
+  const light = `html body ${S}:focus-visible { border-color: var(--action) !important; }`;
+  const dark = `html[data-theme="dark"] body ${S}:focus-visible { border-color: var(--p-ring) !important; }`;
+  for (const [s, n] of [[rest, "resting rule"], [light, "light focus rule"], [dark, "dark focus rule"]]) assert.ok(glass.includes(s), n);
+  // same #root weight + :focus-visible, and declared after the resting rule, so focus wins
+  assert.ok(glass.indexOf(light) > glass.indexOf(rest) && glass.indexOf(dark) > glass.indexOf(rest));
+  // the accent edge against the Item Master surfaces measured (light canvas / card, dark canvas / card)
+  for (const bg of ["#f2f5f7", "#ffffff"]) assert.ok(ratio(hex("#2f5bea"), hex(bg)) >= 3, `light ${bg}`);
+  for (const bg of ["#0b141b", "#13262a"]) assert.ok(ratio(hex("#7ab8ff"), hex(bg)) >= 3, `dark ${bg}`);
 });
