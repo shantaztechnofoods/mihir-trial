@@ -5,7 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { nextHeaderCollapsed, MT_HD_PHONE_QUERY, MT_HD_TOP_ZONE, MT_HD_STEP } from "../src/modules/machine-tracker/mtHeader.js";
+import { nextHeaderCollapsed, createHeaderController, MT_HD_GESTURE_MS, MT_HD_PHONE_QUERY, MT_HD_TOP_ZONE, MT_HD_STEP } from "../src/modules/machine-tracker/mtHeader.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
@@ -99,4 +99,35 @@ test("item 4: every top button stays in the page; collapsed ones are hidden, nev
 
 test("item 4: the ⋯ button is a 44 px tap target", () => {
   assert.match(CSS, /\.mt-hd-more \{[^}]*width: 44px;[^}]*min-height: 44px;/);
+});
+
+test("item 4 (Guardian, PR #660): after ⋯ the glide still running cannot collapse the bar again; a NEW finger scroll can", () => {
+  let t = 1000; const ctl = createHeaderController(() => t);
+  ctl.start(0);
+  ctl.gesture(); t += 50;
+  assert.equal(ctl.scroll(300, true), true, "finger scroll down collapses");
+  t += 100;
+  assert.equal(ctl.expand(), false, "⋯ opens the full bar");
+  t += 100;   // still inside MT_HD_GESTURE_MS of the last finger move: the glide goes on
+  assert.ok(t - 1000 < MT_HD_GESTURE_MS);
+  assert.equal(ctl.scroll(500, true), false, "the glide after ⋯ keeps the bar open");
+  assert.equal(ctl.scroll(795, true), false, "even far down (CI saw scroll 795)");
+  ctl.gesture(); t += 20;
+  assert.equal(ctl.scroll(900, true), true, "a new finger scroll down collapses again");
+  assert.equal(ctl.scroll(850, true), false, "scroll up opens");
+});
+
+test("item 4: the controller never collapses without a gesture or on a laptop", () => {
+  let t = 0; const ctl = createHeaderController(() => t);
+  ctl.start(0);
+  assert.equal(ctl.scroll(400, true), false, "programmatic scroll");
+  ctl.gesture();
+  assert.equal(ctl.scroll(800, false), false, "laptop");
+  t += MT_HD_GESTURE_MS + 1;
+  assert.equal(ctl.scroll(1200, true), false, "gesture too old");
+});
+
+test("item 4: focus on the ⋯ itself does not open the bar (its click does), so the tap is never re-targeted", () => {
+  assert.match(HOOK, /closest\("\[data-mt-hd-more\]"\)\) return;/);
+  assert.match(MORE, /onClick=\{\(e\) => \{\s*if \(onOpen\) onOpen\(\);/);
 });

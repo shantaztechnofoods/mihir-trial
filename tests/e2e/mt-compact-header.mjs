@@ -76,9 +76,18 @@ const state = (p) => p.evaluate(() => {
   ok("390 collapsed: Reports / Settings are hidden (not removed) and cannot be hit by mistake", !s1.reports.vis && !s1.settings.vis && await p.locator("[data-reports-menu]").count() === 1 && await p.locator("[data-mt-settings]").count() === 1);
   ok("390 no sideways scroll", !s1.overflow);
   // ⋯ brings every top button back, then Reports opens as before
+  const themeBefore = await p.evaluate(() => document.documentElement.getAttribute("data-theme") || "");
+  await p.evaluate(() => { window.__mtMoreClicks = 0; document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("[data-mt-hd-more]")) window.__mtMoreClicks++; }, true); });
   await p.locator("[data-mt-hd-more]").tap(); await p.waitForTimeout(400);
+  ok("390 the ⋯ tap's click lands on ⋯ itself (nothing under it is tapped, theme unchanged)",
+    await p.evaluate(() => window.__mtMoreClicks) === 1 && await p.evaluate(() => document.documentElement.getAttribute("data-theme") || "") === themeBefore);
   const s2 = await state(p);
   ok("390 ⋯ tap: full header back, Reports + Settings tappable", s2.attr === "open" && s2.reports.vis && s2.reports.hit && s2.settings.hit, JSON.stringify(s2));
+  // the glide still running right after ⋯ (Guardian, PR #660) must not collapse the bar again
+  await p.evaluate(() => { const m = document.querySelector(".mt-premium"); m.scrollTop += 120; }); await p.waitForTimeout(150);
+  await p.evaluate(() => { const m = document.querySelector(".mt-premium"); m.scrollTop += 120; }); await p.waitForTimeout(300);
+  const s2b = await state(p);
+  ok("390 after ⋯ a continuing glide keeps the full header", s2b.attr === "open" && s2b.reports.vis && s2b.reports.hit, JSON.stringify(s2b));
   await p.locator("[data-reports-menu]").tap(); await settle(p, 700);
   ok("390 Reports still opens its menu", await p.locator(".modal-backdrop, [role=dialog]").filter({ hasText: /Report/ }).count() > 0);
   await p.keyboard.press("Escape"); await settle(p, 500);
@@ -95,13 +104,13 @@ const state = (p) => p.evaluate(() => {
   await ctx.close();
 }
 
-// ── phone 390, reduced motion: same states, no transition ───────────────────
+// ── phone 390, reduced motion: same states, no transition (the app's global reduced-motion rule leaves 0.00001s) ──
 {
   const { ctx, p } = await open({ width: 390, height: 844 }, true, "reduce");
   await drag(ctx, p, 700, 200);
   const s = await state(p);
   const tr = await p.evaluate(() => { const h = document.querySelector(".mt-premium > .page-header"); return [h, h.querySelector(":scope > .page-header-actions"), h.querySelector("[data-mt-hd-more]")].map((e) => getComputedStyle(e).transitionDuration); });
-  ok("390 reduced motion: collapses, with no transition", s.attr === "collapsed" && tr.every((d) => d.split(",").every((x) => parseFloat(x) === 0)), JSON.stringify(tr));
+  ok("390 reduced motion: collapses, with no transition", s.attr === "collapsed" && tr.every((d) => d.split(",").every((x) => parseFloat(x) <= 0.001)), JSON.stringify(tr));
   await ctx.close();
 }
 

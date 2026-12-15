@@ -34,6 +34,27 @@ export function nextHeaderCollapsed({ collapsed, y, dy, phone, gesture }) {
   return !!collapsed;
 }
 
+// Pure state of one header: the last user scroll gesture and the collapsed flag.
+// expand() (the ⋯ tap, focus, laptop width) also forgets the last finger scroll,
+// so the glide that is still running after ⋯ cannot collapse the bar again
+// (Guardian on PR #660: bar re-collapsed after ⋯ at scroll 795) — only a NEW
+// finger scroll down collapses it.
+export function createHeaderController(now = () => Date.now()) {
+  let collapsed = false, lastY = 0, gestureAt = -Infinity;
+  return {
+    get collapsed() { return collapsed; },
+    start(y) { lastY = y; collapsed = false; },
+    gesture() { gestureAt = now(); },
+    scroll(y, phone) {
+      const dy = y - lastY;
+      lastY = y;
+      collapsed = nextHeaderCollapsed({ collapsed, y, dy, phone, gesture: now() - gestureAt < MT_HD_GESTURE_MS });
+      return collapsed;
+    },
+    expand() { gestureAt = -Infinity; collapsed = false; return collapsed; },
+  };
+}
+
 const SCROLL_KEYS = new Set(["PageDown", "ArrowDown", " ", "Spacebar", "End"]);
 
 // Measure the shift the collapse needs, from the header's own (untransformed) layout:
@@ -75,27 +96,33 @@ export function useMtCompactHeader(rootRef) {
     try { mq = window.matchMedia ? window.matchMedia(MT_HD_PHONE_QUERY) : null; } catch { mq = null; }
     const phone = () => !!(mq && mq.matches);
     const head = () => root.querySelector(":scope > .page-header");
-    let collapsed = false, lastY = root.scrollTop, gestureAt = 0;
-    const set = (next) => {
+    const ctl = createHeaderController();
+    ctl.start(root.scrollTop);
+    let shown = null;   // the state last written to the header
+    const apply = (next) => {
       const h = head();
       if (!h) return;
-      if (next === collapsed && h.hasAttribute("data-mt-hd")) return;
+      if (next === shown && h.hasAttribute("data-mt-hd")) return;
       if (next) measureHeader(h);
-      collapsed = next;
+      shown = next;
       h.setAttribute("data-mt-hd", next ? "collapsed" : "open");
     };
-    api.current.expand = () => set(false);
-    const onGesture = () => { gestureAt = Date.now(); };
-    const onKey = (e) => { if (SCROLL_KEYS.has(e.key)) gestureAt = Date.now(); };
-    const onScroll = () => {
-      const y = root.scrollTop, dy = y - lastY;
-      lastY = y;
-      set(nextHeaderCollapsed({ collapsed, y, dy, phone: phone(), gesture: Date.now() - gestureAt < MT_HD_GESTURE_MS }));
+    const expand = () => apply(ctl.expand());
+    api.current.expand = expand;
+    const onGesture = () => ctl.gesture();
+    const onKey = (e) => { if (SCROLL_KEYS.has(e.key)) ctl.gesture(); };
+    const onScroll = () => apply(ctl.scroll(root.scrollTop, phone()));
+    // a keyboard user who tabs into a header button gets the full bar. Not for the ⋯ itself: a tap
+    // focuses it before its click, and opening on focus hid the ⋯ under the finger, so the click
+    // landed on whatever was under it (found 2026-12-16). The ⋯ opens the bar from its own click.
+    const onFocusIn = (e) => {
+      const h = head();
+      if (!ctl.collapsed || !h || !h.contains(e.target)) return;
+      if (e.target && e.target.closest && e.target.closest("[data-mt-hd-more]")) return;
+      expand();
     };
-    // a keyboard user who tabs into a header button gets the full bar
-    const onFocusIn = (e) => { const h = head(); if (collapsed && h && h.contains(e.target)) set(false); };
-    const onMq = () => { if (!phone()) set(false); };
-    set(false);
+    const onMq = () => { if (!phone()) expand(); };
+    apply(false);
     root.addEventListener("scroll", onScroll, { passive: true });
     root.addEventListener("touchmove", onGesture, { passive: true });
     root.addEventListener("wheel", onGesture, { passive: true });
