@@ -285,7 +285,7 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
     if (r && r.success) { onClose(); return; }
     setStep("edit");
     const field = (r && r.field) || "serial";
-    setErr({ field, text: `NOT SAVED — ${(r && r.error) || "Correction failed"}` });
+    setErr({ field, text: `Not saved — ${(r && r.error) || "Correction failed"}` });
     flagField(`[data-fix-field="${field}"]`);
   };
   return (
