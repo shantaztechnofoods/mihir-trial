@@ -50,6 +50,7 @@ import "./mtPolish.css";
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
+import { FinishPass, AcceptPass } from "./BoardingPass.jsx";   // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
@@ -5248,12 +5249,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
                onClick={(e) => e.target === e.currentTarget && !transferBusy && setFinishModal(null)}>
-            <FocusDialog aria-labelledby="mt-finish-title" className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col bg-white"
+            <FocusDialog aria-labelledby="mt-finish-title" className="bp-dialog relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col bg-white"
                  style={{ border: "1px solid #e2e8f0", boxShadow: "0 25px 60px rgba(0,0,0,0.18)", maxHeight: "90vh" }}>
               <ModalX onClose={() => setFinishModal(null)} disabled={transferBusy} />
               <div className="px-6 py-5 border-b border-slate-100 flex-shrink-0 bg-white">
                 <div id="mt-finish-title" className="text-sm font-black text-slate-900">{rackReturn ? "Finish Assembly · Return to Rack" : "Finish & Transfer"}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">{machine.bomKey}{machine.serialNo ? ` · S/N ${machine.serialNo}` : ""}{rackReturn ? ` · back to ${slotLabel(machine.rackSlot)}` : ""}</div>
                 {(() => {
                   // World UI: required steps done so far (display only).
                   const steps = [
@@ -5276,30 +5276,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     <History size={15} strokeWidth={2.2} aria-hidden="true" /><span>{DRAFT_RESTORED_TEXT}</span>
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="rounded-lg px-3 py-2.5 bg-slate-50 border border-slate-200">
-                    <div className="text-[11px] font-semibold text-slate-500">From</div>
-                    <div className="text-[14px] font-black text-slate-900 mt-0.5">{fromDepartment}</div>
-                  </div>
-                  <div className="rounded-lg px-3 py-2.5 bg-emerald-50 border border-emerald-200">
-                    <div className="text-[11px] font-semibold text-emerald-700">{rackReturn ? "Returns to" : "To"}</div>
-                    <div className="text-[14px] font-black text-emerald-700 mt-0.5">{rackReturn ? `Rack ${slotLabel(machine.rackSlot)}` : toDepartment}</div>
-                  </div>
-                </div>
-                <div className={`rounded-lg px-3 py-2.5 border ${isOverrun ? "bg-red-50 border-red-200" : "bg-slate-50 border-slate-200"}`}>
-                  <div className="text-[11px] font-semibold text-slate-500">Time</div>
-                  {/* 2026-10-30 — Target is the BOM duration copied onto this
-                      machine at Outward; Actual runs from when this department
-                      accepted the machine (or started it) to now. */}
-                  <div className="text-[12px] text-slate-700 mt-0.5">
-                    Target <span className="font-bold text-slate-900">{formatDuration(expectedMin)}</span>
-                    <span className="text-slate-400"> · </span>
-                    Actual <span className="font-bold text-slate-900">{formatDuration(actualMinutes)}</span>
-                    {isOverrun
-                      ? <span className="text-red-600 font-bold ml-2">· Delay {formatDuration(overrunMinutes)}</span>
-                      : <span className="text-emerald-700 font-bold ml-2">· on time</span>}
-                  </div>
-                </div>
+                {/* 2026-12-15 23:20 (owner item 6) — boarding pass (display only): the values the old From / To / Time boxes showed —
+                    Target is the BOM duration copied at Outward; Actual runs from when this department accepted (or started) it. */}
+                <FinishPass machine={machine} name={machine.bomLabel || (bomDefs || {})[machine.bomKey]?.label || ""} fromDepartment={fromDepartment}
+                  toLabel={rackReturn ? "Returns to" : "To"} to={rackReturn ? `Rack ${slotLabel(machine.rackSlot)}` : toDepartment}
+                  expectedMin={expectedMin} actualMinutes={actualMinutes} overrunMinutes={overrunMinutes} isOverrun={isOverrun}
+                  ckTotal={finishModal.template && Array.isArray(finishModal.answers) ? finishModal.answers.length : 0}
+                  ckLeft={finishModal.template && Array.isArray(finishModal.answers) && finishModal.answers.length ? validateChecklistAnswers(finishModal.answers).missing.length : 0}
+                  owedN={cleanPendingJobs(finishModal.owedItems || []).length} openN={(pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id) && pendingItemIsOpen(p)).length} />
                 {isOverrun && (
                   <div data-transfer-delay className="rounded-xl">
                     <label className="text-[13px] font-bold text-slate-700 block mb-1.5">
@@ -5369,7 +5353,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 needLateReason: isOverrun && !narration.trim(),
                 checksLeft: finishModal.template && Array.isArray(finishModal.answers) && finishModal.answers.length ? validateChecklistAnswers(finishModal.answers).missing.length : 0,
               })} />
-              <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between flex-shrink-0 bg-white">
+              <div className="bp-foot px-5 py-3 border-t border-slate-100 flex items-center justify-between flex-shrink-0 bg-white">
                 <button onClick={() => !transferBusy && setFinishModal(null)} disabled={transferBusy}
                         className="mt-cancel text-[12px] font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 px-4 py-2 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
                   Cancel
@@ -5445,12 +5429,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
                onClick={(e) => e.target === e.currentTarget && !busy && setAcceptModal(null)}>
-            <FocusDialog aria-labelledby="mt-accept-title" className="relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
+            <FocusDialog aria-labelledby="mt-accept-title" className="bp-dialog relative w-full max-w-md rounded-2xl overflow-hidden flex flex-col"
                  style={{ background: "var(--surface-elevated)", border: "1px solid rgba(14,23,38,0.10)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)", maxHeight: "90vh" }}>
               <ModalX onClose={() => setAcceptModal(null)} disabled={!!busy} />
               <div className="px-6 py-5 border-b border-slate-200 flex-shrink-0 bg-white" data-sheet-head>
                 <div id="mt-accept-title" className="text-sm font-black text-slate-900">Accept into {handover.toDepartment}</div>
-                <div className="text-[11px] text-slate-400 mt-0.5">{handover.bomKey}{handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}</div>
                 {(() => {
                   // World UI: how far along the required steps are (display only).
                   const steps = [...(acceptLateNow(handover) ? [!!String(acceptModal.holdReason || "").trim()] : []),   // 2026-12-11 (owner-approved item 10): a late accept counts its reason as a step
@@ -5473,6 +5456,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     <History size={15} strokeWidth={2.2} aria-hidden="true" /><span>{DRAFT_RESTORED_TEXT}</span>
                   </div>
                 )}
+                {/* 2026-12-15 23:20 (owner item 6) — boarding pass (display only): the board's own accept clock (acceptTiming) + status chips */}
+                <AcceptPass handover={handover} machine={machineOfHandover(handover)} bomDefs={bomDefs} timing={acceptTiming(handover, nowTick, undefined, machineOfHandover(handover))}
+                  late={acceptLateNow(handover)} signed={!!sigSvg} openN={(pendingHandoverItems || []).filter((p) => sameId(p.machineId, handover.machineId) && pendingItemIsOpen(p)).length}
+                  ckTotal={hasChecklist ? (acceptModal.checklistAnswers || []).length : 0}
+                  ckLeft={hasChecklist ? validateChecklistAnswers(acceptModal.checklistAnswers || []).missing.length : 0} />
                 {handover.overrunNarration && (
                   <div className="rounded-lg px-3 py-2" style={{ background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.3)" }}>
                     <div className="text-[11px] font-bold text-amber-700 mb-0.5">Sender's delay note</div>
@@ -5632,7 +5620,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 checksLeft: hasChecklist ? validateChecklistAnswers(acceptModal.checklistAnswers || []).missing.length : 0,
                 signLeft: !sigSvg,
               })} />
-              <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0"
+              <div className="bp-foot px-5 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0"
                    style={{ background: "#f8f9fb" }}>
                 <button onClick={() => !busy && setAcceptModal(null)} disabled={busy}
                         className="mt-cancel text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all disabled:opacity-50">
