@@ -78,7 +78,8 @@ test("the drawer wires the checklist to the existing handler and gate (no new DB
   assert.match(JC, /runMarkSelectedDone\(\{ ids, resolve, notes, onProgress \}\)/);
   assert.match(JC, /jobCanBulkDone\(p, canComplete\)/);
   assert.match(MP, /canTick=\{\(p\) => !!onResolvePendingItem && jobCanBulkDone\(p, canCompleteJob\)\}/, "ticks use the per-row canCompleteJob gate");
-  assert.match(MP, /renderJobBoard\(all, \{ detailsKey: "drawer-completed", checklist: true \}\)/);
+  assert.match(MP, /renderJobBoard\(all, \{ detailsKey: "drawer-completed" \}\)/);
+  assert.match(MP, /const group = detailsKey === "drawer-completed" \? renderCheckGroup : renderJobGroup;/, "only the drawer uses the checklist");
   assert.match(MP, /renderJobBoard\(allJobsScoped, \{ detailsKey: "completed" \}\)/, "the Pending Jobs tab keeps its layout");
   // Every per-row action stays reachable in the checklist rows.
   assert.match(MP, /renderActions=\{jobActions\} renderDetail=\{jobDetail\} renderOrigin=\{jobOrigin\}/);

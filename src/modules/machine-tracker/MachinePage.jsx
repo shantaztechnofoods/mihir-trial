@@ -1316,8 +1316,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     <JobChecklistGroup key={key} machine={m} list={list} pick={pickFor(jobsPick)} setPick={setPick} canTick={(p) => !!onResolvePendingItem && jobCanBulkDone(p, canCompleteJob)}
                        renderActions={jobActions} renderDetail={jobDetail} renderOrigin={jobOrigin} />
   );
-  const renderJobGroup = (m, list, key, { checklist = false } = {}) => {
-    if (checklist) return renderCheckGroup(m, list, key);
+  const renderJobGroup = (m, list, key) => {
     return (
                   <div key={key} className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
                     <div className="px-3 py-2 flex items-center gap-2 flex-wrap" style={{ background: "rgba(17,24,39,0.03)" }}>
@@ -1367,7 +1366,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // part is completed when fully received (partial receipts stay pending),
   // work when marked Work completed. Used by the Pending Jobs tab and the
   // machine drawer; rows and actions come from renderJobGroup.
-  const renderJobBoard = (items, { detailsKey = "completed", checklist = false } = {}) => {
+  const renderJobBoard = (items, { detailsKey = "completed" } = {}) => {
+    const group = detailsKey === "drawer-completed" ? renderCheckGroup : renderJobGroup;   // 2026-12-15 (owner item 5): the drawer reads as a checklist
     const list = Array.isArray(items) ? items : [];
     const openParts = list.filter((p) => pendingItemIsOpen(p) && pendingItemIsPart(p));
     const openWork  = list.filter((p) => pendingItemIsOpen(p) && !pendingItemIsPart(p));
@@ -1384,7 +1384,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </div>
         {arr.length === 0
           ? <div className="rounded-lg px-3 py-2.5 text-[11px] font-semibold" style={{ background: "rgba(22,163,74,0.06)", color: "#15803d" }}>{empty}</div>
-          : byMach(arr).map(({ id, m, list: l }) => renderJobGroup(m, l, `${key}-${id}`, { checklist }))}
+          : byMach(arr).map(({ id, m, list: l }) => group(m, l, `${key}-${id}`))}
       </section>
     );
     return (
@@ -1401,8 +1401,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             {donePartsL.length + doneWorkL.length === 0
               ? <div className="text-[11px] italic px-1">Nothing completed yet.</div>
               : <>
-                  {donePartsL.length > 0 && <div data-jobs-done-group="parts"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed parts</div><div className="space-y-2">{byMach(donePartsL).map(({ id, m, list: l }) => renderJobGroup(m, l, `dp-${id}`, { checklist }))}</div></div>}
-                  {doneWorkL.length > 0 && <div data-jobs-done-group="work"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed work</div><div className="space-y-2">{byMach(doneWorkL).map(({ id, m, list: l }) => renderJobGroup(m, l, `dw-${id}`, { checklist }))}</div></div>}
+                  {donePartsL.length > 0 && <div data-jobs-done-group="parts"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed parts</div><div className="space-y-2">{byMach(donePartsL).map(({ id, m, list: l }) => group(m, l, `dp-${id}`))}</div></div>}
+                  {doneWorkL.length > 0 && <div data-jobs-done-group="work"><div className="text-[11px] font-black mb-1" style={{ color: "#15803d" }}>Completed work</div><div className="space-y-2">{byMach(doneWorkL).map(({ id, m, list: l }) => group(m, l, `dw-${id}`))}</div></div>}
                 </>}
           </div>
         </details>
@@ -4643,7 +4643,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             <div role="dialog" aria-label={`Pending jobs for ${m?.serialNo || m?.bomKey || "machine"}`} data-jobs-drawer className="rack-panel h-full w-full max-w-[640px] flex flex-col" style={{ background: "var(--surface-card)", boxShadow: "-20px 0 60px rgba(17,24,39,0.25)" }}>
               <JobsDrawerHead machine={m} parts={openPartsN} work={open.length - openPartsN} done={done.length} onClose={() => setJobsDrawer(null)} />{/* 2026-12-15 (owner item 5): machine + serial once */}
               <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-                {renderJobBoard(all, { detailsKey: "drawer-completed", checklist: true })}
+                {renderJobBoard(all, { detailsKey: "drawer-completed" })}
               </div>
               {/* Sticky "Mark selected done": the existing per-job done handler (onResolvePendingItem), once per ticked row. */}
               <JobsDrawerDoneBar jobs={all} machine={m} pick={pickFor(jobsPick)} setPick={setPick} canComplete={canCompleteJob} resolve={onResolvePendingItem} toast={showToast} />

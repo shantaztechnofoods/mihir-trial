@@ -6,7 +6,7 @@
 // / "Close job" button shows (the same canComplete gate).
 // Pure helpers: unit-tested in tests/pendingJobsChecklist.test.mjs.
 import { pendingItemIsPart, pendingItemIsDone, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
-import { pendingJobNeedsClose } from "./pendingJobs.js";
+import { pendingJobNeedsClose as partAllHere } from "./pendingJobs.js";   // = pendingJobNeedsClose (the per-row Close job rule)
 
 const s = (v) => String(v ?? "").trim();
 
@@ -30,7 +30,7 @@ export const jobCheckMeta = (p) => {
   const left = isPart ? pendingItemRemaining(p) : null;
   const got = Number(p.receivedQty) || 0;
   const bits = [dept];
-  if (isPart && pendingJobNeedsClose(p)) bits.push("Part here · close the job");
+  if (isPart && partAllHere(p)) bits.push("Part here · close the job");
   else if (isPart && got > 0 && left != null) bits.push(`${left} left`);
   const why = s(p.reason);
   if (why) bits.push(why);
@@ -43,7 +43,7 @@ export const jobCheckMeta = (p) => {
 // quantity is all here (Close job). A part still to arrive needs Part received.
 export const jobCanBulkDone = (p, canComplete) =>
   !!p && p.status === "open" && typeof canComplete === "function" && !!canComplete(p)
-  && (!pendingItemIsPart(p) || pendingJobNeedsClose(p));
+  && (!pendingItemIsPart(p) || partAllHere(p));
 
 const key = (id) => String(id);
 
@@ -62,7 +62,7 @@ export const livePicks = (ids, jobs, canComplete) => {
 // The remark box starts with the same note today's "Close job" uses when every
 // ticked row is a fully received part; otherwise empty (Work completed needs a remark).
 export const bulkDoneDefaultNote = (jobs) =>
-  Array.isArray(jobs) && jobs.length > 0 && jobs.every(pendingJobNeedsClose) ? "Part fully received" : "";
+  Array.isArray(jobs) && jobs.length > 0 && jobs.every(partAllHere) ? "Part fully received" : "";
 
 // Run the existing per-job done handler once per ticked row, one after
 // another (the in-flight guard keys on the job id). Never throws.

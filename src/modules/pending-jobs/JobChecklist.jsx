@@ -5,7 +5,7 @@
 // once per ticked row. No new database logic, no new permission.
 import React from "react";
 import { pendingItemIsDone, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
-import { sameId } from "./calledJobs.js";
+import { sameId } from "../../utils/sameId.js";
 import { jobCheckTitle, jobCheckMeta, jobCanBulkDone, togglePick, livePicks, bulkDoneDefaultNote, runMarkSelectedDone } from "./jobChecklist.js";
 import { MarkSelectedDoneBar } from "./MarkSelectedDoneBar.jsx";
 import "./jobChecklist.css";
