@@ -123,3 +123,24 @@ export function trialGroupReadyProblem(members, readyBlock = () => "") {
   }
   return "";
 }
+
+/**
+ * 2026-12-15 (daily sweep, #617): a machine of a joined group that an earlier group send already
+ * moved on to Ready — its Trial → Ready hand-over is waiting, or Ready accepted it. A retry of
+ * Finish skips it (only the machines still waiting in Trial are sent).
+ */
+export function trialGroupSentToReady(m) {
+  if (!m) return false;
+  return (!!m.pendingHandoverId && deptOf(m) === "Trial") || m.status === "completed" || m.stage === "Ready" || deptOf(m) === "Ready";
+}
+
+/**
+ * 2026-12-15: a group send stopped half-way (one machine already sent to Ready, this one still
+ * accepted in Trial). Admin / Super Admin may still Unjoin this machine so it is never stuck.
+ * Same as the database (migration 109 leave_trial_group). Only this machine leaves the group.
+ */
+export function canLeavePartlySentTrialGroup(machineLog, m, currentUser) {
+  if (!m || !m.trialGroupId || !isAdminUser(currentUser) || !inTrialAccepted(m)) return false;
+  const others = trialGroupMembers(machineLog, m).slice(1);
+  return others.some(trialGroupSentToReady) && others.every((x) => inTrialAccepted(x) || trialGroupSentToReady(x));
+}
