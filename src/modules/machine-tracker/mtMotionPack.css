@@ -61,17 +61,19 @@ html.wu-lite .tc-form { backdrop-filter: none !important; -webkit-backdrop-filte
      300 ms (a fast load never flashes a loader). */
   .mt-idle-slot { display: block; border-radius: var(--r-card, 18px) !important; }
   .mt-idle-slot.wu-sk::after { animation-delay: 300ms; }
-  .mt-idle-delay { min-height: 76px; }
-  .mt-idle-rack { min-height: 560px; }
+  /* heights measured on the real panels (2026-12-16, local test data): Delay
+     reasons ≈ 271–275 px at every width; Rack View 1160 px (2 columns, < 640),
+     823 px (3 columns, 640–1023), 498–555 px (6 columns, ≥ 1024) */
+  .mt-idle-delay { min-height: 272px; }
+  .mt-idle-rack { min-height: 1160px; }
   .mt-premium [data-delay-card], .mt-premium div:has(> .rack-shelf) {
     animation: wu-fade var(--m-micro, 140ms) var(--m-ease-out, cubic-bezier(.23, 1, .32, 1)) backwards; }
 }
-@media screen and (max-width: 767.98px) {
-  .mt-idle-delay { min-height: 76px; }
-  .mt-idle-rack { min-height: 1180px; }
+@media screen and (min-width: 640px) {
+  .mt-idle-rack { min-height: 820px; }
 }
 @media screen and (min-width: 1024px) {
-  .mt-idle-rack { min-height: 380px; }
+  .mt-idle-rack { min-height: 500px; }
 }
 
 /* Cheap Android: the late dot does not loop. */

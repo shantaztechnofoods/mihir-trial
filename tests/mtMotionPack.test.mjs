@@ -96,3 +96,19 @@ test("item 8: late-joining panels keep their space (pure additions beside the re
   assert.match(page, /\{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" \/>\}/);
   assert.match(page, /\{!idleReady && \(staffMode \? \(isProdHead \|\| isAssemblyFloor\) : mtTab === "production"\) && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" \/>\}/);
 });
+
+test("item 5: the list fade is decided after the commit (header + rows can land in one commit or two)", () => {
+  const js = read("src/modules/machine-tracker/useMtListMotion.js");
+  assert.match(js, /if \(sameRows\) s\.armed = now\(\) \+ ARM_MS;/, "rows one commit later: arm");
+  assert.match(js, /else if \(play\(s, list, prev, rows\)\) quietListMotion\(400\);/, "rows in the same commit: play now");
+  assert.match(js, /copy\.classList\.remove\("mt-list-card", "wu-row-in"\)/, "a ghost is never counted as a card");
+  assert.doesNotMatch(js, /useRowMotion\(/, "no render-time key (it missed the same-commit case)");
+});
+
+test("item 8: kept space matches the real panels (measured 2026-12-16)", () => {
+  const css = noComments(read("src/modules/machine-tracker/mtMotionPack.css"));
+  assert.match(css, /\.mt-idle-delay \{ min-height: 272px; \}/);
+  assert.match(css, /\.mt-idle-rack \{ min-height: 1160px; \}/);
+  assert.match(css, /@media screen and \(min-width: 640px\) \{\s*\.mt-idle-rack \{ min-height: 820px; \}/);
+  assert.match(css, /@media screen and \(min-width: 1024px\) \{\s*\.mt-idle-rack \{ min-height: 500px; \}/);
+});
