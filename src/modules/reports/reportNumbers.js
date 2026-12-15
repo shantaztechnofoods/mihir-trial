@@ -7,6 +7,7 @@
 //   * Auto Monthly Report "Completed": it meant "started this month AND completed". It now counts
 //     machines COMPLETED this month (by completedDate), wherever they started.
 import { parseReportDate } from "./reportCenterLogic.js";
+import { parseLocalDay } from "../../stores/localDate.js";
 
 const monthKeyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const monthLabelOf = (d) => d.toLocaleString("en-IN", { month: "short", year: "2-digit" });
@@ -16,7 +17,9 @@ export function inwardEntriesByMonth(inwardLog) {
   const map = new Map();
   (Array.isArray(inwardLog) ? inwardLog : []).forEach((e) => {
     if (!e || !e.date) return;
-    const d = new Date(e.date);
+    // A plain "2026-12-01" is read as that local day (new Date() made it UTC midnight, which is
+    // 30 Nov on a device west of UTC, so the entry landed in the wrong month). 2026-12-15 bug hunt.
+    const d = parseLocalDay(e.date) || new Date(e.date);
     if (isNaN(d)) return;
     const k = monthKeyOf(d);
     if (!map.has(k)) map.set(k, { month: monthLabelOf(d), entries: 0, units: {} });
