@@ -34,6 +34,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `Machine3DSheet.jsx` | 144 |
 | `MyWork.jsx` | 144 |
 | `TimeRing.jsx` | 27 |
+| `CardStepper.jsx` (2026-12-16: the Active Builds card stepper Mechanical → Electrical → Trial → Ready + the Assembly line, moved out of `MachinePage.jsx` unchanged; display only) | 54 |
 | `machine3dControls.js` | 87 |
 | `machine3dModel.js` | 103 |
 | `machine3dParts.js` | 9 |
@@ -56,7 +57,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `MachineJobsSheet.jsx` (2026-12-14 owner 11:54 / 11:57: "Pending jobs (N)" on the production card instead of the 3D button; its sheet LEFT = parts owed to the machine with status + Part received, RIGHT = by department: checklist remarks, Report Issue calls, owed work, ON HOLD; the red ON HOLD banner, the checklist-remarks note, the Part received "Received by" + signature block, the Accept "Still pending" list and the detail's jobs history; display only) + `mtJobsSheet.css` | 327 |
 | `machineJobsView.js` (2026-12-14: pure view model for that sheet — `machineJobsView`, `machineRemarks`, `holdInfo`, `partStatus`, `receiveRequirement` / `receiveMissing`) | 157 |
 | `timelineFlags.js` (2026-12-14 owner 13:37: which timeline stage carries the HOLD / "Waiting accept" / "Accept · Late" pill; display only) + `TimelinePills.jsx` (those pills, placed above the stage dot) | 99 |
-| `CardMoreMenu.jsx` (2026-12-15 owner 17:48, UI only: the card's "⋯ More" menu — Report Issue, Put ON HOLD, Mark jobs done, Customer report, serials, History and, last behind a divider, Delete; every button keeps its own handler and gate) + `JourneyPreStops.jsx` (the Rack · Assembly stops of the 6-stop card journey) + `mtPolish.js` (`MT_JOURNEY`, `journeyIndex`, `jumpToList` — tile tap brings the list into view) + `mtPolish.css` (More menu, journey, 28 px pending pill, solid sticky header, paused timer, 40 / 44 px card targets, reduced motion) | 230 |
+| `mtPolish.js` (`MT_JOURNEY`, `journeyIndex`, `jumpToList` — tile tap brings the list into view) + `mtPolish.css` (card action groups main · work · records · danger with equal 40 / 44 px heights and one icon + text style, name / serial / timer hierarchy, 28 px pending pill, solid sticky header, paused timer, reduced motion). 2026-12-16 00:08 / 00:12 (owner): the "⋯ More" card menu (`CardMoreMenu.jsx`) and the 6-stop card journey (`JourneyPreStops.jsx`) of 15 Dec are removed — every action is visible on the card again, 4-step stepper back | 230 |
 | `BoardingPass.jsx` (2026-12-15 owner item 6, 23:20, UI only: the "boarding pass" at the top of Finish & Transfer and Accept — From → To with a big arrow, model + serial in mono, Target / Actual (Accept: Window / Waiting) and Status, checklist / pending / signature chips; `FinishPass`, `AcceptPass`, display only) + `boardingPass.css` (ticket notch + perforation, slide-up entrance, reduced motion) | 230 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
