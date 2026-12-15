@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  jobCheckTitle, jobCheckMeta, jobCanBulkDone, togglePick, livePicks, bulkDoneDefaultNote, runMarkSelectedDone,
+  jobCheckTitle, jobCheckMeta, jobCanBulkDone, togglePick, livePicks, bulkDoneDefaultNote, runMarkSelectedDone, runBulkGuarded,
 } from "../src/modules/pending-jobs/jobChecklist.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
@@ -94,4 +94,18 @@ test("the drawer wires the checklist to the existing handler and gate (no new DB
   assert.match(css, /prefers-reduced-motion: reduce/);
   assert.match(css, /\.pjc-row\.is-done \.pjc-title \{[^}]*line-through/);
   assert.doesNotMatch(css, /transition:\s*all/);
+});
+
+test("the bar's run can never stay stuck on 'Please wait': busy is switched off even when a call throws", async () => {
+  const seen = [];
+  const r = await runBulkGuarded({ onRun: async () => { throw new Error("network down"); }, notes: "x", setBusy: (on) => seen.push(on) });
+  assert.deepEqual(seen, [true, false], "busy on, then off in finally");
+  assert.deepEqual(r, { done: [], failed: [{ id: null, error: "network down" }] }, "a throw becomes a NOT SAVED result");
+  const seen2 = []; let got = null;
+  const ok = await runBulkGuarded({ onRun: async (n, prog) => { got = n; prog(1, 1); return { done: [1], failed: [] }; }, notes: "done it", onProgress: () => seen2.push("p"), setBusy: (on) => seen2.push(on) });
+  assert.equal(got, "done it");
+  assert.deepEqual(seen2, [true, "p", false]);
+  assert.deepEqual(ok, { done: [1], failed: [] });
+  const bar = read("src/modules/pending-jobs/MarkSelectedDoneBar.jsx");
+  assert.match(bar, /await runBulkGuarded\(\{ onRun,/, "the bar runs through the guarded helper");
 });

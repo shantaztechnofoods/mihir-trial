@@ -5,6 +5,7 @@
 // per-job done handler once per row through onRun. No new logic here.
 import React, { useState } from "react";
 import { flagField } from "./pendingJobs.js";
+import { runBulkGuarded } from "./jobChecklist.js";
 import "./jobChecklist.css";
 
 export function MarkSelectedDoneBar({ count = 0, total = 0, defaultNote = "", onSelectAll = null, onClear = null, onRun }) {
@@ -25,9 +26,8 @@ export function MarkSelectedDoneBar({ count = 0, total = 0, defaultNote = "", on
     if (busy) return;
     const text = notes.trim();
     if (!text) { flagField("[data-bulk-remark]"); return; }
-    setBusy(true); setError(""); setProgress("");
-    const r = await onRun(text, (i, n) => setProgress(`${i}/${n}`));
-    setBusy(false); setProgress("");
+    setError(""); setProgress("");
+    const r = await runBulkGuarded({ onRun, notes: text, onProgress: (i, n) => setProgress(`${i}/${n}`), setBusy: (on) => { setBusy(on); if (!on) setProgress(""); } });
     if (r && r.failed && r.failed.length) {
       setError(`NOT SAVED: ${r.failed.length} job${r.failed.length === 1 ? "" : "s"} — ${r.failed[0].error}`);
       return;

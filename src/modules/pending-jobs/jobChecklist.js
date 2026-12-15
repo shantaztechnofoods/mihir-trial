@@ -83,3 +83,16 @@ export async function runMarkSelectedDone({ ids, resolve, notes, onProgress } = 
   }
   return { done, failed };
 }
+
+// The bar's run step: busy on, run, busy off ALWAYS (try/finally), so the
+// button can never stay on "Please wait" when a call throws. Never throws.
+export async function runBulkGuarded({ onRun, notes, onProgress, setBusy } = {}) {
+  if (typeof setBusy === "function") setBusy(true);
+  try {
+    return await onRun(notes, onProgress);
+  } catch (e) {
+    return { done: [], failed: [{ id: null, error: (e && e.message) || "Could not save." }] };
+  } finally {
+    if (typeof setBusy === "function") setBusy(false);
+  }
+}
