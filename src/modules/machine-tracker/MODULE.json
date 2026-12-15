@@ -101,6 +101,7 @@
     "shared/machineStages.js",
     "shared/motion/appreciation.js",
     "shared/motion/bigMoments.js",
+    "shared/motion/useRowMotion.js",
     "shared/ui/Count.jsx",
     "shared/ui/SignaturePad.jsx",
     "shared/ui/Topbar.jsx",

@@ -729,6 +729,14 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Ready (`JourneyPreStops`, `journeyIndex`, `mtPolish.js`); a summary tile tap scrolls the list into view (`jumpToList`); rack states read
   Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks **Signed ✓** when the pen lifts
   (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px chips. Test `tests/mtUiPolish1.test.mjs`.
+* **Motion pack** (owner 2026-12-15 23:37, UI only, logic unchanged; scout items 1, 2, 3, 5, 7, 8): the Trial Certificate form enters /
+  leaves like the other sheets (laptop dim + scale .97, phone a 24 px rise, each phone step fades up; no blur on a full-screen phone form or
+  `wu-lite`); a dragged phone sheet fades its dim with the finger, rubber-bands upward and a flick closes in 140–240 ms (`installSheetGestures`,
+  `sheetDimFor` / `sheetRubber` / `sheetCloseMs`, same close rules); a late ring is red at rest (no endless SVG pulse) and pulses once when a
+  machine turns late, the late dot pauses off screen (`trackLate`, `mtMotionPack.js`); a summary tile tap fades the admin card list in
+  (`useMtListMotion` → `useRowMotion`) with a compositor-only header flash; the summary tiles show a live **+1 / −1** chip when a count changes
+  from someone else's action (`<Count delta/>`, `countDelta.js`); Delay reasons and Production Rack View keep their space with a skeleton until
+  they join (`.mt-idle-slot`). Reduced motion: opacity only or instant. Test `tests/mtMotionPack.test.mjs`, e2e `tests/e2e/time-ring.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in

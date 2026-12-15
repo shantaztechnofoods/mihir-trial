@@ -57,7 +57,10 @@ const read = () => p.evaluate(() => {
 // late ring pulses; reduced motion: it does not (checked before the screenshot style tag)
 // null when there is no late ring: a miss is a clean FAIL, not a crash.
 const lateAnim = () => p.evaluate(() => { const el = document.querySelector("[data-ring-tone='late'] .mt-tring-val"); return el ? getComputedStyle(el).animationName : null; });
-ok("late ring pulses gently", (await lateAnim()) === "mt-tring-pulse");
+// motion pack (2026-12-15, item 3): the late ring no longer pulses forever (it repainted the SVG every
+// frame); it is red at rest and pulses once only when a machine TURNS late (.mt-turned-late).
+ok("late ring is calm at rest (no endless pulse)", (await lateAnim()) === "none");
+ok("late dot: the one loop left is the chip's breathing dot", await p.evaluate(() => { const c = document.querySelector(".wu-timer.is-bad"); return !c || getComputedStyle(c, "::after").animationIterationCount === "infinite"; }));
 await p.emulateMedia({ reducedMotion: "reduce" }); await p.waitForTimeout(200);
 ok("reduced motion: the late ring does not pulse", (await lateAnim()) === "none");
 await p.emulateMedia({ reducedMotion: "no-preference" });
