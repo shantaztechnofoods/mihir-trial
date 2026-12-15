@@ -1,5 +1,5 @@
 /* src/modules/machine-tracker/mtPolish.css — Machine Tracker UI polish, batch 1
-   (owner 2026-12-15 17:48, UI only). Findings MT-01, 03, 04, 07, 09, 14, 18, 20.
+   (owner 2026-12-15 17:48, UI only). Findings MT-01, 07, 09, 14, 18; card restore + polish 2026-12-16.
    Motion: 150-220 ms, transform / opacity only, off with prefers-reduced-motion.
    Tested by tests/mtUiPolish1.test.mjs. */
 
@@ -16,52 +16,6 @@ html body .app-shell .mt-premium > .page-header.is-compact { box-shadow: 0 1px 0
 .mt-flash { animation: mtFlash .9s ease-out; border-radius: 10px; }
 @keyframes mtFlash { 0% { background-color: rgba(38, 64, 176, .14); } 100% { background-color: transparent; } }
 
-/* ── MT-03 / P-01: one primary action + "⋯ More" ─────────────────────────── */
-.mt-card-actions .mt-more { display: contents; }
-.mt-card-actions .mt-more-btn {
-  order: 50; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 40px; min-width: 44px; padding: 0 14px; border-radius: 10px; cursor: pointer; font: inherit;
-  font-size: 13px; font-weight: 700; color: var(--text-strong, #1f2937);
-  background: var(--surface-card, #fff); border: 1px solid var(--border-rim, rgba(17, 24, 39, .14));
-  transition: background-color .15s ease-out, transform .12s ease-out;
-}
-.mt-card-actions .mt-more-btn:hover { background: var(--surface-elevated, #f8fafc); }
-.mt-card-actions .mt-more-btn:active { transform: scale(.97); }
-.mt-card-actions .mt-more-btn:focus-visible { outline: 2px solid #2640B0; outline-offset: 2px; }
-.mt-card-actions .mt-more[data-open] .mt-more-btn { background: var(--surface-elevated, #f1f5f9); border-color: rgba(38, 64, 176, .45); }
-/* the panel takes its own full row under the buttons; the menu box sits at its right end (phone: full width) */
-.mt-card-actions .mt-more-panel { order: 51; flex: 0 0 100%; display: flex; justify-content: flex-end; animation: mtMoreIn .18s ease-out; }
-.mt-card-actions .mt-more-panel[hidden] { display: none; }
-.mt-card-actions .mt-more-list {
-  width: min(320px, 100%); display: flex; flex-direction: column; gap: 2px; padding: 6px;
-  border-radius: 12px; background: var(--surface-card, #fff); border: 1px solid var(--border-rim, rgba(17, 24, 39, .12));
-  box-shadow: 0 10px 28px -14px rgba(17, 24, 39, .35);
-}
-@keyframes mtMoreIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
-/* every action in the panel reads as one menu row: line icon, left text, 44 px, one neutral colour */
-html body .mt-premium .mt-card-actions .mt-more-list > button {
-  display: flex !important; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 12px !important;
-  border-radius: 8px !important; border: 0 !important; box-shadow: none !important; background: transparent !important;
-  color: var(--text-strong, #1f2937) !important; font-size: 14px !important; font-weight: 600 !important; text-align: left; justify-content: flex-start !important;
-  white-space: nowrap; margin: 0 !important; flex: 0 0 auto !important;
-}
-html body .mt-premium .mt-card-actions .mt-more-list > button:hover:not(:disabled) { background: var(--surface-elevated, #f1f5f9) !important; }
-html body .mt-premium .mt-card-actions .mt-more-list > button:disabled { opacity: .5; cursor: not-allowed; }
-.mt-card-actions .mt-more-list > button svg { flex: 0 0 auto; width: 16px; height: 16px; margin: 0 !important; color: currentColor; }
-/* Delete: always last, behind a divider, the only red row */
-html body .mt-premium .mt-card-actions .mt-more-list > [data-card-delete] {
-  order: 99; margin-top: 4px !important; color: #b42318 !important;
-  border-top: 1px solid var(--border-subtle, rgba(17, 24, 39, .08)) !important; border-radius: 0 0 8px 8px !important;
-}
-html body .mt-premium .mt-card-actions .mt-more-list > [data-card-delete]:hover { background: rgba(220, 38, 38, .07) !important; }
-
-/* ── MT-04 / P-02: Rack · Assembly lighter, then the production stages ─── */
-.mt-jstep-pre .mt-jdot { opacity: .92; }
-@media (max-width: 639.98px) {
-  /* six stops on a phone: numbers + the CURRENT stop's name (all names stay in aria-label / tooltips) */
-  .mt-card-stages .mt-jlabel:not(.is-now) { visibility: hidden; }
-}
-
 /* ── MT-07: the "N pending" pill on the timeline: 28 px tall, 12 px, AA amber ── */
 .mt-card-stages .mt-tl-jobs {
   min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 800; line-height: 1;
@@ -75,22 +29,100 @@ html body .mt-premium .mt-card-actions .mt-more-list > [data-card-delete]:hover 
 /* ── MT-18: a paused timer says so inside the pill ───────────────────────── */
 .mt-timer-paused { color: #4338ca !important; background: rgba(99, 102, 241, .1) !important; border-color: rgba(99, 102, 241, .35) !important; }
 
-/* ── MT-20: desktop card actions at least 40 px; 44 px on any touch screen ── */
-@media (min-width: 768px) {
-  .mt-premium .mt-card-actions > button,
-  .mt-premium .mt-card-actions > div > button,
-  .mt-premium .mt-card-actions > span > button { min-height: 40px; }
+/* ── 2026-12-16 00:08 / 00:12 (owner): the EARLIER card is back — every action visible on the
+   card, no ⋯ More — and only polished: tidy groups, equal heights, one icon + text style.
+   Layout only: no button is hidden, removed, renamed or re-gated. Groups, in this order:
+     main    (data-act="main")    Finish & Transfer / Accept / Release ON HOLD / hold + rack status
+     work    (no data-act)        Report Issue, ON HOLD, Pending Jobs · N, Pending jobs (N), Missing, Certificate …
+     records (data-act="records") Customer / Company report, serials, History, completed jobs
+     danger  (data-act="danger")  Delete — last, pushed to the far end, clearly red
+   .mt-act-sep are empty layout breaks between the groups (an extra 8 px on a laptop, a new row on a phone).
+   Tested by tests/mtCardRestore.test.mjs. ───────────────────────────────── */
+html body .mt-premium .mt-card-actions { gap: 8px; align-items: center; }
+html body .mt-premium .mt-card-actions > * { order: 20; }
+html body .mt-premium .mt-card-actions > [data-act="main"] { order: 10; }
+html body .mt-premium .mt-card-actions > [data-act="records"],
+html body .mt-premium .mt-card-actions > .rcs-card-btn { order: 30; }
+html body .mt-premium .mt-card-actions > [data-act="danger"] { order: 40; margin-left: auto; }
+html body .mt-premium .mt-card-actions > .mt-act-sep { display: block; flex: 0 0 8px; height: 1px; }
+html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="1"] { order: 15; }
+html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="2"] { order: 25; }
+html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="3"] { order: 35; }
+
+/* one size for every action: 40 px tall (44 px on touch / phone), 10 px radius, 13 px text, 16 px line icon, 6 px icon gap */
+html body .mt-premium .mt-card-actions > button,
+html body .mt-premium .mt-card-actions > select,
+html body .mt-premium .mt-card-actions > span[class*="rounded"],
+html body .mt-premium .mt-card-actions > div > button,
+html body .mt-premium .mt-card-actions > div > span[class*="rounded"] {
+  min-height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 14px !important; border-radius: 10px !important; font-size: 13px !important; font-weight: 700 !important;
+  line-height: 1.2; white-space: nowrap; margin: 0 !important; box-sizing: border-box;
+  transition: background-color .15s ease-out, border-color .15s ease-out, transform .12s ease-out;
+}
+html body .mt-premium .mt-card-actions > span[class*="rounded"],
+html body .mt-premium .mt-card-actions > div > span[class*="rounded"] { font-weight: 800 !important; }
+html body .mt-premium .mt-card-actions button svg { width: 16px; height: 16px; flex: 0 0 auto; margin: 0 !important; }
+html body .mt-premium .mt-card-actions button:active:not(:disabled) { transform: scale(.97); }
+html body .mt-premium .mt-card-actions button:focus-visible { outline: 2px solid #2640B0; outline-offset: 2px; }
+/* History / serials / reports: one calm neutral style (readable grey, not the faint 10 px it was) */
+html body .mt-premium .mt-card-actions > [data-card-history] { color: var(--text-strong, #334155) !important; background: var(--surface-card, #fff) !important; }
+/* main: the solid green action stands out (slightly wider, soft green lift) */
+html body .mt-premium .mt-card-actions > button[data-act="main"],
+html body .mt-premium .mt-card-actions > [data-act="main"] > button[data-card-accept] {
+  padding: 0 18px !important; font-weight: 800 !important;
+}
+html body .mt-premium .mt-card-actions > button[data-act="main"][title^="Finish "],
+html body .mt-premium .mt-card-actions > [data-act="main"] > button[data-card-accept] {
+  box-shadow: 0 1px 2px rgba(17, 24, 39, .14), 0 6px 14px -8px rgba(21, 128, 61, .7) !important;
+}
+/* danger: Delete reads as destructive at a glance (red text, red hairline, faint red wash) */
+html body .mt-premium .mt-card-actions > [data-act="danger"] {
+  color: #b42318 !important; border-color: rgba(220, 38, 38, .4) !important; background: rgba(220, 38, 38, .04) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  html body .mt-premium .mt-card-actions > [data-act="danger"]:hover { background: rgba(220, 38, 38, .09) !important; border-color: rgba(220, 38, 38, .6) !important; }
 }
 @media (pointer: coarse) {
   .mt-premium .mt-card-actions button, .mt-premium .mt-card-actions select { min-height: 44px; }
 }
-/* phone (index.css stacks the row two per line): the ⋯ button takes a half row, the panel the full row */
+/* phone: each group starts its own row; buttons two per row (index.css), 44 px, main full width first, Delete last */
 @media (max-width: 767.98px) {
-  .mt-premium .mt-card-actions .mt-more-btn { flex: 1 1 calc(50% - 4px); min-height: 44px; }
+  html body .mt-premium .mt-card-actions > button,
+  html body .mt-premium .mt-card-actions > select,
+  html body .mt-premium .mt-card-actions > div > button { min-height: 44px; white-space: normal; text-align: center; }
+  html body .mt-premium .mt-card-actions > .mt-act-sep { flex: 0 0 100%; height: 0; }
+}
+
+/* name / serial / timer: a clear three-level hierarchy, numbers that do not jump */
+html body .mt-premium .mt-card-name { font-size: 16px; font-weight: 800; line-height: 1.25; letter-spacing: -.01em; text-wrap: balance; }
+html body .mt-premium .mt-card-sn { font-size: 12px; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+html body .mt-premium .mt-card-timer { font-size: 12px; padding: 2px 8px; font-variant-numeric: tabular-nums; display: inline-flex; align-items: center; gap: 4px; }
+html body .mt-premium .mt-step-label { font-size: 10px; }
+html body .mt-premium .mt-stage-note { font-size: 11px; }
+
+/* one colour meaning for the open-jobs count on every card (coordinator UX audit 6-8, 2026-12-16):
+   a count of open jobs is AMBER (waiting work) — on "Pending Jobs · N", "Pending jobs (N)" and the staff
+   "N open jobs" chip alike; RED only for a real problem (open issues / faults, ON HOLD, CRITICAL, Delete);
+   a zero count is calm neutral, even on a held machine. Colour only — every button stays visible. */
+html body .mt-premium .mt-card-actions > [data-card-jobs]:not([data-card-issues]),
+html body .mt-premium [data-staff-jobs].wu-chip-bad,
+html body .mt-premium .mjs-card-btn.has,
+html body .mt-premium .mjs-card-btn.is-hold.has {
+  background: var(--p-warnBg, #FFF0D9) !important; color: var(--p-warnTx, #8C4B00) !important; border: 1px solid var(--p-warnLine, rgba(140, 75, 0, .35)) !important;
+}
+html body .mt-premium .mjs-card-btn.is-hold:not(.has) {
+  background: var(--p-s1, #FFFFFF) !important; color: var(--p-tx2, #34484C) !important; border-color: var(--p-line, #D9E2E4) !important;
+}
+/* CRITICAL: one red chip everywhere (jobs sheet, pending list) */
+html body .mt-premium .mjs-crit,
+html body .mt-premium [data-job-critical-chip] {
+  font-size: 10px !important; font-weight: 900 !important; padding: 1px 6px !important; border-radius: 999px !important; letter-spacing: .02em;
+  background: var(--p-badBg, #FDECEC) !important; color: var(--p-badTx, #B42318) !important; border: 1px solid var(--p-badLine, rgba(180, 35, 24, .4)) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .mt-flash, .mt-card-actions .mt-more-panel { animation: none; }
-  .mt-card-actions .mt-more-btn, .mt-card-stages .mt-tl-jobs { transition: none; }
-  .mt-card-actions .mt-more-btn:active, .mt-card-stages .mt-tl-jobs:active { transform: none; }
+  .mt-flash { animation: none; }
+  html body .mt-premium .mt-card-actions button, .mt-card-stages .mt-tl-jobs { transition: none; }
+  html body .mt-premium .mt-card-actions button:active:not(:disabled), .mt-card-stages .mt-tl-jobs:active { transform: none; }
 }

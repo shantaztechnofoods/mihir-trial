@@ -116,11 +116,9 @@ for (const [W, H] of [[1366, 900], [390, 844]]) {
   ok(tag + "Escape closes the sheet", await p.locator("[data-machine-jobs-sheet]").count() === 0);
 
   // 2 (bug). detail shows the jobs history before the first hand-over + the same overview
-  await card(2).locator("[data-card-more-toggle]").first().click(); await settle(p, 300);   // 2026-12-15 (MT-03): History is in ⋯ More
   await card(2).getByRole("button", { name: /^History$/ }).click(); await settle(p, 800);
   ok(tag + "detail with no hand-over still lists Pending jobs · history", await p.locator('[data-detail-jobs-history="2"]').count() === 1 && await p.locator("text=No department has handed this machine on yet.").count() >= 1);
   ok(tag + "detail shows the parts | departments overview", await p.locator('[data-detail-jobs-overview="2"] [data-sheet-side="parts"]').count() === 1);
-  await card(2).locator("[data-card-more-toggle]").first().click().catch(() => {}); await settle(p, 300);
   await card(2).getByRole("button", { name: /^Hide$/ }).click().catch(() => {}); await settle(p, 400);
 
   // 3. remarks on the Accept screen (from the saved Before Transfer checklist)
