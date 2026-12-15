@@ -3,8 +3,10 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
+import { trialGroupOverrun } from "../../utils/handoverLogic.js";   // 2026-12-16: a joined machine over ITS OWN target also needs the reason
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
+import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import { TC_MAIN_SIGNER_TITLE, TC_MAIN_SIGN_TEXT, TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcMainSignMissing, tcNeedsReason, tcStampSigned } from "./certRules.js";
 import { SrmCertFields } from "./SrmCertFields.jsx";
 import { TC_PHONE_CSS, TcPhoneCheckPoints, TcPhoneModeFields, TcPhoneStepBar, tcStepFills, useTcPhone } from "./TcPhoneForm.jsx";
@@ -85,6 +87,24 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const goStep = (i) => { setPStep(tcClampStep(i, pSteps.length)); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
   const goStepId = (id) => { const i = pSteps.findIndex((x) => x[0] === id); if (i >= 0) goStep(i); };
   const [coOpen, setCoOpen] = useState(false);
+  // 2026-12-15 (owner 23:37, a11y pack; UX audit #02) — Esc on the Standard form with typed changes no longer
+  // throws them away: it asks first, in the page (no browser dialog): "Keep editing" (default) or "Discard".
+  // A form with no changes closes on Esc as before; the SRM form keeps its own draft. While saving, Esc does nothing.
+  const [discardAsk, setDiscardAsk] = useState(false);
+  const escRef = useRef(null);
+  escRef.current = { ask: discardAsk, busy, dirty: () => !isSrm && (dirtyRef.current || !!String(narration || "").trim()) };
+  useEffect(() => {
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      const st = escRef.current;
+      if (st.ask) { e.stopImmediatePropagation(); e.preventDefault(); setDiscardAsk(false); return; }
+      if (st.busy) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      if (!st.dirty()) return;
+      e.stopImmediatePropagation(); e.preventDefault(); setDiscardAsk(true);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
   const srmUpdate = (fn) => { dirtyRef.current = true; setCert(fn); };
   const discardDraft = () => { clearSrmDraft(machine.id); dirtyRef.current = false; setCert(srmInitialCert(initialCert)); setDraftBar(false); setCopiedFrom(""); };
   const copyLast = () => {
@@ -129,8 +149,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   if (isSrm) incomplete.splice(0, incomplete.length, ...srmIncomplete(cert));
   // Trial → Ready over the limit needs a typed reason (same as Finish &
   // Transfer; the DB rejects an empty one). A correction (editOnly) has none.
-  const needReason = tcNeedsReason({ isOverrun, editOnly });
-  const reasonBlock = tcConfirmBlock({ isOverrun, editOnly, narration });
+  const groupOver = trialGroupOverrun(trialGroup, machine, workflow, nowTick);   // 2026-12-16: joined machines still in Trial, each against its own target
+  const needReason = tcNeedsReason({ isOverrun: isOverrun || groupOver.isOverrun, editOnly });
+  const reasonBlock = tcConfirmBlock({ isOverrun: isOverrun || groupOver.isOverrun, editOnly, narration });
   const missing = [];
   // 2026-12-09 (owner) — the main signer (Machine Set and Trial By) is required
   // again: a new Confirm needs the name AND the signature. The two co-signers stay optional.
@@ -192,7 +213,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         <label className="inline-flex items-center gap-2 cursor-pointer select-none">
           <input type="checkbox" checked={!!cert.checkPoints[cp.key]}
                  onChange={(e) => upd("checkPoints." + cp.key, e.target.checked)}
-                 className="h-4 w-4 accent-slate-900" />
+                 className="h-4 w-4 accent-slate-900" aria-label={`${cp.label}: checked / OK`} />
           <span className="text-[12px] text-slate-600">Checked / OK</span>
         </label>
       );
@@ -202,11 +223,11 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         <div className="flex items-center gap-2 flex-wrap">
           <input value={cert.checkPoints.thicknessWeightFrom ?? ""}
                  onChange={(e) => upd("checkPoints.thicknessWeightFrom", e.target.value)}
-                 placeholder="From" className={TC_CELL + " !w-28"} />
+                 placeholder="From" className={TC_CELL + " !w-28"} aria-label={`${cp.label} from`} />
           <span className="text-[12px] text-slate-400">to</span>
           <input value={cert.checkPoints.thicknessWeightTo ?? ""}
                  onChange={(e) => upd("checkPoints.thicknessWeightTo", e.target.value)}
-                 placeholder="To" className={TC_CELL + " !w-28"} />
+                 placeholder="To" className={TC_CELL + " !w-28"} aria-label={`${cp.label} to`} />
           {cp.unit && <span className="text-[11px] text-slate-500">{cp.unit}</span>}
         </div>
       );
@@ -215,7 +236,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       <div className="flex items-center gap-2">
         <input value={cert.checkPoints[cp.key] ?? ""}
                onChange={(e) => upd("checkPoints." + cp.key, e.target.value)}
-               placeholder="Enter value" className={TC_CELL + " !w-40"} />
+               placeholder="Enter value" className={TC_CELL + " !w-40"} aria-label={cp.label} />
         {cp.unit && <span className="text-[11px] text-slate-500">{cp.unit}</span>}
       </div>
     );
@@ -252,8 +273,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const renderReason = () => needReason && (
     <section data-cert-reason className="rounded-xl border border-amber-300 bg-amber-50 p-4 md:p-5">
       <div className="text-[12px] font-bold text-amber-900 mb-2">
-        <LeadIcon e="⚠" />Over the target by {formatDuration(overrunMinutes)} — reason required
+        <LeadIcon e="⚠" />Over the target by {formatDuration(Math.max(overrunMinutes, groupOver.overrunMinutes))} — reason required
       </div>
+      {groupOver.labels.length > 0 && <div data-cert-reason-group className="text-[11px] text-amber-800 mb-1.5">Joined machine over its own target: {groupOver.labels.join(", ")}</div>}
       <textarea ref={reasonRef} value={narration} onChange={(e) => { setNarration(e.target.value); setFormError(""); }} rows={2}
                 data-cert-reason-input placeholder="Why did the Trial take longer than the target?"
                 className="w-full bg-white border border-amber-300 rounded-md px-3 py-2 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-amber-600 resize-none" />
@@ -344,10 +366,10 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               {TC_FRQ_FIELDS.map(([f, label]) => (
                 <tr key={f}>
                   <td className={TC_TD + " font-semibold text-slate-700 whitespace-nowrap"}>{label}</td>
-                  {TC_SPEEDS.map(([s]) => (
+                  {TC_SPEEDS.map(([s, sl]) => (
                     <td key={s} className={TC_TD}>
                       <input value={cert.khakhraMode[s][f]}
-                             onChange={(e) => upd(`khakhraMode.${s}.${f}`, e.target.value)} className={TC_CELL} />
+                             onChange={(e) => upd(`khakhraMode.${s}.${f}`, e.target.value)} className={TC_CELL} aria-label={`Khakhra ${label} – ${sl}`} />
                     </td>
                   ))}
                 </tr>
@@ -355,10 +377,10 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               {TC_TIMING_FIELDS.map(([p, sf, label]) => (
                 <tr key={p + sf}>
                   <td className={TC_TD + " font-semibold text-slate-700 whitespace-nowrap"}>{label}</td>
-                  {TC_SPEEDS.map(([s]) => (
+                  {TC_SPEEDS.map(([s, sl]) => (
                     <td key={s} className={TC_TD}>
                       <input value={cert.khakhraMode[s][p][sf]}
-                             onChange={(e) => upd(`khakhraMode.${s}.${p}.${sf}`, e.target.value)} className={TC_CELL} />
+                             onChange={(e) => upd(`khakhraMode.${s}.${p}.${sf}`, e.target.value)} className={TC_CELL} aria-label={`Khakhra ${label} – ${sl}`} />
                     </td>
                   ))}
                 </tr>
@@ -384,7 +406,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                   <td className={TC_TD + " font-semibold text-slate-700 whitespace-nowrap"}>{label}</td>
                   <td className={TC_TD}>
                     <input value={cert.bakhriMode[f]}
-                           onChange={(e) => upd(`bakhriMode.${f}`, e.target.value)} className={TC_CELL} />
+                           onChange={(e) => upd(`bakhriMode.${f}`, e.target.value)} className={TC_CELL} aria-label={`Bhakhri ${label}`} />
                   </td>
                 </tr>
               ))}
@@ -393,7 +415,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                   <td className={TC_TD + " font-semibold text-slate-700 whitespace-nowrap"}>{label}</td>
                   <td className={TC_TD}>
                     <input value={cert.bakhriMode[p][sf]}
-                           onChange={(e) => upd(`bakhriMode.${p}.${sf}`, e.target.value)} className={TC_CELL} />
+                           onChange={(e) => upd(`bakhriMode.${p}.${sf}`, e.target.value)} className={TC_CELL} aria-label={`Bhakhri ${label}`} />
                   </td>
                 </tr>
               ))}
@@ -435,7 +457,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               <TcLabel>{l} (AMP)</TcLabel>
               <input value={cert.electricalLoad[k] ?? ""}
                      onChange={(e) => upd("electricalLoad." + k, e.target.value)}
-                     placeholder="0.0" className={TC_CELL} inputMode="decimal" data-tc-field={"electricalLoad." + k} />
+                     placeholder="0.0" className={TC_CELL} inputMode="decimal" data-tc-field={"electricalLoad." + k} aria-label={`Electrical load – ${l} (AMP)`} />
             </div>
           ))}
         </div>
@@ -450,7 +472,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           <div className="space-y-2" data-tc-signer="main">
             <TcLabel>{TC_MAIN_SIGNER_TITLE} (main sign)</TcLabel>
             <input value={cert.trialByName} onChange={(e) => upd("trialByName", e.target.value)} data-tc-main-name
-                   placeholder="Name (required)" className={TC_INP} />
+                   placeholder="Name (required)" className={TC_INP} aria-label={`${TC_MAIN_SIGNER_TITLE} name`} />
             <div data-tc-main-sign className="rounded-md">
               {renderSig("trialBySignature", trialSigOpen, setTrialSigOpen, "Trial By signature")}
             </div>
@@ -465,14 +487,14 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             {tplOn ? <TcLabel>{ttLabel(tpl, "sign", "check", "Check By Service Engineer")} <span className="font-normal text-slate-500">(optional)</span></TcLabel> : (
             <TcLabel>Check By Service Engineer <span className="font-normal text-slate-500">(optional)</span></TcLabel>)}
             <input value={cert.checkByName} onChange={(e) => upd("checkByName", e.target.value)}
-                   placeholder="Name (optional)" className={TC_INP} />
+                   placeholder="Name (optional)" className={TC_INP} aria-label="Check By Service Engineer name" />
             {renderSig("checkBySignature", checkSigOpen, setCheckSigOpen, "Check By signature")}
           </div>
           <div className="space-y-2" data-tc-signer="assist" style={tplHide("assist") || coHide}>
             {tplOn ? <TcLabel>{ttLabel(tpl, "sign", "assist", "Assisted By (Technician)")} <span className="font-normal text-slate-500">(optional)</span></TcLabel> : (
             <TcLabel>Assisted By (Technician) <span className="font-normal text-slate-500">(optional)</span></TcLabel>)}
             <input value={cert.helper2Name || ""} onChange={(e) => upd("helper2Name", e.target.value)}
-                   placeholder="Technician name (optional)" className={TC_INP} />
+                   placeholder="Technician name (optional)" className={TC_INP} aria-label="Assisted By (Technician) name" />
             {renderSig("helper2Signature", helper2SigOpen, setHelper2SigOpen, "Assisted By signature")}
           </div>
         </div>
@@ -522,7 +544,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm" data-tc-fill>
       <style>{TC_SHEET_CSS}</style>
       <style>{TC_PHONE_CSS}</style>
-      <div className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+      <FocusDialog aria-label="Machine Trial Certificate" className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
            style={{ maxWidth: 980, maxHeight: "94vh" }}>
 
         <header className="px-5 md:px-6 py-3.5 border-b border-slate-200 bg-white flex items-center gap-4 flex-shrink-0">
@@ -649,7 +671,22 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             </div>
           </footer>
         )}
-      </div>
+      </FocusDialog>
+      {discardAsk && (
+        <div className="fixed inset-0 z-[91] flex items-center justify-center p-4" style={{ background: "rgba(15,23,42,0.45)" }} data-tc-discard-ask
+             onClick={(e) => e.target === e.currentTarget && setDiscardAsk(false)}>
+          <FocusDialog aria-labelledby="tc-discard-title" className="w-full max-w-sm bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 p-5">
+            <div id="tc-discard-title" className="text-[16px] font-black text-slate-900">Discard trial report{machine.serialNo ? ` for S/N ${machine.serialNo}` : ""}?</div>
+            <p className="text-[13px] text-slate-600 mt-1">What you typed in this form will be lost.</p>
+            <div className="flex gap-2 mt-4">
+              <button type="button" autoFocus onClick={() => setDiscardAsk(false)} data-tc-keep-editing
+                      className="flex-[2] min-h-[44px] rounded-xl text-[14px] font-black text-white bg-slate-900" style={{ color: "#fff" }}>Keep editing</button>
+              <button type="button" onClick={() => { setDiscardAsk(false); onClose(); }} data-tc-discard
+                      className="flex-1 min-h-[44px] rounded-xl text-[14px] font-bold text-red-700 bg-white border border-red-300">Discard</button>
+            </div>
+          </FocusDialog>
+        </div>
+      )}
     </div>
   );
 }
@@ -665,7 +702,7 @@ export function TrialCertificatePrintModal({ machine, onClose, company = null, c
     <div className="tc-form fixed inset-0 z-[90] flex items-center justify-center p-3 bg-slate-900/60 backdrop-blur-sm"
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <style>{TC_SHEET_CSS}</style>
-      <div className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+      <FocusDialog aria-label="Machine Trial Certificate" className="w-full bg-white text-slate-900 rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
            style={{ maxWidth: 980, maxHeight: "94vh" }}>
         <header className="px-5 md:px-6 py-3.5 border-b border-slate-200 bg-white flex items-center gap-3 flex-shrink-0">
           <div className="min-w-0 flex-1">
@@ -686,7 +723,7 @@ export function TrialCertificatePrintModal({ machine, onClose, company = null, c
             <TrialCertificateSheet machine={machine} cert={cert} company={company} />
           </TcPreviewFrame>
         </div>
-      </div>
+      </FocusDialog>
     </div>
   );
 }
