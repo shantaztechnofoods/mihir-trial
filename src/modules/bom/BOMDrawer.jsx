@@ -1079,9 +1079,9 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                   />
                 </div>
                 <div className="flex items-center gap-2">
-                  <input type="number" min="0.1" step="0.1" value={addBaseQty} onChange={(e) => setAddBaseQty(e.target.value)}
+                  <label className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600">Quantity <input type="number" min="0.1" step="0.1" value={addBaseQty} onChange={(e) => setAddBaseQty(e.target.value)}
                          placeholder="Qty" className="w-20 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none modal-input"
-                         style={{ fontFamily: "'Inter',system-ui,sans-serif" }} />
+                         style={{ fontFamily: "'Inter',system-ui,sans-serif" }} /></label>
                   <button onClick={addItemToBOM} className="px-4 py-2 rounded-lg text-xs font-bold text-white"
                           style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>Add</button>
                 </div>

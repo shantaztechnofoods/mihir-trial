@@ -77,6 +77,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Since 2026-12-10 no page code is requested while offline (browser offline AND server check fails → the card, no request),
   and the background page prefetch pauses offline and resumes 2 s after "online" (`runPrefetchQueue`): a shared chunk that
   failed offline stayed failed in those browsers, and the fresh-URL retry could not reach it. Tests `tests/smallBugBatch1210.test.mjs`.
+  Since 2026-12-16 (fix/lazy-import-recover) a shared chunk that failed right after "online" no longer forces the reload: when the
+  fresh page URL also fails, `recoverChunkDeep` fetches the page chunk once, points each failed import at a fresh copy (modules
+  that already loaded keep their plain URL, one instance; a recovered copy is reused for the whole tab) and imports the rewritten
+  page from a blob: URL. The browser's "offline" event also marks the tab (`noteWentOffline`), so the backoff retries run even when
+  no page was opened during the outage. Only when that fails too (new build 404, cycle) does the existing reload-once run, after a
+  notice "Reconnecting…" / "Loading the latest ERP…" — "The page reloads in a moment. Drafts saved on this device come back after
+  it." (`showReloadNotice`); the reload-loop guard is unchanged. Tests `tests/lazyImportRecover.test.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
@@ -465,6 +472,17 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   `pos` passed in read-only from `app/App.jsx` (`OrderChip` in `PendingPage.jsx`). Tests: `tests/pendingOrderStatus.test.mjs`.
   Not shown in Machine Tracker yet.
 * Permissions `pending.fulfill`, `pending.clear`.
+* **Parts arrived for machines — Issue now** (2026-12-16, owner 00:00): a panel at the top of Pending Stock (`PartsArrivedPanel.jsx`,
+  pure selector `partsArrivedIssue.js` `partsArrivedForIssue`) lists every open Stores-owed part job (part not issued at BOM Outward,
+  owner rule 7: `source` not_issued / that description / owed + Stores) whose Item Master stock now covers the FULL owed qty, oldest job
+  first (a younger job never jumps the queue). It lists only what `handleIssuePendingPart` would accept (open, never received, item + qty,
+  machine known, exact item code). Each row: item × qty, code, machine BOM + serial, holding department, stock, and the EXISTING
+  **Issue now → Confirm issue × qty** (same handler `handleIssuePendingPart`, same gate `canDo("outward","bom")` as the Rack View).
+  Nothing owed → no panel; owed but not in stock → "No owed parts have arrived yet" with the count still owed. Main bell alert
+  `parts_arrived_issue` (`partsArrivedIssueBell`): "<item> arrived · N machines waiting", one per item, only for logins with Outward → BOM,
+  opens Pending Stock (the store keeper has no Machine Tracker, rule 44); dismissible per alert (id = item + jobs + qty).
+  Read-only and derived: no new write, no new permission, Inward / PO receive handlers unchanged; the `part_arrived` "collect from Store"
+  bell (§10) is unchanged. Test `tests/partsArrivedIssue.test.mjs`.
 * **Give one line** reduces that line's own row (by id) when a machine has two lines with the same item code (2026-12-07 bug hunt;
   before, the first line was saved and both were reduced on screen). Tests `tests/inwardPendingHunt.test.mjs`.
 * **Two devices, one line** (2026-12-07, data safety C-6): Give one line / Give All save the pending row only while its qty is still
@@ -692,6 +710,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   before. Supabase: migration **104** — column `machine_log.trial_group_id` (guarded: only the functions write it), `join_trial_group` /
   `leave_trial_group` (SECURITY DEFINER; audit **`machine_pair_joined`** / **`machine_pair_unjoined`**). Tests: `tests/mtTrialGroup104.test.mjs`,
   `tests/db/104_mt_trial_group_join_tests.sql`.
+  Each machine's hand-over records ITS OWN Trial time (2026-12-16, owner 00:00): `trialTimeOf` (`utils/handoverLogic.js`, same formula as the single send —
+  per-machine target, else the workflow setting; `machineDeptTimer` from that machine's own entry into Trial), passed by MachinePage as the
+  `timeFor` argument of `finishTrialWithGroup`; before, every machine got the first machine's minutes (`tests/mtTrialGroupOwnTime.test.mjs`).
+  When ANY joined machine still in Trial is over its own target (`trialGroupOverrun`, `utils/handoverLogic.js`), the certificate's existing
+  reason box asks for the reason ("Joined machine over its own target: …", `data-cert-reason-group`) and it goes on every machine; a group send
+  with an over-target machine and no reason is refused before anything moves (DB CHECK `handover_narration_when_over`, migration 021).
 * **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
@@ -722,13 +746,25 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb
   (`receivedByPerson`, `signatureSvg`, `signedAt`) — no migration; the audit row records `signed: true`, not the drawing. Rules:
   `receiveRequirement` / `receiveMissing`. Tests `tests/machineJobsView.test.mjs`, `tests/e2e/mt-pending-sheet.mjs`.
-* **UI polish batch 1** (owner 2026-12-15 17:48, UI only, logic unchanged; findings MT-01…MT-20 of the 15 Dec audit): the card shows its
-  primary action(s) + one **Pending jobs (N)** + a **⋯ More** disclosure (`CardMoreMenu`, `data-card-more-toggle`) holding Report Issue,
-  Put ON HOLD, **Mark jobs done** (the old drawer entry, `data-card-jobs`), Customer report, Serials, History and — last, behind a divider —
-  Delete (every gate unchanged). The subtitle and card stepper show the whole journey Rack → Assembly → Mechanical → Electrical → Trial →
-  Ready (`JourneyPreStops`, `journeyIndex`, `mtPolish.js`); a summary tile tap scrolls the list into view (`jumpToList`); rack states read
-  Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks **Signed ✓** when the pen lifts
-  (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px chips. Test `tests/mtUiPolish1.test.mjs`.
+* **UI polish batch 1** (owner 2026-12-15 17:48, UI only, logic unchanged; findings MT-01…MT-20 of the 15 Dec audit): the subtitle shows
+  the whole journey Rack → Assembly → Mechanical → Electrical → Trial → Ready (`mtPolish.js`); a summary tile tap scrolls the list into view
+  (`jumpToList`); rack states read Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks
+  **Signed ✓** when the pen lifts (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px
+  chips. Test `tests/mtUiPolish1.test.mjs`.
+* **Active Builds card restored + polished** (owner 2026-12-16 00:08 / 00:12: "the earlier card was good — improve it, don't redesign";
+  "every button visible, no More menu"): the 15 Dec "⋯ More" card menu and 6-stop card journey are gone. Every action is on the card again —
+  Report Issue, ON HOLD / Release, Delete, Finish & Transfer →, **Pending Jobs · N** (`data-card-jobs`, the drawer), Customer report,
+  **Pending jobs (N)** (the sheet), serials, History — and the 4-step stepper Mechanical → Electrical → Trial → Ready with the
+  "Assembly in progress — production stages start at Mechanical." line (`CardStepper.jsx`, moved out of `MachinePage.jsx` unchanged). Polish only (`mtPolish.css`): the row is ordered in groups
+  main · work · records · danger (`data-act`, `.mt-act-sep`; each group its own row on a phone), every action 40 px (44 px touch / phone),
+  10 px radius, 13 px text, 16 px line icon; Finish & Transfer stands out, Delete is last and clearly red; name 16 px / serial 12 px /
+  timer 12 px with tabular numbers. Test `tests/mtCardRestore.test.mjs`.
+* **Boarding pass on Finish & Transfer / Accept** (owner item 6, 2026-12-15 23:20, UI only, logic unchanged): both sheets open on a
+  ticket (`BoardingPass.jsx`: `FinishPass`, `AcceptPass`, `data-boarding-pass`) — From → To with a big arrow, model + serial in large
+  mono, Target / Actual / Status (Accept: the board's own `acceptTiming` Window / Waiting / On time · On hold), chips for the checklist,
+  pending items and (Accept) the signature; dashed perforation with side notches (`boardingPass.css`), a slide-up entrance (phone: the
+  shared bottom sheet; laptop replaces the pop) and the confirm button as the one wide primary action. No extra success message
+  (owner rejected item 8): the existing toast + appreciation moment stay. Reduced motion: no slide. Every field, button, gate and handler unchanged. Test `tests/mtBoardingPass.test.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
@@ -736,6 +772,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`machine3dControls.js`, tested in `tests/machine3d.test.mjs`); frames only while moving; DPR capped; reduced motion respected;
   no WebGL / context lost → the picture with one line; everything disposed on close. Checklist answers are not linked to parts, so
   labels show part names only. A real CAD/GLB can replace `machine3dModel.js` later.
+* **Depth pack** (owner 2026-12-15 23:37, visual only, `mtDepth.css`, test `tests/mtDepthPack.test.mjs`): rack shelf depth (back-wall
+  shadow, lit plank, filled crates raised, empty crates pressed), KPI summary tiles as raised keys (hover lift on a fine pointer, press
+  on touch), staff photo tilt + sheen toward the cursor (laptop only) with the 3D chunks warmed on hover / first touch
+  (`Machine3DButton.jsx`), 3D sheet poster turns away while loading + one 1.2 s camera settle (`machine3dScene.js` `settleK`).
+  Off for reduced motion, `html.wu-lite` and print. Stepper beads were dropped: the Active Builds card is untouched (owner 2026-12-16 00:08).
 * **Finish & Transfer** modal `MachinePage.jsx:5229` → `handleFinishTransfer` `handlers.js:297`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `MachinePage.jsx:5349`. Haptic tap on save.
   2026-12-09 safety guards: a send from a department the machine has already left (stale popup, or the fresh DB read shows the
@@ -871,6 +912,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * WhatsApp triggers (when WhatsApp is on): deadline exceeded once per handover `MachinePage.jsx:384`, transfer complete `handlers.js:572`.
 * Permissions: `machines.updateStage`, `machines.finishTransfer`, `machines.accept`, `machines.configDept`, `machines.release`,
   `outward.bom`, `outward.delete`, `inward.submit`; department staff see only their own departments (migration 058).
+* **Accessibility + touch pack** (owner 2026-12-15 23:37, UI only): every Machine Tracker / Pending Jobs / Trial Certificate pop-up is a
+  `FocusDialog` (Tab stays inside, Esc closes where a close exists, focus returns to the opener); after Accept / Finish & Transfer
+  `focusMachineCard` (`shared/ui/focusCard.js`) puts keyboard focus back on the machine card; `shared/ui/a11yTouch.css` drops
+  backdrop blur on phones (≤430px) and in lite mode (`isLiteDevice`: ≤4 GB or ≤4 cores or Save-Data), gives icon / close /
+  Pending Jobs remove buttons a 44 × 44 hit area (invisible `::after`, no layout change) and a ≥3:1 focus ring; no white on amber-600.
 
 ---
 
@@ -1345,6 +1391,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 90. Machine Tracker report screens load on demand; phone text floor 12 / 13 px in the tracker (2026-12-11, item 10).
 91. Machine card "Pending jobs (N)" sheet (parts | departments), red ON HOLD banner with department, checklist remarks that travel with the machine, Part received with serial for critical + Received by + signature (2026-12-14, owner 11:54 / 11:57; §9).
 92. Active Builds card timeline: red HOLD pill (pause icon, tooltip "On hold in <dept> — <reason>") and amber "Waiting accept" / red "Accept · Late" pill right on the stuck stage (`timelineFlags`, `machine-tracker/timelineFlags.js`; 2026-12-14, owner 13:37; §9).
+93. Pending Stock "Parts arrived for machines" list with Issue now + bell `parts_arrived_issue` for parts owed by Stores that are in stock again (2026-12-16, §6).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard

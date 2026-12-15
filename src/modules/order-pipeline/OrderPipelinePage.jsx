@@ -13,6 +13,7 @@ import { ReceiveGoodsSheet } from "./ReceiveGoodsSheet.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { receivedLabel, arrivedText, remainingQty } from "../../utils/poReceive.js";
 import { POSearchCenter, generatePOPdf } from "./POSearchCenter.jsx";
+import { poLineAmount, poSubtotal } from "./poMath.js";
 import { countOf, fmtDate, parseDate, rupees } from "../../shared/format.js";
 import { Btn, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -581,7 +582,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                       {f.lastFollowUp && (
                         <div>
                           <div className="text-slate-600 mb-0.5">Last Follow-up</div>
-                          <div className="font-bold text-slate-400">{f.lastFollowUp}</div>
+                          <div className="font-bold text-slate-400">{isoToDisplayDate(f.lastFollowUp)}</div>
                         </div>
                       )}
                     </div>
@@ -633,7 +634,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   {po.receivedDate && (
                     <div className="flex items-center gap-1.5 mb-2">
                       <span className="text-[9px] font-bold text-green-500"><LeadIcon e="📦" />Received</span>
-                      <span className="text-[9px] text-slate-500">{po.receivedDate}</span>
+                      <span className="text-[9px] text-slate-500">{isoToDisplayDate(po.receivedDate)}</span>
                     </div>
                   )}
                   {po.lineItems?.length > 0 && (
@@ -749,7 +750,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       {/* ── View PO Modal ── */}
       {viewPO && (() => {
         const vnd      = vendorList.find(x => x.name === viewPO.vendor);
-        const subtotal = (viewPO.lineItems || []).reduce((s, li) => s + (li.amount || 0), 0);
+        const subtotal = poSubtotal(viewPO.lineItems);
         const poGst    = viewPO.gst != null ? viewPO.gst : Math.round(subtotal * 0.18);
         const poTotal  = viewPO.amount || (subtotal + poGst);
         const steps    = ["Draft", "Pending", "Approved", "Ordered", "Received"];
@@ -862,7 +863,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                             </td>
                             <td className="px-3 py-2 text-[11px] font-mono text-slate-400 text-right">{rupees(li.rate)}
                               <RateDeltaChip history={buildPriceHistory(pos, li.code, { excludePoId: viewPO.id })} rate={li.rate} upOnly /></td>
-                            <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">{rupees(li.amount)}</td>
+                            <td className="px-3 py-2 text-[11px] font-bold font-mono text-green-400 text-right">{rupees(poLineAmount(li))}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -900,7 +901,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
               {viewPO.receivedDate && (
                 <div className="px-4 py-3 rounded-xl" style={{ background:"rgba(34,197,94,0.05)", border:"1px solid rgba(34,197,94,0.25)" }}>
                   <div className="text-[9px] font-black text-green-400 uppercase tracking-[0.06em] mb-1"><LeadIcon e="✅" />Goods Received</div>
-                  <div className="text-[11px] text-slate-400">Stock updated on {viewPO.receivedDate}. GRN recorded.</div>
+                  <div className="text-[11px] text-slate-400">Stock updated on {isoToDisplayDate(viewPO.receivedDate)}. GRN recorded.</div>
                 </div>
               )}
 
