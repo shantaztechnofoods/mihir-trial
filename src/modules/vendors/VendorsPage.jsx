@@ -232,7 +232,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                    // Keyboard: Tab to the card, Enter/Space fires the same onClick (not from the card's own buttons).
                    role="button" tabIndex={0} aria-pressed={profileVendor?.id === v.id} aria-label={`${v.name}: show vendor profile`} style={{ fontWeight: "inherit" }}
                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
-                   className={`bg-white border rounded-xl cursor-pointer card-hover transition-all overflow-hidden ${profileVendor?.id === v.id ? "border-[#2E50D6]/40 shadow-[0_0_0_3px_rgba(46, 80, 214,0.06),0_2px_8px_rgba(17,24,39,0.08)]" : "border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300"}`}
+                   className={`bg-white border rounded-xl cursor-pointer card-hover transition-all overflow-hidden ${profileVendor?.id === v.id ? "border-[#2E50D6]/40 shadow-[0_0_0_3px_rgba(46,80,214,0.06),0_2px_8px_rgba(17,24,39,0.08)]" : "border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300"}`}
                    onClick={() => setProfileVendor(profileVendor?.id === v.id ? null : v)}>
                 {/* Brand accent strip — only on selected card */}
                 {profileVendor?.id === v.id && <div className="h-0.5 w-full" style={{ background: "#2E50D6" }} />}
@@ -405,8 +405,9 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                 <div className="space-y-1.5">
                   <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em]">Contact</div>
                   {v.contactPerson && <div className="text-[11px] text-slate-500"><LeadIcon e="👤" />{v.contactPerson}</div>}
-                  <div className="text-[11px] text-slate-500"><LeadIcon e="📞" />{v.phone}</div>
-                  <div className="text-[11px] text-slate-500"><LeadIcon e="✉️" />{v.email}</div>
+                  {/* A blank phone / email showed a bare icon with nothing after it. */}
+                  <div className="text-[11px] text-slate-500"><LeadIcon e="📞" />{String(v.phone || "").trim() || "—"}</div>
+                  <div className="text-[11px] text-slate-500"><LeadIcon e="✉️" />{String(v.email || "").trim() || "—"}</div>
                   {v.gst     && <div className="text-[11px] text-slate-500">GST: <span className="font-mono text-slate-600">{v.gst}</span></div>}
                   {v.address && <div className="text-[11px] text-slate-500"><LeadIcon e="📍" />{v.address}</div>}
                 </div>
@@ -431,7 +432,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                   ) : (
                     <div className="space-y-1.5">
                       {itemRates.map((item) => (
-                        <div key={item.code} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                        <div key={`${item.category}:${item.code}`} className="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
                           <div className="flex items-start justify-between gap-2 mb-1.5">
                             <div className="min-w-0 flex-1">
                               <div className="text-[11px] font-semibold text-[#111827] truncate">{item.name}</div>
@@ -510,11 +511,12 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                     const filteredVendorPOs = sortedByDate.filter((po) => {
                       if (vendorPOStatus !== "all" && po.status !== vendorPOStatus) return false;
                       if (!q) return true;
-                      if ((po.id || "").toLowerCase().includes(q)) return true;
-                      return (po.lineItems || []).some((li) =>
-                        (li.code || "").toLowerCase().includes(q) ||
-                        (li.name || "").toLowerCase().includes(q)
-                      );
+                      // String(): a number PO id / item code has no toLowerCase and crashed the profile panel.
+                      if (String(po.id ?? "").toLowerCase().includes(q)) return true;
+                      return (po.lineItems || []).some((li) => li && (
+                        String(li.code ?? "").toLowerCase().includes(q) ||
+                        String(li.name ?? "").toLowerCase().includes(q)
+                      ));
                     });
                     const filterActive = vendorPOSearch || vendorPOStatus !== "all";
                     const visible = vendorPOExpanded || filterActive
