@@ -77,6 +77,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Since 2026-12-10 no page code is requested while offline (browser offline AND server check fails → the card, no request),
   and the background page prefetch pauses offline and resumes 2 s after "online" (`runPrefetchQueue`): a shared chunk that
   failed offline stayed failed in those browsers, and the fresh-URL retry could not reach it. Tests `tests/smallBugBatch1210.test.mjs`.
+  Since 2026-12-16 (fix/lazy-import-recover) a shared chunk that failed right after "online" no longer forces the reload: when the
+  fresh page URL also fails, `recoverChunkDeep` fetches the page chunk once, points each failed import at a fresh copy (modules
+  that already loaded keep their plain URL, one instance; a recovered copy is reused for the whole tab) and imports the rewritten
+  page from a blob: URL. The browser's "offline" event also marks the tab (`noteWentOffline`), so the backoff retries run even when
+  no page was opened during the outage. Only when that fails too (new build 404, cycle) does the existing reload-once run, after a
+  notice "Reconnecting…" / "Loading the latest ERP…" — "The page reloads in a moment. Drafts saved on this device come back after
+  it." (`showReloadNotice`); the reload-loop guard is unchanged. Tests `tests/lazyImportRecover.test.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
@@ -951,6 +958,16 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   "…could NOT be put back into stock. Ask Stores to add N back.", is a failed save and audit `pending_item_issue_undo_failed` (E2,
   `pendingStockSafety.js` `returnIssuedStock`). **Part received** sends one key per dialog (`newReceiptKey`): a retry after a lost
   answer is not recorded twice (E3; DB `receive_pending_part_once`, migration 090; falls back to `receive_pending_part` without 090).
+* **Checklist drawer + Mark selected done** (owner item 5, 2026-12-15 23:20, locked module, owner-approved): the drawer opened by
+  **Mark jobs done · N** (`data-jobs-drawer`, `JobChecklist.jsx`: `JobsDrawerHead`, `JobChecklistGroup`, `JobsDrawerDoneBar`) shows the machine + serial once in its header (`data-jobs-drawer-head`); each row is a
+  tick box + short title + one muted line department · reason (`jobCheckTitle` / `jobCheckMeta`, `jobChecklist.js`); done rows are
+  struck through and dimmed; on a phone the row detail (origin, part line, check points, history) is behind **Show details**
+  (`data-check-more`), on desktop it stays visible. A sticky bottom bar **Mark selected done · N** (`MarkSelectedDoneBar.jsx`,
+  `data-bulk-done`) asks one remark (**What was done?**, `data-bulk-remark`; starts as "Part fully received" when every ticked row is a
+  fully received part) and calls the EXISTING `handleResolvePendingItem` once per ticked row (`runMarkSelectedDone`); failures say
+  NOT SAVED and stay ticked. Only rows that show today's per-row **Work completed** / **Close job** can be ticked (`jobCanBulkDone`, same
+  `canCompleteJob` gate); a part still to arrive keeps **Part received**. No new database logic, no new permission. Every per-row
+  button stays. The Pending Jobs tab keeps its layout. Test `tests/pendingJobsChecklist.test.mjs`.
 
 ---
 
