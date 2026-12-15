@@ -170,9 +170,39 @@ export async function findHistory(service, userId) {
   return { has: false };
 }
 
+// ── Sign a login out of EVERY device (owner, 2026-12-15 16:36) ───────────────
+// supabase-js has no admin "sign out by user id": auth.admin.signOut(jwt, scope)
+// needs one of that user's own access tokens. So: make a one-time magic-link
+// token for the login (generateLink sends no e-mail), exchange it for a session
+// on a throw-away client (never the service client: a session on it would
+// replace the service-role key), then auth.admin.signOut(thatJwt, "global"),
+// which revokes every refresh token of the user — every phone and PC. Their open
+// tab then fails its next account check (session_not_found) and signs out
+// (src/auth/sessionDecisions.js). Never throws → { ok, error }.
+export async function endAllSessions(service, freshClient, userId) {
+  try {
+    if (typeof freshClient !== "function") return { ok: false, error: "no client for the sign-out" };
+    const { data: got, error: getErr } = await service.auth.admin.getUserById(userId);
+    const email = got?.user?.email;
+    if (getErr || !email) return { ok: false, error: errText(getErr) || "no sign-in e-mail" };
+    const { data: link, error: linkErr } = await service.auth.admin.generateLink({ type: "magiclink", email });
+    const tokenHash = link?.properties?.hashed_token;
+    if (linkErr || !tokenHash) return { ok: false, error: errText(linkErr) || "no one-time token" };
+    const { data: ver, error: verErr } = await freshClient().auth.verifyOtp({ token_hash: tokenHash, type: "magiclink" });
+    const jwt = ver?.session?.access_token;
+    if (verErr || !jwt) return { ok: false, error: errText(verErr) || "no session" };
+    const { error: outErr } = await service.auth.admin.signOut(jwt, "global");
+    if (outErr) return { ok: false, error: errText(outErr) };
+    return { ok: true, error: null };
+  } catch (e) {
+    return { ok: false, error: errText(e) || "sign-out failed" };
+  }
+}
+
 // ── The common front door: CORS, method, caller = active Super Admin, JSON ──
 // deps = { userClientFor(authHeader) → supabase client with the caller's JWT,
-//          serviceClient() → supabase client with the service-role key }
+//          serviceClient() → supabase client with the service-role key,
+//          freshClient() → a new anon-key client with no session (endAllSessions) }
 export async function serveAdmin(req, deps, handler) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS_HEADERS });
   if (req.method !== "POST") return jsonResponse(405, { error: "Method not allowed", code: "method" });
@@ -194,7 +224,7 @@ export async function serveAdmin(req, deps, handler) {
     try { body = await req.json(); } catch { return jsonResponse(400, { error: MSG.badRequest, code: "bad_json" }); }
     if (!body || typeof body !== "object" || Array.isArray(body)) return jsonResponse(400, { error: MSG.badRequest, code: "bad_json" });
 
-    const out = await handler({ body, user, caller, service });
+    const out = await handler({ body, user, caller, service, freshClient: deps.freshClient });
     return jsonResponse(out.status, out.body);
   } catch (e) {
     console.error("[userAdmin] unexpected", errText(e));
@@ -316,7 +346,7 @@ export async function handleCreateUser({ body, user, caller, service }) {
 
 // ── admin-reset-password ─────────────────────────────────────────────────────
 // Body: { userId, newPassword }
-export async function handleResetPassword({ body, user, caller, service }) {
+export async function handleResetPassword({ body, user, caller, service, freshClient }) {
   const userId = typeof body.userId === "string" ? body.userId : "";
   if (!userId) return fail(400, MSG.badRequest, "user_required");
   const pErr = passwordRuleError(body.newPassword);
@@ -334,12 +364,18 @@ export async function handleResetPassword({ body, user, caller, service }) {
     return fail(500, `Could not change the password: ${errText(resetErr)}. The old password still works.`, "auth_update");
   }
 
+  // Owner, 2026-12-15 16:36: a reset signs the user out of every device.
+  const out = await endAllSessions(service, freshClient, userId);
+  if (!out.ok) console.warn("[admin-reset-password] could not sign out everywhere", out.error);
+
   await writeAudit(service, user, caller, {
     type: "user_password_reset",
     action: `Password Reset (admin): ${target.full_name} (${target.username})`,
     ref: userId,
+    details: { signedOutEverywhere: out.ok },
   });
-  return ok({ userId });
+  return ok({ userId, signedOutEverywhere: out.ok,
+    ...(out.ok ? {} : { warning: `Password changed, but signing ${target.full_name || target.username} out of other devices could not be confirmed (${out.error}).` }) });
 }
 
 // ── admin-deactivate-user ────────────────────────────────────────────────────
@@ -349,7 +385,7 @@ export async function handleResetPassword({ body, user, caller, service }) {
 // refresh token is refused and they cannot sign in; the ERP tab also re-checks
 // the users row on refocus / every 5 min and signs out on "disabled".
 // Enabling lifts the ban (ban_duration "none") BEFORE the row turns active.
-export async function handleSetStatus({ body, user, caller, service }) {
+export async function handleSetStatus({ body, user, caller, service, freshClient }) {
   const userId = typeof body.userId === "string" ? body.userId : "";
   const status = body.status;
   if (!userId) return fail(400, MSG.badRequest, "user_required");
@@ -381,7 +417,13 @@ export async function handleSetStatus({ body, user, caller, service }) {
   // their writes), so a failure here is reported but does not undo the disable.
   let sessionsEnded = null;
   let sessionError = null;
+  let signedOutEverywhere = null;
   if (status === "disabled") {
+    // Owner, 2026-12-15 16:36: also sign out every device now (before the ban:
+    // a banned login can no longer get the one-time session endAllSessions uses).
+    const out = await endAllSessions(service, freshClient, userId);
+    signedOutEverywhere = out.ok;
+    if (!out.ok) console.warn("[admin-deactivate-user] could not sign out everywhere", out.error);
     const { error: banErr } = await service.auth.admin.updateUserById(userId, { ban_duration: BAN_FOREVER });
     sessionsEnded = !banErr;
     if (banErr) {
@@ -394,11 +436,11 @@ export async function handleSetStatus({ body, user, caller, service }) {
     type: status === "disabled" ? "user_disabled" : "user_enabled",
     action: `User ${status === "disabled" ? "Disabled" : "Enabled"}: ${target.full_name} (${target.username})`,
     ref: userId,
-    old_value: { status: target.status }, new_value: { status, sessionsEnded },
+    old_value: { status: target.status }, new_value: { status, sessionsEnded, signedOutEverywhere },
   });
 
   return ok({
-    userId, status, sessionsEnded,
+    userId, status, sessionsEnded, signedOutEverywhere,
     ...(sessionError ? { warning: `Login disabled, but a phone or PC that is already signed in may keep working until it is refreshed (${sessionError}).` } : {}),
   });
 }

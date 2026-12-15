@@ -22,4 +22,8 @@ serve((req: Request) => serveAdmin(req, {
   serviceClient: () => createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false },
   }),
+  // A new client with no session, used once to sign the user out of every device.
+  freshClient: () => createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  }),
 }, handleSetStatus));
