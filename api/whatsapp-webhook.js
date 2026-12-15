@@ -93,6 +93,19 @@ function readRawBody(req) {
   });
 }
 
+// SEC-001 (2026-12-16): while CHAKRA_WEBHOOK_SECRET is unset, signatureValid() lets
+// every call through (unchanged on purpose, so nothing changes for a running setup).
+// Say so clearly in the Vercel function log on every call, so the missing secret is
+// noticed. When the secret IS set this does nothing: no log, no change.
+export const NO_WEBHOOK_SECRET_WARNING =
+  "[whatsapp-webhook] CHAKRA_WEBHOOK_SECRET is not set: the X-Chakra-Signature-256 check is OFF and " +
+  "any caller can post to this webhook. Set it in Vercel (value from Chakra Admin > Team > Secrets).";
+export function warnIfNoWebhookSecret(secret, log = console) {
+  if (secret) return false;
+  log.warn(NO_WEBHOOK_SECRET_WARNING);
+  return true;
+}
+
 export function signatureValid(raw, header, secret) {
   if (!secret) return true;                       // verification not configured
   if (!header) return false;
@@ -234,6 +247,7 @@ export default async function handler(req, res) {
   }
 
   const secret = process.env.CHAKRA_WEBHOOK_SECRET || "";
+  warnIfNoWebhookSecret(secret);
   if (!signatureValid(raw, req.headers["x-chakra-signature-256"], secret)) {
     // This one IS a real rejection: an unsigned call is not from Chakra.
     res.status(401).json({ error: "bad signature" });
