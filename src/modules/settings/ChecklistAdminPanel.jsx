@@ -141,23 +141,23 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
           <div className="text-[11px] font-black text-blue-300">{editing.id ? "Edit template" : "New template"}</div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
-              <SLabel text="Department" />
-              <select value={editing.department} onChange={(e) => setEditing((p) => ({ ...p, department: e.target.value }))}
+              <SLabel text="Department" htmlFor="cl-tpl-dept" />
+              <select id="cl-tpl-dept" value={editing.department} onChange={(e) => setEditing((p) => ({ ...p, department: e.target.value }))}
                       disabled={!canConfig} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 outline-none">
                 {DEPTS.map((d) => <option key={d} value={d}>{d}</option>)}
               </select>
             </div>
             <div>
-              <SLabel text="Stage" />
-              <select data-cl-stage-select value={editing.stage || ""} onChange={(e) => setEditing((p) => ({ ...p, stage: e.target.value || null }))}
+              <SLabel text="Stage" htmlFor="cl-tpl-stage" />
+              <select id="cl-tpl-stage" data-cl-stage-select value={editing.stage || ""} onChange={(e) => setEditing((p) => ({ ...p, stage: e.target.value || null }))}
                       disabled={!canConfig} className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 outline-none">
                 {CHECKLIST_STAGES.map((st) => <option key={st.value} value={st.value}>{st.label}</option>)}
                 {!editing.stage && <option value="">{checklistStageLabel(null)}</option>}
               </select>
             </div>
             <div>
-              <SLabel text="Template name" />
-              <input type="text" value={editing.name} onChange={(e) => setEditing((p) => ({ ...p, name: e.target.value }))}
+              <SLabel text="Template name" htmlFor="cl-tpl-name" />
+              <input id="cl-tpl-name" type="text" value={editing.name} onChange={(e) => setEditing((p) => ({ ...p, name: e.target.value }))}
                      disabled={!canConfig} placeholder="e.g. Assembly QC"
                      className="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-900 outline-none" />
             </div>
@@ -174,7 +174,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
               {editing.items.map((it, i) => (
                 <div key={it.id || i} className="wu-li-in flex items-center gap-2">
                   <span className="text-[10px] text-slate-500 font-mono w-5 text-right">{i + 1}.</span>
-                  <input type="text" value={it.label || ""}
+                  <input type="text" value={it.label || ""} aria-label={`Question ${i + 1}`}
                          onChange={(e) => patchItem(i, { label: e.target.value })}
                          disabled={!canConfig} placeholder="Question text (e.g. Bolts torqued correctly)"
                          className="flex-1 bg-slate-50 border border-slate-200 rounded px-2 py-1.5 text-[11px] text-slate-900 outline-none focus:border-blue-500/40" />
@@ -185,12 +185,12 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
                   {canConfig && (
                     <>
                       <button type="button" onClick={() => moveItem(i, -1)} disabled={i === 0}
-                              title="Move up"
+                              title="Move up" aria-label={`Move question ${i + 1} up`}
                               className="st-x text-[11px] text-slate-500 hover:text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed px-1">↑</button>
                       <button type="button" onClick={() => moveItem(i, +1)} disabled={i === editing.items.length - 1}
-                              title="Move down"
+                              title="Move down" aria-label={`Move question ${i + 1} down`}
                               className="st-x text-[11px] text-slate-500 hover:text-slate-700 disabled:opacity-30 disabled:cursor-not-allowed px-1">↓</button>
-                      <button type="button" onClick={() => removeItem(i)} title="Remove question"
+                      <button type="button" onClick={() => removeItem(i)} title="Remove question" aria-label={`Remove question ${i + 1}`}
                               className="st-x text-[11px] text-slate-500 hover:text-red-400 px-1">×</button>
                     </>
                   )}
@@ -209,7 +209,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
                       <input type="checkbox" disabled className="mt-0.5" />
                       <span className="text-[12px] text-slate-700 flex-1">{it.label || <em className="text-slate-500">(empty question)</em>}{it.required && <span className="text-red-400 ml-0.5">*</span>}</span>
                     </label>
-                    <input type="text" disabled placeholder="Remark (required when unchecked)"
+                    <input type="text" disabled placeholder="Remark (required when unchecked)" aria-label={`Remark for question ${i + 1} (preview)`}
                            className="w-full mt-2 bg-slate-50 border border-amber-500/20 rounded px-2 py-1 text-[10px] text-slate-500" />
                   </div>
                 ))}
