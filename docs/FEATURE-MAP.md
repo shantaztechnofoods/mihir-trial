@@ -152,6 +152,13 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (`shared/ui/consistency.css` "BIG UI v1"): labels never under 12 px, table data and paragraphs 13 px desktop / 14 px
   phone, on every page except Machine Tracker (locked). Phone header actions wrap when there are 3+ (Item Master
   "+ Add Item" no longer cuts to "Add It" at 428–520 px). Pinned by `tests/btnStates.test.mjs`, `tests/e2e/big-ui.mjs` (§22 #84).
+* **WCAG AA contrast, light + dark (2026-12-16, `feat/erp-contrast-dark`):** look-only, every page except Machine
+  Tracker / Pending Jobs / Trial Certificate. Form-field edges use one token `--g-field-line` (`shared/ui/glass.css`;
+  light `rgba(20,40,50,.52)`, dark `rgba(255,255,255,.36)`, ≥3:1, SC 1.4.11; was 1.3–1.6:1). Keyboard focus on a field
+  now really shows the accent edge (the focus rule had lost to the resting rule on specificity). Primary capsules
+  (`--g-cta` + `--g-cta-sheen`, coloured capsules `--g-cap-sheen`) keep white words ≥4.5:1 (were 3.6–4.3:1). Small
+  text spots fixed in Item Master chips, User/Role Management, Dashboard Active Machines count, Pending Stock "Can
+  Issue Now". Pinned by `tests/contrastTokens.test.mjs`.
 
 ---
 
@@ -435,6 +442,9 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
   ("Tap to rename"), single fields / speeds / ↑ ↓ folded under "Customise fields", "+ Add field" opens a tiny form, and a live
   "Certificate preview" (`TrialCertPreview`, model `bom/trialPreviewModel.js` → `trialPreviewModel`) beside the builder on a laptop
   and above it on a phone; hidden sections are listed under the preview. Same template and save as below.
+* **Trial report — 3 steps, one Save** (owner 2026-12-15 23:20, item 7): `BomTrialReportStep` shows three numbered steps
+  ("Choose which checks show", "Add a field", "Preview") and ONE "Save trial report" (was a long paragraph + two Save buttons calling the
+  same `save`). Same `handleSaveBomTrialTemplate`, same template; with no change, Save says "No changes to save yet" and saves nothing.
 * **Checklists tab — easier** (owner 2026-12-14 17:47): `BomChecklistsPanel` shows per department "n/2 lists made", and names the two
   lists by when workers tick them — "When accepting" (Before receive) and "When sending" (Before transfer); an empty list says what to
   type and tap; ↑ ↓ reorder also on a phone (own row of 44 px buttons).

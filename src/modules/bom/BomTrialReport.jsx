@@ -8,6 +8,7 @@
 //    Trial Certificate on or off, rename labels, add custom fields (text / number / tick / from–to),
 //    reorder inside a section. Default = today's full form. Saved by its own "Save trial report"
 //    (handleSaveBomTrialTemplate; linked BOMs share it).
+//    (2026-12-15 item 7: three numbered steps + ONE Save trial report button; same save())
 //  • BomLinkedMachinesStep — pick up to 2 other BOMs trialled together with this one (M-10 <-> R-10);
 //    links are symmetric and the group shares one trial report (handleSetBomTrialLinks).
 // Only users with BOM edit (outward.editBOM) reach BOM edit; the database checks it again (migration 105).
@@ -102,8 +103,38 @@ const CSS = `
   .bte-acts button{width:44px;height:44px}
   .btp-body{max-height:300px}
 }
+.bts-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr;gap:8px}
+@container (min-width:640px){.bts-steps{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.bts-step{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:1px solid rgba(17,24,39,.10);border-radius:12px;background:#fff}
+.bts-n{flex-shrink:0;width:26px;height:26px;border-radius:999px;background:#2640B0;color:#fff;font-size:13px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
+.bts-t{display:block;font-size:13px;font-weight:800;color:#0f172a;line-height:1.3}
+.bts-d{display:block;font-size:12px;color:#475569;line-height:1.35;margin-top:2px}
+.bts-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.bts-acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
+.bts-save{min-width:180px}
+.bts-save[data-idle="1"]{background:#86c29b;border-color:#86c29b}
+.bts-msg{flex-basis:100%}
+/* Phone (2026-12-16, follow-up to item 7): the Reset / Save bar moves under the sections and stays
+   pinned just above the drawer's sticky Save BOM footer (.org-edit-footer, 68px tall at 390px, measured), so a long form never
+   needs a scroll back up. Offset = the footer's height; the footer owns the bottom edge, so the iPhone
+   home-bar inset is never added twice. Laptop (>767px) is unchanged: the bar stays above the sections. */
+@media (max-width:767.98px){
+  .btr{display:flex;flex-direction:column}
+  .bts-bar{order:1;position:sticky;bottom:var(--bts-footer-h,68px);z-index:2;padding:8px 0;background:var(--surface-page,#f4f6fa);box-shadow:0 -8px 12px -10px rgba(17,24,39,.35)}
+}
+@media (max-width:640px){
+  .bts-acts{margin-left:0;width:100%;display:grid;grid-template-columns:1fr 1.4fr}
+  .bts-acts .bte-btn{min-height:48px;font-size:15px;min-width:0}
+}
 @media (prefers-reduced-motion:reduce){.bte-switch-track,.bte-switch-track::after{transition:none}}
 `;
+
+// 2026-12-15 (owner item 7): the three steps shown above the builder (short English help).
+const TRIAL_STEPS = [
+  ["Choose which checks show", "Switch a part on or off. Tap a name to rename it."],
+  ["Add a field", "Tap + Add field on a part, type the name, tap Add."],
+  ["Preview", "Check the certificate preview, then tap Save trial report."],
+];
 
 // The tab bar lives in BomEditTabs.jsx since 2026-12-14 17:47 (real tabs); re-exported here so
 // existing imports keep working.
@@ -292,32 +323,35 @@ export function BomTrialReportStep({ bomKey, bom, bomDefs = {}, isSrm = false, c
           🔗 Shared with {group.join(" + ")} — this is ONE trial report for the linked machines. A change here changes it for {group.join(" and ")} too.
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* 2026-12-15 (owner item 7, 23:20): three short steps + ONE "Save trial report" (was a long
+          paragraph and two Save buttons that both called the same save()). Same save, same template. */}
+      <ol className="bts-steps" data-bte-steps="" aria-label="How to set up the trial report">
+        {TRIAL_STEPS.map(([title, text], i) => (
+          <li key={title} className="bts-step" data-bte-step={i + 1}>
+            <span className="bts-n" aria-hidden="true">{i + 1}</span>
+            <span className="min-w-0"><b className="bts-t">{title}</b><span className="bts-d">{text}</span></span>
+          </li>
+        ))}
+      </ol>
+      <div className="bts-bar" data-bte-savebar="">
         <span className="org-step-pill" data-done={sum.isDefault ? "1" : "0"} data-bte-summary="">
           {sum.isDefault ? "Full standard form" : `Custom · ${sum.on} of ${sum.all} fields on${sum.custom ? ` · ${sum.custom} custom` : ""}`}
         </span>
         {dirty && <span className="org-step-pill" style={{ background: "rgba(180,83,9,.12)", color: "#b45309" }}>Unsaved changes</span>}
-        <div className="ml-auto flex flex-wrap gap-2">
+        <div className="bts-acts">
           <button type="button" className="bte-btn" disabled={busy || sum.isDefault} data-bte-reset=""
                   onClick={() => setTpl(() => defaultTrialTemplate())}>Reset to full form</button>
-          <button type="button" className="bte-btn" data-primary="" disabled={busy || !dirty} onClick={save} data-bte-save="">
+          <button type="button" className="bte-btn bts-save" data-primary="" data-idle={!dirty ? "1" : undefined} disabled={busy}
+                  onClick={() => (dirty ? save() : setMsg({ bad: false, text: "No changes to save yet. Switch a part on or off, or add a field." }))} data-bte-save="">
             {busy ? "Saving…" : "Save trial report"}
           </button>
         </div>
+        {msg && <div className="bte-note bts-msg" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
       </div>
-      {msg && <div className="bte-note" role="status" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
       <div className="btr-grid">
         <div className="space-y-3 min-w-0" data-bte-builder="">
-          <div className="text-[12px] text-slate-600">
-            <b>1.</b> Switch each part ON or OFF. <b>2.</b> Tap a name to rename it. <b>3.</b> Open <b>Customise fields</b> to pick single fields or change their order.
-            Then tap <b>Save trial report</b> (this tab has its own Save). Certificates already saved keep the form they were filled with.
-          </div>
           {tpl.sections.map((sec) => <SectionCard key={sec.id} sec={sec} setTpl={setTpl} />)}
-          {dirty && (
-            <div className="flex justify-end">
-              <button type="button" className="bte-btn" data-primary="" disabled={busy} onClick={save}>{busy ? "Saving…" : "Save trial report"}</button>
-            </div>
-          )}
+          <div className="text-[12px] text-slate-500">Certificates already saved keep their old form.</div>
         </div>
         <aside className="btr-preview min-w-0"><TrialCertPreview tpl={tpl} bomKey={bomKey} /></aside>
       </div>
