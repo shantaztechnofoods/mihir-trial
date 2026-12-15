@@ -60,7 +60,12 @@ const lateAnim = () => p.evaluate(() => { const el = document.querySelector("[da
 // motion pack (2026-12-15, item 3): the late ring no longer pulses forever (it repainted the SVG every
 // frame); it is red at rest and pulses once only when a machine TURNS late (.mt-turned-late).
 ok("late ring is calm at rest (no endless pulse)", (await lateAnim()) === "none");
-ok("late dot: the one loop left is the chip's breathing dot", await p.evaluate(() => { const c = document.querySelector(".wu-timer.is-bad"); return !c || getComputedStyle(c, "::after").animationIterationCount === "infinite"; }));
+// The dot breathes on a full phone; on a lite phone (html.wu-lite: low memory / ≤ 4 cores — CI runners too) it is static.
+ok("late dot: the one loop left is the chip's breathing dot (static on lite phones)", await p.evaluate(() => {
+  const c = document.querySelector(".wu-timer.is-bad"); if (!c) return true;
+  const a = getComputedStyle(c, "::after");
+  return document.documentElement.classList.contains("wu-lite") ? a.animationName === "none" : a.animationIterationCount === "infinite";
+}));
 await p.emulateMedia({ reducedMotion: "reduce" }); await p.waitForTimeout(200);
 ok("reduced motion: the late ring does not pulse", (await lateAnim()) === "none");
 await p.emulateMedia({ reducedMotion: "no-preference" });
