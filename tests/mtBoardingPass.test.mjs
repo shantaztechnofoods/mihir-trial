@@ -85,7 +85,7 @@ test("Motion: slide-up entrance, transform / opacity only, off with prefers-redu
 });
 
 test("Phone: compact stub keeps the Accept signature pad in view (e2e offline-draft draws on it without scrolling)", () => {
-  const phone = slice(CSS, "@media (max-width: 767.98px) {", "\n}\n");
+  const phone = slice(CSS, "@media (max-width: 767.98px), (max-height: 1000px) {", "\n}\n");   // also short laptop screens (e2e motion3-moments at 1280×900)
   assert.match(phone, /\.bp-id \{ display: flex;/, "serial and model share one row");
   assert.match(phone, /\.bp-stats > \.is-bare dt \{[^}]*clip-path: inset\(50%\)/, "Status label kept for screen readers");
   assert.match(phone, /\[data-boarding-pass="accept"\] \.bp-chips \{ display: none; \}/);
