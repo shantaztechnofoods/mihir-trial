@@ -31,7 +31,7 @@
 
 @media screen {
   /* ── 1 · Root: family, weight cap, figures ─────────────────────────────── */
-  html body .mt-premium, html body .rcs-sheet-backdrop {
+  html body .mt-premium, html body .rcs-sheet-backdrop, html body .rcs-view-backdrop {
     --font-ui: "Inter MT", "Inter", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, -apple-system, "Segoe UI", sans-serif;
     font-family: var(--font-ui);
     font-synthesis-weight: none;
@@ -40,16 +40,21 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: "cv11" 1, "ss01" 1, "tnum" 1;
   }
+  /* controls do not inherit the feature settings everywhere: give them the same figures */
+  html body .mt-premium :is(button, select, input, textarea) {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv11" 1, "ss01" 1, "tnum" 1;
+  }
   /* serial numbers: 0 vs O at a glance */
-  html body :is(.mt-premium, .rcs-sheet-backdrop) :is([data-serial], .font-mono, .mjs-code, .rcs-code, .mjs-serials, .rcs-serial, [data-staff-serial]) {
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is([data-serial], .font-mono, .mjs-code, .rcs-code, .mjs-serials, .rcs-serial, [data-staff-serial]) {
     font-variant-numeric: tabular-nums slashed-zero;
     font-feature-settings: "cv11" 1, "tnum" 1, "zero" 1;
   }
 
   /* Weights: 400 / 500 / 600 only (the font face above caps the rest) */
-  html body :is(.mt-premium, .rcs-sheet-backdrop) :is(.font-black, .font-extrabold, .font-bold) { font-weight: var(--mt-fw-strong) !important; }
-  html body :is(.mt-premium, .rcs-sheet-backdrop) :is(.font-light, .font-extralight, .font-thin) { font-weight: var(--mt-fw-regular) !important; }
-  html body :is(.mt-premium, .rcs-sheet-backdrop) :is(b, strong, th, .mjs-hold-title, .mjs-hold-dept, .mjs-hold-why, .mjs-hold-tag, .mjs-dept-hold,
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.font-black, .font-extrabold, .font-bold) { font-weight: var(--mt-fw-strong) !important; }
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.font-light, .font-extralight, .font-thin) { font-weight: var(--mt-fw-regular) !important; }
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(b, strong, th, .mjs-hold-title, .mjs-hold-dept, .mjs-hold-why, .mjs-hold-tag, .mjs-dept-hold,
     .mjs-rnote-head, .mjs-crit, .mjs-must, .mjs-col-n, .mjs-sub-t, .mjs-inline-t, .mjs-recv-sign label, .mjs-dept-n, .mjs-pill,
     .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-n, .rcs-sheet-title, .m3d-text-btn, .mt-tl-jobs, .mtx-today-item b, .wu-step-n) {
     font-weight: var(--mt-fw-strong) !important;
@@ -57,15 +62,16 @@
 
   /* ── 2 · Type scale 12 / 14 / 16 / 24 — nothing under 12 px ─────────── */
   /* meta 12: every arbitrary size below 12 px */
-  html body :is(.mt-premium, .rcs-sheet-backdrop) :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
     .mjs-hold-meta, .mjs-rnote-head, .mjs-col-n, .mjs-code, .mjs-crit, .mjs-serials, .mjs-dept-hold, .mjs-dept-n, .mjs-sub-t, .mjs-remark, .mjs-must, .mjs-inline-t, .mjs-recv-sign label,
     .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-n, .rcs-fix-note, .m3d-text-btn, .mt-chip, .wu-eyebrow) {
     font-size: var(--mt-fs-meta) !important;
   }
   /* small 14: 12.5–13.5 px */
-  html body :is(.mt-premium, .rcs-sheet-backdrop) :is(.text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]) {
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]) {
     font-size: var(--mt-fs-sm) !important;
   }
+  html body .app-shell .mt-premium .mt-kpis .mt-kpi-label { font-size: var(--mt-fs-sm) !important; }
   /* body 16: 15–19 px and text-lg */
   html body .mt-premium :is(.text-\[15px\], .text-\[15\.5px\], .text-\[17px\], .text-\[18px\], .text-\[19px\], .text-lg, .rcs-sheet-title, [style*="font-size: 15px"], [style*="font-size: 17px"], [style*="font-size: 18px"]) {
     font-size: var(--mt-fs-md) !important;
@@ -81,7 +87,7 @@
   html body .mt-premium .page-header h1 { color: var(--ink, #0B1220); }
   /* tracking: no tight -0.03/-0.04 em; uppercase labels open to +0.02 em */
   html body .mt-premium :is(.tracking-\[-0\.03em\], .tracking-\[-0\.04em\], .tracking-\[-0\.02em\], .tracking-tight, .tracking-tighter):not(.mt-kpi-value):not(h1) { letter-spacing: 0 !important; }
-  html body :is(.mt-premium, .rcs-sheet-backdrop) :is(.uppercase, .mjs-sub-t, .mjs-inline-t) { letter-spacing: .02em !important; }
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.uppercase, .mjs-sub-t, .mjs-inline-t) { letter-spacing: .02em !important; }
 
   /* ── 3 · One hold colour (the ON HOLD tile red), AA in both themes ───── */
   /* time ring: was grey --ink-4 (2.58:1) */
