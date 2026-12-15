@@ -2,7 +2,7 @@
 // No data, no permissions, no writes: the page passes values and callbacks in.
 import React, { useEffect, useRef, useState } from "react";
 import { Eye, EyeOff, Check, Circle, Copy, Wand2, X, ShieldCheck } from "lucide-react";
-import { usernameChecklist, passwordStrength, copyText } from "../../auth/passwordKit.js";
+import { usernameChecklist, passwordStrength, copyText, passwordChecklist } from "../../auth/passwordKit.js";
 
 // Plain one-line help per built-in role. A custom role (made in Role
 // Management) falls back to its own description, else a pointer there.
@@ -72,6 +72,24 @@ export function UsernameRules({ value, taken }) {
   );
 }
 
+// ── Password rules, live (2026-12-15): the rules the server checks, ticked as typed.
+// "Both match" already shows under Confirm password, so the list is length + spaces.
+export function PasswordRules({ value, confirm, needConfirm = true }) {
+  const list = passwordChecklist(value, { confirm, needConfirm });
+  const typed = !!String(value || "");
+  return (
+    <ul className="um-rules" aria-label="Password rules" data-password-rules>
+      {list.map((r) => (
+        <li key={r.id} className={r.ok ? "is-ok" : typed ? "is-no" : ""} data-rule={r.id} data-ok={r.ok ? "1" : "0"}>
+          {r.ok ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : <Circle size={11} aria-hidden="true" />}
+          <span>{r.label}</span>
+          <span className="sr-only">{r.ok ? " — done" : " — not yet"}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 // ── Strength bar: four segments + a word. Advice only.
 export function StrengthBar({ pw, username }) {
   const s = passwordStrength(pw, { username });
@@ -129,6 +147,7 @@ export function PasswordFields({ label = "Password", confirmLabel = "Confirm pas
         </button>
       </div>
       {(value || required) && <StrengthBar pw={value} username={username} />}
+      {(value || required) && <PasswordRules value={value} confirm={confirm} needConfirm={false} />}
       {showConfirm && (
         <div className="um-field um-field-tight">
           <label htmlFor={`${idBase}-2`} className="um-label">{confirmLabel}{required ? " *" : ""}</label>

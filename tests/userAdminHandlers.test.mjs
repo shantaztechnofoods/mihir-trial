@@ -27,12 +27,13 @@ function fakeService({ users = [], roles = ["Admin", "dept_staff", "no_access", 
       return b;
     },
     auth: { admin: {
-      async createUser({ email }) {
-        calls.push({ auth: "createUser", email });
+      async createUser(attrs) {
+        const { email } = attrs;
+        calls.push({ auth: "createUser", email, attrs });
         if (hooks.createUser) { const r = hooks.createUser(email); if (r) return r; }
         if (authUsers.some((u) => u.email === email)) return { data: { user: null }, error: { status: 422, code: "email_exists", message: "A user with this email address has already been registered" } };
         const id = `new-${authUsers.length + 1}`;
-        authUsers.push({ id, email });
+        authUsers.push({ id, email, ...(attrs.ban_duration ? { ban_duration: attrs.ban_duration } : {}) });
         // the 009 trigger: a locked profile
         db.users.push({ id, username: email.split("@")[0], full_name: email.split("@")[0], role_key: "no_access", status: "disabled", departments: [] });
         return { data: { user: { id, email } }, error: null };
@@ -395,4 +396,30 @@ test("create: an orphan sign-in record still named on factory records is not rem
   assert.equal(out.status, 409);
   assert.equal(out.body.code, "orphan_has_history");
   assert.equal(authCalls(svc, "deleteUser").length, 0);
+});
+
+// feat/roles-organize (2026-12-15): a login created with Status = Disabled used to get a
+// working sign-in record (only a later Disable banned it), so the person could still sign
+// in to Supabase Auth. Now it is created banned; an Active login is created without a ban,
+// and the password never appears in the audit row.
+test("create: a login created as Disabled is banned from signing in; an Active one is not; no password in the audit", async () => {
+  const svc = fakeService({ users: [SA] });
+  const r = await A.handleCreateUser(ctx(svc, { username: "offnow", password: "secret1", roleKey: "Admin", status: "disabled" }));
+  assert.equal(r.status, 200);
+  assert.equal(r.body.user.status, "disabled");
+  const call = authCalls(svc, "createUser")[0];
+  assert.equal(call.attrs.ban_duration, A.BAN_FOREVER, "disabled at create = banned at create");
+  assert.equal(svc.authUsers.find((u) => u.email === "offnow@users.shantaz.local").ban_duration, A.BAN_FOREVER);
+
+  const svc2 = fakeService({ users: [SA] });
+  const r2 = await A.handleCreateUser(ctx(svc2, { username: "onnow", password: "secret1", roleKey: "Admin" }));
+  assert.equal(r2.status, 200);
+  assert.equal(authCalls(svc2, "createUser")[0].attrs.ban_duration, undefined, "active login is not banned");
+  for (const s of [svc, svc2]) assert.ok(!JSON.stringify(s.db.audit).includes("secret1"), "password never in the audit log");
+
+  // Enable later lifts the ban before the row turns active (unchanged path).
+  const id = r.body.userId;
+  const e = await A.handleSetStatus(ctx(svc, { userId: id, status: "active" }));
+  assert.equal(e.status, 200);
+  assert.equal(svc.authUsers.find((u) => u.id === id).ban_duration, "none");
 });

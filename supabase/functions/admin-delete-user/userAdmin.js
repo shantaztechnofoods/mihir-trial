@@ -236,9 +236,13 @@ export async function handleCreateUser({ body, user, caller, service }) {
   }
 
   const email = `${username}@${INTERNAL_EMAIL_DOMAIN}`;
+  // 2026-12-15 (feat/roles-organize): a login created as "Disabled" is also
+  // blocked from signing in (the same ban Disable sets later), so it cannot get a
+  // session at all until the Super Admin enables it (Enable lifts the ban first).
   const createAuth = () => service.auth.admin.createUser({
     email, password: body.password, email_confirm: true,
     user_metadata: { full_name: username, username },
+    ...(status === "disabled" ? { ban_duration: BAN_FOREVER } : {}),
   });
   let { data: authData, error: createErr } = await createAuth();
   let repairedOrphan = false;
