@@ -47,3 +47,17 @@ export function machinesCompletedSince(machineLog, sinceMs) {
 
 /** Label suffix for numbers read from the local audit copy (each device keeps its own, capped). */
 export const THIS_DEVICE = "(this device)";
+
+/**
+ * 2026-12-15 (bug hunt) — total of `key` over `rows`, as numbers. History "Total Qty" and the
+ * Reports "Top consumed items" used `s + (l.qty || 0)`: a quantity saved as text ("5") was glued
+ * on ("0510"). Text numbers count as numbers, blank / unreadable values and null rows count 0,
+ * and the total is rounded to 3 decimals (0.1 + 0.2 shows 0.3). Number totals are unchanged.
+ */
+export function sumQty(rows, key) {
+  const total = (Array.isArray(rows) ? rows : []).reduce((s, r) => {
+    const n = Number(r && r[key]);
+    return s + (Number.isFinite(n) ? n : 0);
+  }, 0);
+  return Math.round(total * 1000) / 1000;
+}
