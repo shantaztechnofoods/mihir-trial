@@ -79,6 +79,7 @@ import { createBomTrialTemplateHandlers } from "../modules/bom/index.js";   // 2
 import { createPendingJobsHandlers } from "../modules/pending-jobs/handlers.js";
 import { calledBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 (owner 11:57): "Department called" bell
 import { partArrivedBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 17:58 (owner): "Part arrived — collect from Store" bell
+import { partsArrivedIssueBell } from "../modules/pending-stock/index.js";   // 2026-12-16: "Parts arrived for machines — Issue now" bell (issuers only)
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createTrialGroupHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines (migration 104)
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
@@ -1021,6 +1022,8 @@ export default function App() {
     ...calledBellNotifications({ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines }),
     // 2026-12-14 17:58 (owner) — a part owed to a machine is in stock now: tell the department holding it (+ Admin).
     ...partArrivedBellNotifications({ items: pendingHandoverItems, pendingLog: safePending, machines: safeMachines, stockItems: allItemsForNotif, user: currentUser, settings }),
+    // 2026-12-16 — a Stores-owed part is in stock again: tell whoever can Issue now (Outward → BOM), opens Pending Stock.
+    ...partsArrivedIssueBell({ jobs: pendingHandoverItems, machines: safeMachines, items: safeItems, canIssue: !!authCanDo("outward", "bom") }),
     ...allItemsForNotif.filter((i) => i?.status === "critical").map((i) => ({
       id: stockAlertId("critical", i, bellNowMs), type: "critical",
       title: `Critical: ${i.name}`,
@@ -1483,7 +1486,8 @@ export default function App() {
                               handleUpdateStock={handleUpdateStock}
                               onClearPending={handleClearPending}
                               outwardLog={outwardLog}
-                              onNavigate={goToPage} canDo={canDo} />,
+                              onNavigate={goToPage} canDo={canDo}
+                              pendingJobs={pendingHandoverItems} onIssuePendingPart={handleIssuePendingPart} />,
     pipeline:  <OrderPipelinePage
                               items={items} pos={pos} vendorList={vendorList} followUps={followUps}
                               onUpdatePO={handleUpdatePO} onCreatePO={handleCreatePO}

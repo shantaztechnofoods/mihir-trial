@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { LeadIcon, LeadLabel } from "../../shared/components/LeadIcon.jsx";
 import { uploadItemMedia, MAX_UPLOAD_BYTES } from "../../utils/storage.js";
 import { ITEM_GST_RATES } from "../../utils/gst.js";
-import { recomputeStatus, PLAIN_QTY_RE } from "../../shared/format.js";
+import { recomputeStatus, PLAIN_QTY_RE, rupees } from "../../shared/format.js";
 import { qtyProblem } from "../../shared/qtyRules.js";
 import { Btn, SaveLabel, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
@@ -654,7 +654,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             </div>
             {form.lastPurchaseRate && Number(form.stock) > 0 && !isNaN(Number(form.lastPurchaseRate)) && (
               <div className="text-[10px] text-slate-500 mt-1.5">
-                Inventory value: <span className="text-green-700 font-bold">₹{(Number(form.stock) * Number(form.lastPurchaseRate)).toLocaleString("en-IN")}</span>
+                Inventory value: <span className="text-green-700 font-bold">{rupees(Number(form.stock) * Number(form.lastPurchaseRate))}</span>
               </div>
             )}
           </div>
