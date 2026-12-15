@@ -255,7 +255,8 @@ const GROUPS = {
   editBom:        { open: [[/^BOM actions$/, "button"], [/Edit BOM$/, "[role=menu] button"], [/Edit BOM$/, "button"], [/Trial report$/, "button[data-bom-edit-tab]"]], root: "body", reload: true },
   settingsBackup: { open: [[/^Data & Backup$/, CTL]], root: "main", reload: true },
   // kind "all": open EVERY card's ⋯ More (an action may be on one card and not another).
-  cardMore:       { open: [[/^More actions$/, "button[data-card-more-toggle]", null, "all"]], root: "main" },
+  // Roles without board cards (department staff) see these on their own cards: nothing to open, same check as before.
+  cardMore:       { open: [[/^More actions$/, "button[data-card-more-toggle]", null, "all"]], root: null },
 };
 
 // ── In-page: for each spec find the candidates and say why each is or is not visible ─────────────────
@@ -419,13 +420,13 @@ const runOne = async (role, user, pass, W) => {
       // the opener: one or more taps (each must be visible), e.g. ⋮ → Edit BOM → ✏️ Edit BOM
       let blocked = "";
       for (const [rx, css, root, kind] of G.open) {
-        const w = await check(css, rx, root || null);
-        if (w) { blocked = w; break; }
-        // a fold toggle that is already open (aria-expanded="true", or its "▲ Hide" label) is left open
-        if (kind === "all") {
+        if (kind === "all") {   // open every card's ⋯ More, if there are any (none on a staff board)
           await p.evaluate(() => document.querySelectorAll('[data-card-more-toggle][aria-expanded="false"]').forEach((t) => t.click()));
           await settle(p, 1000, 150); continue;
         }
+        const w = await check(css, rx, root || null);
+        if (w) { blocked = w; break; }
+        // a fold toggle that is already open (aria-expanded="true", or its "▲ Hide" label) is left open
         if (kind === "toggle" && await p.locator('[data-rv-hit="0"]').first().evaluate((el) =>
           el.getAttribute("aria-expanded") === "true" || /▲\s*Hide/.test(el.innerText || "")).catch(() => false)) continue;
         await p.locator('[data-rv-hit="0"]').first().click({ timeout: 4000 }).catch(() => {});
