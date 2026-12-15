@@ -32,6 +32,17 @@
   --rack: #5B47D6; --rack-press: #4B39C2; --rack-wash: #F2F0FD;
   --bad: #C8282E;  --bad-wash: #FDF0F0;
   --done: #667085;
+  /* Machine Tracker grade (2026-12-15, owner 23:37; src/shared/ui/mt-grade.css).
+     ONE hold colour = the ON HOLD tile red #DC2626: marks/fills use --hold, words
+     use --hold-tx (AA on paper and on --hold-wash), a filled tag uses --hold-solid. */
+  --hold: #DC2626; --hold-tx: #B91C1C; --hold-solid: #DC2626; --hold-wash: #FEF2F2; --hold-line: rgba(220, 38, 38, .40);
+  --mt-fs-meta: 12px; --mt-fs-sm: 14px; --mt-fs-md: 16px; --mt-fs-lg: 24px;
+  --mt-lh-meta: 16px; --mt-lh-sm: 20px; --mt-lh-md: 24px; --mt-lh-lg: 30px;
+  --mt-fw-regular: 400; --mt-fw-medium: 500; --mt-fw-strong: 600;
+  --mt-sp-1: 4px; --mt-sp-2: 8px; --mt-sp-3: 12px; --mt-sp-4: 16px; --mt-sp-6: 24px; --mt-sp-8: 32px;
+  --mt-r-card: 16px; --mt-r-ctl: 12px;
+  --mt-surface: #FFFFFF; --mt-border: rgba(11, 18, 32, .08); --mt-border-hover: rgba(11, 18, 32, .16);
+  --mt-shadow: 0 1px 2px rgba(11, 18, 32, .05);
 
   --graphite-950: #07090E; --graphite-900: #0D1118; --graphite-800: #161B24; --graphite-600: #3A4252; --graphite-400: #8B93A3;
 
@@ -892,7 +903,7 @@
     --line: var(--p-line); --line-strong: var(--p-line2);
     --action: var(--p-pri); --action-press: var(--p-priHov); --action-wash: var(--p-priWash); --action-ring: var(--p-ringHalo);
     --ok: var(--p-okTx); --ok-wash: var(--p-okBg); --wait: var(--p-warnTx); --wait-wash: var(--p-warnBg);
-    --rack-wash: var(--p-infoBg); --bad: var(--p-badSolid); --bad-wash: var(--p-badBg); --done: var(--p-tx3);
+    --rack-wash: var(--p-infoBg); --bad: var(--p-badTx); --bad-wash: var(--p-badBg); --done: var(--p-tx3);
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
@@ -900,6 +911,10 @@
     --shadow-xs: none; --shadow-sm: 0 0 0 1px var(--p-line); --shadow-md: 0 0 0 1px var(--p-line), 0 8px 20px -8px rgba(0, 0, 0, .5);
     --shadow-lg: var(--p-shadowLg); --shadow-xl: var(--p-shadowLg);
     --ok-press: #136A3D; --sh-1: 0 0 0 1px var(--p-line); --sh-2: var(--p-shadowLg);
+    /* Machine Tracker grade (2026-12-15): hold = the same red, lifted for a dark card */
+    --hold: #FF8F86; --hold-tx: #FF8F86; --hold-solid: #B42318; --hold-wash: #3A1513; --hold-line: rgba(255, 143, 134, .45);
+    --mt-surface: var(--p-s1); --mt-border: rgba(231, 240, 241, .10); --mt-border-hover: rgba(231, 240, 241, .18);
+    --mt-shadow: inset 0 1px 0 rgba(255, 255, 255, .04);
   }
   /* Settings save button + tabs: dark uses Petrol; light falls back to the old inline colours */
   :root[data-theme="dark"] {

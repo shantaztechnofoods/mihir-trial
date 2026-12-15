@@ -729,6 +729,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Ready (`JourneyPreStops`, `journeyIndex`, `mtPolish.js`); a summary tile tap scrolls the list into view (`jumpToList`); rack states read
   Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks **Signed ✓** when the pen lifts
   (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px chips. Test `tests/mtUiPolish1.test.mjs`.
+* **Colour grade + type scale** (owner 2026-12-15 23:37, CSS only, no JSX, no logic): `src/shared/ui/mt-grade.css` (imported last in
+  `src/main.jsx`) + tokens in `src/world-ui.css`. One hold colour everywhere (`--hold` / `--hold-tx` / `--hold-wash` / `--hold-solid`: the
+  ON HOLD tile red, AA in light and dark; time ring `.is-hold` no longer grey); dark-mode `--bad` text = `--p-badTx` #FF8F86; tracker type
+  12/14/16/24 with weights 400/500/600 (the "Inter MT" face caps 700–900 at 600), nothing under 12 px; tabular figures on the whole tracker,
+  slashed zero on serials; tiles and sections = 1px border + 0.05 shadow + 16px radius, no glass; spacing on 4/8/12/16/24/32. The Active
+  Builds machine card's own structure/buttons are not restyled (it only inherits tokens). Test `tests/mtGrade.test.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
