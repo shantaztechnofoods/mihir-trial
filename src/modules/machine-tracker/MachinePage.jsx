@@ -4706,9 +4706,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 ? { kind: "serial", critical: true, serials: filledSerials, ...(checkPoints.length ? { checkPoints } : {}), ...signed }
                 : { kind: "checkbox", critical, verified: true, checkPoints, ...(filledSerials.length ? { serials: filledSerials } : {}), ...signed })
             : null;
-          const r = await settleSave(() => (isReceive
-            ? onReceivePendingItem(p.id, { qty: recvQty, notes: jobAction.notes.trim(), verification, clientRef: recvKey })
-            : onResolvePendingItem(p.id, { notes: jobAction.notes.trim() })));
+          const r = await settleSave(async () => (isReceive   // 2026-12-15: a thrown save never leaves this dialog stuck on "Please wait"
+            ? await onReceivePendingItem(p.id, { qty: recvQty, notes: jobAction.notes.trim(), verification, clientRef: recvKey })
+            : await onResolvePendingItem(p.id, { notes: jobAction.notes.trim() })));
           if (r && r.success === false) { setJobAction((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setJobAction(null);
           // 2026-12-06 — a received part is fitted to the machine: the receipt

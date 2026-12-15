@@ -61,10 +61,11 @@ test("Hold / Part received / Issue part / Delete / Pull back: every save goes th
     "settleSave(() => onDeleteMachine(",
     "settleSave(() => onPullBackHandover(",
     "settleSave(() => onIssuePendingPart(",
-    "settleSave(() => (isReceive\n            ? onReceivePendingItem(",
   ]) assert.ok(page.includes(call), `missing: ${call}`);
-  // No bare awaited call is left for these five saves.
-  for (const bare of ["await onSetMachineHold(", "await onDeleteMachine(", "await onPullBackHandover(", "await onIssuePendingPart(", "await onReceivePendingItem("]) {
+  // Part received / Work completed: both saves run inside settleSave.
+  assert.match(page, /const r = await settleSave\(async \(\) => \(isReceive[^\n]*\n\s*\? await onReceivePendingItem\(p\.id, [^\n]*\n\s*: await onResolvePendingItem\(p\.id, /);
+  // No bare awaited call is left for the other saves.
+  for (const bare of ["await onSetMachineHold(", "await onDeleteMachine(", "await onPullBackHandover(", "await onIssuePendingPart("]) {
     assert.ok(!page.includes(bare), `still awaited without settleSave: ${bare}`);
   }
 });

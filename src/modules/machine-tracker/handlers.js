@@ -24,13 +24,7 @@ import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, f
 import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js"; import { readyAcceptNewJobsError } from "./readyRules.js";
 export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
-import { fmtDate } from "../../shared/format.js";
-import { BUSY_RESULT } from "../../utils/inFlight.js";
-
-// 2026-12-15 — Start Production (Assemble) double tap: machine ids whose start is
-// still saving. Module level, so it survives the per-render re-creation of the
-// handlers; released when that save settles.
-const startingMachineIds = new Set();
+import { fmtDate } from "../../shared/format.js"; import { BUSY_RESULT, settleError, rollbackStageRow, restoreRackRows, claimStart } from "./mtReliability.js";   // 2026-12-15 (owner 23:27): reliability fixes, no logic change
 
 export function createMachineTrackerHandlers(shell) {
   // 2026-12-06 — Hold / Change stage double tap: the same inFlight lock as
@@ -109,11 +103,6 @@ export function createMachineTrackerHandlers(shell) {
       // the DB truth (refetch) and is reported.
       // 063: append-only + compare-and-set on the stage the operator saw.
       const entry = { stage: newStage, date: dateStr };
-      // 2026-12-15 — a refused / thrown save puts the screen back on the stage
-      // the database kept (only while the row still shows this change).
-      const rollbackStage = () => setMachineLog((prev) => prev.map((m) => (sameId(m.id, machineId) && m.stage === newStage
-        ? { ...m, stage: machine.stage, status: machine.status, completedDate: machine.completedDate, history: machine.history, currentDepartment: machine.currentDepartment, departmentEnteredAt: machine.departmentEnteredAt }
-        : m)));
       const r = await machineAppendHistory(machineId, {
         entries: [entry],
         fullHistory: [...(machine.history || []), entry],
@@ -126,8 +115,7 @@ export function createMachineTrackerHandlers(shell) {
           departmentEnteredAt: nowIso,
         },
         audit: stageAuditEntry,
-      }).catch((e) => ({ success: false, error: e?.message || String(e) }));   // 2026-12-15: a throw is reported like a refusal
-      if (r.stale || !r.success) rollbackStage();
+      }).catch(settleError); if (r.stale || !r.success) setMachineLog((prev) => prev.map((m) => rollbackStageRow(m, machine, machineId, newStage)));   // 2026-12-15: a refused / thrown save puts the screen back on the stage the database kept
       if (r.stale) {
         flashSaveError("Stage not changed", `${machine.bomKey}${machine.serialNo ? ` · ${machine.serialNo}` : ""}: ${STALE_MACHINE_MSG}`);
         rtMach();
@@ -154,11 +142,7 @@ export function createMachineTrackerHandlers(shell) {
     const idArr  = Array.isArray(machineIds) ? machineIds : [machineIds];
     const idSet  = new Set(idArr);
     const targets = machineLog.filter((m) => idSet.has(m.id) && m.stage === "BOM Issued");
-    if (targets.length === 0) return { success: false, error: "Select at least one machine on the rack" }; const heldStart = refuseIfHeld(targets.find((m) => m.holdActive), null, true); if (heldStart) return heldStart;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
-    if (targets.some((m) => startingMachineIds.has(String(m.id)))) return BUSY_RESULT;   // 2026-12-15: second tap while the first start is saving
-    const startKeys = targets.map((m) => String(m.id));
-    startKeys.forEach((k) => startingMachineIds.add(k));
-    const releaseStart = () => startKeys.forEach((k) => startingMachineIds.delete(k));
+    if (targets.length === 0) return { success: false, error: "Select at least one machine on the rack" }; const heldStart = refuseIfHeld(targets.find((m) => m.holdActive), null, true); if (heldStart) return heldStart; const releaseStart = claimStart(targets); if (!releaseStart) return BUSY_RESULT;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js) | 2026-12-15: a second tap while the first start is saving is ignored
     const dateStr = fmtDate(new Date());
     const nowIso  = new Date().toISOString();
     setMachineLog((prev) => prev.map((m) => {
@@ -195,14 +179,7 @@ export function createMachineTrackerHandlers(shell) {
         // UPDATE that matched no rows. Both halves are fixed now; this half
         // makes sure the operator is told.
         const failed = results.filter((r) => !r.success && !r.stale);
-        if (failed.length) {
-          // 2026-12-15 — the database kept these machines on the rack: show them there again, then refetch.
-          const backIds = new Set(results.map((r, i) => (!r.success && !r.stale ? String(targets[i].id) : null)).filter(Boolean));
-          setMachineLog((prev) => prev.map((m) => {
-            const t = backIds.has(String(m.id)) && m.stage === "Assembly" ? targets.find((x) => sameId(x.id, m.id)) : null;
-            return t ? { ...m, stage: t.stage, status: t.status, history: t.history, currentDepartment: t.currentDepartment, departmentEnteredAt: t.departmentEnteredAt } : m;
-          }));
-          rtMach();
+        if (failed.length) { setMachineLog((prev) => restoreRackRows(prev, results, targets)); rtMach();   // 2026-12-15: the database kept these on the rack — show them there again, then refetch
           saveFailed("Start production", failed);
           failed.forEach((r, i) => {
             const m = targets[results.indexOf(r)] || targets[i];
@@ -211,9 +188,7 @@ export function createMachineTrackerHandlers(shell) {
           });
         }
       }).finally(releaseStart);
-    } else {
-      setTimeout(releaseStart, 0);
-    }
+    } else setTimeout(releaseStart, 0);
     const serials = targets.map((m) => m.serialNo).filter(Boolean);
     logAudit({
       type: "production_started", module: "Machine",
@@ -1384,7 +1359,7 @@ export function createMachineTrackerHandlers(shell) {
         fullHistory: nextHistory,
         updates: { holdActive: patch.holdActive, holdReason: hold ? why : "" },
         audit: holdAuditEntry,
-      }).catch((e) => ({ success: false, error: e?.message || String(e) }));   // 2026-12-15: a throw runs the same rollback as a refusal
+      }).catch(settleError);   // 2026-12-15: a throw runs the same rollback as a refusal
       if (!r.success) {
         setMachineLog((prev) => prev.map((x) => sameId(x.id, machineId) ? { ...x, ...before } : x));
         return { success: false, error: r.error || "The hold could not be saved." };
