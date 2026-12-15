@@ -57,6 +57,21 @@ export function CountUpValue({ value, className, style, intro = null }) {
   return <Count value={value} className={className} style={style} intro={intro} />;
 }
 
+// fix/dashboard-empty-more-links (2026-12-16): the dashboard empty card, same markup as before,
+// declared once at module level so React keeps the same element across re-renders.
+function DashEmptyState({ icon, title, sub, action, actionLabel }) {
+  return (
+    <div className="empty-state py-10">
+      <div className="empty-state-icon text-4xl"><Glyph e={icon} size={30} /></div>
+      <div className="empty-state-title">{title}</div>
+      <div className="empty-state-desc">{sub}</div>
+      {action && actionLabel && (
+        <button onClick={action} className="mt-3 btn-secondary px-4 py-2 rounded-lg text-[12px]">{actionLabel}</button>
+      )}
+    </div>
+  );
+}
+
 // motion3 (2026-11-27): "On track" ↔ "Action" cross-fades when it changes.
 function TileStatus({ bad }) {
   const swap = useSwap(bad);
@@ -172,16 +187,10 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // 2026-12-06 — PO tiles only for roles that can open Order Pipeline.
   const kpisShown = showPOs ? kpis : kpis.filter((k) => k.nav !== "pipeline");
 
-  const EmptyState = ({ icon, title, sub, action, actionLabel }) => (
-    <div className="empty-state py-10">
-      <div className="empty-state-icon text-4xl"><Glyph e={icon} size={30} /></div>
-      <div className="empty-state-title">{title}</div>
-      <div className="empty-state-desc">{sub}</div>
-      {action && actionLabel && (
-        <button onClick={action} className="mt-3 btn-secondary px-4 py-2 rounded-lg text-[12px]">{actionLabel}</button>
-      )}
-    </div>
-  );
+  // EmptyState now lives at module level (DashEmptyState below the component): defined here it
+  // was a NEW component type on every render, so each re-render remounted the empty card and a
+  // keyboard user's focus on its button dropped to <body>.
+  const EmptyState = DashEmptyState;
 
   const greeting = (() => {
     const h = new Date().getHours();
@@ -316,7 +325,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   );
                 })}
                 {production.delayed.length > 4 && canOpen("machines") && (
-                  <button onClick={() => go("machines")} className="w-full text-[10px] py-1" style={{ color: "var(--text-muted)" }}>+{production.delayed.length - 4} more delayed machines →</button>
+                  <button onClick={() => go("machines")} className="w-full text-[10px] py-1 max-sm:!min-h-[44px]" style={{ color: "var(--text-muted)" }}>+{production.delayed.length - 4} more delayed machines →</button>
                 )}
               </div>
             )}
@@ -373,7 +382,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   );
                 })}
                 {criticalItems.length > 4 && canOpen("inventory") && (
-                  <button onClick={() => go("inventory")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                  <button onClick={() => go("inventory")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
                     +{criticalItems.length - 4} more critical items →
                   </button>
                 )}
@@ -426,7 +435,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   </div>
                 ))}
                 {pendingPOs.length > 4 && canOpen("pipeline") && (
-                  <button onClick={() => go("pipeline")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                  <button onClick={() => go("pipeline")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
                     +{pendingPOs.length - 4} more pending →
                   </button>
                 )}
@@ -482,7 +491,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   );
                 })}
                 {blockingAll.length > 5 && canOpen("pending") && (
-                  <button onClick={() => go("pending")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                  <button onClick={() => go("pending")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
                     +{blockingAll.length - 5} more blocking →
                   </button>
                 )}
@@ -539,7 +548,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
                   );
                 })}
                 {machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length > 4 && canOpen("machines") && (
-                  <button onClick={() => go("machines")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1">
+                  <button onClick={() => go("machines")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
                     +{machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length - 4} more active builds →
                   </button>
                 )}
