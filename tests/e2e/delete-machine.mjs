@@ -3,6 +3,7 @@
 //   node tests/e2e/delete-machine.mjs        LOCAL TEST DATA ONLY — never touches production
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
 import fs from "fs";
+import { revealInMore } from "./lib/helpers.mjs";   // 2026-12-15 (MT-03): Delete lives in the card's ⋯ More
 const BASE = process.env.E2E_BASE || "http://localhost:5183/";
 const b = await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] });
 const res = []; const ok = (n, c, note = "") => { res.push(!!c); console.log(`${c ? "PASS" : "FAIL"}  ${n}${note ? " — " + note : ""}`); };
@@ -25,7 +26,7 @@ ok("one Delete per Active Build (none on rack-only machines)", cards === nonRack
 const ready = before.find((x) => x.status === "completed" || x.stage === "Ready");
 // open confirmation for one, cancel -> nothing deleted
 const target = before.find((x) => x.stage !== "BOM Issued" && x.status !== "completed");
-await p.locator(`[data-card-delete="${target.id}"]`).click(); await p.waitForTimeout(400);
+await (await revealInMore(p, `[data-card-delete="${target.id}"]`)).click(); await p.waitForTimeout(400);
 const txt = await p.locator("[data-delete-target]").innerText();
 ok("confirmation shows machine name and serial number", txt.includes(target.bomKey) && txt.includes(target.serialNo), txt.replace(/\n/g, " | "));
 await p.getByRole("button", { name: "Cancel" }).last().click(); await p.waitForTimeout(300);
@@ -35,7 +36,7 @@ if (ready) { await p.locator("text=finished — final stage").first().click(); a
 ok("a Ready machine has a Delete button", !ready || (await p.locator(`[data-card-delete="${ready.id}"]`).count()) === 1);
 if (ready) { await p.locator("text=in production").first().click(); await p.waitForTimeout(800); }
 // confirm delete of the active one
-await p.locator(`[data-card-delete="${target.id}"]`).click(); await p.waitForTimeout(300);
+await (await revealInMore(p, `[data-card-delete="${target.id}"]`)).click(); await p.waitForTimeout(300);
 await p.locator("[data-delete-confirm]").click(); await p.waitForTimeout(900);
 let after = await machines();
 ok("the chosen Active Build is deleted", !after.some((x) => String(x.id) === String(target.id)));
@@ -43,7 +44,7 @@ ok("every other machine is untouched", after.length === before.length - 1 && bef
 // ready machine
 if (ready) {
   await p.locator("text=finished — final stage").first().click(); await p.waitForTimeout(800);
-  await p.locator(`[data-card-delete="${ready.id}"]`).click(); await p.waitForTimeout(300);
+  await (await revealInMore(p, `[data-card-delete="${ready.id}"]`)).click(); await p.waitForTimeout(300);
   ok("Ready machine confirmation shows its serial", (await p.locator("[data-delete-target]").innerText()).includes(ready.serialNo || ready.bomKey));
   await p.locator("[data-delete-confirm]").click(); await p.waitForTimeout(900);
   after = await machines();

@@ -3,7 +3,7 @@
 // job, a partial one keeps the rest pending. Work jobs keep "Work completed",
 // which now needs a remark. Missing required boxes turn red. LOCAL TEST DATA ONLY.
 import fs from "fs";
-import { launch, login, makeOk, ls, signReceipt } from "./lib/helpers.mjs";
+import { launch, login, makeOk, ls, signReceipt, revealInMore } from "./lib/helpers.mjs";
 // phone width: the sidebar is off-canvas, so open Machine Tracker with a DOM click
 const gotoMachineTracker = async (p) => { await p.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => /^Machine Tracker/.test((x.textContent || "").trim())); if (b) b.click(); }); await p.waitForTimeout(1200); };
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
@@ -123,7 +123,7 @@ await p.evaluate(() => { const pj = JSON.parse(localStorage.getItem("erp_pending
   localStorage.setItem("erp_pending_handover_items", JSON.stringify(pj)); });
 await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(500);
 await login(p, "admin", "admin123"); await gotoMachineTracker(p);
-await p.locator('[data-card-jobs="1"]').first().click(); await p.waitForTimeout(700);
+await (await revealInMore(p, '[data-card-jobs="1"]')).click(); await p.waitForTimeout(700);
 const dr = (id, re) => p.locator(`[data-jobs-drawer] [data-job-row="${id}"] button`, { hasText: re });
 ok("drawer: part job 'yrtu × 5' has 📦 Part received and no Work completed", await dr(7, /Part received/).count() === 1 && await dr(7, /Work completed/).count() === 0);
 ok("drawer: fault job keeps Work completed, no Part received", await dr(8, /Work completed/).count() === 1 && await dr(8, /Part received/).count() === 0);

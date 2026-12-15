@@ -141,7 +141,7 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
           <TcReadOnly label="Model No." value={machine.bomKey} />
           <div>
             <TcLabel>Trial Date</TcLabel>
-            <input type="date" value={cert.trialDate || ""} onChange={(e) => upd("trialDate", e.target.value)} className={TC_INP} />
+            <input type="date" aria-label="Trial Date" value={cert.trialDate || ""} onChange={(e) => upd("trialDate", e.target.value)} className={TC_INP} />
           </div>
           <div>
             <TcLabel>Customer / Project</TcLabel>

@@ -6,7 +6,10 @@ import React, { useState, useEffect, useRef, useId } from "react";
 // Minimal <canvas>-based pad. Captures mouse + touch + pen strokes (Pointer Events), serializes to
 // an SVG path on export. Zero third-party deps; the serialized SVG is what
 // gets persisted to employee_signatures.signature_svg.
-export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false }) {
+// onInk (optional, 2026-12-15 MT-11): called with the SVG each time a stroke
+// ends (null after Clear), so a screen can mark "Signed ✓" without a second
+// tap. Save Signature keeps working exactly as before.
+export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", light = false }) {
   const canvasRef = useRef(null);
   const hintId = useId();
   const [strokes, setStrokes] = useState([]);
@@ -97,22 +100,25 @@ export function SignaturePad({ onSave, onCancel, initialSvg = "", light = false 
   const end = (e) => {
     if (pointerRef.current !== e.pointerId) return;
     try { if (e.type !== "lostpointercapture" && e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    commitCurrent();
+    const all = commitCurrent();
+    if (onInk && all.length) onInk(toSvg(all));
   };
 
-  const clear = () => { strokesRef.current = []; currentRef.current = null; pointerRef.current = null; setStrokes([]); setHint("Draw your signature inside the box."); };
+  const clear = () => { strokesRef.current = []; currentRef.current = null; pointerRef.current = null; setStrokes([]); setHint("Draw your signature inside the box."); if (onInk) onInk(null); };
+  // Each stroke becomes a <polyline>; the same SVG Save Signature stores.
+  const toSvg = (list) => {
+    const polylines = list.map((st) =>
+      `<polyline points="${st.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}" />`
+    ).join("");
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${polylines}</svg>`;
+  };
 
   const save = () => {
     // Read the ref, never React state: a stroke still being drawn (pointerup not
     // delivered yet) is committed here first, so a drawn pad never saves empty.
     const strokes = commitCurrent();
     if (strokes.length === 0) { setHint("Please draw a signature first."); return; }
-    // Serialize to SVG. Each stroke becomes an <polyline>.
-    const polylines = strokes.map((s) =>
-      `<polyline points="${s.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ")}" />`
-    ).join("");
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${polylines}</svg>`;
-    onSave(svg);
+    onSave(toSvg(strokes));
   };
 
   // Finger tap on Save: save on touchend itself. A tap that lands right after a

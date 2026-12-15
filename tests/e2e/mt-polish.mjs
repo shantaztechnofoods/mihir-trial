@@ -4,7 +4,7 @@
 // Part 2: Fill Rack reasons, delay card vs Today, History panel, Report Issue
 // copy + one recorder, and the ⚙️ Settings target.
 import fs from "fs";
-import { launch, login, makeOk, ls } from "./lib/helpers.mjs";
+import { launch, login, makeOk, ls, revealInMore } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/); const baseSeed = eval("(" + m[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
 const LONG = "SHZ/RM10/2026-27/000123-A";
@@ -69,7 +69,7 @@ ok("delay card says it counts recorded reasons", /Reasons recorded this month/.t
 ok("no 'No delays … 🎉' while a machine is late", !(await p.locator("[data-delay-card]").innerText()).includes("🎉"));
 
 // ── 7. History: empty stage history, one Customer report, Update Stage behind a toggle ──
-const histBtn = p.locator("button", { hasText: /^History$/ }).first();
+const histBtn = await revealInMore(p, p.locator("button", { hasText: /^History$/ }).first());
 await histBtn.scrollIntoViewIfNeeded(); await histBtn.click(); await p.waitForTimeout(400);
 ok("empty stage history says 'No stage moves yet'", await p.locator("[data-stage-history-empty]").first().innerText().then((t) => t.trim() === "No stage moves yet").catch(() => false));
 ok("History panel has no second Customer report button", await p.locator("[data-history-customer-report]").count() === 0 && await p.locator("[data-card-customer-report]").count() > 0);
@@ -103,7 +103,7 @@ ok("build tag back after the dialog closes", await badge());
 
 // ── 6. Phone popups: Cancel is 48px, the build tag is hidden ──
 await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(400);
-const issue = p.locator("button", { hasText: /^Report Issue$/ }).first();
+const issue = await revealInMore(p, p.locator("button", { hasText: /^Report Issue$/ }).first());
 await issue.scrollIntoViewIfNeeded(); await issue.click(); await p.waitForTimeout(500);
 const cancel = p.locator(".modal-backdrop button.mt-cancel").first();
 const cb = await cancel.boundingBox();

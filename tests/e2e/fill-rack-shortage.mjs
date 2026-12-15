@@ -8,7 +8,7 @@
 // The same holds for Direct Production from the BOM screen when the rack is full.
 // Companion static guard: chaukidar 14 (tests/chaukidar.test.mjs).
 // LOCAL TEST DATA ONLY (localStorage-mode build).
-import { launch, login, gotoMachineTracker, makeOk, ls, settle, signReceipt } from "./lib/helpers.mjs";
+import { launch, login, gotoMachineTracker, makeOk, ls, settle, signReceipt, revealInMore } from "./lib/helpers.mjs";
 
 // (a) BOM M-10 needs Bolt set × 2 (20 in stock) and Frame 10kg × 3 (only 1 in
 // stock → 2 short). Slot M-10-1#2 already holds SN-OCC, slot M-10-1#1 is empty,
@@ -104,7 +104,7 @@ await p.keyboard.press("Escape").catch(() => {});
 if (await p.locator(".rack-panel").count()) await tap(p.locator('.rack-panel button[aria-label="Close"]'), 1500);
 await tap(p.locator('[data-summary-card="active"]'), 3000);
 const cardMissing = m1 ? (await p.locator(`[data-card-missing="${m1.id}"]`).innerText().catch(() => "")) : "";
-const chip = m1 ? p.locator(`[data-card-jobs="${m1.id}"]`) : p.locator("[data-none]");
+const chip = m1 ? await revealInMore(p, p.locator(`[data-card-jobs="${m1.id}"]`)) : p.locator("[data-none]");
 const opened = await tap(chip);
 const drawerTxt = opened ? (await p.locator("[data-jobs-drawer]").innerText().catch(() => "")).replace(/\s+/g, " ") : "";
 ok("(e) production card or its Pending Jobs popup shows Frame 10kg pending", /Frame 10kg|FRM-10/.test(cardMissing) || /Frame 10kg|FRM-10/.test(drawerTxt), `card="${cardMissing}" drawer="${drawerTxt.slice(0, 200)}"`);

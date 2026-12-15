@@ -41,7 +41,9 @@ test("Hold button is shown only for a machine in the user's department; Release 
   assert.match(P, /const canHoldMachine = \(m\) => canHoldAny && holdAllowedByDb\(\{ isAdmin: isAdminUser, canDo, departments: assignedDepartments, machine: m \}\);/, "same rule as the database (2026-12-07)");
   // 2026-12-09 (owner) — Release: canReleaseMachine (any logged-in user); Put on hold: canHoldMachine.
   assert.match(P, /const canReleaseMachine = \(m\) => !!onSetMachineHold && mayReleaseHold\(currentUser, m\);/);
-  assert.match(P, /\{!isComplete && \(machine\.holdActive \? canReleaseMachine\(machine\) : canHoldMachine\(machine\)\) && \(/, "admin card");
+  // 2026-12-15 (owner 17:48, MT-03): Release stays on the card, Put ON HOLD moved into ⋯ More — the same two gates.
+  assert.match(P, /\{!isComplete && machine\.holdActive && canReleaseMachine\(machine\) && \(/, "admin card: Release");
+  assert.match(P, /\{!isComplete && !machine\.holdActive && canHoldMachine\(machine\) && \(/, "admin card: Put on hold");
   assert.match(P, /const holdBtn = \(m\) => \(m && m\.holdActive \? canReleaseMachine\(m\) : \(canHoldM && canHoldMachine\(m\)\)\) \?/, "staff card");
   assert.match(P, /held: !!m\.holdActive, canResume: canReleaseMachine\(m\),/, "next-step Resume");
   assert.ok(!/onSetMachineHold && \(isAdminUser \|\| canFinishTransfer\(canDo\) \|\| canDo\("machines", "updateStage"\)\) && \(/.test(P), "old ungated card check is gone");

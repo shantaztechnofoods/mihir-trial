@@ -4,7 +4,8 @@
 // number boxes (decimal keypad, 16 px text, 48 px tall) and Back / Next in the footer.
 // Every box writes the SAME path through the modal's upd(path, value): saved certificates are
 // byte-identical to the desktop form. Desktop / tablet keep the tables unchanged.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import { TC_CELL, TcLabel } from "./TrialCertificateSheet.jsx";
 import { TC_PHONE_MAX, tcCylinderGroups, tcDotState, tcFill, tcModePaths } from "./tcPhoneSteps.js";
 import { SRM_CYLINDERS, SRM_ELEC_PATHS, SRM_PARAMS, SRM_TIMINGS, srmSectionStatus } from "./srmCertRules.js";
@@ -34,6 +35,7 @@ export const TC_PHONE_CSS = [
   ".tc-form[data-tc-fill] button{min-height:44px}",
   ".tc-form[data-tc-fill] footer{padding-bottom:max(.75rem,env(safe-area-inset-bottom))}",
   ".tc-form [data-tc-phone-step] button:active,.tc-form [data-tc-nav] button:active{transform:scale(.97)}",
+  ".tc-step-row::-webkit-scrollbar{display:none}",
   "}",
 ].join("");
 
@@ -63,30 +65,43 @@ export function tcStepFills({ cert, isSrm, frqFields = [], timingFields = [], ch
   };
 }
 
-// Step bar: one tappable dot per step + "Step 2 of 8 · Speed 1".
+// Step bar (2026-12-15 MT-12 / P-07): one named, tappable chip per step
+// (status dot: grey empty, amber started, green full; ✓ when full), at least
+// 44 px, in one row that scrolls sideways and keeps the current step in view.
+// Below it the big title, "Step 2 of 8" and how many boxes are filled.
 export function TcPhoneStepBar({ steps, step, fills = {}, onPick }) {
   const [id, label] = steps[step] || steps[0];
   const f = fills[id] || { done: 0, total: 0 };
+  const rowRef = useRef(null);
+  useEffect(() => {
+    const row = rowRef.current;
+    const cur = row && row.querySelector('[aria-current="step"]');
+    if (!row || !cur) return;
+    try { row.scrollTo({ left: Math.max(0, cur.offsetLeft - (row.clientWidth - cur.offsetWidth) / 2), behavior: "auto" }); } catch { /* scrolling is a nicety */ }
+  }, [step]);
   return (
     <div data-tc-phone-bar className="-mx-4 -mt-4 mb-1 px-4 pt-3 pb-2 bg-white border-b border-slate-200 sticky top-[-16px] z-10">
-      <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}>
+      <nav ref={rowRef} aria-label="Certificate steps" className="tc-step-row -mx-4 px-4 flex gap-1.5 overflow-x-auto" style={{ scrollbarWidth: "none" }}>
         {steps.map(([sid, sl], i) => {
           const st = tcDotState(fills[sid]);
           const cur = i === step;
           return (
             <button key={sid} type="button" onClick={() => onPick(i)} data-tc-step-dot={sid} data-state={st} aria-label={`Step ${i + 1}: ${sl}`}
                     aria-current={cur ? "step" : undefined}
-                    className="min-h-[44px] flex flex-col items-center justify-center gap-1 rounded-md">
-              <span className={"block rounded-full transition-all " + DOT[st] + (cur ? " h-3.5 w-3.5 ring-2 ring-offset-2 ring-slate-900" : " h-2.5 w-2.5")} />
-              <span className={"block h-[3px] w-full rounded-full " + (i <= step ? "bg-slate-900" : "bg-slate-200")} />
+                    className={"shrink-0 min-h-[44px] inline-flex items-center gap-1.5 px-3 rounded-full text-[13px] font-semibold whitespace-nowrap transition-colors "
+                      + (cur ? "bg-slate-900 text-white" : st === "done" ? "bg-emerald-50 text-emerald-800" : "bg-slate-100 text-slate-600")}>
+              {st === "done" && !cur
+                ? <Check size={14} strokeWidth={2.6} aria-hidden="true" />
+                : <span className={"block h-2.5 w-2.5 rounded-full " + DOT[st]} aria-hidden="true" />}
+              {sl}
             </button>
           );
         })}
-      </div>
+      </nav>
       <div className="mt-1.5 flex items-baseline gap-2">
         <div data-tc-step-title className="text-[18px] font-black text-slate-900">{label}</div>
         <div className="text-[12px] text-slate-500">Step {step + 1} of {steps.length}</div>
-        {f.total > 0 && <div data-tc-step-count={id} className="ml-auto text-[13px] font-semibold tabular-nums text-slate-600">{f.done}/{f.total}</div>}
+        {f.total > 0 && <div data-tc-step-count={id} className="ml-auto text-[13px] font-semibold tabular-nums text-slate-600" title="Boxes filled in this step">{f.done}/{f.total} filled</div>}
       </div>
     </div>
   );
