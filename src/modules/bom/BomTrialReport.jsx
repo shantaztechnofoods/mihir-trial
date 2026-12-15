@@ -112,15 +112,15 @@ const CSS = `
 .bts-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .bts-acts{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
 .bts-save{min-width:180px}
-.bts-save[aria-disabled="true"]{background:#86c29b;border-color:#86c29b}
+.bts-save[data-idle="1"]{background:#86c29b;border-color:#86c29b}
 .bts-msg{flex-basis:100%}
 /* Phone (2026-12-16, follow-up to item 7): the Reset / Save bar moves under the sections and stays
-   pinned just above the drawer's sticky Save BOM footer (.org-edit-footer, 72px), so a long form never
+   pinned just above the drawer's sticky Save BOM footer (.org-edit-footer, 68px tall at 390px, measured), so a long form never
    needs a scroll back up. Offset = the footer's height; the footer owns the bottom edge, so the iPhone
    home-bar inset is never added twice. Laptop (>767px) is unchanged: the bar stays above the sections. */
 @media (max-width:767.98px){
   .btr{display:flex;flex-direction:column}
-  .bts-bar{order:1;position:sticky;bottom:var(--bts-footer-h,72px);z-index:2;padding:8px 0;background:var(--surface-page,#f4f6fa);box-shadow:0 -8px 12px -10px rgba(17,24,39,.35)}
+  .bts-bar{order:1;position:sticky;bottom:var(--bts-footer-h,68px);z-index:2;padding:8px 0;background:var(--surface-page,#f4f6fa);box-shadow:0 -8px 12px -10px rgba(17,24,39,.35)}
 }
 @media (max-width:640px){
   .bts-acts{margin-left:0;width:100%;display:grid;grid-template-columns:1fr 1.4fr}
@@ -341,7 +341,7 @@ export function BomTrialReportStep({ bomKey, bom, bomDefs = {}, isSrm = false, c
         <div className="bts-acts">
           <button type="button" className="bte-btn" disabled={busy || sum.isDefault} data-bte-reset=""
                   onClick={() => setTpl(() => defaultTrialTemplate())}>Reset to full form</button>
-          <button type="button" className="bte-btn bts-save" data-primary="" aria-disabled={!dirty ? "true" : undefined} disabled={busy}
+          <button type="button" className="bte-btn bts-save" data-primary="" data-idle={!dirty ? "1" : undefined} disabled={busy}
                   onClick={() => (dirty ? save() : setMsg({ bad: false, text: "No changes to save yet. Switch a part on or off, or add a field." }))} data-bte-save="">
             {busy ? "Saving…" : "Save trial report"}
           </button>

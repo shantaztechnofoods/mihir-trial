@@ -137,7 +137,7 @@ test("Trial report: phone-only sticky Save bar sits above the Save BOM footer; t
   const src = read("src/modules/bom/BomTrialReport.jsx");
   const phone = src.match(/@media \(max-width:767\.98px\)\{([\s\S]*?)\n\}/);
   assert.ok(phone, "phone media block");
-  assert.match(phone[1], /\.bts-bar\{order:1;position:sticky;bottom:var\(--bts-footer-h,72px\)/, "bar pinned above the 72px Save BOM footer");
+  assert.match(phone[1], /\.bts-bar\{order:1;position:sticky;bottom:var\(--bts-footer-h,68px\)/, "bar pinned above the 68px Save BOM footer");
   const outside = src.replace(phone[0], "");
   assert.ok(!/\.bts-bar\{[^}]*position:sticky/.test(outside), "laptop: the bar is not sticky");
   assert.match(src, /className="bte-note bts-msg" role="status"/, "save message inside the bar, so it shows next to Save");
@@ -145,4 +145,11 @@ test("Trial report: phone-only sticky Save bar sits above the Save BOM footer; t
   assert.match(css, /\.org-edit-footer \{ position: sticky; bottom: 0;/, "Save BOM footer is the sticky bottom bar this offset assumes");
   const h = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: {}, bomDefs: {}, canEdit: true, onSave() {} });
   assert.equal((h.match(/>Save trial report</g) || []).length, 1, "still exactly one Save trial report");
+});
+
+test("Trial report: Save is announced as enabled with no change (muted look only, it explains instead of saving)", () => {
+  const h = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: {}, bomDefs: {}, canEdit: true, onSave() {} });
+  const btn = h.match(/<button[^>]*data-bte-save=""[^>]*>/)[0];
+  assert.ok(!/aria-disabled|\sdisabled=""/.test(btn), btn);
+  assert.ok(btn.includes('data-idle="1"'));
 });
