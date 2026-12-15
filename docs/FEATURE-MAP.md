@@ -852,6 +852,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   hides "Anything still pending from Trial? + Add Pending Item" on the Accept screen (`MachinePage.jsx`, `data-accept-pending`) and sends no
   rows; `handleAcceptHandover` refuses any row anyway (`readyAcceptNewJobsError`: "A machine accepted into Ready cannot get a new pending job…").
   Every other Accept keeps the box. Tests `tests/readyAcceptNoNewPending.test.mjs`, `tests/e2e/pending-blocks-ready.mjs`.
+  Owner 2026-12-15 16:01 IST: **Accept into Ready is Admin / Super Admin only by default** — permission Machines → "Accept into Ready"
+  (`acceptReady`, `READY_ACCEPT_ACTION`, `canAcceptIntoReady` in `handoverLogic.js`), shown in Settings → Role Management (Machine Tracker row)
+  so the owner can give it to any role (or one user by override). `canAcceptHandover(canDo, "Ready")` needs it; the department board shows
+  "Only an admin can accept into Ready" instead of the button; `handleAcceptHandover` refuses (`READY_ACCEPT_DENIED_TEXT`); the database
+  refuses through the restrictive policy `handover_events_accept_ready` (migration 110). Every other Accept is unchanged. Tests
+  `tests/readyAcceptPermission.test.mjs`, `tests/db/110_ready_accept_permission_tests.sql`, owner rule 15.
 * **Ready only through the Trial Certificate** (§11).
 * **Sender undo window 5 minutes** (`SENDER_UNDO_WINDOW_MS` `handoverLogic.js:353`).
 * Rack slots: one machine per slot, a slot belongs to one model family, R units go in pairs (DB guards, migrations 045, 047-049).

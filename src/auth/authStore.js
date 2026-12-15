@@ -18,7 +18,8 @@ export const DEFAULT_ROLES = {
       outward:   { bom: true,  manual: true,  editBOM: true, delete: true },
       // Phase A: finishTransfer + accept + configDept are additive; existing
       // updateStage callers continue to work.
-      machines:  { updateStage: true,  finishTransfer: true,  accept: true,  configDept: true, release: true },
+      // 2026-12-15 16:01 (owner): acceptReady = Accept into Ready, Admin / Super Admin only by default.
+      machines:  { updateStage: true,  finishTransfer: true,  accept: true,  configDept: true, release: true, acceptReady: true },
       vendors:   { add: true,  edit: true,  delete: true  },
       inward:    { submit: true  },
       pending:   { fulfill: true,  clear: true  },

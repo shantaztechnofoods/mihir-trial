@@ -29,7 +29,7 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 12 | READY is reached only through the Trial Certificate: Change stage to Ready is refused (2026-10-30) | locked |
 | 13 | Finish & Transfer to Ready without a Trial Certificate is refused (2026-10-30) | locked |
 | 14 | READY is final: a Ready machine never changes stage again (2026-10-30) | locked |
-| 15 | Ready accept is admin-only | UNCONFIRMED: no owner source found. Ask the owner before any code change. (Today any login with Machines → Accept can accept into Ready.) |
+| 15 | Ready accept is admin-only | locked (owner's yes in chat 2026-12-15 16:01 IST: "ready-made machine accepts सिर्फ admin ... मैं किसी को देना चाहूँ तो वो दे सकता हूँ". Accept into Ready needs Machines → Accept into Ready (`acceptReady`): Admin / Super Admin by default, the owner can give it to any role in Role Management or to one user. Enforced in `canAcceptHandover` / `handleAcceptHandover` and in the database (migration 110, restrictive policy `handover_events_accept_ready`); tests `tests/readyAcceptPermission.test.mjs`, `tests/db/110_ready_accept_permission_tests.sql`. Every other department's Accept is unchanged) |
 | 16 | A signature is required on every Accept (2026-11-02) | locked |
 | 17 | A machine ON HOLD allows only Release: no start production, Change stage, Finish & Transfer, Accept, rack fill / remove / send, pull back, Trial Certificate, Report Issue, During-Work checklist or adding / removing files until the hold is released; viewing stays open (2026-12-09; Report Issue, checklist and files added 2026-12-09 12:09 IST) | locked |
 | 18 | Trial → Ready over the target needs a typed reason (a correction never asks) | locked |
