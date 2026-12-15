@@ -7,7 +7,7 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { toast } from "../../shared/ui/toast.js";
-import { inTrialAccepted, trialGroupPartners, trialJoinCandidates, canJoinTrialGroup, canLeaveTrialGroup, machineShortLabel, trialGroupUnscoped, TRIAL_GROUP_MAX } from "./trialGroupRules.js";
+import { inTrialAccepted, trialGroupPartners, trialJoinCandidates, canJoinTrialGroup, canLeaveTrialGroup, canLeavePartlySentTrialGroup, machineShortLabel, trialGroupUnscoped, TRIAL_GROUP_MAX } from "./trialGroupRules.js";
 
 const CHIP = "text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed";
 const LINK = { background: "rgba(79,70,229,0.08)", border: "1px solid rgba(79,70,229,0.35)", color: "#4338ca" };
@@ -80,7 +80,7 @@ export function TrialGroupControls({ machine, machineLog, api }) {
   if (!allowed || !inTrialAccepted(machine) || machine.holdActive) return badge;
   const groupSize = machine.trialGroupId ? 1 + trialGroupPartners(machineLog, machine).length : 1;
   const canMore = groupSize < TRIAL_GROUP_MAX;
-  const leaveOk = canLeaveTrialGroup(machineLog, machine);
+  const leaveOk = canLeaveTrialGroup(machineLog, machine) || canLeavePartlySentTrialGroup(machineLog, machine, api.currentUser);   // 2026-12-15: Admin unjoins a half-sent group
 
   const pick = async (partner) => {
     if (busy) return;
