@@ -145,11 +145,11 @@ export function SrmCertFields({ machine, cert, upd, medians = {}, last = null, c
           </div>
           <div>
             <TcLabel>Customer / Project</TcLabel>
-            <input value={cert.customer || ""} onChange={(e) => upd("customer", e.target.value)} placeholder="Optional" className={TC_INP} />
+            <input value={cert.customer || ""} onChange={(e) => upd("customer", e.target.value)} placeholder="Optional" className={TC_INP} aria-label="Customer / Project" />
           </div>
           <div>
             <TcLabel>Trial Location</TcLabel>
-            <input value={cert.location || ""} onChange={(e) => upd("location", e.target.value)} placeholder="Optional" className={TC_INP} />
+            <input value={cert.location || ""} onChange={(e) => upd("location", e.target.value)} placeholder="Optional" className={TC_INP} aria-label="Trial Location" />
           </div>
         </div>
       </section>
