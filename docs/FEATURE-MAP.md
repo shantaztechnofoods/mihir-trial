@@ -736,6 +736,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`machine3dControls.js`, tested in `tests/machine3d.test.mjs`); frames only while moving; DPR capped; reduced motion respected;
   no WebGL / context lost → the picture with one line; everything disposed on close. Checklist answers are not linked to parts, so
   labels show part names only. A real CAD/GLB can replace `machine3dModel.js` later.
+* **Depth pack** (owner 2026-12-15 23:37, visual only, `mtDepth.css`, test `tests/mtDepthPack.test.mjs`): rack shelf depth (back-wall
+  shadow, lit plank, filled crates raised, empty crates pressed), KPI summary tiles as raised keys (hover lift on a fine pointer, press
+  on touch), staff photo tilt + sheen toward the cursor (laptop only) with the 3D chunks warmed on hover / first touch
+  (`Machine3DButton.jsx`), 3D sheet poster turns away while loading + one 1.2 s camera settle (`machine3dScene.js` `settleK`).
+  Off for reduced motion, `html.wu-lite` and print. Stepper beads were dropped: the Active Builds card is untouched (owner 2026-12-16 00:08).
 * **Finish & Transfer** modal `MachinePage.jsx:5229` → `handleFinishTransfer` `handlers.js:297`: before-transfer checklist, **narration is required when the
   department is late**, team picker, "work this department still owes" rows `MachinePage.jsx:5349`. Haptic tap on save.
   2026-12-09 safety guards: a send from a department the machine has already left (stale popup, or the fresh DB read shows the
