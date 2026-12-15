@@ -56,6 +56,7 @@ import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft
 import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
+import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
@@ -600,7 +601,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         mainEmployeeId: null,
         mainEmployeeSignatureSvg: null,
         trialCertificate: cert,
-      }, (x) => trialToReadyBlock({ fromDepartment: "Trial", toDepartment: "Ready", pendingItems: pendingHandoverItems, machineId: x.id }));
+      }, (x) => trialToReadyBlock({ fromDepartment: "Trial", toDepartment: "Ready", pendingItems: pendingHandoverItems, machineId: x.id }),
+      (x) => trialTimeOf(x, workflow, nowTick));   // 2026-12-16: each joined machine keeps its own Trial time
       if (res && res.success === false) {
         showToast("Transfer failed", failText(res), "urgent");
         return;

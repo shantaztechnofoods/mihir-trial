@@ -3,6 +3,7 @@
 import React, { useState, useRef, useEffect, useMemo } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
+import { trialGroupOverrun } from "../../utils/handoverLogic.js";   // 2026-12-16: a joined machine over ITS OWN target also needs the reason
 import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, TC_SHEET_CSS, TC_SPEEDS, TC_TD, TC_TH, TC_TIMING_FIELDS, TRIAL_CHECKPOINTS, TcLabel, TcPreviewFrame, TcReadOnly, TcSectionHead, TcStepper, TrialCertificateSheet, mkTrialCert, printTrialCertificate, tcFmtDate, tcSigSrc } from "./TrialCertificateSheet.jsx";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
@@ -148,8 +149,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   if (isSrm) incomplete.splice(0, incomplete.length, ...srmIncomplete(cert));
   // Trial → Ready over the limit needs a typed reason (same as Finish &
   // Transfer; the DB rejects an empty one). A correction (editOnly) has none.
-  const needReason = tcNeedsReason({ isOverrun, editOnly });
-  const reasonBlock = tcConfirmBlock({ isOverrun, editOnly, narration });
+  const groupOver = trialGroupOverrun(trialGroup, machine, workflow, nowTick);   // 2026-12-16: joined machines still in Trial, each against its own target
+  const needReason = tcNeedsReason({ isOverrun: isOverrun || groupOver.isOverrun, editOnly });
+  const reasonBlock = tcConfirmBlock({ isOverrun: isOverrun || groupOver.isOverrun, editOnly, narration });
   const missing = [];
   // 2026-12-09 (owner) — the main signer (Machine Set and Trial By) is required
   // again: a new Confirm needs the name AND the signature. The two co-signers stay optional.
@@ -271,8 +273,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const renderReason = () => needReason && (
     <section data-cert-reason className="rounded-xl border border-amber-300 bg-amber-50 p-4 md:p-5">
       <div className="text-[12px] font-bold text-amber-900 mb-2">
-        <LeadIcon e="⚠" />Over the target by {formatDuration(overrunMinutes)} — reason required
+        <LeadIcon e="⚠" />Over the target by {formatDuration(Math.max(overrunMinutes, groupOver.overrunMinutes))} — reason required
       </div>
+      {groupOver.labels.length > 0 && <div data-cert-reason-group className="text-[11px] text-amber-800 mb-1.5">Joined machine over its own target: {groupOver.labels.join(", ")}</div>}
       <textarea ref={reasonRef} value={narration} onChange={(e) => { setNarration(e.target.value); setFormError(""); }} rows={2}
                 data-cert-reason-input placeholder="Why did the Trial take longer than the target?"
                 className="w-full bg-white border border-amber-300 rounded-md px-3 py-2 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-amber-600 resize-none" />

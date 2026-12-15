@@ -9,6 +9,7 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { sameId } from "../../utils/sameId.js";
 import { joinTrialGroup, leaveTrialGroup } from "../../stores/machinesStore.js";
+import { trialTimeOf } from "../../utils/handoverLogic.js";
 import { inTrialAccepted, trialGroupMembers, canJoinTrialGroup, canLeaveTrialGroup, canLeavePartlySentTrialGroup, trialGroupSentToReady, groupCertificate, trialGroupReadyProblem, TRIAL_GROUP_MAX, machineShortLabel, trialGroupUnscoped } from "./trialGroupRules.js";
 
 const newLocalGroupId = () => `tg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
@@ -83,6 +84,8 @@ export function createTrialGroupHandlers(shell) {
   return { handleJoinTrialGroup, handleLeaveTrialGroup };
 }
 
+export { trialTimeOf };   // 2026-12-16: each joined machine's own Trial time (lives in utils/handoverLogic.js)
+
 /**
  * Trial → Ready for the machine the certificate was filled on. Joined group: the SAME certificate
  * (with the group block listing every machine) goes on every machine and each one is sent to Ready
@@ -90,7 +93,7 @@ export function createTrialGroupHandlers(shell) {
  * one machine stops the send before anything moves. Single machine: one call, exactly as before.
  * @returns the first machine's result, plus { group: n, sent: [...ids] } for a group.
  */
-export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine, payload, readyBlock = () => "") {
+export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine, payload, readyBlock = () => "", timeFor = null) {
   const fresh = (machineLog || []).find((x) => x && sameId(x.id, machine.id)) || machine;
   const members = trialGroupMembers(machineLog, fresh);
   if (members.length < 2) return onFinishTransfer(payload);
@@ -100,11 +103,19 @@ export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine
   const toSend = [fresh, ...members.slice(1).filter((x) => !trialGroupSentToReady(x))];
   const problem = trialGroupReadyProblem(toSend, readyBlock);
   if (problem) return { success: false, error: problem };
+  // 2026-12-16: the certificate's machine keeps the time the popup showed; every other machine its own.
+  const owns = new Map(toSend.map((m) => [m, timeFor && m !== fresh ? timeFor(m) : null]));
+  // The DB refuses an over-target hand-over with no reason (021 handover_narration_when_over):
+  // stop before anything moves (the certificate asks for the reason when any joined machine is over).
+  const lateNoReason = String(payload.overrunNarration || "").trim() ? null
+    : toSend.find((m) => { const o = owns.get(m); return o && o.actualDurationMinutes > o.expectedDurationMinutes; });
+  if (lateNoReason) return { success: false, error: `${lateNoReason.bomKey || "Machine"}${lateNoReason.serialNo ? ` · S/N ${lateNoReason.serialNo}` : ""}: Trial took longer than the target — write the reason to continue.` };
   const cert = groupCertificate(payload.trialCertificate, members);
   const sent = [];
   let first = null;
   for (const m of toSend) {
-    const res = await onFinishTransfer({ ...payload, machineId: m.id, trialCertificate: cert });
+    const own = owns.get(m);
+    const res = await onFinishTransfer({ ...payload, ...(own ? { expectedDurationMinutes: own.expectedDurationMinutes, actualDurationMinutes: own.actualDurationMinutes } : {}), machineId: m.id, trialCertificate: cert });
     if (!first) first = res;
     if (res && res.success === false) {
       if (!sent.length) return res;
