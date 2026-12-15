@@ -459,8 +459,18 @@ export function workerIdsOf(handover) {
 // Phase A policy: anyone with canDo("machines","updateStage") can accept — the
 // existing permission is auto-mapped (design doc §5.5 / §12.2). A future phase
 // can tighten this to a per-dept canDo if roles become dept-tagged.
+// 2026-12-15 16:01 (owner): accepting a machine INTO Ready also needs Machines →
+// "Accept into Ready" (acceptReady). Default ON only for Super Admin / Admin; the
+// owner can give it to any role in Role Management. Every other department's
+// Accept is unchanged. The database enforces the same rule (migration 110).
+export const READY_ACCEPT_ACTION = "acceptReady";
+export const READY_ACCEPT_DENIED_TEXT = "Only an admin can accept a machine into Ready (Machines → Accept into Ready). Ask your admin.";
+export function canAcceptIntoReady(canDoFn) {
+  return typeof canDoFn === "function" && !!canDoFn("machines", READY_ACCEPT_ACTION);
+}
 export function canAcceptHandover(canDoFn /* (module, action) => bool */, _toDepartment) {
   if (typeof canDoFn !== "function") return false;
+  if (_toDepartment === "Ready" && !canAcceptIntoReady(canDoFn)) return false;
   return !!canDoFn("machines", "accept");
 }
 

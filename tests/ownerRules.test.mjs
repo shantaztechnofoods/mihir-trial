@@ -265,7 +265,8 @@ test("READY is final: a Ready machine never changes stage again (2026-10-30)", a
   assert.match(r.error, /READY is the final stage/);
 });
 
-test("Ready accept is admin-only", { todo: "UNCONFIRMED, needs the owner's yes: no owner source found (not in the owner profile, owner decisions, FEATURE-MAP or any PR). Today: canAcceptHandover ignores the department and handleAcceptHandover only checks 'from Trial': any login with Machines → Accept (Production, Department Staff, Store Manager) can accept a machine into Ready" }, async () => {
+// Owner's yes 2026-12-15 16:01 IST (Machines → Accept into Ready; Admin / Super Admin by default).
+test("Ready accept is admin-only", async () => {
   const user = { id: "u-trial", role: "dept_staff", departments: ["Trial"], username: "rinkesh" };
   const { h } = mtHandlers({
     currentUser: user, authCanDo: canDoFrom("dept_staff"),
