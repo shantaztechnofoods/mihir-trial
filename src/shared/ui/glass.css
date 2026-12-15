@@ -43,7 +43,15 @@
     --g-hair: rgba(20, 40, 50, .08);
     --g-side-tx: #3b4a52;  --g-side-tx2: #56656d;  --g-side-ink: #0c1418;
     --g-blur: blur(16px) saturate(160%);
-    --g-cta: linear-gradient(180deg, #4b74f2 0%, #2a4fd6 100%);
+    /* WCAG AA (feat/erp-contrast-dark, 2026-12-16): the top stop was #4b74f2 and the
+       white sheen .26 — white 12 px button words measured 3.67:1 over the upper half
+       of the label band. #3d66e8 + a .12 sheen = 4.72:1 worst case, same look. */
+    --g-cta: linear-gradient(180deg, #3d66e8 0%, #2a4fd6 100%);
+    --g-cta-sheen: linear-gradient(180deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, 0) 52%);
+    --g-cap-sheen: linear-gradient(180deg, rgba(255, 255, 255, .10) 0%, rgba(255, 255, 255, 0) 52%);
+    /* Field edge (SC 1.4.11): was rgba(20,40,50,.14) = 1.31-1.49:1 against the
+       surface around the field; .52 = 3.10:1 or more on every surface measured. */
+    --g-field-line: rgba(20, 40, 50, .52);
     --g-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .40), inset 0 -1px 0 rgba(0, 0, 0, .16), 0 8px 22px -8px rgba(46, 80, 214, .65);
     --g-cta-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, .45), 0 12px 28px -8px rgba(46, 80, 214, .8);
   }
@@ -73,7 +81,10 @@
     --g-chip-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 4px 14px -6px rgba(0, 0, 0, .45);
     --g-hair: rgba(255, 255, 255, .09);
     --g-side-tx: #c9d5da;  --g-side-tx2: #9fb1b8;  --g-side-ink: #ffffff;
-    --g-cta: linear-gradient(180deg, #2a80e6 0%, #0a56b8 100%);
+    /* WCAG AA: top stop was #2a80e6 (white words 3.62:1 under the sheen) → 4.74:1 */
+    --g-cta: linear-gradient(180deg, #1f6fd6 0%, #0a56b8 100%);
+    /* Field edge in dark: was rgba(255,255,255,.12) = 1.44-1.58:1 → .36 = 3.44:1 or more */
+    --g-field-line: rgba(255, 255, 255, .36);
     /* status red as TEXT on dark glass: #d5372e measured 3.6:1 → this 6.6:1 */
     --bad: #ff8a80;
     --g-cta-shadow: inset 0 1px 0 rgba(255, 255, 255, .38), inset 0 -1px 0 rgba(0, 0, 0, .22), 0 10px 26px -8px rgba(10, 132, 255, .6);
@@ -681,7 +692,7 @@
     background: var(--g-gloss), var(--g-chip-hi) !important;
   }
   html body :is(.page-header .page-header-actions, #root, body) .btn-primary-brand:where(:not(:disabled)) {
-    background: linear-gradient(180deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, 0) 52%), var(--g-cta) !important;
+    background: var(--g-cta-sheen), var(--g-cta) !important;
   }
   html body :is(.theme-switch, .app-shell .dash-line-views) { background: var(--g-lens), var(--g-well) !important; box-shadow: inset 0 1px 2px rgba(20, 40, 50, .08), inset 0 0 0 1px rgba(255, 255, 255, .5), 0 0 0 1px var(--g-edge); }
   html[data-theme="dark"] body :is(.theme-switch, .app-shell .dash-line-views) { box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3), inset 0 0 0 1px rgba(255, 255, 255, .06); }
@@ -806,17 +817,26 @@
 
   /* inputs, selects, textareas: a soft well, accent ring on focus */
   html body :is(.app-shell, .modal-backdrop) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea):where(:not(.lg-input, .tc-form *, .mr-paper *)) {
-    background-color: rgba(255, 255, 255, .78) !important; border-color: rgba(20, 40, 50, .14) !important; border-radius: 12px;
+    background-color: rgba(255, 255, 255, .78) !important; border-color: var(--g-field-line) !important; border-radius: 12px;
     box-shadow: inset 0 1px 2px rgba(20, 40, 50, .06);
     transition: border-color .15s var(--g-ease), box-shadow .15s var(--g-ease), background-color .15s var(--g-ease);
   }
   html[data-theme="dark"] body :is(.app-shell, .modal-backdrop) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea):where(:not(.lg-input, .tc-form *, .mr-paper *)) {
-    background-color: rgba(0, 0, 0, .22) !important; border-color: rgba(255, 255, 255, .12) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3);
+    background-color: rgba(0, 0, 0, .22) !important; border-color: var(--g-field-line) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .3);
   }
   html body :is(.app-shell, .modal-backdrop) :is(input, select, textarea):where(:not(.lg-input, .tc-form *, .mr-paper *)):focus-visible {
     background-color: #fff !important; border-color: var(--action) !important; box-shadow: 0 0 0 3px var(--action-ring), inset 0 1px 2px rgba(20, 40, 50, .04) !important; outline: none;
   }
   html[data-theme="dark"] body :is(.app-shell, .modal-backdrop) :is(input, select, textarea):where(:not(.lg-input, .tc-form *, .mr-paper *)):focus-visible { background-color: rgba(0, 0, 0, .3) !important; border-color: var(--p-ring) !important; box-shadow: 0 0 0 3px var(--p-ringHalo) !important; }
+  /* WCAG 2.4.7 / 1.4.11 (feat/erp-contrast-dark, 2026-12-16): the resting field rule above matches
+     :is(input:not(…)×5, …) — specificity 0,5,1 — so it beat the two :focus-visible rules (0,1,1) and a
+     focused field kept its faint resting edge with a 1.1:1 halo. Same declarations, same selector
+     weight, so the accent edge shows on keyboard focus (light #2F5BEA 5.0:1, dark --p-ring 8:1+).
+     Machine Tracker / Trial Certificate containers keep their own focus style (shared/ui/a11yTouch.css). */
+  html body :is(.app-shell, .modal-backdrop) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea):where(:not(.lg-input, .tc-form *, .mr-paper *)):where(:not(:is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop, .mjs-backdrop, [data-trial-join-sheet]) *)):focus-visible {
+    background-color: #fff !important; border-color: var(--action) !important; box-shadow: 0 0 0 3px var(--action-ring), inset 0 1px 2px rgba(20, 40, 50, .04) !important; outline: none;
+  }
+  html[data-theme="dark"] body :is(.app-shell, .modal-backdrop) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea):where(:not(.lg-input, .tc-form *, .mr-paper *)):where(:not(:is(.mt-premium, .rcs-view-backdrop, .rcs-sheet-backdrop, .mjs-backdrop, [data-trial-join-sheet]) *)):focus-visible { background-color: rgba(0, 0, 0, .3) !important; border-color: var(--p-ring) !important; box-shadow: 0 0 0 3px var(--p-ringHalo) !important; }
 
   /* secondary buttons (Export, Import, Cancel …): glossy capsules. A header button that
      paints white text inline on its own solid colour (+ New PO, Create Vendor PO,
@@ -872,7 +892,7 @@
   html body .app-shell button[style*="background: rgb(180, 83, 9)"]:where(:not(:disabled)),
   html body .app-shell button.rounded-xl.text-white[style*="background: rgb(21, 128, 61)"]:where(:not(:disabled)) {
     border-radius: 999px !important; border-color: transparent !important;
-    background-image: linear-gradient(180deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, 0) 52%) !important;
+    background-image: var(--g-cap-sheen) !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -1px 0 rgba(0, 0, 0, .14), 0 8px 20px -10px rgba(40, 50, 60, .5) !important;
   }
 }
@@ -978,11 +998,11 @@
      They keep their own colour now, as the glass primary capsule. Toggles
      (aria-pressed / tabs) keep their own look. */
   html body :is(.page-header .page-header-actions, #root, .modal-backdrop) button:is([style*="background: rgb(38, 64, 176)"], [style*="background-color: rgb(38, 64, 176)"]):not([aria-pressed], [aria-checked], [aria-selected], [role="tab"], [role="radio"]):where(:not(:disabled)) {
-    background: linear-gradient(180deg, rgba(255, 255, 255, .26) 0%, rgba(255, 255, 255, 0) 52%), var(--g-cta) !important;
+    background: var(--g-cta-sheen), var(--g-cta) !important;
     color: #fff !important; border-color: transparent !important; border-radius: 999px !important; box-shadow: var(--g-cta-shadow) !important;
   }
   html body :is(#root) .page-header .page-header-actions button[style*="background: rgb(21, 128, 61)"]:where(:not(:disabled)) {
-    background: linear-gradient(180deg, rgba(255, 255, 255, .18) 0%, rgba(255, 255, 255, 0) 52%), linear-gradient(180deg, #178a48 0%, #0f6e35 100%) !important;
+    background: var(--g-cap-sheen), linear-gradient(180deg, #15803d 0%, #0f6e35 100%) !important;
     color: #fff !important; border-color: transparent !important; border-radius: 999px !important;
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), inset 0 -1px 0 rgba(0, 0, 0, .16), 0 8px 22px -10px rgba(19, 122, 60, .6) !important;
   }
@@ -1043,7 +1063,7 @@
   html body #root [data-page="item-master"] div.flex.gap-0\.5.rounded-lg { border-color: var(--pd-line-2) !important; border-radius: var(--pd-r-ctl) !important; }
   html body #root [data-page="item-master"] div.flex.gap-0\.5.rounded-lg > button { border-radius: var(--pd-r-chip) !important; }
   html body #root [data-page="item-master"] div.flex.gap-0\.5.rounded-lg > button[class*="border-blue"], html body #root [data-page="item-master"] div.flex.gap-0\.5.rounded-lg > button[style*="border"] { border-color: var(--pd-line-accent) !important; }
-  html body #root [data-page="item-master"] :is(input, select):not([type="checkbox"]):not([type="radio"]) { border-color: var(--pd-line-2) !important; border-radius: var(--pd-r-ctl) !important; }
+  html body #root [data-page="item-master"] :is(input, select):not([type="checkbox"]):not([type="radio"]) { border-color: var(--g-field-line) !important; border-radius: var(--pd-r-ctl) !important; }
   html body #root [data-page="item-master"] div.bg-white.border.rounded-xl { border-color: var(--pd-line-1) !important; border-radius: var(--pd-r-card) !important; }
   html body #root [data-page="item-master"] .border-t.border-slate-200 { border-top-color: var(--pd-line-1) !important; }
   html body #root [data-page="item-master"] .wu-cat { border-color: var(--pd-line-1) !important; }
