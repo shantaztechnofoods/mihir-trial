@@ -5,7 +5,7 @@
 // them the way fmtDate does (the Inward Log's format, inward/inwardLog.js). Nothing
 // is saved or compared with it — display only.
 import { fmtDate } from "./format.js";
-import { istIsoDate } from "../stores/localDate.js";
+import { istIsoDate, localIsoDate } from "../stores/localDate.js";
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_STAMP = /^\d{4}-\d{2}-\d{2}[T\s]/;
@@ -22,6 +22,6 @@ export function displayDay(raw) {
   if (!day) return s;                                             // "15 Dec 2026" etc. — shown as is
   const [, y, m, d] = ISO_DAY.exec(day).map(Number);
   const date = new Date(y, m - 1, d);
-  if (date.getMonth() !== m - 1 || date.getDate() !== d) return s; // "2026-02-31" — left alone
+  if (localIsoDate(date) !== day) return s;                        // "2026-02-31" rolled over — left alone
   return fmtDate(date);
 }

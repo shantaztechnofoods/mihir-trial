@@ -23,6 +23,7 @@
   ],
   "shared": [
     "shared/components/LeadIcon.jsx",
+    "shared/displayDay.js",
     "shared/format.js",
     "shared/machineStages.js",
     "shared/ui/Topbar.jsx"
