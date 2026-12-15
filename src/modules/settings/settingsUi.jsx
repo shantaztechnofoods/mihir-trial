@@ -7,9 +7,14 @@ import { Glyph } from "../../shared/components/LeadIcon.jsx";
 
 // Settings UI primitives — MODULE SCOPE (stable identity). Defining these inside
 // SettingsPage caused inputs to lose focus on every keystroke (remount on re-render).
-export const SLabel = ({ text, hint }) => (
+// fix/settings-form-labels (2026-12-15): pass `htmlFor` (the id of the one field the
+// label names) and the text becomes a real <label>, so screen readers announce the
+// field's name and a tap on the label focuses the field. Without it: same look, as before.
+export const SLabel = ({ text, hint, htmlFor }) => (
   <div className="mb-1.5">
-    <div className="text-[12px] font-semibold text-slate-500">{text}</div>
+    {htmlFor
+      ? <label htmlFor={htmlFor} className="block text-[12px] font-semibold text-slate-500">{text}</label>
+      : <div className="text-[12px] font-semibold text-slate-500">{text}</div>}
     {hint && <div className="text-[10px] text-slate-600 mt-0.5">{hint}</div>}
   </div>
 );
@@ -20,7 +25,9 @@ export const Toggle = ({ checked, onChange, label, desc }) => (
       <div className="text-[13px] font-semibold text-slate-900">{label}</div>
       {desc && <div className="text-[11px] text-slate-500 mt-0.5">{desc}</div>}
     </div>
-    <button onClick={() => onChange(!checked)}
+    {/* fix/settings-form-labels: the switch had no name and no on/off state for screen readers. */}
+    <button type="button" role="switch" aria-checked={!!checked} aria-label={typeof label === "string" ? label : undefined}
+            onClick={() => onChange(!checked)}
             className="relative flex-shrink-0 w-11 h-6 rounded-full transition-all duration-200"
             style={{ background: checked ? "#2E50D6" : "rgba(17,24,39,0.10)", border: `1px solid ${checked ? "rgba(46, 80, 214,0.6)" : "rgba(17,24,39,0.14)"}` }}>
       <div className="absolute top-0.5 h-5 w-5 rounded-full transition-all duration-200 shadow"
