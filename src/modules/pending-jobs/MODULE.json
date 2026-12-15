@@ -7,9 +7,14 @@
   "requiresShell": 7,
   "exports": [
     "CRITICAL_MODES",
+    "JobChecklistGroup",
     "JobHistory",
+    "JobsDrawerDoneBar",
+    "JobsDrawerHead",
+    "MarkSelectedDoneBar",
     "PendingJobRows",
     "arrivedPartLines",
+    "bulkDoneDefaultNote",
     "callDepartmentsFor",
     "calledBellNotifications",
     "calledJobsFor",
@@ -21,6 +26,10 @@
     "flagField",
     "holdingDepartment",
     "isCallAdmin",
+    "jobCanBulkDone",
+    "jobCheckMeta",
+    "jobCheckTitle",
+    "livePicks",
     "newReceiptKey",
     "normalizePendingJob",
     "owedPartLines",
@@ -30,7 +39,9 @@
     "pendingJobNeedsClose",
     "pendingJobOwnedBy",
     "planFitOnReceipt",
-    "sameId"
+    "runMarkSelectedDone",
+    "sameId",
+    "togglePick"
   ],
   "dependsOn": {
     "whatsapp": [
