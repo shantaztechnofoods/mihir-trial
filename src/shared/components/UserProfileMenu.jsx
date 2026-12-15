@@ -54,6 +54,16 @@ export default function UserProfileMenu({ collapsed = false }) {
     return () => document.removeEventListener("mousedown", handler);
   }, [isOpen]);
 
+  // When My Profile / Change Password closes, focus goes back to the account-menu button.
+  // (The menu item that opened the pop-up is gone by then — the dropdown closes first —
+  // and Change Password's autoFocus field is what useDialogFocus would otherwise remember.)
+  const anyDialogOpen = showProfileModal || showPasswordModal;
+  const hadDialog = useRef(false);
+  useEffect(() => {
+    if (hadDialog.current && !anyDialogOpen) { try { triggerRef.current?.focus({ preventScroll: true }); } catch { /* gone */ } }
+    hadDialog.current = anyDialogOpen;
+  }, [anyDialogOpen]);
+
   // Close on Escape
   useEffect(() => {
     if (!isOpen) return;

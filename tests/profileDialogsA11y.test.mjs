@@ -63,3 +63,10 @@ test("the account-menu trigger says whether it is open, and has a name when the 
   assert.match(src, /aria-expanded=\{isOpen\}/);
   assert.match(src, /aria-label=\{collapsed \? `\$\{displayName\}, \$\{roleLabel\}: account menu` : undefined\}/);
 });
+
+test("closing either pop-up gives focus back to the account-menu button (the opener menu item is gone)", () => {
+  assert.match(src, /const anyDialogOpen = showProfileModal \|\| showPasswordModal;/);
+  assert.match(src, /if \(hadDialog\.current && !anyDialogOpen\) \{ try \{ triggerRef\.current\?\.focus\(\{ preventScroll: true \}\); \}/);
+  // the hook runs before the early `if (!currentUser) return null` (rules of hooks)
+  assert.ok(src.indexOf("const anyDialogOpen") < src.indexOf("if (!currentUser) return null;"));
+});
