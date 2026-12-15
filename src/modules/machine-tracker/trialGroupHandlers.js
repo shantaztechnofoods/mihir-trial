@@ -9,7 +9,7 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { sameId } from "../../utils/sameId.js";
 import { joinTrialGroup, leaveTrialGroup } from "../../stores/machinesStore.js";
-import { inTrialAccepted, trialGroupMembers, canJoinTrialGroup, canLeaveTrialGroup, groupCertificate, trialGroupReadyProblem, TRIAL_GROUP_MAX, machineShortLabel, trialGroupUnscoped } from "./trialGroupRules.js";
+import { inTrialAccepted, trialGroupMembers, canJoinTrialGroup, canLeaveTrialGroup, canLeavePartlySentTrialGroup, trialGroupSentToReady, groupCertificate, trialGroupReadyProblem, TRIAL_GROUP_MAX, machineShortLabel, trialGroupUnscoped } from "./trialGroupRules.js";
 
 const newLocalGroupId = () => `tg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -58,14 +58,16 @@ export function createTrialGroupHandlers(shell) {
     const m = find(machineId);
     if (!m) return { success: false, error: "Machine not found" };
     if (!m.trialGroupId) return { success: false, error: "This machine is not joined." };
-    if (!canLeaveTrialGroup(machineLog, m)) return { success: false, error: "Already sent on from Trial — the join can no longer be removed." };
+    // 2026-12-15: a half-finished group send (one machine already sent to Ready) — Admin may unjoin this one.
+    const partly = !canLeaveTrialGroup(machineLog, m) && canLeavePartlySentTrialGroup(machineLog, m, currentUser);
+    if (!canLeaveTrialGroup(machineLog, m) && !partly) return { success: false, error: "Already sent on from Trial — the join can no longer be removed." };
     const gid = m.trialGroupId;
     const members = trialGroupMembers(machineLog, m);
     if (isSupabaseEnabled()) {
       const r = await leaveTrialGroup(m.id);
       if (!r.success) return { success: false, error: r.error || "Could not unjoin the machine" };
     }
-    const dissolve = members.length <= 2;   // one left on its own: single again (same as the database)
+    const dissolve = members.length <= 2 && !partly;   // one left on its own: single again (same as the database); partly sent: only this machine leaves
     setMachineLog((prev) => prev.map((x) => ((dissolve ? sameId(x.trialGroupId, gid) : sameId(x.id, m.id)) ? { ...x, trialGroupId: null } : x)));
     if (!isSupabaseEnabled()) {
       logAudit({
@@ -94,7 +96,8 @@ export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine
   if (members.length < 2) return onFinishTransfer(payload);
   // A machine of the group already sent to Ready (an earlier send stopped half-way) is skipped;
   // the others are sent now with the same certificate.
-  const toSend = [fresh, ...members.slice(1).filter((x) => !(x.pendingHandoverId && (x.currentDepartment || x.stage) === "Trial"))];
+  // 2026-12-15: also skipped once Ready has accepted it (it was stuck "not waiting in Trial any more").
+  const toSend = [fresh, ...members.slice(1).filter((x) => !trialGroupSentToReady(x))];
   const problem = trialGroupReadyProblem(toSend, readyBlock);
   if (problem) return { success: false, error: problem };
   const cert = groupCertificate(payload.trialCertificate, members);
