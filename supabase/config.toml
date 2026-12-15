@@ -5,8 +5,12 @@
 #   no user JWT — the function checks its own x-backup-token (or the service-role key).
 # drive-backup: Google's OAuth redirect carries no Supabase JWT; the function checks
 #   Super Admin itself on every POST (docs/DRIVE-BACKUP.md).
+# privacy: public Privacy Policy / Terms text for Google's OAuth consent screen (no login, no data).
 [functions.db-backup]
 verify_jwt = false
 
 [functions.drive-backup]
+verify_jwt = false
+
+[functions.privacy]
 verify_jwt = false
