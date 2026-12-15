@@ -739,13 +739,25 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   **signature** (`ReceiveSignBlock`, `data-receive-sign`, shared `SignaturePad`). Stored in the receipt's existing `verification` jsonb
   (`receivedByPerson`, `signatureSvg`, `signedAt`) — no migration; the audit row records `signed: true`, not the drawing. Rules:
   `receiveRequirement` / `receiveMissing`. Tests `tests/machineJobsView.test.mjs`, `tests/e2e/mt-pending-sheet.mjs`.
-* **UI polish batch 1** (owner 2026-12-15 17:48, UI only, logic unchanged; findings MT-01…MT-20 of the 15 Dec audit): the card shows its
-  primary action(s) + one **Pending jobs (N)** + a **⋯ More** disclosure (`CardMoreMenu`, `data-card-more-toggle`) holding Report Issue,
-  Put ON HOLD, **Mark jobs done** (the old drawer entry, `data-card-jobs`), Customer report, Serials, History and — last, behind a divider —
-  Delete (every gate unchanged). The subtitle and card stepper show the whole journey Rack → Assembly → Mechanical → Electrical → Trial →
-  Ready (`JourneyPreStops`, `journeyIndex`, `mtPolish.js`); a summary tile tap scrolls the list into view (`jumpToList`); rack states read
-  Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks **Signed ✓** when the pen lifts
-  (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px chips. Test `tests/mtUiPolish1.test.mjs`.
+* **UI polish batch 1** (owner 2026-12-15 17:48, UI only, logic unchanged; findings MT-01…MT-20 of the 15 Dec audit): the subtitle shows
+  the whole journey Rack → Assembly → Mechanical → Electrical → Trial → Ready (`mtPolish.js`); a summary tile tap scrolls the list into view
+  (`jumpToList`); rack states read Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks
+  **Signed ✓** when the pen lifts (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px
+  chips. Test `tests/mtUiPolish1.test.mjs`.
+* **Active Builds card restored + polished** (owner 2026-12-16 00:08 / 00:12: "the earlier card was good — improve it, don't redesign";
+  "every button visible, no More menu"): the 15 Dec "⋯ More" card menu and 6-stop card journey are gone. Every action is on the card again —
+  Report Issue, ON HOLD / Release, Delete, Finish & Transfer →, **Pending Jobs · N** (`data-card-jobs`, the drawer), Customer report,
+  **Pending jobs (N)** (the sheet), serials, History — and the 4-step stepper Mechanical → Electrical → Trial → Ready with the
+  "Assembly in progress — production stages start at Mechanical." line (`CardStepper.jsx`, moved out of `MachinePage.jsx` unchanged). Polish only (`mtPolish.css`): the row is ordered in groups
+  main · work · records · danger (`data-act`, `.mt-act-sep`; each group its own row on a phone), every action 40 px (44 px touch / phone),
+  10 px radius, 13 px text, 16 px line icon; Finish & Transfer stands out, Delete is last and clearly red; name 16 px / serial 12 px /
+  timer 12 px with tabular numbers. Test `tests/mtCardRestore.test.mjs`.
+* **Boarding pass on Finish & Transfer / Accept** (owner item 6, 2026-12-15 23:20, UI only, logic unchanged): both sheets open on a
+  ticket (`BoardingPass.jsx`: `FinishPass`, `AcceptPass`, `data-boarding-pass`) — From → To with a big arrow, model + serial in large
+  mono, Target / Actual / Status (Accept: the board's own `acceptTiming` Window / Waiting / On time · On hold), chips for the checklist,
+  pending items and (Accept) the signature; dashed perforation with side notches (`boardingPass.css`), a slide-up entrance (phone: the
+  shared bottom sheet; laptop replaces the pop) and the confirm button as the one wide primary action. No extra success message
+  (owner rejected item 8): the existing toast + appreciation moment stay. Reduced motion: no slide. Every field, button, gate and handler unchanged. Test `tests/mtBoardingPass.test.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
