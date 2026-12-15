@@ -1121,7 +1121,8 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
   line each (`roleHelp`, `DEPT_HELP` in `UserMgmtParts.jsx`). After Create, a **Login ready** card shows the username and
   password **once** with Copy (only in memory; taps on it are ignored for 0.45 s so a double tap cannot close it).
   **Reset password** = new password (same generator / copy / bar) → **Change ramesh's password?** (names the user) → the
-  new login shown once. **Disable / Enable / Delete** each open an in-page confirm naming the person ("Ramesh Patel will
+  new login shown once, with "<name> has been signed out on all devices." (2026-12-15: reset and Disable end every
+  session of that user — `endAllSessions` in the admin-* `userAdmin.js`). **Disable / Enable / Delete** each open an in-page confirm naming the person ("Ramesh Patel will
   be signed out on all devices and cannot log in"); a delete the server refuses (`has_history`) says so and offers
   **Disable instead**. The list has search (name, username, department, role), **All / Active / Disabled** chips with
   counts, a role filter, last login in plain words (`lastLoginText`), and cards with 44 px buttons below 1024 px; dialogs

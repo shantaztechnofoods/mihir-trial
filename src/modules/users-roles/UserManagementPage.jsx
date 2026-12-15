@@ -55,6 +55,9 @@ export default function UserManagementPage({ canDo }) {
   const [showPw, setShowPw]           = useState(false);  // Add / Edit form: show the typed password
   const [created, setCreated]         = useState(null);   // { username, password, roleLabel, departments } — shown ONCE
   const [resetStep, setResetStep]     = useState("enter"); // "enter" → "confirm" (names the user) → "done"
+  // Owner, 2026-12-15 16:36: a reset signs the user out of every device. null = not
+  // reported (local mode); { ok, warning } = what admin-reset-password answered.
+  const [resetSignedOut, setResetSignedOut] = useState(null);
   const [resetShow, setResetShow]     = useState(false);
   const [resetFieldError, setResetFieldError] = useState("");
   const [statusConfirm, setStatusConfirm] = useState(null); // the user whose Disable / Enable waits for "yes"
@@ -416,6 +419,7 @@ export default function UserManagementPage({ canDo }) {
     setResetError("");
     setResetFieldError("");
     setResetStep("enter");
+    setResetSignedOut(null);
     setResetShow(false);
     setShowResetModal(true);
   };
@@ -440,6 +444,7 @@ export default function UserManagementPage({ canDo }) {
           if (res.field === "password") setResetStep("enter");   // e.g. the sign-in service refused the password: fix it there
           return;
         }
+        setResetSignedOut({ ok: res.signedOutEverywhere === true, warning: res.warning || "" });
       } else {
         setUsers((prev) => prev.map((u) => u.id !== resetPw.userId ? u : { ...u, password: hashPassword(resetPw.pw) }));
         appendAuditWithUser({
@@ -865,6 +870,11 @@ export default function UserManagementPage({ canDo }) {
             <>
               <div className="um-dlg-body">
                 <LoginDetails username={resetUser?.username || ""} password={resetPw.pw} note="The old password no longer works." />
+                {resetSignedOut && (resetSignedOut.ok || resetSignedOut.warning) && (
+                  <div className="um-callout" role="status" data-reset-signed-out={resetSignedOut.ok ? "yes" : "unconfirmed"}>
+                    {resetSignedOut.ok ? `${nameOf(resetUser)} has been signed out on all devices.` : resetSignedOut.warning}
+                  </div>
+                )}
                 <CopyButton text={() => shareText(resetUser?.username || "", resetPw.pw)} className="um-btn um-btn-pri um-btn-block" />
               </div>
               <div className="um-dlg-foot">
