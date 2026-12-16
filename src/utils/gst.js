@@ -85,6 +85,26 @@ export function filterPurchaseTypes(query, types = PURCHASE_TYPES) {
   return [...tier1, ...tier2, ...tier3];
 }
 
+// ── Money helpers ─────────────────────────────────────────────────────────
+// 2026-12-15 (bug hunt) — half-paisa rounds UP, as Math.round means. 5.75 × 18% is 1.035, but
+// 1.035 * 100 is 103.49999999999999 in floating point, so Math.round gave 1.03 (826 such subtotals
+// between ₹0.01 and ₹1,999.99). toPrecision(12) drops that float noise before rounding.
+const money2 = (n) => {
+  const x = Number(n) || 0;
+  return Math.round(Number((x * 100).toPrecision(12))) / 100;
+};
+// One PO line's money for the multi-rate tax — the same rule as the PO subtotal
+// (order-pipeline/poMath.js poLineAmount): a usable `amount` as saved, else qty × rate.
+// A blank amount ("") used to count 0 tax while the subtotal counted qty × rate.
+const finite = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+const lineAmount = (li) => {
+  if (!li) return 0;
+  const a = li.amount;
+  if (typeof a === "number" && Number.isFinite(a)) return a;
+  if (a !== undefined && a !== null && a !== "" && Number.isFinite(Number(a))) return Number(a);
+  return finite(li.qty) * finite(li.rate);
+};
+
 // ── GST split ───────────────────────────────────────────────────────────────
 // Returns the tax breakdown for a given purchase type + line-item subtotal.
 //
@@ -120,7 +140,7 @@ export function calculateGSTBreakdown(subtotal, purchaseTypeKey, lineItems = [])
   if (t.multi) {
     // Sum per-line GST using each line's gst_rate (falls back to 0 when unset).
     totalTax = (Array.isArray(lineItems) ? lineItems : []).reduce((acc, li) => {
-      const amt  = Number(li?.amount ?? (Number(li?.qty) || 0) * (Number(li?.rate) || 0)) || 0;
+      const amt  = lineAmount(li);
       const rate = Number(li?.gstRate ?? li?.gst_rate ?? 0) || 0;
       return acc + (amt * rate / 100);
     }, 0);
@@ -129,18 +149,18 @@ export function calculateGSTBreakdown(subtotal, purchaseTypeKey, lineItems = [])
   }
 
   // Round to 2 decimals to avoid 0.1-cent drift in totals.
-  totalTax = Math.round(totalTax * 100) / 100;
+  totalTax = money2(totalTax);
 
   if (t.gstType === "local") {
-    out.cgst = Math.round((totalTax / 2) * 100) / 100;
+    out.cgst = money2(totalTax / 2);
     // absorb rounding so cgst+sgst === totalTax; re-round so 10.01 - 5 is 5.01, not 5.0099999…
-    out.sgst = Math.round((totalTax - out.cgst) * 100) / 100;
+    out.sgst = money2(totalTax - out.cgst);
   } else {
     // interstate / import — single IGST line
     out.igst = totalTax;
   }
-  out.gst   = Math.round((out.cgst + out.sgst + out.igst) * 100) / 100;
-  out.total = Math.round((sub + out.gst) * 100) / 100;
+  out.gst   = money2(out.cgst + out.sgst + out.igst);
+  out.total = money2(sub + out.gst);
   return out;
 }
 

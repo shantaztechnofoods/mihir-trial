@@ -116,3 +116,40 @@ test("Checklists tab: grouped per department and per stage (When accepting / Whe
   assert.equal((h.match(/class="bcl-tab-n"/g) || []).length, 4, "each department tab shows lists made");
   assert.match(h, /0(<!-- -->)?\/(<!-- -->)?2/);
 });
+
+// 2026-12-15 (owner item 7): three short steps and ONE Save trial report (was two Save buttons + a long paragraph).
+test("Trial report: three numbered steps and exactly one Save trial report button, dirty or not", () => {
+  const h = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: {}, bomDefs: {}, canEdit: true, onSave() {} });
+  assert.equal((h.match(/data-bte-step=/g) || []).length, 3, "three steps");
+  for (const s of ["Choose which checks show", "Add a field", "Preview"]) assert.ok(h.includes(s), s);
+  assert.equal((h.match(/>Save trial report</g) || []).length, 1, "one Save trial report");
+  assert.equal((h.match(/data-bte-save=/g) || []).length, 1);
+  assert.ok(!h.includes("this tab has its own Save"), "long paragraph gone");
+  const h2 = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: { trialTemplate: T.ttSetSectionOn(T.defaultTrialTemplate(), "bhakhri", false) }, bomDefs: {}, canEdit: true, onSave() {} });
+  assert.equal((h2.match(/>Save trial report</g) || []).length, 1, "custom template: still one Save");
+  const src = read("src/modules/bom/BomTrialReport.jsx");
+  assert.equal((src.match(/onClick=\{save\}|save\(\)/g) || []).length >= 1, true);
+  assert.ok(!/<button[^>]*disabled=\{busy \|\| !dirty\}[^>]*onClick=\{save\}/.test(src), "Save is never a dead button; with no change it explains");
+});
+
+// 2026-12-16 (follow-up to item 7): on a phone the Reset / Save bar sticks above the Save BOM footer; laptop unchanged.
+test("Trial report: phone-only sticky Save bar sits above the Save BOM footer; the save message lives in the bar", () => {
+  const src = read("src/modules/bom/BomTrialReport.jsx");
+  const phone = src.match(/@media \(max-width:767\.98px\)\{([\s\S]*?)\n\}/);
+  assert.ok(phone, "phone media block");
+  assert.match(phone[1], /\.bts-bar\{order:1;position:sticky;bottom:var\(--bts-footer-h,68px\)/, "bar pinned above the 68px Save BOM footer");
+  const outside = src.replace(phone[0], "");
+  assert.ok(!/\.bts-bar\{[^}]*position:sticky/.test(outside), "laptop: the bar is not sticky");
+  assert.match(src, /className="bte-note bts-msg" role="status"/, "save message inside the bar, so it shows next to Save");
+  const css = read("src/index.css");
+  assert.match(css, /\.org-edit-footer \{ position: sticky; bottom: 0;/, "Save BOM footer is the sticky bottom bar this offset assumes");
+  const h = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: {}, bomDefs: {}, canEdit: true, onSave() {} });
+  assert.equal((h.match(/>Save trial report</g) || []).length, 1, "still exactly one Save trial report");
+});
+
+test("Trial report: Save is announced as enabled with no change (muted look only, it explains instead of saving)", () => {
+  const h = J.render(J.Bom.BomTrialReportStep, { bomKey: "M-10", bom: {}, bomDefs: {}, canEdit: true, onSave() {} });
+  const btn = h.match(/<button[^>]*data-bte-save=""[^>]*>/)[0];
+  assert.ok(!/aria-disabled|\sdisabled=""/.test(btn), btn);
+  assert.ok(btn.includes('data-idle="1"'));
+});

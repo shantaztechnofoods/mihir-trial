@@ -21,8 +21,53 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
   const shownPage = pending ?? activePage;
   const go = (id) => { setPending(id); React.startTransition(() => setActivePage(id)); };
 
+  // 2026-12-16 (role sweep, phone keyboard / screen reader) — on a phone the closed
+  // drawer is only slid off screen (transform), so Tab walked through ~20 invisible
+  // controls before the page, and opening it left focus behind the backdrop.
+  // Phone only (same 767.98px line as the CSS): closed = inert (out of the Tab order
+  // and the screen reader); open = focus the current page's entry, Tab stays inside,
+  // closing gives focus back to the button that opened it. Desktop / tablet unchanged.
+  const asideRef = React.useRef(null);
+  const [isPhone, setIsPhone] = React.useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches);
+  React.useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const mq = window.matchMedia("(max-width: 767.98px)");
+    const on = () => setIsPhone(mq.matches);
+    mq.addEventListener ? mq.addEventListener("change", on) : mq.addListener(on);
+    return () => { mq.removeEventListener ? mq.removeEventListener("change", on) : mq.removeListener(on); };
+  }, []);
+  React.useEffect(() => {
+    const el = asideRef.current;
+    if (!el) return undefined;
+    if (!isPhone) { el.removeAttribute("inert"); return undefined; }
+    if (!mobileOpen) { el.setAttribute("inert", ""); return undefined; }
+    el.removeAttribute("inert");
+    const opener = document.activeElement;
+    const items = () => Array.from(el.querySelectorAll("button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex='-1'])")).filter((b) => b.getClientRects().length > 0);
+    const first = el.querySelector("button.sb-item[aria-current=page]") || items()[0];
+    if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
+    const onKey = (e) => {
+      if (e.key !== "Tab") return;
+      const list = items(); if (!list.length) return;
+      const a = list[0], b = list[list.length - 1];
+      const cur = document.activeElement;
+      // a panel opened from the drawer (bell, search, profile menu) keeps its own focus
+      if (cur && !el.contains(cur) && cur.closest && cur.closest("[role=dialog], [role=alertdialog], [aria-modal=true], [role=menu], [role=listbox]")) return;
+      if (!el.contains(cur)) { e.preventDefault(); a.focus(); }
+      else if (e.shiftKey && document.activeElement === a) { e.preventDefault(); b.focus(); }
+      else if (!e.shiftKey && document.activeElement === b) { e.preventDefault(); a.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      if (opener && opener !== document.body && document.contains(opener) && !el.contains(opener) && typeof opener.focus === "function") {
+        try { opener.focus({ preventScroll: true }); } catch { /* gone */ }
+      }
+    };
+  }, [isPhone, mobileOpen]);
+
   return (
-    <aside
+    <aside ref={asideRef} data-phone-drawer={isPhone ? (mobileOpen ? "open" : "closed") : undefined}
       className={`${collapsed ? "w-16" : "w-60"} app-sidebar sidebar-slate${mobileOpen && !pending ? " is-open" : ""} no-print flex flex-col flex-shrink-0 transition-transform duration-200 overflow-hidden relative`}
     >
       {/* ── Logo + Search/Notif ── */}
@@ -95,7 +140,10 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
               {item.section && !collapsed && (
                 <div className="px-2.5 pt-5 pb-1.5 text-[9px] font-bold tracking-[0.13em] uppercase sb-section">{item.section}</div>
               )}
+              {/* fix/login-sidebar-a11y: collapsed, the label is hidden and the icon is aria-hidden,
+                  so the button had no name at all — name it and show the page name on hover. */}
               <button onClick={() => go(item.id)} aria-current={isActive ? "page" : undefined}
+                aria-label={collapsed ? item.label : undefined} title={collapsed ? item.label : undefined}
                 className={`sb-item w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg transition-all duration-150 relative ${isActive ? "is-active" : ""}`}>
                 {isActive && <div className="sb-indicator" />}
                 <div className={`sb-icon w-6 h-6 rounded-lg flex items-center justify-center flex-shrink-0 transition-colors ${isActive ? "is-active" : ""}`}>

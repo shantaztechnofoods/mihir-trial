@@ -3,6 +3,7 @@
 import React, { useEffect, useRef } from "react";
 import { Cog, CircleCheckBig } from "lucide-react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
+import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import { trialSignedBy, formatReadyWhen } from "../../utils/readyPopup.js";
 import { BomPhotoThumb } from "../bom/index.js";
 
@@ -22,7 +23,7 @@ export function ReadyMachinesPopup({ items = [], bomDefs = {}, onOk, onView }) {
   const n = items.length;
   const now = Date.now();
   return (
-    <div className="rp-backdrop no-print" data-ready-popup role="dialog" aria-modal="true" aria-labelledby="rp-title">
+    <FocusDialog className="rp-backdrop no-print" data-ready-popup role="dialog" aria-modal="true" aria-labelledby="rp-title">
       <div className="rp-card">
         <div className="rp-head">
           <div className="rp-seal" aria-hidden="true"><CircleCheckBig size={26} strokeWidth={2.2} /></div>
@@ -52,9 +53,9 @@ export function ReadyMachinesPopup({ items = [], bomDefs = {}, onOk, onView }) {
         </ul>
         <div className="rp-foot">
           <button type="button" className="rp-btn rp-btn-ghost" data-ready-view onClick={onView}>View in Machine Tracker</button>
-          <button type="button" ref={okRef} className="rp-btn rp-btn-primary" data-ready-ok onClick={onOk}>OK</button>
+          <button type="button" ref={okRef} className="rp-btn rp-btn-primary" data-ready-ok onClick={onOk}>Close</button>
         </div>
       </div>
-    </div>
+    </FocusDialog>
   );
 }

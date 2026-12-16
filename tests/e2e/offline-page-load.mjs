@@ -34,9 +34,31 @@ const dumpTrail = async (why) => {
   console.log("--- end trail ---");
 };
 
+// 2026-12-16 (fix/offline-page-load-dep-race) — the CI flake ("raced=111 remembered=0",
+// "back online: User Management loads" failing on unrelated PRs). The suite went offline
+// while the background page prefetch was still running on a slow runner, so the shared
+// chunks User Management imports (e.g. adminApi) were not loaded yet. After "online" the
+// race below could then abort one of THOSE instead of the page chunk; the CI Chromium
+// remembers a failed module for the life of the page and the fresh-URL retry only renews
+// the page chunk itself, so every retry failed and lazyImport fell back to its one reload
+// (the trail showed NAV at ~22 s). On a fast machine the prefetch had always finished.
+// Now: before the Wi-Fi drops, wait until the app's asset traffic is idle (the prefetch is
+// done), as on a phone that has been open a while — the step the suite meant to test.
+const ASSET_IDLE_MS = 1500, ASSET_IDLE_MAX_MS = 30000;
+let assetsPending = 0, lastAssetAt = Date.now();
+const isAsset = (r) => /\/assets\//.test(r.url());
+p.on("request", (r) => { if (isAsset(r)) { assetsPending++; lastAssetAt = Date.now(); } });
+for (const ev of ["requestfinished", "requestfailed"]) p.on(ev, (r) => { if (isAsset(r)) { assetsPending = Math.max(0, assetsPending - 1); lastAssetAt = Date.now(); } });
+const waitAssetsIdle = async () => {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ASSET_IDLE_MAX_MS && (assetsPending > 0 || Date.now() - lastAssetAt < ASSET_IDLE_MS)) await p.waitForTimeout(100);
+  return assetsPending === 0 && Date.now() - lastAssetAt >= ASSET_IDLE_MS;
+};
+
 await loginAdmin(p);
 await p.locator("aside button.sb-item").first().waitFor({ timeout: 15000 }).catch(() => {});
 ok("signed in (sidebar visible)", await p.locator("aside button.sb-item").count() > 0);
+ok("background prefetch finished before the Wi-Fi drops (asset traffic idle)", await waitAssetsIdle(), `pending=${assetsPending}`);
 navigations = 0;
 
 // ── 1. Internet drops; the app waits a while (background prefetch runs) ──

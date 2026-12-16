@@ -59,7 +59,9 @@ const bodyBg = (p) => p.evaluate(() => getComputedStyle(document.body).backgroun
   ok("choice saved in this browser", await p.evaluate(() => localStorage.getItem("erp_theme_mode")) === "light");
   // Spatial glass (2026-11-27, handler's chosen look): the primary action is a cobalt glass pill
   // (same cobalt family as before), the sidebar is a frosted light-glass rail.
-  ok("light: primary button is the cobalt glass pill", await p.evaluate(() => { const e = document.querySelector(".btn-primary-brand"); if (!e) return true; const s = getComputedStyle(e); return /rgb\(75, 116, 242\).*rgb\(42, 79, 214\)/.test(s.backgroundImage) && s.borderRadius === "999px"; }));
+  // 2026-12-16 (feat/erp-contrast-dark, deliberate colour change): the top stop moved #4b74f2 → #3d66e8
+  // so white 12 px words clear WCAG AA (3.67 → 4.72:1); same cobalt family, same pill.
+  ok("light: primary button is the cobalt glass pill", await p.evaluate(() => { const e = document.querySelector(".btn-primary-brand"); if (!e) return true; const s = getComputedStyle(e); return /rgb\(61, 102, 232\).*rgb\(42, 79, 214\)/.test(s.backgroundImage) && s.borderRadius === "999px"; }));
   ok("light: sidebar is the floating frosted light-glass panel", await p.evaluate(() => { const a = document.querySelector("aside"); const s = getComputedStyle(a), pn = getComputedStyle(a, "::before"); return s.backgroundColor === "rgba(0, 0, 0, 0)" && pn.borderRadius === "24px" && /linear-gradient/.test(pn.backgroundImage) && pn.top === "8px"; }));
 
   await p.reload({ waitUntil: "networkidle" }); await settle(p, 1500);
