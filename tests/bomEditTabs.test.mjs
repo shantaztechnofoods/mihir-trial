@@ -132,14 +132,15 @@ test("Trial report: three numbered steps and exactly one Save trial report butto
   assert.ok(!/<button[^>]*disabled=\{busy \|\| !dirty\}[^>]*onClick=\{save\}/.test(src), "Save is never a dead button; with no change it explains");
 });
 
-// 2026-12-16 (follow-up to item 7): on a phone the Reset / Save bar sticks above the Save BOM footer; laptop unchanged.
-test("Trial report: phone-only sticky Save bar sits above the Save BOM footer; the save message lives in the bar", () => {
+// 2026-12-16 (follow-up to item 7): on a phone the Reset / Save bar moves under the sections; laptop unchanged.
+// Polish 2 (2026-12-16, review item 9, owner 2026-12-15 23:37): it is no longer sticky — two sticky save bars
+// (this one stacked on the Save BOM footer) covered step 2. The Save BOM footer is the ONE sticky bar on a phone.
+test("Trial report: on a phone the Save bar sits after the sections and is NOT sticky (one sticky bar: Save BOM); the save message lives in the bar", () => {
   const src = read("src/modules/bom/BomTrialReport.jsx");
   const phone = src.match(/@media \(max-width:767\.98px\)\{([\s\S]*?)\n\}/);
   assert.ok(phone, "phone media block");
-  assert.match(phone[1], /\.bts-bar\{order:1;position:sticky;bottom:var\(--bts-footer-h,68px\)/, "bar pinned above the 68px Save BOM footer");
-  const outside = src.replace(phone[0], "");
-  assert.ok(!/\.bts-bar\{[^}]*position:sticky/.test(outside), "laptop: the bar is not sticky");
+  assert.match(phone[1], /\.bts-bar\{order:1;padding:8px 0\}/, "phone: the bar comes after the sections");
+  assert.ok(!/position:\s*(sticky|fixed)/.test(src.match(/const CSS = `([\s\S]*?)`;/)[1].match(/\.bts-[^{]*\{[^}]*\}/g).join("")), "no .bts-* rule is sticky or fixed, at any width");
   assert.match(src, /className="bte-note bts-msg" role="status"/, "save message inside the bar, so it shows next to Save");
   const css = read("src/index.css");
   assert.match(css, /\.org-edit-footer \{ position: sticky; bottom: 0;/, "Save BOM footer is the sticky bottom bar this offset assumes");

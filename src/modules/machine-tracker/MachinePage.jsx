@@ -48,6 +48,7 @@ import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
+import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
@@ -277,6 +278,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // pill slides, closing sheets animate out. See ./mtMotion.js.
   const mtRootRef = useRef(null);
   useMtMotion(mtRootRef); useMtListMotion(mtRootRef);   // 2026-12-15 motion pack item 5: list fade (display only)
+  useMtTabOrder(mtRootRef);   // 2026-12-16 polish 2 (owner 2026-12-15 23:37): Tab on a card follows the visual order (keyboard only; no button moves)
   // Fast tap (see DeferredBoard): a fresh stamp every render; the deferred copy
   // lags one render behind during a tap, which lets the board wait its turn.
   const boardStamp = useDeferredValue({});

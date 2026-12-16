@@ -777,6 +777,16 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   main · work · records · danger (`data-act`, `.mt-act-sep`; each group its own row on a phone), every action 40 px (44 px touch / phone),
   10 px radius, 13 px text, 16 px line icon; Finish & Transfer stands out, Delete is last and clearly red; name 16 px / serial 12 px /
   timer 12 px with tabular numbers. Test `tests/mtCardRestore.test.mjs`.
+* **Machine Tracker polish 2** (owner 2026-12-15 23:37, UI only, no logic, no label changes; review items 2/3/5/6/8/9 of 16 Dec):
+  **Tab order** on a card follows what you see — Finish & Transfer first, Delete last (`mtTabOrder.js`, `useMtTabOrder`; keyboard
+  only, no button moves or hides); **laptop type floor** — no text under 11 px on the board (rack labels, legend, stepper labels,
+  pills; `mtPolish2.css`, a floor only); **phone header** — the journey line wraps instead of "El…", the build tag runs down the right
+  page gutter instead of over the header; **dark mode** — the Trial Certificate form shell is dark (the A4 preview paper and the
+  signature box stay white, `index.css`), sonner toasts are dark like every dark surface, tick boxes draw dark; **one toast lane**
+  (`shared/ui/toastLane.js` / `.css`, `AppToaster`) — sonner, the App toast and the tracker toast all sit top-right on a laptop / full
+  width on a phone, just below the page header, stacked, with the close × inside the toast (44 px tap area); **BOM → Trial report**
+  on a phone has ONE sticky bar (Save BOM): "Save trial report" sits after the sections (Cancel = leave edit mode and Close = close
+  the drawer do different things, so both stay). Test `tests/mtPolish2.test.mjs` (+ `tests/bomEditTabs.test.mjs`).
 * **Boarding pass on Finish & Transfer / Accept** (owner item 6, 2026-12-15 23:20, UI only, logic unchanged): both sheets open on a
   ticket (`BoardingPass.jsx`: `FinishPass`, `AcceptPass`, `data-boarding-pass`) — From → To with a big arrow, model + serial in large
   mono, Target / Actual / Status (Accept: the board's own `acceptTiming` Window / Waiting / On time · On hold), chips for the checklist,
