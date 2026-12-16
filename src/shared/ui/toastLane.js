@@ -29,6 +29,22 @@ export function laneNext(top, toastBottoms) {
   return list.length ? Math.max(top, Math.round(Math.max(...list)) + GAP) : top;
 }
 
+// Fix 2026-12-16 (Trial e2e pending-part-or-comment): with a dialog / sheet open, a toast measured
+// "below the page header" landed on the dialog's own fields — on a phone it covered the top of the
+// Accept signature box, so the drawn signature never registered and Confirm Acceptance stayed off.
+// While a dialog is open the lane goes to the top edge (over the dimmed page, not the form).
+export function laneTopWithDialog(headerBottomPx, viewportH, dialogIsOpen) {
+  return dialogIsOpen ? 16 : laneTop(headerBottomPx, viewportH);
+}
+
+function dialogOpen() {
+  for (const d of document.querySelectorAll("[aria-modal='true'], .modal-backdrop")) {
+    const r = d.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return true;
+  }
+  return false;
+}
+
 function headerBottom() {
   for (const h of document.querySelectorAll(".page-header")) {
     const r = h.getBoundingClientRect();
@@ -43,7 +59,7 @@ export function installToastLane() {
   let raf = 0; let mo = null;
   const sync = () => {
     raf = 0;
-    const top = laneTop(headerBottom(), window.innerHeight);
+    const top = laneTopWithDialog(headerBottom(), window.innerHeight, dialogOpen());
     const bottoms = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true'])")]
       .map((t) => t.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom);
     root.style.setProperty("--toast-lane-top", `${top}px`);
@@ -59,12 +75,14 @@ export function installToastLane() {
   window.addEventListener("resize", queue);
   window.addEventListener("pointerdown", queue, opts);
   window.addEventListener("keydown", queue, opts);
+  window.addEventListener("click", queue, opts);   // a dialog opens on click (after pointerdown's measure)
   queue();
   return () => {
     window.removeEventListener("scroll", queue, opts);
     window.removeEventListener("resize", queue);
     window.removeEventListener("pointerdown", queue, opts);
     window.removeEventListener("keydown", queue, opts);
+    window.removeEventListener("click", queue, opts);
     if (raf) window.cancelAnimationFrame(raf);
     if (mo) mo.disconnect();
   };
