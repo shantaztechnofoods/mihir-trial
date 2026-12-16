@@ -220,6 +220,10 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   small machine cards under it (`MachineCard`, up to 4 per column + "+N more"; same `onLine` / `readyList` entries and
   `visibleOnLine` / `tagStatus` helpers as the 3D view): Late amber, On hold red, "To accept" marked, Ready green.
   Tapping a card opens Machine Tracker on the 3D card's filter (on hold → hold, Ready → completed, else active).
+  Card slide (2026-12-16, `lineSlide.js`: `stageMapOf` / `diffMoves` / `countDeltas` / `flipDelta`): when a machine moves to the
+  next stage from the props (realtime or a local action, no new subscription), its card slides from the old column to the
+  new one (FLIP, 420 ms, transform only) and both counts show a "+1" / "−1" chip (`dash-line-delta`, fades after 1.2 s).
+  Reduced motion and `html.wu-lite`: no slide, no chip.
   Phone / narrow card (owner 2026-12-09 11:46): one list Rack → Ready of full-width department cards, machine chips
   scroll sideways inside each card. Look only — no new rule.
   Owner 2026-12-09 12:09: Late is amber everywhere in the panel (stage words, legend, folded summary), On hold red.

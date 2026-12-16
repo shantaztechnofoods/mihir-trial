@@ -9,6 +9,7 @@ import { buildProductionLine, stageStatusLines, lineSummary, visibleOnLine, tagS
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { slotLabel } from "../../utils/rackSlots.js";
 import { LinePoster } from "./LinePoster.jsx";
+import { stageMapOf, diffMoves, countDeltas, deltaText, flipDelta, slideAllowed, measureCards, SLIDE_MS, SLIDE_EASE, DELTA_MS } from "./lineSlide.js";
 
 // 3D view (2026-11-06): three.js + the scene load ONLY when "3D view" is tapped
 // (own chunk via dynamic import). The panel always opens on "Line"; the choice
@@ -137,7 +138,7 @@ const MachineCard = memo(function MachineCard({ it, ready = false, rack = false,
   const id = it.serial || it.name;
   const say = `${id}${it.serial ? `, ${it.name}` : ""}, ${stageLabel}: ${chip || words}. Open Machine Tracker`;
   return (
-    <li>
+    <li data-m-id={it.id}>
       <button type="button" className="dash-line-m" data-m-state={state} aria-label={say}
               onClick={() => onOpen(rack ? "onRack" : state === "hold" ? "hold" : ready ? "completed" : "active")}>
         <span className="dash-line-m-id">{id}</span>
@@ -191,6 +192,35 @@ function useAfterPaint(value) {
 // tap on Line / 3D, Hide / Show or a parent re-render with the same data never re-renders
 // the ~100 column / card components; only a real change of the line (or the minute) does.
 const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise }) {
+  // Card slide (2026-12-16, lineSlide.js): when the line changes, the old card boxes are read
+  // from the DOM still on screen (before React commits), then each moved card slides from its
+  // old box to its new one (transform only) and the two counts show "+1" / "−1" for 1.2 s.
+  const stripRef = useRef(null);
+  const slide = useRef({ line: null, stages: null, boxes: null });
+  if (slide.current.line !== line) {
+    slide.current.boxes = slide.current.stages && stripRef.current && slideAllowed() ? measureCards(stripRef.current) : null;
+  }
+  const [deltas, setDeltas] = useState(null);
+  React.useLayoutEffect(() => {
+    const s = slide.current;
+    const next = stageMapOf(line);
+    const moves = diffMoves(s.stages, next);
+    const old = s.boxes;
+    s.line = line; s.stages = next; s.boxes = null;
+    if (!moves.length || !old || !stripRef.current || !slideAllowed()) return;
+    const now = measureCards(stripRef.current);
+    for (const m of moves) {
+      const d = flipDelta(old.get(m.id), now.get(m.id));
+      const el = d && stripRef.current.querySelector(`[data-m-id="${CSS.escape(m.id)}"]`);
+      if (el && el.animate) el.animate([{ transform: `translate(${d.dx}px, ${d.dy}px)` }, { transform: "none" }], { duration: SLIDE_MS, easing: SLIDE_EASE });
+    }
+    setDeltas(countDeltas(moves));
+  }, [line]);
+  useEffect(() => {
+    if (!deltas) return undefined;
+    const t = setTimeout(() => setDeltas(null), DELTA_MS);
+    return () => clearTimeout(t);
+  }, [deltas]);
   // One photo per stage: the first machine in it whose BOM has a photo.
   const stagePhoto = (key) => {
     const list = key === "Ready" ? (line.readyList || []) : (line.onLine || []).filter((o) => o.stage === key);
@@ -198,7 +228,7 @@ const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise
     return "";
   };
   return (
-    <div className={`dash-line-strip dash-line-cols${rise ? " wu-line-in" : ""}`} data-line-cols>
+    <div ref={stripRef} className={`dash-line-strip dash-line-cols${rise ? " wu-line-in" : ""}`} data-line-cols>
       {line.stages.map((st) => {
         const lines = stageStatusLines(st);
         const label = `${st.label}${st.head ? `, head ${st.head}` : ""}: ${st.count}${st.key === "Ready" ? " ready today" : ""}. ${lines.map((l) => l.text).join(". ")}. Open Machine Tracker`;
@@ -207,6 +237,7 @@ const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise
         const accent = lines.some((l) => l.icon === "hold") ? "hold" : lines.some((l) => l.icon === "late") ? "late" : lines.some((l) => l.icon === "near") ? "near" : st.count > 0 && st.key !== "Rack" ? "ok" : "idle";
         return (
           <div key={st.key} className="dash-line-col" data-col={st.key} data-accent={accent} data-empty={list.length === 0 ? "" : undefined}>
+          {deltas && deltas[st.key] ? <span key={`d${deltas[st.key]}`} className="dash-line-delta" data-sign={deltas[st.key] > 0 ? "up" : "down"} aria-hidden="true">{deltaText(deltas[st.key])}</span> : null}
           <button type="button" className="dash-line-stage" data-stage={st.key} data-tone={st.tone} data-zero={st.count === 0 ? "" : undefined}
                   onClick={() => open(st.filter)} aria-label={label}>
             <MachinePhoto url={stagePhoto(st.key)} rack={st.key === "Rack"} className="dash-line-photo" />
