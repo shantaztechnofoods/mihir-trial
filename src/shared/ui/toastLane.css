@@ -1,0 +1,42 @@
+/* src/shared/ui/toastLane.css — one toast lane (2026-12-16, Machine Tracker polish 2, review items 2 + 5).
+   Loaded with AppToaster. UI only: position, colours, the close button. See ./toastLane.js.
+   Tested by tests/mtPolish2.test.mjs. */
+
+/* ── The App toast (.toast-container) and the Machine Tracker toast share sonner's lane ──────────
+   Laptop: top-right, 24 px from the edge, just below the page header (below a sonner toast when
+   one shows). Phone (≤ 767 px): full width with a 12 px margin, just below the header. */
+html body .toast-container {
+  top: var(--toast-lane-next, 16px) !important; right: 24px !important; bottom: auto !important; left: auto !important;
+}
+html body .app-shell [data-mt-toast-live] > div {
+  top: var(--toast-lane-next, 16px) !important; right: 24px !important; bottom: auto !important; left: auto !important;
+}
+@media screen and (max-width: 767.98px) {
+  html body .toast-container,
+  html body .app-shell [data-mt-toast-live] > div { left: 12px !important; right: 12px !important; }
+}
+
+/* ── sonner: the close × sits INSIDE the toast, on the right, with a 44 px tap area ───────────────
+   (it hung half outside the top-left corner and was clipped at y = 0 on a phone). */
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has([data-close-button]) { padding-right: 52px; }
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] {
+  left: auto; right: 8px; top: 50%; transform: translateY(-50%);
+  width: 32px; height: 32px; border-radius: 10px; border: 0; background: transparent; color: inherit; opacity: .75;
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]::after {
+  content: ""; position: absolute; inset: -6px;   /* 44 x 44 tap area, still inside the toast */
+}
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button] svg { width: 14px; height: 14px; }
+[data-sonner-toaster] [data-sonner-toast][data-styled="true"] [data-close-button]:focus-visible { outline: 2px solid var(--p-ring, #2640B0); outline-offset: 0; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) {
+  [data-sonner-toaster] [data-sonner-toast][data-styled="true"]:hover [data-close-button]:hover { opacity: 1; background: rgba(127, 127, 127, .16); border-color: transparent; }
+}
+
+/* ── Dark mode: a dark toast, like every other dark surface (it was a light #E7F0F1 slab next to the
+   tracker's dark toast — two toast styles at once). Same tokens as the dark cards: surface s2, text
+   tx1 / tx2 (AA on s2), a hairline edge. Light mode is unchanged. */
+html[data-theme="dark"] body [data-sonner-toaster] [data-sonner-toast] {
+  background: var(--p-s2, #132629); color: var(--p-tx1, #E7F0F1); border: 1px solid var(--p-line2, #335057);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
+}
+html[data-theme="dark"] body [data-sonner-toaster] [data-sonner-toast] [data-description] { color: var(--p-tx2, #AFC3C6); }
