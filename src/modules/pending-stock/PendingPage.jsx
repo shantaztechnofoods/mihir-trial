@@ -1,6 +1,6 @@
 // src/modules/inventory/PendingPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useRef, useMemo } from "react";
+import React, { useState, useRef, useMemo, useEffect } from "react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { roundQty, countOf } from "../../shared/format.js";
 import { STAGE_COLORS } from "../../shared/machineStages.js";
@@ -70,6 +70,21 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     return m;
   }, [allFlat]);
   const findItem = (code) => pendingItemByCode.get(code);
+
+  // 2026-12-15 — Esc closes the top popup: the confirmation first, then View BOM. The app
+  // shell leaves Esc to each popup ("modals/drawers have their own Esc handlers", App.jsx);
+  // these two had none, so a keyboard user was stuck behind the backdrop. Never while an
+  // issue is saving (busyRef), so the confirm popup cannot vanish mid-issue.
+  useEffect(() => {
+    if (!confirmFulfill && !viewBOM) return undefined;
+    const h = (e) => {
+      if (e.key !== "Escape") return;
+      if (confirmFulfill) { if (!busyRef.current) setConfirmFulfill(null); return; }
+      setViewBOM(null);
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [confirmFulfill, viewBOM]);
 
   const showToast = (text, sub, type = "success") => {
     setToast({ text, sub, type });
@@ -322,7 +337,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     });
     return (
       <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(8px)" }}>
-        <div className="bg-white rounded-2xl w-full max-w-lg mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
+        <div role="dialog" aria-modal="true" aria-label={`BOM ${viewBOM}`} className="bg-white rounded-2xl w-full max-w-lg mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
           <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid rgba(17,24,39,0.08)", background: "rgba(17,24,39,0.03)" }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg flex items-center justify-center text-[10px] font-black text-slate-900 flex-shrink-0"
@@ -332,7 +347,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                 <div className="text-[11px] text-slate-500">{countOf(bomItems.length, "component")}</div>
               </div>
             </div>
-            <button onClick={() => setViewBOM(null)} className="text-slate-500 hover:text-slate-900 text-base transition-colors">✕</button>
+            <button onClick={() => setViewBOM(null)} aria-label="Close" className="text-slate-500 hover:text-slate-900 text-base transition-colors">✕</button>
           </div>
           <div className="p-5 max-h-[65vh] overflow-y-auto space-y-2">
             <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-3">Components — live stock</div>
@@ -369,7 +384,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
             <div className="text-xs font-bold text-slate-900">{toast.text}</div>
             <div className="text-[10px] text-slate-500 mt-0.5">{toast.sub}</div>
           </div>
-          <button onClick={() => setToast(null)} className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
+          <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
       )}
 
@@ -401,7 +416,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
           <div className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center p-4"
                style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
                onClick={(e) => e.target === e.currentTarget && setConfirmFulfill(null)}>
-            <div className="w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col"
+            <div role="dialog" aria-modal="true" aria-label="Pending Stock Confirmation" className="w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col"
                  style={{ maxHeight: "90vh", background: "var(--surface-elevated)",
                           border: `1px solid ${criticalRows.length ? "rgba(217, 119, 6,0.5)" : "rgba(34,197,94,0.4)"}`,
                           boxShadow: "0 40px 100px rgba(17,24,39,0.22)" }}>
@@ -418,7 +433,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                     {cf.title}{cf.subtitle ? ` · ${cf.subtitle}` : ""}
                   </div>
                 </div>
-                <button onClick={() => setConfirmFulfill(null)}
+                <button onClick={() => setConfirmFulfill(null)} aria-label="Close"
                         className="w-7 h-7 rounded-lg bg-slate-50 hover:bg-red-500/20 hover:text-red-400 text-slate-500 transition-all flex items-center justify-center text-xs font-bold">
                   ✕
                 </button>
