@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { visualOrder, nextIndex, ROW_SELECTOR } from "../src/modules/machine-tracker/mtTabOrder.js";
-import { laneTop, laneNext } from "../src/shared/ui/toastLane.js";
+import { laneTop, laneNext, laneTopWithDialog } from "../src/shared/ui/toastLane.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
@@ -83,6 +83,9 @@ test("item 5: one toast lane below the header; close × inside the toast with a 
   assert.equal(laneTop(91, 900), 99, "8 px below a 91 px laptop header");
   assert.equal(laneTop(0, 900), 16, "no header in view → 16 px");
   assert.equal(laneTop(800, 900), 368, "a very tall header never pushes toasts below 40% of the screen");
+  assert.equal(laneTopWithDialog(150, 844, true), 16, "dialog open → toasts at the top edge, never over the Accept signature box (fix 2026-12-16)");
+  assert.equal(laneTopWithDialog(91, 900, false), 99, "no dialog → unchanged, just below the header");
+  assert.match(read("src/shared/ui/toastLane.js"), /addEventListener\("click", queue/, "re-measures after the click that opens a dialog");
   assert.equal(laneNext(99, []), 99);
   assert.equal(laneNext(99, [191]), 199, "the next host stacks under a sonner toast");
   assert.match(TOASTER, /position="top-right"/);
