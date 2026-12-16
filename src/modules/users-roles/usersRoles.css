@@ -25,7 +25,7 @@
 .um-page {
   --um-pri: #2640B0; --um-priHov: #1f3596; --um-onPri: #fff; --um-priWash: rgba(38,64,176,0.08); --um-priLine: rgba(38,64,176,0.35);
   --um-s1: #fff; --um-s2: #f7f8fa; --um-s3: #eef0f4; --um-line: rgba(26,31,46,0.10); --um-line2: rgba(26,31,46,0.16);
-  --um-tx1: #0f141c; --um-tx2: #475467; --um-tx3: #667085;
+  --um-tx1: #0f141c; --um-tx2: #475467; --um-tx3: #5b6474; /* WCAG AA: #667085 was 4.36:1 on --um-s3 → 5.23:1 */
   --um-okTx: #067647; --um-okBg: #ECFDF3; --um-okLine: rgba(6,118,71,0.25);
   --um-warnTx: #B54708; --um-warnBg: #FFFAEB; --um-warnLine: rgba(181,71,8,0.28); --um-warnSolid: #B54708;
   --um-badTx: #B42318; --um-badBg: #FEF3F2; --um-badLine: rgba(180,35,24,0.28); --um-badSolid: #D92D20; --um-badHov: #B42318;
@@ -494,3 +494,13 @@ select.um-input { padding-right: 32px; }
 :root[data-theme="dark"] .rc-table tbody tr:not(.rc-sec):hover .rc-first { background: var(--p-s2); }
 :root[data-theme="dark"] .rc-yes { color: var(--p-okTx); }
 :root[data-theme="dark"] .rc-no { color: var(--p-tx3); }
+
+/* WCAG AA text on the role cards (feat/erp-contrast-dark, 2026-12-16), light mode only — dark keeps its
+   own remaps. The Production badge paints its role colour #b45309 over the card's 3% tint: 4.41:1 →
+   #92400e 6.22:1. "Built-in" (.text-pink-300 → #be185d on its pink pill): 4.34:1 → #9d174d 5.66:1. */
+html:not([data-theme="dark"]) .um-page .rm-head [style*="color: rgb(180, 83, 9)"] { color: #92400e !important; }
+html:not([data-theme="dark"]) body .um-page .rm-grid span.text-pink-300 { color: #9d174d !important; }
+/* Search box edge (SC 1.4.11): the box, not the borderless input inside it, is the field — its
+   --um-line2 edge measured 1.3-1.6:1. Same field token as every other input; focus keeps --um-pri. */
+.um-page .um-searchbox { border-color: var(--g-field-line, rgba(20, 40, 50, .52)); }
+.um-page .um-searchbox:focus-within { border-color: var(--um-pri); }

@@ -15,7 +15,11 @@ const ratio = (a, b) => { const x = lum(hex(a)), y = lum(hex(b)); return (Math.m
 const tok = (block, name) => { const m = block.match(new RegExp(`${name}:\\s*(#[0-9A-Fa-f]{6})`)); assert.ok(m, name); return m[1]; };
 const light = W.slice(W.indexOf(":root {"), W.indexOf("}", W.indexOf("--hold:")));
 const darkAt = W.indexOf("--hold:", W.indexOf("Machine Tracker grade (2026-12-15): hold"));
-const dark = W.slice(darkAt, W.indexOf("\n", darkAt));
+const darkLine = W.slice(darkAt, W.indexOf("\n", darkAt));
+// dark Petrol palette (:root[data-theme="dark"] --p-*), so var(--p-…) resolves the way the browser does
+const darkP = W.slice(W.indexOf(':root[data-theme="dark"] {'), W.indexOf("}", W.indexOf(':root[data-theme="dark"] {')));
+const pv = (n) => { const m = darkP.match(new RegExp(`--p-${n}:\\s*(#[0-9A-Fa-f]{6})`)); assert.ok(m, n); return m[1]; };
+const dark = darkLine.replace(/var\(--p-(\w+)\)/g, (_, n) => pv(n));
 
 test("mt-grade.css is imported last in main.jsx and is screen-only", () => {
   const imports = [...MAIN.matchAll(/^import '\.\/[^']+\.css'/gm)].map((m) => m[0]);
@@ -37,9 +41,13 @@ test("one hold colour: the ON HOLD tile red, AA in light and dark", () => {
   assert.match(G, /\.mjs-hold \{\s*background: var\(--hold-wash\) !important; color: var\(--hold-tx\) !important;/);
 });
 
-test("dark mode --bad is the AA text red #FF8F86 (was --p-badSolid, 3.60:1)", () => {
-  assert.match(W, /--bad: var\(--p-badTx\); --bad-wash: var\(--p-badBg\);/);
-  assert.doesNotMatch(W, /--bad: var\(--p-badSolid\)/);
+test("dark hold words are the card's own hold ink (#667 --p-badTx) and dark --bad text is set once, by glass.css (#680)", () => {
+  assert.match(darkLine, /--hold-tx: var\(--p-badTx\)/);
+  assert.match(darkLine, /--hold-wash: var\(--p-badBg\)/);
+  assert.doesNotMatch(G, /--bad\s*:/, "mt-grade.css never redefines --bad");
+  const glass = read("src/shared/ui/glass.css");
+  const m = glass.match(/--bad: (#[0-9a-fA-F]{6});/);
+  assert.ok(m && ratio(m[1], "#0E1E21") >= 4.5, "dark --bad text is AA on the dark card");
 });
 
 test("type: 12/14/16/24, weights 400/500/600, nothing under 12px, tabular + slashed zero", () => {

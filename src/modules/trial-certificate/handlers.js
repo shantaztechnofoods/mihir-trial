@@ -20,7 +20,7 @@ export function createTrialCertificateHandlers(shell) {
   // Machine Tracker. Finish & Transfer permission; the machine's record is
   // updated and the change audited; no stage change.
   const handleUpdateTrialCertificate = async (machineId, cert) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!canFinishTransfer(authCanDo)) return { success: false, error: "You do not have permission to edit the certificate (Machines → Finish & Transfer)." };
     const machine = machineLog.find((m) => String(m.id) === String(machineId));
     if (!machine) return { success: false, error: "Machine not found" };
@@ -78,7 +78,7 @@ export function createTrialCertificateHandlers(shell) {
   const locked = (key, fn) => ((shell.inFlightRef && shell.inFlightRef.current) || FALLBACK_IN_FLIGHT).run(key, fn);
   const handleSaveTrialVideo = (machineIds, video, opts) => locked(`trial-video:${[].concat(machineIds).join(",")}`, () => saveTrialVideo(machineIds, video, opts));
   const saveTrialVideo = async (machineIds, video, { replace = false } = {}) => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const isAdmin = tvCanReplace(currentUser);
     if (!isAdmin && !canFinishTransfer(authCanDo)) return { success: false, error: TV_NO_PERMISSION_TEXT };
     const v = tvValid(video);
@@ -123,7 +123,7 @@ export function createTrialCertificateHandlers(shell) {
   // reachable: the Trial user continues without the video. Audit trial_video_skipped, one row per machine
   // (the certificate saved at Trial → Ready carries trialVideo: { skipped: true, reason }). No other write.
   const handleSkipTrialVideo = (machineIds, reason) => locked(`trial-video-skip:${[].concat(machineIds).join(",")}`, async () => {
-    if (!currentUser?.id) return { success: false, error: "Not authenticated" };
+    if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     if (!tvCanReplace(currentUser) && !canFinishTransfer(authCanDo)) return { success: false, error: TV_NO_PERMISSION_TEXT };
     const why = reason === "unreachable" ? "unreachable" : "not_connected";
     const ids = (Array.isArray(machineIds) ? machineIds : [machineIds]).filter((id) => id != null);

@@ -57,7 +57,7 @@
   html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(b, strong, th, .mjs-hold-title, .mjs-hold-dept, .mjs-hold-why, .mjs-hold-tag, .mjs-dept-hold,
     .mjs-rnote-head, .mjs-crit, .mjs-must, .mjs-col-n, .mjs-sub-t, .mjs-inline-t, .mjs-recv-sign label, .mjs-dept-n, .mjs-pill,
     .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-n, .rcs-sheet-title, .m3d-text-btn, .mt-tl-jobs, .mtx-today-item b, .wu-step-n,
-    .mjs-card-btn, .mt-more-txt, .wu-section-title, .wu-hero-dept) {
+    .mjs-card-btn, .wu-section-title, .wu-hero-dept) {
     font-weight: var(--mt-fw-strong) !important;
   }
 
@@ -74,7 +74,7 @@
   /* staff step bar labels and counts (12.5 px from world-ui) sit on the 12 px step */
   html body .mt-premium:not(#_) :is(.wu-step-l, .wu-count) { font-size: var(--mt-fs-meta) !important; }
   /* small 14: 12.5–13.5 px */
-  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop):not(#_) :is(.mt-more-txt, .wu-cardbtn, .mtx-today-item, .mtx-today-lead, .wu-hero-k, .wu-section-hint, .wu-timer, .wu-chip, .wu-alert, .page-header h1 + p, .text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]) {
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop):not(#_) :is(.wu-cardbtn, .mtx-today-item, .mtx-today-lead, .wu-hero-k, .wu-section-hint, .wu-timer, .wu-chip, .wu-alert, .page-header h1 + p, .text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]) {
     font-size: var(--mt-fs-sm) !important;
   }
   html body .app-shell .mt-premium .mt-kpis .mt-kpi-label { font-size: var(--mt-fs-sm) !important; }
@@ -113,7 +113,7 @@
   html body .mjs-hold .mjs-hold-why { color: var(--ink, #0B1220) !important; }
   html body .mjs-hold .mjs-hold-meta { color: var(--ink-2, #344054) !important; }
   html body .mjs-dept-hold { background: var(--hold-solid) !important; color: #FFFFFF !important; }
-  html body .mjs-card-btn.is-hold { background: var(--hold-wash) !important; color: var(--hold-tx) !important; border-color: var(--hold-line) !important; }
+  /* (the card's "Pending jobs" button colours are #667's: amber with a count, calm at zero) */
   /* staff card badge + "On hold" line */
   html body :is(.wu-hold-badge) { color: var(--hold-tx) !important; background: var(--hold-wash) !important; box-shadow: inset 0 0 0 1px var(--hold-line); }
   html body .wu-held { color: var(--hold-tx) !important; }
