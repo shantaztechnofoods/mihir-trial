@@ -8,6 +8,7 @@ import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { CustomTooltip, MetricCard, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { countedPOs, monthlyPOValueWithGaps, avgPricedPOValue, inventoryValue } from "./poAnalytics.js";
+import { categoryColors } from "./chartColors.js";
 
 export const monthlyPOData = [
   { month: "Nov", value: 280, orders: 12 },
@@ -36,13 +37,32 @@ function ChartEmptyNote({ width, height }) {
   );
 }
 // Inventory turnover has no data source yet: it never plots sample figures.
-function TurnoverEmptyNote({ width, height }) {
-  const cx = (width || 0) / 2, cy = (height || 0) / 2;
+// 2026-12-16 (premium-polish #4) — it was a half-row chart card that was ALWAYS empty (an empty
+// AreaChart with this note drawn inside). Turnover needs stock value over time, which no store keeps
+// yet, so nothing is computed here: the card is now one slim, honest line under the PO chart, and the
+// PO chart gets the full row.
+function TurnoverEmptyNote() {
   return (
-    <g data-chart-empty="turnover">
-      <text x={cx} y={cy - 4} textAnchor="middle" style={{ fill: "var(--text-strong)", fontSize: 12.5, fontWeight: 600 }}>Not enough data yet</text>
-      <text x={cx} y={cy + 16} textAnchor="middle" style={{ fill: "var(--text-muted)", fontSize: 12 }}>Turnover shows once stock movement is tracked over time</text>
-    </g>
+    <div className="section-card px-5 py-3 flex items-center gap-3 flex-wrap" data-chart-empty="turnover" role="status">
+      <span className="text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ color: "var(--text-strong)" }}><LeadIcon e="📈" />Inventory Turnover Rate</span>
+      <span className="text-xs" style={{ color: "var(--text-muted)" }}>Not enough data yet · Turnover shows once stock movement is tracked over time</span>
+    </div>
+  );
+}
+
+// 2026-12-16 (premium-polish #6) — the PO chart tooltip says the month's money in ₹ (₹31.3K, ₹1.2L)
+// and how many POs made it, from the row's own `amount` / `orders` (monthlyPOValue). Display only.
+function POValueTooltip({ active, payload, label, fmt }) {
+  if (!active || !payload?.length) return null;
+  const row = payload[0]?.payload || {};
+  const orders = Number(row.orders) || 0;
+  return (
+    <div className="rounded-xl p-3 text-xs" data-po-value-tip=""
+         style={{ background: "rgba(255,255,255,0.98)", border: "1px solid var(--border-rim)", boxShadow: "0 12px 36px rgba(17,24,39,0.14)" }}>
+      <p className="mb-1 font-semibold text-[12px]" style={{ color: "#64748b" }}>{label}</p>
+      <p className="font-bold text-[13px] tabular-nums" style={{ color: "#0f172a" }}>{fmt(Number(row.amount) || 0)}</p>
+      <p className="text-[12px] tabular-nums" style={{ color: "#64748b" }}>{countOf(orders, "PO")}</p>
+    </div>
   );
 }
 
@@ -86,9 +106,10 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
     catSpend[cat] = (catSpend[cat] || 0) + (Number(li.amount) || 0);
   }));
   const catSpendTotal = Object.values(catSpend).reduce((s, v) => s + v, 0) || 1;
-  const catColors = { Electrical: "#D97706", Mechanical: "#2E50D6", "R&D": "#a78bfa", Other: "#6b7280" };
+  // 2026-12-16 — every category its own colour, fixed by name (chartColors.js); was grey for all but three.
+  const catColors = categoryColors(Object.keys(catSpend));
   const spendByCat = Object.entries(catSpend)
-    .map(([name, val]) => ({ name, value: Math.round((val / catSpendTotal) * 100), color: catColors[name] || "#6b7280" }))
+    .map(([name, val]) => ({ name, value: Math.round((val / catSpendTotal) * 100), color: catColors[name] }))
     .sort((a, b) => b.value - a.value);
 
   // Vendor PO counts from live pos
@@ -122,44 +143,27 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
           <MetricCard label="Active SKUs"     value={totalItems.toString()} delta={critCount > 0 ? `${critCount} critical` : "All healthy"} />
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* 2026-12-16 — the PO chart has the full row; the always-empty turnover card is one slim line below. */}
+        <div className="grid grid-cols-1 gap-3">
           <div className="section-card p-5">
-            <SectionHeader><LeadIcon e="📊" />PO Value by Month (₹K)</SectionHeader>
+            <SectionHeader><LeadIcon e="📊" />PO Value by Month</SectionHeader>
             <ChartSlot height={220} drawIn="analytics">{({ ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Customized }) => (
             <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={monthlyPOTrend} barSize={28}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.08)" />
+              <BarChart data={monthlyPOTrend} maxBarSize={36}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.08)" vertical={false} />
                 <XAxis dataKey="month" tick={{ fill: "#475569", fontSize: 11 }} />
-                <YAxis tick={{ fill: "#475569", fontSize: 11 }} />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar isAnimationActive={false} dataKey="value" name="PO Value (₹K)" fill="#2E50D620" stroke="#2E50D6" strokeWidth={1.5} radius={[3, 3, 0, 0]} />
+                {/* 2026-12-16 — ticks in money (₹40K, ₹1.2L), not bare thousands. Display only: the bar is still `value` (₹K). */}
+                <YAxis tick={{ fill: "#475569", fontSize: 11 }} width={56} tickFormatter={(v) => fmtVal((Number(v) || 0) * 1000)} />
+                <Tooltip content={<POValueTooltip fmt={fmtVal} />} cursor={{ fill: "rgba(46,80,214,0.06)" }} />
+                {/* 2026-12-16 — solid accent bars (were 12% tint + outline, read as empty boxes). */}
+                <Bar isAnimationActive={false} dataKey="value" name="PO Value (₹K)" fill="#2E50D6" radius={[4, 4, 0, 0]} />
                 {activePOs.length === 0 && <Customized component={ChartEmptyNote} />}
               </BarChart>
             </ResponsiveContainer>
             )}</ChartSlot>
           </div>
 
-          <div className="section-card p-5">
-            <SectionHeader><LeadIcon e="📈" />Inventory Turnover Rate</SectionHeader>
-            <ChartSlot height={220} drawIn="analytics">{({ ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Customized }) => (
-            <ResponsiveContainer width="100%" height={220}>
-              <AreaChart data={[]}>
-                <defs>
-                  <linearGradient id="tGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.2} />
-                    <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.08)" />
-                <XAxis dataKey="month" tick={{ fill: "#475569", fontSize: 11 }} />
-                <YAxis hide tick={{ fill: "#475569", fontSize: 11 }} domain={[3.5, 7]} />
-                <Tooltip content={<CustomTooltip />} />
-                <Area isAnimationActive={false} type="monotone" dataKey="rate" name="Turnover" stroke="#a78bfa" fill="url(#tGrad)" strokeWidth={2} dot={{ fill: "#a78bfa", r: 4 }} />
-                <Customized component={TurnoverEmptyNote} />
-              </AreaChart>
-            </ResponsiveContainer>
-            )}</ChartSlot>
-          </div>
+          <TurnoverEmptyNote />
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -170,8 +174,8 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
                 <ChartSlot height={180} drawIn="analytics">{({ ResponsiveContainer, PieChart, Pie, Cell, Tooltip }) => (
                 <ResponsiveContainer width="100%" height={180}>
                   <PieChart>
-                    <Pie isAnimationActive={false} data={spendByCat} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" stroke="none">
-                      {spendByCat.map((entry, i) => <Cell key={i} fill={entry.color + "80"} stroke={entry.color} strokeWidth={1.5} />)}
+                    <Pie isAnimationActive={false} data={spendByCat} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" stroke="none" paddingAngle={spendByCat.length > 1 ? 2 : 0}>
+                      {spendByCat.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                     </Pie>
                     <Tooltip content={<CustomTooltip />} />
                   </PieChart>
@@ -204,7 +208,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
                   <XAxis type="number" tick={{ fill: "#475569", fontSize: 10 }} />
                   <YAxis type="category" dataKey="name" tick={{ fill: "#475569", fontSize: 10 }} width={55} />
                   <Tooltip content={<CustomTooltip />} />
-                  <Bar isAnimationActive={false} dataKey="count" name="PO Count" fill="#22c55e20" stroke="#22c55e" strokeWidth={1.5} radius={[0, 3, 3, 0]} />
+                  <Bar isAnimationActive={false} dataKey="count" name="PO Count" fill="#15803d" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
               )}</ChartSlot>
@@ -221,8 +225,8 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
             <ChartSlot height={180} drawIn="analytics">{({ ResponsiveContainer, PieChart, Pie, Cell, Tooltip }) => (
             <ResponsiveContainer width="100%" height={180}>
               <PieChart>
-                <Pie isAnimationActive={false} data={stockDist} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" stroke="none">
-                  {stockDist.map((entry, i) => <Cell key={i} fill={entry.color + "60"} stroke={entry.color} strokeWidth={2} />)}
+                <Pie isAnimationActive={false} data={stockDist} cx="50%" cy="50%" innerRadius={45} outerRadius={70} dataKey="value" stroke="none" paddingAngle={stockDist.filter((d) => d.value > 0).length > 1 ? 2 : 0}>
+                  {stockDist.map((entry, i) => <Cell key={i} fill={entry.color} />)}
                 </Pie>
                 <Tooltip content={<CustomTooltip />} />
               </PieChart>

@@ -22,6 +22,7 @@ import { buildPriceHistory, costlierLines, costlierLabel } from "../../utils/pri
 import { sortVendorLinks } from "../../utils/vendorPreference.js";
 import { sameId } from "../../utils/sameId.js";
 import { LowStockDraftsSheet } from "./LowStockDraftsSheet.jsx";
+import { pipelineStageTabs, activeStageIndex } from "./pipelineStages.js";
 import { LOW_STOCK_DRAFTS_BUTTON, canCreateLowStockDrafts, lowStockRecommendedQty, groupLowStockByVendor, createLowStockDrafts, lowStockDraftsAuditEntry } from "./lowStockDrafts.js";
 
 // ─── ORDER PIPELINE PAGE ─────────────────────────────────────────────────────
@@ -82,6 +83,36 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   useEffect(() => {
     try { localStorage.setItem(VIEW_MODE_KEY, viewMode); } catch {}
   }, [viewMode]);
+  // 2026-12-16 (premium-polish #11) — phone stage switcher (pipelineStages.js). Display only: it scrolls
+  // the board to a column; the board, its columns and every button stay exactly as they are.
+  const boardRef = useRef(null);
+  const [activeStage, setActiveStage] = useState(0);
+  const stageScrollRaf = useRef(0);
+  const boardGeometry = () => {
+    const el = boardRef.current;
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    const cols = [...el.querySelectorAll("[data-pipeline-col]")];
+    const lefts = cols.map((c) => c.getBoundingClientRect().left - box.left + el.scrollLeft);
+    const pad = parseFloat(getComputedStyle(el).paddingLeft) || 0;
+    return { el, lefts, pad };
+  };
+  const onBoardScroll = () => {
+    if (stageScrollRaf.current) return;
+    stageScrollRaf.current = requestAnimationFrame(() => {
+      stageScrollRaf.current = 0;
+      const g = boardGeometry();
+      if (g) setActiveStage(activeStageIndex(g.el.scrollLeft, g.lefts, g.pad));
+    });
+  };
+  useEffect(() => () => { if (stageScrollRaf.current) cancelAnimationFrame(stageScrollRaf.current); }, []);
+  const goToStage = (i) => {
+    const g = boardGeometry();
+    setActiveStage(i);
+    if (!g || g.lefts[i] == null) return;
+    const reduce = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    g.el.scrollTo({ left: Math.max(0, g.lefts[i] - g.pad), behavior: reduce ? "auto" : "smooth" });
+  };
   // Search state — kept here so switching view modes doesn't lose filters.
   const [searchQ,            setSearchQ]            = useState("");
   const [searchStatus,       setSearchStatus]       = useState("all");
@@ -361,11 +392,23 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           onOpenPO={(po) => setViewPO(po)}
         />
       ) : (
-      <div className="flex-1 overflow-x-auto overflow-y-hidden p-5">
+      <>
+      {/* Phone only (CSS shows it under 768 px): the 5 stages with their counts; a tap scrolls the board there. */}
+      <nav className="pipe-stages" data-pipeline-stages="" aria-label="Pipeline stages">
+        {pipelineStageTabs({ low: lowStock.length, approval: approvalPOs.length, order: makeOrderPOs.length, followup: enrichedFU.length, received: receivedPOs.length })
+          .map((st, i) => (
+            <button key={st.id} type="button" onClick={() => goToStage(i)} aria-current={activeStage === i ? "true" : undefined}
+                    aria-label={`${st.title}: ${st.count}`} className="pipe-stage" data-no-min="">
+              <span className="pipe-stage-count tabular-nums">{st.count}</span>
+              <span className="pipe-stage-label">{st.short}</span>
+            </button>
+          ))}
+      </nav>
+      <div className="flex-1 overflow-x-auto overflow-y-hidden p-5" ref={boardRef} onScroll={onBoardScroll}>
         <div className="flex gap-4 h-full" style={{ minWidth: "1160px" }}>
 
           {/* ─ Col 1: Low Stock ─ */}
-          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]">
+          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="1">
             <ColHdr icon="🔴" title="Low Stock" count={lowStock.length} color="#ef4444" />
             {lowStock.length > 0 && canCreateLowStockDrafts(canDo) && (
               <button type="button" onClick={openLowStockDrafts} data-low-stock-drafts-open=""
@@ -472,7 +515,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           </div>
 
           {/* ─ Col 2: PO Approval ─ */}
-          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]">
+          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="2">
             <ColHdr icon="⏳" title="PO Approval" count={approvalPOs.length} color="#D97706" />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {approvalPOs.length === 0 && <div className="text-center py-10 text-[11px] text-slate-600"><div className="empty-glyph-sm mb-2"><Glyph e="✅" size={20} /></div>No POs awaiting approval</div>}
@@ -513,7 +556,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           </div>
 
           {/* ─ Col 3: Make Order ─ */}
-          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]">
+          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="3">
             <ColHdr icon="📦" title="Make Order" count={makeOrderPOs.length} color="#2E50D6" />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {makeOrderPOs.length === 0 && <div className="text-center py-10 text-[11px] text-slate-600"><div className="empty-glyph-sm mb-2"><Glyph e="📋" size={20} /></div>No approved POs to order</div>}
@@ -546,7 +589,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           </div>
 
           {/* ─ Col 4: Follow Up ─ */}
-          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]">
+          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="4">
             <ColHdr icon="🔔" title="Follow Up" count={enrichedFU.length} color="#a78bfa" />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {enrichedFU.length === 0 && <div className="text-center py-10 text-[11px] text-slate-600"><div className="empty-glyph-sm mb-2"><Glyph e="📭" size={20} /></div>No active follow-ups</div>}
@@ -617,7 +660,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
           </div>
 
           {/* ─ Col 5: Received ─ */}
-          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]">
+          <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="5">
             <ColHdr icon="✅" title="Received" count={receivedPOs.length} color="#22c55e" />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {receivedPOs.length === 0 && (
@@ -656,6 +699,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
         </div>
       </div>
+      </>
       )}
 
       {/* ── IDEA-1: Draft POs for low stock (preview → drafts through onCreatePO) ── */}
