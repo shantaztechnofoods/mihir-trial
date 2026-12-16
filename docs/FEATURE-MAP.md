@@ -643,6 +643,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Pending acceptance** section at the top `MachinePage.jsx:2324`; **Departments that have been called** `MachinePage.jsx:2583`; **released off the rack, waiting to be picked up** `MachinePage.jsx:2489`.
 * **Pending Jobs** section `MachinePage.jsx:2289` and the issue detail popup `MachinePage.jsx:2686`.
 * **Delay reasons card** "Why machines got delayed" (period filter; `DelayReasonsCard.jsx:40`, `utils/delayReasons.js`) `MachinePage.jsx:2787`.
+  With 0 reasons in the period it is ONE compact line ("0 reasons this month · Late right now: N (red, only if N>0) · Show ›", `data-delay-compact`); tapping it shows the full card (2026-12-16).
 * **Arrival alert sound** on/off `MachinePage.jsx:1997`.
 * **Production Rack View** `MachinePage.jsx:2790`: physical racks by tier/family/column with crate faces `MachinePage.jsx:2886`; each crate shows whether the BOM
   **can be filled** — since 2026-12-07 Fill Rack is never hidden because of stock: `bomFillCheck(...).fillable`; short / unknown parts are issued as far as stock goes and the rest become "Part not issued at BOM Outward" pending jobs (Stores, owed, `raiseNotIssuedJobs`), shown as "Missing: <part> × qty" on the rack face (`data-rack-missing`) and the production card (`data-card-missing`), received later through Part received (`bomFillCheck`, `utils/rackSlots.js:245`, `MachinePage.jsx:2846`); **Fill Rack** on an empty unit `:2965`
