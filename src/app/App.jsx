@@ -49,6 +49,7 @@ import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
 import { adoptShared } from "../realtime/shareStructure.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
 import { isReadyPopupRole, newReadySince, readyAtOf, trialSignedBy, readLastSeenReady } from "../utils/readyPopup.js";
+import { isReadyCardClaimed } from "../shared/readyCardClaim.js";   // 2026-12-16 (owner): one Machine Ready card, not two toasts
 import { runHealthChecks } from "../utils/dataHealth.js";
 import { backupAlert } from "../utils/backupHealth.js";
 import { fetchBackupHealth } from "../stores/backupHealthStore.js";
@@ -897,6 +898,7 @@ export default function App() {
       if (r.readyAt < readySeen.since) continue;
       const key = String(r.machine.id);
       if (readyToasted.current.has(key)) continue;
+      if (isReadyCardClaimed(key)) continue;   // 2026-12-16 (owner): this user's own accept into Ready shows the Machine Ready card instead
       readyToasted.current.add(key);
       const m = r.machine;
       addToast("success", `🎉 Machine Ready: ${m.bomLabel || m.bomKey || ""}`,
