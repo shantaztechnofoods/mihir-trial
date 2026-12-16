@@ -646,6 +646,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * **Pending acceptance** section at the top `MachinePage.jsx:2324`; **Departments that have been called** `MachinePage.jsx:2583`; **released off the rack, waiting to be picked up** `MachinePage.jsx:2489`.
 * **Pending Jobs** section `MachinePage.jsx:2289` and the issue detail popup `MachinePage.jsx:2686`.
 * **Delay reasons card** "Why machines got delayed" (period filter; `DelayReasonsCard.jsx:40`, `utils/delayReasons.js`) `MachinePage.jsx:2787`.
+  With 0 reasons in the period it is ONE compact line ("0 reasons this month · Late right now: N (red, only if N>0) · Show ›", `data-delay-compact`); tapping it shows the full card (2026-12-16).
 * **Arrival alert sound** on/off `MachinePage.jsx:1997`.
 * **Production Rack View** `MachinePage.jsx:2790`: physical racks by tier/family/column with crate faces `MachinePage.jsx:2886`; each crate shows whether the BOM
   **can be filled** — since 2026-12-07 Fill Rack is never hidden because of stock: `bomFillCheck(...).fillable`; short / unknown parts are issued as far as stock goes and the rest become "Part not issued at BOM Outward" pending jobs (Stores, owed, `raiseNotIssuedJobs`), shown as "Missing: <part> × qty" on the rack face (`data-rack-missing`) and the production card (`data-card-missing`), received later through Part received (`bomFillCheck`, `utils/rackSlots.js:245`, `MachinePage.jsx:2846`); **Fill Rack** on an empty unit `:2965`
@@ -785,6 +786,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   or keyboard focus brings the full bar back. Programmatic scrolls never collapse it; prefers-reduced-motion switches instantly; laptop
   and tablet unchanged. Every button keeps its own handler and gate. `installCompactHeader` (run by `useMtMotion`; `MachinePage.jsx` unchanged) / `nextHeaderCollapsed` / `createHeaderController` (`mtHeader.js`),
   `mtHeader.css`. Tests `tests/mtCompactHeader.test.mjs`, `tests/e2e/mt-compact-header.mjs`.
+* **Trial Certificate fast entry** (owner 2026-12-16 10:26, UI only; power-5 video ideas 1, 2, 4, 5): in the "Parameter Set Value"
+  grid (Standard and template form, desktop table) Enter moves down the same Speed column, at the column end to the top of the next
+  column; Shift+Enter goes up; Enter never submits (`tcGridKeyDown`, `tcGridNextIndex`, `tcGridNav.js`). The Standard grid boxes get
+  `inputMode="decimal"` (number keyboard; stored values and checks unchanged). No auto-fill. Test `tests/tcGridNav.test.mjs`.
 * **Motion pack** (owner 2026-12-15 23:37, UI only, logic unchanged; scout items 1, 2, 3, 5, 7, 8): the Trial Certificate form enters /
   leaves like the other sheets (laptop dim + scale .97, phone a 24 px rise, each phone step fades up; no blur on a full-screen phone form or
   `wu-lite`); a dragged phone sheet fades its dim with the finger, rubber-bands upward and a flick closes in 140–240 ms (`installSheetGestures`,

@@ -35,6 +35,43 @@ export function DelayReasonsCard({ machines = [], handovers = [], pendingItems =
   const periodLabel = (DELAY_PERIODS.find((x) => x.key === period) || DELAY_PERIODS[0]).label;
   const max = Math.max(1, ...data.byReason.map((r) => r.count));
   const waitingParts = (pendingItems || []).filter((p) => pendingItemIsOpen(p) && pendingItemIsPart(p)).length;
+  // 2026-12-16 (owner, power-5 video idea) — with 0 delay reasons in the period
+  // the card is ONE compact line: "Why machines got delayed · 0 reasons this
+  // month · Late right now: N · Show ›". Tapping it shows the full card below
+  // (same tabs, texts and hooks as before). With reasons > 0 nothing changes.
+  const [zeroShown, setZeroShown] = useState(false);
+  if (data.total === 0 && !zeroShown) {
+    return (
+      <div className="section-card no-lift delay-card px-4 py-2 sm:px-5" data-delay-card data-delay-compact>
+        <button type="button" data-delay-toggle data-delay-show aria-expanded={false}
+                onClick={() => { setZeroShown(true); if (!open) toggle(); }}
+                className="w-full flex items-center gap-x-2 gap-y-0.5 flex-wrap text-left text-[13px]" style={{ minHeight: 44 }}>
+          <Hourglass size={14} aria-hidden="true" style={{ color: "#475569", flexShrink: 0 }} />
+          <span className="font-bold" style={{ color: "var(--text-strong)" }}>Why machines got delayed</span>
+          <span aria-hidden="true" style={{ color: "var(--text-dim)" }}>·</span>
+          <span data-delay-total-zero style={{ color: "var(--text-dim)" }}>0 reasons {periodLabel.toLowerCase()}</span>
+          <span className="sr-only" data-delay-subtitle>Reasons recorded {periodLabel.toLowerCase()}</span>
+          {lateNow > 0 ? (
+            <>
+              <span aria-hidden="true" style={{ color: "var(--text-dim)" }}>·</span>
+              <span className="font-semibold" data-delay-late-now style={{ color: "#b91c1c" }}>Late right now: <span className="tabular-nums">{lateNow}</span></span>
+            </>
+          ) : (
+            <span className="sr-only" data-delay-late-now>Late right now: <span className="tabular-nums">{lateNow}</span></span>
+          )}
+          {waitingParts > 0 && (
+            <>
+              <span aria-hidden="true" style={{ color: "var(--text-dim)" }}>·</span>
+              <span data-delay-waiting-parts className="font-semibold" style={{ color: "var(--text-dim)" }}>
+                Right now {waitingParts} part{waitingParts === 1 ? " is" : "s are"} still awaited (Pending Jobs).
+              </span>
+            </>
+          )}
+          <span className="ml-auto font-semibold whitespace-nowrap" style={{ color: "#2640B0" }}>Show ›</span>
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="section-card no-lift delay-card p-4 sm:p-5" data-delay-card>
       <button type="button" onClick={toggle} aria-expanded={open} data-delay-toggle
