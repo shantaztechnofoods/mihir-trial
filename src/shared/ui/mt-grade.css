@@ -67,29 +67,40 @@
   /* meta 12: every arbitrary size below 12 px */
   html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
     .mjs-hold-meta, .mjs-rnote-head, .mjs-col-n, .mjs-code, .mjs-crit, .mjs-serials, .mjs-dept-hold, .mjs-dept-n, .mjs-sub-t, .mjs-remark, .mjs-must, .mjs-inline-t, .mjs-recv-sign label,
-    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-n, .rcs-fix-note, .m3d-text-btn, .mt-chip, .wu-eyebrow, .mjs-card-btn, .m3d-badge) {
+    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-n, .rcs-fix-note, .m3d-text-btn, .mt-chip, .wu-eyebrow, .mjs-card-btn, .m3d-badge):not(.rack-panel [role="tablist"], .rack-panel [role="tablist"] *) {
     font-size: var(--mt-fs-meta) !important;
   }
   html body .mt-premium .m3d-badge { font-family: var(--font-ui) !important; font-weight: var(--mt-fw-strong) !important; line-height: 14px !important; }
   /* staff step bar labels and counts (12.5 px from world-ui) sit on the 12 px step */
   html body .mt-premium:not(#_) :is(.wu-step-l, .wu-count) { font-size: var(--mt-fs-meta) !important; }
   /* small 14: 12.5–13.5 px */
-  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop):not(#_) :is(.wu-cardbtn, .mtx-today-item, .mtx-today-lead, .wu-hero-k, .wu-section-hint, .wu-timer, .wu-chip, .wu-alert, .page-header h1 + p, .text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]) {
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop):not(#_) :is(.wu-cardbtn, .mtx-today-item, .mtx-today-lead, .wu-hero-k, .wu-section-hint, .wu-timer, .wu-chip, .wu-alert, .text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]):not(.rack-panel [role="tablist"], .rack-panel [role="tablist"] *) {
     font-size: var(--mt-fs-sm) !important;
   }
   html body .app-shell .mt-premium .mt-kpis .mt-kpi-label { font-size: var(--mt-fs-sm) !important; }
   /* body 16: 15–19 px and text-lg */
-  html body .mt-premium:not(#_) :is(.text-\[16px\], .wu-title, .wu-btn, .wu-sent, .wu-mydash, .wu-section-title, .text-\[15px\], .text-\[15\.5px\], .text-\[17px\], .text-\[18px\], .text-\[19px\], .text-lg, .rcs-sheet-title, [style*="font-size: 15px"], [style*="font-size: 17px"], [style*="font-size: 18px"]) {
+  html body .mt-premium:not(#_) :is(.text-\[16px\], .wu-title, .wu-btn, .wu-sent, .wu-mydash, .wu-section-title, .text-\[15px\], .text-\[15\.5px\], .text-\[17px\], .text-\[18px\], .text-\[19px\], .text-lg, .rcs-sheet-title, [style*="font-size: 15px"], [style*="font-size: 17px"], [style*="font-size: 18px"]):not(.rack-panel [role="tablist"], .rack-panel [role="tablist"] *) {
     font-size: var(--mt-fs-md) !important;
   }
   html body .rcs-sheet-backdrop .rcs-sheet-title { font-size: var(--mt-fs-md) !important; }
   /* large 24: page title, KPI numbers, big counts (the 40/48 px star row in
      My Dashboard is a glyph meter, not text, and keeps its size) */
-  html body .mt-premium:not(#_) :is(.wu-step-n, .wu-hero-dept, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-\[22px\], .text-\[26px\], .text-\[30px\], .mt-kpi-value, .page-header h1) {
+  html body .mt-premium:not(#_) :is(.wu-step-n, .wu-hero-dept, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-\[22px\], .text-\[26px\], .text-\[30px\], .mt-kpi-value) {
     font-size: var(--mt-fs-lg) !important; line-height: var(--mt-lh-lg) !important;
     font-weight: var(--mt-fw-strong) !important; letter-spacing: -0.01em !important;
   }
   html body .mt-premium :is(.leading-none, .leading-tight).mt-kpi-value { line-height: 1 !important; }
+  /* Phones (<= 430 px) keep two things at their own size (CI 2026-12-16): the slim
+     collapsed Machine Tracker header (mtHeader.css, <= 64 px) and the Rack Details tab row
+     (four tabs must fit at 390 px). From 431 px up they join the scale. */
+  @media (min-width: 430.02px) {
+    html body .mt-premium:not(#_) .page-header h1 {
+      font-size: var(--mt-fs-lg) !important; line-height: var(--mt-lh-lg) !important;
+      font-weight: var(--mt-fw-strong) !important; letter-spacing: -0.01em !important;
+    }
+    html body .mt-premium:not(#_) .page-header h1 + p { font-size: var(--mt-fs-sm) !important; }
+    html body .mt-premium:not(#_) .rack-panel [role="tablist"] :is([role="tab"], .text-\[12\.5px\]) { font-size: var(--mt-fs-sm) !important; }
+  }
   html body .mt-premium .page-header h1 { color: var(--ink, #0B1220); }
   /* tracking: no tight -0.03/-0.04 em; uppercase labels open to +0.02 em */
   html body .mt-premium :is(.tracking-\[-0\.03em\], .tracking-\[-0\.04em\], .tracking-\[-0\.02em\], .tracking-tight, .tracking-tighter):not(.mt-kpi-value):not(h1) { letter-spacing: 0 !important; }
