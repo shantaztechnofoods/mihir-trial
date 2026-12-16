@@ -97,3 +97,12 @@ test("Order Pipeline renders the stage switcher above the same 5 columns", () =>
   assert.match(css, /\.pipe-stages \{ display: none; \}/, "the switcher must stay hidden on desktop / tablet");
   assert.match(css, /@media screen and \(max-width: 767\.98px\)/);
 });
+
+// Fix 2026-12-16 (Trial main e2e big-ui shard 6/7): the phone stage switcher labels were 11.5 px;
+// the phone rule is no text under 12 px.
+test("Order Pipeline phone stage labels are at least 12 px", () => {
+  const css = readFileSync(new URL("../src/modules/order-pipeline/order-pipeline.css", import.meta.url), "utf8");
+  const m = css.match(/\.pipe-stage-label\s*\{[^}]*font-size:\s*([\d.]+)px/);
+  assert.ok(m, "pipe-stage-label sets a px font-size");
+  assert.ok(Number(m[1]) >= 12, `pipe-stage-label is ${m[1]} px, must be >= 12`);
+});
