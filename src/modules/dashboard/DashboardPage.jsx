@@ -183,22 +183,6 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     { label: "Pending Approvals", value: poCounts.awaitingApproval,                              Icon: ClipboardList,color: "#2E50D6", nav: "pipeline",   sub: "awaiting approval",               alert: poCounts.awaitingApproval > 0 },
     { label: "In Follow Up",      value: followUps.length,                                       Icon: PhoneCall,    color: "#6d28d9", nav: "pipeline",   sub: "orders tracked" },
   ];
-  // 2026-12-16 (premium-polish #2) — each tile's full definition moves into its tooltip + aria-description
-  // (KPI_HINTS), and the two long definition captions show a short word instead (KPI_CAPTIONS). `sub` keeps
-  // the definition text; every caption that carries a number (safe / warning / open) is shown unchanged.
-  const KPI_HINTS = {
-    "Total SKUs": "Every item in Item Master. Below: how many are Safe.",
-    "Critical Stock": "Items out of stock or below 15% of their minimum. Below: how many are Low (at or below minimum).",
-    "Pending POs": "Approved or ordered POs not fully received yet (a partly received PO still counts).",
-    "Open PO Value": "Money in POs not yet received and not rejected. Below: how many POs that is.",
-    "In Production": "Machines with BOM issued or in a department, not Ready yet.",
-    "Machines Ready": "Machines at stage Ready, or completed.",
-    "Pending Materials": "Pending stock lines still waiting for material.",
-    "Pending Approvals": "POs in pending, review or draft: awaiting approval.",
-    "In Follow Up": "Orders being followed up with the vendor.",
-  };
-  const KPI_CAPTIONS = { "Pending POs": "to receive", "In Production": "being built" };
-  for (const k of kpis) { k.hint = KPI_HINTS[k.label] || k.sub; k.caption = KPI_CAPTIONS[k.label] || k.sub; }
 
   // 2026-12-06 — PO tiles only for roles that can open Order Pipeline.
   const kpisShown = showPOs ? kpis : kpis.filter((k) => k.nav !== "pipeline");
@@ -250,7 +234,6 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
         {(() => {
           const tile = (kpi, big) => (
             <button key={kpi.label} onClick={() => go(kpi.nav)} aria-disabled={!canOpen(kpi.nav) || undefined}
-              title={kpi.hint} aria-description={kpi.hint}
               className={`dash-tile group${big ? " dash-tile--lg" : ""}`} style={{ cursor: canOpen(kpi.nav) ? undefined : "default" }}>
               <div className="dash-tile-head">
                 <kpi.Icon size={big ? 18 : 16} strokeWidth={2} aria-hidden="true" className="dash-tile-icon" />
@@ -261,7 +244,7 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
               </div>
               <CountUpValue value={kpi.value} className="dash-tile-value" intro="dash" />
               <div className="dash-tile-label">{kpi.label}</div>
-              <div className="dash-tile-sub">{kpi.caption}</div>
+              <div className="dash-tile-sub">{kpi.sub}</div>
             </button>
           );
           return (

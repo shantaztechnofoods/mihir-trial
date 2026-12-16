@@ -1,7 +1,5 @@
-// 2026-12-16 — feat/dashboard-polish (premium-polish.md #2, #3, #4, #6, #11). UI only.
+// 2026-12-16 — feat/dashboard-polish (premium-polish.md #3, #6, #11). UI only.
 //  (a) Analytics: every PO category gets its own colour (was grey for all but three).
-//  (b) Analytics: the always-empty "Inventory Turnover Rate" half-row is one slim honest line.
-//  (c) Dashboard: KPI definitions live in the tile's tooltip + aria-description; numbers unchanged.
 //  (d) Order Pipeline: phone stage switcher (pure helpers here; the e2e suites check it is on screen).
 //  (e) Analytics: PO chart has ₹ axis ticks, a ₹ tooltip and solid bars.
 import { test } from "node:test";
@@ -13,7 +11,6 @@ import { PIPELINE_STAGES, pipelineStageTabs, activeStageIndex } from "../src/mod
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const jsx = loadJsx({
-  Dash: "src/modules/dashboard/DashboardPage.jsx",
   Analytics: "src/modules/analytics/AnalyticsPage.jsx",
 });
 
@@ -63,19 +60,6 @@ test("Analytics page uses categoryColors and draws each category's legend square
   assert.ok(!catSquares.includes(OTHER_COLOR));
 });
 
-// ── (b) turnover: one slim, honest line ────────────────────────────────────
-test("Inventory Turnover is a slim note (no empty chart, no sample figures); the PO chart has the full row", async () => {
-  const src = read("src/modules/analytics/AnalyticsPage.jsx");
-  assert.doesNotMatch(src, /<AreaChart data=\{\[\]\}>/, "the always-empty turnover chart is back");
-  assert.doesNotMatch(src, /turnoverData\}/, "turnover must never plot the sample figures");
-  const { render, Analytics } = await jsx;
-  const html = render(Analytics.AnalyticsPage, { items: {}, pos: [] });
-  assert.match(html, /data-chart-empty="turnover"/);
-  assert.match(html, /Inventory Turnover Rate/);
-  assert.match(html, /Not enough data yet/);
-  assert.match(html, /PO Value by Month/);
-});
-
 // ── (e) PO chart craft ─────────────────────────────────────────────────────
 test("PO Value chart: ₹ ticks via fmtVal, a ₹ + PO-count tooltip, solid bars", () => {
   const src = read("src/modules/analytics/AnalyticsPage.jsx");
@@ -83,30 +67,6 @@ test("PO Value chart: ₹ ticks via fmtVal, a ₹ + PO-count tooltip, solid bars
   assert.match(src, /<Tooltip content=\{<POValueTooltip fmt=\{fmtVal\} \/>\}/);
   assert.match(src, /dataKey="value" name="PO Value \(₹K\)" fill="#2E50D6"/);
   assert.doesNotMatch(src, /fill="#2E50D620"/, "PO bars are a 12% tint again");
-});
-
-// ── (c) KPI tiles: definition in tooltip / aria-description ────────────────
-test("Dashboard KPI tiles keep every number and put the definition in title + aria-description", async () => {
-  const src = read("src/modules/dashboard/DashboardPage.jsx");
-  assert.match(src, /title=\{kpi\.hint\} aria-description=\{kpi\.hint\}/);
-  assert.match(src, /<div className="dash-tile-sub">\{kpi\.caption\}<\/div>/);
-  const { render, Dash } = await jsx;
-  const items = { A: [{ code: "A1", name: "Bolt", stock: 0, min: 5, status: "critical" }, { code: "A2", name: "Nut", stock: 4, min: 5, status: "warning" },
-    { code: "A3", name: "Pin", stock: 50, min: 5, status: "safe" }] };
-  const pos = [{ id: "PO-1", status: "approved", amount: 1000, lineItems: [] }, { id: "PO-2", status: "pending", amount: 500, lineItems: [] }];
-  const html = render(Dash.DashboardPage, { canView: () => true, items, pos });
-  for (const label of ["Total SKUs", "Critical Stock", "Pending POs", "Open PO Value", "In Production", "Machines Ready", "Pending Materials", "Pending Approvals", "In Follow Up"]) {
-    assert.match(html, new RegExp(`dash-tile-label">${label}<`), `tile ${label} missing`);
-  }
-  assert.match(html, /aria-description="Approved or ordered POs not fully received yet/);
-  assert.match(html, /title="POs in pending, review or draft: awaiting approval\."/);
-  // number captions are shown unchanged
-  assert.match(html, /dash-tile-sub">1 safe</);
-  assert.match(html, /dash-tile-sub">1 warning</);
-  // long definitions are short on screen, full in the tooltip
-  assert.match(html, /dash-tile-sub">to receive</);
-  assert.match(html, /dash-tile-sub">being built</);
-  assert.ok((html.match(/class="dash-tile[ "]/g) || []).length >= 9);
 });
 
 // ── (d) Order Pipeline phone stage switcher ────────────────────────────────

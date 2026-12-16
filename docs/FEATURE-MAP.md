@@ -194,8 +194,6 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Pure maths `utils/ownerBrief.js` (`computeOwnerBrief`), tests `tests/ownerBrief.test.mjs`, `tests/e2e/owner-brief.mjs`. Display only.
 * **Nine KPI tiles**, each tile opens its page `DashboardPage.jsx:134-142`, `DashboardPage.jsx:186`: Total SKUs, Critical Stock, Pending POs, Open PO Value,
   In Production, Machines Ready, Pending Materials, Pending Approvals, In Follow Up.
-  Since 2026-12-16 (premium-polish #2, UI only) each tile's definition is its tooltip + `aria-description` (`KPI_HINTS`); the
-  visible caption stays short ("to receive", "being built" via `KPI_CAPTIONS`; captions with a number are unchanged).
   Since 2026-12-11 (owner 11:47) each PO tile counts its own statuses (`dashboardPOCounts` in `dashboardStats.js`): Pending Approvals =
   pending / review / draft ("awaiting approval"), Pending POs = approved / ordered ("approved, not received"). In Production / Machines Ready
   and the Production overview line use one rule (`machineCounts`: Ready = completed or at stage Ready, `isReadyMachine`; in progress = the rest, BOM Issued included).
@@ -1098,7 +1096,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
 * 2026-12-16 (premium-polish, UI only): **Spend by Category** gives every category its own colour, fixed by name
   (`categoryColors` in `chartColors.js`; Mechanical blue, Electrical amber, R&D violet, others one validated order; only "Other"
   is grey). **PO Value by Month** has ₹ axis ticks, a tooltip with the month's ₹ and PO count (`POValueTooltip`) and solid
-  bars, and takes the full row; **Inventory Turnover Rate** (no data source yet) is one slim line under it (`TurnoverEmptyNote`).
+  bars. The Inventory Turnover Rate card is unchanged.
 * Header buttons "All time", "Email Report", "Download PDF" had no click action and are now **hidden** (`tests/deadButtons.test.mjs` keeps them out until a handler exists).
 
 ---

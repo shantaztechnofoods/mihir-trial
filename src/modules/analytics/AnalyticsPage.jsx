@@ -37,16 +37,13 @@ function ChartEmptyNote({ width, height }) {
   );
 }
 // Inventory turnover has no data source yet: it never plots sample figures.
-// 2026-12-16 (premium-polish #4) — it was a half-row chart card that was ALWAYS empty (an empty
-// AreaChart with this note drawn inside). Turnover needs stock value over time, which no store keeps
-// yet, so nothing is computed here: the card is now one slim, honest line under the PO chart, and the
-// PO chart gets the full row.
-function TurnoverEmptyNote() {
+function TurnoverEmptyNote({ width, height }) {
+  const cx = (width || 0) / 2, cy = (height || 0) / 2;
   return (
-    <div className="section-card px-5 py-3 flex items-center gap-3 flex-wrap" data-chart-empty="turnover" role="status">
-      <span className="text-[13px] font-semibold inline-flex items-center gap-1.5" style={{ color: "var(--text-strong)" }}><LeadIcon e="📈" />Inventory Turnover Rate</span>
-      <span className="text-xs" style={{ color: "var(--text-muted)" }}>Not enough data yet · Turnover shows once stock movement is tracked over time</span>
-    </div>
+    <g data-chart-empty="turnover">
+      <text x={cx} y={cy - 4} textAnchor="middle" style={{ fill: "var(--text-strong)", fontSize: 12.5, fontWeight: 600 }}>Not enough data yet</text>
+      <text x={cx} y={cy + 16} textAnchor="middle" style={{ fill: "var(--text-muted)", fontSize: 12 }}>Turnover shows once stock movement is tracked over time</text>
+    </g>
   );
 }
 
@@ -143,8 +140,7 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
           <MetricCard label="Active SKUs"     value={totalItems.toString()} delta={critCount > 0 ? `${critCount} critical` : "All healthy"} />
         </div>
 
-        {/* 2026-12-16 — the PO chart has the full row; the always-empty turnover card is one slim line below. */}
-        <div className="grid grid-cols-1 gap-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="section-card p-5">
             <SectionHeader><LeadIcon e="📊" />PO Value by Month</SectionHeader>
             <ChartSlot height={220} drawIn="analytics">{({ ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Customized }) => (
@@ -163,7 +159,27 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
             )}</ChartSlot>
           </div>
 
-          <TurnoverEmptyNote />
+          <div className="section-card p-5">
+            <SectionHeader><LeadIcon e="📈" />Inventory Turnover Rate</SectionHeader>
+            <ChartSlot height={220} drawIn="analytics">{({ ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Customized }) => (
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={[]}>
+                <defs>
+                  <linearGradient id="tGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#a78bfa" stopOpacity={0.2} />
+                    <stop offset="95%" stopColor="#a78bfa" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(17,24,39,0.08)" />
+                <XAxis dataKey="month" tick={{ fill: "#475569", fontSize: 11 }} />
+                <YAxis hide tick={{ fill: "#475569", fontSize: 11 }} domain={[3.5, 7]} />
+                <Tooltip content={<CustomTooltip />} />
+                <Area isAnimationActive={false} type="monotone" dataKey="rate" name="Turnover" stroke="#a78bfa" fill="url(#tGrad)" strokeWidth={2} dot={{ fill: "#a78bfa", r: 4 }} />
+                <Customized component={TurnoverEmptyNote} />
+              </AreaChart>
+            </ResponsiveContainer>
+            )}</ChartSlot>
+          </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
