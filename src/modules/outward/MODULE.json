@@ -52,6 +52,7 @@
     "shared/components/OfflineRetry.jsx",
     "shared/components/UndoEntryControl.jsx",
     "shared/components/useProgressiveCount.js",
+    "shared/displayDay.js",
     "shared/format.js",
     "shared/inFlightLock.js",
     "shared/num.js",

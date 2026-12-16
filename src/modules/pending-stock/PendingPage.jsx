@@ -8,6 +8,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { pendingOrderStatus, pendingOrderLabel } from "../../utils/pendingOrderStatus.js";
 import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAllocation.js";
 import { cleanRows } from "../../utils/safeList.js";
+import { displayDay } from "../../shared/displayDay.js";
 import "./pending-stock.css";
 import { PartsArrivedPanel } from "./PartsArrivedPanel.jsx";   // 2026-12-16: Parts arrived for machines — Issue now
 
@@ -691,7 +692,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                             )}
                           </div>
                           <div className="text-[10px] text-slate-500 mt-0.5">
-                            Issued {group.date} · {group.items.length} item{group.items.length !== 1 ? "s" : ""} pending
+                            Issued {displayDay(group.date)} · {group.items.length} item{group.items.length !== 1 ? "s" : ""} pending
                           </div>
                         </div>
 
