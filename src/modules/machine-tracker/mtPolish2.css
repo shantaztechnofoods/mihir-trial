@@ -1,0 +1,49 @@
+/* src/modules/machine-tracker/mtPolish2.css — Machine Tracker polish 2 (2026-12-16, owner 2026-12-15 23:37: a world-class
+   Machine Tracker). UI ONLY: sizes, colours and positions.
+   No button moves, none is hidden, no label changes. Imported by MachinePage.jsx (next to mtTabOrder.js).
+   Tested by tests/mtPolish2.test.mjs. */
+
+/* ── 1 · Laptop type floor: no text under 11 px on the board (review item 8) ──────────────────────
+   Rack labels (9.5–10 px), the rack legend (10 px), stepper labels (9–10 px), pills (9 px) and other
+   small print were 8–10.5 px at 1366. On a laptop / tablet (≥ 768 px) every such size reads 11 px.
+   The A4 certificate / report previews keep their own print scale. Phone sizes are untouched (they
+   already have their own larger phone scale). The 12 px timeline pill (.mt-tl-jobs) is already above.
+   A FLOOR only: the Tailwind size classes are matched inside :where() (low specificity), so a rule that
+   already sets a bigger size (the 13 px card buttons, mtPolish.css) still wins; the named small pieces
+   in the second selector are raised explicitly. */
+@media screen and (min-width: 768px) {
+  html body .mt-premium :where(.text-\[7px\], .text-\[7\.5px\], .text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\]):where(:not(:is(.tc-sheet, .mr-paper, .mr-doc, .r4-doc, .mt-report-sheet, .rpt-sheet) *)),
+  html body .mt-premium :is(.mt-step-label, .mt-await-pill, .mjs-crit, [data-job-critical-chip], .rack-why):not(:is(.tc-sheet, .mr-paper, .mr-doc, .r4-doc, .mt-report-sheet, .rpt-sheet) *) {
+    font-size: 11px !important;
+  }
+}
+
+/* ── 2 · Phone header: the whole journey line, no "El…" (review item 6) ───────────────────────────
+   "Rack → Assembly → Mechanical → Electrical → Trial → Ready" was cut to one line with an ellipsis.
+   It now wraps onto a second line (two even lines, text-wrap: balance). The compact header
+   (mtHeader.js) measures the subtitle's real height, so collapsing still lines up. */
+@media screen and (max-width: 767.98px) {
+  html body .app-shell .mt-premium > .page-header > .flex-1 > h1 + p {
+    white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
+    text-wrap: balance; line-height: 1.35 !important;
+  }
+}
+
+/* ── 3 · Phone build tag: off the header (review item 6) ──────────────────────────────────────────
+   The "build …" tag hung from the top edge, over the header card. On the Machine Tracker phone view
+   it now runs down the right-hand page gutter (the 16 px margin beside the cards): it never sits on
+   the header, the cards or the bottom tab bar, and still hides while a dialog is open. */
+@media screen and (max-width: 767.98px) {
+  html:root body:has(.mt-premium > .page-header) #erp-build-badge {
+    top: 42% !important; bottom: auto !important; left: auto !important; right: 1px !important; transform: none !important;
+    writing-mode: vertical-rl; padding: 4px 0 !important; border-radius: 4px !important; line-height: 10px !important;
+  }
+}
+
+/* ── 4 · Dark mode tick boxes (review item 2) ─────────────────────────────────────────────────────
+   The page root stays color-scheme: light (world-ui.css), so an unticked box was a bright white
+   square in the dark jobs drawer. In dark mode the tracker's tick boxes and radios draw dark, and the
+   tick is the theme's green. The certificate paper preview (.tc-sheet) is left as printed. */
+html[data-theme="dark"] body :is(.mt-premium, .pjc-tick, .mjs-backdrop, [data-trial-join-sheet], .tc-form) input:is([type="checkbox"], [type="radio"]):not(.tc-sheet *) {
+  color-scheme: dark; accent-color: var(--p-okSolid, #22A350);
+}

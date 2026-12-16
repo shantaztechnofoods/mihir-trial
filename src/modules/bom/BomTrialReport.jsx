@@ -114,17 +114,22 @@ const CSS = `
 .bts-save{min-width:180px}
 .bts-save[data-idle="1"]{background:#86c29b;border-color:#86c29b}
 .bts-msg{flex-basis:100%}
-/* Phone (2026-12-16, follow-up to item 7): the Reset / Save bar moves under the sections and stays
-   pinned just above the drawer's sticky Save BOM footer (.org-edit-footer, 68px tall at 390px, measured), so a long form never
-   needs a scroll back up. Offset = the footer's height; the footer owns the bottom edge, so the iPhone
-   home-bar inset is never added twice. Laptop (>767px) is unchanged: the bar stays above the sections. */
+/* Phone (2026-12-16, follow-up to item 7): the Reset / Save bar moves under the sections, so it is the
+   last thing after the work (step 3). Polish 2 (2026-12-16, review item 9): it is NOT sticky any more —
+   a second sticky save bar sat on top of the drawer's sticky Save BOM footer and the two covered step 2.
+   The drawer's Save BOM footer (.org-edit-footer) is now the ONE sticky bar on a phone. Same buttons,
+   same save. Laptop (>767px) is unchanged: the bar stays above the sections. */
 @media (max-width:767.98px){
   .btr{display:flex;flex-direction:column}
-  .bts-bar{order:1;position:sticky;bottom:var(--bts-footer-h,68px);z-index:2;padding:8px 0;background:var(--surface-page,#f4f6fa);box-shadow:0 -8px 12px -10px rgba(17,24,39,.35)}
+  .bts-bar{order:1;padding:8px 0}
 }
 @media (max-width:640px){
   .bts-acts{margin-left:0;width:100%;display:grid;grid-template-columns:1fr 1.4fr}
   .bts-acts .bte-btn{min-height:48px;font-size:15px;min-width:0}
+}
+/* Polish 2: at 390px "Reset to full form" wrapped onto two lines in its half; one full-width row each. */
+@media (max-width:430px){
+  .bts-acts{grid-template-columns:1fr}
 }
 @media (prefers-reduced-motion:reduce){.bte-switch-track,.bte-switch-track::after{transition:none}}
 `;

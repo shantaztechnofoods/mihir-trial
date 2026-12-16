@@ -436,6 +436,44 @@ body .dark-panel .text-gray-500  { color: rgba(255,255,255,0.56); }
    printed certificate keeps its own stylesheet untouched. */
 @media screen { .tc-form .tc-sheet .tc-foot { color: #6b7280; } }
 
+/* Trial Certificate in dark mode, polish 2 (2026-12-16, owner 2026-12-15 23:37; review item 2). The FORM
+   SHELL (dialog, header, steps, cards, boxes, footer) now uses the dark tokens, like every other dark
+   sheet: it opened as a full white panel over the dark board. The certificate itself stays paper:
+   the A4 preview (.tc-sheet, re-pinned to the light ink below) and the signature box (its canvas is
+   white by its own inline style) keep white paper and dark ink, exactly as printed. Light mode is
+   unchanged. Dark values = the world-ui.css dark palette (--p-*), all AA on --p-s1 / --p-s2. */
+:root[data-theme="dark"] body .tc-form {
+  color-scheme: dark;
+  --p-tx1: #E7F0F1; --p-tx2: #AFC3C6; --p-tx3: #89A3A7; --p-line: #1B3236; --p-line2: #335057;
+  --text: #E7F0F1; --text-strong: #E7F0F1; --text-muted: #AFC3C6;
+  --text-dim: #AFC3C6; --text-faint: #89A3A7; --text-placeholder: #89A3A7; --text-disabled: #5E7A80;
+  --ink: #E7F0F1; --ink-2: #AFC3C6; --ink-3: #89A3A7; --ink-4: #89A3A7;
+  --ink-900: #E7F0F1; --ink-700: #AFC3C6; --ink-500: #89A3A7; --ink-400: #89A3A7;
+}
+:root[data-theme="dark"] body .tc-form .tc-sheet {
+  color-scheme: light;
+  --p-tx1: #0C1B1E; --p-tx2: #34484C; --p-tx3: #56696E;
+  --p-line: #D9E2E4; --p-line2: #B8C7CA;
+  --text: #1f2937; --text-strong: #111827; --text-muted: #374151;
+  --text-dim: #45505f; --text-faint: #55606f; --text-placeholder: #6b7280; --text-disabled: #9ca3af;
+  --ink: #0C1B1E; --ink-2: #34484C; --ink-3: #56696E; --ink-4: #56696E;
+  --ink-900: #0C1B1E; --ink-700: #34484C; --ink-500: #56696E; --ink-400: #56696E;
+}
+:root[data-theme="dark"] body .tc-form [role="dialog"],
+:root[data-theme="dark"] body .tc-form :is(header, footer):not(.tc-sheet *) { background-color: var(--p-s1, #0E1E21) !important; color: var(--p-tx1); border-color: var(--p-line2) !important; }
+:root[data-theme="dark"] body .tc-form :is(.bg-slate-50, .bg-gray-50):not(.tc-sheet, .tc-sheet *) { background-color: var(--p-bg, #081315) !important; }
+:root[data-theme="dark"] body .tc-form :is(.bg-white, .bg-slate-100, .bg-gray-100):not([role="dialog"], header, footer, input, select, textarea, canvas, .tc-sheet, .tc-sheet *) { background-color: var(--p-s2, #132629) !important; }
+:root[data-theme="dark"] body .tc-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(.tc-sheet *) {
+  background-color: var(--p-bg, #081315) !important; color: var(--p-tx1) !important; border-color: var(--p-line2) !important;
+}
+:root[data-theme="dark"] body .tc-form :is(input, select, textarea):is([readonly], :disabled):not([type="checkbox"]):not([type="radio"]):not(.tc-sheet *) { background-color: var(--p-s3, #1A3236) !important; color: var(--p-tx2) !important; }
+:root[data-theme="dark"] body .tc-form :is(.border, .border-b, .border-t, .border-r, .border-l, [class*="border-slate-"], [class*="divide-slate-"] > *, table, th, td, tr):not(.tc-sheet, .tc-sheet *) { border-color: var(--p-line2) !important; }
+:root[data-theme="dark"] body .tc-form :is(.bg-slate-200, .bg-slate-300):not(.tc-sheet *) { background-color: var(--p-line2) !important; }
+:root[data-theme="dark"] body .tc-form [class*="hover:bg-slate-"]:hover:not(.tc-sheet *) { background-color: var(--p-s3, #1A3236) !important; }
+:root[data-theme="dark"] body .tc-form :is(.text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800):not(.tc-sheet *) { color: var(--p-tx1) !important; }
+:root[data-theme="dark"] body .tc-form :is(.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600):not(.tc-sheet *) { color: var(--p-tx2) !important; }
+:root[data-theme="dark"] body .tc-form :is(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400):not(.tc-sheet *) { color: var(--p-tx3) !important; }
+
 /* Placeholders — a shade lighter than --text-dim on purpose, so an empty field
    does not read as a filled one. 4.83:1, still comfortably legible. */
 body input::placeholder,
