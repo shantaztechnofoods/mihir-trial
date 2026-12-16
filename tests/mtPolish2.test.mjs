@@ -60,6 +60,9 @@ test("item 6: phone journey line wraps (no ellipsis) and the build tag leaves th
   const ph = P2.match(/\.mt-premium > \.page-header > \.flex-1 > h1 \+ p \{([^}]*)\}/);
   assert.ok(ph); assert.match(ph[1], /white-space: normal !important;/); assert.match(ph[1], /text-overflow: clip !important;/);
   assert.match(MP, /subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready"/, "same journey text");
+  // two lines must not make the compact (collapsed) header taller (tests/e2e/mt-compact-header.mjs: ≤ 64 px)
+  assert.match(ph[1], /line-height: 18px !important; margin-top: 4px !important;/);
+  assert.match(P2, /\[data-mt-hd="collapsed"\] \{\s*transform: translate3d\(0, calc\(-1 \* \(var\(--mt-hd-d, 0px\) \+ var\(--mt-hd-x\) \+ var\(--mt-hd-y\) \+ \(2 \* var\(--mt-hd-s, 11px\) - 22px\)\)\), 0\);/);
   const badge = P2.match(/body:has\(\.mt-premium > \.page-header\) #erp-build-badge \{([^}]*)\}/);
   assert.ok(badge); assert.match(badge[1], /top: 42% !important;/); assert.match(badge[1], /right: 1px !important;/); assert.match(badge[1], /writing-mode: vertical-rl;/);
   assert.doesNotMatch(badge[1], /display:\s*none/, "the tag is moved, never hidden");

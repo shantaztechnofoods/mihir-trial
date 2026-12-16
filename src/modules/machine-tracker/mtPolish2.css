@@ -25,8 +25,21 @@
 @media screen and (max-width: 767.98px) {
   html body .app-shell .mt-premium > .page-header > .flex-1 > h1 + p {
     white-space: normal !important; overflow: visible !important; text-overflow: clip !important;
-    text-wrap: balance; line-height: 1.35 !important;
+    text-wrap: balance; line-height: 18px !important; margin-top: 4px !important;
   }
+}
+/* Compact header (≤ 430 px, mtHeader.css) with a two-line journey: the collapsed bar stays as slim as with
+   one line. mtHeader.js measures --mt-hd-s = (subtitle height + its 4 px top margin) / 2, so the extra
+   line E = 2·--mt-hd-s − (18 px line + 4 px margin) (0 when it fits on one line) slides away with the
+   actions row, and the title sits centred in the slim bar as with one line ((18 + 4) / 2 = 11 px). Transform only, as in mtHeader.css: nothing below the header moves. */
+@media screen and (max-width: 430px) {
+  html:root body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] {
+    transform: translate3d(0, calc(-1 * (var(--mt-hd-d, 0px) + var(--mt-hd-x) + var(--mt-hd-y) + (2 * var(--mt-hd-s, 11px) - 22px))), 0);
+  }
+  html:root body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > :not(.page-header-actions) {
+    transform: translate3d(0, calc(var(--mt-hd-d, 0px) + var(--mt-hd-y) + (2 * var(--mt-hd-s, 11px) - 22px)), 0);
+  }
+  html:root body .app-shell .mt-premium > .page-header[data-mt-hd="collapsed"] > .flex-1 > h1 { transform: translate3d(0, 11px, 0); }
 }
 
 /* ── 3 · Phone build tag: off the header (review item 6) ──────────────────────────────────────────
