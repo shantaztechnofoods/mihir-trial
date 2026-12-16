@@ -20,6 +20,7 @@ import { filterRackCritical, rackCriticalView, sourceRangeLabel, locateSerial, f
 import { flagField } from "../pending-jobs/index.js";
 import { rptCriticalItems, rptWhen } from "../reports/index.js";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
+import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import "./rackSerials.css";
 import { installKeyboardLift } from "./mtKeyboard.js";
 
@@ -105,7 +106,7 @@ export function MachineSerialsButton({ machine, data, onCorrect = null, onAdd = 
       </button>
       {open && typeof document !== "undefined" && createPortal(
         <div ref={kbRef} className="modal-backdrop rcs-view-backdrop" data-machine-serials-sheet={machine.id} onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <div role="dialog" aria-modal="true" aria-label={`${onChangeMain ? "Edit serial numbers" : "Critical serials"} — ${who}`} className="rcs-view">
+          <FocusDialog role="dialog" aria-modal="true" aria-label={`${onChangeMain ? "Edit serial numbers" : "Critical serials"} — ${who}`} className="rcs-view">
             <div className="rcs-sheet-head">
               <div className="min-w-0">
                 <div className="rcs-sheet-title">{onChangeMain ? "Edit serial numbers" : "Critical serials"}</div>
@@ -114,7 +115,7 @@ export function MachineSerialsButton({ machine, data, onCorrect = null, onAdd = 
               <button ref={closeRef} type="button" aria-label="Close" className="rcs-sheet-x" onClick={() => setOpen(false)}>✕</button>
             </div>
             <div className="rcs-view-body"><RackCriticalSerials machine={machine} view={cv} data={data} onCorrect={onCorrect} onAdd={onAdd} onChangeMain={onChangeMain} /></div>
-          </div>
+          </FocusDialog>
         </div>, document.body)}
     </>
   );
@@ -284,12 +285,12 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
     if (r && r.success) { onClose(); return; }
     setStep("edit");
     const field = (r && r.field) || "serial";
-    setErr({ field, text: `NOT SAVED — ${(r && r.error) || "Correction failed"}` });
+    setErr({ field, text: `Not saved — ${(r && r.error) || "Correction failed"}` });
     flagField(`[data-fix-field="${field}"]`);
   };
   return (
     <div ref={kbRef} className="modal-backdrop rcs-sheet-backdrop" data-serial-fix-sheet onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={T[0]} className="rcs-sheet" data-fix-mode={mode}>
+      <FocusDialog role="dialog" aria-modal="true" aria-label={T[0]} className="rcs-sheet" data-fix-mode={mode}>
         <div className="rcs-sheet-head">
           <div>
             <div className="rcs-sheet-title">{step === "edit" ? T[0] : "Are you sure?"}</div>
@@ -342,7 +343,7 @@ function CorrectSerialSheet({ machine, data, fix, onCorrect, onClose }) {
             </>
           )}
         </div>
-      </div>
+      </FocusDialog>
     </div>
   );
 }

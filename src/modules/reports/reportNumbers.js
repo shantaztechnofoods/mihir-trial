@@ -7,6 +7,7 @@
 //   * Auto Monthly Report "Completed": it meant "started this month AND completed". It now counts
 //     machines COMPLETED this month (by completedDate), wherever they started.
 import { parseReportDate } from "./reportCenterLogic.js";
+import { parseLocalDay } from "../../stores/localDate.js";
 
 const monthKeyOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 const monthLabelOf = (d) => d.toLocaleString("en-IN", { month: "short", year: "2-digit" });
@@ -16,7 +17,9 @@ export function inwardEntriesByMonth(inwardLog) {
   const map = new Map();
   (Array.isArray(inwardLog) ? inwardLog : []).forEach((e) => {
     if (!e || !e.date) return;
-    const d = new Date(e.date);
+    // A plain "2026-12-01" is read as that local day (new Date() made it UTC midnight, which is
+    // 30 Nov on a device west of UTC, so the entry landed in the wrong month). 2026-12-15 bug hunt.
+    const d = parseLocalDay(e.date) || new Date(e.date);
     if (isNaN(d)) return;
     const k = monthKeyOf(d);
     if (!map.has(k)) map.set(k, { month: monthLabelOf(d), entries: 0, units: {} });
@@ -47,3 +50,17 @@ export function machinesCompletedSince(machineLog, sinceMs) {
 
 /** Label suffix for numbers read from the local audit copy (each device keeps its own, capped). */
 export const THIS_DEVICE = "(this device)";
+
+/**
+ * 2026-12-15 (bug hunt) — total of `key` over `rows`, as numbers. History "Total Qty" and the
+ * Reports "Top consumed items" used `s + (l.qty || 0)`: a quantity saved as text ("5") was glued
+ * on ("0510"). Text numbers count as numbers, blank / unreadable values and null rows count 0,
+ * and the total is rounded to 3 decimals (0.1 + 0.2 shows 0.3). Number totals are unchanged.
+ */
+export function sumQty(rows, key) {
+  const total = (Array.isArray(rows) ? rows : []).reduce((s, r) => {
+    const n = Number(r && r[key]);
+    return s + (Number.isFinite(n) ? n : 0);
+  }, 0);
+  return Math.round(total * 1000) / 1000;
+}

@@ -3,6 +3,7 @@
 import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import React, { useEffect } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
+import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import { useSwap } from "../../shared/ui/useSwap.js";
 import { formatDuration } from "../../utils/handoverLogic.js";
 
@@ -37,7 +38,7 @@ export function StaffMyDashboard({ departments = [], handovers = [], deptRatings
   const machineOf = (h) => (machineLog || []).find((m) => sameId(m.id, h.machineId)) || null;
   const card = { background: "var(--surface-card, #fff)", border: "1px solid var(--border-subtle, rgba(17,24,39,0.1))" };
   return (
-    <div data-my-dashboard role="dialog" aria-modal="true" aria-label="My Dashboard"
+    <FocusDialog data-my-dashboard role="dialog" aria-modal="true" aria-label="My Dashboard"
          className="fixed inset-0 z-[96] flex items-stretch sm:items-center justify-center sm:p-6"
          style={{ background: "rgba(17,24,39,0.55)", backdropFilter: "blur(6px)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -104,7 +105,7 @@ export function StaffMyDashboard({ departments = [], handovers = [], deptRatings
           </div>
         </div>
       </div>
-    </div>
+    </FocusDialog>
   );
 }
 

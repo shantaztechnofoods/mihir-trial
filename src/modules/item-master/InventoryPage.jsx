@@ -9,7 +9,7 @@ import { AddItemModal } from "./AddItemModal.jsx";
 import { ItemDetailModal } from "./ItemDetailModal.jsx";
 import { ItemImportModal } from "./ItemImportModal.jsx";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
-import { countOf, fmtDate, parseStoreQty, recomputeStatus, roundQty } from "../../shared/format.js";
+import { countOf, fmtDate, parseStoreQty, recomputeStatus, roundQty, rupees } from "../../shared/format.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { Btn, MetricCard, StatusBadge, statusConfig } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
@@ -613,6 +613,8 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         case "rate":     av = a.lastPurchaseRate || 0; bv = b.lastPurchaseRate || 0; break;
         case "status":   av = ["critical","warning","safe"].indexOf(a.status); bv = ["critical","warning","safe"].indexOf(b.status); break;
         case "vendor":   av = a.vendor || ""; bv = b.vendor || ""; break;
+        // 2026-12-15 (fix) — the Location header showed a sort arrow but sorted by name.
+        case "location": av = a.location || ""; bv = b.location || ""; break;
         default:         av = a.name;    bv = b.name;
       }
       if (typeof av === "number") return listSortDir === "asc" ? av - bv : bv - av;
@@ -805,7 +807,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                   onClick={() => setStatusFilter((f) => (f === "idle" ? "all" : "idle"))}
                   className="text-left rounded-2xl">
             <MetricCard label="Idle stock" value={String(idle.count)} valueColor="#475569" icon="⏸" highlight={statusFilter === "idle"}
-                        delta={idle.value == null ? "Value —" : `Value ₹${idle.value.toLocaleString("en-IN")}`}
+                        delta={idle.value == null ? "Value —" : `Value ${rupees(idle.value)}`}
                         barPct={totalSKUs ? Math.round((idle.count / totalSKUs) * 100) : 0} barColor="#64748b" />
           </button>
         </div>
@@ -968,7 +970,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
             </div>
             <div className="text-[11px] tabular-nums" style={{ color: "var(--text-muted)" }}>
               Inventory Value:{" "}
-              <span className="font-bold" style={{ color: "#2E50D6" }}>₹{filteredVal.toLocaleString("en-IN")}</span>
+              <span className="font-bold" style={{ color: "#2E50D6" }}>{rupees(filteredVal)}</span>
               {filtersActive && <span className="ml-1" style={{ color: "var(--text-dim)" }}>(filtered)</span>}
             </div>
           </div>
