@@ -512,6 +512,10 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 **Purpose:** one board from low stock to received purchase orders.
 
+* **Phone stage switcher** (2026-12-16, premium-polish #11, UI only; `pipelineStages.js` `pipelineStageTabs` / `activeStageIndex`,
+  CSS `order-pipeline.css` under 768 px): above the board a 5-part control **Low · Approve · Order · Follow · Received** with each
+  column's count; a tap scrolls the board to that column (`data-pipeline-col`), which snaps one column at a time with the next
+  one peeking. Finger-scroll still works and marks the stage in view. Same columns, cards and buttons; hidden on tablet / desktop.
 * **Low Stock column** `OrderPipelinePage.jsx:324`: every critical/warning item **without an active PO** (`:107-120`), critical first,
   shortage and **recommended order qty = max(2×min − stock, min)** `:339`. An item leaves the column when a PO covers it and
   **returns automatically when that PO is rejected** `:100`. Collapsed to 10 with "+N more" `:413`.
@@ -1117,6 +1121,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Since 2026-12-11: Avg PO Value is over priced POs only ("N priced POs · M without price", `avgPricedPOValue`); Inventory Value says
   "N items have no rate" when in-stock items have no purchase rate (`inventoryValue` in `poAnalytics.js`)
   (only real data; "Inventory Turnover" is shown honestly).
+* 2026-12-16 (premium-polish, UI only): **Spend by Category** gives every category its own colour, fixed by name
+  (`categoryColors` in `chartColors.js`; Mechanical blue, Electrical amber, R&D violet, others one validated order; only "Other"
+  is grey). **PO Value by Month** has ₹ axis ticks, a tooltip with the month's ₹ and PO count (`POValueTooltip`) and solid
+  bars. The Inventory Turnover Rate card is unchanged.
 * Header buttons "All time", "Email Report", "Download PDF" had no click action and are now **hidden** (`tests/deadButtons.test.mjs` keeps them out until a handler exists).
 
 ---

@@ -30,6 +30,7 @@ The Order Pipeline (create / edit / receive / delete POs, GST lines, follow-ups,
 | `lazyPOModal.jsx` | the PO wizard (`POModal`) loads from its own chunk after the page draws, same props (perf WP8, 2026-12-11) |
 | `receiveMath.js` | pure receive / Reverse Receive maths: per-item Pending Stock fill, net to stock, inward rows |
 | `poStatus.js` | pure PO status rules: which status changes are allowed (a received PO never goes back) and which `canDo("pipeline", …)` action each needs; which statuses can be received (`checkPOReceive`) |
+| `pipelineStages.js` | display-only phone stage switcher (under 768 px): the 5 board columns with counts (`pipelineStageTabs`) and which column is in view (`activeStageIndex`); a tap only scrolls the board (2026-12-16) |
 | `poMath.js` | pure PO line arithmetic: `poLineAmount` (a line without a numeric amount counts as qty × rate, never NaN) |
 
 ## How it plugs into the app

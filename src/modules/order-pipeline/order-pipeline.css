@@ -21,3 +21,48 @@
   main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5::-webkit-scrollbar { height: 8px; }
   main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5::-webkit-scrollbar-thumb { background: rgba(40, 60, 75, .35); border-radius: 8px; }
 }
+
+/* 2026-12-16 (premium-polish #11) — phone stage switcher. LAYOUT ONLY, under 768 px only.
+   Before: a 1160 px board on a 390 px phone, ~1½ columns on screen, nothing saying 3½ more exist.
+   Now: a 5-part segmented control (stage + count) above the board; the board scrolls one column at a
+   time (scroll-snap) with a sliver of the next column peeking. Every column, card and button is still
+   rendered and reachable by finger-scroll too; a tap on a stage only scrolls (pipelineStages.js). */
+.pipe-stages { display: none; }
+@media screen and (max-width: 767.98px) {
+  main[data-page="pipeline"] .pipe-stages {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; flex: none;
+    margin: 10px 16px 0; padding: 4px; border-radius: 14px;
+    background: rgba(17, 24, 39, 0.05); border: 1px solid var(--border-rim);
+  }
+  main[data-page="pipeline"] .pipe-stage {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    min-height: 48px; padding: 4px 2px; border-radius: 10px; border: 1px solid transparent;
+    background: transparent; color: var(--text-muted); cursor: pointer;
+    transition: background-color .15s ease-out, color .15s ease-out, box-shadow .15s ease-out;
+  }
+  main[data-page="pipeline"] .pipe-stage:focus-visible { outline: 2px solid #2E50D6; outline-offset: 1px; }
+  main[data-page="pipeline"] .pipe-stage[aria-current="true"] {
+    background: var(--surface-raised); color: var(--text-strong); border-color: var(--border-rim);
+    box-shadow: 0 1px 2px rgba(17, 24, 39, .08), 0 2px 8px rgba(17, 24, 39, .06);
+  }
+  main[data-page="pipeline"] .pipe-stage-count { font-size: 16px; font-weight: 700; line-height: 1.1; color: var(--text-strong); }
+  main[data-page="pipeline"] .pipe-stage[aria-current="true"] .pipe-stage-count { color: #2640B0; }
+  main[data-page="pipeline"] .pipe-stage-label { font-size: 11.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 {
+    container-type: inline-size; padding: 12px 16px !important;
+    scroll-snap-type: x mandatory; scroll-padding-inline: 16px; overscroll-behavior-x: contain;
+  }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 > div[style*="min-width"] { min-width: 0 !important; width: max-content; gap: 16px; padding-right: 44px; }
+  main[data-page="pipeline"] [data-pipeline-col] {
+    flex: 0 0 calc(100cqi - 28px) !important; min-width: 0 !important; max-width: none !important;
+    scroll-snap-align: start;
+  }
+}
+@media screen and (max-width: 767.98px) and (prefers-reduced-motion: reduce) {
+  main[data-page="pipeline"] .pipe-stage { transition: none; }
+}
+@media screen and (max-width: 767.98px) {
+  :root[data-theme="dark"] main[data-page="pipeline"] .pipe-stages { background: rgba(255, 255, 255, 0.05); }
+  :root[data-theme="dark"] main[data-page="pipeline"] .pipe-stage[aria-current="true"] .pipe-stage-count { color: #9db1ff; }
+}

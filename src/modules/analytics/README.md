@@ -14,6 +14,7 @@ Charts of purchases, stock and spend (recharts).
 | `AnalyticsPage.jsx` | 231 |
 | `index.js` | 4 |
 | `poAnalytics.js` | 59 — pure PO maths for the page: rejected/cancelled POs are not spend, PO value by year-month (`countedPOs`, `monthlyPOValue`) |
+| `chartColors.js` | display-only colours for the charts: `categoryColors` gives every PO category its own colour, fixed by name (only "Other" is grey); order checked with the dataviz palette validator (2026-12-16) |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `AnalyticsPage`
