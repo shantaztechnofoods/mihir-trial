@@ -12,3 +12,9 @@ export function claimReadyCard(machineId) {
 export function isReadyCardClaimed(machineId) {
   return machineId != null && claimed.has(String(machineId));
 }
+
+// The accept failed: forget the claim so a later Ready of this machine (by
+// anyone) still gets the shell toast.
+export function releaseReadyCard(machineId) {
+  if (machineId != null) claimed.delete(String(machineId));
+}

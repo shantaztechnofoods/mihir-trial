@@ -59,7 +59,7 @@ import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
-import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard } from "../../shared/readyCardClaim.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
+import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
@@ -822,6 +822,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // 2026-12-15 — a second tap while the first Accept is still saving: keep the
     // sheet on "Saving…"; the first save's own answer closes or re-enables it.
     if (isBusyResult(res)) return;
+    if ((!res || res.success === false) && handover.toDepartment === "Ready") releaseReadyCard(handover.machineId);   // failed accept: the shell Ready toast works again for this machine
     // Remember the receiving crew for the next machine into this department.
     // Only on a confirmed accept.
     if (res && res.success !== false) {
@@ -842,7 +843,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
       focusMachineCard(handover.machineId);   // a11y: keyboard focus returns to the machine card, not <body>
       appreciate(res, { kind: handover.toDepartment === "Ready" ? "ready" : "accept", user: currentUser, toDepartment: handover.toDepartment, onTime: !acceptingLate });   // appreciation moment: only after a successful save (visual only)
-      if (handover.toDepartment === "Ready") { setReadyCard({ machineId: handover.machineId, readyAt: Date.now() }); return; }   // 2026-12-16 (owner): final stage only — one Ready card, no toast
+      if (handover.toDepartment === "Ready") { const readyAt = Date.now(); whenAppreciationGone(document, () => setReadyCard({ machineId: handover.machineId, readyAt })); return; }   // 2026-12-16 (owner): final stage only — one Ready card, no toast
       sonnerToast.success(`${handover.bomKey} accepted`,
         { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${raisedCount ? ` · ${raisedCount} pending item${raisedCount === 1 ? "" : "s"} raised` : ""}` });
     });

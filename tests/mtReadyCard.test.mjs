@@ -5,8 +5,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { readyCardFacts, buildStartOf, READY_CARD_AUTO_MS } from "../src/modules/machine-tracker/readyCardFacts.js";
-import { claimReadyCard, isReadyCardClaimed } from "../src/shared/readyCardClaim.js";
+import { readyCardFacts, buildStartOf, READY_CARD_AUTO_MS, whenAppreciationGone, APPRECIATION_SELECTOR } from "../src/modules/machine-tracker/readyCardFacts.js";
+import { claimReadyCard, isReadyCardClaimed, releaseReadyCard } from "../src/shared/readyCardClaim.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const START = "2026-12-14T08:00:00Z", READY = "2026-12-16T10:30:00Z";
@@ -51,7 +51,8 @@ test("claim: the shell toast skips only a claimed machine", () => {
 
 test("wiring: final stage only, one card, toasts elsewhere untouched, 8 s auto-close", () => {
   const mp = read("src/modules/machine-tracker/MachinePage.jsx");
-  assert.match(mp, /if \(handover\.toDepartment === "Ready"\) \{ setReadyCard\(/);
+  assert.match(mp, /if \(handover\.toDepartment === "Ready"\) \{ const readyAt = Date\.now\(\); whenAppreciationGone\(document, \(\) => setReadyCard\(/);
+  assert.match(mp, /if \(isBusyResult\(res\)\) return;\n    if \(\(!res \|\| res\.success === false\) && handover\.toDepartment === "Ready"\) releaseReadyCard\(handover\.machineId\);/, "a failed accept into Ready releases the claim");
   assert.match(mp, /if \(handover\.toDepartment === "Ready"\) claimReadyCard\(handover\.machineId\)/);
   assert.match(mp, /sonnerToast\.success\(`\$\{handover\.bomKey\} accepted`/, "other stages keep the accepted toast");
   assert.match(mp, /onCustomerReport=\{canOpenRep\("customer"\) \? \(\) => openReport\("customer", readyCard\.machineId\) : null\}/);
@@ -63,4 +64,43 @@ test("wiring: final stage only, one card, toasts elsewhere untouched, 8 s auto-c
   for (const s of ["Machine Ready", "Trial signed by", "Total time", "Departments on time", "Ready at", "Customer report", "Escape"]) assert.ok(card.includes(s), s);
   const css = read("src/modules/machine-tracker/readyCard.css");
   assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*animation: none/);
+});
+
+// Guardian on #685: the appreciation overlay drew ON TOP of the card for ~1.5 s.
+const fakeDoc = () => { let on = true; return { gone() { on = false; }, querySelector: (sel) => (on && sel === APPRECIATION_SELECTOR ? {} : null) }; };
+const manualTimers = () => { const q = []; return { setTimer: (fn) => q.push(fn), run() { const fn = q.shift(); fn && fn(); }, get size() { return q.length; } }; };
+
+test("card waits until the appreciation overlay has left the page", () => {
+  const doc = fakeDoc(), t = manualTimers(); let opened = 0;
+  whenAppreciationGone(doc, () => opened++, { setTimer: t.setTimer });
+  assert.equal(opened, 0, "not opened while the appreciation is on screen");
+  t.run(); t.run();
+  assert.equal(opened, 0);
+  doc.gone(); t.run();
+  assert.equal(opened, 1, "opened once the appreciation is gone");
+  assert.equal(t.size, 0);
+});
+
+test("no appreciation on the page (not shown) -> card opens at once; safety cap always opens it", () => {
+  let opened = 0;
+  whenAppreciationGone({ querySelector: () => null }, () => opened++);
+  assert.equal(opened, 1);
+  const t = manualTimers(); let capped = 0;
+  whenAppreciationGone({ querySelector: () => ({}) }, () => capped++, { poll: 100, max: 300, setTimer: t.setTimer });
+  t.run(); t.run(); assert.equal(capped, 0); t.run();
+  assert.equal(capped, 1, "opens after max even if the overlay never leaves");
+  assert.equal(whenAppreciationGone(null, () => opened++), undefined); assert.equal(opened, 2, "no DOM -> at once");
+});
+
+test("selector matches the real appreciation overlay", () => {
+  const ap = read("src/shared/motion/appreciation.js");
+  assert.match(ap, /setAttribute\("data-appreciation", opts\.kind/);
+  assert.match(read("src/modules/machine-tracker/MachinePage.jsx"), /appreciate\(res, \{ kind: handover\.toDepartment === "Ready" \? "ready"/);
+});
+
+test("failed accept: releasing the claim lets the shell Ready toast show again", () => {
+  claimReadyCard("880");
+  assert.equal(isReadyCardClaimed(880), true);
+  releaseReadyCard(880);
+  assert.equal(isReadyCardClaimed("880"), false);
 });

@@ -36,3 +36,17 @@ export function readyCardFacts({ machine, handovers = [], readyAt = null, nowMs 
 }
 
 export const READY_CARD_AUTO_MS = 8000;
+
+// 2026-12-16 (guardian on #685) — the existing appreciation moment ("Great work
+// … Machine is Ready ✓") must not draw on top of the Ready card. Open the card
+// only once that overlay has left the page (it removes itself after its own
+// duration; reduced motion shows it static for the same time). Not shown at all
+// (failed / no DOM) → open at once. `max` is a safety cap so the card always opens.
+export const APPRECIATION_SELECTOR = '[data-appreciation="ready"]';
+export function whenAppreciationGone(doc, cb, { poll = 100, max = 3000, setTimer = setTimeout } = {}) {
+  const present = () => { try { return !!(doc && doc.querySelector && doc.querySelector(APPRECIATION_SELECTOR)); } catch { return false; } };
+  if (!present()) { cb(); return; }
+  let waited = 0;
+  const tick = () => { waited += poll; if (!present() || waited >= max) cb(); else setTimer(tick, poll); };
+  setTimer(tick, poll);
+}
