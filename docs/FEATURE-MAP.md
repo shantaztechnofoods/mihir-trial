@@ -784,7 +784,8 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   page gutter instead of over the header; **dark mode** — the Trial Certificate form shell is dark (the A4 preview paper and the
   signature box stay white, `index.css`), sonner toasts are dark like every dark surface, tick boxes draw dark; **one toast lane**
   (`shared/ui/toastLane.js` / `.css`, `AppToaster`) — sonner, the App toast and the tracker toast all sit top-right on a laptop / full
-  width on a phone, just below the page header, stacked, with the close × inside the toast (44 px tap area); **BOM → Trial report**
+  width on a phone, just below the page header (back at the top edge while a sheet / dialog is open, so a toast never
+  sits on a sheet's signature box), stacked, with the close × inside the toast (44 px tap area); **BOM → Trial report**
   on a phone has ONE sticky bar (Save BOM): "Save trial report" sits after the sections (Cancel = leave edit mode and Close = close
   the drawer do different things, so both stay). Test `tests/mtPolish2.test.mjs` (+ `tests/bomEditTabs.test.mjs`).
 * **Boarding pass on Finish & Transfer / Accept** (owner item 6, 2026-12-15 23:20, UI only, logic unchanged): both sheets open on a

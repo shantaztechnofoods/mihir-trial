@@ -7,9 +7,12 @@
 // page header, so a toast never covers the title, the journey line or the header buttons.
 //
 // This keeps two CSS variables on <html> up to date (read by toastLane.css and AppToaster):
-//   --toast-lane-top   the header's bottom edge + 8 px (16 px when the page has no header)
-//   --toast-lane-next  below the sonner toasts that are showing (so an App / tracker toast
-//                      stacks under a sonner one instead of on top of it)
+//   --toast-lane-top    the header's bottom edge + 8 px (16 px when the page has no header)
+//   --toast-lane-stack  the height of the sonner toasts that are showing + 8 px (0 when none), so an
+//                       App / tracker toast stacks under a sonner one instead of on top of it
+// While a sheet / dialog is open the lane goes back to the top edge (toastLane.css, by :has, so it
+// is instant): below the page header would be the middle of the sheet — on a phone the toast sat on
+// the Accept signature box.
 // It re-measures on scroll / resize / any tap or key (rAF-throttled) and when a sonner toast
 // is added or removed. Read-only on the page: it never moves or hides anything else.
 
@@ -23,10 +26,11 @@ export function laneTop(headerBottom, viewportH) {
   return Math.min(Math.round(b), cap) + GAP;
 }
 
-// Pure: where the next host starts, below the visible sonner toasts.
-export function laneNext(top, toastBottoms) {
-  const list = (toastBottoms || []).filter(Number.isFinite);
-  return list.length ? Math.max(top, Math.round(Math.max(...list)) + GAP) : top;
+// Pure: how far below the lane top the next host starts — the visible sonner toasts' stack + 8 px.
+export function laneStack(rects) {
+  const list = (rects || []).filter((r) => r && Number.isFinite(r.top) && Number.isFinite(r.bottom) && r.bottom > r.top);
+  if (!list.length) return 0;
+  return Math.round(Math.max(...list.map((r) => r.bottom)) - Math.min(...list.map((r) => r.top))) + GAP;
 }
 
 function headerBottom() {
@@ -44,10 +48,10 @@ export function installToastLane() {
   const sync = () => {
     raf = 0;
     const top = laneTop(headerBottom(), window.innerHeight);
-    const bottoms = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true'])")]
-      .map((t) => t.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom);
+    const rects = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true'])")]
+      .map((t) => t.getBoundingClientRect());
     root.style.setProperty("--toast-lane-top", `${top}px`);
-    root.style.setProperty("--toast-lane-next", `${laneNext(top, bottoms)}px`);
+    root.style.setProperty("--toast-lane-stack", `${laneStack(rects)}px`);
     if (!mo) {   // watch the sonner region once it exists
       const box = document.querySelector("section[aria-label^='Notifications']");
       if (box && typeof MutationObserver !== "undefined") { mo = new MutationObserver(queue); mo.observe(box, { childList: true, subtree: true }); }

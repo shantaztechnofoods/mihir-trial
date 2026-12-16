@@ -5,15 +5,24 @@
 /* ── The App toast (.toast-container) and the Machine Tracker toast share sonner's lane ──────────
    Laptop: top-right, 24 px from the edge, just below the page header (below a sonner toast when
    one shows). Phone (≤ 767 px): full width with a 12 px margin, just below the header. */
-html body .toast-container {
-  top: var(--toast-lane-next, 16px) !important; right: 24px !important; bottom: auto !important; left: auto !important;
-}
+html body .toast-container,
 html body .app-shell [data-mt-toast-live] > div {
-  top: var(--toast-lane-next, 16px) !important; right: 24px !important; bottom: auto !important; left: auto !important;
+  top: calc(var(--toast-lane-top, 16px) + var(--toast-lane-stack, 0px)) !important; right: 24px !important; bottom: auto !important; left: auto !important;
 }
 @media screen and (max-width: 767.98px) {
   html body .toast-container,
   html body .app-shell [data-mt-toast-live] > div { left: 12px !important; right: 12px !important; }
+}
+/* A sheet or dialog is open: the lane goes back to the top edge (16 px laptop, 12 px phone), where
+   toasts sat before — below the page header would be the middle of the sheet (on a phone the toast
+   covered the Accept signature box). Wins over the inline value toastLane.js writes. */
+html:has(:is(.modal-backdrop, .rack-panel-backdrop, .mt-report-modal, .tc-form, .rcs-view-backdrop, .rcs-sheet-backdrop, .mjs-backdrop, .rp-backdrop, [data-trial-join-sheet], [aria-modal="true"])) {
+  --toast-lane-top: 16px !important;
+}
+@media screen and (max-width: 767.98px) {
+  html:has(:is(.modal-backdrop, .rack-panel-backdrop, .mt-report-modal, .tc-form, .rcs-view-backdrop, .rcs-sheet-backdrop, .mjs-backdrop, .rp-backdrop, [data-trial-join-sheet], [aria-modal="true"])) {
+    --toast-lane-top: 12px !important;
+  }
 }
 
 /* ── sonner: the close × sits INSIDE the toast, on the right, with a 44 px tap area ───────────────

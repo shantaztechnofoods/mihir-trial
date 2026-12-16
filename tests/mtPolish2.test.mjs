@@ -6,7 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { visualOrder, nextIndex, ROW_SELECTOR } from "../src/modules/machine-tracker/mtTabOrder.js";
-import { laneTop, laneNext } from "../src/shared/ui/toastLane.js";
+import { laneTop, laneStack } from "../src/shared/ui/toastLane.js";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
@@ -83,14 +83,17 @@ test("item 5: one toast lane below the header; close × inside the toast with a 
   assert.equal(laneTop(91, 900), 99, "8 px below a 91 px laptop header");
   assert.equal(laneTop(0, 900), 16, "no header in view → 16 px");
   assert.equal(laneTop(800, 900), 368, "a very tall header never pushes toasts below 40% of the screen");
-  assert.equal(laneNext(99, []), 99);
-  assert.equal(laneNext(99, [191]), 199, "the next host stacks under a sonner toast");
+  assert.equal(laneStack([]), 0);
+  assert.equal(laneStack([{ top: 99, bottom: 191 }]), 100, "the next host stacks 8 px under a sonner toast");
+  assert.equal(laneStack([{ top: 99, bottom: 191 }, { top: 199, bottom: 260 }]), 169);
   assert.match(TOASTER, /position="top-right"/);
   assert.match(TOASTER, /offset=\{\{ top: "var\(--toast-lane-top, 16px\)", right: 24 \}\}/);
   assert.match(TOASTER, /mobileOffset=\{\{ top: "var\(--toast-lane-top, 12px\)", left: 12, right: 12 \}\}/);
   assert.match(TOASTER, /useEffect\(\(\) => installToastLane\(\), \[\]\)/);
-  assert.match(LANE_CSS, /html body \.toast-container \{\s*top: var\(--toast-lane-next, 16px\) !important;/);
-  assert.match(LANE_CSS, /\[data-mt-toast-live\] > div \{\s*top: var\(--toast-lane-next, 16px\) !important;/);
+  assert.match(LANE_CSS, /html body \.toast-container,\nhtml body \.app-shell \[data-mt-toast-live\] > div \{\s*top: calc\(var\(--toast-lane-top, 16px\) \+ var\(--toast-lane-stack, 0px\)\) !important;/);
+  // a sheet / dialog is open → the lane is the top edge again, never the middle of the sheet (the Accept signature box)
+  assert.match(LANE_CSS, /html:has\(:is\(\.modal-backdrop, [^)]*\.tc-form, [^)]*\[aria-modal="true"\]\)\) \{\s*--toast-lane-top: 16px !important;/);
+  assert.match(LANE_CSS, /max-width: 767\.98px\) \{\s*html:has\([\s\S]*?--toast-lane-top: 12px !important;/);
   assert.match(LANE_CSS, /\[data-close-button\] \{\s*left: auto; right: 8px; top: 50%; transform: translateY\(-50%\);/);
   assert.match(LANE_CSS, /\[data-close-button\]::after \{\s*content: ""; position: absolute; inset: -6px;/);
   // the tracker toast itself (locked markup) is unchanged: still the live region, still its own Dismiss button
