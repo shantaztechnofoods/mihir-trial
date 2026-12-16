@@ -48,6 +48,8 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `mtGuards.js` (2026-12-07 guards, hunt findings 3/5/8: cancelled-link repair, Ready needs the certificate, second acceptor; pure, DB injected) | 91 |
 | `readyRules.js` (2026-12-09 owner: an open pending job refuses Trial → Ready only — card button, Finish & Transfer, Accept into Ready; pure. 2026-12-09 14:08: no new pending job at Accept into Ready) | 49 |
 | `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
+| `ReadyCard.jsx` + `readyCard.css` (2026-12-16, owner: one Machine Ready card after THIS user accepts into Ready) | 52 |
+| `readyCardFacts.js` (read-only facts for the Ready card) | 41 |
 | `timeRing.js` | 55 |
 | `rackSerials.js` (2026-12-10 owner: critical parts + serials of a rack machine, view model over `rptCriticalItems`; 14:35: pure correction helpers `locateSerial` / `findSerialElsewhere` / `serialCorrectionError` / `apply*SerialFix`; 15:09: quick reasons `SERIAL_FIX_REASONS`; 2026-12-14 11:49: Admin too, `serialAddTarget` / `machineSerialClash` / `applyMachineSerialChange`) | 299 |
 | `RackCriticalSerials.jsx` (rack-card chip + the Rack Details "Critical Serials" tab and its label; read-only except the Super Admin's correct-serial sheet; 15:09: `MachineSerialsButton` on every board card; 2026-12-14 11:49: Admin / Super Admin "Edit serial numbers": pencil, + Add serial, main serial Change) + `rackSerials.css` | 348 |

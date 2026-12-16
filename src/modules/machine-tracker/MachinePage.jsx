@@ -59,6 +59,7 @@ import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
+import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard } from "../../shared/readyCardClaim.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
@@ -219,6 +220,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // is the report on screen (the Company report also opens via reportMachineId).
   const [reportsMenu, setReportsMenu] = useState(false);
   const [reportDoc, setReportDoc] = useState(null);
+  const [readyCard, setReadyCard] = useState(null);   // 2026-12-16 (owner): { machineId, readyAt } after THIS user accepts into Ready
   const [reportPick, setReportPick] = useState("");
   const [holdPeriod, setHoldPeriod] = useState("this_month");
   const [pendIncludeDone, setPendIncludeDone] = useState(false);
@@ -801,6 +803,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     setAcceptModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
     const pendingItemsToRaise = acceptMayRaisePending(handover.toDepartment) ? cleanPendingJobs(acceptModal.pendingItemsToRaise) : [];   // 2026-12-09 14:08 (owner): none at Accept into Ready
     // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
+    if (handover.toDepartment === "Ready") claimReadyCard(handover.machineId);   // the app-shell "🎉 Machine Ready" toast skips this machine; the card shows instead
     let res;
     try {
     res = await onAcceptHandover({ handoverId: handover.id, password, pendingItemsToRaise, holdReason: holdReason.trim(),
@@ -839,6 +842,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
       focusMachineCard(handover.machineId);   // a11y: keyboard focus returns to the machine card, not <body>
       appreciate(res, { kind: handover.toDepartment === "Ready" ? "ready" : "accept", user: currentUser, toDepartment: handover.toDepartment, onTime: !acceptingLate });   // appreciation moment: only after a successful save (visual only)
+      if (handover.toDepartment === "Ready") { setReadyCard({ machineId: handover.machineId, readyAt: Date.now() }); return; }   // 2026-12-16 (owner): final stage only — one Ready card, no toast
       sonnerToast.success(`${handover.bomKey} accepted`,
         { description: `Accepted into ${handover.toDepartment}${handover.serialNo ? ` · S/N ${handover.serialNo}` : ""}${raisedCount ? ` · ${raisedCount} pending item${raisedCount === 1 ? "" : "s"} raised` : ""}` });
     });
@@ -4177,6 +4181,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       </div>
 
       <div className="mt-sheet-host" style={{ display: "contents" }}>
+      {readyCard && <ReadyCard machine={(machineLog || []).find((x) => sameId(x.id, readyCard.machineId))} handovers={handovers} readyAt={readyCard.readyAt} photoUrl={(bomDefs || {})[((machineLog || []).find((x) => sameId(x.id, readyCard.machineId)) || {}).bomKey]?.photoUrl} onClose={() => setReadyCard(null)} onCustomerReport={canOpenRep("customer") ? () => openReport("customer", readyCard.machineId) : null} />}
       {attachAsk && (() => {
         const close = () => !attachAsk.busy && setAttachAsk(null);
         const doUpload = async (customer) => {
