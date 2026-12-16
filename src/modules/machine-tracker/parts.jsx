@@ -48,14 +48,14 @@ export function AttachmentLink({ attachment }) {
         if (viewType) window.open(href, "_blank", "noopener");
         else { const a = document.createElement("a"); a.href = href; a.download = attachment.fileName || "file"; document.body.appendChild(a); a.click(); a.remove(); }
         setTimeout(() => { try { URL.revokeObjectURL(href); } catch { /* ignore */ } }, 60000);
-      } catch { alert("Could not open file."); }
+      } catch { alert("Could not open the file. Try again, or tell your admin."); }
       return;
     }
     setResolving(true);
     const url = safeOpenUrl(await signedUrlFor(attachment));
     setResolving(false);
     if (url) window.open(url, "_blank", "noopener");
-    else alert("Could not open file. Ensure migration 024 is applied and the 'machine-attachments' bucket exists.");
+    else alert("Could not open the file. Try again, or tell your admin.");
   };
   return (
     <a href="#" onClick={open} className="text-blue-300 hover:text-blue-200 underline">

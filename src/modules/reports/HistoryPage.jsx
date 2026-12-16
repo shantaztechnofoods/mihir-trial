@@ -18,7 +18,7 @@ import { parseReportDate } from "./reportCenterLogic.js";
 // 2026-12-11 — rejected / cancelled POs are not spend (same rule as Analytics and the Owner Brief).
 import { isCountedPO } from "../analytics/index.js";
 import { reportPOTotals, reportPOValueByVendor, reportMonthlyPOValue, reportMonthlyPOChart, reportVendorChartFromPOs } from "./poTotals.js";
-import { inwardEntriesByMonth, unitsLabel, machinesCompletedSince, THIS_DEVICE } from "./reportNumbers.js";
+import { inwardEntriesByMonth, unitsLabel, machinesCompletedSince, THIS_DEVICE, sumQty } from "./reportNumbers.js";
 
 // ─── HISTORY & REPORTS ────────────────────────────────────────────────────────
 
@@ -199,7 +199,8 @@ export function fmtTs(iso) {
   const d = new Date(iso);
   // 2026-11-04 (fix/perf-1) — one shared formatter (same output as toLocaleString
   // with these options); building a new one per row cost ~0.2 s on 5,000 rows.
-  return isNaN(d.getTime()) ? "Invalid Date" : FMT_TS.format(d);
+  // 2026-12-15 (bug hunt) — an unreadable time shows "—" (it printed the words "Invalid Date").
+  return isNaN(d.getTime()) ? "—" : FMT_TS.format(d);
 }
 
 export const FMT_TS = new Intl.DateTimeFormat("en-IN", { day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" });
@@ -264,7 +265,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   const purchaseExport = purchaseRows.map((p) => ({
     ...p,
     itemCount:  (p.lineItems||[]).length,
-    totalQty:   (p.lineItems||[]).reduce((s,l)=>s+(l.qty||0),0),
+    totalQty:   sumQty(p.lineItems, "qty"),   // 2026-12-15 — text qty ("5") was glued on ("0510"), reportNumbers.js
     amount_fmt: `${rupees((p.amount||0))}`,
   }));
 
@@ -451,7 +452,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     const map = {};
     outwardLog.forEach((e) => {
       (e.items || []).forEach((it) => {
-        map[it.code] = { code: it.code, name: it.name, qty: (map[it.code]?.qty || 0) + (it.issueQty || 0) };
+        // 2026-12-15 (bug hunt) — a text issue qty ("3") was glued on ("034"): added as a number.
+        map[it.code] = { code: it.code, name: it.name, qty: sumQty([map[it.code], { qty: it.issueQty }], "qty") };
       });
     });
     return Object.values(map).sort((a,b) => b.qty - a.qty).slice(0, 10);
@@ -583,7 +585,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
                         </div>
                         <div className="flex items-center gap-6 flex-wrap text-right">
                           <div><div className="text-[10px] text-slate-500">Items</div><div className="text-xs font-bold text-slate-900">{(p.lineItems||[]).length}</div></div>
-                          <div><div className="text-[10px] text-slate-500">Total Qty</div><div className="text-xs font-bold text-slate-900">{(p.lineItems||[]).reduce((s,l)=>s+(l.qty||0),0)}</div></div>
+                          <div><div className="text-[10px] text-slate-500">Total Qty</div><div className="text-xs font-bold text-slate-900">{sumQty(p.lineItems, "qty")}</div></div>
                           <div><div className="text-[10px] text-slate-500">Amount</div><div className="text-sm font-black" style={{color:sc}}>₹{totalAmt}</div></div>
                         </div>
                       </div>
