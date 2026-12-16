@@ -101,6 +101,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   DOM text. Machine Tracker (`.mt-premium`) is skipped by every rule.
 * **Ready machines popup** for Super Admin/Admin: new Ready machines since the last visit
   (`modules/machine-tracker/ReadyMachinesPopup.jsx`, mounted `app/App.jsx:1544`, rules `utils/readyPopup.js`).
+* **Machine Ready card** (2026-12-16, owner): after THIS user accepts a machine into Ready, one card
+  (`ReadyCard`, `modules/machine-tracker/ReadyCard.jsx`, facts `readyCardFacts.js`) replaces the "accepted" toast and the
+  shell's Machine Ready toast (claim via `shared/readyCardClaim.js`). Customer report button = existing `openReport`.
 
 **Shell write paths (shared by several modules):**
 
