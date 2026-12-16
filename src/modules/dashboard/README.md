@@ -37,6 +37,7 @@ receive + ₹, ₹ received this week vs last week), each opening its page. `Own
 | `LinePoster.jsx` | 36 — instant plain-HTML stand-in shown while the 3D view loads (no three.js) |
 | `dashboardStats.js` | 80 — pure Dashboard counts: `productionOverview` (same hold/delay rules as `productionLine.js`), `blockingMaterialRows` |
 | `gpuCheck.js` | 58 — can this device draw the 3D view? WebGL / weak-GPU probe and load timeout (`decide3d`); otherwise back to Line with a note |
+| `lineSlide.js` | 70 — Production line card slide (display only): which machine moved stage by id (`diffMoves`), the +1 / −1 count chips, the FLIP offset; off under reduced motion / `html.wu-lite` |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `DashboardPage`

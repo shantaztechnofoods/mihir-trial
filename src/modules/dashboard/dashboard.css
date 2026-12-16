@@ -570,3 +570,16 @@
 @media screen {
   html:not([data-theme="dark"]) .status-strip-blue span.rounded-full[style*="color: rgb(37, 99, 235)"] { color: #1d4ed8 !important; }
 }
+
+/* Production line card slide (2026-12-16, lineSlide.js): the "+1" / "−1" chip on a column count
+   when a machine moves to the next stage. Opacity only; absolute, so nothing around it shifts.
+   The slide itself is a WAAPI transform from ProductionLinePanel. Reduced motion / wu-lite: none. */
+html body .app-shell .dash-line-col:has(> .dash-line-delta) { position: relative; }
+.dash-line-delta { position: absolute; top: -8px; right: 8px; z-index: 2; pointer-events: none;
+  padding: 1px 7px; border-radius: 999px; font: 700 11px/16px var(--font-ui); font-variant-numeric: tabular-nums;
+  color: #fff; background: #1d4ed8; box-shadow: 0 1px 2px rgba(15, 23, 42, .18);
+  animation: dash-line-delta 1200ms cubic-bezier(.2,.8,.2,1) both; }
+.dash-line-delta[data-sign="down"] { background: #475569; }
+@keyframes dash-line-delta { 0% { opacity: 0; } 12% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .dash-line-delta { display: none; } }
+html.wu-lite .dash-line-delta { display: none; }
