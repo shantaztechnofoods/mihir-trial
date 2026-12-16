@@ -21,6 +21,7 @@ import './shared/ui/tablet.css'
 import './shared/ui/motion4.css'
 import './shared/ui/polish.css'
 import './shared/ui/phone-fit.css'
+import './shared/ui/mt-grade.css'   // 2026-12-15: Machine Tracker colour grade + type scale (load last)
 
 // ── Boot build marker ──────────────────────────────────────────────────────────
 // Page-independent proof of which bundle is live. Shows a small green badge in the
