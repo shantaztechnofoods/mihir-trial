@@ -1,6 +1,6 @@
 // src/modules/reports/HistoryPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useMemo, useDeferredValue } from "react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { ChartSlot } from "../../shared/components/LazyCharts.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
@@ -205,8 +205,14 @@ export function fmtTs(iso) {
 
 export const FMT_TS = new Intl.DateTimeFormat("en-IN", { day:"2-digit", month:"short", year:"numeric", hour:"2-digit", minute:"2-digit" });
 
-export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, machineLog, items, vendorList, bomDefs, settings = {} }) {
-  const [tab,           setTab]           = useState("activity");
+// 2026-12-16 (perf/history-memo) — the list a tab that is not open gets: one shared empty array,
+// so its memo (and anything memoised on it) stays put while another tab is used.
+const HR_NONE = [];
+
+// `initialTab` (2026-12-16, perf/history-memo): optional, for tests that render one tab on the
+// server. The app never passes it, so the page still opens on Activity Log.
+export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, machineLog, items, vendorList, bomDefs, settings = {}, initialTab = "activity" }) {
+  const [tab,           setTab]           = useState(initialTab);
   const [search,        setSearch]        = useState("");
   const [dateFrom,      setDateFrom]      = useState("");
   const [dateTo,        setDateTo]        = useState("");
@@ -216,21 +222,27 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   const [serialFilter,  setSerialFilter]  = useState("");
 
   const allItems = useMemo(() => Object.values(items).flat(), [items]);
-  const q = search.toLowerCase();
+  // 2026-12-16 (perf/history-memo) — the lists below filter on a deferred copy of the search, and
+  // each tab's rows are memoised and built only while that tab is open. Before, every search key,
+  // filter change, tab click and "more rows" slice rebuilt all 8 tabs (5,000 audit rows, every
+  // export copy, the movement merge + date sort, the stock sort, the all-time charts).
+  // Same rows, same order, same exports: only WHEN they are built changed.
+  const deferredSearch = useDeferredValue(search);
+  const q = deferredSearch.toLowerCase();
 
   const resetFilters = useCallback(() => { setSearch(""); setDateFrom(""); setDateTo(""); setVendorFilter(""); setItemFilter(""); setMachineFilter(""); setSerialFilter(""); }, []);
 
   // Local (IST) calendar day, not UTC — see historyDate.js (audit #3).
-  const matchDate = (dateStr) => matchDateRange(dateStr, dateFrom, dateTo);
+  const matchDate = useCallback((dateStr) => matchDateRange(dateStr, dateFrom, dateTo), [dateFrom, dateTo]);
 
   // ── ACTIVITY LOG ──
-  const activityRows = auditLog.filter((a) => {
+  const activityRows = useMemo(() => tab !== "activity" ? HR_NONE : auditLog.filter((a) => {
     if (!matchDate(a.ts)) return false;
     if (vendorFilter && a.vendor !== vendorFilter) return false;
     if (itemFilter   && a.itemCode !== itemFilter)  return false;
     if (q && !`${a.action}${a.ref}${a.vendor}${a.itemCode}${a.module}`.toLowerCase().includes(q)) return false;
     return true;
-  });
+  }), [tab, auditLog, matchDate, vendorFilter, itemFilter, q]);
   const activityCols = [
     { key: "date",   label: "Date" },
     { key: "module", label: "Module" },
@@ -242,15 +254,15 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "qty_fmt",  label: "Qty" },
     { key: "amount_fmt", label: "Amount" },
   ];
-  const activityExport = activityRows.map((a) => ({ ...a, type_label: AUDIT_META[a.type]?.label || a.type, qty_fmt: a.qty || "", amount_fmt: a.amount ? `₹${a.amount}` : "" }));
+  const activityExport = useMemo(() => activityRows.map((a) => ({ ...a, type_label: AUDIT_META[a.type]?.label || a.type, qty_fmt: a.qty || "", amount_fmt: a.amount ? `₹${a.amount}` : "" })), [activityRows]);
 
   // ── PURCHASE HISTORY ──
-  const purchaseRows = pos.filter((p) => {
+  const purchaseRows = useMemo(() => tab !== "purchase" ? HR_NONE : pos.filter((p) => {
     if (!matchDate(p.date)) return false;
     if (vendorFilter && p.vendor !== vendorFilter) return false;
     if (q && !`${p.id}${p.vendor}${(p.lineItems||[]).map(l=>l.name+l.code).join("")}`.toLowerCase().includes(q)) return false;
     return true;
-  });
+  }), [tab, pos, matchDate, vendorFilter, q]);
   const purchaseCols = [
     { key: "id",          label: "PO #" },
     { key: "vendor",      label: "Vendor" },
@@ -262,21 +274,21 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "totalQty",    label: "Total Qty" },
     { key: "amount_fmt",  label: "Amount" },
   ];
-  const purchaseExport = purchaseRows.map((p) => ({
+  const purchaseExport = useMemo(() => purchaseRows.map((p) => ({
     ...p,
     itemCount:  (p.lineItems||[]).length,
     totalQty:   sumQty(p.lineItems, "qty"),   // 2026-12-15 — text qty ("5") was glued on ("0510"), reportNumbers.js
     amount_fmt: `${rupees((p.amount||0))}`,
-  }));
+  })), [purchaseRows]);
 
   // ── MACHINE HISTORY ──
-  const machineRows = machineLog.filter((m) => {
+  const machineRows = useMemo(() => tab !== "machine" ? HR_NONE : machineLog.filter((m) => {
     if (!matchDate(m.createdDate)) return false;
     if (machineFilter && m.bomKey !== machineFilter) return false;
     if (serialFilter  && !(m.serialNo || "").toLowerCase().includes(serialFilter.toLowerCase())) return false;
     if (q && ![m.bomKey, m.bomLabel, m.serialNo, m.stage].map((x) => x || "").join("").toLowerCase().includes(q)) return false;
     return true;
-  });
+  }), [tab, machineLog, matchDate, machineFilter, serialFilter, q]);
   const machineCols = [
     { key: "bomKey",        label: "Machine" },
     { key: "bomLabel",      label: "Model" },
@@ -287,13 +299,17 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "completedDate", label: "Ready Date" },
     { key: "stageCount",    label: "Stage Steps" },
   ];
-  const machineExport = machineRows.map((m) => ({ ...m, stageCount: (m.history||[]).length, completedDate: m.completedDate || "—" }));
+  const machineExport = useMemo(() => machineRows.map((m) => ({ ...m, stageCount: (m.history||[]).length, completedDate: m.completedDate || "—" })), [machineRows]);
 
   // ── INVENTORY MOVEMENT ──
-  const inwardMapped  = inwardLog.map((e)  => ({ ...e, mvType: e.fromPO ? "PO Inward" : "Manual Inward", direction: "+", refCol: e.fromPO || "Manual", dateRaw: e.date }));
-  const outwardMapped = outwardLog.map((e) => ({ ...e, mvType: e.type === "bom" ? "BOM Issue" : "Manual Outward", direction: "−", refCol: e.ref, dateRaw: e.date,
-    code: (e.items||[])[0]?.code || "", name: (e.items||[])[0]?.name || e.label, qty: e.type==="bom" ? (e.units||0) : ((e.items||[])[0]?.issueQty||0) }));
-  const invRows = [...inwardMapped, ...outwardMapped]
+  const invMapped = useMemo(() => {
+    if (tab !== "inventory") return HR_NONE;
+    const inwardMapped  = inwardLog.map((e)  => ({ ...e, mvType: e.fromPO ? "PO Inward" : "Manual Inward", direction: "+", refCol: e.fromPO || "Manual", dateRaw: e.date }));
+    const outwardMapped = outwardLog.map((e) => ({ ...e, mvType: e.type === "bom" ? "BOM Issue" : "Manual Outward", direction: "−", refCol: e.ref, dateRaw: e.date,
+      code: (e.items||[])[0]?.code || "", name: (e.items||[])[0]?.name || e.label, qty: e.type==="bom" ? (e.units||0) : ((e.items||[])[0]?.issueQty||0) }));
+    return [...inwardMapped, ...outwardMapped];
+  }, [tab, inwardLog, outwardLog]);
+  const invRows = useMemo(() => invMapped
     .filter((r) => {
       if (!matchDate(r.dateRaw)) return false;
       if (vendorFilter && r.vendor !== vendorFilter) return false;
@@ -301,7 +317,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
       if (q && !`${r.mvType}${r.code||""}${r.item||r.name||""}${r.refCol}${r.vendor||""}`.toLowerCase().includes(q)) return false;
       return true;
     })
-    .sort((a,b) => new Date(b.dateRaw||0) - new Date(a.dateRaw||0));
+    .sort((a,b) => new Date(b.dateRaw||0) - new Date(a.dateRaw||0)), [invMapped, matchDate, vendorFilter, itemFilter, q]);
   const invCols = [
     { key: "dateRaw",  label: "Date" },
     { key: "mvType",   label: "Type" },
@@ -313,15 +329,17 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "vendor",   label: "Vendor" },
     { key: "refCol",   label: "Reference" },
   ];
-  const invExport = invRows.map((r) => ({ ...r, itemName: r.item || r.name || "" }));
+  const invExport = useMemo(() => invRows.map((r) => ({ ...r, itemName: r.item || r.name || "" })), [invRows]);
 
   // ── CURRENT STOCK REPORT ── (live snapshot of every item)
-  const stockFlat = Object.entries(items).flatMap(([cat, list]) => list.map((i) => ({ ...i, category: cat })));
-  const stockReportRows = stockFlat.filter((i) => {
+  // Low Stock is built from the Current Stock rows, so both tabs build them.
+  const stockTabOpen = tab === "stock" || tab === "lowstock";
+  const stockFlat = useMemo(() => !stockTabOpen ? HR_NONE : Object.entries(items).flatMap(([cat, list]) => list.map((i) => ({ ...i, category: cat }))), [stockTabOpen, items]);
+  const stockReportRows = useMemo(() => stockFlat.filter((i) => {
     if (itemFilter && i.code !== itemFilter) return false;
     if (q && !`${i.code}${i.name}${i.category}${i.location || ""}`.toLowerCase().includes(q)) return false;
     return true;
-  }).sort((a, b) => (a.code || "").localeCompare(b.code || ""));
+  }).sort((a, b) => (a.code || "").localeCompare(b.code || "")), [stockFlat, itemFilter, q]);
   const stockReportCols = [
     { key: "code",        label: "Item Code" },
     { key: "name",        label: "Item" },
@@ -333,23 +351,23 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "status_label",label: "Status" },
     { key: "value_fmt",   label: "Stock Value" },
   ];
-  const stockReportExport = stockReportRows.map((i) => ({
+  const stockReportExport = useMemo(() => stockReportRows.map((i) => ({
     ...i,
     stock_fmt:     `${i.stock} ${i.unit || ""}`.trim(),
     reserved_fmt:  `${i.reservedStock ?? 0} ${i.unit || ""}`.trim(),
     available_fmt: `${i.availableStock ?? i.stock} ${i.unit || ""}`.trim(),
     status_label:  i.status === "critical" ? "Critical" : i.status === "warning" ? "Low" : "Safe",
     value_fmt:     i.lastPurchaseRate ? `${rupees(((Number(i.stock) || 0) * (Number(i.lastPurchaseRate) || 0)))}` : "—",
-  }));
+  })), [stockReportRows]);
 
   // ── LOW STOCK REPORT ── (status critical/warning OR available ≤ reorder level)
-  const lowStockRows = stockReportRows.filter((i) =>
+  const lowStockRows = useMemo(() => tab !== "lowstock" ? HR_NONE : stockReportRows.filter((i) =>
     i.status === "critical" || i.status === "warning" ||
     (i.reorderLevel > 0 && (i.availableStock ?? i.stock) <= i.reorderLevel)
   ).sort((a, b) => {
     const order = { critical: 0, warning: 1, safe: 2 };
     return (order[a.status] ?? 3) - (order[b.status] ?? 3) || (a.stock - a.min) - (b.stock - b.min);
-  });
+  }), [tab, stockReportRows]);
   const lowStockCols = [
     { key: "code",        label: "Item Code" },
     { key: "name",        label: "Item" },
@@ -362,7 +380,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "status_label",label: "Status" },
     { key: "vendor",      label: "Preferred Vendor" },
   ];
-  const lowStockExport = lowStockRows.map((i) => {
+  const lowStockExport = useMemo(() => lowStockRows.map((i) => {
     const shortage = Math.max(0, i.min - i.stock);
     const v = (i.vendorLinks || []).find((x) => x.role === "Preferred") || (i.vendorLinks || [])[0];
     return {
@@ -373,9 +391,11 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
       status_label:  i.status === "critical" ? "Critical" : i.status === "warning" ? "Low" : "At reorder",
       vendor:        v?.vendorName || i.vendor || "—",
     };
-  });
+  }), [lowStockRows]);
 
   // ── VENDOR HISTORY ──
+  const vendorRows = useMemo(() => {
+  if (tab !== "vendor") return HR_NONE;
   const vendorMap = {};
   posInDateRange(pos, dateFrom, dateTo).forEach((p) => {
     // A PO with no vendor used to crash the search (undefined.toLowerCase) and a text amount
@@ -389,13 +409,14 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     if (p.status === "received") vendorMap[vk].received++;
     (p.lineItems||[]).forEach((l) => { if (l && l.name) vendorMap[vk].itemNames.add(l.name); });
   });
-  const vendorRows = Object.values(vendorMap)
+  return Object.values(vendorMap)
     .filter((v) => {
       if (vendorFilter && v.vendor !== vendorFilter) return false;
       if (q && !(v.vendor || "").toLowerCase().includes(q)) return false;
       return true;
     })
     .sort((a,b) => b.value - a.value);
+  }, [tab, pos, dateFrom, dateTo, vendorFilter, q]);
   const vendorCols = [
     { key: "vendor",     label: "Vendor" },
     { key: "orders",     label: "Total Orders" },
@@ -404,10 +425,10 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "value_fmt",  label: "Purchase Value" },
     { key: "itemList",   label: "Items Purchased" },
   ];
-  const vendorExport = vendorRows.map((v) => ({ ...v, delivRate: v.orders ? `${Math.round((v.received/v.orders)*100)}%` : "—", value_fmt: `${rupees(v.value)}`, itemList: [...v.itemNames].join("; ") }));
+  const vendorExport = useMemo(() => vendorRows.map((v) => ({ ...v, delivRate: v.orders ? `${Math.round((v.received/v.orders)*100)}%` : "—", value_fmt: `${rupees(v.value)}`, itemList: [...v.itemNames].join("; ") })), [vendorRows]);
 
   // ── PENDING HISTORY ──
-  const pendingFulfilled = auditLog.filter((a) => a.type === "pending_fulfilled");
+  const pendingFulfilled = useMemo(() => auditLog.filter((a) => a.type === "pending_fulfilled"), [auditLog]);
   const pendingCols = [
     { key: "code",    label: "Item Code" },
     { key: "name",    label: "Item Name" },
@@ -417,23 +438,25 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
     { key: "date",    label: "Issued Date" },
     { key: "status",  label: "Status" },
   ];
-  const pendingCurrentRows = pendingLog.filter((p) => {
+  const pendingCurrentRows = useMemo(() => tab !== "pending" ? HR_NONE : pendingLog.filter((p) => {
     if (!matchDate(p.date)) return false;
     if (itemFilter && p.code !== itemFilter) return false;
     if (q && !`${p.code}${p.name||""}${p.bomKey}${p.serialNo||""}`.toLowerCase().includes(q)) return false;
     return true;
-  }).map((p) => ({ ...p, name: p.name || p.code, status: "Pending" }));
-  const pendingFulfilledRows = auditInDateRange(pendingFulfilled, dateFrom, dateTo).filter((a) => {
+  }).map((p) => ({ ...p, name: p.name || p.code, status: "Pending" })), [tab, pendingLog, matchDate, itemFilter, q]);
+  const pendingFulfilledRows = useMemo(() => tab !== "pending" ? HR_NONE : auditInDateRange(pendingFulfilled, dateFrom, dateTo).filter((a) => {
     if (itemFilter && a.itemCode !== itemFilter) return false;
     if (q && !`${a.itemCode}${a.itemName}${a.ref}${a.serialNo}`.toLowerCase().includes(q)) return false;
     return true;
-  }).map((a) => ({ code: a.itemCode, name: a.itemName, bomKey: a.ref, serialNo: a.serialNo, pendingQty: a.qty, date: a.date, status: "Fulfilled" }));
-  const pendingAllRows = [...pendingCurrentRows, ...pendingFulfilledRows];
+  }).map((a) => ({ code: a.itemCode, name: a.itemName, bomKey: a.ref, serialNo: a.serialNo, pendingQty: a.qty, date: a.date, status: "Fulfilled" })), [tab, pendingFulfilled, dateFrom, dateTo, itemFilter, q]);
+  const pendingAllRows = useMemo(() => [...pendingCurrentRows, ...pendingFulfilledRows], [pendingCurrentRows, pendingFulfilledRows]);
   const pendingExport  = pendingAllRows;
 
   // ── REPORTS: computed ──
   // Rejected / cancelled POs are left out of both charts, same as the Total PO Value tile (2026-12-11).
   // Both are all-time (the filter bar is hidden on this tab), months oldest → newest (owner 11:47).
+  const { monthlyPurchase, monthlyPurchaseChart, vendorPurchase, machineStatus, stageBreakdown, invConsumption, inwardByMonth } = useMemo(() => {
+  if (tab !== "reports") return {};
   const monthlyPurchase = reportMonthlyPOValue(pos, isCountedPO);
   // 2026-12-11 (numbers audit 10 #12) — the chart shows months with no PO as ₹0 instead of skipping them.
   const monthlyPurchaseChart = reportMonthlyPOChart(pos, isCountedPO);
@@ -461,6 +484,8 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   // 2026-12-11 (owner 11:47) — entries per month, oldest → newest. Nos, Meter and Pcs are never
   // added together; the quantity per unit shows in the tooltip (reportNumbers.js).
   const inwardByMonth = inwardEntriesByMonth(inwardLog).map((r) => ({ ...r, unitsText: unitsLabel(r.units) }));
+  return { monthlyPurchase, monthlyPurchaseChart, vendorPurchase, machineStatus, stageBreakdown, invConsumption, inwardByMonth };
+  }, [tab, pos, machineLog, outwardLog, inwardLog]);
 
   const CARD_STYLE = { background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)", borderRadius: 12 };
 
