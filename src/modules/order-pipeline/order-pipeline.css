@@ -53,7 +53,7 @@
     container-type: inline-size; padding: 12px 16px !important;
     scroll-snap-type: x mandatory; scroll-padding-inline: 16px; overscroll-behavior-x: contain;
   }
-  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 > div[style*="min-width"] { min-width: 0 !important; gap: 16px; padding-right: 44px; }
+  main[data-page="pipeline"] .overflow-x-auto.overflow-y-hidden.p-5 > div[style*="min-width"] { min-width: 0 !important; width: max-content; gap: 16px; padding-right: 44px; }
   main[data-page="pipeline"] [data-pipeline-col] {
     flex: 0 0 calc(100cqi - 28px) !important; min-width: 0 !important; max-width: none !important;
     scroll-snap-align: start;
