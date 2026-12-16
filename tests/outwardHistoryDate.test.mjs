@@ -47,3 +47,11 @@ test("the Pending Stock group header shows the issue day through displayDay", ()
   assert.match(src, /Issued \{displayDay\(group\.date\)\} · /);
   assert.doesNotMatch(src, /Issued \{group\.date\}/);
 });
+
+// 2026-12-16 — the Outward page never dispatches machines; it issues material (by BOM or by
+// hand). Its subtitle said "BOM dispatch & material issue". Fails on origin/main 52840d9.
+test("the Outward page subtitle says BOM issue, not dispatch", () => {
+  const src = read("src/modules/outward/OutwardPage.jsx");
+  assert.match(src, /<Topbar title="Outward" subtitle="BOM issue & material issue" \/>/);
+  assert.doesNotMatch(src, /BOM dispatch/);
+});

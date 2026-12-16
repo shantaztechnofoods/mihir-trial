@@ -911,7 +911,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
         </div>
       )}
 
-      {!embedded && <Topbar title="Outward" subtitle="BOM dispatch & material issue" />}
+      {!embedded && <Topbar title="Outward" subtitle="BOM issue & material issue" />}
 
       <div className={embedded ? "" : "p-6 space-y-6"}>
 
