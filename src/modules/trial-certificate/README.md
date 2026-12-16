@@ -30,6 +30,7 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `srmCertRules.js` — SRM rules (pure): form choice, lists, completeness, NG reasons, copy-from-last, medians, draft | 259 |
 | `TcPhoneForm.jsx` — phone step-by-step fill (step bar, speed / Bhakhri boxes, check points; layout only, 2026-12-14) | 175 |
 | `tcPhoneSteps.js` — phone steps (pure): step lists, fill counts, dot colour | 70 |
+| `tcGridNav.js` — Parameter Set Value grid: Enter / Shift+Enter move down / up the Speed columns (2026-12-16 owner 10:26) | 48 |
 | `handlers.js` | 42 |
 | `index.js` | 4 |
 | `certRules.js` | 39 |

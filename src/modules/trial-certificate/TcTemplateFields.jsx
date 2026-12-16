@@ -9,6 +9,7 @@
 import { sameId } from "../../utils/sameId.js";
 import React from "react";
 import { TC_CARD, TC_CELL, TC_INP, TC_TD, TC_TH, TcLabel, TcReadOnly, TcSectionHead } from "./TrialCertificateSheet.jsx";
+import { tcGridKeyDown } from "./tcGridNav.js";
 import { ttFields, ttGet, ttKind, ttSection, ttSpeeds, ttValuePath, ttValuePaths } from "../../utils/trialTemplate.js";
 
 /** One input for one field (one speed for Khakhra). */
@@ -102,7 +103,7 @@ export function TcTemplateFields({ machine, cert, upd, tpl, phone = false, sid =
         <section className={TC_CARD} data-tt-section="khakhra">
           <TcSectionHead title={title("khakhra")} />
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-[12px]" style={{ minWidth: 220 + speeds.length * 120 }}>
+            <table className="w-full border-collapse text-[12px]" style={{ minWidth: 220 + speeds.length * 120 }} onKeyDown={tcGridKeyDown} data-tc-grid="khakhra">
               <thead><tr><th className={TC_TH}>Parameter</th>{speeds.map((s) => <th key={s.id} className={TC_TH + " text-center"}>{s.label}</th>)}</tr></thead>
               <tbody>
                 {khRows.map((f) => (
