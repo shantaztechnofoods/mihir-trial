@@ -355,8 +355,8 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       {!phone && (<>
       <section className={TC_CARD}>
         <TcSectionHead title="Parameter Set Value — Khakhra Mode" />
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] border-collapse text-[12px]" onKeyDown={tcGridKeyDown} data-tc-grid="khakhra">
+        <div className="overflow-x-auto" onKeyDown={tcGridKeyDown} data-tc-grid="khakhra">
+          <table className="w-full min-w-[520px] border-collapse text-[12px]">
             <thead>
               <tr>
                 <th className={TC_TH}>Parameter</th>

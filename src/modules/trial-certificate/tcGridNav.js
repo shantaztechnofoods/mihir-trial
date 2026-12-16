@@ -19,7 +19,7 @@ export function tcGridNextIndex(cells, cur, back = false) {
 
 const isGridInput = (el) => !!el && el.tagName === "INPUT" && !["checkbox", "radio", "date", "hidden"].includes(el.type) && !el.disabled;
 
-/** onKeyDown for a parameter <table>: Enter / Shift+Enter move focus along the columns. */
+/** onKeyDown for a parameter <table> (or the box that holds one table): Enter / Shift+Enter move focus along the columns. */
 export function tcGridKeyDown(e) {
   if (e.key !== "Enter" || e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent?.isComposing) return;
   const el = e.target;
