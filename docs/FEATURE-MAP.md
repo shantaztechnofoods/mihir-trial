@@ -782,6 +782,10 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   or keyboard focus brings the full bar back. Programmatic scrolls never collapse it; prefers-reduced-motion switches instantly; laptop
   and tablet unchanged. Every button keeps its own handler and gate. `installCompactHeader` (run by `useMtMotion`; `MachinePage.jsx` unchanged) / `nextHeaderCollapsed` / `createHeaderController` (`mtHeader.js`),
   `mtHeader.css`. Tests `tests/mtCompactHeader.test.mjs`, `tests/e2e/mt-compact-header.mjs`.
+* **Trial Certificate fast entry** (owner 2026-12-16 10:26, UI only; power-5 video ideas 1, 2, 4, 5): in the "Parameter Set Value"
+  grid (Standard and template form, desktop table) Enter moves down the same Speed column, at the column end to the top of the next
+  column; Shift+Enter goes up; Enter never submits (`tcGridKeyDown`, `tcGridNextIndex`, `tcGridNav.js`). The Standard grid boxes get
+  `inputMode="decimal"` (number keyboard; stored values and checks unchanged). No auto-fill. Test `tests/tcGridNav.test.mjs`.
 * **Motion pack** (owner 2026-12-15 23:37, UI only, logic unchanged; scout items 1, 2, 3, 5, 7, 8): the Trial Certificate form enters /
   leaves like the other sheets (laptop dim + scale .97, phone a 24 px rise, each phone step fades up; no blur on a full-screen phone form or
   `wu-lite`); a dragged phone sheet fades its dim with the finger, rubber-bands upward and a flick closes in 140–240 ms (`installSheetGestures`,

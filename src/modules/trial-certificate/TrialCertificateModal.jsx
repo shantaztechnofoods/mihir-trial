@@ -17,6 +17,7 @@ import { ttCertWithTemplate, ttLabel, ttPhoneSteps, ttSignerOn, ttStepFills, ttT
 import { TcVideoGate, TcVideoPanel } from "./TcVideoGate.jsx";   // 2026-12-14 (owner 17:56 / 17:58): trial video (Google Drive) before the certificate
 import { tvCanReplace, tvCertWithVideo, tvExisting, tvGateOn, tvSkipRecord, tvSkipText, tvTargetIds, tvValid } from "./trialVideoRules.js";
 import { trialVideoServerOn } from "./trialVideoUpload.js";
+import { tcGridKeyDown } from "./tcGridNav.js";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
 export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null }) {
@@ -355,7 +356,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
       <section className={TC_CARD}>
         <TcSectionHead title="Parameter Set Value — Khakhra Mode" />
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] border-collapse text-[12px]">
+          <table className="w-full min-w-[520px] border-collapse text-[12px]" onKeyDown={tcGridKeyDown} data-tc-grid="khakhra">
             <thead>
               <tr>
                 <th className={TC_TH}>Parameter</th>
@@ -368,7 +369,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                   <td className={TC_TD + " font-semibold text-slate-700 whitespace-nowrap"}>{label}</td>
                   {TC_SPEEDS.map(([s, sl]) => (
                     <td key={s} className={TC_TD}>
-                      <input value={cert.khakhraMode[s][f]}
+                      <input value={cert.khakhraMode[s][f]} inputMode="decimal"
                              onChange={(e) => upd(`khakhraMode.${s}.${f}`, e.target.value)} className={TC_CELL} aria-label={`Khakhra ${label} – ${sl}`} />
                     </td>
                   ))}
@@ -379,7 +380,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                   <td className={TC_TD + " font-semibold text-slate-700 whitespace-nowrap"}>{label}</td>
                   {TC_SPEEDS.map(([s, sl]) => (
                     <td key={s} className={TC_TD}>
-                      <input value={cert.khakhraMode[s][p][sf]}
+                      <input value={cert.khakhraMode[s][p][sf]} inputMode="decimal"
                              onChange={(e) => upd(`khakhraMode.${s}.${p}.${sf}`, e.target.value)} className={TC_CELL} aria-label={`Khakhra ${label} – ${sl}`} />
                     </td>
                   ))}
