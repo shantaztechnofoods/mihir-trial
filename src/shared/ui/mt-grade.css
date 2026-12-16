@@ -1,0 +1,173 @@
+/* ═══ Machine Tracker colour grade + type scale (2026-12-15) ══════════════════
+   Owner 2026-12-15 23:37 (quoted in the PR): a world-class Machine Tracker, inside and out.
+   VISUAL ONLY — no logic, no JSX. Imported LAST in src/main.jsx, so at equal
+   specificity it wins; the `html body` prefix lifts it over the Machine Tracker
+   CSS that loads later with the lazy chunk (timeRing.css, mtJobsSheet.css …).
+   Scope: the tracker page (.mt-premium) and the tracker's own sheets that are
+   portalled to <body> (rack serials). Screen only: printed reports untouched.
+   Tokens live in src/world-ui.css (light :root + dark block):
+     --hold / --hold-tx / --hold-wash / --hold-line / --hold-solid   one hold colour
+     --mt-fs-* 12/14/16/24 · --mt-fw-* 400/500/600 · --mt-sp-* 4/8/12/16/24/32
+     --mt-surface / --mt-border / --mt-shadow / --mt-r-card (16)
+   Contrast (WCAG 2.1, measured): see the PR table. Every text pair ≥ 4.5:1 and
+   every mark ≥ 3:1 in light and dark.
+   Kept on purpose: brand cobalt / petrol accents, Ready green, rack stripe
+   colours, the #92400e 12 px pending pill (tests/mtUiPolish1.test.mjs).
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* The tracker's Inter: the same self-hosted variable file, but its weight
+   range is 400–600, so any 700/800/900 left in a class or inline style is
+   drawn at 600 (CSS Fonts 4 clamps the wght axis to the face's range). */
+@font-face {
+  font-family: 'Inter MT'; font-style: normal; font-display: swap; font-weight: 400 600;
+  src: url('../../assets/fonts/inter-latin-ext-opsz-normal.woff2') format('woff2-variations'), url('../../assets/fonts/inter-latin-ext-opsz-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Inter MT'; font-style: normal; font-display: swap; font-weight: 400 600;
+  src: url('../../assets/fonts/inter-latin-opsz-normal.woff2') format('woff2-variations'), url('../../assets/fonts/inter-latin-opsz-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+
+@media screen {
+  /* ── 1 · Root: family, weight cap, figures ─────────────────────────────── */
+  html body .mt-premium, html body .rcs-sheet-backdrop, html body .rcs-view-backdrop {
+    --font-ui: "Inter MT", "Inter", "Noto Sans Devanagari", "Noto Sans Gujarati", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: var(--font-ui);
+    font-synthesis-weight: none;
+    /* timers, counts and pills never jitter: tabular figures everywhere in the
+       tracker (html/body set "tnum" 0, so it has to be the feature setting) */
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv11" 1, "ss01" 1, "tnum" 1;
+  }
+  /* controls do not inherit the feature settings everywhere: give them the same figures */
+  html body .mt-premium :is(button, select, input, textarea) {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "cv11" 1, "ss01" 1, "tnum" 1;
+  }
+  /* serial numbers: 0 vs O at a glance */
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is([data-serial], .font-mono, .mjs-code, .rcs-code, .mjs-serials, .rcs-serial, [data-staff-serial]) {
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-feature-settings: "cv11" 1, "tnum" 1, "zero" 1;
+  }
+
+  /* Weights: 400 / 500 / 600 only (the font face above caps the rest) */
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.font-black, .font-extrabold, .font-bold) { font-weight: var(--mt-fw-strong) !important; }
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.font-light, .font-extralight, .font-thin) { font-weight: var(--mt-fw-regular) !important; }
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(b, strong, th, .mjs-hold-title, .mjs-hold-dept, .mjs-hold-why, .mjs-hold-tag, .mjs-dept-hold,
+    .mjs-rnote-head, .mjs-crit, .mjs-must, .mjs-col-n, .mjs-sub-t, .mjs-inline-t, .mjs-recv-sign label, .mjs-dept-n, .mjs-pill,
+    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-n, .rcs-sheet-title, .m3d-text-btn, .mt-tl-jobs, .mtx-today-item b, .wu-step-n,
+    .mjs-card-btn, .wu-section-title, .wu-hero-dept) {
+    font-weight: var(--mt-fw-strong) !important;
+  }
+
+  html body .mt-premium .theme-switch-word { font-weight: var(--mt-fw-medium) !important; }
+
+  /* ── 2 · Type scale 12 / 14 / 16 / 24 — nothing under 12 px ─────────── */
+  /* meta 12: every arbitrary size below 12 px */
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[9\.5px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\], .text-\[11\.5px\],
+    .mjs-hold-meta, .mjs-rnote-head, .mjs-col-n, .mjs-code, .mjs-crit, .mjs-serials, .mjs-dept-hold, .mjs-dept-n, .mjs-sub-t, .mjs-remark, .mjs-must, .mjs-inline-t, .mjs-recv-sign label,
+    .rcs-chip, .rcs-pill, .rcs-stat dt, .rcs-find-label, .rcs-code, .rcs-n, .rcs-fix-note, .m3d-text-btn, .mt-chip, .wu-eyebrow, .mjs-card-btn, .m3d-badge):not(.rack-panel [role="tablist"], .rack-panel [role="tablist"] *) {
+    font-size: var(--mt-fs-meta) !important;
+  }
+  html body .mt-premium .m3d-badge { font-family: var(--font-ui) !important; font-weight: var(--mt-fw-strong) !important; line-height: 14px !important; }
+  /* staff step bar labels and counts (12.5 px from world-ui) sit on the 12 px step */
+  html body .mt-premium:not(#_) :is(.wu-step-l, .wu-count) { font-size: var(--mt-fs-meta) !important; }
+  /* small 14: 12.5–13.5 px */
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop):not(#_) :is(.wu-cardbtn, .mtx-today-item, .mtx-today-lead, .wu-hero-k, .wu-section-hint, .wu-timer, .wu-chip, .wu-alert, .text-\[12\.5px\], .text-\[13px\], .text-\[13\.5px\], .rcs-sheet-sub, .mjs-hold-why, .mt-kpi-label, [style*="font-size: 13px"]):not(.rack-panel [role="tablist"], .rack-panel [role="tablist"] *) {
+    font-size: var(--mt-fs-sm) !important;
+  }
+  html body .app-shell .mt-premium .mt-kpis .mt-kpi-label { font-size: var(--mt-fs-sm) !important; }
+  /* body 16: 15–19 px and text-lg */
+  html body .mt-premium:not(#_) :is(.text-\[16px\], .wu-title, .wu-btn, .wu-sent, .wu-mydash, .wu-section-title, .text-\[15px\], .text-\[15\.5px\], .text-\[17px\], .text-\[18px\], .text-\[19px\], .text-lg, .rcs-sheet-title, [style*="font-size: 15px"], [style*="font-size: 17px"], [style*="font-size: 18px"]):not(.rack-panel [role="tablist"], .rack-panel [role="tablist"] *) {
+    font-size: var(--mt-fs-md) !important;
+  }
+  html body .rcs-sheet-backdrop .rcs-sheet-title { font-size: var(--mt-fs-md) !important; }
+  /* large 24: page title, KPI numbers, big counts (the 40/48 px star row in
+     My Dashboard is a glyph meter, not text, and keeps its size) */
+  html body .mt-premium:not(#_) :is(.wu-step-n, .wu-hero-dept, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-\[22px\], .text-\[26px\], .text-\[30px\], .mt-kpi-value) {
+    font-size: var(--mt-fs-lg) !important; line-height: var(--mt-lh-lg) !important;
+    font-weight: var(--mt-fw-strong) !important; letter-spacing: -0.01em !important;
+  }
+  html body .mt-premium :is(.leading-none, .leading-tight).mt-kpi-value { line-height: 1 !important; }
+  /* Phones (<= 430 px) keep two things at their own size (CI 2026-12-16): the slim
+     collapsed Machine Tracker header (mtHeader.css, <= 64 px) and the Rack Details tab row
+     (four tabs must fit at 390 px). From 431 px up they join the scale. */
+  @media (min-width: 430.02px) {
+    html body .mt-premium:not(#_) .page-header h1 {
+      font-size: var(--mt-fs-lg) !important; line-height: var(--mt-lh-lg) !important;
+      font-weight: var(--mt-fw-strong) !important; letter-spacing: -0.01em !important;
+    }
+    html body .mt-premium:not(#_) .page-header h1 + p { font-size: var(--mt-fs-sm) !important; }
+    html body .mt-premium:not(#_) .rack-panel [role="tablist"] :is([role="tab"], .text-\[12\.5px\]) { font-size: var(--mt-fs-sm) !important; }
+  }
+  html body .mt-premium .page-header h1 { color: var(--ink, #0B1220); }
+  /* tracking: no tight -0.03/-0.04 em; uppercase labels open to +0.02 em */
+  html body .mt-premium :is(.tracking-\[-0\.03em\], .tracking-\[-0\.04em\], .tracking-\[-0\.02em\], .tracking-tight, .tracking-tighter):not(.mt-kpi-value):not(h1) { letter-spacing: 0 !important; }
+  html body :is(.mt-premium, .rcs-sheet-backdrop, .rcs-view-backdrop) :is(.uppercase, .mjs-sub-t, .mjs-inline-t) { letter-spacing: .02em !important; }
+
+  /* ── 3 · One hold colour (the ON HOLD tile red), AA in both themes ───── */
+  /* time ring: was grey --ink-4 (2.58:1) */
+  html body .mt-tring.is-hold .mt-tring-val { stroke: var(--hold) !important; }
+  /* KPI tile: the dot and the strip carry the colour, ink carries the words */
+  html body .mt-premium [data-summary-card="hold"] > div:first-child > span { background: var(--hold) !important; }
+  /* Today strip: "N on hold" pause icon (was amber) and the red "N late" chip */
+  html body .mt-premium [data-today-part="held"]:not(.is-zero) svg { color: var(--hold-tx) !important; }
+  html body .mt-premium [data-mt-today-chip="hold"] { color: var(--hold-tx) !important; background: var(--hold-wash) !important; border-color: var(--hold-line) !important; }
+  html body .mt-premium [data-mt-today-chip="hold"][aria-pressed="true"] { border-color: var(--hold) !important; }
+  /* card banner "ON HOLD in Electrical" (was 3.80:1) + the job sheet's banner */
+  html body .mjs-hold {
+    background: var(--hold-wash) !important; color: var(--hold-tx) !important;
+    box-shadow: inset 0 0 0 1px var(--hold-line), inset 4px 0 0 var(--hold) !important;
+  }
+  html body .mjs-hold .mjs-hold-tag { background: var(--hold-solid) !important; color: #FFFFFF !important; }
+  html body .mjs-hold .mjs-hold-why { color: var(--ink, #0B1220) !important; }
+  html body .mjs-hold .mjs-hold-meta { color: var(--ink-2, #344054) !important; }
+  html body .mjs-dept-hold { background: var(--hold-solid) !important; color: #FFFFFF !important; }
+  /* (the card's "Pending jobs" button colours are #667's: amber with a count, calm at zero) */
+  /* staff card badge + "On hold" line */
+  html body :is(.wu-hold-badge) { color: var(--hold-tx) !important; background: var(--hold-wash) !important; box-shadow: inset 0 0 0 1px var(--hold-line); }
+  html body .wu-held { color: var(--hold-tx) !important; }
+  html body .wu-hold-badge [data-staff-hold-meta] { font-size: var(--mt-fs-sm) !important; font-weight: var(--mt-fw-medium) !important; color: var(--ink-2, #344054); }
+
+  /* dark mode: inline light-mode status inks on the Today chips fail on a
+     dark card, so they take the theme's -tx inks (green stays green) */
+  html[data-theme="dark"] body .mt-premium [data-mt-today-chip="pendingAccept"] { color: var(--p-warnTx) !important; background: var(--p-warnBg) !important; border-color: var(--p-warnLine) !important; }
+  html[data-theme="dark"] body .mt-premium [data-mt-today-chip="completed"],
+  html[data-theme="dark"] body .mt-premium [data-mt-today-ok] { color: var(--p-okTx) !important; }
+  html[data-theme="dark"] body .mt-premium [data-mt-today-chip="completed"] { background: var(--p-okBg) !important; border-color: var(--p-okLine) !important; }
+  html[data-theme="dark"] body .mt-premium [data-mt-closed-day] { color: var(--p-infoTx) !important; background: var(--p-infoBg) !important; border-color: var(--p-infoLine) !important; }
+  html[data-theme="dark"] body .mt-premium .mt-timer-paused { color: var(--p-infoTx) !important; background: var(--p-infoBg) !important; border-color: var(--p-infoLine) !important; }
+
+  /* ── 4 · Surfaces: 1px border + 0.05 shadow + 16px radius, no glass ─── */
+  /* (the Active Builds machine card itself is NOT restyled here: owner 00:08,
+     another change restores that card; it only inherits the tokens) */
+  html body .app-shell .mt-premium :is(.section-card, .kpi-tile, .hero-tile, .premium-card),
+  html body .mt-premium :is(.section-card, .kpi-tile, .hero-tile, .premium-card) {
+    background: var(--mt-surface) !important;
+    border: 1px solid var(--mt-border) !important;
+    box-shadow: var(--mt-shadow) !important;
+    border-radius: var(--mt-r-card) !important;
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  /* no coloured side stripes on the tiles (world-ui: "no coloured stripes"): one
+     neutral border; the hold tile keeps its red dot and red words */
+  /* the tile you are on: a 2px ring in its own colour (≥ 3:1 on paper) */
+  html body .mt-premium .kpi-tile[aria-current="page"] { box-shadow: 0 0 0 2px var(--action), var(--mt-shadow) !important; }
+  html body .mt-premium .kpi-tile[data-summary-card="hold"][aria-current="page"] { box-shadow: 0 0 0 2px var(--hold), var(--mt-shadow) !important; }
+  @media (hover: hover) and (pointer: fine) {
+    html body .mt-premium button.kpi-tile:hover { border-color: var(--mt-border-hover) !important; transform: none !important; }
+  }
+
+  /* ── 5 · Spacing on 4 / 8 / 12 / 16 / 24 / 32 ───────────────────────── */
+  html body .mt-premium .mt-kpis { gap: var(--mt-sp-3) !important; }
+  html body .mt-premium .mt-kpis .kpi-tile { padding: var(--mt-sp-4) !important; }
+  html body .mt-premium .mtx-today { gap: var(--mt-sp-1) var(--mt-sp-4) !important; }
+  html body .mjs-hold { gap: var(--mt-sp-3) !important; padding: var(--mt-sp-3) var(--mt-sp-4) !important; border-radius: var(--mt-r-ctl) !important; }
+  html body .mjs-hold.is-compact { padding: var(--mt-sp-2) var(--mt-sp-3) !important; }
+  html body .wu-hold-badge { gap: var(--mt-sp-2) !important; padding: var(--mt-sp-2) var(--mt-sp-3) !important; border-radius: var(--mt-r-ctl) !important; }
+  @media (max-width: 767.98px) {
+    html body .mt-premium .mt-kpis { gap: var(--mt-sp-2) !important; }
+    html body .mt-premium .mt-kpis .kpi-tile { padding: var(--mt-sp-3) var(--mt-sp-2) !important; }
+  }
+}

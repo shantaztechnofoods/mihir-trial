@@ -223,6 +223,10 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   small machine cards under it (`MachineCard`, up to 4 per column + "+N more"; same `onLine` / `readyList` entries and
   `visibleOnLine` / `tagStatus` helpers as the 3D view): Late amber, On hold red, "To accept" marked, Ready green.
   Tapping a card opens Machine Tracker on the 3D card's filter (on hold → hold, Ready → completed, else active).
+  Card slide (2026-12-16, `lineSlide.js`: `stageMapOf` / `diffMoves` / `countDeltas` / `flipDelta`): when a machine moves to the
+  next stage from the props (realtime or a local action, no new subscription), its card slides from the old column to the
+  new one (FLIP, 420 ms, transform only) and both counts show a "+1" / "−1" chip (`dash-line-delta`, fades after 1.2 s).
+  Reduced motion and `html.wu-lite`: no slide, no chip.
   Phone / narrow card (owner 2026-12-09 11:46): one list Rack → Ready of full-width department cards, machine chips
   scroll sideways inside each card. Look only — no new rule.
   Owner 2026-12-09 12:09: Late is amber everywhere in the panel (stage words, legend, folded summary), On hold red.
@@ -798,6 +802,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`useMtListMotion`, the shared `useRowMotion` look, decided after the commit) with a compositor-only header flash; the summary tiles show a live **+1 / −1** chip when a count changes
   from someone else's action (`<Count delta/>`, `countDelta.js`); Delay reasons and Production Rack View keep their space with a skeleton until
   they join (`.mt-idle-slot`). Reduced motion: opacity only or instant. Test `tests/mtMotionPack.test.mjs`, e2e `tests/e2e/time-ring.mjs`.
+* **Colour grade + type scale** (owner 2026-12-15 23:37, CSS only, no JSX, no logic): `src/shared/ui/mt-grade.css` (imported last in
+  `src/main.jsx`) + tokens in `src/world-ui.css`. One hold colour everywhere (`--hold` / `--hold-tx` / `--hold-wash` / `--hold-solid`: the
+  ON HOLD tile red, AA in light and dark; dark words = the card's `--p-badTx`; time ring `.is-hold` no longer grey; dark `--bad` text comes from glass.css, #680); tracker type
+  12/14/16/24 with weights 400/500/600 (the "Inter MT" face caps 700–900 at 600), nothing under 12 px; tabular figures on the whole tracker,
+  slashed zero on serials; tiles and sections = 1px border + 0.05 shadow + 16px radius, no glass; spacing on 4/8/12/16/24/32. The Active
+  Builds machine card's own structure/buttons are not restyled (it only inherits tokens). Test `tests/mtGrade.test.mjs`.
 * **3D view of the machine** (owner approved 2026-12-06, display only): tap the machine photo on a staff card (small "3D" badge) or
   "3D view" on a board card (`Machine3DButton.jsx`) → sheet with the BOM photo first (`Machine3DSheet.jsx`); "View in 3D" (phone) or
   the open tap (laptop) lazy-loads three.js and the procedural model (`machine3dScene.js`, model in `machine3dModel.js`, part names in
