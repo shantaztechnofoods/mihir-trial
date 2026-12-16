@@ -1,3 +1,4 @@
+@import "./mtHeader.css";   /* 2026-12-15 (owner item 4): phone compact header; must stay the first rule */
 /* Machine Tracker motion + polish (Phase 1 motion, 2026-11-05). VISUAL ONLY.
    Loaded with the Machine Tracker screen (src/modules/machine-tracker), never
    on the login screen. Tokens: world-ui.css (--ease-*, --dur-*, --ok, --bad).

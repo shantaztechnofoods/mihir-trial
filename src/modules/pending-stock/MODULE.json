@@ -6,7 +6,11 @@
   "requiresCore": 1,
   "requiresShell": 3,
   "exports": [
-    "PendingPage"
+    "PendingPage",
+    "isIssuableOwedJob",
+    "isStoresOwedPart",
+    "partsArrivedForIssue",
+    "partsArrivedIssueBell"
   ],
   "dependsOn": {},
   "handlers": [
@@ -19,6 +23,7 @@
     "handleFulfillPending"
   ],
   "stores": [
+    "stores/pendingItemsStore.js",
     "stores/pendingStore.js"
   ],
   "shared": [

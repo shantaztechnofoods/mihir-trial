@@ -382,6 +382,37 @@ export function machineDeptTimer(machine, expectedMinutes, nowMs = Date.now(), c
   };
 }
 
+// 2026-12-16 (owner 00:00): a joined (group) trial records EACH machine's own Trial time — the same
+// formula the single-machine send uses (TrialCertificateModal: per-machine deptDurations override,
+// else the workflow setting; machineDeptTimer from that machine's departmentEnteredAt, hold paused).
+// → { expectedDurationMinutes, actualDurationMinutes, overrunMinutes } for machine m.
+export function trialTimeOf(m, workflow, nowMs = Date.now()) {
+  const fromDepartment = (m && (m.currentDepartment || m.stage)) || "Trial";
+  const expectedCfg = (m && m.deptDurations && m.deptDurations[fromDepartment])
+    || (workflow && workflow.dept_durations && workflow.dept_durations[fromDepartment]);
+  const expectedDurationMinutes = (expectedCfg && expectedCfg.minutes) || 0;
+  const { actualMinutes, overrunMinutes } = machineDeptTimer(m, expectedDurationMinutes, nowMs);
+  return { expectedDurationMinutes, actualDurationMinutes: actualMinutes, overrunMinutes };
+}
+
+// 2026-12-16: the OTHER machines of a joined trial that are still waiting in Trial (they will be sent
+// with this certificate) and are over THEIR OWN target. The DB refuses an over-target hand-over without
+// a reason (021 handover_narration_when_over), so the certificate asks for one when any is over.
+// → { isOverrun, overrunMinutes (largest), labels: ["M-10 · S/N …"] }
+export function trialGroupOverrun(members, machine, workflow, nowMs = Date.now()) {
+  const myId = machine && machine.id;
+  const over = (Array.isArray(members) ? members : [])
+    .filter((x) => x && String(x.id) !== String(myId) && !x.pendingHandoverId && x.status !== "completed"
+      && (x.currentDepartment || x.stage) === "Trial")
+    .map((x) => ({ x, t: trialTimeOf(x, workflow, nowMs) }))
+    .filter(({ t }) => t.overrunMinutes > 0);
+  return {
+    isOverrun: over.length > 0,
+    overrunMinutes: over.reduce((a, { t }) => Math.max(a, t.overrunMinutes), 0),
+    labels: over.map(({ x }) => `${x.bomKey || "Machine"}${x.serialNo ? ` · S/N ${x.serialNo}` : ""}`),
+  };
+}
+
 // 2026-11-03 (owner-approved) — SENDER UNDO. The worker who did Finish &
 // Transfer may take the machine back himself for 5 minutes (wall clock), but
 // only while the next department has NOT accepted it. Admins keep their own

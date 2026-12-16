@@ -9,6 +9,7 @@
 import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import React, { useEffect, useRef } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
+import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import { fmtDate, svgDataUri } from "../../shared/format.js";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { JobHistory } from "../pending-jobs/index.js";
@@ -214,7 +215,7 @@ export function MachineJobsSheet({ machine, view, users = [], canReceive = null,
   // dialog (z 96) always sits on top of it.
   return (
     <div className="modal-backdrop mjs-backdrop" data-machine-jobs-sheet={machine.id} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={`Pending jobs — ${who}`} className="mjs-sheet">
+      <FocusDialog role="dialog" aria-modal="true" aria-label={`Pending jobs — ${who}`} className="mjs-sheet">
         <div className="mjs-head">
           <div className="min-w-0">
             <div className="mjs-title">Pending jobs</div>
@@ -225,7 +226,7 @@ export function MachineJobsSheet({ machine, view, users = [], canReceive = null,
         <div className="mjs-scroll">
           <MachineJobsBody view={view} users={users} canReceive={canReceive} onReceive={onReceive} onOpenAll={onOpenAll} />
         </div>
-      </div>
+      </FocusDialog>
     </div>
   );
 }

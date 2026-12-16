@@ -25,3 +25,14 @@ html body :is(#root) .sig-pad-btns > button.wu-sig-save:where(:not(:disabled)) {
 html[data-theme="dark"] body :is(#root) .sig-pad-btns > button.wu-sig-save:where(:not(:disabled)) {
   background: linear-gradient(180deg, #1a6acc 0%, #0a56b8 100%) !important; color: #fff !important;
 }
+/* 2026-12-15 (motion pack, item 2) — phone sheet drag (utils/worldMotion.js
+   installSheetGestures). While a sheet is dragged down, the dim moves to a
+   ::before layer whose opacity follows the finger (--wu-dim, compositor only),
+   so the sheet itself never fades. On release the dim settles in the same time
+   and curve as the sheet (--wu-dim-t). Reduced motion: JS never adds the class. */
+.modal-backdrop.wu-dragging { background-color: transparent !important; }
+.modal-backdrop.wu-dragging::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--wu-dim-bg, rgba(15, 23, 42, .55)); opacity: var(--wu-dim, 1);
+  transition: var(--wu-dim-t, none); will-change: opacity;
+}

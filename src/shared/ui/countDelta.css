@@ -1,0 +1,33 @@
+/* motion pack (2026-12-15, item 7) — the live "+1" chip of <Count delta/>.
+   Absolutely placed top-right of the number: zero layout shift. In 200 ms,
+   holds 1.2 s, out 140 ms; transform / opacity only. Words carry the meaning
+   (+ / −), colour only repeats it. Reduced motion: opacity only, held 1.5 s. */
+.wu-delta-wrap { position: relative; display: inline-block; }
+.wu-delta {
+  position: absolute; left: 100%; top: -6px; margin-left: 4px; padding: 1px 6px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; line-height: 16px; letter-spacing: 0; white-space: nowrap;
+  font-variant-numeric: tabular-nums; pointer-events: none; opacity: 0;
+  color: var(--ok, #15803d); background: rgba(21, 128, 61, .12);
+}
+.wu-delta[data-dir="down"] { color: var(--ink-3, #475569); background: rgba(71, 85, 105, .12); }
+.wu-delta:empty { display: none; }
+@media screen {
+  .wu-delta.is-a { animation: wu-delta-a 1540ms linear 1; }
+  .wu-delta.is-b { animation: wu-delta-b 1540ms linear 1; }
+}
+@keyframes wu-delta-a {
+  0% { opacity: 0; transform: translateY(4px); animation-timing-function: cubic-bezier(.23, 1, .32, 1); }
+  13% { opacity: 1; transform: none; }
+  91% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, .75, 0); }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes wu-delta-b {
+  0% { opacity: 0; transform: translateY(4px); animation-timing-function: cubic-bezier(.23, 1, .32, 1); }
+  13% { opacity: 1; transform: none; }
+  91% { opacity: 1; transform: none; animation-timing-function: cubic-bezier(.5, 0, .75, 0); }
+  100% { opacity: 0; transform: translateY(-4px); }
+}
+@keyframes wu-delta-calm { 0% { opacity: 0; } 6%, 94% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .wu-delta.is-a, .wu-delta.is-b { animation: wu-delta-calm 1700ms linear 1 !important; }
+}
