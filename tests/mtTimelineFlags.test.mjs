@@ -59,8 +59,11 @@ test("rack hand-over not yet released, other machine, accepted, or Ready machine
 test("the Active Builds card stepper renders both pills from timelineFlags", () => {
   const src = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
   assert.match(src, /timelineFlags\(\{ machine, hold: cardHold, handover: machineHandover\(machine\)/);
-  assert.match(src, /<StagePills stage=\{stage\} idx=\{idx\}/);
-  assert.match(src, /<OffTimelineHoldPill flags=\{tl\}/);
+  // 2026-12-16: the card stepper moved, unchanged, to CardStepper.jsx; MachinePage hands it the same flags (tl)
+  const step = readFileSync(new URL("../src/modules/machine-tracker/CardStepper.jsx", import.meta.url), "utf8");
+  assert.match(src, /<CardStepper dispIdx=\{dispIdx\} held=\{!!cardHold\} flags=\{tl\} mid=\{machine\.id\}/);
+  assert.match(step, /<StagePills stage=\{stage\} idx=\{idx\} count=\{DISPLAY_STAGES\.length\} flags=\{flags\} mid=\{mid\} \/>/);
+  assert.match(step, /<OffTimelineHoldPill flags=\{flags\}/);
   const pills = readFileSync(new URL("../src/modules/machine-tracker/TimelinePills.jsx", import.meta.url), "utf8");
   assert.match(pills, /data-tl-hold=\{mid\}/);
   assert.match(pills, /data-tl-accept=\{mid\}/);

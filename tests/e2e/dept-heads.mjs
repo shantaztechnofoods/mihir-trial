@@ -5,6 +5,7 @@
 // change permissions, works at 1440 and 390 with 44px targets; the Dashboard
 // production line shows "Assembly · Sonu bhai" and hides unset heads.
 import { launch, login, loginAdmin, gotoMachineTracker, settle, makeOk, ls } from "./lib/helpers.mjs";
+import { todayAgoMs } from "./lib/clock.mjs";
 
 const seed = () => {
   const pw = (s) => btoa(unescape(encodeURIComponent(s)));
@@ -140,6 +141,8 @@ const headSeed = `(${seed})(); (() => {
   us.push({ id: "u_ravi", username: "ravi", password: pw("ravi123"), fullName: "Ravi (Mechanical head)", role: "Production", status: "active", departments: ["Mechanical"] });
   localStorage.setItem("erp_users", JSON.stringify(us));
   const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
+  // "sent today" must stay today: N minutes ago, never before today's midnight (00:00-01:00 IST runs)
+  const todayAgo = (min) => new Date((${todayAgoMs.toString()})(min)).toISOString();
   localStorage.setItem("erp_machines", JSON.stringify([
     { id: 1, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: "SN-101", status: "active", stage: "Mechanical", currentDepartment: "Mechanical", departmentEnteredAt: ago(124), deptDurations: { Mechanical: { minutes: 150 } }, createdDate: "30 Oct 2026", history: [] },
     { id: 2, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: "SN-102", status: "active", stage: "Mechanical", currentDepartment: "Mechanical", departmentEnteredAt: ago(120), deptDurations: { Mechanical: { minutes: 60 } }, createdDate: "30 Oct 2026", history: [] },
@@ -148,7 +151,7 @@ const headSeed = `(${seed})(); (() => {
   ]));
   localStorage.setItem("erp_handovers", JSON.stringify([
     { id: 31, machineId: 3, bomKey: "M-10", serialNo: "SN-103", fromDepartment: "Assembly", toDepartment: "Mechanical", status: "pending", sentAt: ago(10), acceptTimeoutMinutes: 240 },
-    { id: 32, machineId: 4, bomKey: "M-10", serialNo: "SN-104", fromDepartment: "Mechanical", toDepartment: "Electrical", status: "accepted", sentAt: ago(60), acceptedAt: ago(50), acceptTimeoutMinutes: 240 },
+    { id: 32, machineId: 4, bomKey: "M-10", serialNo: "SN-104", fromDepartment: "Mechanical", toDepartment: "Electrical", status: "accepted", sentAt: todayAgo(60), acceptedAt: todayAgo(50), acceptTimeoutMinutes: 240 },
   ]));
   localStorage.setItem("erp_checklist_templates", JSON.stringify([{ id: 901, name: "Mechanical checks", department: "Mechanical", stage: "during_work", bomKey: null, active: true, version: 1,
     items: [{ id: "a", text: "Belt tension" }, { id: "b", text: "Bolts tight" }, { id: "c", text: "Guard fitted" }] }]));
