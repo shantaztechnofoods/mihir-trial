@@ -189,3 +189,14 @@ html[data-theme="dark"] .fx--dash[data-fest="kite"] .fx-sky { background: radial
 @media (prefers-reduced-motion: reduce) and (max-width: 1023.98px) {
   .fx--login .fx-sleigh { --park-x: 8cqw; }   /* phones: the moon sits on the right, park left of it */
 }
+
+/* 2026-12-17 (fix/ui-a11y-hunt-17dec, hunt item 9, owner 16:40): the snow was a data-URI SVG tile, so Chrome
+   counted the 350 px snow layer as the Dashboard's Largest Contentful Paint (LCP) instead of the page
+   itself. Same dots, same places, same colours and the same drift, drawn with CSS gradients: a
+   gradient is never an LCP candidate, so the Dashboard's LCP is its real content again. Nothing is
+   removed; the old tile rules above are left as they were and are simply overridden here.
+   Guarded by tests/festiveSnowNoLcp.test.mjs. */
+.fx-snow--far { background-image: radial-gradient(circle at 14px 22px, rgba(255,255,255,.5) 1.1px, transparent 1.8px), radial-gradient(circle at 71px 64px, rgba(255,255,255,.5) 1.3px, transparent 2.0px), radial-gradient(circle at 128px 12px, rgba(255,255,255,.5) 1px, transparent 1.7px), radial-gradient(circle at 160px 98px, rgba(255,255,255,.5) 1.2px, transparent 1.9px), radial-gradient(circle at 40px 130px, rgba(255,255,255,.5) 1.2px, transparent 1.9px), radial-gradient(circle at 103px 150px, rgba(255,255,255,.5) 1px, transparent 1.7px); background-size: 180px 180px; }
+.fx-snow--near { background-image: radial-gradient(circle at 36px 40px, rgba(255,255,255,.85) 2.1px, transparent 2.8px), radial-gradient(circle at 190px 90px, rgba(255,255,255,.85) 2.4px, transparent 3.1px), radial-gradient(circle at 110px 176px, rgba(255,255,255,.85) 1.9px, transparent 2.6px), radial-gradient(circle at 232px 224px, rgba(255,255,255,.85) 2.2px, transparent 2.9px); background-size: 260px 260px; }
+html:not([data-theme="dark"]) .fx-zone .fx-snow--far { background-image: radial-gradient(circle at 14px 22px, rgba(143,166,190,.6) 1.1px, transparent 1.8px), radial-gradient(circle at 71px 64px, rgba(143,166,190,.6) 1.3px, transparent 2.0px), radial-gradient(circle at 128px 12px, rgba(143,166,190,.6) 1px, transparent 1.7px), radial-gradient(circle at 160px 98px, rgba(143,166,190,.6) 1.2px, transparent 1.9px), radial-gradient(circle at 40px 130px, rgba(143,166,190,.6) 1.2px, transparent 1.9px), radial-gradient(circle at 103px 150px, rgba(143,166,190,.6) 1px, transparent 1.7px); background-size: 180px 180px; }
+html:not([data-theme="dark"]) .fx-zone .fx-snow--near { background-image: radial-gradient(circle at 36px 40px, rgba(143,166,190,.8) 2.1px, transparent 2.8px), radial-gradient(circle at 190px 90px, rgba(143,166,190,.8) 2.4px, transparent 3.1px), radial-gradient(circle at 110px 176px, rgba(143,166,190,.8) 1.9px, transparent 2.6px), radial-gradient(circle at 232px 224px, rgba(143,166,190,.8) 2.2px, transparent 2.9px); background-size: 260px 260px; }

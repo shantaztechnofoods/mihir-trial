@@ -42,6 +42,7 @@
     "shared/motion/useRowMotion.js",
     "shared/rowKeys.js",
     "shared/ui/EmptyArt.jsx",
+    "shared/ui/PageToast.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx",
     "shared/ui/useDialogFocus.js"

@@ -1,0 +1,70 @@
+/* A11y floor (fix/ui-a11y-hunt-17dec, owner 2026-12-17 16:40, approved; owner 16:43: sizes, spacing,
+   aria and loading order only — nothing is removed, hidden or renamed).
+   Guarded by tests/e2e/a11y-floor.mjs (every non-Machine-Tracker page, admin / store / staff,
+   390 · 1366 · 1920): no phone control under 44 px, no app-shell text under 12 px, toasts in an
+   aria-live region and above the phone bottom bar, sortable headers as keyboard buttons, nav names
+   that start with the visible words.
+
+   Why "max-width" and not only "pointer: coarse": the older 44 px fixes (index.css, outward.css)
+   only fire on a touch screen, so a narrow window, an emulator, or a phone that reports a fine
+   pointer (stylus / Samsung DeX) still got 28-33 px targets. These rules cover the phone WIDTH too.
+   Machine Tracker is untouched (locked; its own type scale and guards). */
+
+/* ── 1. Sidebar: nothing under 12 px (was ⌘K 9 px, COLLAPSE 9 px, counts 9 px, Search 11 px,
+         section names 11.5 px). Same weights and colours; letter-spacing eased so it stays calm. ── */
+html body .app-sidebar .sb-search { font-size: 12px !important; }
+html body .app-sidebar .sb-kbd { font-size: 12px !important; line-height: 1 !important; padding: 2px 5px !important; letter-spacing: 0 !important; }
+html body .app-sidebar .sb-section { font-size: 12px !important; }
+html body .app-sidebar .sb-collapse { font-size: 12px !important; letter-spacing: 0.04em !important; font-weight: 600 !important; }
+html body .app-sidebar .sb-item > span.rounded-full,
+html body .app-sidebar .sb-iconbtn > span.rounded-full { font-size: 12px !important; line-height: 1 !important; }
+html body .app-sidebar .sb-iconbtn > span.rounded-full { min-width: 18px !important; height: 18px !important; }
+html body .app-sidebar .sb-logo-sub { font-size: 12px !important; }
+html body .app-sidebar .sb-tagline { font-size: 12px !important; letter-spacing: 0.04em !important; }
+
+/* ── 2. Phone bottom bar: labels 12 px (were 10.5-11 px). ── */
+html body .mobile-tabbar > button { font-size: 12px !important; }
+
+/* ── 3. Page toasts (Inward, Outward, Pending Stock, Vendors, Item Master, Order Pipeline): on a phone
+         they sit above the bottom bar, full width with a 12 px gutter, never over the nav. ── */
+@media (max-width: 767.98px) {
+  html body .page-toast {
+    left: 12px !important; right: 12px !important;
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+
+/* ── 4. Phone tap targets (44 px) on the pages the hunt measured, plus the ones the new guard found. ── */
+@media (max-width: 767.98px) {
+  /* Audit Trail pager (was 33 px wide) and Rows per page (was 26 px tall) */
+  main[data-page="audit"] .pager-btn { min-width: 44px; min-height: 44px; }
+  main[data-page="audit"] select[aria-label="Rows per page"] { min-height: 44px; }
+  /* Outward: BOM ⋮ (was 28 px wide) and the Pending note's Clear (was 31 px wide) */
+  main[data-page="outward"] .bom-kebab { width: 44px !important; height: 44px !important; }
+  main[data-page="outward"] [data-pending-clear] { min-width: 44px; min-height: 44px; }
+  /* Vendors: the card's icon buttons (Edit / Archive / Email were 36 px wide) */
+  main[data-page="vendors"] .erp-btn-xs { min-width: 44px; min-height: 44px; }
+  /* Settings: company / PO fields (were 36 px tall) */
+  main[data-page="settings"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select) { min-height: 44px; }
+  /* WhatsApp: tabs (38 px), New chat / Refresh (36 px), Search chats (38 px) */
+  main[data-page="whatsapp"] .wa-tab { min-height: 44px; }
+  main[data-page="whatsapp"] .wa-icon-btn { min-width: 44px; min-height: 44px; }
+  main[data-page="whatsapp"] .wa-search { min-height: 44px; }
+}
+/* User Management: the search box was 44 px but the field inside it only 24 px — the field now fills it. */
+.um-searchbox > .um-search { align-self: stretch; }
+
+/* ── 5. User Management avatars: initials 12 px (were 11 px). ── */
+html body .um-avatar { font-size: 12px; }
+@media (max-width: 767.98px) {
+  html body .page-toast > button { min-width: 44px; min-height: 44px; }
+}
+
+/* ── 6. Dashboard line: the "To accept" / "Late" chip was 11.5 px; User Management's "You" tag was 11 px. ── */
+html body .app-shell .dash-line .dash-line-m-chip { font-size: 12px !important; }
+html body .um-you { font-size: 12px; }
+
+/* ── 7. Audit Trail: the sort header buttons on a phone (were 36 px tall). ── */
+@media (max-width: 767.98px) {
+  main[data-page="audit"] th[data-sort-th] > button { min-height: 44px; }
+}

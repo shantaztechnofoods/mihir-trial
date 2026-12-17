@@ -17,6 +17,7 @@ import { archiveConfirmTitle } from "../../utils/archive.js";
 import { failMessage } from "../../utils/failMessage.js";
 import { posForVendor, poCountsByVendorId } from "./vendorMatch.js";
 import { countOf } from "../../shared/format.js";
+import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
 
@@ -99,14 +100,14 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
 
   return (
     <div className="flex-1 overflow-y-auto">
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
+      <PageToastLive>{toast && (
+        <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(46, 80, 214,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg"><Glyph e="🏭" size={18} /></span>
           <div className="text-xs font-black text-slate-900">{toast}</div>
           <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
-      )}
+      )}</PageToastLive>
 
       {showImport && (
         <SafeBoundary name="vendor-import" overlay message="Something went wrong, close and try again" onClose={() => setShowImport(false)}>

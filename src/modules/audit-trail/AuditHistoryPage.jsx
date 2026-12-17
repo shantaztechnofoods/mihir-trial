@@ -164,6 +164,27 @@ function exportExcel(rows) {
   URL.revokeObjectURL(url);
 }
 
+// fix/ui-a11y-hunt-17dec (owner 2026-12-17 16:40, hunt item 7): the sort headers were `<th onClick>`,
+// so a keyboard or screen-reader user could not sort, and `Th` was a new component on every render
+// (React remounted every header each time). Now: defined once, a real <button> inside the <th>
+// (Tab + Enter / Space), and aria-sort on the <th> says which column sorts and which way.
+// Same look: the button inherits the old header's text classes. Guarded by tests/e2e/a11y-floor.mjs.
+export function SortTh({ col, children, w, sortBy, sortDir, onSort }) {
+  const on = sortBy === col;
+  return (
+    <th aria-sort={on ? (sortDir === "asc" ? "ascending" : "descending") : "none"} data-sort-th={col}
+        className="px-0 py-0 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide"
+        style={{ width: w }}>
+      <button type="button" onClick={() => onSort(col)}
+        className="w-full px-3 py-2.5 flex items-center gap-1 text-left uppercase tracking-wide font-bold cursor-pointer hover:text-slate-900 transition-colors select-none"
+        style={{ font: "inherit", color: "inherit", letterSpacing: "inherit" }}>
+        {children}
+        {on && <span className="text-slate-500" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
+      </button>
+    </th>
+  );
+}
+
 export default function AuditHistoryPage() {
   const { users, roles } = useAuth();
   const [logs, setLogs]   = useState(() => getAuditLog());
@@ -301,16 +322,8 @@ export default function AuditHistoryPage() {
     else { setSortBy(col); setSortDir("desc"); }
   };
 
-  const Th = ({ col, children, w }) => (
-    <th onClick={() => toggleSort(col)}
-        className="px-3 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide cursor-pointer hover:text-slate-900 transition-colors select-none"
-        style={{ width: w }}>
-      <div className="flex items-center gap-1">
-        {children}
-        {sortBy === col && <span className="text-slate-500">{sortDir === "asc" ? "▲" : "▼"}</span>}
-      </div>
-    </th>
-  );
+  // fix/ui-a11y-hunt-17dec: the sort header is the module-level SortTh (a real button, aria-sort).
+  const thSort = { sortBy, sortDir, onSort: toggleSort };
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
@@ -408,12 +421,12 @@ export default function AuditHistoryPage() {
         <table className="w-full text-xs">
           <thead className="sticky top-0 z-10" style={{ background: "#faf8f5" }}>
             <tr style={{ borderBottom: "1px solid rgba(26,31,46,0.07)" }}>
-              <Th col="ts"     w={150}>Timestamp</Th>
-              <Th col="user"   w={140}>User</Th>
-              <Th col="module" w={120}>Module</Th>
-              <Th col="type"   w={140}>Action Type</Th>
+              <SortTh col="ts"     w={150} {...thSort}>Timestamp</SortTh>
+              <SortTh col="user"   w={140} {...thSort}>User</SortTh>
+              <SortTh col="module" w={120} {...thSort}>Module</SortTh>
+              <SortTh col="type"   w={140} {...thSort}>Action Type</SortTh>
               <th className="px-3 py-2.5 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide">Description</th>
-              <Th col="ref"    w={110}>Reference</Th>
+              <SortTh col="ref"    w={110} {...thSort}>Reference</SortTh>
               <th className="px-3 py-2.5 text-center text-[10px] font-bold text-slate-500 uppercase tracking-wide" style={{ width: 60 }}></th>
             </tr>
           </thead>

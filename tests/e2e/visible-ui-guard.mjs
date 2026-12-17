@@ -224,7 +224,7 @@ for (const W of WIDTHS) {
   await p.getByRole("button", { name: "Sign In" }).click(); await p.locator("#login-username").waitFor({ state: "detached", timeout: 15000 }); await settle(p, 1500);
   // hide the local-only toast strip, stop motion so colours are measured at rest
   await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important} *,*::before,*::after{animation-duration:0s!important;animation-delay:0s!important;transition-duration:0s!important;transition-delay:0s!important}" });
-  const openNav = async () => { const m = p.locator('[aria-label="All pages"]:visible'); if (await m.count()) { await m.first().click(); await p.waitForTimeout(350); } };
+  const openNav = async () => { const m = p.locator('[data-nav-more]:visible'); if (await m.count()) { await m.first().click(); await p.waitForTimeout(350); } };
   const closeNav = async () => { if (mobile && await p.locator(".nav-backdrop:visible").count()) { await p.keyboard.press("Escape"); await p.waitForTimeout(250); } };
   await openNav();
   const pages = [...new Set((await p.locator("aside button.sb-item:visible").allInnerTexts()).map((l) => l.split("\n")[0].trim()).filter(Boolean))];
