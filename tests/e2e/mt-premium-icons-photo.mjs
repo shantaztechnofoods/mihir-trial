@@ -120,7 +120,10 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
       await p.waitForTimeout(600);
       const h1 = await chip.evaluate((el) => el.getBoundingClientRect().height).catch(() => -1);
       const chipThumbs = await p.evaluate(`(${thumbs})('[data-card-missing="1"]')`);
-      ok(tag + "2 · Missing chip: Gearbox photo loaded + Belt placeholder (36 px)", thumbsOk(chipThumbs, 36, 36), JSON.stringify(chipThumbs));
+      if (W >= 768) ok(tag + "2 · Missing chip: Gearbox photo loaded + Belt placeholder (36 px)", thumbsOk(chipThumbs, 36, 36), JSON.stringify(chipThumbs));
+      // phone: the first part's photo only (the Jobs band stays one row); every photo is in the drawer / sheet below
+      else ok(tag + "2 · Missing chip (phone): the first part's photo, loaded, 36 px", chipThumbs.length === 2 && chipThumbs[0].kind === "photo" && chipThumbs[0].loaded && chipThumbs[0].w === 36 && chipThumbs[1].w === 0, JSON.stringify(chipThumbs));
+      ok(tag + "2 · Missing chip: the words have room (no word broken mid-letter)", await chip.evaluate((el) => { const t = el.querySelector(".mt-missing-text"); return t.getBoundingClientRect().width >= 52; }));
       ok(tag + "2 · Missing chip keeps its words", /^Missing: Gearbox × 2, Belt × 1/.test((await chip.innerText().catch(() => "")).replace(/\s+/g, " ").trim()));
       ok(tag + "2 · Missing chip does not change height while the photo loads", Math.abs(h0 - h1) < 0.5, `${h0} → ${h1}`);
       ok(tag + "2 · Missing chip fits inside its card", await chip.evaluate((el) => { const r = el.getBoundingClientRect(), c = el.closest(".mt-list-card").getBoundingClientRect(); return r.left >= c.left - 0.5 && r.right <= c.right + 0.5; }));
