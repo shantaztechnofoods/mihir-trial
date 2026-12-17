@@ -116,6 +116,16 @@ jobs:
         # measured on the dist/ the step above just built.
         run: node scripts/health-check.mjs --only bundle --require-dist
 
+      - name: Chunk size budget (speed guard, every chunk and CSS file)
+        # Owner 2026-12-17 16:32: "the ERP must never get slower — if a change makes it slow, it must not
+        # go to Live." Every JS chunk (entry, vendors, each page) and CSS file of the build above has a
+        # budget in docs/perf/size-budget.json (its size on the day + 8%, at least + 1 KB, raw and gzip).
+        # Fails when a chunk is over budget or a NEW chunk has no budget; the log names the chunk, by how
+        # much it grew and how to fix it. Raising a budget needs the owner's yes (logic lock, rule e).
+        # The chunk list (stable keys) is dist.chunks.json, written by scripts/vite-chunk-sizes.mjs.
+        # Pure node, < 1 s. Logic + tests: scripts/size-budget.mjs, tests/speedGuard.test.mjs.
+        run: node scripts/size-budget.mjs --report dist.chunks.json
+
       - name: Fix PR must ship a test (root-cause guard)
         # Owner rule (2026-12-07): "Fix the root cause, and every bug fix gets a
         # test, so the same bug can never come back." A PR whose title starts
@@ -198,8 +208,13 @@ jobs:
   # The "e2e" job below is the single check scripts/ship.sh waits for.
   # REPORT-ONLY (2026-12-05, owner-approved): the frame-time / INP budget suites (PERF in
   # scripts/e2e-pick.py: frame-budget, inp-guard, dashboard-3d-phone-4x) run in their own job
-  # "e2e perf (report-only)". It prints every measurement, writes a job summary and a ::warning::
-  # annotation on a miss, and always ends green; the "e2e" gate does not need it. Why: on shared
+  # "e2e perf". It prints every measurement, writes a job summary and a ::warning::
+  # annotation on a miss; those suites never fail it.
+  # SPEED GATE (2026-12-17, owner 16:32: "the ERP must never get slower — if a change makes it slow, it
+  # must not go to Live"): the same job also runs tests/e2e/page-speed.mjs (median of 5 cold runs of the
+  # time to first usable screen: Login, Dashboard, Machine Tracker, Item Master, Inward at 390 with 4x
+  # CPU throttle and at 1366, vs docs/perf/speed-budget.json, with confirmation rounds on a miss). That
+  # suite alone fails the job (GATED in scripts/e2e-ci.sh), and the "e2e" gate needs the job. Why: on shared
   # 2-core runners the p95 frame time is noise-bound (frame-budget "1280 page Machine Tracker"
   # p95 33 ms vs 25 ms failed 4 of the last 20 full runs, each a re-run-and-pass). Every
   # functional suite still runs in the blocking shards.
@@ -239,7 +254,7 @@ jobs:
           FULL: ${{ steps.full.outputs.full }}
         run: |
           # shards = FULL_SHARDS (7) and perf = PERF in scripts/e2e-pick.py (no checkout on a full run)
-          full(){ printf 'mode=full\nsuites=\ncount=all\nshards=[1,2,3,4,5,6,7]\nperf=frame-budget inp-guard dashboard-3d-phone-4x\n' | tee -a "$GITHUB_OUTPUT"; exit 0; }
+          full(){ printf 'mode=full\nsuites=\ncount=all\nshards=[1,2,3,4,5,6,7]\nperf=frame-budget inp-guard dashboard-3d-phone-4x page-speed\n' | tee -a "$GITHUB_OUTPUT"; exit 0; }
           if [ "$FULL" = 1 ]; then full; fi
           base=$(git merge-base HEAD origin/main) || { echo "::warning::no merge-base with main: full run"; full; }
           # RISKY paths: code that many screens and suites share. Any change there runs the FULL
@@ -401,16 +416,16 @@ jobs:
           path: e2e-logs/
           retention-days: 7
 
-  # Report-only frame-time / INP job (see the note above e2e-plan). Not in the "e2e" gate's needs;
-  # scripts/ship.sh ignores its check. continue-on-error keeps a setup hiccup from turning it red.
+  # Perf job (see the note above e2e-plan): the page-speed GATE + the report-only frame-time / INP suites.
+  # The "e2e" gate needs it (only the page-speed result can fail it); scripts/ship.sh skips its own check
+  # name and waits for "e2e". No continue-on-error any more: it gates now, like the shards.
   e2e-perf:
-    name: e2e perf (report-only)
-    # Starts AFTER the functional shards (it still always runs when planned): on a 20-runner account it
-    # no longer takes a runner from a gating shard while ~10 PRs queue (measured 2026-12-11: shard queue
-    # median 274 s, p90 836 s vs run 331 s). It never gates, so "e2e" is not delayed by this order.
-    needs: [e2e-plan, e2e-shard]
+    name: e2e perf (speed gate; frame/INP report-only)
+    # 2026-12-17: starts with the shards again (was after them, 2026-12-11, when it never gated): the "e2e"
+    # gate now waits for it, so running it after the shards would add its whole run (~5.5 min) to every
+    # gate; in parallel the gate waits for the longer of the two, as before.
+    needs: [e2e-plan]
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'merge_group') && needs.e2e-plan.result == 'success' && needs.e2e-plan.outputs.perf != '' }}
-    continue-on-error: true
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -497,7 +512,7 @@ jobs:
           name: dist-e2e
           path: ${{ runner.temp }}/dist-e2e
 
-      - name: Run the frame-time / INP suites (report-only)
+      - name: Run the page-speed gate + the frame-time / INP suites (report-only)
         env:
           E2E_SUITES: ${{ needs.e2e-plan.outputs.perf }}
           E2E_REPORT_ONLY: "1"
@@ -518,7 +533,7 @@ jobs:
     # !cancelled(): a cancelled run (superseded push) shows grey, not red; any real
     # failure upstream still runs this job and fails it.
     if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'merge_group') }}
-    needs: [e2e-plan, e2e-build, e2e-shard]
+    needs: [e2e-plan, e2e-build, e2e-shard, e2e-perf]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -531,10 +546,13 @@ jobs:
           SUITES: ${{ needs.e2e-plan.outputs.suites }}
           BUILD: ${{ needs.e2e-build.result }}
           SHARD_RESULT: ${{ needs.e2e-shard.result }}
+          PERF_RESULT: ${{ needs.e2e-perf.result }}   # the page-speed gate (skipped = no app code changed)
         run: |
           echo "plan: $PLAN ($MODE, shards $SHARDS)  build: $BUILD  shards: $SHARD_RESULT"
           if [ "$MODE" = pick ]; then echo "affected suites: ${SUITES:-none}"; fi
           [ "$PLAN" = success ] || { echo "::error::e2e plan: $PLAN"; exit 1; }
           [ "$BUILD" = success ] || { echo "::error::e2e build: $BUILD"; exit 1; }
+          echo "speed gate (e2e perf): $PERF_RESULT"
+          case "$PERF_RESULT" in success|skipped) ;; *) echo "::error::speed gate (job e2e perf): $PERF_RESULT — a page got slower than its budget (docs/perf/speed-budget.json); see that job's log"; exit 1 ;; esac
           if [ "$MODE" = pick ] && [ "$SHARDS" = "[]" ]; then echo "no browser suite is related to this change"; exit 0; fi
           [ "$SHARD_RESULT" = success ] || { echo "::error::e2e shards: $SHARD_RESULT"; exit 1; }

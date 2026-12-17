@@ -189,9 +189,13 @@ make it pass.**
 ## 4. What the deployment pipeline guarantees
 
 1. Push to any branch → GitHub Actions `ci` workflow runs: job `ci`
-   (`npm ci → npm test → npm run build` + bundle budget), job `health`,
+   (`npm ci → npm test → npm run build` + bundle budget + per-chunk size budget), job `health`,
    and the full browser e2e (`e2e build`, `e2e shard 1/7..7/7` + gate job `e2e`;
-   the frame-time / INP suites run in `e2e perf (report-only)`, which never gates).
+   job `e2e perf` runs the GATING page-speed suite — the `e2e` check needs it — and the
+   frame-time / INP suites, which stay report-only).
+   **Speed guard (owner 2026-12-17 16:32: "the ERP must never get slower"):** budgets live in
+   `docs/perf/size-budget.json` and `docs/perf/speed-budget.json`. Never raise one to make CI green:
+   raising needs the owner's yes (label `owner-approved-logic` + `Owner approval:` line; logic lock rule e).
    `scripts/ship.sh merge` requires `ci` AND `e2e` green on the PR head.
    Red build blocks merge once branch protection is enabled (see
    external action items in README/the deployment report).
