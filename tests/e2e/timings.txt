@@ -9,6 +9,7 @@ bom-checklists 26
 bom-create-dialog 18
 bom-photo 38
 bom-pick-list 15
+bom-trial-phone 35
 bom-unselected 67
 compact-checklist 25
 dashboard-3d-phone 117
@@ -41,6 +42,7 @@ machine-journey-ready 44
 mobile-sweep 103
 motion3-moments 104
 motion4-mt-lock 10
+mt-layout-batch3 110
 mt-pending-hold-keyboard 47
 mt-pending-sheet 32
 mt-phone-taps-keyboard 68

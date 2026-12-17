@@ -37,12 +37,72 @@ export function laneTopWithDialog(headerBottomPx, viewportH, dialogIsOpen) {
   return dialogIsOpen ? 16 : laneTop(headerBottomPx, viewportH);
 }
 
-function dialogOpen() {
+// 2026-12-17 (owner 14:04, MT layout batch 3, review finding): with a dialog open the lane used to go to
+// the top edge (16 px). On a phone the dialogs are top-aligned (index.css: .modal-backdrop align-items
+// flex-start, padding .75rem) and the toasts are full width, so a toast covered the dialog's title, its
+// close ✕ and the first field. Now the lane looks for a free band: the top edge when the dialog starts
+// lower, else just below / above the dialog's own key controls, else the bottom edge. It never sits on a
+// MUST-avoid rect (title, close, signature pad, primary button — #690: never on the Accept signature box)
+// and prefers a band that also avoids every other control. Pure: rects in, top out.
+//   vh        viewport height
+//   toastH    the height of the toast stack (or a default)
+//   toastX    [left, right] of the toast lane
+//   must      rects ({ top, bottom, left, right }) a toast may never cover
+//   soft      rects a toast avoids when it can
+export function dialogLaneTop({ vh, toastH = 64, toastX = [0, Infinity], must = [], soft = [] }) {
+  const H = Math.max(40, Number(toastH) || 64);
+  const V = Number(vh) || 0;
+  const [xl, xr] = toastX;
+  const inX = (r) => r.right > xl && r.left < xr;
+  const hits = (top, list) => list.some((r) => inX(r) && r.bottom > top && r.top < top + H);
+  const tops = [16];
+  for (const r of [...must, ...soft]) { tops.push(Math.round(r.bottom) + GAP, Math.round(r.top) - H - GAP); }
+  tops.push(V - H - 16);
+  const fits = tops.filter((t) => Number.isFinite(t) && t >= 8 && t + H <= V - 8).sort((a, b) => a - b);
+  const pick = fits.find((t) => !hits(t, must) && !hits(t, soft)) ?? fits.find((t) => !hits(t, must));
+  return pick == null ? 16 : pick;
+}
+
+const vis = (r) => r.width > 0 && r.height > 0;
+function openDialogs() {
+  const out = [];
   for (const d of document.querySelectorAll("[aria-modal='true'], .modal-backdrop")) {
-    const r = d.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return true;
+    if (vis(d.getBoundingClientRect())) out.push(d);
   }
-  return false;
+  return out;
+}
+function dialogOpen() { return openDialogs().length > 0; }
+
+// The rects of the open dialogs' key controls, inside the viewport.
+const MUST_SEL = "h1, h2, h3, h4, [role='heading'], canvas, [data-accept-signature], [data-accept-confirm], button[type='submit'], button[aria-label*='lose' i], button[aria-label*='ismiss' i]";
+const SOFT_SEL = "button, input, select, textarea, label";
+function dialogRects(dialogs, vh) {
+  const must = []; const soft = [];
+  const inView = (r) => vis(r) && r.bottom > 0 && r.top < vh;
+  for (const d of dialogs) {
+    for (const el of d.querySelectorAll(MUST_SEL)) { const r = el.getBoundingClientRect(); if (inView(r)) must.push(r); }
+    for (const lb of [d, ...d.querySelectorAll("[aria-labelledby]")]) {   // the dialog's own title (aria-labelledby)
+      for (const id of String(lb.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean)) {
+        const t = document.getElementById(id); const r = t && t.getBoundingClientRect(); if (r && inView(r)) must.push(r);
+      }
+    }
+    for (const b of d.querySelectorAll("button")) {   // a close "✕", or the last (primary) action of the dialog
+      const t = (b.textContent || "").trim();
+      if (/^[✕×xX]$|^✕ /.test(t)) { const r = b.getBoundingClientRect(); if (inView(r)) must.push(r); }
+    }
+    const btns = [...d.querySelectorAll("button")].filter((b) => inView(b.getBoundingClientRect()));
+    if (btns.length) must.push(btns[btns.length - 1].getBoundingClientRect());
+    for (const el of d.querySelectorAll(SOFT_SEL)) { const r = el.getBoundingClientRect(); if (inView(r)) soft.push(r); }
+  }
+  return { must, soft };
+}
+
+function toastStack(vw) {
+  const rs = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true']), .toast-container > *, [data-mt-toast-live] > div")]
+    .map((t) => t.getBoundingClientRect()).filter(vis);
+  const H = rs.length ? Math.round(Math.max(...rs.map((r) => r.bottom)) - Math.min(...rs.map((r) => r.top))) : 64;
+  const phone = vw < 768;
+  return { H: Math.min(H, 220), X: phone ? [12, vw - 12] : [vw - 24 - 356, vw - 24] };
 }
 
 function headerBottom() {
@@ -56,10 +116,30 @@ function headerBottom() {
 export function installToastLane() {
   if (typeof window === "undefined" || typeof document === "undefined") return () => {};
   const root = document.documentElement;
-  let raf = 0; let mo = null;
+  let raf = 0; let mo = null; let ro = null; let seenHeader = null;
+  // 2026-12-17 (MT layout batch 3, item 3): the first toast of a page (e.g. "2 machines need attention" on a
+  // phone) was placed before the page header existed, so it sat over the title until the first tap. Now the
+  // lane re-measures when a header, a dialog or a toast is added or removed (no user event needed) and when
+  // the header changes size (its subtitle wraps once the fonts load).
+  const watchHeader = () => {
+    const h = [...document.querySelectorAll(".page-header")].find((x) => vis(x.getBoundingClientRect())) || null;
+    if (h === seenHeader) return;
+    seenHeader = h;
+    if (ro) ro.disconnect();
+    if (h && typeof ResizeObserver !== "undefined") { ro = new ResizeObserver(queue); ro.observe(h); }
+  };
+  const WATCH = ".page-header, .modal-backdrop, [aria-modal='true'], [data-sonner-toast], .toast-container, [data-mt-toast-live], .arrival-banner";
+  const touches = (n) => n.nodeType === 1 && (n.matches(WATCH) || !!n.querySelector(WATCH));
+  const bodyMo = typeof MutationObserver !== "undefined"
+    ? new MutationObserver((recs) => { for (const r of recs) { for (const n of r.addedNodes) if (touches(n)) return queue(); for (const n of r.removedNodes) if (touches(n)) return queue(); } })
+    : null;
   const sync = () => {
     raf = 0;
-    const top = laneTopWithDialog(headerBottom(), window.innerHeight, dialogOpen());
+    const vh = window.innerHeight;
+    const dialogs = openDialogs();
+    let top = laneTopWithDialog(headerBottom(), vh, dialogs.length > 0);
+    if (dialogs.length) { const st = toastStack(window.innerWidth); top = dialogLaneTop({ vh, toastH: st.H, toastX: st.X, ...dialogRects(dialogs, vh) }); }
+    watchHeader();
     const bottoms = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true'])")]
       .map((t) => t.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom);
     root.style.setProperty("--toast-lane-top", `${top}px`);
@@ -76,6 +156,8 @@ export function installToastLane() {
   window.addEventListener("pointerdown", queue, opts);
   window.addEventListener("keydown", queue, opts);
   window.addEventListener("click", queue, opts);   // a dialog opens on click (after pointerdown's measure)
+  if (bodyMo && document.body) bodyMo.observe(document.body, { childList: true, subtree: true });
+  try { if (document.fonts && document.fonts.ready) document.fonts.ready.then(queue).catch(() => {}); } catch { /* ignore */ }
   queue();
   return () => {
     window.removeEventListener("scroll", queue, opts);
@@ -85,5 +167,7 @@ export function installToastLane() {
     window.removeEventListener("click", queue, opts);
     if (raf) window.cancelAnimationFrame(raf);
     if (mo) mo.disconnect();
+    if (bodyMo) bodyMo.disconnect();
+    if (ro) ro.disconnect();
   };
 }

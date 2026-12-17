@@ -121,8 +121,11 @@ const CSS = `
    same save. Laptop (>767px) is unchanged: the bar stays above the sections. */
 @media (max-width:767.98px){
   .btr{display:flex;flex-direction:column}
-  .bts-bar{order:1;padding:8px 0}
+  .bts-bar{padding:8px 0}
 }
+/* 2026-12-17 (owner 14:04, MT layout batch 3 item 5): on a phone too, "Save trial report" sits inline right
+   after step 3 ("Preview … then tap Save trial report"), not after every section; still NOT sticky — the
+   drawer's Save BOM footer stays the ONE sticky bar. */
 @media (max-width:640px){
   .bts-acts{margin-left:0;width:100%;display:grid;grid-template-columns:1fr 1.4fr}
   .bts-acts .bte-btn{min-height:48px;font-size:15px;min-width:0}

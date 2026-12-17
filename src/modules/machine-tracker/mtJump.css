@@ -1,0 +1,20 @@
+/* src/modules/machine-tracker/mtJump.css — "Machines (N) ↓" / "Rack ↓" jump chips (2026-12-17, MT layout
+   batch 3). Same pill as the Today chips (44 px, 15 px bold), in the action blue, so it reads as "go".
+   Laptop: pushed to the right end of the Today row. Phone: its own full row of two equal chips. */
+.mt-jump { display: inline-flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.mt-jump-chip {
+  min-height: 44px; padding: 0 16px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;
+  color: #2640B0; background: rgba(46, 80, 214, .08); border: 1px solid rgba(46, 80, 214, .35);
+  transition: background-color .15s ease-out, transform .1s ease-out;
+}
+.mt-jump-chip:hover { background: rgba(46, 80, 214, .14); }
+.mt-jump-chip:active { transform: scale(.97); }
+.mt-jump-chip:focus-visible { outline: 2px solid #2640B0; outline-offset: 2px; }
+.mtx-mywork-head .mt-jump { margin: 12px 0 0; display: flex; }
+@media (max-width: 767.98px) {
+  .mt-jump { width: 100%; margin-left: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+  .mt-jump-chip { width: 100%; }
+}
+html[data-theme="dark"] .mt-jump-chip { color: #b9c6ff; background: rgba(120, 140, 255, .12); border-color: rgba(120, 140, 255, .4); }
+@media (prefers-reduced-motion: reduce) { .mt-jump-chip { transition: none; } .mt-jump-chip:active { transform: none; } }

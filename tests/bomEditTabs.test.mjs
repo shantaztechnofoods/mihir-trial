@@ -135,11 +135,15 @@ test("Trial report: three numbered steps and exactly one Save trial report butto
 // 2026-12-16 (follow-up to item 7): on a phone the Reset / Save bar moves under the sections; laptop unchanged.
 // Polish 2 (2026-12-16, review item 9, owner 2026-12-15 23:37): it is no longer sticky — two sticky save bars
 // (this one stacked on the Save BOM footer) covered step 2. The Save BOM footer is the ONE sticky bar on a phone.
-test("Trial report: on a phone the Save bar sits after the sections and is NOT sticky (one sticky bar: Save BOM); the save message lives in the bar", () => {
+// 2026-12-17 (owner 14:04, MT layout batch 3 item 5): the bar now sits inline right after step 3 on a phone too
+// (it was after every section, far from "3 Preview … then tap Save trial report"); still not sticky.
+test("Trial report: on a phone the Save bar sits inline right after step 3 and is NOT sticky (one sticky bar: Save BOM); the save message lives in the bar", () => {
   const src = read("src/modules/bom/BomTrialReport.jsx");
   const phone = src.match(/@media \(max-width:767\.98px\)\{([\s\S]*?)\n\}/);
   assert.ok(phone, "phone media block");
-  assert.match(phone[1], /\.bts-bar\{order:1;padding:8px 0\}/, "phone: the bar comes after the sections");
+  assert.match(phone[1], /\.bts-bar\{padding:8px 0\}/, "phone: the bar keeps its padding");
+  assert.ok(!/\.bts-bar\{[^}]*order:/.test(src), "phone: the bar is not moved after the sections");
+  assert.ok(src.indexOf('data-bte-savebar=""') > src.indexOf('data-bte-steps=""') && src.indexOf('data-bte-savebar=""') < src.indexOf('className="btr-grid"'), "markup: steps, then the Save bar, then the sections");
   assert.ok(!/position:\s*(sticky|fixed)/.test(src.match(/const CSS = `([\s\S]*?)`;/)[1].match(/\.bts-[^{]*\{[^}]*\}/g).join("")), "no .bts-* rule is sticky or fixed, at any width");
   assert.match(src, /className="bte-note bts-msg" role="status"/, "save message inside the bar, so it shows next to Save");
   const css = read("src/index.css");
