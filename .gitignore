@@ -47,3 +47,6 @@ supabase/.temp/
 rehearsal-report.md
 live-backup*/
 graphify-out/
+
+# Speed guard chunk report (scripts/vite-chunk-sizes.mjs), written next to each build folder
+*.chunks.json
