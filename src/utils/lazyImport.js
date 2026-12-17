@@ -10,7 +10,6 @@
 //    blocks a second reload inside RELOAD_WINDOW_MS — still no reload loop.
 //  * any error reloaded the page; now only a chunk-load failure does. A real
 //    bug inside a module is thrown straight to the error boundary.
-import { decideUpdateReload } from "./selfHeal.js";
 const FLAG = "erp_chunk_reload";
 export const RELOAD_WINDOW_MS = 30_000;
 
@@ -94,6 +93,15 @@ let sawOffline = false;
 export function noteWentOffline() { sawOffline = true; }
 /** True once this tab has been offline (utils/selfHeal.js leaves those reloads to importWithReload). */
 export function hasBeenOffline() { return sawOffline; }
+// 2026-12-17 (feat/self-healing-errors): utils/selfHeal.js plugs its decideUpdateReload in
+// here at boot (startSelfHeal). Without it the reload decision is the old one, unchanged.
+let reloadDecider = null;
+/** fn(e, { storage, why }) => "reload" | "prompt" | "skip". */
+export function setReloadDecider(fn) { reloadDecider = typeof fn === "function" ? fn : null; }
+function decideReload(e, why) {
+  if (reloadDecider) return reloadDecider(e, { storage: sessionStorage, why });
+  return shouldReloadForChunkError(e, sessionStorage) ? "reload" : "skip";
+}
 try {
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("offline", noteWentOffline);
 } catch { /* no window events: nothing to listen to */ }
@@ -316,11 +324,11 @@ function importWithReloadInner(load, recoverDelays, importUrl) {
         }
         if (realBug) throw realBug;
         // 2026-12-17 (feat/self-healing-errors): the one reload now goes through
-        // decideUpdateReload (utils/selfHeal.js) — same 30-second guard, plus: never
+        // decideReload → utils/selfHeal.js decideUpdateReload — same 30-second guard, plus: never
         // while the worker has unsaved input on screen ("New version ready — tap to
         // refresh" instead), the "Updated to the latest version" note after it, and
         // a self_heal=true report to Sentry.
-        if (decideUpdateReload(e, { storage: sessionStorage, why: sawOffline ? "after_offline" : "page" }) === "reload") {
+        if (decideReload(e, sawOffline ? "after_offline" : "page") === "reload") {
           showReloadNotice(sawOffline);                        // say what is happening before the page goes
           reloadAfterPaint();
           return new Promise(() => {});

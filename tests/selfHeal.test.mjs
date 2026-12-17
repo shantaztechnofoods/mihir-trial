@@ -182,8 +182,20 @@ test("self-heal reports: tagged self_heal=true, info level, grouped per kind, ca
 });
 
 test("wiring: main.jsx starts self-heal; lazyImport's one reload goes through decideUpdateReload", () => {
-  assert.match(read("src/main.jsx"), /startSelfHeal\(\);/);
+  assert.match(read("src/main.jsx"), /setSelfHealReporter\(reportSelfHeal\);\nstartSelfHeal\(\);/);
+  assert.match(read("src/utils/selfHeal.js"), /setReloadDecider\(decideUpdateReload\)/);
   const lz = read("src/utils/lazyImport.js");
-  assert.match(lz, /decideUpdateReload\(e, \{ storage: sessionStorage/);
+  assert.match(lz, /if \(decideReload\(e, sawOffline \? "after_offline" : "page"\) === "reload"\)/);
+  assert.match(lz, /return shouldReloadForChunkError\(e, sessionStorage\) \? "reload" : "skip";/, "without the plug-in: the old decision");
   assert.match(lz, /showReloadNotice\(sawOffline\);/, "the existing notice before the reload stays");
+});
+
+test("utils/realtime report heals through the plug-in main.jsx sets (no utils → shared import)", async () => {
+  const rep = await import("../src/utils/selfHealReport.js");
+  const got = [];
+  rep.setSelfHealReporter((kind, data) => got.push([kind, data && data.why]));
+  heal.decideUpdateReload(chunkErr(), { storage: mem(), doc: fakeDoc([]) });
+  rep.setSelfHealReporter(null);
+  assert.deepEqual(got, [["stale_bundle_reload", "chunk"]]);
+  for (const f of ["src/utils/selfHeal.js", "src/utils/lazyImport.js", "src/realtime/useRealtimeTables.js", "src/realtime/wakeUp.js"]) assert.doesNotMatch(read(f), /from "\.\.\/shared\//, f);
 });

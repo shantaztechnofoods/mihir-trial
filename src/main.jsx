@@ -14,8 +14,9 @@ import { importWithReload } from './utils/lazyImport.js'
 import RootErrorBoundary from './shared/components/RootErrorBoundary.jsx'
 import OfflineBanner from './shared/components/OfflineBanner.jsx'
 import AppErrorBoundary from './shared/components/AppErrorBoundary.jsx'
-import { startSentry, setSentryUser } from './shared/sentry.js'
+import { startSentry, setSentryUser, reportSelfHeal } from './shared/sentry.js'
 import { startSelfHeal } from './utils/selfHeal.js'
+import { setSelfHealReporter } from './utils/selfHealReport.js'
 import './shared/ui/sheet.css'
 import './shared/ui/consistency.css'
 import './shared/ui/tablet.css'
@@ -48,6 +49,7 @@ try {
 startSentry(APP_BUILD_TAG);
 // Self-healing (2026-12-17): unsaved-input guard for the one stale-build reload,
 // the "Updated to the latest version" note after it, and vite:preloadError (utils/selfHeal.js).
+setSelfHealReporter(reportSelfHeal);
 startSelfHeal();
 
 // RootErrorBoundary sits ABOVE everything so a render error in App's body,

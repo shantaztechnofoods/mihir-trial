@@ -94,7 +94,9 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   (`mayAutoRetry`, once per 30 s); a second crash shows the unchanged error screen and buttons. **Realtime wake-up**
   (`realtime/wakeUp.js`): the existing catch-up refetch (online / visible, debounced to ONE round, `makeCatchUp`) also reconnects a
   dropped realtime socket after > 2 min hidden or on "online" (`ensureRealtimeConnected`, same channel — no duplicate subscription).
-  Every heal is reported to Sentry tagged `self_heal=true`, level info, max 3 events per kind per page load (`reportSelfHeal`).
+  Every heal is reported to Sentry tagged `self_heal=true`, level info, max 3 events per kind per page load (`reportSelfHeal`;
+  utils/ and realtime/ report through `utils/selfHealReport.js`, plugged in by `main.jsx`, and lazyImport asks `decideUpdateReload`
+  through `setReloadDecider` — no import cycle, no utils → shared import).
   Tests `tests/selfHeal.test.mjs`, e2e `tests/e2e/self-heal.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`

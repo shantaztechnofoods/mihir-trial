@@ -15,7 +15,7 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { makeCoalescer } from "./coalesce.js";
 import { makeCatchUp, makeHiddenClock, shouldReconnect, ensureRealtimeConnected } from "./wakeUp.js";
-import { reportSelfHeal } from "../shared/sentry.js";
+import { reportSelfHeal } from "../utils/selfHealReport.js";
 
 // 2026-11-04 — every handler below refetches its WHOLE table. A single BOM
 // issue writes dozens of stock_movements / items rows; without coalescing,

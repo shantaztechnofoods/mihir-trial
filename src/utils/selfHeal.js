@@ -11,8 +11,8 @@
 //        importWithReload (charts, Excel, 3D…), using the SAME one-reload guard.
 //  * Every self-heal is reported to Sentry tagged self_heal=true (shared/sentry.js).
 // Nothing here changes a business rule, a number or a permission.
-import { shouldReloadForChunkError, isChunkLoadError, browserSaysOffline, serverReachable, hasBeenOffline } from "./lazyImport.js";
-import { reportSelfHeal } from "../shared/sentry.js";
+import { shouldReloadForChunkError, isChunkLoadError, browserSaysOffline, serverReachable, hasBeenOffline, setReloadDecider } from "./lazyImport.js";
+import { reportSelfHeal } from "./selfHealReport.js";
 
 export const UPDATED_FLAG = "erp_self_heal_updated";
 export const UPDATED_TOAST_TEXT = "Updated to the latest version";
@@ -218,6 +218,7 @@ export function installPreloadErrorHandler(win = typeof window !== "undefined" ?
 
 /** Called once from src/main.jsx. */
 export function startSelfHeal() {
+  setReloadDecider(decideUpdateReload);   // lazyImport's one reload now asks decideUpdateReload
   installUnsavedTracker();
   installPreloadErrorHandler();
   announceUpdateIfReloaded();
