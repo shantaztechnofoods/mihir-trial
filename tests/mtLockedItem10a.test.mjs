@@ -114,7 +114,8 @@ test("Machine Tracker parts.jsx: every window.open target goes through safeOpenU
 
 // ── (3) display fixes ────────────────────────────────────────────────────
 test("Pending-job copy says Trial → Ready needs every job closed (matches readyRules, owner 2026-12-09 12:14)", () => {
-  const src = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  // 2026-12-17: the Report-issue popup moved verbatim to RaiseIssueModal.jsx (pure move)
+  const src = readSrc("src/modules/machine-tracker/MachinePage.jsx") + "\n" + readSrc("src/modules/machine-tracker/RaiseIssueModal.jsx");
   assert.match(src, /hint="parts and work still open — never blocks a transfer, except Trial → Ready \(Ready needs every job closed\)"/);
   assert.match(src, /Tracked until fixed — it never blocks Finish &amp; Transfer, except Trial → Ready \(Ready needs every job closed\)\./);
 });
