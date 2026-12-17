@@ -143,10 +143,11 @@ for (const [W, H] of [[390, 844], [768, 1024], [1366, 900], [1920, 1080]]) {
         const g = badge.getBoundingClientRect(); const s = svg.getBoundingClientRect();
         const meet = Math.min(l.right, g.right) > Math.max(l.left, g.left) && Math.min(l.bottom, g.bottom) > Math.max(l.top, g.top);
         const top = document.elementFromPoint(g.left + g.width / 2, g.top + g.height / 2);
-        return { meet, gapX: Math.round(g.left - l.right), svgW: Math.round(s.width), svgH: Math.round(s.height), badgeOnTop: !!top && (top === badge || badge.contains(top)), inView: g.left >= 0 && g.right <= innerWidth && g.top >= 0 };
+        return { meet, holds: btn.scrollWidth <= btn.clientWidth + 1, gapX: Math.round(g.left - l.right), svgW: Math.round(s.width), svgH: Math.round(s.height), badgeOnTop: !!top && (top === badge || badge.contains(top)), inView: g.left >= 0 && g.right <= innerWidth && g.top >= 0 };
       });
       ok(tag + "Called: count badge never covers the word 'Called'", !!called && !called.missing && !called.meet, JSON.stringify(called));
       ok(tag + "Called: phone icon stays visible (>= 14 px)", !!called && called.svgW >= 14 && called.svgH >= 14, JSON.stringify(called));
+      ok(tag + "Called: badge stays inside the button sideways (no spill)", !!called && called.holds, JSON.stringify(called));
       ok(tag + "Called: badge is on top and on screen", !!called && called.badgeOnTop && called.inView, JSON.stringify(called));
 
       // 2. Pull back on the card (awaiting accept), same hold gate as the list button
@@ -163,6 +164,9 @@ for (const [W, H] of [[390, 844], [768, 1024], [1366, 900], [1920, 1080]]) {
       if (await pb.count()) { await pb.click({ timeout: 5000 }).catch(() => {}); await p.waitForTimeout(400); }
       const dlg = p.locator('[aria-label="Pull back"]');
       ok(tag + "card Pull back opens the existing Pull back dialog", await dlg.isVisible().catch(() => false) && /Pull back from Mechanical/.test(await dlg.innerText().catch(() => "")));
+      const confirmHit = await p.evaluate(() => { const b = [...document.querySelectorAll('[aria-label="Pull back"] button')].find((x) => /Pull back machine/.test(x.innerText)); if (!b) return false;
+        const r = b.getBoundingClientRect(); const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.bottom <= innerHeight && (e === b || b.contains(e)); });
+      ok(tag + "Pull back dialog: the confirm button is on screen and tappable", confirmHit);
       if (W === 1366 && await dlg.isVisible().catch(() => false)) {
         await dlg.locator("textarea").fill("Sent to the wrong department");
         await dlg.getByRole("button", { name: /Pull back machine/ }).click(); await settle(p, 900);

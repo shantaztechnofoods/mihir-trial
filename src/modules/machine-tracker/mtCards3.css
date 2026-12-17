@@ -9,9 +9,9 @@
 
 /* 1 — Called */
 html body .page-header .page-header-actions > button[data-mt-called-btn] { flex: 0 0 auto !important; overflow: visible; padding-left: 12px; padding-right: 12px; }
-html body .page-header .page-header-actions > button[data-mt-called-btn][data-has-count] { padding-right: 22px !important; }
+html body .page-header .page-header-actions > button[data-mt-called-btn][data-has-count] { padding-right: 30px !important; }
 html body .page-header .page-header-actions > button[data-mt-called-btn] > svg { flex: 0 0 auto; width: 16px; height: 16px; }
-html body .page-header .page-header-actions > button[data-mt-called-btn] > [data-called-badge] { top: -8px !important; right: -8px !important; left: auto !important; }
+html body .page-header .page-header-actions > button[data-mt-called-btn] > [data-called-badge] { top: -7px !important; right: 3px !important; left: auto !important; }   /* sticks up over the top edge; stays inside the box sideways (overlap-guard: header buttons hold their content) */
 
 /* 4 — the checklist action: one green look (admin card and staff card alike) */
 html body .mt-premium .mt-checklist-btn:not(:disabled) { background: var(--mtx-go, #12804A) !important; color: #fff !important; border: 1px solid transparent !important; }
@@ -20,7 +20,7 @@ html body .mt-premium .mt-checklist-btn svg { color: #fff; }
 @media (hover: hover) and (pointer: fine) { html body .mt-premium .mt-checklist-btn:hover:not(:disabled) { background: var(--mtx-go-press, #0E6C3E) !important; } }
 
 /* A — an overdue Accept says on the button itself that it releases the hold (phones have no tooltips) */
-html body .mt-premium .mt-accept-sub { font-size: 11px; font-weight: 700; opacity: .92; margin-left: 4px; white-space: nowrap; }
+html body .mt-premium .mt-accept-sub { font-size: 12px; font-weight: 700; opacity: .92; margin-left: 4px; white-space: nowrap; }
 
 /* 5 — stepper chip: same 28 px look, a 40 px tap area on a laptop */
 .mt-card-stages .mt-tl-jobs { position: relative; }
@@ -48,7 +48,7 @@ html body .mt-premium .mt-card-actions [data-card-pullback] { min-height: 40px; 
   html body .mt-premium .mt-card-actions > button:not([data-act]):not(.rcs-card-btn):not(.mt-checklist-btn) { min-width: calc((100% - 12px) * .3); }
   /* one type size on the daily and record rows (the shared .wu-cardbtn type rule carries an id-level :not(#_)) */
   html body .mt-premium:not(#_) .mt-card-actions > button.wu-cardbtn:not([data-act]) { font-size: 12.5px !important; }
-  html body .mt-premium:not(#_) .mt-card-actions > button.wu-cardbtn[data-card-delete] { font-size: 11.5px !important; }
+  html body .mt-premium:not(#_) .mt-card-actions > button.wu-cardbtn[data-card-delete] { font-size: 12px !important; }
   /* the group breaks are zero-height rows: they must not add a row gap, so the rows are spaced by a top margin
      on every real control (6 px) instead of row-gap, and the breaks carry none */
   html body .mt-premium .mt-list-card .mt-card-actions { row-gap: 0 !important; margin-top: -6px; }
@@ -78,7 +78,7 @@ html body .mt-premium .mt-card-actions [data-card-pullback] { min-height: 40px; 
   html body .mt-premium .mt-card-actions > button[data-card-delete] {
     flex: 1 1 0 !important; min-width: calc((100% - 24px) / 4); max-width: none; margin-left: 0 !important;
     flex-direction: column !important; justify-content: center !important; gap: 2px !important;
-    min-height: 44px; padding: 2px !important; font-size: 11.5px !important; line-height: 1.05; white-space: normal !important; text-align: center;
+    min-height: 44px; padding: 2px !important; font-size: 12px !important; line-height: 1.05; white-space: normal !important; text-align: center;
   }
   html body .mt-premium .mt-card-actions > [data-act="records"] svg,
   html body .mt-premium .mt-card-actions > .rcs-card-btn svg,

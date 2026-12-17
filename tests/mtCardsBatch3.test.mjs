@@ -51,7 +51,7 @@ test("item 2: card Pull back = same dialog, same handler, same hold gate, admin 
 test("item 1 / A / B: Called badge tagged, overdue Accept note, no ✅ on Mark jobs done", () => {
   assert.match(MP, /data-mt-called-btn data-has-count=\{calledN > 0 \? "1" : undefined\}/);
   assert.match(MP, /<span data-called-badge className="absolute/);
-  assert.match(CSS, /\[data-called-badge\] \{ top: -8px !important; right: -8px !important;/);
+  assert.match(CSS, /\[data-called-badge\] \{ top: -7px !important; right: 3px !important;/);
   assert.match(MP, /\{machineOverdue && <span className="mt-accept-sub" data-accept-releases-hold=\{h\.id\}>· releases hold · reason needed<\/span>\}/);
   assert.ok(!/<LeadIcon e="✅" \/>\}\{`Mark jobs done/.test(MP), "admin Mark jobs done has no ✅");
   assert.ok(!/<LeadIcon e="✅" \/>Mark jobs done/.test(MP), "staff Mark jobs done has no ✅");
