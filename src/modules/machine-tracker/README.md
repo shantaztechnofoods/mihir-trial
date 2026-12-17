@@ -36,6 +36,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `TimeRing.jsx` | 27 |
 | `CardStepper.jsx` (2026-12-16: the Active Builds card stepper Mechanical → Electrical → Trial → Ready + the Assembly line, moved out of `MachinePage.jsx` unchanged; display only) | 54 |
 | `cardTimerText.js` (2026-12-17 owner 11:15: the Active Builds card timer chip words — late reads "Took · Target · late"; pure, copy only) | 11 |
+| `LiveStatusPill.jsx` (2026-12-17 owner 16:26, display only: header pill Live / Reconnecting… / Offline — showing saved data, "Offline mode" in the local build; phone pull-to-refresh → `requestRefresh` of `src/realtime/liveStatus.js`) + `holdPartArrived.js` (pure: hold for material / part not arrived AND the owed part(s) in stock or received) + `PartArrivedHoldLine.jsx` (the green "Part has arrived — you can release the hold" line; its button opens the existing Release ON HOLD sheet) + `mtPremiumLive.css` | 190 |
 | `machine3dControls.js` | 87 |
 | `machine3dModel.js` | 103 |
 | `machine3dParts.js` | 9 |
