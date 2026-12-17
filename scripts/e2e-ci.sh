@@ -6,6 +6,9 @@
 #      E2E_SUITES ("a b c": shard only these suites, from the CI plan job; empty = every suite),
 #      E2E_REPORT_ONLY=1: a failing suite prints its result + a ::warning:: annotation and the script exits 0
 #      (CI job "e2e perf"; the functional shards never set it, so they stay blocking).
+#      EXCEPT the GATED suites below (2026-12-17, owner 16:32 "the ERP must never get slower"): page-speed
+#      (median time to first usable screen vs docs/perf/speed-budget.json) fails the script even in
+#      report-only mode — it is the one thing the perf job gates on.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 SHARD=${1:?shard}; TOTAL=${2:?total}; DIST=${3:?dist}
@@ -35,7 +38,7 @@ run_one(){ local s=$1 t0 rc; t0=$(date +%s)
   setsid timeout -k 10 420 node "tests/e2e/$s.mjs" >"$LOGS/$s.log" 2>&1 & local pid=$!
   wait $pid; rc=$?; kill -KILL -- "-$pid" 2>/dev/null
   echo "$rc $(( $(date +%s) - t0 ))" >"$LOGS/$s.rc"; }
-SOLO=" frame-budget dashboard-3d-phone-4x inp-guard "   # frame-time suites run alone, after the others (no second browser on the box)
+SOLO=" frame-budget dashboard-3d-phone-4x inp-guard page-speed "   # frame-time suites run alone, after the others (no second browser on the box)
 for s in "${SUITES[@]}"; do
   [[ "$SOLO" == *" $s "* ]] && continue
   while [ "$(jobs -rp | wc -l)" -ge $(( PAR + 1 )) ]; do wait -n 2>/dev/null || true; done   # +1: the preview server
@@ -45,12 +48,21 @@ while [ "$(jobs -rp | wc -l)" -gt 1 ]; do wait -n 2>/dev/null || true; done
 for s in "${SUITES[@]}"; do [[ "$SOLO" == *" $s "* ]] && run_one "$s"; done
 
 bad=0; RO=${E2E_REPORT_ONLY:-0}
+GATED=" page-speed "   # gate even when RO=1 (see the header)
 SUM=${GITHUB_STEP_SUMMARY:-/dev/null}
-[ "$RO" = 1 ] && printf '### e2e perf (report-only: never fails the e2e gate)\n\n| suite | result | secs |\n|---|---|---|\n' >>"$SUM"
+[ "$RO" = 1 ] && printf '### e2e perf (frame-time / INP: report-only; page-speed: GATES the e2e check)\n\n| suite | result | secs |\n|---|---|---|\n' >>"$SUM"
 for s in "${SUITES[@]}"; do
   read -r rc secs <"$LOGS/$s.rc" 2>/dev/null || { rc=99; secs=0; }
   printf '%-30s %4ss  %s\n' "$s" "$secs" "$(tail -1 "$LOGS/$s.log" | tr -d '\n')"
   grep -h "^cpu benchmark" "$LOGS/$s.log" 2>/dev/null | sort -u | sed "s/^/  /" || true
+  if [ "$RO" = 1 ] && [[ "$GATED" == *" $s "* ]]; then
+    # the speed gate: its full report (every page, median, budget, how to fix) is always printed
+    echo "::group::$s (GATING, exit $rc)"; grep -vE "^\s*$" "$LOGS/$s.log" | grep -v "^::" | tail -60; echo "::endgroup::"
+    grep -h "^::error" "$LOGS/$s.log" || true
+    if [ "$rc" = 0 ]; then echo "| $s (gate) | pass | $secs |" >>"$SUM"
+    else bad=1; echo "| $s (gate) | **FAILED** (exit $rc) | $secs |" >>"$SUM"; echo "::error title=Speed gate::$s failed (exit $rc): a page got slower than its budget — see the report above"; fi
+    continue
+  fi
   if [ "$RO" = 1 ]; then
     # every measured line (frame times, p95, INP) is printed, pass or miss
     echo "::group::$s results (exit $rc)"; grep -E "ok |OK|FAIL|p95|INP|ms" "$LOGS/$s.log" | head -80; echo "::endgroup::"

@@ -43,7 +43,13 @@ ROLE_FILE = re.compile(r"^(tests/snapshots/role-visibility\.json$|src/auth/|src/
 # GitHub runners they are timing-noisy (frame-budget "1280 page Machine Tracker" p95 33 ms vs 25 ms failed 4 of
 # the 20 full runs before 2026-12-05, every time on a re-run-and-pass commit), so CI runs them in their own
 # REPORT-ONLY job "e2e perf": results + a warning annotation, never a red "e2e" gate. Functional suites stay blocking.
-PERF = ["frame-budget", "inp-guard", "dashboard-3d-phone-4x"]
+PERF = ["frame-budget", "inp-guard", "dashboard-3d-phone-4x", "page-speed"]
+# 2026-12-17 (owner 16:32: "the ERP must never get slower — if a change makes it slow, it must not go to Live"):
+# page-speed is the one GATING suite of the perf job (median time to first usable screen vs
+# docs/perf/speed-budget.json, with confirmation rounds); the other PERF suites stay report-only
+# (GATED in scripts/e2e-ci.sh). It runs on every change to code the browser runs (see ALWAYS below).
+SPEED = ["page-speed"]
+SPEED_FILE = re.compile(r"^(docs/perf/speed-budget\.json|scripts/lib/speed-budget\.mjs)$")
 FULL_SHARDS = 7            # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
 # arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
@@ -250,6 +256,9 @@ def changed(base):
             add(ROLE_GUARD, f)
             if not f.startswith("src/"):
                 continue
+        if SPEED_FILE.match(f):   # docs/ and scripts/ are NO_E2E, but these files ARE the page-speed gate
+            add(SPEED, f)
+            continue
         if f == "tests/e2e/timings.txt" or NO_E2E.match(f):
             why.append(f"{f} -> no browser suite (unit tests / CI cover it)")
             continue
@@ -289,6 +298,8 @@ def changed(base):
     app = sorted(f for f in files if ALWAYS_FILE.match(f))
     if app and any(s not in picked for s in ALWAYS):
         add(ALWAYS, f"app code change ({app[0]}{' …' if len(app) > 1 else ''}): page smoke always runs")
+    if app and any(s not in picked for s in SPEED):
+        add(SPEED, f"app code change ({app[0]}{' …' if len(app) > 1 else ''}): the page-speed gate always runs")
     return picked, why
 
 

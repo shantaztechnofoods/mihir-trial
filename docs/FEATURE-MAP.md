@@ -179,6 +179,8 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 ---
 
+**Speed guard** (2026-12-17, owner 16:32: "the ERP must never get slower — if a change makes it slow, it must not go to Live"; CI only, no screen): every JS chunk and CSS file of the build has a size budget (`docs/perf/size-budget.json`, size + 8%, at least + 1 KB; CI job `ci` step "Chunk size budget", `scripts/size-budget.mjs`, chunk keys from `scripts/vite-chunk-sizes.mjs`), and Login, Dashboard, Machine Tracker, Item Master and Inward have a time-to-first-usable-screen budget at 390 (4x CPU) and 1366 (`docs/perf/speed-budget.json`, median of 5 cold runs × 1.35, at least + 300 ms; `tests/e2e/page-speed.mjs` in job "e2e perf", which the `e2e` check now needs; frame-time / INP suites stay report-only). Raising a budget needs the owner's yes (logic lock rule e, `scripts/logic-lock.mjs`).
+
 ## 1. Dashboard (`modules/dashboard/`)
 
 **Purpose:** a one-screen overview of stock, purchase and production, with links into each module.
