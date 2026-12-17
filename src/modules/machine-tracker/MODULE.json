@@ -21,6 +21,7 @@
       "JobsDrawerDoneBar",
       "JobsDrawerHead",
       "PendingJobRows",
+      "arrivedPartLines",
       "calledJobsFor",
       "canActOnPendingJob",
       "cleanPendingJobs",
@@ -30,6 +31,7 @@
       "flagField",
       "jobCanBulkDone",
       "newReceiptKey",
+      "owedPartLines",
       "pendingItemsProblem",
       "pendingJobNeedsClose"
     ],
@@ -129,7 +131,8 @@
       "config/env.js"
     ],
     "realtime": [
-      "realtime/liveRecord.js"
+      "realtime/liveRecord.js",
+      "realtime/liveStatus.js"
     ],
     "supabase": [
       "supabase/client.js"

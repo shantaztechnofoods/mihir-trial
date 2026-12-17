@@ -14,6 +14,7 @@ import { useEffect, useRef } from "react";
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { makeCoalescer } from "./coalesce.js";
+import { setLiveStatus, channelStatusToLive, registerRefresher } from "./liveStatus.js";   // 2026-12-17 (owner 16:26): status + pull-to-refresh for the UI, display only
 
 // 2026-11-04 — every handler below refetches its WHOLE table. A single BOM
 // issue writes dozens of stock_movements / items rows; without coalescing,
@@ -108,6 +109,7 @@ export function useRealtimeTables({
       }, 400);
     };
     catchUpRef.current = catchUp;
+    const unregister = registerRefresher(catchUp);   // 2026-12-17: pull-to-refresh runs this same catch-up refetch
     const onVis = () => { if (document.visibilityState === "visible") catchUp("visible"); };
     const onOnline = () => catchUp("online");
     document.addEventListener("visibilitychange", onVis);
@@ -115,6 +117,7 @@ export function useRealtimeTables({
     return () => {
       if (timer) clearTimeout(timer);
       catchUpRef.current = null;
+      unregister();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("online", onOnline);
     };
@@ -177,7 +180,10 @@ export function useRealtimeTables({
     // supabase-js rejoins a dropped channel by itself, but events sent while
     // it was down are not replayed — refetch once when it comes back.
     let hadError = false;
+    let disposed = false;   // 2026-12-17: a CLOSED from our own cleanup is not a dropped connection
+    setLiveStatus("connecting");
     ch.subscribe((status, err) => {
+      if (!disposed) { const live = channelStatusToLive(status); if (live) setLiveStatus(live); }   // 2026-12-17 (owner 16:26): MT "Live" pill
       if (status === "SUBSCRIBED") {
         console.info(`[realtime] subscribed to ${wired.length} tables:`, wired.join(", "));
         if (hadError) { hadError = false; try { catchUpRef.current?.("resubscribed"); } catch {} }
@@ -186,6 +192,7 @@ export function useRealtimeTables({
     });
 
     return () => {
+      disposed = true;
       for (const r of coalescers) { try { r.cancel(); } catch {} }
       try { c.removeChannel(ch); } catch {}
     };
