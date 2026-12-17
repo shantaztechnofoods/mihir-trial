@@ -103,6 +103,7 @@ test("chaukidar 26 self-test: the old PO receive blind write is caught, the CAS 
   assert.equal(pendingWriteHits("old.js", old).length, 2);
   const ok = `await settle(pendingUpdate(p.id, { pendingQty: rem }, cas));\nawait settle(pendingDelete(p.id, { expectedPendingQty: 3 }));\ncasPendingTake(p, can, { update: pendingUpdate, del: pendingDelete });\n// pending-write-ok: machine removed\npendingDelete(p.id).then(() => {});`;
   assert.deepEqual(pendingWriteHits("ok.js", ok), []);
+  assert.ok(RAW_TABLE_WRITE.test(`await c.from("pending_log").update({ pending_qty: 0 }).eq("id", id);`), "a raw screen-code table write is caught");
 });
 
 test("chaukidar 26: every pending_log write in screen code is compare-and-set; no raw table writes", () => {
@@ -110,8 +111,8 @@ test("chaukidar 26: every pending_log write in screen code is compare-and-set; n
   for (const f of screenFiles()) {
     const src = readSrc(f);
     bad.push(...pendingWriteHits(f, src));
-    const m = codeMask(src);
-    m.split("\n").forEach((line, i) => { if (RAW_TABLE_WRITE.test(line)) bad.push(`${f}:${i + 1}: raw ${line.trim().slice(0, 100)} — write through the store`); });
+    // Original text (the mask blanks the table-name string); comment lines skipped.
+    src.split("\n").forEach((line, i) => { if (!/^\s*(\/\/|\*|\/\*)/.test(line) && RAW_TABLE_WRITE.test(line)) bad.push(`${f}:${i + 1}: raw ${line.trim().slice(0, 100)} — write through the store`); });
   }
   assert.deepEqual(bad, [], "Pass { expectedPendingQty } (compare-and-set) or use casPendingTake (src/utils/pendingCas.js); a deliberate blind write needs `// pending-write-ok: <reason>` above it:\n" + bad.join("\n"));
 });
