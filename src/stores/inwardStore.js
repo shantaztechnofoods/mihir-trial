@@ -3,6 +3,7 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
+import { sameId } from "../utils/sameId.js";
 
 const LOCAL_KEY = "erp_inward";
 
@@ -63,6 +64,33 @@ export async function createInward(entry) {
   if (error) { console.error("[inward:create] failed", error); return { success: false, error: error.message }; }
   console.info("[inward:create] ok");
   return { success: true, entry: fromRow(data) };
+}
+
+// 2026-12-17 (data-safety hunt #4) — duplicate-safe retry for a manual inward row (the stock has
+// already moved, this row is the only record of where it came from). latestInwardId() is read once
+// before the first try; a retry first looks for a row with the same fields and a HIGHER id (written
+// by an earlier try whose answer was lost) and adopts it instead of inserting a second one.
+// Ids are a bigserial, so "id > before" needs no clock. { success, id } / { success, found }.
+export async function latestInwardId() {
+  if (!isSupabaseEnabled()) return { success: true, id: 0 };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.from("inward_log").select("id").order("id", { ascending: false }).limit(1);
+  if (error) return { success: false, error: error.message };
+  return { success: true, id: Array.isArray(data) && data.length ? Number(data[0].id) || 0 : 0 };
+}
+
+export async function findInwardRowAfter(entry, afterId) {
+  if (!isSupabaseEnabled()) {
+    const hit = getLocal().find((e) => e === entry || (e.id != null && sameId(e.id, entry?.id)));
+    return { success: true, found: hit || null };
+  }
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const row = toRow(entry || {});
+  let q = c.from("inward_log").select("*").gt("id", Number(afterId) || 0).eq("item_code", row.item_code).eq("qty", row.qty);
+  for (const col of ["event_date", "vendor", "item_name", "unit", "from_po", "notes"]) q = row[col] == null ? q.is(col, null) : q.eq(col, row[col]);
+  const { data, error } = await q.order("id", { ascending: true }).limit(1);
+  if (error) return { success: false, error: error.message };
+  return { success: true, found: Array.isArray(data) && data.length ? fromRow(data[0]) : null };
 }
 
 export async function bulkCreateInward(entries) {

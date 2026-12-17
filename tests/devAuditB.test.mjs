@@ -40,7 +40,8 @@ test("#5: the worst fire-and-forget mirrors now surface", () => {
   const op = read("src/modules/order-pipeline/handlers.js");
   // hardening B: these saves are now awaited (settle() → r.error); they still surface through notSaved.
   assert.ok(op.includes('notSaved("PO update", r.error)'));
-  assert.ok(op.includes('notSaved(rem > 0 ? "PO receive: pending update" : "PO receive: pending delete", r.error)'));
+  // 2026-12-17 (hunt #2): the write is a compare-and-set (casPendingTake); a non-conflict failure still surfaces here.
+  assert.ok(op.includes('notSaved(roundQty(p.pendingQty - can) > 0 ? "PO receive: pending update" : "PO receive: pending delete", r.error)'));
   const inw = read("src/modules/inward/handlers.js");
   // 074: with Supabase the inward pending update/delete mirrors are replaced by ONE
   // fulfil_pending_on_inward() transaction; its failure surfaces the same way.

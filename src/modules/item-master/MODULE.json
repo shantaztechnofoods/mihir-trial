@@ -51,6 +51,7 @@
     "utils": [
       "utils/archive.js",
       "utils/failMessage.js",
+      "utils/fetchAll.js",
       "utils/gst.js",
       "utils/idleStock.js",
       "utils/inFlight.js",

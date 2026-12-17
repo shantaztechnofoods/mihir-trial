@@ -113,17 +113,23 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
     return mergeFormOntoLive(form, base, live);
   };
 
+  // keepEditsAfterFailedSave (2026-12-17, hunt #5): a refused save is now rolled back in the app
+  // (rollbackSettings), so the stored values come back as `initialSettings`. The form's base goes
+  // back to what it was before this save, so the live-sync effect above sees "operator is editing"
+  // and keeps what was typed (with the red error and Unsaved pill) for a retry — as before.
   // Save now AWAITS the result. Success → green "✅ Saved!" + snapshot updates.
   // Failure → red banner with the error so operators know the company didn't persist.
   // Optional latest-po payload lets the explicit "Save Company" button persist with the
   // current edits even before React has flushed the local state update.
   const handleSave = async (latestPo) => {
     setSaveError("");
+    const baseBefore = formBaseRef.current;   // hunt #5: see keepEditsAfterFailedSave
     const form = latestPo ? { ...settings, po: latestPo } : settings;
     const next = onTopOfLive(form);   // only the keys this form changed; others stay as saved elsewhere
     if (latestPo || next !== form) setSettings(next);  // commit any pending po edits before persistence
     const res = await onSave?.(next);
     if (res && res.success === false) {
+      formBaseRef.current = baseBefore;   // keepEditsAfterFailedSave
       setSaveError(res.error || "Save failed. Please retry.");
       return;
     }
@@ -145,10 +151,12 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // forgotten draft, so those panels persist per row and say so.
   const persistPatch = async (key, value) => {
     setSaveError("");
+    const baseBefore = formBaseRef.current;   // hunt #5: see keepEditsAfterFailedSave
     const next = onTopOfLive({ ...settings, [key]: value });
     setSettings(next);
     const res = await onSave?.(next);
     if (res && res.success === false) {
+      formBaseRef.current = baseBefore;   // keepEditsAfterFailedSave
       setSaveError(res.error || "Save failed. Please retry.");
       return { success: false, error: res.error };
     }
