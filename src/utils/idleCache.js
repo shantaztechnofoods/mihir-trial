@@ -12,10 +12,12 @@
 //     (readLocalJson, items / settings getLocal) call it first, so a read always sees
 //     the newest list.
 //   • dropCacheWrite(key) — a direct (synchronous) cache write of the same key wins;
-//     an older pending idle write never overwrites it.
+//     an older pending idle write never overwrites it. Any other write of the key made
+//     meanwhile (another tab, a direct setItem) wins too: the idle write is skipped when
+//     the stored text is no longer what it was when the write was scheduled.
 //   • the page being hidden or closed writes everything pending at once.
 
-const pending = new Map();   // key → value (latest only)
+const pending = new Map();   // key → { value, before } (latest only; before = stored text when scheduled)
 let handle = null;
 let idleKind = "";
 let hooked = false;
@@ -23,10 +25,13 @@ let hooked = false;
 const env = () => (typeof window !== "undefined" ? window : null);
 const storage = () => { try { return typeof localStorage !== "undefined" ? localStorage : null; } catch { return null; } };
 
-function writeOne(key, value) {
+function readRaw(key) { const s = storage(); try { return s ? s.getItem(key) : null; } catch { return null; } }
+function writeOne(key, entry) {
   const s = storage();
-  if (!s) return;
-  try { s.setItem(key, JSON.stringify(value)); } catch { /* full / blocked: the cache is best-effort, as before */ }
+  if (!s || !entry) return;
+  // Someone else wrote this key after we scheduled (another tab, a direct write): theirs is newer.
+  if (readRaw(key) !== entry.before) return;
+  try { s.setItem(key, JSON.stringify(entry.value)); } catch { /* full / blocked: the cache is best-effort, as before */ }
 }
 
 function cancelHandle() {
@@ -42,9 +47,9 @@ function cancelHandle() {
 function runIdle(deadline) {
   handle = null; idleKind = "";
   // One key per slice while the browser says there is time; the rest next idle period.
-  for (const [key, value] of pending) {
+  for (const [key, entry] of pending) {
     pending.delete(key);
-    writeOne(key, value);
+    writeOne(key, entry);
     const left = deadline && typeof deadline.timeRemaining === "function" ? deadline.timeRemaining() : 0;
     if (!(deadline && deadline.didTimeout) && left < 8) break;
   }
@@ -78,7 +83,9 @@ function hookPageHide() {
 /** Write `value` under `key` when the browser is idle (newest value per key wins). */
 export function scheduleCacheWrite(key, value) {
   if (!storage()) return;
-  pending.set(key, value);
+  // Keep the text that was stored when the FIRST still-pending write was scheduled.
+  const before = pending.has(key) ? pending.get(key).before : readRaw(key);
+  pending.set(key, { value, before });
   hookPageHide();
   schedule();
 }

@@ -651,9 +651,11 @@ export default function App() {
   // Same refetch-whole-table, latest-wins shape as the handlers above.
   const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(adoptShared(b)); }); }, []);
   const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(adoptShared(x)); }); }, []);
+  const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
   // 2026-12-17 (scale) — a catch-up (wake / back online) reads updated_at first and the
   // ~768 KB row only when it changed; a realtime settings event always reads the row.
-  const rtSettings  = useCallback((payload) => { latestRef.current.settings(payload?.eventType === "CATCH_UP" ? loadSettingsIfChanged() : loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
+  const rtSettingsCatchUp = useCallback(() => { latestRef.current.settings(loadSettingsIfChanged(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
+  const rtSettingsLive = useCallback((payload) => (payload?.eventType === "CATCH_UP" ? rtSettingsCatchUp() : rtSettings()), [rtSettingsCatchUp, rtSettings]);
   const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(adoptShared(x)); }); }, []);
   const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(adoptShared(x)); }); }, []);
   // 2026-11-03 — local (offline-dev) mode has no realtime channel: pick up a
@@ -746,7 +748,7 @@ export default function App() {
     onAttachmentsChange:         rtAttachments,
     onBomsChange:                rtBoms,
     onChecklistTemplatesChange:  rtTemplates,
-    onSettingsChange:            rtSettings,
+    onSettingsChange:            rtSettingsLive,     // 2026-12-17: catch-up asks updated_at first
     onVendorsChange:             rtVendors,
     onFollowUpsChange:           rtFollowUps,
     // onAuditChange omitted — AuditHistoryPage re-fetches itself via subscribeAudit

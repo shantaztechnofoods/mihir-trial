@@ -227,6 +227,11 @@ test("big cache writes wait for idle; reads flush first; a direct write wins", (
     dropCacheWrite("erp_pos"); store.set("erp_pos", JSON.stringify([{ id: "new" }]));
     flushCacheWrites();
     assert.equal(store.get("erp_pos"), JSON.stringify([{ id: "new" }]));
+    // any other write of the key after scheduling (another tab / a direct setItem) is newer: kept
+    scheduleCacheWrite("erp_handovers", [{ id: "fetched" }]);
+    store.set("erp_handovers", JSON.stringify([{ id: "other-tab" }]));
+    flushCacheWrite("erp_handovers");
+    assert.equal(store.get("erp_handovers"), JSON.stringify([{ id: "other-tab" }]));
   } finally {
     if (prevLS === undefined) delete globalThis.localStorage; else globalThis.localStorage = prevLS;
     if (prevW === undefined) delete globalThis.window; else globalThis.window = prevW;
@@ -262,8 +267,11 @@ test("settings store + App: catch-up asks updated_at first, realtime events read
   assert.match(fn, /c\.from\("settings"\)\.select\("updated_at"\)\.eq\("key", "org"\)\.maybeSingle\(\)/);
   assert.ok(fn.indexOf('select("updated_at")') < fn.indexOf("await loadSettings()"), "updated_at first, then the row");
   assert.match(fn, /if \(d\.action === "skip"\) \{[^}]*return null; \}/);
+  assert.match(fn, /if \(probe && probe\.error\) \{[^}]*return staleSettingsLocal\(\); \}/, "a failed probe keeps the live settings");
   const app = read("src/app/App.jsx");
-  assert.match(app, /payload\?\.eventType === "CATCH_UP" \? loadSettingsIfChanged\(\) : loadSettings\(\)/);
+  assert.match(app, /const rtSettingsCatchUp = useCallback\(\(\) => \{ latestRef\.current\.settings\(loadSettingsIfChanged\(\),/);
+  assert.match(app, /payload\?\.eventType === "CATCH_UP" \? rtSettingsCatchUp\(\) : rtSettings\(\)/);
+  assert.match(app, /onSettingsChange:\s+rtSettingsLive,/);
 });
 
 // ── 6. auth focus checks ───────────────────────────────────────────────────

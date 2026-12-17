@@ -85,6 +85,8 @@ export async function loadSettingsIfChanged() {
   let probe;
   try { probe = await c.from("settings").select("updated_at").eq("key", "org").maybeSingle(); }
   catch (e) { probe = { data: null, error: e }; }
+  // The small probe failed (weak Wi-Fi): keep what is on screen (stale-marked cache), try again on the next wake.
+  if (probe && probe.error) { console.warn("[settings:load] updated_at check failed — keeping current settings", probe.error); return staleSettingsLocal(); }
   const d = decideSettingsReread(lastSettingsStamp, probe);
   if (d.hidden) settingsStampHidden = true;
   if (d.action === "skip") { console.info("[settings:load] unchanged since last read — skipped"); return null; }

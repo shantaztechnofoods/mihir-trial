@@ -363,9 +363,10 @@ async function main() {
     }
   }
   await Promise.all(stormRuns);
-  // a catch-up still planned (60 s gap) runs after the window: let them finish so the count is fair
-  for (const s0 of st) if (s0.sched && s0.sched.pending()) s0.sched.request("flush", { immediate: true });
-  await Promise.all(stormRuns);
+  // A catch-up still planned for after the window (60 s gap) is dropped, like a legacy wake
+  // that would happen after the window: only work inside the window is counted.
+  let catchUpsDeferredPastWindow = 0;
+  for (const s0 of st) if (s0.sched && s0.sched.pending()) { catchUpsDeferredPastWindow++; s0.sched.cancel(); }
   const wall = performance.now() - t0;
   sampling = false;
 
@@ -420,7 +421,7 @@ async function main() {
     requestsPerLogin: +(bucketReq.boot / USERS).toFixed(1),
     writeEvents, requestsPerWriteEvent: +(bucketReq.storm / Math.max(1, writeEvents)).toFixed(1),
     requestsPerWriteEventPerUser: +(bucketReq.storm / Math.max(1, writeEvents) / USERS).toFixed(2),
-    wakes, requestsPerWake: +(bucketReq.wake / Math.max(1, wakes)).toFixed(2),
+    wakes, requestsPerWake: +(bucketReq.wake / Math.max(1, wakes)).toFixed(2), catchUpsDeferredPastWindow,
     requestsByPhase: { ...bucketReq },
     requestsPerStormPerUser: Object.fromEntries(STORMS.map((s) => [s.name, [...new Set(s.rows.flatMap(([t]) => LISTS_OF[CALLBACK_OF[t]] || []))].reduce((n, k) => n + (perUserPages[k] || 0), 0)])),   // one refetch of each list the burst touches
     connections: { poolMax: POOL, peakInUse, peakWaiting, peakBackends, peakActive },
