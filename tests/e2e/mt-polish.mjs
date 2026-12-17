@@ -46,16 +46,21 @@ ok("rack rows stay aligned (M with M, R with R)", tops.length === 2 && tops[0][0
 await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(300);
 
 // ── 3. A Fill Rack that is off says why, in plain sight, and is grey ──
+// 2026-12-17 (owner 14:04, MT layout batch 3 item 4): the same reason prints ONCE per rack model; the model's other
+// empty slots keep their Fill Rack and a hidden copy of the reason that keeps the row height ([data-rack-fill-why-same]) —
+// the visible copy is on the first slot of that model.
 const fills = await p.evaluate(() => [...document.querySelectorAll("[data-rack-fill]")].map((b) => ({ id: b.dataset.rackFill, off: b.disabled, bg: getComputedStyle(b).backgroundColor,
-  why: (document.querySelector(`[data-rack-fill-why="${CSS.escape(b.dataset.rackFill)}"]`) || {}).textContent || "" })));
+  why: (document.querySelector(`[data-rack-fill-why="${CSS.escape(b.dataset.rackFill)}"]`) || {}).textContent || "",
+  same: (document.querySelector(`[data-rack-fill-why-same="${CSS.escape(b.dataset.rackFill)}"]`) || {}).textContent || "",
+  shown: [...document.querySelectorAll("[data-rack-fill-why]")].map((e) => e.textContent) })));
 const off = fills.filter((f) => f.off);
-ok("every disabled Fill Rack has a visible reason under it", off.length > 0 && off.every((f) => f.why.trim().length > 0), JSON.stringify(off.map((f) => f.why)));
+ok("every disabled Fill Rack has a visible reason (under it, or once for its rack model)", off.length > 0 && off.every((f) => f.why.trim().length > 0 || (f.same.trim().length > 0 && f.shown.includes(f.same))), JSON.stringify(off.map((f) => f.why || `same: ${f.same}`)));
 ok("disabled Fill Rack is plain grey (not faded blue)", off.every((f) => f.bg === "rgb(229, 231, 235)"), off[0] && off[0].bg);
-ok("an enabled Fill Rack shows no reason line", fills.filter((f) => !f.off).every((f) => !f.why));
+ok("an enabled Fill Rack shows no reason line", fills.filter((f) => !f.off).every((f) => !f.why && !f.same));
 if (off.length) {
   await p.locator(`[data-slot="${off[0].id}"]`).click({ position: { x: 8, y: 8 } }); await p.waitForTimeout(400);   // the crate itself, never the button in its middle (rows change height with the labels)
   const pw = p.locator('.rack-panel [data-rack-action-why="fill"]');
-  ok("rack panel: the same short reason is printed under its disabled Fill Rack", await p.locator('.rack-panel [data-action="fill"]').isDisabled() && (await pw.innerText()).trim() === off[0].why.trim(), await pw.innerText());
+  ok("rack panel: the same short reason is printed under its disabled Fill Rack", await p.locator('.rack-panel [data-action="fill"]').isDisabled() && (await pw.innerText()).trim() === (off[0].why || off[0].same).trim(), await pw.innerText());
   ok("build tag hidden while the rack panel is open", await p.evaluate(() => getComputedStyle(document.getElementById("erp-build-badge")).display === "none"));
   await p.locator('.rack-panel button[aria-label="Close"]').click(); await p.waitForTimeout(300);
 }
