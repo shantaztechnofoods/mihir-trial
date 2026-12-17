@@ -55,6 +55,7 @@
       "utils/inFlight.js",
       "utils/lazyImport.js",
       "utils/parseDate.js",
+      "utils/pendingCas.js",
       "utils/poReceive.js",
       "utils/poTemplate.js",
       "utils/priceHistory.js",

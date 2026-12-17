@@ -26,6 +26,10 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
   const searchRef = useRef(null);
   const [showModal,     setShowModal]     = useState(false);
   const [showImport,    setShowImport]    = useState(false);
+  // 2026-12-17 (hunt #11): the import window stays open with "Importing…" until the import is done
+  // (same as Item Master's import); a second tap cannot start it again.
+  const [importBusy,    setImportBusy]    = useState(false);
+  const importBusyRef = useRef(false);
   const [editingVendor, setEditingVendor] = useState(null);
   const [profileVendor, setProfileVendor] = useState(null);
   const [toast,         setToast]         = useState(null);
@@ -109,20 +113,29 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
       )}
 
       {showImport && (
-        <SafeBoundary name="vendor-import" overlay message="Something went wrong, close and try again" onClose={() => setShowImport(false)}>
+        <SafeBoundary name="vendor-import" overlay message="Something went wrong, close and try again" onClose={() => { if (!importBusyRef.current) setShowImport(false); }}>
         <VendorImportModal
           vendorList={vendorList}
+          busy={importBusy}
           onImport={async (importRows /* , readyCount, updateCount */) => {
-            setShowImport(false);
-            const res = await onBulkAddVendors(importRows);
-            const r = res || { imported: 0, updated: 0, failed: 0 };
-            const parts = [];
-            if (r.imported > 0) parts.push(`${r.imported} imported`);
-            if (r.updated  > 0) parts.push(`${r.updated} updated`);
-            if (r.failed   > 0) parts.push(`${r.failed} failed`);
-            showToast(parts.length ? parts.join(" · ") : "No rows imported");
+            if (importBusyRef.current) return;   // already running: never double-run
+            importBusyRef.current = true;
+            setImportBusy(true);
+            try {
+              const res = await onBulkAddVendors(importRows);
+              const r = res || { imported: 0, updated: 0, failed: 0 };
+              const parts = [];
+              if (r.imported > 0) parts.push(`${r.imported} imported`);
+              if (r.updated  > 0) parts.push(`${r.updated} updated`);
+              if (r.failed   > 0) parts.push(`${r.failed} failed`);
+              showToast(parts.length ? parts.join(" · ") : "No rows imported");
+            } finally {
+              importBusyRef.current = false;
+              setImportBusy(false);
+              setShowImport(false);
+            }
           }}
-          onClose={() => setShowImport(false)}
+          onClose={() => { if (!importBusyRef.current) setShowImport(false); }}
         />
         </SafeBoundary>
       )}

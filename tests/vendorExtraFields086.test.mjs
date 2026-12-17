@@ -33,6 +33,8 @@ const CLIENT = {
   from: (t) => {
     assert.equal(t, "vendors");
     return {
+      // 2026-12-17 (hunt #11): the vendor import reads a FRESH list first (listVendors → fetchAllRows).
+      select: () => { const q = { order: () => q, range: async (a, b) => ({ data: [...table.values()].slice(a, b + 1), error: null }) }; return q; },
       insert: (rowOrRows) => {
         const rows = (Array.isArray(rowOrRows) ? rowOrRows : [rowOrRows]).map((r) => {
           const full = { id: `uuid-${++seq}`, ...keepColumns({ ...r }) };

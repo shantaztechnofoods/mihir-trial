@@ -7,7 +7,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 
 // ─── VENDOR IMPORT MODAL ──────────────────────────────────────────────────────
 
-export function VendorImportModal({ vendorList, onImport, onClose }) {
+export function VendorImportModal({ vendorList, onImport, onClose, busy = false }) {
   const fileRef = useRef(null);
   useEffect(() => {
     const h = (e) => { if (e.key === "Escape") onClose(); };
@@ -47,6 +47,7 @@ export function VendorImportModal({ vendorList, onImport, onClose }) {
   const archivedCount = (rows || []).filter((r) => r._status === "archived").length;
 
   const handleImport = () => {
+    if (busy) return;   // 2026-12-17 (hunt #11): the import is already running
     const toImport = (rows || []).filter((r) => r._status === "ready" || r._status === "update");
     // Pass rows-with-status to the App-side processor so each row is created OR
     // merged into the existing vendor independently. One bad row can no longer kill
@@ -202,12 +203,12 @@ export function VendorImportModal({ vendorList, onImport, onClose }) {
           </div>
           <div className="flex items-center gap-3">
             <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
-            <button onClick={handleImport} disabled={!rows || (readyCount + updateCount) === 0}
+            <button onClick={handleImport} disabled={busy || !rows || (readyCount + updateCount) === 0} aria-busy={busy}
                     className="text-xs font-black px-5 py-2 rounded-xl text-white transition-opacity"
                     style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)",
-                             opacity: (!rows || (readyCount + updateCount) === 0) ? 0.4 : 1,
-                             cursor: (!rows || (readyCount + updateCount) === 0) ? "not-allowed" : "pointer", color: "#ffffff" }}>
-              {(() => {
+                             opacity: (busy || !rows || (readyCount + updateCount) === 0) ? 0.4 : 1,
+                             cursor: (busy || !rows || (readyCount + updateCount) === 0) ? "not-allowed" : "pointer", color: "#ffffff" }}>
+              {busy ? "Importing…" : (() => {
                 const total = readyCount + updateCount;
                 return `Import${total > 0 ? ` ${total} Vendor${total !== 1 ? "s" : ""}` : ""}`;
               })()}
