@@ -46,6 +46,7 @@ import { fetchAllAttachments, uploadAttachment, deleteAttachment } from "../stor
 import { fetchRatings } from "../stores/ratingsStore.js";
 import { useRealtimeTables } from "../realtime/useRealtimeTables.js";
 import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
+import { registerRefresher } from "../realtime/liveStatus.js";   // 2026-12-17 (owner 16:26): Machine Tracker pull-to-refresh, local build
 // perf/smooth-ops (2026-12-14): a realtime refetch that changed nothing keeps the same list (no re-render).
 import { adoptShared } from "../realtime/shareStructure.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
@@ -676,6 +677,23 @@ export default function App() {
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
+  }, []);
+  // 2026-12-17 (owner 16:26, MT premium item 1) — pull-to-refresh in the localStorage build re-reads
+  // the Machine Tracker data saved on this device (another tab's writes). Supabase mode registers the
+  // realtime catch-up refetch instead (useRealtimeTables). Read only — nothing is written.
+  useEffect(() => {
+    if (isSupabaseEnabled()) return undefined;
+    const reread = {
+      erp_machines: setMachineLog, erp_handovers: setHandovers, erp_pending_handover_items: setPendingHandoverItems,
+      erp_items: setItems, erp_pending: setPendingLog, erp_checklist_responses: setChecklistResponses, erp_attachments: setAttachments,
+    };
+    return registerRefresher(() => {
+      for (const [k, set] of Object.entries(reread)) {
+        let raw = null; try { raw = localStorage.getItem(k); } catch { raw = null; }
+        const v = parseLocalSync(k, raw);
+        if (v) set(v);
+      }
+    });
   }, []);
   // Migration 053 — the four Machine Tracker side tables. Same shape as the
   // login hydration below; also used as the rollback path when one of these

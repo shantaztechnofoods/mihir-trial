@@ -36,6 +36,7 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { installKeyboardLift } from "./mtKeyboard.js";
 import { installCompactHeader } from "./mtHeader.js";   // 2026-12-15 23:20 (owner item 4): phone header collapses on scroll, UI only
+import { installLiveChrome } from "./liveChrome.js";   // 2026-12-17 (owner 16:26): header "Live" pill + phone pull-to-refresh, UI only
 import { listMotionQuiet, trackLate, stopLate } from "./mtMotionPack.js";   // 2026-12-15 motion pack (list fade, calm late, TC sheet)
 
 // motion-mt (2026-11-27): popups / sheets / rack drawer exit on the Motion v2
@@ -302,6 +303,8 @@ export function useMtMotion(rootRef) {
   useEffect(() => installKeyboardLift(rootRef.current), [rootRef]);
   // 2026-12-15 (owner item 4) — phone: the top bar collapses to "Machine Tracker + ⋯" on a finger scroll down (mtHeader.js). Display only.
   useEffect(() => installCompactHeader(rootRef.current), [rootRef]);
+  // 2026-12-17 (owner 16:26, MT premium item 1) — header Live / Reconnecting… / Offline pill and phone pull-to-refresh (liveChrome.js). Display only.
+  useEffect(() => installLiveChrome(rootRef.current), [rootRef]);
 
   // After every commit: NO layout read here (it used to force a synchronous
   // layout of the whole page inside the commit).
