@@ -113,7 +113,7 @@ for (const [W, H] of SIZES) {
   ok(t + "Awaiting accept says it can be pulled back (in its name; never the words \"Pull back\" on this jump button)",
      /can be pulled back/.test(await p.locator('[data-mwt-row="awaiting"]').getAttribute("aria-label", { timeout: 2000 }).catch(() => ""))
      && await p.locator("[data-my-work-today] button", { hasText: /Pull back/ }).count() === 0);
-  if (W < 768) ok(t + "phone: the panel adds at most 90 px (it never pushes the cards down)", await p.locator("[data-my-work-today]").evaluate((e) => e.getBoundingClientRect().height <= 90).catch(() => false),
+  if (W < 768) ok(t + "phone: the panel is one chip line, at most 60 px (it never pushes the cards down)", await p.locator("[data-my-work-today]").evaluate((e) => e.getBoundingClientRect().height <= 60).catch(() => false),
      String(await p.locator("[data-my-work-today]").evaluate((e) => Math.round(e.getBoundingClientRect().height)).catch(() => null)));
   ok(t + "layout: no overlap, ≥ 44 px rows, nothing clipped", (await layout(p)).ok, JSON.stringify(await layout(p)));
   // Each list row: the count = the cards in the list it opens; the first card lands under the header.
@@ -154,7 +154,7 @@ for (const [W, H] of SIZES) {
   await shot(p, `${W}-mech`);
   ok(t + "the panel shows, for a department worker", await p.locator('[data-my-work-today="staff"]').count() === 1);
   ok(t + "layout: no overlap, ≥ 44 px rows, nothing clipped", (await layout(p)).ok, JSON.stringify(await layout(p)));
-  if (W < 768) ok(t + "phone: the panel adds at most 90 px", await p.locator("[data-my-work-today]").evaluate((e) => e.getBoundingClientRect().height <= 90).catch(() => false));
+  if (W < 768) ok(t + "phone: the panel is one chip line, at most 60 px", await p.locator("[data-my-work-today]").evaluate((e) => e.getBoundingClientRect().height <= 60).catch(() => false));
   const sec = (name) => p.locator(`[data-staff-section='${name}'] .wu-card`).count();
   ok(t + "Waiting for you to accept = the To accept cards (1)", await rowN(p, "accept") === 1 && await sec("To accept") === 1);
   ok(t + "On the rack for you = its cards (1)", await rowN(p, "rack") === 1 && await sec("On the rack for you") === 1);
