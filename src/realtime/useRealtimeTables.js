@@ -124,7 +124,8 @@ export function useRealtimeTables({
     const catchUp = (why, opts) => sched.request(why, opts);
     catchUpRef.current = catchUp;
     const onVis = () => { if (document.visibilityState === "visible" && !pausedRef.current) catchUp("visible"); };
-    const onOnline = () => catchUp("online");
+    // While the hidden-tab pause has left the channel, the rejoin catches up after SUBSCRIBED.
+    const onOnline = () => { if (!pausedRef.current) catchUp("online"); };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("online", onOnline);
     return () => {

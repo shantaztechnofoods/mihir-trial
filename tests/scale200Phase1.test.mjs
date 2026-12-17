@@ -111,6 +111,7 @@ test("hook: catch-up uses the scheduler, skips while the channel is paused, one 
   assert.match(rt, /\{ lastRunAt: Date\.now\(\) \}/);
   assert.match(rt, /if \(typeof cb !== "function" \|\| seen\.has\(cb\)\) continue;/);
   assert.match(rt, /document\.visibilityState === "visible" && !pausedRef\.current\) catchUp\("visible"\)/);
+  assert.match(rt, /const onOnline = \(\) => \{ if \(!pausedRef\.current\) catchUp\("online"\); \};/);
   assert.doesNotMatch(rt, /\}, 400\);/, "old fixed 400 ms catch-up debounce is gone");
 });
 
