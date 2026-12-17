@@ -7,7 +7,7 @@ import React from "react";
 // over the bottom bar. This wrapper is an always-present polite live region (a live region that is
 // added together with its text is often not announced, so it is rendered even when empty); the toast
 // inside keeps its own look and gets the class "page-toast", which src/shared/ui/a11y-floor.css lifts
-// above the phone bottom bar. Guarded by tests/e2e/a11y-floor.mjs and tests/pageToastLive.test.mjs.
+// above the phone bottom bar. Guarded by tests/e2e/a11y-floor.mjs and tests/a11yFloor.test.mjs.
 export function PageToastLive({ children }) {
   return (
     <div role="status" aria-live="polite" aria-atomic="true" data-page-toast-live="">
