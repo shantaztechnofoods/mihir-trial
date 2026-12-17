@@ -49,8 +49,8 @@ try {
 startSentry(APP_BUILD_TAG);
 // Self-healing (2026-12-17): unsaved-input guard for the one stale-build reload,
 // the "Updated to the latest version" note after it, and vite:preloadError (utils/selfHeal.js).
-setSelfHealReporter(reportSelfHeal);
-startSelfHeal();
+// Never let self-healing stop the app from starting (watcher #698: blocked sessionStorage threw here).
+try { setSelfHealReporter(reportSelfHeal); startSelfHeal(); } catch { /* the app starts anyway */ }
 
 // RootErrorBoundary sits ABOVE everything so a render error in App's body,
 // AuthProvider, or any uncaught exception in a child surfaces a recoverable

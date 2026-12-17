@@ -34,7 +34,7 @@ function fakeDoc(fields = [], { unsavedAttr = false } = {}) {
       if (sel === "[data-erp-update-ready]") return body.kids.find((k) => "data-erp-update-ready" in k.attrs && k.isConnected) || null;
       return null;
     },
-    querySelectorAll: () => fields,
+    querySelectorAll: (sel) => (String(sel).startsWith("input") ? fields : []),
   };
 }
 const field = (tag, value, type = "text") => ({ tagName: tag, value, type, isConnected: true });
@@ -131,7 +131,8 @@ test("page boundary: one automatic retry, never two inside the cooldown", () => 
   const src = read("src/shared/components/PageErrorBoundary.jsx");
   assert.match(src, /mayAutoRetry\(this\.lastAutoRetryAt, now\)/);
   assert.match(src, /<Fragment key=\{this\.state\.key\}>/, "the retry remounts the page");
-  assert.match(src, /!isSupabaseEnabled\(\) && <E2ECrashProbe/, "the e2e crash probe never runs in a Supabase build");
+  assert.match(src, /import\.meta\.env\.VITE_USE_SUPABASE !== "true" && !isSupabaseEnabled\(\) && <E2ECrashProbe/, "the e2e crash probe is compiled out of a Supabase build");
+  assert.match(src, /const willHeal = !this\.state\.info/, "no one-frame flash of the error screen");
   for (const label of ["↻ Try again", "🏠 Go to Dashboard", "🔄 Reload page", "Something went wrong on this page"]) assert.ok(src.includes(label), `existing error screen keeps ${label}`);
   assert.match(src, /reportSelfHeal\("page_retry_recovered"/);
 });
@@ -182,7 +183,7 @@ test("self-heal reports: tagged self_heal=true, info level, grouped per kind, ca
 });
 
 test("wiring: main.jsx starts self-heal; lazyImport's one reload goes through decideUpdateReload", () => {
-  assert.match(read("src/main.jsx"), /setSelfHealReporter\(reportSelfHeal\);\nstartSelfHeal\(\);/);
+  assert.match(read("src/main.jsx"), /try \{ setSelfHealReporter\(reportSelfHeal\); startSelfHeal\(\); \} catch/, "self-heal can never stop the app from starting");
   assert.match(read("src/utils/selfHeal.js"), /setReloadDecider\(decideUpdateReload\)/);
   const lz = read("src/utils/lazyImport.js");
   assert.match(lz, /if \(decideReload\(e, sawOffline \? "after_offline" : "page"\) === "reload"\)/);
@@ -198,4 +199,35 @@ test("utils/realtime report heals through the plug-in main.jsx sets (no utils �
   rep.setSelfHealReporter(null);
   assert.deepEqual(got, [["stale_bundle_reload", "chunk"]]);
   for (const f of ["src/utils/selfHeal.js", "src/utils/lazyImport.js", "src/realtime/useRealtimeTables.js", "src/realtime/wakeUp.js"]) assert.doesNotMatch(read(f), /from "\.\.\/shared\//, f);
+});
+
+test("watcher #698-1: ANY open dialog / sheet / drawer blocks the automatic reload (canvas signatures fire no input event)", () => {
+  const dlg = { getBoundingClientRect: () => ({ width: 360, height: 500 }), closest: () => null };
+  const docWith = (els) => ({ ...fakeDoc([]), querySelectorAll: (sel) => (sel.includes("[role='dialog']") ? els : []) });
+  assert.equal(heal.hasOpenOverlay(docWith([dlg])), true);
+  assert.equal(heal.hasOpenOverlay(docWith([{ getBoundingClientRect: () => ({ width: 0, height: 0 }), closest: () => null }])), false, "a hidden dialog does not count");
+  const doc = docWith([dlg]);
+  assert.equal(heal.hasUnsavedInput(doc, () => false), true, "nothing typed, but a sheet is open");
+  const st = mem();
+  assert.equal(heal.decideUpdateReload(chunkErr(), { storage: st, doc }), "prompt");
+  for (const s of ["[role='dialog']", "[aria-modal='true']", ".modal-backdrop", ".nav-backdrop"]) assert.ok(heal.OPEN_OVERLAY_SELECTOR.includes(s), s);
+});
+
+test("watcher #698-2: blocked sessionStorage (reading it throws) never throws out of self-heal", () => {
+  const desc = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage");
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, get() { throw new Error("SecurityError: storage blocked"); } });
+  try {
+    assert.equal(heal.announceUpdateIfReloaded(undefined, fakeDoc([])), false);
+    assert.equal(heal.decideUpdateReload(chunkErr(), { doc: fakeDoc([]) }), "skip");
+    assert.doesNotThrow(() => heal.startSelfHeal());
+  } finally {
+    if (desc) Object.defineProperty(globalThis, "sessionStorage", desc); else delete globalThis.sessionStorage;
+  }
+});
+
+test("watcher #698-3: the notes ride the shared toast lane, never a fixed top:16px", () => {
+  const src = read("src/utils/selfHeal.js");
+  assert.match(src, /top:var\(--toast-lane-next,16px\)/);
+  assert.doesNotMatch(src, /top:16px;transform:translateX/);
+  assert.match(read("src/shared/ui/toastLane.js"), /\[data-erp-heal-note\]"\)\]/, "the lane measures the notes");
 });

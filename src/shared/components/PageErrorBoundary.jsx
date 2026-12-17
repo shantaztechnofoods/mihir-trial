@@ -16,8 +16,7 @@
 // browser devtools. Vercel + Sentry-like tooling can pick it up from there.
 
 import { Component, Fragment } from "react";
-import { reportError } from "../sentry.js";
-import { reportSelfHeal } from "../sentry.js";
+import { reportError, reportSelfHeal } from "../sentry.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { AUTO_RETRY_MS, HEALING_TEXT, mayAutoRetry } from "../../utils/selfHeal.js";
 
@@ -30,7 +29,9 @@ import { AUTO_RETRY_MS, HEALING_TEXT, mayAutoRetry } from "../../utils/selfHeal.
 // A recovery is reported to Sentry tagged self_heal=true.
 // (AUTO_RETRY_MS, HEALING_TEXT and the pure mayAutoRetry live in utils/selfHeal.js.)
 
-// E2E only (never in a Supabase build, i.e. never on Trial or Live): the page named
+// E2E only (never in a Supabase build, i.e. never on Trial or Live — the JSX below is
+// guarded by the build-time constant import.meta.env.VITE_USE_SUPABASE, so a Supabase
+// build drops this code entirely): the page named
 // in sessionStorage "erp_e2e_crash_page" throws on its first CRASH_PROBE_THROWS render
 // attempts of this page load (React itself retries a failed render once, so 2 throws
 // reach this boundary once), or on every render when "erp_e2e_crash_mode" is "always".
@@ -121,13 +122,16 @@ export default class PageErrorBoundary extends Component {
       // key: the automatic retry (and Try again) remounts the page, not just re-renders it.
       return (
         <Fragment key={this.state.key}>
-          {!isSupabaseEnabled() && <E2ECrashProbe pageId={this.props.pageId} />}
+          {import.meta.env.VITE_USE_SUPABASE !== "true" && !isSupabaseEnabled() && <E2ECrashProbe pageId={this.props.pageId} />}
           {this.props.children}
         </Fragment>
       );
     }
 
-    if (this.state.healing) {
+    // Healing also on the very first fallback render (componentDidCatch has not run yet,
+    // so `info` is still empty): no one-frame flash of the error screen before it.
+    const willHeal = !this.state.info && !this.retryTimer && !this.healPending && mayAutoRetry(this.lastAutoRetryAt);
+    if (this.state.healing || willHeal) {
       return (
         <div className="flex-1 overflow-y-auto" data-page-healing>
           <div className="max-w-md mx-auto px-4 pt-24 pb-16">

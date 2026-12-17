@@ -108,6 +108,9 @@ export function useRealtimeTables({
         try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
       }
     });
+    // NOTE for PR #700 (merges after this): keep this runner design. Whoever merges second
+    // must keep `registerRefresher(catchUp = (why) => runner.trigger(why))` and call its
+    // unregister() in this effect's cleanup, next to runner.cancel().
     const catchUp = (why) => runner.trigger(why);
     catchUpRef.current = catchUp;
     const hidden = makeHiddenClock();

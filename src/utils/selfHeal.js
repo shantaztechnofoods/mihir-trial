@@ -15,6 +15,13 @@ import { shouldReloadForChunkError, isChunkLoadError, browserSaysOffline, server
 import { reportSelfHeal } from "./selfHealReport.js";
 
 export const UPDATED_FLAG = "erp_self_heal_updated";
+
+// Watcher #698 finding 2: a browser that blocks storage THROWS on the mere read of
+// window.sessionStorage. Every default goes through this, inside a try, so the app
+// always starts (main.jsx also wraps startSelfHeal in a try).
+function sessionStore() {
+  try { return typeof sessionStorage !== "undefined" ? sessionStorage : null; } catch { return null; }
+}
 export const UPDATED_TOAST_TEXT = "Updated to the latest version";
 export const UPDATE_READY_TEXT = "New version ready — tap to refresh";
 /** How long after the reload the "Updated" note may still show (a later manual reload shows nothing). */
@@ -63,11 +70,34 @@ export function fieldHasUnsaved(el, wasTyped = (x) => typed.has(x)) {
   return false;
 }
 
-/** True while a form or sheet on screen has input the user has not saved. */
+// Watcher #698 finding 1: a drawn signature (canvas), a stepper, chips or a photo
+// fire no input event, so an open Accept sheet with a drawn signature counted as
+// "nothing unsaved" and was reloaded away. Safest rule: while ANY dialog, sheet or
+// drawer is open, never reload by itself — the worker taps when ready.
+export const OPEN_OVERLAY_SELECTOR = [
+  "[role='dialog']", "[role='alertdialog']", "[aria-modal='true']", ".modal-backdrop",
+  ".rcs-sheet-backdrop", ".nav-backdrop", ".tc-sheet", ".mt-report-sheet", "[data-sheet-side]",
+].join(", ");
+/** True while a dialog / sheet / drawer is on screen (has a size). */
+export function hasOpenOverlay(doc = typeof document !== "undefined" ? document : undefined) {
+  try {
+    if (!doc || typeof doc.querySelectorAll !== "function") return false;
+    for (const el of doc.querySelectorAll(OPEN_OVERLAY_SELECTOR)) {
+      if (el.closest && el.closest("[data-erp-update-ready]")) continue;
+      const r = typeof el.getBoundingClientRect === "function" ? el.getBoundingClientRect() : null;
+      if (!r || (r.width > 0 && r.height > 0)) return true;
+    }
+  } catch { /* no DOM */ }
+  return false;
+}
+
+/** True while a form or sheet on screen has input the user has not saved
+ *  (an open dialog / sheet / drawer always counts, whatever is in it). */
 export function hasUnsavedInput(doc = typeof document !== "undefined" ? document : undefined, wasTyped) {
   try {
     if (!doc || typeof doc.querySelectorAll !== "function") return false;
     if (doc.querySelector('[data-erp-unsaved="true"]')) return true;
+    if (hasOpenOverlay(doc)) return true;
     for (const el of doc.querySelectorAll("input, textarea, select, [contenteditable='true'], [contenteditable='']")) {
       if (fieldHasUnsaved(el, wasTyped)) return true;
     }
@@ -76,9 +106,17 @@ export function hasUnsavedInput(doc = typeof document !== "undefined" ? document
 }
 
 // ── Notes on screen (plain DOM: they must work even when React is broken) ─────
-const NOTE_CSS = "position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:2147483647;max-width:calc(100vw - 32px);"
-  + "padding:12px 16px;border-radius:12px;background:var(--surface-card,#fff);color:var(--text-strong,#111827);"
-  + "border:1px solid var(--border-rim,#e5e7eb);box-shadow:0 12px 32px rgba(15,20,28,.16);font:600 14px/1.4 system-ui,sans-serif;";
+// Watcher #698 finding 3: the notes ride the shared toast lane (shared/ui/toastLane.js
+// keeps --toast-lane-next below the page header, and with a dialog open in a free band
+// that never covers its title, close, signature pad or primary button). Same box as an
+// App toast: top-right, 356 px wide on a laptop; full width with 12 px margins on a phone.
+function noteCss(win = typeof window !== "undefined" ? window : undefined) {
+  const phone = !!win && Number(win.innerWidth) > 0 && win.innerWidth < 768;
+  const x = phone ? "left:12px;right:12px;" : "right:24px;left:auto;width:356px;max-width:calc(100vw - 48px);";
+  return "position:fixed;top:var(--toast-lane-next,16px);" + x + "z-index:2147483647;box-sizing:border-box;"
+    + "padding:12px 16px;border-radius:12px;background:var(--surface-card,#fff);color:var(--text-strong,#111827);text-align:left;"
+    + "border:1px solid var(--border-rim,#e5e7eb);box-shadow:0 12px 32px rgba(15,20,28,.16);font:600 14px/1.4 system-ui,sans-serif;";
+}
 
 /** "New version ready — tap to refresh": one button, the page reloads only on tap. */
 export function showUpdateReadyPrompt(doc = typeof document !== "undefined" ? document : undefined, onTap = defaultTapReload) {
@@ -92,7 +130,8 @@ export function showUpdateReadyPrompt(doc = typeof document !== "undefined" ? do
     btn.setAttribute("role", "status");
     btn.setAttribute("aria-live", "polite");
     btn.textContent = UPDATE_READY_TEXT;
-    btn.style.cssText = NOTE_CSS + "cursor:pointer;min-height:44px;background:var(--brand-deep,#2640B0);color:#fff;border-color:transparent;";
+    btn.setAttribute("data-erp-heal-note", "");
+    btn.style.cssText = noteCss() + "cursor:pointer;min-height:44px;background:var(--brand-deep,#2640B0);color:#fff;border-color:transparent;";
     btn.addEventListener("click", () => { try { onTap(); } catch { /* never throw from a tap */ } });
     doc.body.appendChild(btn);
     return btn;
@@ -108,7 +147,8 @@ export function showUpdatedToast(doc = typeof document !== "undefined" ? documen
     box.setAttribute("aria-live", "polite");
     box.setAttribute("data-erp-updated-toast", "");
     box.textContent = UPDATED_TOAST_TEXT;
-    box.style.cssText = NOTE_CSS;
+    box.setAttribute("data-erp-heal-note", "");
+    box.style.cssText = noteCss();
     doc.body.appendChild(box);
     setTimeout(() => { try { box.remove(); } catch { /* gone */ } }, ms);
     return box;
@@ -132,7 +172,7 @@ export function consumeUpdateReload(storage, now = Date.now()) {
 }
 
 function defaultTapReload() {
-  try { markUpdateReload(sessionStorage, "tap"); } catch { /* blocked */ }
+  try { const st = sessionStore(); if (st) markUpdateReload(st, "tap"); } catch { /* blocked */ }
   try { reportSelfHeal("update_prompt_tapped"); } catch { /* best effort */ }
   try { window.location.reload(); } catch { /* nothing else to do */ }
 }
@@ -154,7 +194,7 @@ export function recentSelfReload(storage, now = Date.now(), windowMs = SELF_RELO
  * (the one-reload guard says no — never a loop).
  */
 export function decideUpdateReload(e, { storage, doc, why = "chunk", now = Date.now() } = {}) {
-  const st = storage || (typeof sessionStorage !== "undefined" ? sessionStorage : null);
+  const st = storage || sessionStore();
   if (!st || !isChunkLoadError(e)) return "skip";
   if (hasUnsavedInput(doc)) {
     showUpdateReadyPrompt(doc);
@@ -175,9 +215,10 @@ export function decideUpdateReload(e, { storage, doc, why = "chunk", now = Date.
 }
 
 /** On boot: after an automatic reload, say "Updated to the latest version" once. */
-export function announceUpdateIfReloaded(storage = typeof sessionStorage !== "undefined" ? sessionStorage : null, doc) {
-  if (!storage) return false;
-  const r = consumeUpdateReload(storage);
+export function announceUpdateIfReloaded(storage, doc) {
+  const st = storage || sessionStore();
+  if (!st) return false;
+  const r = consumeUpdateReload(st);
   if (!r) return false;
   showUpdatedToast(doc);
   try { reportSelfHeal("stale_bundle_reload_done", { why: r.why }); } catch { /* best effort */ }
@@ -218,8 +259,8 @@ export function installPreloadErrorHandler(win = typeof window !== "undefined" ?
 
 /** Called once from src/main.jsx. */
 export function startSelfHeal() {
-  setReloadDecider(decideUpdateReload);   // lazyImport's one reload now asks decideUpdateReload
-  installUnsavedTracker();
-  installPreloadErrorHandler();
-  announceUpdateIfReloaded();
+  // Each step on its own: one failing (blocked storage, odd browser) never stops the others or the app.
+  for (const step of [() => setReloadDecider(decideUpdateReload), () => installUnsavedTracker(), () => installPreloadErrorHandler(), () => announceUpdateIfReloaded()]) {
+    try { step(); } catch { /* the app starts anyway */ }
+  }
 }
