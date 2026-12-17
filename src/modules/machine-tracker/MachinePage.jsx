@@ -5580,7 +5580,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           </div>
                         </div>
                       ) : (
-                        <><SignaturePad onSave={(svg) => setField({ sigSvg: svg, sigLive: false, error: "" })} onInk={(svg) => setField({ sigSvg: svg, sigLive: !!svg, error: "" })} />{/* 2026-12-15 (MT-11): signed when the pen lifts; Save Signature still locks it */}
+                        <><SignaturePad onSave={(svg) => setField({ sigSvg: svg, sigLive: false, error: "" })} onInk={(svg) => setField({ sigSvg: svg, sigLive: !!svg, error: "" })} offerSaved />{/* 2026-12-15 (MT-11): signed when the pen lifts; Save Signature still locks it */}
                         {sigSvg && <div data-accept-signed className="accept-pop mt-2 rounded-lg px-3 py-2 text-[13px] font-bold text-emerald-800" style={{ background: "rgba(21,128,61,0.08)", border: "1px solid rgba(21,128,61,0.35)" }}>Signed ✓ — you can confirm now</div>}</>
                       )}
                     </div>

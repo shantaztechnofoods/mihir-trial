@@ -1,6 +1,7 @@
 // src/shared/ui/SignaturePad.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef, useId } from "react";
+import React, { useState, useEffect, useRef, useId, useSyncExternalStore } from "react";
+import { getActiveSigner, readSavedSignature, writeSavedSignature, forgetSavedSignature, subscribeSavedSignature, svgToStrokes, auditSavedSignature } from "../../utils/savedSignature.js";
 
 // ── Phase A — Signature Pad ────────────────────────────────────────────────
 // Minimal <canvas>-based pad. Captures mouse + touch + pen strokes (Pointer Events), serializes to
@@ -9,9 +10,22 @@ import React, { useState, useEffect, useRef, useId } from "react";
 // onInk (optional, 2026-12-15 MT-11): called with the SVG each time a stroke
 // ends (null after Clear), so a screen can mark "Signed ✓" without a second
 // tap. Save Signature keeps working exactly as before.
-export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", light = false }) {
+// offerSaved (optional, owner 2026-12-17 14:04): the signed-in user can tick
+// "Save my signature" (off by default) and, next time, fill the pad in one tap
+// with "Use my saved signature". The saved one fills the pad exactly as if drawn
+// (same strokes, same SVG, same onInk / onSave), so what is stored is unchanged.
+// Only the signed-in user's own signature (src/utils/savedSignature.js).
+export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", light = false, offerSaved = false }) {
   const canvasRef = useRef(null);
   const hintId = useId();
+  const saveTickId = useId();
+  const signer = useSyncExternalStore(subscribeSavedSignature, getActiveSigner, getActiveSigner);
+  const [savedTick, setSavedTick] = useState(0);   // re-read after save / forget
+  useEffect(() => subscribeSavedSignature(() => setSavedTick((n) => n + 1)), []);
+  const savedSvg = React.useMemo(() => (offerSaved && signer ? readSavedSignature(signer) : null), [offerSaved, signer, savedTick]);
+  const [keepSig, setKeepSig] = useState(false);   // "Save my signature" — off by default
+  const keepRef = useRef(false);
+  const auditedSave = useRef(false);
   const [strokes, setStrokes] = useState([]);
   const [hint,    setHint]    = useState(initialSvg ? "Draw to replace the previous signature." : "Draw your signature inside the box.");
   const WIDTH = 400, HEIGHT = 150;
@@ -102,6 +116,7 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
     try { if (e.type !== "lostpointercapture" && e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     const all = commitCurrent();
     if (onInk && all.length) onInk(toSvg(all));
+    persist(all);
   };
 
   const clear = () => { strokesRef.current = []; currentRef.current = null; pointerRef.current = null; setStrokes([]); setHint("Draw your signature inside the box."); if (onInk) onInk(null); };
@@ -113,11 +128,33 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${WIDTH} ${HEIGHT}" width="${WIDTH}" height="${HEIGHT}" fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${polylines}</svg>`;
   };
 
+  // "Save my signature" ticked: keep the latest full signature for this user.
+  const persist = (list) => {
+    if (!offerSaved || !keepRef.current || !signer || !list.length) return;
+    if (writeSavedSignature(signer, toSvg(list)) && !auditedSave.current) { auditedSave.current = true; auditSavedSignature("saved"); }
+  };
+  const toggleKeep = (on) => {
+    keepRef.current = on; setKeepSig(on);
+    if (on) persist(strokesRef.current);
+  };
+  // One tap: the saved strokes go into the pad exactly as if drawn.
+  const fillFromSaved = () => {
+    const list = svgToStrokes(savedSvg);
+    if (!list.length) return;
+    strokesRef.current = list; currentRef.current = null; pointerRef.current = null;
+    setStrokes(list);
+    setHint("Saved signature added. Clear to redraw.");
+    auditSavedSignature("used");
+    if (onInk) onInk(toSvg(list));
+  };
+  const forgetSaved = () => { if (signer) forgetSavedSignature(signer); keepRef.current = false; setKeepSig(false); };
+
   const save = () => {
     // Read the ref, never React state: a stroke still being drawn (pointerup not
     // delivered yet) is committed here first, so a drawn pad never saves empty.
     const strokes = commitCurrent();
     if (strokes.length === 0) { setHint("Please draw a signature first."); return; }
+    persist(strokes);
     onSave(toSvg(strokes));
   };
 
@@ -134,6 +171,16 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
 
   return (
     <div className="w-full">
+      {offerSaved && signer && savedSvg && (
+        <button type="button" data-use-saved-signature onClick={fillFromSaved}
+                className="sig-use-saved w-full flex items-center gap-3 mb-2 px-3 rounded-xl text-left active:scale-[0.98]"
+                style={{ minHeight: 56, background: "rgba(38,64,176,0.06)", border: "2px solid rgba(38,64,176,0.45)", color: "#1e2f86", transitionProperty: "transform, background-color", transitionDuration: "150ms" }}>
+          <span className="shrink-0 rounded-md bg-white flex items-center justify-center" style={{ width: 88, height: 40, border: "1px solid rgba(17,24,39,0.12)" }}>
+            <img alt="" aria-hidden="true" src={"data:image/svg+xml;charset=utf-8," + encodeURIComponent(savedSvg)} style={{ maxWidth: 82, maxHeight: 34 }} />
+          </span>
+          <span className="text-[15px] font-black leading-tight">Use my saved signature</span>
+        </button>
+      )}
       <div id={hintId} aria-live="polite" className={"sig-pad-hint text-[12px] mb-2 " + (light ? "text-slate-500" : "text-slate-400")}>{hint}</div>
       <canvas
         ref={canvasRef}
@@ -161,6 +208,21 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
           Save Signature
         </button>
       </div>
+      {offerSaved && signer && (
+        <div className="sig-keep-row flex items-center justify-between gap-2 mt-1 flex-wrap">
+          <label htmlFor={saveTickId} className="flex items-center gap-2 cursor-pointer select-none text-[13px] font-semibold text-slate-600" style={{ minHeight: 44 }}>
+            <input id={saveTickId} type="checkbox" data-save-my-signature checked={keepSig} onChange={(e) => toggleKeep(e.target.checked)}
+                   style={{ width: 20, height: 20, accentColor: "#2640B0" }} />
+            Save my signature
+          </label>
+          {savedSvg && (
+            <button type="button" data-forget-saved-signature onClick={forgetSaved}
+                    className="text-[12px] font-bold text-slate-500 underline underline-offset-2 hover:text-slate-900 px-1" style={{ minHeight: 44 }}>
+              Forget saved signature
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

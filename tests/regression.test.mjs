@@ -384,6 +384,8 @@ const AUDIT_EVENT_TYPES = [
   "profile_update", "password_change",
   // 2026-12-11 (owner, E2) — Issue now: the stock add-back after a refused receipt failed.
   "pending_item_issue_undo_failed",
+  // 2026-12-17 (owner 14:04) — "Use my saved signature" (src/utils/savedSignature.js).
+  "signature_saved", "signature_used_saved",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {
