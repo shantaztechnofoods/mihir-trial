@@ -495,7 +495,8 @@ export default function App() {
     const res = await settle(adminWrites ? saveSettingsKeys(newSettings, adminWrites) : saveSettings(newSettings));
     if (!res.success) {
       // 2026-12-17 (hunt #5): roll the screen back to what is stored, like handleSetWorkingDay.
-      setSettings((prev) => rollbackSettings(prev, before, newSettings));
+      // Watcher #699 (2): only the keys that were NOT saved (an Admin save writes one key at a time).
+      setSettings((prev) => rollbackSettings(prev, before, newSettings, { savedKeys: res.savedKeys }));
       saveFailed("Settings", res.error);
       return res;
     }

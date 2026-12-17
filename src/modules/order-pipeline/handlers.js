@@ -259,15 +259,19 @@ export function createOrderPipelineHandlers(shell) {
     // on the qty this screen read (casPendingTake, the same expectedPendingQty pattern as Pending
     // Stock). A row another device changed in between is re-read and only what is STILL short is
     // taken; whatever could not be taken goes back into stock below — never deducted twice.
-    const savedRemaining = new Map();   // pendingKey -> remaining qty the database now holds
+    // Watcher #699 (1): per ROW, never per pendingKey — two lines of one machine with the same code share
+    // a pendingKey (issueId::code), and the key's fMap total is the sum of BOTH rows' shares.
+    const rowTook = new Map();   // pending row id -> qty the database really took off THIS row
+    const rowLeft = new Map();   // pending row id -> remaining qty the database now holds for it
     if (isSupabaseEnabled() && Object.keys(lineDeductions).length > 0) {
       const writes = await Promise.all(fills.map(async (f) => {
         const p = pendingLog.find((x) => x.id === f.id);
         if (!p) return { f, ok: true, applied: f.qty };
-        const can = lineDeductions[f.code]?.fMap.get(f.key) || 0;
+        const can = roundQty(f.qty);   // this row's own share of the fill
         const r = await casPendingTake(p, can, { update: pendingUpdate, del: pendingDelete, fetchRow: fetchPendingRow });
-        const applied = r.success ? roundQty(r.applied) : 0;
-        if (r.success) savedRemaining.set(f.key, roundQty(r.remaining));
+        const applied = r.success ? roundQty(Math.min(r.applied, can)) : 0;
+        rowTook.set(p.id, applied);
+        if (r.success) rowLeft.set(p.id, roundQty(r.remaining));
         if (r.conflict && applied < can) flashStockError(`${p.name || p.code}: this pending line changed on another device — only ${applied} was taken for it, the rest went into stock. Refresh and check the line.`);
         else if (!r.success) notSaved(roundQty(p.pendingQty - can) > 0 ? "PO receive: pending update" : "PO receive: pending delete", r.error);
         return { f, ok: r.success && applied >= can, applied };
@@ -278,15 +282,16 @@ export function createOrderPipelineHandlers(shell) {
         const dropped = new Set();
         for (const { f, applied } of failedFills) {
           const ld = lineDeductions[f.code];
-          const back = roundQty(f.qty - applied);   // what did not come off the pending row
-          ld.deduct = roundQty(ld.deduct - back);
+          const back = roundQty(Math.max(0, f.qty - applied));   // what did not come off THIS row (never negative)
+          ld.deduct = roundQty(Math.max(0, ld.deduct - back));
           netAdded[f.code] = roundQty((netAdded[f.code] || 0) + back);
+          // The key's total loses only this row's part; a second row with the same key keeps its share.
+          const keyLeft = roundQty((ld.fMap.get(f.key) || 0) - back);
+          if (keyLeft > 0) ld.fMap.set(f.key, keyLeft); else ld.fMap.delete(f.key);
           if (applied > 0) {
-            ld.fMap.set(f.key, applied);
             f.qty = applied;
           } else {
-            ld.fMap.delete(f.key);
-            ld.fills = ld.fills.filter((x) => x !== f && x.key !== f.key);
+            ld.fills = ld.fills.filter((x) => !(x.id != null && x.id === f.id));
             dropped.add(f);
           }
           if (!ld.fMap.size) delete lineDeductions[f.code];
@@ -298,7 +303,8 @@ export function createOrderPipelineHandlers(shell) {
         const recIdx = newLog.findIndex((e) => e && e.action === "Received" && e.fills === fills);
         const keptFills = fills.filter((f) => !dropped.has(f));
         fills.length = 0; fills.push(...keptFills);
-        if (recIdx >= 0) newLog[recIdx] = { ...newLog[recIdx], added: { ...netAdded }, fills: keptFills };
+        // The receive record never carries a negative "added" (Reverse Receive takes "added" back out of stock).
+        if (recIdx >= 0) newLog[recIdx] = { ...newLog[recIdx], added: Object.fromEntries(Object.entries(netAdded).map(([c, q]) => [c, roundQty(Math.max(0, q))])), fills: keptFills };
         const fix = await settle(poUpdate(id, { activityLog: newLog }));
         if (!fix.success) notSaved("PO receive: receive record", fix.error);
       }
@@ -348,11 +354,18 @@ export function createOrderPipelineHandlers(shell) {
       const applyFulfill = (list) => list.reduce((acc, p) => {
         const ld = lineDeductions[p.code];
         if (!ld) { acc.push(p); return acc; }
+        // Supabase: the screen follows what the database took off THIS row (watcher #699 (1)).
+        if (p.id != null && rowTook.has(p.id)) {
+          const took = rowTook.get(p.id);
+          if (!(took > 0)) { acc.push(p); return acc; }
+          const left = rowLeft.has(p.id) ? rowLeft.get(p.id) : roundQty(p.pendingQty - took);
+          if (left > 0) acc.push({ ...p, pendingQty: left, issueQty: roundQty((p.issueQty || 0) + took) });
+          return acc;
+        }
         const can = ld.fMap.get(pendingKey(p)) || 0;
         if (can) {
-          // 2026-12-17 (hunt #13): rounded like Pending Stock (0.7 - 0.4 left a ghost 5e-17 line); after a
-          // compare-and-set the database's own remaining qty wins over this screen's copy.
-          const rem = savedRemaining.has(pendingKey(p)) ? savedRemaining.get(pendingKey(p)) : roundQty(p.pendingQty - can);
+          // 2026-12-17 (hunt #13): rounded like Pending Stock (0.7 - 0.4 left a ghost 5e-17 line).
+          const rem = roundQty(p.pendingQty - can);
           if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) });
         } else { acc.push(p); }
         return acc;
@@ -497,7 +510,8 @@ export function createOrderPipelineHandlers(shell) {
     // code. POs received before this was recorded fall back to the received qty (old behaviour).
     // Every receipt since the last reverse (a partly received PO may have had several); one receipt = as before.
     const rec = receiveRecordSinceReverse(po.activityLog) || lastReceiveRecord(po.activityLog);
-    const takeBack = rec ? Object.fromEntries(Object.entries(rec.added).map(([c, q]) => [c, Number(q) || 0])) : receivedByCode(po.lineItems || [], gotQty);
+    // Watcher #699 (1): never a negative take-back — a bad record must not ADD stock that was never received.
+    const takeBack = rec ? Object.fromEntries(Object.entries(rec.added).map(([c, q]) => [c, Math.max(0, Number(q) || 0)])) : receivedByCode(po.lineItems || [], gotQty);
     const codeCat = {};
     (po.lineItems || []).forEach((li) => { if (li && li.code && !codeCat[li.code]) codeCat[li.code] = li.category; });
 

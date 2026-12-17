@@ -86,6 +86,38 @@ test("#5 rollbackSettings: a refused save puts back the keys it changed, keeps a
   assert.equal(rollbackSettings(before, before, before), before, "nothing changed → same object");
 });
 
+test("#5 rollbackSettings: keys the database already saved (partial Admin save) are NOT rolled back (watcher #699)", () => {
+  const before = { departmentHeads: { a: 1 }, report: { master: { x: 1 } } };
+  const attempted = { departmentHeads: { a: 2 }, report: { master: { x: 2 } } };
+  const out = rollbackSettings(attempted, before, attempted, { savedKeys: ["departmentHeads"] });
+  assert.deepEqual(out.departmentHeads, { a: 2 }, "saved key keeps the new value");
+  assert.deepEqual(out.report, { master: { x: 1 } }, "the key that failed goes back");
+  const out2 = rollbackSettings(attempted, before, attempted, { savedKeys: ["report.master"] });
+  assert.deepEqual(out2.report, { master: { x: 2 } }, "'report.master' saved keeps report");
+  assert.deepEqual(out2.departmentHeads, { a: 1 });
+});
+
+test("#2 casPendingTake: a refused write on an UNCHANGED line is not a conflict and is not retried (watcher #699 (4))", async () => {
+  const calls = [];
+  const r = await casPendingTake({ id: 1, pendingQty: 4 }, 4, {
+    update: async () => ({ success: true }),
+    del: async (id, cas) => { calls.push(cas); return { success: false, conflict: true, error: "Already given on another device" }; },
+    fetchRow: async () => ({ success: true, row: { id: 1, pendingQty: 4 } }),
+  });
+  assert.equal(calls.length, 1);
+  assert.deepEqual([r.success, r.conflict, r.applied], [false, false, 0]);
+});
+
+test("#1 Supabase create: the audit logs the departments actually SENT to the server (watcher #699 (3))", async () => {
+  const fs = await import("node:fs");
+  const src = fs.readFileSync(new URL("../src/modules/users-roles/UserManagementPage.jsx", import.meta.url), "utf8");
+  const a = src.indexOf("const sentDepartments =");
+  assert.ok(a > 0, "sentDepartments is computed once");
+  const block = src.slice(a, src.indexOf("setCreated({", a));
+  assert.match(block, /departments: sentDepartments,/, "the server gets sentDepartments");
+  assert.match(block, /userCreatedAudit\(\{[\s\S]*departments: \[\.\.\.sentDepartments\]/, "the audit logs sentDepartments, not form.departments");
+});
+
 // ── #1 user audit rows ──
 test("#1 user audit rows never carry a password value", () => {
   const e = sanitizeUserAudit({ type: "user_edit", newValue: { role: "x", password: "Secret#1" }, details: { pw: "Secret#1", passwordChanged: true, nested: { newPassword: "s" } } });

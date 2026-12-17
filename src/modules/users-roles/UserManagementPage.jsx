@@ -269,12 +269,13 @@ export default function UserManagementPage({ canDo }) {
       } else if (isSupabaseEnabled()) {
         const username = normalizeUsername(form.username);
         const staff = form.kind === "department";
+        const sentDepartments = staff ? form.departments : (roleWorksOnFloor ? form.departments : []);   // what the server gets (and the audit logs)
         const res = await adminCreateUser({
           username, password: form.password,
           mobile: staff ? "" : form.mobile.trim(),
           roleKey: staff ? DEPARTMENT_STAFF_ROLE : form.role,
           status: staff ? "active" : form.status,
-          departments: staff ? form.departments : (roleWorksOnFloor ? form.departments : []),
+          departments: sentDepartments,
         });
         if (!res.success) {
           console.error("[UserManagement] create-user failed:", res);
@@ -296,7 +297,7 @@ export default function UserManagementPage({ canDo }) {
         const madeUser = (list || []).find((u) => u.username === username) || (res.user ? mapSupabaseUser(res.user) : null);
         writeUserAudit(userCreatedAudit({
           id: madeUser?.id, username, role: staff ? DEPARTMENT_STAFF_ROLE : form.role, status: staff ? "active" : form.status,
-          mobile: staff ? "" : form.mobile.trim(), departments: [...form.departments],
+          mobile: staff ? "" : form.mobile.trim(), departments: [...sentDepartments],
         }));
         // Older admin-create-user deployments did not save departments; only
         // then is this second write needed (it is skipped when they match).

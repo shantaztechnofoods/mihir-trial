@@ -42,6 +42,11 @@ export async function casPendingTake(row, take, { update, del, fetchRow, tries =
     const fresh = await settle(fetchRow(cur.id));
     if (!fresh.success) return { success: false, applied: 0, remaining: have, conflict: true, error: fresh.error || "could not re-read the pending line" };
     if (!fresh.row) return { success: false, applied: 0, remaining: 0, conflict: true, gone: true, error: "The pending line was closed on another device" };
+    // Watcher #699 (4): the line did NOT change — the database refused the write for this user (e.g. a
+    // delete without pending.clear that the zero-first path could not finish). Not a conflict: report it.
+    if (Math.abs((Number(fresh.row.pendingQty) || 0) - (Number(cur.pendingQty) || 0)) < 0.00005) {
+      return { success: false, applied: 0, remaining: have, conflict: false, error: "The database did not accept this pending change for this user" };
+    }
     cur = fresh.row;
   }
   return { success: false, applied: 0, remaining: roundQty(cur.pendingQty), conflict: true, error: "The pending line kept changing on another device — refresh and check it" };

@@ -117,6 +117,52 @@ test("#2 PO receive: a line another device already part-filled is re-read; only 
   assert.equal(rec.fills[0].qty, 3);
 });
 
+// Watcher #699 (1): two pending rows of one machine with the same code share a pendingKey (issueId::code).
+test("#2 PO receive: two rows sharing a pendingKey are each filled by their OWN share (no negative 'added')", async () => {
+  reset();
+  script.receivePO = () => ({ success: true, inward_ids: [] });
+  const rows = [
+    { id: 71, code: "B1", pendingQty: 5, issueQty: 0, issueId: 9, bomKey: "M", date: "1 Dec" },
+    { id: 72, code: "B1", pendingQty: 3, issueQty: 0, issueId: 9, bomKey: "M", date: "1 Dec" },
+  ];
+  const h = harness({ pos: [po(6)], items: mech(), pendingLog: rows });
+  const r = await createOrderPipelineHandlers(h.shell).handleReceivePO("PO-7");
+  assert.equal(r.success, true);
+  assert.deepEqual(called("deletePending").map((c) => [c[1], c[2]]), [[71, { expectedPendingQty: 5 }]], "row 71 is closed by its 5");
+  assert.deepEqual(called("updatePending").map((c) => [c[1], c[2], c[3]]), [[72, { pendingQty: 2, issueQty: 1 }, { expectedPendingQty: 3 }]], "row 72 had only 1 filled — it stays open with 2");
+  assert.equal(called("updateStockAndHistory").length, 0, "nothing goes back to stock: every write succeeded");
+  const rec = (called("updatePO").at(-1)?.[2]?.activityLog || h.st.pos[0].activityLog).find((e) => e.action === "Received");
+  assert.ok(Object.values(rec.added).every((q) => q >= 0), JSON.stringify(rec.added));
+  assert.deepEqual(rec.added, { B1: 0 });
+  assert.deepEqual(h.st.pendingLog.map((p) => [p.id, p.pendingQty, p.issueQty]), [[72, 2, 1]]);
+});
+
+test("#2 Reverse Receive never ADDS stock that was not received (a negative 'added' is taken back as 0)", async () => {
+  reset();
+  script.fetchPOStatus = "received";
+  const bad = { id: "PO-8", status: "received", vendor: "V", orderedDate: "1 Dec 2026",
+    lineItems: [{ code: "B1", name: "Bolt", category: "Mech", unit: "Nos", qty: 6, rate: 5, receivedQty: 6 }],
+    activityLog: [{ action: "Received", date: "17 Dec 2026", added: { B1: -2 }, fills: [] }] };
+  const h = harness({ pos: [bad], items: mech() });
+  await createOrderPipelineHandlers(h.shell).handleReverseReceive("PO-8", "x");
+  const plus = called("updateStockAndHistory").filter((c) => Number(c[3]) > 0);
+  assert.deepEqual(plus, [], "a reverse must never put stock IN");
+  assert.equal(h.st.items.Mech[0].stock, 0);
+});
+
+test("#2 PO receive: a refused write (line unchanged, e.g. no pending.clear) is reported as not saved, not 'changed on another device'", async () => {
+  reset();
+  script.receivePO = () => ({ success: true, inward_ids: [] });
+  script.deletePending = () => ({ success: false, conflict: true, error: "Already given on another device" });
+  script.fetchPendingRow = () => ({ success: true, row: { id: 71, code: "B1", pendingQty: 4, issueQty: 0 } });   // unchanged
+  const h = harness({ pos: [po(4)], items: mech(), pendingLog: [{ id: 71, code: "B1", pendingQty: 4, issueQty: 0, issueId: 9, bomKey: "M", date: "1 Dec" }] });
+  await createOrderPipelineHandlers(h.shell).handleReceivePO("PO-7");
+  assert.equal(called("deletePending").length, 1, "no retry loop on a refusal");
+  assert.equal(h.errors.filter((e) => /another device/.test(e)).length, 0);
+  assert.ok(h.toasts.some(([w]) => w === "PO receive: pending delete"), JSON.stringify(h.toasts));
+  assert.equal(called("updateStockAndHistory")[0][3], 4, "the 4 go back into stock, as before");
+});
+
 test("#13 PO receive: remaining pending qty on screen is rounded like Pending Stock", async () => {
   reset();
   script.receivePO = () => ({ success: true, inward_ids: [] });
