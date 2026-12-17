@@ -52,7 +52,8 @@ import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 
 import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
-import { FinishPass, AcceptPass } from "./BoardingPass.jsx";   // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
+import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
+import { PhoneCall } from "lucide-react";   // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell   // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
@@ -1763,10 +1764,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             <button type="button" onClick={() => setShowCalled((v) => !v)}
                     aria-label={`Departments called: ${calledN} open`}
                     title={calledN ? `${calledN} open issue${calledN === 1 ? "" : "s"} — departments called` : "No department has been called"}
-                    className="relative w-9 h-9 rounded-lg flex items-center justify-center transition-all"
+                    data-mt-called-btn
+                    className="relative h-9 px-2.5 gap-1.5 rounded-lg inline-flex items-center justify-center text-[12px] font-bold transition-all"
                     style={{ border: "1px solid var(--border-subtle)", background: showCalled ? "rgba(220,38,38,0.08)" : "var(--surface-card)",
                              color: calledN ? "#dc2626" : "var(--text-dim)" }}>
-              <Bell size={17} aria-hidden="true" />
+              <PhoneCall size={16} aria-hidden="true" /><span>Called</span>
               {calledN > 0 && (
                 <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black text-white flex items-center justify-center"
                       style={{ background: "#dc2626", boxShadow: "0 0 0 2px var(--surface-card)" }}>{calledN}</span>
