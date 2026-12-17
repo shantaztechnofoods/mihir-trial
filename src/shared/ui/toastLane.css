@@ -40,3 +40,9 @@ html[data-theme="dark"] body [data-sonner-toaster] [data-sonner-toast] {
   box-shadow: 0 12px 32px rgba(0, 0, 0, .45);
 }
 html[data-theme="dark"] body [data-sonner-toaster] [data-sonner-toast] [data-description] { color: var(--p-tx2, #AFC3C6); }
+
+/* ── 2026-12-17 (owner 14:04, MT layout batch 3, item 3): the staff arrival / deadline banner
+   ("2 machines need attention — 2 late") joins the lane. It was pinned at top: 12px, so on a phone it sat
+   on the Machine Tracker title on first load. Now it starts just below the page header (and below any
+   sonner toast), like every other toast. */
+html body .arrival-banner { top: max(var(--toast-lane-next, 12px), env(safe-area-inset-top, 0px)) !important; }   /* !important: world-ui.css pins it at 16 px !important on a laptop (over the header buttons) */

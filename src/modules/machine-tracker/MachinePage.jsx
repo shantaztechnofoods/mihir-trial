@@ -71,6 +71,7 @@ import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast bo
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
+import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js";   // 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1809,7 +1810,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
-          <MyWorkPanel today={<TodayLine counts={todayStats} omit={todayOmit} merged />}
+          <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}</>}
                        rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday}
                        phoneOnly={!isDeptHead} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
@@ -1872,6 +1873,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </button>
                 );
               })}
+              <MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />{/* 2026-12-17 (owner 14:04): jump to the list / rack — the sections keep their order */}
             </div>
           );
         })()}
@@ -2837,7 +2839,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             as Production Head or as the Assembly floor login (2026-11-04). */}
         {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
         {idleReady && (staffMode ? (isProdHead || isAssemblyFloor) : mtTab === "production") && (
-        <div>
+        <div data-mt-rack-section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">
               <div className="sec-icon" style={{ background: "rgba(37,99,235,0.08)", color: "#2563eb" }}>
@@ -2865,6 +2867,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               (2) of a model stand side by side. */}
           {(() => {
             const unitCols = physicalFamilies.flatMap((f) => [0, 1].map((i) => ({ f, units: f.columns[0].map((rack) => ({ rack, sl: rack.slots[i] })) })));
+            const whySeen = new Set();   // 2026-12-17 (owner 14:04): the same "Create the X BOM first" shows ONCE per rack model; its other slots stay, quiet
             return (
               <div className="rack-shelf grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-2.5 gap-y-3 p-2.5 sm:p-3 rounded-2xl">
                 {unitCols.map(({ f, units }, ci) => {
@@ -3010,7 +3013,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 ＋ Fill Rack
                               </button>
                               {faceFillShortN > 0 && <div data-rack-fill-short={sl.id} className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#b45309" }}>{faceFillShortN} part{faceFillShortN === 1 ? "" : "s"} short · will go to Pending</div>}
-                              {faceFillShort && <div data-rack-fill-why={sl.id} className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#64748b" }}>{faceFillShort}</div>}
+                              {faceFillShort && (rackWhyFirst(whySeen, rack.bom.primary || `${rack.tier}-${f.label}`, faceFillShort)
+                                ? <div data-rack-fill-why={sl.id} className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#64748b" }}>{faceFillShort}</div>
+                                : <div data-rack-fill-why-same={sl.id} aria-hidden="true" className="rack-why mt-1 text-[10px] font-semibold leading-tight text-center" style={{ color: "#64748b", visibility: "hidden" }}>{faceFillShort}</div>)}
                               <RackEmptyAge slotId={sl.id} machineLog={machineLog} handovers={handovers} nowMs={nowTick} /></>
                             )}
                           </div>
@@ -5591,7 +5596,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           </div>
                         </div>
                       ) : (
-                        <><SignaturePad onSave={(svg) => setField({ sigSvg: svg, sigLive: false, error: "" })} onInk={(svg) => setField({ sigSvg: svg, sigLive: !!svg, error: "" })} />{/* 2026-12-15 (MT-11): signed when the pen lifts; Save Signature still locks it */}
+                        <><SignaturePad onSave={(svg) => setField({ sigSvg: svg, sigLive: false, error: "" })} onInk={(svg) => setField({ sigSvg: svg, sigLive: !!svg, error: "" })} offerSaved />{/* 2026-12-15 (MT-11): signed when the pen lifts; Save Signature still locks it */}
                         {sigSvg && <div data-accept-signed className="accept-pop mt-2 rounded-lg px-3 py-2 text-[13px] font-bold text-emerald-800" style={{ background: "rgba(21,128,61,0.08)", border: "1px solid rgba(21,128,61,0.35)" }}>Signed ✓ — you can confirm now</div>}</>
                       )}
                     </div>
