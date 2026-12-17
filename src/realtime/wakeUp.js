@@ -53,3 +53,10 @@ export function ensureRealtimeConnected(client) {
     return true;
   } catch { return false; }
 }
+
+/** At most one realtime_reconnect Sentry EVENT per tab per this window; the rest are breadcrumbs only. */
+export const RECONNECT_EVENT_EVERY_MS = 10 * 60 * 1000;
+/** Pure: may this reconnect be sent as a Sentry event (vs a breadcrumb)? */
+export function reconnectWantsEvent(lastEventAt, now = Date.now(), everyMs = RECONNECT_EVENT_EVERY_MS) {
+  return !lastEventAt || now - lastEventAt >= everyMs || now < lastEventAt;
+}

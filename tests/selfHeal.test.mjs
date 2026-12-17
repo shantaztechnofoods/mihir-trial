@@ -231,3 +231,42 @@ test("watcher #698-3: the notes ride the shared toast lane, never a fixed top:16
   assert.doesNotMatch(src, /top:16px;transform:translateX/);
   assert.match(read("src/shared/ui/toastLane.js"), /\[data-erp-heal-note\]"\)\]/, "the lane measures the notes");
 });
+
+// ── Merged with #700 (2026-12-17): the catch-up is also the pull-to-refresh refresher ──
+function fakeTarget() {
+  const l = {};
+  return { l, visibilityState: "visible",
+    addEventListener(t, fn) { (l[t] ||= new Set()).add(fn); },
+    removeEventListener(t, fn) { l[t] && l[t].delete(fn); },
+    fire(t) { for (const fn of [...(l[t] || [])]) fn(); },
+    count() { return Object.values(l).reduce((n, s) => n + s.size, 0); } };
+}
+test("#700 merge: pull-to-refresh runs ONE catch-up; sign-out cleanup throws nothing and unregisters", async () => {
+  const rt = await import("../src/realtime/useRealtimeTables.js");
+  const live = await import("../src/realtime/liveStatus.js");
+  const doc = fakeTarget(), win = fakeTarget();
+  const runs = [];
+  const cbRef = { current: { onItemsChange: (p) => runs.push(p.why), onPosChange: () => {} } };
+  const catchUpRef = { current: null };
+  const cleanup = rt.startCatchUp({ cbRef, catchUpRef, document: doc, window: win, getClient: () => null });
+  assert.equal(typeof catchUpRef.current, "function");
+  assert.equal(live.requestRefresh("pull"), true, "pull-to-refresh finds the catch-up");
+  win.fire("online");                                   // arriving together: still one round
+  await new Promise((r) => setTimeout(r, 600));
+  assert.equal(runs.length, 1, "one catch-up round");
+  assert.doesNotThrow(() => cleanup(), "sign-out unmount: no ReferenceError (unregister is defined)");
+  assert.equal(catchUpRef.current, null);
+  assert.equal(doc.count() + win.count(), 0, "every listener removed");
+  assert.equal(live.requestRefresh("pull"), false, "after sign-out nothing is registered");
+  await new Promise((r) => setTimeout(r, 450));
+  assert.equal(runs.length, 1, "nothing ran after the cleanup");
+});
+
+test("realtime_reconnect: at most one Sentry EVENT per tab per 10 min (#705 rejoins on purpose); else a breadcrumb", () => {
+  assert.equal(wake.reconnectWantsEvent(0, 1000), true);
+  assert.equal(wake.reconnectWantsEvent(1000, 1000 + 9 * 60_000), false);
+  assert.equal(wake.reconnectWantsEvent(1000, 1000 + wake.RECONNECT_EVENT_EVERY_MS), true);
+  const src = read("src/realtime/useRealtimeTables.js");
+  assert.match(src, /const unregister = registerRefresher\(catchUp\);/);
+  assert.match(src, /\{ breadcrumbOnly: !event \}/);
+});

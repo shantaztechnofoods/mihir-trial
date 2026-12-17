@@ -14,8 +14,9 @@ import { useEffect, useRef } from "react";
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { makeCoalescer } from "./coalesce.js";
-import { makeCatchUp, makeHiddenClock, shouldReconnect, ensureRealtimeConnected } from "./wakeUp.js";
+import { makeCatchUp, makeHiddenClock, shouldReconnect, ensureRealtimeConnected, reconnectWantsEvent } from "./wakeUp.js";
 import { reportSelfHeal } from "../utils/selfHealReport.js";
+import { setLiveStatus, channelStatusToLive, registerRefresher } from "./liveStatus.js";   // 2026-12-17 (owner 16:26): status + pull-to-refresh for the UI, display only
 
 // 2026-11-04 — every handler below refetches its WHOLE table. A single BOM
 // issue writes dozens of stock_movements / items rows; without coalescing,
@@ -24,6 +25,8 @@ import { reportSelfHeal } from "../utils/selfHealReport.js";
 // table are now coalesced: one refetch REALTIME_DEBOUNCE_MS after the last
 // event, and never later than REALTIME_MAX_WAIT_MS after the first.
 export const REALTIME_DEBOUNCE_MS = 300;
+// Per tab (module scope, survives a remount on sign-out / sign-in): the last realtime_reconnect Sentry event.
+let lastReconnectEventAt = 0;
 export const REALTIME_MAX_WAIT_MS = 1500;
 
 // 2026-11-04 (fix/live-sync) — the subscription map. Every table the client
@@ -97,45 +100,8 @@ export function useRealtimeTables({
   useEffect(() => {
     if (!isSupabaseEnabled()) return;
     if (typeof document === "undefined" || typeof window === "undefined") return;
-    // 2026-12-17 (feat/self-healing-errors): the debounce is realtime/wakeUp.js
-    // makeCatchUp (same 400 ms, unit-tested: online + visible together = ONE refetch).
-    // Waking after > 2 min hidden, or "online", also reconnects a dropped realtime
-    // socket (no new channel, so no duplicate subscription) and reports self_heal.
-    const runner = makeCatchUp((why) => {
-      console.info(`[realtime] catch-up refetch (${why})`);
-      for (const [name, cb] of Object.entries(cbRef.current)) {
-        if (typeof cb !== "function") continue;
-        try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
-      }
-    });
-    // NOTE for PR #700 (merges after this): keep this runner design. Whoever merges second
-    // must keep `registerRefresher(catchUp = (why) => runner.trigger(why))` and call its
-    // unregister() in this effect's cleanup, next to runner.cancel().
-    const catchUp = (why) => runner.trigger(why);
-    catchUpRef.current = catchUp;
-    const hidden = makeHiddenClock();
-    const wake = (why, hiddenMs) => {
-      if (!shouldReconnect(why, hiddenMs)) return;
-      const reconnected = ensureRealtimeConnected(getSupabase());
-      const d = { why, hidden_s: Math.round((hiddenMs || 0) / 1000) };
-      // A dropped socket that came back is an event; the routine wake-up refetch is only a breadcrumb.
-      try { reportSelfHeal(reconnected ? "realtime_reconnect" : "catch_up_refetch", d, { breadcrumbOnly: !reconnected }); } catch { /* best effort */ }
-    };
-    const onVis = () => {
-      if (document.visibilityState !== "visible") { hidden.hide(); return; }
-      const ms = hidden.wake();
-      wake("visible", ms);
-      catchUp("visible");
-    };
-    const onOnline = () => { wake("online", 0); catchUp("online"); };
-    document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("online", onOnline);
-    return () => {
-      runner.cancel();
-      catchUpRef.current = null;
-      document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("online", onOnline);
-    };
+    // The body is startCatchUp below (exported so tests can run it: pull-to-refresh, sign-out cleanup).
+    return startCatchUp({ cbRef, catchUpRef });
   }, []);
 
   useEffect(() => {
@@ -195,7 +161,10 @@ export function useRealtimeTables({
     // supabase-js rejoins a dropped channel by itself, but events sent while
     // it was down are not replayed — refetch once when it comes back.
     let hadError = false;
+    let disposed = false;   // 2026-12-17: a CLOSED from our own cleanup is not a dropped connection
+    setLiveStatus("connecting");
     ch.subscribe((status, err) => {
+      if (!disposed) { const live = channelStatusToLive(status); if (live) setLiveStatus(live); }   // 2026-12-17 (owner 16:26): MT "Live" pill
       if (status === "SUBSCRIBED") {
         console.info(`[realtime] subscribed to ${wired.length} tables:`, wired.join(", "));
         if (hadError) { hadError = false; try { catchUpRef.current?.("resubscribed"); } catch {} }
@@ -204,8 +173,61 @@ export function useRealtimeTables({
     });
 
     return () => {
+      disposed = true;
       for (const r of coalescers) { try { r.cancel(); } catch {} }
       try { c.removeChannel(ch); } catch {}
     };
   }, [onItemsChange, onMovementsChange, onPosChange, onInwardChange, onOutwardChange, onAuditChange, onMachinesChange, onPendingChange, onHandoversChange, onPendingItemsChange, onChecklistResponsesChange, onRatingsChange, onAttachmentsChange, onBomsChange, onChecklistTemplatesChange, onSettingsChange, onVendorsChange, onFollowUpsChange]);
+}
+
+// 2026-12-17 (feat/self-healing-errors, merged with #700): the catch-up effect of useRealtimeTables,
+// as a plain function so tests/selfHeal.test.mjs can run it for real: pull-to-refresh
+// (liveStatus requestRefresh) triggers ONE catch-up, and the cleanup (sign-out unmount) runs
+// without an error and unregisters the refresher. `document` / `window` / `getClient` default
+// to the browser's; tests pass fakes. Returns the cleanup.
+export function startCatchUp({ cbRef, catchUpRef, document = globalThis.document, window = globalThis.window, getClient = getSupabase }) {
+  // 2026-12-17 (feat/self-healing-errors): the debounce is realtime/wakeUp.js
+  // makeCatchUp (same 400 ms, unit-tested: online + visible together = ONE refetch).
+  // Waking after > 2 min hidden, or "online", also reconnects a dropped realtime
+  // socket (no new channel, so no duplicate subscription) and reports self_heal.
+  const runner = makeCatchUp((why) => {
+    console.info(`[realtime] catch-up refetch (${why})`);
+    for (const [name, cb] of Object.entries(cbRef.current)) {
+      if (typeof cb !== "function") continue;
+      try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
+    }
+  });
+  // Merged with PR #700 (2026-12-17): catchUp = (why) => runner.trigger(why) is ALSO the
+  // pull-to-refresh refresher (registerRefresher below); its unregister() runs in the cleanup.
+  const catchUp = (why) => runner.trigger(why);
+  catchUpRef.current = catchUp;
+  const unregister = registerRefresher(catchUp);   // 2026-12-17 (#700): pull-to-refresh runs this same catch-up refetch
+  const hidden = makeHiddenClock();
+  const wake = (why, hiddenMs) => {
+    if (!shouldReconnect(why, hiddenMs)) return;
+    const reconnected = ensureRealtimeConnected(getClient());
+    const d = { why, hidden_s: Math.round((hiddenMs || 0) / 1000) };
+    // A dropped socket that came back is at most ONE event per RECONNECT_EVENT_EVERY_MS per tab (PR #705 makes a
+    // phone that slept > 2 min rejoin on purpose — expected, not news); everything else is only a breadcrumb.
+    const now = Date.now();
+    const event = reconnected && reconnectWantsEvent(lastReconnectEventAt, now);
+    if (event) lastReconnectEventAt = now;
+    try { reportSelfHeal(reconnected ? "realtime_reconnect" : "catch_up_refetch", d, { breadcrumbOnly: !event }); } catch { /* best effort */ }
+  };
+  const onVis = () => {
+    if (document.visibilityState !== "visible") { hidden.hide(); return; }
+    const ms = hidden.wake();
+    wake("visible", ms);
+    catchUp("visible");
+  };
+  const onOnline = () => { wake("online", 0); catchUp("online"); };
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("online", onOnline);
+  return () => {
+    runner.cancel();
+    catchUpRef.current = null;
+    unregister();
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("online", onOnline);
+  };
 }
