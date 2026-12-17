@@ -20,10 +20,13 @@
 /* Mark jobs done drawer: the part row's photo sits between the tick and the title */
 .pjc-main > .pjc-photo { margin-top: -2px; }
 
-/* phone: the Missing chip (photos + words) takes its own full line in the Jobs band, so the part names
-   read on one or two lines instead of a narrow column */
+/* phone: the Missing chip stays in the Jobs band's one row (mt-card-guards-3 height budget) but gets the
+   widest share; two photos overlap like a small stack so the part names keep room to read */
 @media (max-width: 767.98px) {
+  html body .mt-premium .mt-card-actions .mt-jobs-row:has(> .mt-missing-chip) > button { min-width: 0 !important; }
   html body .mt-premium .mt-card-actions .mt-jobs-row > button.mt-missing-chip {
-    flex: 1 1 100% !important; min-width: 100%; justify-content: flex-start; text-align: left !important;
+    flex: 1.8 1 0 !important; gap: 6px; padding: 4px 6px !important; justify-content: flex-start; text-align: left !important;
   }
+  .mt-missing-chip .mt-missing-photos { gap: 0; }
+  .mt-missing-chip .mt-missing-photos > .part-thumb + .part-thumb { margin-left: -14px; box-shadow: 0 0 0 2px var(--p-s1, #fff), inset 0 0 0 1px rgba(17,24,39,0.08); }
 }
