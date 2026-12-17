@@ -65,6 +65,7 @@ import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/ho
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
+import { cardTimerText } from "./cardTimerText.js";
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1955,7 +1956,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // 2026-11-06 MT UX pack — a held machine's ONE next step is Resume
           // (same Release ON HOLD modal); putting on hold is a quiet secondary.
           const holdBtn = (m) => (m && m.holdActive ? canReleaseMachine(m) : (canHoldM && canHoldMachine(m))) ? (m.holdActive ? (
-            <NextStepButton step={{ kind: "resume", label: "Resume" }} data-staff-release-hold={m.id} title="Release ON HOLD"
+            <NextStepButton step={{ kind: "resume", label: "Release hold" }} data-staff-release-hold={m.id} title="Release ON HOLD"
                             onClick={() => setHoldModal({ machine: m, release: true, reason: "", chip: "", busy: false, error: "" })} />
           ) : (
             <button data-needs-net type="button" className="mtx-sec" data-staff-hold={m.id}
@@ -2188,12 +2189,16 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     : `⏱ ${formatDuration(t.actualMinutes)}${target ? ` / ${formatDuration(target)}` : ""}`} />
                                 </span>
                               )}
+                              {/* 2026-12-17 10:56 (owner, review item 4): one Jobs row — Mark jobs done · N (drawer) + View pending (N) (sheet) */}
+                              <div className="mt-jobs-row is-staff" data-staff-jobs-row={m.id} data-jobs-open={jobs.length}>
+                                <span className="mt-jobs-label">Jobs</span>
                               {jobs.length > 0 && (
                                 <button type="button" data-staff-jobs={m.id} onClick={() => setJobsDrawer(m.id)} className="wu-chip wu-chip-bad">
-                                  <LeadIcon e="⚠" />{jobs.length} open job{jobs.length === 1 ? "" : "s"}
+                                  <LeadIcon e="✅" />Mark jobs done · {jobs.length}
                                 </button>
                               )}
                               <PendingJobsButton machine={m} count={jobs.length} hold={!!m.holdActive} onOpen={() => setJobsSheet(m.id)} />
+                              </div>
                               {voiceBadge(m)}
                             </div>
                             {holdBadge(m)}
@@ -3531,8 +3536,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
                               <span className={`mt-card-timer font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun ? ` · due ${dueTxt}` : ""}`}
                                     style={t.isOverrun ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
-                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{formatDuration(t.actualMinutes)} / {formatDuration(target)}{closedToday ? " · paused" : ""}
-                                {t.isOverrun ? ` · Late by ${formatDuration(t.overrunMinutes)}` : ""}
+                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(target), over: formatDuration(t.overrunMinutes), late: !!t.isOverrun, paused: !!closedToday })}{/* 2026-12-17 11:15 (owner): plain-English late chip, same numbers */}
                               </span>
                               {/* 2026-11-03 — said once, next to the Today line; kept here (hidden) as the per-card hook. */}
                               {closedToday && <span data-card-closed-day className="mt-closed-chip font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}>⏸ paused — closed day</span>}
@@ -3558,6 +3562,99 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {/* Actions — max-w-full so the row wraps on a phone instead
                         of being clipped by the card's overflow-hidden. */}
                     <div className="mt-card-actions flex items-center gap-2 flex-wrap max-w-full">
+                      {/* 2026-12-17 11:15 (owner: "TO JITNI GALTI DIKH RAHI HE VO SAB THIK KAR DO ...") — the DOM order matches the visual
+                          order (main · Report · Hold · Jobs · records · Delete), so Tab and screen readers follow what is seen. */}
+                      {/* 2026-11-02 — manual ON HOLD / Release, straight on the
+                          card. Same permission the database enforces: Admin,
+                          or Finish & Transfer / Update Stage. The automatic
+                          "hand-over not accepted in time" hold is separate. */}
+                      {machine.holdActive && (
+                        <span data-card-hold-badge={machine.id} data-act="main" className="text-[10px] font-black px-2 py-1 rounded-lg"
+                              style={{ background: "rgba(239,68,68,0.15)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.45)" }}
+                              title={`Put on hold${machine.holdAt ? ` ${new Date(machine.holdAt).toLocaleString()}` : ""}: ${machine.holdReason || "no reason recorded"}`}>
+                          <LeadIcon e="⏸" />ON HOLD{machine.holdReason ? ` · ${machine.holdReason.length > 40 ? `${machine.holdReason.slice(0, 40)}…` : machine.holdReason}` : ""}
+                        </span>
+                      )}
+                      {/* 2026-12-17 11:15 (owner) — DOM order = what you see: Release hold (main) here, Put on hold after Report Issue; same gate as before: (machine.holdActive ? canReleaseMachine : canHoldMachine) */}
+                      {!isComplete && machine.holdActive && canReleaseMachine(machine) && (
+                        <button data-needs-net type="button" data-card-release-hold={machine.id} data-act="main"
+                                  onClick={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })}
+                                  className="wu-cardbtn wu-cardbtn-ok"
+                                  title="Release this machine from ON HOLD">
+                            <LeadIcon e="▶" />Release hold{/* 2026-12-17 10:56 (owner: one name per action, review item 1) */}
+                          </button>
+                      )}
+                      {!isComplete && nextDepartment(machine.currentDepartment || machine.stage) && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer && (
+                        <button data-needs-net onClick={() => openFinishModal(machine)} data-act="main"
+                                className={`font-black text-white rounded-lg transition-all ${isFloorLogin ? "text-[14px] px-5 py-2.5" : "text-[11px] px-3 py-1.5"}`}
+                                style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
+                                title={`Finish ${machine.currentDepartment || machine.stage} → ${nextDepartment(machine.currentDepartment || machine.stage)}`}>
+                          {nextDepartment(machine.currentDepartment || machine.stage) ? `Finish → ${nextDepartment(machine.currentDepartment || machine.stage)}` : "Finish & Transfer →"}{/* 2026-12-17 10:56 (owner, item 1): one name for every role */}
+                        </button>
+                      )}
+                      {machine.pendingHandoverId && (() => {
+                        const h = (handovers || []).find((x) => sameId(x.id, machine.pendingHandoverId) && x.status === "pending");
+                        // Migration 036 — parked on the rack. Nobody has been
+                        // asked to accept it yet, so no clock and no alarm;
+                        // the production head decides when it moves.
+                        if (h && isAwaitingRelease(h)) {
+                          return (
+                            <div className="flex items-center gap-2 flex-wrap" data-act="main">
+                              <span className="text-[10px] font-black px-2 py-1 rounded-lg"
+                                    style={{ background: "rgba(99,102,241,0.12)", color: "#4f46e5", border: "1px solid rgba(99,102,241,0.4)" }}>
+                                On rack · assembled
+                              </span>
+                              <span className="text-[10px] text-slate-500">Assembled · Ready on {machine.rackSlot ? slotLabel(machine.rackSlot) : "the rack"} — {canDo("machines", "release") || isAdminUser ? "transfer it from the Rack View" : "an admin transfers it from the Rack View"}</span>
+                              {isAdminUser && onPullBackHandover && (
+                                <button type="button" onClick={() => setPullBack({ handover: h, reason: "", busy: false, error: "" })}
+                                        disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "pullback" : undefined}
+                                        title={holdBlockMsg(machine) || "Admin: cancel this hand-over and return the machine to Assembly"}
+                                        className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                        style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}>
+                                  ↩ Pull back
+                                </button>
+                              )}
+                            </div>
+                          );
+                        }
+                        const machineOverdue = h && acceptLateNow(h);
+                        // 2026-10-31 — direct acceptance: the receiving
+                        // department accepts from the machine card itself.
+                        // Same modal, same checks (checklist, team, password,
+                        // hold reason) as Transfer & Accept; the modal and
+                        // the accept handler refuse a second acceptance.
+                        // 2026-11-02 — Accept is on EVERY machine card that is
+                        // waiting for the receiving department, on whichever
+                        // tab it is shown (Production, Transfer & Accept,
+                        // ...): no need to go to another screen. Same role /
+                        // department check as before (canAcceptHandover).
+                        const cardCanAccept = !!h && h.status === "pending" && !machine.holdActive && canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover;
+                        return (
+                          <div className="flex items-center gap-2 flex-wrap" data-act="main">
+                            {machineOverdue ? (
+                              <span className="text-[10px] font-black px-2 py-1 rounded-lg"
+                                    style={{ background: "rgba(239,68,68,0.15)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.45)" }}>
+                                <LeadIcon e="🚦" />ON HOLD{h ? ` · waiting for ${h.toDepartment} to accept` : ""}
+                              </span>
+                            ) : (
+                              <span className="mt-await-pill text-[10px] font-black px-2 py-1 rounded-lg"
+                                    style={{ background: "rgba(217, 119, 6,0.12)", color: "#92400e", border: "1px solid rgba(217, 119, 6,0.35)" }}>
+                                <LeadIcon e="⏳" />Awaiting accept{h ? ` · ${h.toDepartment}` : ""}
+                              </span>
+                            )}
+                            {cardCanAccept && (
+                              <button data-needs-net type="button" data-card-accept={h.id}
+                                      onClick={() => { if (!acceptModal) openAcceptModal(h); }}
+                                      disabled={!!acceptModal}
+                                      className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50"
+                                      style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
+                                      title={machineOverdue ? `ON HOLD — accept this machine into ${h.toDepartment} to release it (a reason is required)` : `Accept this machine into ${h.toDepartment}`}>
+                                {h.toDepartment ? `Accept into ${h.toDepartment}` : "Accept"}{/* 2026-12-17 10:56 (owner, item 1): one name for every role; overdue still says ON HOLD on the pill beside it */}
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })()}
                       {/* Phase 1 — admin-only, and only while the card is open
                           (History). Update Stage bypasses the entire handover
                           chain; operators must use Finish & Transfer so the
@@ -3625,117 +3722,35 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <AlertOctagon size={16} aria-hidden="true" />Report Issue
                         </button>
                       )}
-                      {/* 2026-11-01 — issues and pending jobs are TRACKING, not gates: no "Blocked · N open issues" /
-                          "Cannot be Ready" buttons; an open item never freezes Finish & Transfer, accept or a stage update.
-                          What is outstanding shows as the clickable chip below (the drawer, where it is marked resolved). */}
-                      {/* 2026-11-02 — manual ON HOLD / Release, straight on the
-                          card. Same permission the database enforces: Admin,
-                          or Finish & Transfer / Update Stage. The automatic
-                          "hand-over not accepted in time" hold is separate. */}
-                      {machine.holdActive && (
-                        <span data-card-hold-badge={machine.id} data-act="main" className="text-[10px] font-black px-2 py-1 rounded-lg"
-                              style={{ background: "rgba(239,68,68,0.15)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.45)" }}
-                              title={`Put on hold${machine.holdAt ? ` ${new Date(machine.holdAt).toLocaleString()}` : ""}: ${machine.holdReason || "no reason recorded"}`}>
-                          <LeadIcon e="⏸" />ON HOLD{machine.holdReason ? ` · ${machine.holdReason.length > 40 ? `${machine.holdReason.slice(0, 40)}…` : machine.holdReason}` : ""}
-                        </span>
-                      )}
-                      {!isComplete && (machine.holdActive ? canReleaseMachine(machine) : canHoldMachine(machine)) && (
-                        machine.holdActive ? (
-                          <button data-needs-net type="button" data-card-release-hold={machine.id} data-act="main"
-                                  onClick={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })}
-                                  className="wu-cardbtn wu-cardbtn-ok"
-                                  title="Release this machine from ON HOLD">
-                            <LeadIcon e="▶" />Release ON HOLD
-                          </button>
-                        ) : (
-                          <button data-needs-net type="button" data-card-hold={machine.id}
+                      {!isComplete && !machine.holdActive && canHoldMachine(machine) && (
+                        <button data-needs-net type="button" data-card-hold={machine.id}
                                   onClick={() => setHoldModal({ machine, release: false, reason: "", busy: false, error: "" })}
                                   className="wu-cardbtn wu-cardbtn-bad"
                                   title="Put this machine ON HOLD (a reason is required)">
-                            <LeadIcon e="⏸" />ON HOLD
+                            <LeadIcon e="⏸" />Put on hold
                           </button>
-                        )
                       )}
-                      {/* 2026-11-03 — Super Admin only: delete an Active Build or a Ready machine. The database function refuses anyone else. */}
-      {currentUser?.role === "super_admin" && onDeleteMachine && machine.stage !== "BOM Issued" && (
-        <button type="button" data-card-delete={machine.id} data-act="danger"
-                onClick={() => setDeleteModal({ machine, reason: "", busy: false, error: "" })}
-                className="wu-cardbtn wu-cardbtn-bad"
-                title="Delete this machine (Super Admin only)">
-          <Trash2 size={13} className="inline -mt-0.5 mr-1" aria-hidden="true" />Delete
-        </button>
-      )}
-      {!isComplete && nextDepartment(machine.currentDepartment || machine.stage) && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer && (
-                        <button data-needs-net onClick={() => openFinishModal(machine)} data-act="main"
-                                className={`font-black text-white rounded-lg transition-all ${isFloorLogin ? "text-[14px] px-5 py-2.5" : "text-[11px] px-3 py-1.5"}`}
-                                style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
-                                title={`Finish ${machine.currentDepartment || machine.stage} → ${nextDepartment(machine.currentDepartment || machine.stage)}`}>
-                          {isFloorLogin ? `✓ Send to → ${nextDepartment(machine.currentDepartment || machine.stage)}` : "Finish & Transfer →"}
+                      {/* 2026-11-01 — issues and pending jobs are TRACKING, not gates: no "Blocked · N open issues" /
+                          "Cannot be Ready" buttons; an open item never freezes Finish & Transfer, accept or a stage update.
+                          What is outstanding shows as the clickable chip below (the drawer, where it is marked resolved). */}
+                      <TrialGroupControls machine={machine} machineLog={machineLog} api={trialGroupApi} />{/* Migration 032 — Certificate view button for Trial-completed machines */}
+                      {!isComplete && machine.trialCertificate && canFinishTransfer(canDo) && onUpdateTrialCertificate && (
+                        <button type="button" data-cert-edit onClick={() => setTrialCertModal({ machine, editOnly: true })}
+                                disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "cert" : undefined}
+                                className="text-[10px] font-bold px-2 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                style={{ background: "rgba(217,119,6,0.10)", border: "1px solid rgba(217,119,6,0.35)", color: "#b45309" }}
+                                title={holdBlockMsg(machine) || "Complete or correct the Trial Certificate"}>
+                          <LeadIcon e="✎" />Certificate
                         </button>
                       )}
-                      {machine.pendingHandoverId && (() => {
-                        const h = (handovers || []).find((x) => sameId(x.id, machine.pendingHandoverId) && x.status === "pending");
-                        // Migration 036 — parked on the rack. Nobody has been
-                        // asked to accept it yet, so no clock and no alarm;
-                        // the production head decides when it moves.
-                        if (h && isAwaitingRelease(h)) {
-                          return (
-                            <div className="flex items-center gap-2 flex-wrap" data-act="main">
-                              <span className="text-[10px] font-black px-2 py-1 rounded-lg"
-                                    style={{ background: "rgba(99,102,241,0.12)", color: "#4f46e5", border: "1px solid rgba(99,102,241,0.4)" }}>
-                                On rack · assembled
-                              </span>
-                              <span className="text-[10px] text-slate-500">Assembled · Ready on {machine.rackSlot ? slotLabel(machine.rackSlot) : "the rack"} — {canDo("machines", "release") || isAdminUser ? "transfer it from the Rack View" : "an admin transfers it from the Rack View"}</span>
-                              {isAdminUser && onPullBackHandover && (
-                                <button type="button" onClick={() => setPullBack({ handover: h, reason: "", busy: false, error: "" })}
-                                        disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "pullback" : undefined}
-                                        title={holdBlockMsg(machine) || "Admin: cancel this hand-over and return the machine to Assembly"}
-                                        className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                        style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}>
-                                  ↩ Pull back
-                                </button>
-                              )}
-                            </div>
-                          );
-                        }
-                        const machineOverdue = h && acceptLateNow(h);
-                        // 2026-10-31 — direct acceptance: the receiving
-                        // department accepts from the machine card itself.
-                        // Same modal, same checks (checklist, team, password,
-                        // hold reason) as Transfer & Accept; the modal and
-                        // the accept handler refuse a second acceptance.
-                        // 2026-11-02 — Accept is on EVERY machine card that is
-                        // waiting for the receiving department, on whichever
-                        // tab it is shown (Production, Transfer & Accept,
-                        // ...): no need to go to another screen. Same role /
-                        // department check as before (canAcceptHandover).
-                        const cardCanAccept = !!h && h.status === "pending" && !machine.holdActive && canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover;
-                        return (
-                          <div className="flex items-center gap-2 flex-wrap" data-act="main">
-                            {machineOverdue ? (
-                              <span className="text-[10px] font-black px-2 py-1 rounded-lg"
-                                    style={{ background: "rgba(239,68,68,0.15)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.45)" }}>
-                                <LeadIcon e="🚦" />ON HOLD{h ? ` · waiting for ${h.toDepartment} to accept` : ""}
-                              </span>
-                            ) : (
-                              <span className="mt-await-pill text-[10px] font-black px-2 py-1 rounded-lg"
-                                    style={{ background: "rgba(217, 119, 6,0.12)", color: "#92400e", border: "1px solid rgba(217, 119, 6,0.35)" }}>
-                                <LeadIcon e="⏳" />Awaiting accept{h ? ` · ${h.toDepartment}` : ""}
-                              </span>
-                            )}
-                            {cardCanAccept && (
-                              <button data-needs-net type="button" data-card-accept={h.id}
-                                      onClick={() => { if (!acceptModal) openAcceptModal(h); }}
-                                      disabled={!!acceptModal}
-                                      className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50"
-                                      style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
-                                      title={machineOverdue ? `ON HOLD — accept this machine into ${h.toDepartment} to release it (a reason is required)` : `Accept this machine into ${h.toDepartment}`}>
-                                {machineOverdue ? "✓ Accept · release from hold" : "✓ Accept Machine"}
-                              </button>
-                            )}
-                          </div>
-                        );
-                      })()}
+                      {/* 2026-12-17 10:56 (owner: "LIVE K LIA HA HE", review item 4) — ONE amber Jobs row per card:
+                          the open-issue summary, Mark jobs done · N (the checklist drawer), Missing parts, the
+                          completed-jobs record and View pending (N) (the sheet) sit together. Same buttons, same
+                          gates, same handlers; only grouped and named apart. A zero count stays visible, muted. */}
+                      <div className="mt-jobs-row" data-card-jobs-row={machine.id} data-jobs-open={machineOpenAll.length}>
+                        <span className="mt-jobs-label">Jobs{machineOpenItems.length > 0 && (
+                          <span className="mt-jobs-sum is-bad" data-card-jobs-sum={machine.id}>{`${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"}${machineOpenAll.length > machineOpenItems.length ? ` · ${machineOpenAll.length - machineOpenItems.length} owed` : ""}`}</span>
+                        )}</span>
                       {/* 2026-10-31 / 2026-11-01 — the one chip for everything
                           still open on this machine. It opens the drawer with
                           the full detail and the Part received / Work completed
@@ -3747,9 +3762,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 className="text-[10px] font-black px-2.5 py-1.5 rounded-lg border transition-all"
                                 style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}
                                 title={`${machineOpenItems.length ? `${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"} · ` : ""}${machineOpenAll.length} item${machineOpenAll.length === 1 ? "" : "s"} open on ${machine.serialNo || machine.bomKey} — tap to see the detail and mark them resolved. Tracking only: nothing is blocked.`}>
-                          {machineOpenItems.length > 0 ? <LeadIcon e="⚠" /> : <LeadIcon e="⏳" />}{machineOpenItems.length > 0
-                            ? `${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"}${machineOpenAll.length > machineOpenItems.length ? ` · ${machineOpenAll.length - machineOpenItems.length} owed` : ""}`
-                            : `Pending Jobs · ${machineOpenAll.length}`}
+                          {machineOpenItems.length > 0 ? <LeadIcon e="⚠" /> : <LeadIcon e="✅" />}{`Mark jobs done · ${machineOpenAll.length}`}
                         </button>
                       )}
                       {/* 2026-12-07 (owner) — parts short at BOM issue (rack or
@@ -3769,19 +3782,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all"
                                 style={{ background: "rgba(22,163,74,0.06)", border: "1px solid rgba(22,163,74,0.3)", color: "#15803d" }}
                                 title="All pending jobs on this machine are completed — tap to see the completion details">
-                          <LeadIcon e="✅" />Pending Jobs · all done ({(pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id)).length})
+                          <LeadIcon e="✅" />All jobs done · {(pendingHandoverItems || []).filter((p) => sameId(p.machineId, machine.id)).length}
                         </button>
                       )}
-                      <TrialGroupControls machine={machine} machineLog={machineLog} api={trialGroupApi} />{/* Migration 032 — Certificate view button for Trial-completed machines */}
-                      {!isComplete && machine.trialCertificate && canFinishTransfer(canDo) && onUpdateTrialCertificate && (
-                        <button type="button" data-cert-edit onClick={() => setTrialCertModal({ machine, editOnly: true })}
-                                disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "cert" : undefined}
-                                className="text-[10px] font-bold px-2 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                style={{ background: "rgba(217,119,6,0.10)", border: "1px solid rgba(217,119,6,0.35)", color: "#b45309" }}
-                                title={holdBlockMsg(machine) || "Complete or correct the Trial Certificate"}>
-                          <LeadIcon e="✎" />Certificate
-                        </button>
-                      )}
+                      {/* 2026-12-14 (owner 11:57: put the pending jobs option there) — View pending (N), the sheet; 3D stays on the staff photo badge. */}
+                        <PendingJobsButton machine={machine} count={machineOpenAll.length} hold={!!cardHold} onOpen={() => setJobsSheet(machine.id)} />
+                      </div>
                       {isComplete && machine.trialCertificate && (
                         <button onClick={() => setTrialCertViewModal(machine)} data-act="records"
                                 className="text-[10px] font-bold text-slate-900 px-2 py-1.5 rounded-lg border transition-all"
@@ -3806,12 +3812,20 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <LeadIcon e="📄" />Customer report
                         </button>
                       )}
-                      {/* 2026-12-14 (owner 11:57: put the pending jobs option there) — Pending jobs (N) replaces the 3D button here; 3D stays on the staff photo badge. */}
-                      <PendingJobsButton machine={machine} count={machineOpenAll.length} hold={!!cardHold} onOpen={() => setJobsSheet(machine.id)} /><MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
+                      <MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
                       <button onClick={() => setExpanded(isExpanded ? null : machine.id)} data-card-history={machine.id} data-act="records"
                               className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">
                         <History size={16} aria-hidden="true" />{isExpanded ? "Hide" : "History"}
                       </button>
+                      {/* 2026-11-03 — Super Admin only: delete an Active Build or a Ready machine. The database function refuses anyone else. */}
+                      {currentUser?.role === "super_admin" && onDeleteMachine && machine.stage !== "BOM Issued" && (
+        <button type="button" data-card-delete={machine.id} data-act="danger"
+                onClick={() => setDeleteModal({ machine, reason: "", busy: false, error: "" })}
+                className="wu-cardbtn wu-cardbtn-bad"
+                title="Delete this machine (Super Admin only)">
+          <Trash2 size={13} className="inline -mt-0.5 mr-1" aria-hidden="true" />Delete
+        </button>
+      )}
                       {/* 2026-12-16 00:12 (owner: every button visible, tidy groups main · work · records · danger, mtPolish.css) */}<i className="mt-act-sep" data-sep="1" aria-hidden="true" /><i className="mt-act-sep" data-sep="2" aria-hidden="true" /><i className="mt-act-sep" data-sep="3" aria-hidden="true" />
                     </div>
                   </div>

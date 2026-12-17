@@ -35,6 +35,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `MyWork.jsx` | 144 |
 | `TimeRing.jsx` | 27 |
 | `CardStepper.jsx` (2026-12-16: the Active Builds card stepper Mechanical → Electrical → Trial → Ready + the Assembly line, moved out of `MachinePage.jsx` unchanged; display only) | 54 |
+| `cardTimerText.js` (2026-12-17 owner 11:15: the Active Builds card timer chip words — late reads "Took · Target · late"; pure, copy only) | 11 |
 | `machine3dControls.js` | 87 |
 | `machine3dModel.js` | 103 |
 | `machine3dParts.js` | 9 |

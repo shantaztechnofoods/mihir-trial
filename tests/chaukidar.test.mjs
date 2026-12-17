@@ -552,16 +552,19 @@ test("chaukidar 13: Machine Tracker strip words stay 'Late by <dur>' / '<dur> le
   assert.equal(`⏰ Late by ${formatDuration(20)}`, "⏰ Late by 20m");
   assert.equal(`⏰ Late by ${formatDuration(3180)}`, "⏰ Late by 2 days 5 h");
 });
-// 2026-12-06 — the admin card timer uses the same formatter and the same "Late by" words
-// (was "· DELAYED 3h"): under a day "1h 40m", a day or more "2 days 5 h".
-test("chaukidar 13: admin card timer says 'Late by <dur>', never 'DELAYED'", () => {
+// 2026-12-06 — the admin card timer uses the same formatter (was "· DELAYED 3h"): under a day "1h 40m",
+// a day or more "2 days 5 h". 2026-12-17 11:15 (owner: "TO JITNI GALTI DIKH RAHI HE VO SAB THIK KAR DO ..."):
+// the late chip says it in plain words — "Took <actual> · Target <target> · <over> late" (cardTimerText.js),
+// the same formatDuration numbers; the staff strip above keeps "⏰ Late by <dur>".
+test("chaukidar 13: admin card timer says 'Took · Target · <dur> late', never 'DELAYED'", async () => {
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
-  assert.match(mp, /` · Late by \$\{formatDuration\(t\.overrunMinutes\)\}`/);
+  assert.match(mp, /cardTimerText\(\{ actual: formatDuration\(t\.actualMinutes\), target: formatDuration\(target\), over: formatDuration\(t\.overrunMinutes\), late: !!t\.isOverrun, paused: !!closedToday \}\)/);
   assert.doesNotMatch(mp, /DELAYED \$\{formatDuration/);
-  const card = (actual, target, over) => `${formatDuration(actual)} / ${formatDuration(target)}${over ? ` · Late by ${formatDuration(over)}` : ""}`;
+  const { cardTimerText } = await import("../src/modules/machine-tracker/cardTimerText.js");
+  const card = (actual, target, over) => cardTimerText({ actual: formatDuration(actual), target: formatDuration(target), over: formatDuration(over), late: over > 0 });
   assert.equal(card(100, 480, 0), "1h 40m / 8h");
-  assert.equal(card(3180, 3000, 180), "2 days 5 h / 2 days 2 h · Late by 3h");
-  assert.equal(card(4500, 2880, 1500), "3 days 3 h / 2 days · Late by 1 day 1 h");
+  assert.equal(card(3180, 3000, 180), "Took 2 days 5 h · Target 2 days 2 h · 3h late");
+  assert.equal(card(4500, 2880, 1500), "Took 3 days 3 h · Target 2 days · 1 day 1 h late");
   assert.equal(`Late by ${formatDuration(2940)}`, "Late by 2 days 1 h");
 });
 

@@ -742,7 +742,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
   **voice notes** (upload/delete `MachinePage.jsx:4139`, `:4163` → `handleUploadAttachment` `handlers.js:1367`, `handleDeleteAttachment` `:1386`).
-* **Pending jobs (N) on the production card** (owner 2026-12-14 11:54 / 11:57, display only; replaces the board card's "3D view" text
+* **View pending (N) on the production card** (named "Pending jobs (N)" until 2026-12-17; owner 2026-12-14 11:54 / 11:57, display only; replaces the board card's "3D view" text
   button — the 3D view stays on the staff photo badge; the Dashboard is untouched): `PendingJobsButton` (`data-card-pending-view`,
   `MachineJobsSheet.jsx`) on the Active Builds card and on the staff "In your department" card, plus an "N pending" tag under the current
   stage (`data-stage-jobs`). It opens ONE sheet (`MachineJobsSheet`, view model `machineJobsView.js`): LEFT **Parts** — BOM short parts,
@@ -775,12 +775,36 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   chips. Test `tests/mtUiPolish1.test.mjs`.
 * **Active Builds card restored + polished** (owner 2026-12-16 00:08 / 00:12: "the earlier card was good — improve it, don't redesign";
   "every button visible, no More menu"): the 15 Dec "⋯ More" card menu and 6-stop card journey are gone. Every action is on the card again —
-  Report Issue, ON HOLD / Release, Delete, Finish & Transfer →, **Pending Jobs · N** (`data-card-jobs`, the drawer), Customer report,
-  **Pending jobs (N)** (the sheet), serials, History — and the 4-step stepper Mechanical → Electrical → Trial → Ready with the
+  Report Issue, Put on hold / Release hold, Delete, Finish → <Dept>, **Mark jobs done · N** (`data-card-jobs`, the drawer), Customer report,
+  **View pending (N)** (the sheet), serials, History (labels as renamed 2026-12-17, see the next bullet) — and the 4-step stepper Mechanical → Electrical → Trial → Ready with the
   "Assembly in progress — production stages start at Mechanical." line (`CardStepper.jsx`, moved out of `MachinePage.jsx` unchanged). Polish only (`mtPolish.css`): the row is ordered in groups
   main · work · records · danger (`data-act`, `.mt-act-sep`; each group its own row on a phone), every action 40 px (44 px touch / phone),
   10 px radius, 13 px text, 16 px line icon; Finish & Transfer stands out, Delete is last and clearly red; name 16 px / serial 12 px /
   timer 12 px with tabular numbers. Test `tests/mtCardRestore.test.mjs`.
+* **One name per action + one Jobs row** (owner 2026-12-17 10:56 IST: "LIVE K LIA HA HE"; final review items 1 and 4; copy and
+  layout only, same buttons, gates and handlers). **Item 1** — every card, every role, the same button names: **Put on hold** (admin
+  card said "ON HOLD"; the red ON HOLD status badge / banner keeps its text), **Release hold** (admin "Release ON HOLD", staff "Resume";
+  `mtUx.js` `nextStepFor`), **Accept into <Dept>** (admin "✓ Accept Machine" / "✓ Accept · release from hold"; the overdue pill still says
+  ON HOLD · waiting for <Dept> to accept), **Finish → <Dept>** (admin "Finish & Transfer →", floor login "✓ Send to → <Dept>"; fallback
+  "Finish & Transfer →" when no next department is known). The Finish & Transfer / Accept / hold screens themselves are unchanged.
+  **Item 4** — one amber **Jobs** row per card (`.mt-jobs-row`: admin `data-card-jobs-row`, staff `data-staff-jobs-row`): the open-issue
+  summary ("1 open issue · 2 owed", red), **Mark jobs done · N** (`data-card-jobs` / `data-staff-jobs`, the checklist drawer; was
+  "Pending Jobs · N" / "N open jobs"), **Missing: …** (`data-card-missing`), **All jobs done · N** (`data-card-jobs-done`, was
+  "Pending Jobs · all done (N)") and **View pending (N)** (`PendingJobsButton`, the sheet; was "Pending jobs (N)"). A zero count is muted
+  (neutral band, grey text) but stays visible. The stepper's "N pending" chip keeps its 28 px look and gets a 44 px tap area on a phone /
+  touch screen (`mtPolish.css`). Tests `tests/mtJobsRow.test.mjs`, `tests/mtCardRestore.test.mjs`, e2e `staff-hold`, `mt-pending-sheet`,
+  `bom-unselected`.
+* **Card fit + Delete row + plain late chip** (owner 2026-12-17 11:15 IST: "TO JITNI GALTI DIKH RAHI HE VO SAB THIK KAR DO JLDI OR
+  KABHI BHI ESI GALTI DOBARA NA HO VESA KAM KARO THIK HE NA"; Live screenshot 1920, admin, "HAND MADE ROTI MAKER"; copy and layout only).
+  **A** the machine code tile (`.mt-card-key`) grows with its code (44-96 px, wraps inside if very long) — the 11 px laptop type floor had
+  made "HKM-15" read "ıKM-15". **B** the card action row's DOM order is the visual order — main (ON HOLD badge, Release hold, Finish,
+  Accept) · During-Work / Report Issue · Put on hold · Join / Certificate · Jobs row · records (Certificate, reports, serials, History) ·
+  **Delete last** on the records row (the records group always starts its own row, so Delete never sits alone on a laptop); the hold
+  gate is the same, split in two (`holdActive && canReleaseMachine` / `!holdActive && canHoldMachine`). **C** the timer chip, when late,
+  reads "Took 2 days 23 h · Target 1 day · 1 day 23 h late" (`cardTimerText.js`; same formatDuration numbers and late / paused rule; not
+  late stays "<actual> / <target>"; the staff strip keeps "⏰ Late by <dur>"). Guards: `tests/e2e/mt-card-guards.mjs` (390 / 1366 / 1920,
+  admin + staff: no clipped text in any card, Delete shares a row and is last, late chip has Target + late and no " / ", the item-1 / item-4
+  names), `tests/cardTimerText.test.mjs`.
 * **Machine Tracker polish 2** (owner 2026-12-15 23:37, UI only, no logic, no label changes; review items 2/3/5/6/8/9 of 16 Dec):
   **Tab order** on a card follows what you see — Finish & Transfer first, Delete last (`mtTabOrder.js`, `useMtTabOrder`; keyboard
   only, no button moves or hides); **laptop type floor** — no text under 11 px on the board (rack labels, legend, stepper labels,
@@ -861,7 +885,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   assigned + headed departments) and Admin / Super Admin; opens Machine Tracker; dismissible per alert (id = job + qty). Derived from data,
   no table, live via realtime. Test `tests/partArrivedRackRed.test.mjs`.
 * **Pending job actions**: Part received / Work completed `MachinePage.jsx:1298`, `MachinePage.jsx:4608`.
-* **ON HOLD / Release ON HOLD** with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
+* **ON HOLD / Release ON HOLD** (card buttons **Put on hold** / **Release hold** since 2026-12-17) with reason chips + "Other" `MachinePage.jsx:3640-3656`, `MachinePage.jsx:4447` (`mtUx.js:49`) → `handleSetMachineHold` `handlers.js:1239`.
   **Release only while held** (owner, 2026-12-09 09:48 IST, `src/utils/holdRule.js`): a machine ON HOLD allows ONLY Release. Start production
   (`handleStartProduction`), Change stage (`handleUpdateMachineStage`), Finish & Transfer, Accept, rack fill (`handleAssignRackSlot`), Remove from
   rack (`handleRemoveRackMachine`), send from rack (`handleReleaseHandover`), pull back / sender Undo (`handlePullBackHandover`) and the Trial
@@ -1460,9 +1484,11 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 88. Machine Tracker boxes come up above the phone keyboard (2026-12-11, K2).
 89. Picture pick list at BOM issue, sorted by rack / location, tap to tick, printable (2026-12-11, idea 6; read-only, §5).
 90. Machine Tracker report screens load on demand; phone text floor 12 / 13 px in the tracker (2026-12-11, item 10).
-91. Machine card "Pending jobs (N)" sheet (parts | departments), red ON HOLD banner with department, checklist remarks that travel with the machine, Part received with serial for critical + Received by + signature (2026-12-14, owner 11:54 / 11:57; §9).
+91. Machine card "Pending jobs (N)" sheet (button "View pending (N)" since 2026-12-17) (parts | departments), red ON HOLD banner with department, checklist remarks that travel with the machine, Part received with serial for critical + Received by + signature (2026-12-14, owner 11:54 / 11:57; §9).
 92. Active Builds card timeline: red HOLD pill (pause icon, tooltip "On hold in <dept> — <reason>") and amber "Waiting accept" / red "Accept · Late" pill right on the stuck stage (`timelineFlags`, `machine-tracker/timelineFlags.js`; 2026-12-14, owner 13:37; §9).
 93. Pending Stock "Parts arrived for machines" list with Issue now + bell `parts_arrived_issue` for parts owed by Stores that are in stock again (2026-12-16, §6).
+94. Machine Tracker cards: one name per action for every role (Put on hold, Release hold, Accept into <Dept>, Finish → <Dept>) and one amber Jobs row per card (Mark jobs done · N, View pending (N), Missing, All jobs done · N; zero muted, never hidden) (2026-12-17, owner 10:56; §9).
+95. Machine Tracker Active Builds card fixes: the machine code tile never clips its code (e.g. HKM-15), Delete shares the records row (History · Delete, last; DOM order = visual order: main · Report · Hold · Jobs · records · Delete), and the late chip reads "Took <actual> · Target <target> · <over> late" (`cardTimerText.js`); guarded by `tests/e2e/mt-card-guards.mjs` at 390 / 1366 / 1920, admin + staff (2026-12-17, owner 11:15; §9).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard

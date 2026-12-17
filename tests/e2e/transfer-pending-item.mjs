@@ -36,7 +36,7 @@ await p.getByRole("button", { name: "Sign In" }).click(); await p.waitForTimeout
 const mt = p.locator("button, a").filter({ hasText: /^Machine Tracker/ }); await mt.first().click(); await p.waitForTimeout(1200);
 
 // ── Finish & Transfer ──
-await p.locator("button", { hasText: /Finish & Transfer/ }).first().click(); await p.waitForTimeout(900);
+await p.locator(".mt-card-actions button[data-act=\"main\"]", { hasText: /^Finish (→ |& Transfer →)/ }).first().click(); await p.waitForTimeout(900);   // card button "Finish → <Dept>" since 2026-12-17 (owner 10:56, item 1)
 ok("Transfer popup has an Add Pending Item button", await p.locator("button", { hasText: /^\+ Add Pending Item$/ }).count() === 1);
 await p.locator("button", { hasText: /^\+ Add Pending Item$/ }).click(); await p.waitForTimeout(300);
 const form = p.locator("[data-pending-item-form]");

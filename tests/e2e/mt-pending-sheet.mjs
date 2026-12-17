@@ -57,7 +57,7 @@ for (const [W, H] of [[1366, 900], [390, 844]]) {
 
   // 1. the button replaces 3D on the Active Builds card
   const btn = card(1).locator('[data-card-pending-view="1"]');
-  ok(tag + "Active Builds card has Pending jobs (N) with the open count", await btn.count() === 1 && /Pending jobs \(4\)/.test(await btn.innerText()), await btn.innerText().catch(() => ""));
+  ok(tag + "Active Builds card has View pending (N) with the open count (owner 2026-12-17 10:56: was Pending jobs (N))", await btn.count() === 1 && /View pending \(4\)/.test(await btn.innerText()), await btn.innerText().catch(() => ""));
   ok(tag + "no 3D button left on the Active Builds cards", await p.locator(".mt-list-card [data-m3d-open]").count() === 0);
 
   // 4. ON HOLD is obvious: banner with department + reason, current stage marked

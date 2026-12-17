@@ -63,12 +63,13 @@ ok("Finish hidden again", await p.locator('[data-staff-finish="1"]').count() ===
 const audit = (await ls(p, "erp_audit")) || [];
 ok("audit: machine_hold_released then machine_hold_set", audit.some((a) => a.type === "machine_hold_released") && audit.some((a) => a.type === "machine_hold_set"));
 
-// ── 5. MT UX pack (2026-11-06): Resume is the one next step of a held machine ──
+// ── 5. MT UX pack (2026-11-06): Release hold is the one next step of a held machine ──
+// (named "Release hold" on every card since 2026-12-17, owner 10:56, review item 1; was "Resume")
 const res = p.locator('[data-staff-release-hold="1"]');
-ok("held card: primary next step reads 'Resume' (no emoji)", (await res.getAttribute("data-next-step")) === "resume" && (await res.innerText()).trim() === "Resume");
-ok("Resume is >= 48px tall and full width on the phone", await res.evaluate((el) => el.getBoundingClientRect().height >= 48 && el.getBoundingClientRect().width >= 300));
+ok("held card: primary next step reads 'Release hold' (no emoji)", (await res.getAttribute("data-next-step")) === "resume" && (await res.innerText()).trim() === "Release hold");
+ok("Release hold is >= 48px tall and full width on the phone", await res.evaluate((el) => el.getBoundingClientRect().height >= 48 && el.getBoundingClientRect().width >= 300));
 await res.click(); await p.waitForTimeout(300);
-ok("Resume opens the same Release ON HOLD modal", /Release ON HOLD/.test(await p.locator("[data-hold-modal]").innerText()) && await p.locator("[data-hold-chip]").count() === 0);
+ok("Release hold opens the same Release ON HOLD modal", /Release ON HOLD/.test(await p.locator("[data-hold-modal]").innerText()) && await p.locator("[data-hold-chip]").count() === 0);
 await p.locator("[data-hold-reason]").fill("Motor fitted");
 await p.locator("[data-hold-confirm]").click(); await p.waitForTimeout(900);
 ok("resumed: not on hold", (await mach(1)).holdActive === false);

@@ -379,7 +379,11 @@ test("App: Accept Machine on the card reuses the accept modal and refuses duplic
   // accepting it, which still demands the hold reason.
   assert.match(app, /const cardCanAccept = !!h && h\.status === "pending" && !machine\.holdActive && canAcceptHandover\(canDo, h\.toDepartment\) && !!onAcceptHandover;/);
   assert.doesNotMatch(app, /const cardCanAccept = mtTab/);
-  assert.match(app, /machineOverdue \? "✓ Accept · release from hold" : "✓ Accept Machine"/);
+  // 2026-12-17 10:56 (owner, review item 1): the admin card says "Accept into <Dept>" like the staff card
+  // (was "✓ Accept Machine" / "✓ Accept · release from hold"); an overdue hand-over still shows its ON HOLD pill.
+  assert.match(app, /\{h\.toDepartment \? `Accept into \$\{h\.toDepartment\}` : "Accept"\}/);
+  assert.match(app, /<LeadIcon e="🚦" \/>ON HOLD\{h \? ` · waiting for \$\{h\.toDepartment\} to accept` : ""\}/);
+  assert.doesNotMatch(app, /"✓ Accept Machine"/);
   assert.match(app, /data-card-accept=\{h\.id\}\n\s+onClick=\{\(\) => \{ if \(!acceptModal\) openAcceptModal\(h\); \}\}/);
   // 2026-12-06 (weak-wifi) — still refused unless it is a half-saved accept this user may finish (canResumeAccept;
   // 2026-12-07: any user allowed to accept into that department, as before #403).
@@ -581,7 +585,7 @@ test("App: Machine Tracker — Ready is the final stage, filters clear, cards ar
   assert.match(app, /className=\{`mt-card mt-list-card overflow-hidden\$\{isComplete \? " mt-card-ready" : ""\}`\}/);
   assert.doesNotMatch(app, /jobs? owed\n/, "the owed badge no longer repeats the Pending Jobs button");
   assert.match(app, /\{!isComplete && machine\.trialCertificate && canFinishTransfer\(canDo\) && onUpdateTrialCertificate && \(/);
-  for (const action of ["Report Issue", "Finish & Transfer →", "✓ Accept Machine", "data-card-jobs", "data-card-accept", '{isExpanded ? "Hide" : "History"}'])
+  for (const action of ["Report Issue", "Finish & Transfer →", "Accept into ${h.toDepartment}", "data-card-jobs", "data-card-accept", '{isExpanded ? "Hide" : "History"}'])
     assert.ok(app.includes(action), `card keeps ${action}`);
 
   // 5/6 — premium scope and aligned header
@@ -692,7 +696,7 @@ test("App: Machine Tracker navigation is the summary boxes, for staff and admin 
   assert.match(app, /\{isExpanded && !isComplete && futureStages\.length > 0 && isAdminUser && canDo\("machines","updateStage"\)/);
   // untouched: Rack View and the actions the floor works with
   assert.match(app, /Production Rack View/);
-  for (const keep of ["Report Issue", "Finish & Transfer →", "data-card-jobs", "data-open-reports", "✓ Accept Machine"])
+  for (const keep of ["Report Issue", "Finish & Transfer →", "data-card-jobs", "data-open-reports", "Accept into ${h.toDepartment}"])
     assert.ok(app.includes(keep), `${keep} still present`);
 });
 
@@ -809,7 +813,7 @@ test("App: machine card carries no duplicate progress indicators", async () => {
   assert.match(app, /title=\{`Started \$\{machine\.createdDate\}/);
   assert.match(app, /· due \$\{dueTxt\}/, "due time kept in the timer tooltip");
   // the stepper, timer, delay and every action are still there
-  for (const keep of ["DISPLAY_STAGES.map((stage, idx)", "Late by ${formatDuration(t.overrunMinutes)}", "paused — closed day",
+  for (const keep of ["DISPLAY_STAGES.map((stage, idx)", "over: formatDuration(t.overrunMinutes)", "paused — closed day",
                       "Report Issue", "Finish & Transfer →", "data-card-jobs", "data-cert-edit", '{isExpanded ? "Hide" : "History"}'])
     assert.ok(app.includes(keep), `${keep} still present`);
 });

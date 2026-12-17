@@ -129,7 +129,7 @@ ok("none of them went to Pending Stock", !(pstock || []).length);
 await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click(); await p.waitForTimeout(1000);
 await p.locator("[data-summary-card=\"active\"]").first().click(); await p.waitForTimeout(600);
 const chip = p.locator("[data-card-jobs]");
-ok("the machine card shows the Pending Jobs button with all three jobs", await chip.count() === 1 && /Pending Jobs · 7/.test(await chip.first().innerText()));
+ok("the machine card shows the Mark jobs done button with all three jobs (in the Jobs row)", await chip.count() === 1 && /Mark jobs done · 7/.test(await chip.first().innerText()) && await p.locator("[data-card-jobs-row] [data-card-jobs]").count() === 1);
 await chip.first().click(); await p.waitForTimeout(700);
 ok("drawer: Pending Parts and Pending Work sections with counts; Completed is collapsed", await p.locator('[data-jobs-drawer] [data-jobs-section="parts"]').count() === 1 && await p.locator('[data-jobs-drawer] [data-jobs-section="work"]').count() === 1 && await p.locator("[data-jobs-drawer] details").evaluate((d) => !d.open) && Number(await p.locator('[data-jobs-drawer] [data-jobs-count="parts"]').innerText()) >= 5);
 const drawer = await p.locator("[data-jobs-drawer]").innerText();
