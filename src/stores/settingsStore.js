@@ -3,7 +3,9 @@
 
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
-import { markStaleMap } from "../utils/fetchAll.js";
+import { markStaleMap, isStaleList } from "../utils/fetchAll.js";
+import { scheduleCacheWrite, dropCacheWrite, flushCacheWrite } from "../utils/idleCache.js";
+import { decideSettingsReread } from "../utils/settingsStamp.js";
 
 const LOCAL_KEY = "erp_settings";
 
@@ -12,6 +14,7 @@ const LOCAL_KEY = "erp_settings";
 // as-is and App spread it into settings ({ ...prev, ..."abc" } → keys 0,1,2),
 // which the next Save then wrote to the database.
 export function getSettingsLocal() {
+  flushCacheWrite(LOCAL_KEY);   // 2026-12-17 (scale): a pending idle cache write lands first
   try {
     const s = localStorage.getItem(LOCAL_KEY);
     if (s) {
@@ -26,6 +29,7 @@ export function getSettingsLocal() {
 // No cache stays null, as before.
 function staleSettingsLocal() { const v = getSettingsLocal(); return v ? markStaleMap(v) : v; }
 function setSettingsLocal(v) {
+  dropCacheWrite(LOCAL_KEY);
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(v)); } catch {}
 }
 
@@ -64,8 +68,29 @@ export async function loadSettings() {
     console.error("[settings:load] supabase rpc error", rpc.error);
     return staleSettingsLocal();
   }
-  if (value) setSettingsLocal(value);
+  if (value) scheduleCacheWrite(LOCAL_KEY, value);   // 2026-12-17 (scale): the big settings row is cached when idle
   return value || null;
+}
+
+// 2026-12-17 (scale to 200 users) — the catch-up (tab visible / back online) reads
+// the small updated_at first and the big settings row only when it changed
+// (decideSettingsReread). Returns null when unchanged (the caller keeps what it has).
+// Where updated_at is not readable (RLS: super admin only) it reads the row as before.
+let lastSettingsStamp = null;
+let settingsStampHidden = false;   // this user cannot read updated_at → read the row directly, no extra request
+export async function loadSettingsIfChanged() {
+  if (!isSupabaseEnabled()) return loadSettings();
+  const c = getSupabase();
+  if (!c || settingsStampHidden) return loadSettings();
+  let probe;
+  try { probe = await c.from("settings").select("updated_at").eq("key", "org").maybeSingle(); }
+  catch (e) { probe = { data: null, error: e }; }
+  const d = decideSettingsReread(lastSettingsStamp, probe);
+  if (d.hidden) settingsStampHidden = true;
+  if (d.action === "skip") { console.info("[settings:load] unchanged since last read — skipped"); return null; }
+  const v = await loadSettings();
+  if (v && !isStaleList(v) && d.stamp) lastSettingsStamp = d.stamp;   // a failed read (stale cache) never sets the stamp
+  return v;
 }
 
 // "function public.get_org_settings() does not exist" (42883) or PostgREST's

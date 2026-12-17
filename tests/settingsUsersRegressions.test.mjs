@@ -31,7 +31,7 @@ test("#1 a failed, slow or empty read keeps what is on screen (null = do not app
   assert.deepEqual(r, { rolesMap: null, users: [{ id: "u1" }] });
 });
 
-test("#1 AuthContext reloads roles + users on every ok re-check, deactivated check kept", () => {
+test("#1 AuthContext reloads roles + users on an ok re-check (at most every 5 min since 2026-12-17), deactivated check kept", () => {
   const auth = read("src/auth/AuthContext.jsx");
   const okBranch = auth.slice(auth.indexOf('if (decision.action === "ok") {'), auth.indexOf('if (decision.action !== "signout") return;'));
   assert.ok(okBranch.length > 0, "ok branch of checkAccount found");
@@ -40,9 +40,12 @@ test("#1 AuthContext reloads roles + users on every ok re-check, deactivated che
   assert.match(okBranch, /if \(allUsers\) setUsersState\(\(prev\) => sameData\(prev, allUsers\) \? prev : allUsers\);/);
   // no early return before the reload when the user's own row did not change
   assert.doesNotMatch(okBranch, /if \(!changed\) return;/);
+  // 2026-12-17 (owner 16:45 / 18:22, scale): the reload is gated to once per 5 minutes,
+  // and an admin's edit to this user's own row is still applied when it is skipped.
+  assert.match(okBranch, /if \(!rolesUsersReloadDue\(\{ now: Date\.now\(\), lastReload: accountFreshAt\.current\.roles \}\)\) \{\s*if \(changed\) setSupaUser\(profile\);\s*return;/);
   // refocus + timer still drive the re-check; a disabled row still signs out
   assert.match(auth, /window\.addEventListener\("focus", onFocus\)/);
-  assert.match(auth, /setInterval\(\(\) => \{ if \(isVisible\(\)\) checkAccount\(\{ force: true \}\); \}, ACCOUNT_RECHECK_MS\)/);
+  assert.match(auth, /setInterval\(\(\) => \{ if \(isVisible\(\)\) checkAccount\(\{ trigger: "timer" \}\); \}, ACCOUNT_RECHECK_MS\)/);
   assert.deepEqual(
     decideAccountCheck({ loadedUserId: "u1", authUserId: "u1", profile: { id: "u1", status: "disabled" } }),
     { action: "signout", message: DEACTIVATED_MSG },

@@ -134,6 +134,23 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 * **Every mutation writes an audit event** (types listed in `tests/regression.test.mjs` `AUDIT_EVENT_TYPES`).
 * **Live updates (realtime):** other users' changes appear without reload (`src/realtime/`: `useRealtimeTables` re-fetches a table
   on any change, `liveRecord`, `coalesce`; migrations 064, 067).
+  **Scale to 200 users, phase 1 (owner 2026-12-17 16:45 / 18:22, client side only, same screens):**
+  `realtime/scale.js` — `realtimeReconnectDelay` (socket reconnect 0.5–1.5 × 1/2/5/10/20/30 s, passed as
+  `reconnectAfterMs` in `supabase/client.js`), `makeCatchUpScheduler` (catch-up on visible / online / channel back:
+  0–5 s jitter, never twice within 60 s, a request inside the gap runs when it ends; `{ immediate: true }` for a user
+  refresh; login hydration counts as the first run; each refetch once even when two tables share it),
+  `makeHiddenTabPauser` (hidden 2 min → `removeChannel`; visible → rejoin on a new topic `erp-realtime-<n>`, catch-up
+  after SUBSCRIBED; old-channel events ignored by a generation number). Events are coalesced per REFETCH (items +
+  stock_movements → one reload) in a 1–2 s window with per-burst jitter (`coalesce.js` `jitter`). Local mode's
+  storage-event sync follows the same hidden-tab rule (App.jsx). Test seam `window.__erpRealtimeSim = { hideAfterMs, log }`
+  (e2e only). `utils/idleCache.js` — big-table cache writes (items, machines, hand-overs, jobs, inward, outward, POs,
+  pending, attachments, checklist responses, BOMs, settings) in `requestIdleCallback`; reads flush first, a direct
+  write wins, flushed on pagehide. `utils/settingsStamp.js` `decideSettingsReread` + `settingsStore.loadSettingsIfChanged`
+  — the catch-up reads `settings.updated_at` first and the ~768 KB row only when it changed (super admin; other roles
+  cannot read updated_at under RLS 053 and read the row as before — phase 2 adds a version RPC). `auth/sessionDecisions.js`
+  `accountCheckDue` / `rolesUsersReloadDue` — focus / visible re-check at most once per 5 min (refused write: 30 s,
+  timer: 5 min), roles + users re-read at most once per 5 min. Tests `tests/scale200Phase1.test.mjs`,
+  e2e `tests/e2e/hidden-tab-catchup.mjs` (390 / 1366 / 1920 × admin + staff). Load model `tests/load/run.mjs --client`.
 * **Local mode:** every store also works on localStorage when Supabase is off (`config/env.js` `isSupabaseEnabled`).
 * **Dates are IST** (`stores/localDate.js`, `utils/vendorOnTime.js:20`).
 * **Keyboard access for clickable rows / cards** (2026-12-07): the Item Master row, Order Pipeline PO search row,

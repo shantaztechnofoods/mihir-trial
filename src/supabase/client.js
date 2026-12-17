@@ -12,6 +12,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { SUPABASE_URL, SUPABASE_ANON_KEY, isSupabaseEnabled, IS_PROD } from "../config/env.js";
 import { makeTimeoutFetch } from "./timeoutFetch.js";
+import { realtimeReconnectDelay } from "../realtime/scale.js";
 
 let _client = null;
 let _initLogged = false;
@@ -36,6 +37,10 @@ export function getSupabase() {
       // 2026-12-06 (weak-wifi safety) — a hung request becomes an error after
       // 20 s (uploads 120 s, Edge Functions 60 s) instead of spinning forever.
       global: { fetch: makeTimeoutFetch(typeof fetch === "function" ? fetch.bind(globalThis) : null) },
+      // 2026-12-17 (scale to 200 users) — the realtime socket's reconnect wait has
+      // random jitter (0.5–1.5 × 1 s, 2 s, 5 s, 10 s, 20 s, 30 s), so 200 tablets
+      // that lost the socket together do not all reconnect in the same second.
+      realtime: { reconnectAfterMs: (tries) => realtimeReconnectDelay(tries) },
     });
     if (typeof console !== "undefined") {
       console.info("[supabase] client initialized OK", { url: SUPABASE_URL.slice(0, 40) + "…" });

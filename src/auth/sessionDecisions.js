@@ -85,6 +85,31 @@ export function decideSessionLoad({ loadedUserId = null, sessUserId = null, fail
 
 export const ACCOUNT_RECHECK_MS = 5 * 60 * 1000;
 export const ACCOUNT_RECHECK_MIN_GAP_MS = 30 * 1000;
+// 2026-12-17 (owner 16:45 / 18:22, scale to 200 users) — window focus / tab visible
+// re-checks the account at most once per 5 minutes (it used to be every 30 s, and
+// every ok check also re-downloaded ALL roles and ALL users). The 5-minute timer
+// keeps running; a refused write still re-checks after 30 s (ACCOUNT_RECHECK_MIN_GAP_MS).
+// Roles + users are re-read at most once per 5 minutes too.
+export const ACCOUNT_FOCUS_RECHECK_GAP_MS = 5 * 60 * 1000;
+export const ROLES_USERS_RELOAD_GAP_MS = 5 * 60 * 1000;
+const ACCOUNT_TIMER_SLACK_MS = 5000;   // setInterval drifts a little
+
+/**
+ * Is an account re-check due?  trigger: "focus" (window focus / tab visible),
+ * "timer" (the 5-minute interval) or "denied" (a write was refused — check soon).
+ * `lastCheck` = when the account was last checked or loaded (0 = never).
+ */
+export function accountCheckDue({ now, lastCheck = 0, trigger = "focus" } = {}) {
+  const since = now - (Number(lastCheck) || 0);
+  if (trigger === "denied") return since >= ACCOUNT_RECHECK_MIN_GAP_MS;
+  if (trigger === "timer") return since >= ACCOUNT_RECHECK_MS - ACCOUNT_TIMER_SLACK_MS;
+  return since >= ACCOUNT_FOCUS_RECHECK_GAP_MS;
+}
+
+/** After an ok re-check: re-read the roles map and the user list only every 5 minutes. */
+export function rolesUsersReloadDue({ now, lastReload = 0 } = {}) {
+  return now - (Number(lastReload) || 0) >= ROLES_USERS_RELOAD_GAP_MS;
+}
 export const DEACTIVATED_MSG = "Your account has been deactivated. Contact your administrator.";
 export const SESSION_ENDED_MSG = "Your session has ended. Please sign in again.";
 export const PROFILE_MISSING_MSG = "User profile missing in database. Contact your administrator.";

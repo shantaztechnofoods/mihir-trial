@@ -10,6 +10,7 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
+import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_handovers";
 
@@ -104,7 +105,7 @@ function isMissingColumnError(err) {
 }
 
 function getLocal() { return readLocalJson(LOCAL_KEY, []); }
-function setLocal(a) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} }
+function setLocal(a) { dropCacheWrite(LOCAL_KEY); try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} }
 
 // Returns all handovers, newest-first.
 // Migration 036 — a production head releases a machine from the rack to the
@@ -148,7 +149,7 @@ export async function fetchHandovers() {
   // 2026-12-06 (weak-wifi) — flagged `stale` (see machinesStore.markStaleList).
   if (error) { console.error("[handovers:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
-  setLocal(out);
+  scheduleCacheWrite(LOCAL_KEY, out);   // 2026-12-17 (scale): cache written when idle
   console.info("[handovers:load] supabase ok", { count: out.length });
   return out;
 }

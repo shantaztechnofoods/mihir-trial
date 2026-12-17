@@ -102,7 +102,10 @@ PATH_MAP = [
     (r"^src/(world-ui\.css|index\.css|utils/worldMotion|shared/(ui/Count|motion/))", ["frame-budget", "inp-guard"] + SMOKE),
     (r"^(src/main\.jsx|src/app/(LoginPage|loginBoot|loadApp)|src/shared/components/(LoginBrand3D|shantazLogo)|src/auth/AuthContext|scripts/vite-login-boot|index\.html|vite\.config)", ["login-speed", "login-ease"] + SMOKE),
     (r"^tests/e2e/lib/", SMOKE),
-    (r"^src/realtime/|liveSync", ["live-sync"]),
+    (r"^src/realtime/|liveSync", ["live-sync", "hidden-tab-catchup"]),
+    # 2026-12-17 (owner 16:45 / 18:22, scale to 200 users) — hidden tab leaves the live channel, rejoins + catches up;
+    # big cache writes when idle; settings updated_at short-circuit
+    (r"^(src/utils/(idleCache|settingsStamp)|src/stores/settingsStore|tests/e2e/hidden-tab-catchup)", ["hidden-tab-catchup", "live-sync", "offline"]),
     # 2026-12-07 a page opened offline stays in the app (no reload) → offline-page-load
     (r"^(src/utils/lazyImport|src/shared/components/OfflineRetry|src/app/lazyPages|tests/e2e/offline-page-load)", ["offline-page-load", "offline"]),
     (r"online|offline", ["offline", "offline-draft"]),

@@ -22,7 +22,7 @@ import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByTyp
 import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE } from "../utils/stockEntryUndo.js";
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
-import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
+import { loadSettings, saveSettings, saveSettingsKeys, loadSettingsIfChanged } from "../stores/settingsStore.js";
 import { adminSettingsPatch, settingsSaveRefusal } from "../utils/adminSettingsKeys.js";
 import { rollbackSettings } from "../utils/settingsRollback.js";
 import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel, withLiveWorkCalendar } from "../utils/workDays.js";
@@ -45,6 +45,7 @@ import { fetchPendingItems } from "../stores/pendingItemsStore.js";
 import { fetchAllAttachments, uploadAttachment, deleteAttachment } from "../stores/attachmentsStore.js";
 import { fetchRatings } from "../stores/ratingsStore.js";
 import { useRealtimeTables } from "../realtime/useRealtimeTables.js";
+import { makeHiddenTabPauser, hiddenUnsubscribeMs, reportRealtimeSim } from "../realtime/scale.js";
 import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
 // perf/smooth-ops (2026-12-14): a realtime refetch that changed nothing keeps the same list (no re-render).
 import { adoptShared } from "../realtime/shareStructure.js";
@@ -650,7 +651,9 @@ export default function App() {
   // Same refetch-whole-table, latest-wins shape as the handlers above.
   const rtBoms      = useCallback(() => { latestRef.current.boms(fetchBOMs(), (b) => { if (b && !isStaleList(b) && Object.keys(b).length > 0) setBomDefs(adoptShared(b)); }); }, []);
   const rtTemplates = useCallback(() => { latestRef.current.templates(fetchTemplates(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setChecklistTemplates(adoptShared(x)); }); }, []);
-  const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
+  // 2026-12-17 (scale) — a catch-up (wake / back online) reads updated_at first and the
+  // ~768 KB row only when it changed; a realtime settings event always reads the row.
+  const rtSettings  = useCallback((payload) => { latestRef.current.settings(payload?.eventType === "CATCH_UP" ? loadSettingsIfChanged() : loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
   const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(adoptShared(x)); }); }, []);
   const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(adoptShared(x)); }); }, []);
   // 2026-11-03 — local (offline-dev) mode has no realtime channel: pick up a
@@ -675,7 +678,41 @@ export default function App() {
       if (v) setters[e.key](v);
     };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
+    // 2026-12-17 (scale, phase 1) — same hidden-tab rule as the Supabase channel
+    // (src/realtime/useRealtimeTables.js): hidden 2 minutes → stop listening;
+    // visible again → listen again and catch up by reading every synced key once.
+    let listening = true;
+    let seen = {};   // each synced key's stored text when the listener stopped
+    const readRaw = (key) => { try { return localStorage.getItem(key); } catch { return null; } };
+    const pauser = makeHiddenTabPauser({
+      hideAfterMs: hiddenUnsubscribeMs(),
+      onPause: () => {
+        if (listening) { window.removeEventListener("storage", onStorage); listening = false; }
+        seen = {};
+        for (const key of Object.keys(setters)) seen[key] = readRaw(key);
+        reportRealtimeSim({ state: "paused", mode: "local" });
+      },
+      onResume: () => {
+        if (!listening) { window.addEventListener("storage", onStorage); listening = true; }
+        reportRealtimeSim({ state: "live", mode: "local" });
+        for (const key of Object.keys(setters)) {
+          const raw = readRaw(key);
+          if (raw === seen[key]) continue;   // unchanged while hidden
+          const v = raw == null ? null : parseLocalSync(key, raw);
+          if (v) setters[key](v);
+        }
+        seen = {};
+        reportRealtimeSim({ state: "catch-up", why: "rejoined", mode: "local" });
+      },
+    });
+    const onVis = () => { if (document.visibilityState === "hidden") pauser.hidden(); else pauser.visible(); };
+    document.addEventListener("visibilitychange", onVis);
+    if (document.visibilityState === "hidden") pauser.hidden();
+    return () => {
+      pauser.dispose();
+      document.removeEventListener("visibilitychange", onVis);
+      if (listening) window.removeEventListener("storage", onStorage);
+    };
   }, []);
   // Migration 053 — the four Machine Tracker side tables. Same shape as the
   // login hydration below; also used as the rollback path when one of these

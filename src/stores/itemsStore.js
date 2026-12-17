@@ -9,6 +9,7 @@ import { cleanGroupedRows } from "../utils/safeList.js";
 import { recordMovement, inferMovementType } from "./stockMovementsStore.js";
 import { localIsoDate } from "./localDate.js";
 import { archivedItemsFromGrouped, withoutArchivedItems, archiveItemRow, restoreItemRow, isItemArchived } from "../utils/archive.js";
+import { scheduleCacheWrite, dropCacheWrite, flushCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_items";
 
@@ -137,6 +138,7 @@ function historyFromRow(r) {
 
 // ─── localStorage helpers (fallback path) ──────────────────────────────────
 function getLocal() {
+  flushCacheWrite(LOCAL_KEY);   // 2026-12-17 (scale): a pending idle cache write lands first
   try { const s = localStorage.getItem(LOCAL_KEY); if (s) {
     const parsed = JSON.parse(s);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return cleanGroupedRows(parsed);   // 2026-12-09 (H2): drop null rows
@@ -148,6 +150,7 @@ const LOCAL_ARCHIVED_KEY = "erp_items_archived";
 function getLocalArchived() { const v = readLocalJson(LOCAL_ARCHIVED_KEY, []); return Array.isArray(v) ? v : []; }
 function setLocalArchived(list) { try { localStorage.setItem(LOCAL_ARCHIVED_KEY, JSON.stringify(list)); } catch {} }
 function setLocal(grouped) {
+  dropCacheWrite(LOCAL_KEY);
   try { localStorage.setItem(LOCAL_KEY, JSON.stringify(grouped)); } catch {}
 }
 // Local mode: is `code` held by any stored row (active, flagged archived, or
@@ -196,7 +199,7 @@ export async function fetchItems() {
     if (!grouped[item.category]) grouped[item.category] = [];
     grouped[item.category].push(item);
   }
-  setLocal(grouped); // cache
+  scheduleCacheWrite(LOCAL_KEY, grouped); // cache — 2026-12-17 (scale): written when idle
   const total = (data || []).length;
   console.info("[items:load] supabase ok", { categories: Object.keys(grouped).length, items: total });
   return grouped;
