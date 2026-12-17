@@ -1,0 +1,515 @@
+{
+ "_README": [
+  "Chunk size budgets (owner 2026-12-17 16:32: \"the ERP must never get slower — if a change makes it slow, it must not go to Live\").",
+  "RULE: raising any budget below, removing a chunk's budget, or raising headroomPct / minHeadroomBytes needs the OWNER'S YES in chat:",
+  "the PR must carry the label owner-approved-logic AND a body line Owner approval: <date> <time> \"<owner's words>\" (checked by scripts/logic-lock.mjs, rule e).",
+  "Adding a budget for a NEW chunk is allowed without approval: node scripts/size-budget.mjs --add-new (size + 8%, at least + 1 KB).",
+  "A chunk that no longer exists keeps its entry (it is only reported as stale); never delete entries to make room.",
+  "Keys: the chunk's source module (src/modules/inward/index.js), chunk:<name> for vendor/shared chunks, <key>.css for CSS. Sizes in bytes (raw, gzip level 9)."
+ ],
+ "measuredOn": "2026-12-17",
+ "headroomPct": 8,
+ "minHeadroomBytes": 1024,
+ "chunks": {
+  "chunk:App": {
+   "kind": "shared",
+   "raw": 568200,
+   "gz": 169175
+  },
+  "chunk:App.css": {
+   "kind": "shared-css",
+   "raw": 36364,
+   "gz": 8279
+  },
+  "chunk:ArchivedSection": {
+   "kind": "shared",
+   "raw": 4174,
+   "gz": 2447
+  },
+  "chunk:BackGuard": {
+   "kind": "shared",
+   "raw": 3555,
+   "gz": 2237
+  },
+  "chunk:BomFields": {
+   "kind": "shared",
+   "raw": 8585,
+   "gz": 3742
+  },
+  "chunk:DataHealthPanel": {
+   "kind": "shared",
+   "raw": 5393,
+   "gz": 2633
+  },
+  "chunk:DebouncedSearchInput": {
+   "kind": "shared",
+   "raw": 1805,
+   "gz": 1444
+  },
+  "chunk:HistoryPage": {
+   "kind": "shared",
+   "raw": 169375,
+   "gz": 48098
+  },
+  "chunk:HistoryPage.css": {
+   "kind": "shared-css",
+   "raw": 26541,
+   "gz": 5972
+  },
+  "chunk:ItemSearchSelect": {
+   "kind": "shared",
+   "raw": 5854,
+   "gz": 3243
+  },
+  "chunk:MoreRowsNote": {
+   "kind": "shared",
+   "raw": 2428,
+   "gz": 1802
+  },
+  "chunk:OrgLayout": {
+   "kind": "shared",
+   "raw": 2364,
+   "gz": 1535
+  },
+  "chunk:POSettings": {
+   "kind": "shared",
+   "raw": 14444,
+   "gz": 5544
+  },
+  "chunk:POSettings.css": {
+   "kind": "shared-css",
+   "raw": 4500,
+   "gz": 2056
+  },
+  "chunk:PendingJobRows": {
+   "kind": "shared",
+   "raw": 15699,
+   "gz": 4552
+  },
+  "chunk:PriceHistory": {
+   "kind": "shared",
+   "raw": 15038,
+   "gz": 6090
+  },
+  "chunk:RoomEnvironment": {
+   "kind": "vendor",
+   "raw": 563960,
+   "gz": 144272
+  },
+  "chunk:RoundedBoxGeometry": {
+   "kind": "vendor",
+   "raw": 2566,
+   "gz": 1722
+  },
+  "chunk:SuccessTick": {
+   "kind": "shared",
+   "raw": 2072,
+   "gz": 1668
+  },
+  "chunk:UndoEntryControl": {
+   "kind": "shared",
+   "raw": 3523,
+   "gz": 2237
+  },
+  "chunk:VoiceNote": {
+   "kind": "shared",
+   "raw": 10347,
+   "gz": 4844
+  },
+  "chunk:charts": {
+   "kind": "vendor",
+   "raw": 543691,
+   "gz": 142006
+  },
+  "chunk:check": {
+   "kind": "vendor",
+   "raw": 1353,
+   "gz": 1292
+  },
+  "chunk:chevron-down": {
+   "kind": "vendor",
+   "raw": 1357,
+   "gz": 1291
+  },
+  "chunk:chevron-right": {
+   "kind": "vendor",
+   "raw": 1359,
+   "gz": 1294
+  },
+  "chunk:circle-check": {
+   "kind": "vendor",
+   "raw": 1439,
+   "gz": 1340
+  },
+  "chunk:copy": {
+   "kind": "vendor",
+   "raw": 1465,
+   "gz": 1358
+  },
+  "chunk:csvSafe": {
+   "kind": "shared",
+   "raw": 1334,
+   "gz": 1257
+  },
+  "chunk:displayDay": {
+   "kind": "shared",
+   "raw": 1448,
+   "gz": 1333
+  },
+  "chunk:gst": {
+   "kind": "shared",
+   "raw": 5641,
+   "gz": 2485
+  },
+  "chunk:haptics": {
+   "kind": "shared",
+   "raw": 8440,
+   "gz": 4125
+  },
+  "chunk:index@npm:sonner/dist/index.mjs": {
+   "kind": "vendor",
+   "raw": 37988,
+   "gz": 10901
+  },
+  "chunk:index@src/modules/dashboard/DashboardPage.jsx": {
+   "kind": "shared",
+   "raw": 63459,
+   "gz": 18775
+  },
+  "chunk:index@src/modules/dashboard/DashboardPage.jsx.css": {
+   "kind": "shared-css",
+   "raw": 45705,
+   "gz": 8195
+  },
+  "chunk:index@src/modules/outward/OutwardPage.jsx": {
+   "kind": "shared",
+   "raw": 54678,
+   "gz": 15367
+  },
+  "chunk:index@src/modules/outward/OutwardPage.jsx.css": {
+   "kind": "shared-css",
+   "raw": 1105,
+   "gz": 1112
+  },
+  "chunk:loadXlsx": {
+   "kind": "shared",
+   "raw": 1131,
+   "gz": 1139
+  },
+  "chunk:machineStages": {
+   "kind": "shared",
+   "raw": 1442,
+   "gz": 1267
+  },
+  "chunk:minus": {
+   "kind": "vendor",
+   "raw": 1346,
+   "gz": 1287
+  },
+  "chunk:phone-call": {
+   "kind": "vendor",
+   "raw": 4529,
+   "gz": 2158
+  },
+  "chunk:poAnalytics": {
+   "kind": "shared",
+   "raw": 3330,
+   "gz": 2178
+  },
+  "chunk:poTemplate": {
+   "kind": "shared",
+   "raw": 14668,
+   "gz": 5536
+  },
+  "chunk:poZeroRate": {
+   "kind": "shared",
+   "raw": 2402,
+   "gz": 1759
+  },
+  "chunk:react-vendor": {
+   "kind": "vendor",
+   "raw": 229310,
+   "gz": 73038
+  },
+  "chunk:reportMaster": {
+   "kind": "shared",
+   "raw": 4376,
+   "gz": 2243
+  },
+  "chunk:rotate-ccw-clock": {
+   "kind": "vendor",
+   "raw": 1495,
+   "gz": 1368
+  },
+  "chunk:rowKeys": {
+   "kind": "shared",
+   "raw": 1323,
+   "gz": 1254
+  },
+  "chunk:safeUrl": {
+   "kind": "shared",
+   "raw": 2038,
+   "gz": 1423
+  },
+  "chunk:send": {
+   "kind": "vendor",
+   "raw": 1519,
+   "gz": 1382
+  },
+  "chunk:storage": {
+   "kind": "shared",
+   "raw": 2981,
+   "gz": 2104
+  },
+  "chunk:supabase": {
+   "kind": "vendor",
+   "raw": 226339,
+   "gz": 58560
+  },
+  "chunk:useRowMotion": {
+   "kind": "shared",
+   "raw": 3050,
+   "gz": 2055
+  },
+  "chunk:useTabIndicator": {
+   "kind": "shared",
+   "raw": 5313,
+   "gz": 2757
+  },
+  "chunk:vendorOnTime": {
+   "kind": "shared",
+   "raw": 1919,
+   "gz": 1565
+  },
+  "chunk:vendorPreference": {
+   "kind": "shared",
+   "raw": 1501,
+   "gz": 1320
+  },
+  "chunk:voiceNote": {
+   "kind": "shared",
+   "raw": 6213,
+   "gz": 3510
+  },
+  "chunk:whatsapp": {
+   "kind": "shared",
+   "raw": 3258,
+   "gz": 2137
+  },
+  "chunk:x": {
+   "kind": "vendor",
+   "raw": 1383,
+   "gz": 1302
+  },
+  "chunk:xlsx": {
+   "kind": "vendor",
+   "raw": 539936,
+   "gz": 175823
+  },
+  "css:motion3-lists.css": {
+   "kind": "shared-css",
+   "raw": 2511,
+   "gz": 1632
+  },
+  "css:priceHistory.css": {
+   "kind": "shared-css",
+   "raw": 13203,
+   "gz": 3967
+  },
+  "index.html": {
+   "kind": "entry",
+   "raw": 201223,
+   "gz": 64996
+  },
+  "index.html.css": {
+   "kind": "entry-css",
+   "raw": 470617,
+   "gz": 83604
+  },
+  "src/app/layout/partSerialIndex.js": {
+   "kind": "page",
+   "raw": 3520,
+   "gz": 2301
+  },
+  "src/app/layout/searchVoice.js": {
+   "kind": "page",
+   "raw": 7862,
+   "gz": 4426
+  },
+  "src/modules/ai-assistant/index.js": {
+   "kind": "page",
+   "raw": 8784,
+   "gz": 4220
+  },
+  "src/modules/analytics/index.js": {
+   "kind": "page",
+   "raw": 10839,
+   "gz": 4395
+  },
+  "src/modules/audit-trail/index.js": {
+   "kind": "page",
+   "raw": 24918,
+   "gz": 7915
+  },
+  "src/modules/audit-trail/index.js.css": {
+   "kind": "page-css",
+   "raw": 1336,
+   "gz": 1231
+  },
+  "src/modules/bom/index.js": {
+   "kind": "page",
+   "raw": 153608,
+   "gz": 43048
+  },
+  "src/modules/dashboard/Line3DView.jsx": {
+   "kind": "page",
+   "raw": 24467,
+   "gz": 10061
+  },
+  "src/modules/dashboard/Line3DView.jsx.css": {
+   "kind": "page-css",
+   "raw": 13880,
+   "gz": 4124
+  },
+  "src/modules/dashboard/line3d.js": {
+   "kind": "page",
+   "raw": 35364,
+   "gz": 13943
+  },
+  "src/modules/inward/index.js": {
+   "kind": "page",
+   "raw": 20904,
+   "gz": 7948
+  },
+  "src/modules/inward/index.js.css": {
+   "kind": "page-css",
+   "raw": 1177,
+   "gz": 1158
+  },
+  "src/modules/item-master/index.js": {
+   "kind": "page",
+   "raw": 123258,
+   "gz": 32472
+  },
+  "src/modules/item-master/index.js.css": {
+   "kind": "page-css",
+   "raw": 8742,
+   "gz": 2961
+  },
+  "src/modules/machine-tracker/Machine3DSheet.jsx": {
+   "kind": "page",
+   "raw": 6575,
+   "gz": 3365
+  },
+  "src/modules/machine-tracker/index.js": {
+   "kind": "page",
+   "raw": 459183,
+   "gz": 127420
+  },
+  "src/modules/machine-tracker/index.js.css": {
+   "kind": "page-css",
+   "raw": 94500,
+   "gz": 17565
+  },
+  "src/modules/machine-tracker/machine3dScene.js": {
+   "kind": "page",
+   "raw": 10339,
+   "gz": 5195
+  },
+  "src/modules/order-pipeline/POModal.jsx": {
+   "kind": "page",
+   "raw": 35027,
+   "gz": 10786
+  },
+  "src/modules/order-pipeline/index.js": {
+   "kind": "page",
+   "raw": 89225,
+   "gz": 20617
+  },
+  "src/modules/pending-stock/index.js": {
+   "kind": "page",
+   "raw": 34967,
+   "gz": 10692
+  },
+  "src/modules/reports/index.js": {
+   "kind": "page",
+   "raw": 117390,
+   "gz": 34261
+  },
+  "src/modules/settings/index.js": {
+   "kind": "page",
+   "raw": 96558,
+   "gz": 27020
+  },
+  "src/modules/settings/index.js.css": {
+   "kind": "page-css",
+   "raw": 2465,
+   "gz": 1629
+  },
+  "src/modules/users-roles/index.js": {
+   "kind": "page",
+   "raw": 84568,
+   "gz": 25634
+  },
+  "src/modules/users-roles/index.js.css": {
+   "kind": "page-css",
+   "raw": 36203,
+   "gz": 7762
+  },
+  "src/modules/vendors/index.js": {
+   "kind": "page",
+   "raw": 44072,
+   "gz": 12241
+  },
+  "src/modules/vendors/index.js.css": {
+   "kind": "page-css",
+   "raw": 1122,
+   "gz": 1108
+  },
+  "src/modules/whatsapp/index.js": {
+   "kind": "page",
+   "raw": 65781,
+   "gz": 16664
+  },
+  "src/shared/components/LoginBrand3D.jsx": {
+   "kind": "page",
+   "raw": 62112,
+   "gz": 20971
+  },
+  "src/shared/festive/festiveArt.js": {
+   "kind": "page",
+   "raw": 14053,
+   "gz": 5700
+  },
+  "src/shared/festive/festiveArt.js.css": {
+   "kind": "page-css",
+   "raw": 15120,
+   "gz": 4556
+  },
+  "src/shared/sentrySdk.js": {
+   "kind": "page",
+   "raw": 179880,
+   "gz": 61449
+  },
+  "src/shared/ui/AppToaster.jsx": {
+   "kind": "page",
+   "raw": 6085,
+   "gz": 3136
+  },
+  "src/shared/ui/AppToaster.jsx.css": {
+   "kind": "page-css",
+   "raw": 2849,
+   "gz": 1680
+  },
+  "src/shared/ui/DataTable.jsx": {
+   "kind": "page",
+   "raw": 93047,
+   "gz": 27665
+  },
+  "src/stores/adminApi.js": {
+   "kind": "page",
+   "raw": 5584,
+   "gz": 3005
+  }
+ }
+}
