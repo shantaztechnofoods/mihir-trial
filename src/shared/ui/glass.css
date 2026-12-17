@@ -588,9 +588,9 @@
 
   /* 5 · build badge: small and muted, in the sidebar footer margin */
   html body #erp-build-badge, html body:has(.mt-premium) #erp-build-badge {
-    top: auto !important; right: auto !important; left: 22px !important; bottom: 1px !important;
+    top: auto !important; right: auto !important; left: 22px !important; bottom: 0 !important;
     background: transparent !important; box-shadow: none !important; color: var(--g-side-tx2) !important;
-    font-size: 8px !important; line-height: 10px !important; padding: 0 !important; opacity: 1 !important;
+    font-size: 8px !important; line-height: 8px !important; padding: 0 !important; opacity: 1 !important;
   }
   @media (max-width: 767.98px) {
     html body #erp-build-badge, html body:has(.mt-premium) #erp-build-badge { left: 50% !important; transform: translateX(-50%); bottom: 1px !important; }
@@ -1079,4 +1079,14 @@
 @media screen {
   html body .app-shell [data-mt-today] .mt-today-stats { margin: 0 10px 0 2px; font-size: 14px; }
   html body .app-shell [data-mt-today] .mt-today-stats .mtx-today-lead { display: none; }
+}
+
+/* 2026-12-17 (owner 11:15, Live screenshot): when the sidebar menu is scrolled, a section heading
+   ("Transactions") was cut in half under the Search row. The top 14 px of the menu now fades out,
+   so text slides away softly instead of being sliced. Build tag (rule 5 above) moved to bottom 0 /
+   8 px line so it no longer overlaps the sidebar panel's bottom edge. */
+html body .app-sidebar nav {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
+  padding-top: 14px;
 }
