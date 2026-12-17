@@ -14,6 +14,8 @@ import { useEffect, useRef } from "react";
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { makeCoalescer } from "./coalesce.js";
+import { makeCatchUp, makeHiddenClock, shouldReconnect, ensureRealtimeConnected } from "./wakeUp.js";
+import { reportSelfHeal } from "../shared/sentry.js";
 
 // 2026-11-04 — every handler below refetches its WHOLE table. A single BOM
 // issue writes dozens of stock_movements / items rows; without coalescing,
@@ -95,25 +97,38 @@ export function useRealtimeTables({
   useEffect(() => {
     if (!isSupabaseEnabled()) return;
     if (typeof document === "undefined" || typeof window === "undefined") return;
-    let timer = null;
-    const catchUp = (why) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        console.info(`[realtime] catch-up refetch (${why})`);
-        for (const [name, cb] of Object.entries(cbRef.current)) {
-          if (typeof cb !== "function") continue;
-          try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
-        }
-      }, 400);
-    };
+    // 2026-12-17 (feat/self-healing-errors): the debounce is realtime/wakeUp.js
+    // makeCatchUp (same 400 ms, unit-tested: online + visible together = ONE refetch).
+    // Waking after > 2 min hidden, or "online", also reconnects a dropped realtime
+    // socket (no new channel, so no duplicate subscription) and reports self_heal.
+    const runner = makeCatchUp((why) => {
+      console.info(`[realtime] catch-up refetch (${why})`);
+      for (const [name, cb] of Object.entries(cbRef.current)) {
+        if (typeof cb !== "function") continue;
+        try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
+      }
+    });
+    const catchUp = (why) => runner.trigger(why);
     catchUpRef.current = catchUp;
-    const onVis = () => { if (document.visibilityState === "visible") catchUp("visible"); };
-    const onOnline = () => catchUp("online");
+    const hidden = makeHiddenClock();
+    const wake = (why, hiddenMs) => {
+      if (!shouldReconnect(why, hiddenMs)) return;
+      const reconnected = ensureRealtimeConnected(getSupabase());
+      const d = { why, hidden_s: Math.round((hiddenMs || 0) / 1000) };
+      // A dropped socket that came back is an event; the routine wake-up refetch is only a breadcrumb.
+      try { reportSelfHeal(reconnected ? "realtime_reconnect" : "catch_up_refetch", d, { breadcrumbOnly: !reconnected }); } catch { /* best effort */ }
+    };
+    const onVis = () => {
+      if (document.visibilityState !== "visible") { hidden.hide(); return; }
+      const ms = hidden.wake();
+      wake("visible", ms);
+      catchUp("visible");
+    };
+    const onOnline = () => { wake("online", 0); catchUp("online"); };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("online", onOnline);
     return () => {
-      if (timer) clearTimeout(timer);
+      runner.cancel();
       catchUpRef.current = null;
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("online", onOnline);

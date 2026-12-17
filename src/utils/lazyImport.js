@@ -10,6 +10,7 @@
 //    blocks a second reload inside RELOAD_WINDOW_MS — still no reload loop.
 //  * any error reloaded the page; now only a chunk-load failure does. A real
 //    bug inside a module is thrown straight to the error boundary.
+import { decideUpdateReload } from "./selfHeal.js";
 const FLAG = "erp_chunk_reload";
 export const RELOAD_WINDOW_MS = 30_000;
 
@@ -91,6 +92,8 @@ let sawOffline = false;
 // they used to go straight to the reload instead of the backoff retries.
 /** Record that this tab has been offline (called on the browser's "offline" event). */
 export function noteWentOffline() { sawOffline = true; }
+/** True once this tab has been offline (utils/selfHeal.js leaves those reloads to importWithReload). */
+export function hasBeenOffline() { return sawOffline; }
 try {
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("offline", noteWentOffline);
 } catch { /* no window events: nothing to listen to */ }
@@ -312,7 +315,12 @@ function importWithReloadInner(load, recoverDelays, importUrl) {
           }
         }
         if (realBug) throw realBug;
-        if (shouldReloadForChunkError(e, sessionStorage)) {
+        // 2026-12-17 (feat/self-healing-errors): the one reload now goes through
+        // decideUpdateReload (utils/selfHeal.js) — same 30-second guard, plus: never
+        // while the worker has unsaved input on screen ("New version ready — tap to
+        // refresh" instead), the "Updated to the latest version" note after it, and
+        // a self_heal=true report to Sentry.
+        if (decideUpdateReload(e, { storage: sessionStorage, why: sawOffline ? "after_offline" : "page" }) === "reload") {
           showReloadNotice(sawOffline);                        // say what is happening before the page goes
           reloadAfterPaint();
           return new Promise(() => {});

@@ -84,6 +84,18 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   no page was opened during the outage. Only when that fails too (new build 404, cycle) does the existing reload-once run, after a
   notice "Reconnecting…" / "Loading the latest ERP…" — "The page reloads in a moment. Drafts saved on this device come back after
   it." (`showReloadNotice`); the reload-loop guard is unchanged. Tests `tests/lazyImportRecover.test.mjs`.
+  **Self-healing** (2026-12-17, feat/self-healing-errors, owner 16:29 / 16:32; `utils/selfHeal.js`, `startSelfHeal` in `main.jsx`):
+  the one stale-build reload now goes through `decideUpdateReload` (same 30 s guard) — never while a field the worker typed into is
+  still on screen and not empty (`hasUnsavedInput`, or `data-erp-unsaved="true"`): a button "New version ready — tap to refresh"
+  shows instead (`showUpdateReadyPrompt`); after the automatic reload a calm "Updated to the latest version" note shows once
+  (`announceUpdateIfReloaded`). `vite:preloadError` (on-demand code outside `importWithReload`: charts, Excel, 3D) is handled 5 s
+  later through the same guard, never offline or after the tab was offline (`installPreloadErrorHandler`). **Page error boundary**
+  (`shared/components/PageErrorBoundary.jsx`): on a render crash it shows "Fixing this page…" and remounts the page once after 1 s
+  (`mayAutoRetry`, once per 30 s); a second crash shows the unchanged error screen and buttons. **Realtime wake-up**
+  (`realtime/wakeUp.js`): the existing catch-up refetch (online / visible, debounced to ONE round, `makeCatchUp`) also reconnects a
+  dropped realtime socket after > 2 min hidden or on "online" (`ensureRealtimeConnected`, same channel — no duplicate subscription).
+  Every heal is reported to Sentry tagged `self_heal=true`, level info, max 3 events per kind per page load (`reportSelfHeal`).
+  Tests `tests/selfHeal.test.mjs`, e2e `tests/e2e/self-heal.mjs`.
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"
