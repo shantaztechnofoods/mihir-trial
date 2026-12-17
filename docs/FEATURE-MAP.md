@@ -773,6 +773,17 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`jumpToList`); rack states read Empty · Filled · In assembly · Assembled and the tile is **Waiting release**; the Accept screen marks
   **Signed ✓** when the pen lifts (`SignaturePad` `onInk`; Save Signature unchanged); the Trial Certificate phone step bar has named 44 px
   chips. Test `tests/mtUiPolish1.test.mjs`.
+* **Use my saved signature** (owner 2026-12-17 14:04): the shared `SignaturePad` takes `offerSaved`, set ONLY on the Accept signature
+  box (`MachinePage.jsx`). Never on the Trial Certificate pads (Trial By / Check By / Assisted By are different people — coordinator
+  decision 2026-12-17; guarded in `tests/savedSignature.test.mjs`) and never on the part-received pad. A **Save my signature** tick under the pad
+  (`data-save-my-signature`, off by default) keeps the signed-in user's signature on this device (`utils/savedSignature.js`, localStorage
+  `erp_saved_sig_<userId>`, no migration); next time a 56 px **Use my saved signature** button with a small preview
+  (`data-use-saved-signature`) fills the pad in one tap exactly as if drawn (same strokes, same SVG, same `onInk` / Save Signature, so the
+  hand-over stores what it always stored and Confirm enables as today); **Clear** draws fresh; **Forget saved signature**
+  (`data-forget-saved-signature`) removes it. Only the signed-in user's own is offered (`App.jsx` `onSignerChange` sets the signer;
+  sign-out or a user switch clears the previous user's; a sign-in drops anyone else's). The stored SVG is rebuilt from parsed strokes, never
+  shown as raw markup. Audit `signature_saved` / `signature_used_saved`.
+  Tests `tests/savedSignature.test.mjs`, `tests/e2e/saved-signature.mjs`.
 * **Active Builds card restored + polished** (owner 2026-12-16 00:08 / 00:12: "the earlier card was good — improve it, don't redesign";
   "every button visible, no More menu"): the 15 Dec "⋯ More" card menu and 6-stop card journey are gone. Every action is on the card again —
   Report Issue, Put on hold / Release hold, Delete, Finish → <Dept>, **Mark jobs done · N** (`data-card-jobs`, the drawer), Customer report,
