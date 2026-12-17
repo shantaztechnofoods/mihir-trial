@@ -159,7 +159,8 @@ export function createVendorsHandlers(shell) {
           const ures = await locked(`vendor-edit:${merged.id ?? ""}`, () => settle(updateVendor(merged)));
           if (ures?.success) {
             updated++;
-            setVendorList((prev) => prev.map((v) => v.id === merged.id ? (ures.vendor || merged) : v));
+            // A vendor only the fresh list had (saved on another device) is added, never dropped from the list.
+            setVendorList((prev) => (prev.some((v) => sameId(v.id, merged.id)) ? prev.map((v) => (sameId(v.id, merged.id) ? (ures.vendor || merged) : v)) : [...prev, ures.vendor || merged]));
             logAudit({ type: "vendor_edit", module: "Vendor", action: `Vendor Updated via Import: ${merged.name}`, ref: merged.name, vendor: merged.name });
           } else {
             failed++; failures.push({ name: row.name, error: ures?.error || "update failed" });

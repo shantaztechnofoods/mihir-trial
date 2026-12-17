@@ -263,7 +263,10 @@ export function createItemMasterHandlers(shell) {
             updated++;
             setItems((prev) => {
               const next = { ...prev };
-              next[existingCat] = (prev[existingCat] || []).map((it) => it.code === existing.code ? { ...ures.item, history: existing.history || [] } : it);
+              const row = { ...ures.item, history: existing.history || [] };
+              const list = prev[existingCat] || [];
+              // An item only the fresh list had (saved on another device) is added, never dropped from the list.
+              next[existingCat] = list.some((it) => it.code === existing.code) ? list.map((it) => (it.code === existing.code ? row : it)) : [...list, row];
               return next;
             });
             logAudit({ type: "inventory_edit", module: "Inventory", action: `Item Updated via Import: ${existing.name} (filled ${filled.join(", ")})`, ref: incomingCode, itemCode: incomingCode, itemName: existing.name });

@@ -56,12 +56,21 @@ for (const width of [390, 1366, 1920]) {
   await dlg.getByText(/1 new/).first().waitFor({ timeout: 8000 });
   ok(`${width} admin: preview says Acme Tools is new`, await dlg.getByText("Acme Tools").first().isVisible());
   await p.screenshot({ path: `${SHOT}/import-modal-admin-${width}.png` }).catch(() => {});
-  // Another device saves the same vendor while this window is open.
-  await p.evaluate(() => {
+  // Another device (a second tab: local mode syncs tabs through the storage event) saves the same
+  // vendor while this window is open.
+  // The other tab opens a plain same-origin file (a stylesheet), not the app, so nothing there
+  // writes its own copy of the list back.
+  const cssUrl = await p.evaluate(() => [...document.querySelectorAll("link[rel=stylesheet]")].map((l) => l.href).find((h) => h.startsWith(location.origin)) || location.origin + "/index.html");
+  const other = await ctx.newPage();
+  await other.goto(cssUrl, { waitUntil: "domcontentloaded" });
+  await other.evaluate(() => {
     const list = JSON.parse(localStorage.getItem("erp_vendors") || "[]");
     list.push({ id: "v_other_device", name: "Acme Tools", phone: "", status: "active", priority: "Approved", paymentTerms: "30 days" });
     localStorage.setItem("erp_vendors", JSON.stringify(list));
   });
+  await other.close();
+  await p.waitForFunction(() => JSON.parse(localStorage.getItem("erp_vendors") || "[]").some((v) => v.id === "v_other_device"), null, { timeout: 5000 }).catch(() => {});
+  await settle(p, 600);
   const importBtn = dlg.getByRole("button", { name: /^Import 1 Vendor$/ });
   ok(`${width} admin: Import button visible and inside the screen`, await importBtn.isVisible() && (await importBtn.boundingBox()).x + 10 < width);
   await importBtn.click();

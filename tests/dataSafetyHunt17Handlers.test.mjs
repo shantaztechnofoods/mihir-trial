@@ -185,6 +185,7 @@ test("#11 vendor import: one import at a time, and rows are de-duplicated agains
   assert.equal(called("createVendor").length, 0, "the vendor added on another device is not created twice");
   assert.equal(called("updateVendor").length, 1);
   assert.equal(r.updated, 1);
+  assert.deepEqual(h.st.vendorList.map((v) => v.id), ["v9"], "the vendor only the fresh list had is on the list now (local mode saves this list)");
 });
 
 // ── #11 Item import: locked + fresh list ──
@@ -202,7 +203,8 @@ test("#11 item import: one import at a time, and a row that now exists fills it 
   release();
   const r = await first;
   assert.equal(called("createItem").length, 0, "old code created B1-2");
-  assert.equal(r.updated + r.skipped, 1);
+  assert.equal(r.updated, 1);
+  assert.deepEqual((h.st.items.Mech || []).map((i) => [i.code, i.location]), [["B1", "Rack 4"]], "the item only the fresh list had is on the list now");
 });
 
 // ── #15 Item Master: canDo inside + archive / restore locked ──
