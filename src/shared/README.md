@@ -10,7 +10,10 @@ A change here affects every module — run the full `scripts/ship.sh check`.
 | `format.js` | qty / date / currency / status helpers (`roundQty`, `fmtDate`, `parseDate`, …) |
 | `num.js` | `safeQty(raw)` — the one reader for a typed quantity: blank stays blank, never negative, at most 4 decimals (H3, guarded by `tests/qtyInputGuard.test.mjs`) |
 | `printFormat.js` | date + company-name formatting used by every printed sheet (`rptFmtD`, `rptFmtDT`, `RPT_LEGAL_NAME`) |
-| `machineStages.js` | `MACHINE_STAGES`, display stages, stage colours |
+| `machineStages.js` | `MACHINE_STAGES`, display stages, stage colours, `STAGE_ICONS` / `stageIconColor` (one line icon per department, 2026-12-17) |
+| `ui/StageIcon.jsx`, `ui/stageIcon.css` | the department icon drawn BESIDE its name (14-16 px, department colour, decorative) — Machine Tracker premium item 1 |
+| `ui/PartThumb.jsx`, `ui/partThumb.css`, `ui/partPhoto.js` | a part's Item Master photo as a fixed 36-40 px lazy thumbnail, box-icon placeholder when none / broken; `buildPartPhotoIndex` / `partPhotoSrc` read `inv.photo` by code (the BOM pick list's source) — premium item 2 |
+| `ui/inkSmooth.js` | signature pad screen ink: midpoint quadratic curves + speed-based width 1.6-3.2 px; the stored SVG is unchanged — premium item 3 |
 | `settingsDefaults.js` | `SETTINGS_DEFAULTS` |
 | `loadXlsx.js` | `loadXLSX()` — xlsx is loaded on demand |
 | `ui/` | `primitives.jsx` (Btn, StatusBadge, MetricCard, SectionHeader, EmptyState, …), `Topbar.jsx`, `OrgLayout.jsx`, `SignaturePad.jsx`, `motion4.css` (motion tokens, tile stagger, hover lift, field shake, reduced-motion switch; imported in `main.jsx`) |

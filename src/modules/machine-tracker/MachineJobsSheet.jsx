@@ -16,6 +16,7 @@ import { JobHistory } from "../pending-jobs/index.js";
 import { pendingItemRemaining, pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { holdText, machineRemarks } from "./machineJobsView.js";
 import "./mtJobsSheet.css";
+import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo
 
 const when = (iso) => {
   if (!iso) return "";
@@ -68,7 +69,7 @@ export function RemarksNote({ remarks = [], onMore = null, mid = null }) {
   );
 }
 
-function PartRow({ row, users, canReceive, onReceive }) {
+function PartRow({ row, users, canReceive, onReceive, photoFor = null }) {
   const p = row.job;
   const st = row.status;
   const receipts = Array.isArray(p.receipts) ? p.receipts : [];
@@ -76,6 +77,7 @@ function PartRow({ row, users, canReceive, onReceive }) {
   return (
     <li className="mjs-part" data-tone={st.key} data-sheet-part={p.id}>
       <div className="mjs-part-head">
+        {photoFor && <PartThumb src={photoFor(p)} size={40} className="mjs-part-photo" />}
         <div className="min-w-0">
           <div className="mjs-part-name">{p.itemName || p.itemCode || p.description}</div>
           <div className="mjs-part-meta">
@@ -163,7 +165,7 @@ function DeptCard({ g }) {
   );
 }
 
-export function MachineJobsBody({ view, users = [], canReceive = null, onReceive = null, onOpenAll = null }) {
+export function MachineJobsBody({ view, users = [], canReceive = null, onReceive = null, onOpenAll = null, photoFor = null }) {
   if (!view) return null;
   return (
     <div className="mjs-body" data-machine-jobs-body>
@@ -173,7 +175,7 @@ export function MachineJobsBody({ view, users = [], canReceive = null, onReceive
           <h3 className="mjs-col-t">Parts <span className="mjs-col-n">{view.openParts} owed</span></h3>
           {view.parts.length === 0
             ? <div className="mjs-none">No part is owed to this machine.</div>
-            : <ul className="mjs-parts">{view.parts.map((row) => <PartRow key={row.job.id} row={row} users={users} canReceive={canReceive} onReceive={onReceive} />)}</ul>}
+            : <ul className="mjs-parts">{view.parts.map((row) => <PartRow key={row.job.id} row={row} users={users} canReceive={canReceive} onReceive={onReceive} photoFor={photoFor} />)}</ul>}
         </section>
         <section className="mjs-col" data-sheet-side="departments" aria-label="By department">
           <h3 className="mjs-col-t">By department <span className="mjs-col-n">{view.openOther} pending</span></h3>
@@ -202,7 +204,7 @@ export function PendingJobsButton({ machine, count = 0, hold = false, onOpen }) 
   );
 }
 
-export function MachineJobsSheet({ machine, view, users = [], canReceive = null, onReceive = null, onOpenAll = null, onClose }) {
+export function MachineJobsSheet({ machine, view, users = [], canReceive = null, onReceive = null, onOpenAll = null, onClose, photoFor = null }) {
   const closeRef = useRef(null);
   useEffect(() => {
     const prev = typeof document !== "undefined" ? document.activeElement : null;
@@ -225,7 +227,7 @@ export function MachineJobsSheet({ machine, view, users = [], canReceive = null,
           <button ref={closeRef} type="button" aria-label="Close" className="mjs-x" onClick={onClose}>✕</button>
         </div>
         <div className="mjs-scroll">
-          <MachineJobsBody view={view} users={users} canReceive={canReceive} onReceive={onReceive} onOpenAll={onOpenAll} />
+          <MachineJobsBody view={view} users={users} canReceive={canReceive} onReceive={onReceive} onOpenAll={onOpenAll} photoFor={photoFor} />
         </div>
       </FocusDialog>
     </div>

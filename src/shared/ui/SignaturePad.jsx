@@ -2,6 +2,7 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect, useRef, useId, useSyncExternalStore } from "react";
 import { getActiveSigner, readSavedSignature, writeSavedSignature, forgetSavedSignature, subscribeSavedSignature, svgToStrokes, auditSavedSignature } from "../../utils/savedSignature.js";
+import { INK_START_W, nextInkWidth, strokeWidths, drawInkSegment, drawInkStroke, drawInkDot } from "./inkSmooth.js";   // 2026-12-17 (owner 16:26, premium item 3): smoother ink ON SCREEN only — the stored SVG is unchanged
 
 // ── Phase A — Signature Pad ────────────────────────────────────────────────
 // Minimal <canvas>-based pad. Captures mouse + touch + pen strokes (Pointer Events), serializes to
@@ -35,6 +36,10 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
   const strokesRef = useRef([]);
   const currentRef = useRef(null);   // points of the stroke being drawn, or null
   const pointerRef = useRef(null);   // pointerId that owns the current stroke
+  // Screen-only ink widths (premium item 3): never stored, never in the SVG.
+  const widthsRef = useRef([]);      // one width list per committed stroke (same order as strokesRef)
+  const curWidthsRef = useRef(null); // widths of the stroke being drawn
+  const curTimesRef = useRef(null);  // event times (ms) of the stroke being drawn
   const INK = "#111";                // same colour as the saved SVG ink
 
   const ctxFor = () => {
@@ -56,14 +61,8 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
     ctx.fillStyle = "#FFFFFF";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     ctx.fillStyle = INK;
-    for (const s of strokes) {
-      if (s.length < 1) continue;
-      if (s.length === 1) { ctx.beginPath(); ctx.arc(s[0].x, s[0].y, 1, 0, Math.PI * 2); ctx.fill(); continue; }
-      ctx.beginPath();
-      ctx.moveTo(s[0].x, s[0].y);
-      for (let i = 1; i < s.length; i++) ctx.lineTo(s[i].x, s[i].y);
-      ctx.stroke();
-    }
+    // Smooth curves + speed-based width on screen (premium item 3); the points are unchanged.
+    strokes.forEach((s, k) => { if (s.length >= 1) drawInkStroke(ctx, s, widthsRef.current[k] || null); });
   }, [strokes]);
 
   const pointFromEvent = (e) => {
@@ -82,8 +81,10 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
     try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* capture is best-effort */ }
     const pt = pointFromEvent(e);
     currentRef.current = [pt];
+    curWidthsRef.current = [INK_START_W];
+    curTimesRef.current = [e.timeStamp];
     const ctx = ctxFor();
-    if (ctx) { ctx.beginPath(); ctx.arc(pt.x, pt.y, 1, 0, Math.PI * 2); ctx.fill(); }
+    if (ctx) drawInkDot(ctx, pt);
   };
   const move = (e) => {
     if (pointerRef.current !== e.pointerId || !currentRef.current) return;
@@ -92,20 +93,27 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
     const evs = typeof e.nativeEvent.getCoalescedEvents === "function" ? e.nativeEvent.getCoalescedEvents() : [];
     const list = evs.length ? evs : [e];
     const ctx = ctxFor();
+    const ws = curWidthsRef.current || (curWidthsRef.current = [INK_START_W]);
+    const ts = curTimesRef.current || (curTimesRef.current = [e.timeStamp]);
     for (const ev of list) {
       const pt = pointFromEvent(ev);
       const prev = pts[pts.length - 1];
       pts.push(pt);
-      if (ctx) { ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pt.x, pt.y); ctx.stroke(); }
+      ws.push(nextInkWidth(ws[ws.length - 1], Math.hypot(pt.x - prev.x, pt.y - prev.y), ev.timeStamp - ts[ts.length - 1]));
+      ts.push(ev.timeStamp);
+      if (ctx) drawInkSegment(ctx, pts, ws, pts.length - 1);
     }
   };
   // Moves the stroke being drawn (if any) into strokesRef — synchronously, so
   // Save never misses the last stroke. Safe to call more than once.
   const commitCurrent = () => {
     const pts = currentRef.current;
+    const ws = curWidthsRef.current;
     currentRef.current = null;
     pointerRef.current = null;
+    curWidthsRef.current = null; curTimesRef.current = null;
     if (!pts || pts.length < 1) return strokesRef.current;
+    widthsRef.current = [...widthsRef.current, ws && ws.length === pts.length ? ws : strokeWidths(pts)];
     strokesRef.current = [...strokesRef.current, pts];
     setStrokes(strokesRef.current);
     return strokesRef.current;
@@ -119,7 +127,7 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
     persist(all);
   };
 
-  const clear = () => { strokesRef.current = []; currentRef.current = null; pointerRef.current = null; setStrokes([]); setHint("Draw your signature inside the box."); if (onInk) onInk(null); };
+  const clear = () => { strokesRef.current = []; widthsRef.current = []; curWidthsRef.current = null; curTimesRef.current = null; currentRef.current = null; pointerRef.current = null; setStrokes([]); setHint("Draw your signature inside the box."); if (onInk) onInk(null); };
   // Each stroke becomes a <polyline>; the same SVG Save Signature stores.
   const toSvg = (list) => {
     const polylines = list.map((st) =>
@@ -141,7 +149,7 @@ export function SignaturePad({ onSave, onCancel, onInk = null, initialSvg = "", 
   const fillFromSaved = () => {
     const list = svgToStrokes(savedSvg);
     if (!list.length) return;
-    strokesRef.current = list; currentRef.current = null; pointerRef.current = null;
+    strokesRef.current = list; widthsRef.current = list.map((st) => strokeWidths(st)); currentRef.current = null; pointerRef.current = null;
     setStrokes(list);
     setHint("Saved signature added. Clear to redraw.");
     auditSavedSignature("used");
