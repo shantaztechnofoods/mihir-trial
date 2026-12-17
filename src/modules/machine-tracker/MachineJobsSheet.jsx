@@ -189,14 +189,15 @@ export function MachineJobsBody({ view, users = [], canReceive = null, onReceive
   );
 }
 
-// The card button: "Pending jobs (N)".
+// The card button: "View pending (N)" (was "Pending jobs (N)"; 2026-12-17 10:56 owner, review item 4:
+// distinct verbs — "Mark jobs done · N" opens the checklist drawer, "View pending (N)" opens this sheet).
 export function PendingJobsButton({ machine, count = 0, hold = false, onOpen }) {
   if (!machine) return null;
   return (
     <button type="button" className={`mjs-card-btn${count ? " has" : ""}${hold ? " is-hold" : ""}`} data-card-pending-view={machine.id}
             aria-haspopup="dialog" onClick={onOpen}
             title={`${count} pending job${count === 1 ? "" : "s"} on ${machine.serialNo || machine.bomKey || "this machine"} — parts, remarks, issues and hold`}>
-      <LeadIcon e="⏳" />Pending jobs ({count})
+      <LeadIcon e="⏳" />View pending ({count})
     </button>
   );
 }

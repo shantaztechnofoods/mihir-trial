@@ -15,6 +15,7 @@ import { join } from "node:path";
 import { formatDuration, computeOverrun } from "../src/utils/handoverLogic.js";
 import { shortLeft, nearLimitText } from "../src/modules/machine-tracker/mtUx.js";
 import { ringState } from "../src/modules/machine-tracker/timeRing.js";
+import { cardTimerText } from "../src/modules/machine-tracker/cardTimerText.js";
 import { humanTarget, stageStatusLines } from "../src/modules/dashboard/productionLine.js";
 
 const SRC = new URL("../src/", import.meta.url).pathname;
@@ -86,14 +87,14 @@ const ALWAYS_OPEN = { closedDays: [], holidays: [], workingDays: [] };
 test("Rule 1: M-10 reads the same on every screen", () => {
   const t = computeOverrun(new Date(NOW - 30 * H).toISOString(), 1440, NOW);
   const late = formatDuration(t.overrunMinutes);
-  const card  = `${formatDuration(t.actualMinutes)} / ${formatDuration(1440)} · Late by ${late}`;      // MT card
+  const card  = cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(1440), over: late, late: true });   // MT card (plain words since 2026-12-17 11:15, owner)
   const dash  = `Late by ${formatDuration(t.overrunMinutes)}`;                                          // Dashboard Delayed chip
   const line  = stageStatusLines({ hold: 0, late: 1, worstLateMinutes: t.overrunMinutes, near: 0, ok: 0 })[0].text; // Production Line
   const phone = shortLeft(t.overrunMinutes, true);                                                       // staff phone strip
   const ring  = ringState({ usedMinutes: t.actualMinutes, target: 1440, late: true, level: 100, held: false }).label;
   const score = formatDuration(t.overrunMinutes);                                                        // scoreboard / Report Center cell
   assert.ok(late.length > 0);
-  assert.ok(card.endsWith(`Late by ${late}`));
+  assert.ok(card.endsWith(` · ${late} late`), card);   // the same late duration as every other screen
   assert.equal(dash, `Late by ${late}`);
   assert.equal(line, `Late by ${late}`);
   assert.equal(phone, `late by ${late}`);

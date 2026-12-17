@@ -69,7 +69,7 @@ test("app keeps the calendar in sync and uses working time on the acceptance lis
   assert.match(app, /useEffect\(\(\) => \{ setWorkCalendar\(readDeptWorkflowSettings\(settings\)\); \}, \[settings\]\)/);
   // 2026-12-11 (owner, J3) — still working minutes, now minus the machine's ON HOLD time.
   assert.match(app, /const sentMin\s+= acceptClockMinutes\(h, machineOfHandover\(h\), nowTick\)/);
-  assert.match(app, / · Late by \$\{formatDuration\(t\.overrunMinutes\)\}/);
+  assert.match(app, /over: formatDuration\(t\.overrunMinutes\), late: !!t\.isOverrun/);   // 2026-12-17 11:15 (owner): card chip words via cardTimerText
   assert.match(app, /paused — closed day/);
 });
 test("admin pull back: admin-only handler, cancelled hand-over kept, history + audit", () => {

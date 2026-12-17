@@ -48,7 +48,7 @@ for (const vp of [{ width: 1280, height: 800, tag: "1280x800" }, { width: 390, h
   const T = `[${vp.tag}] `;
 
   // ── Finish & Transfer (SN-101 Mechanical → Electrical) ──
-  await p.locator("button", { hasText: /Finish & Transfer/ }).first().click(); await p.waitForTimeout(900);
+  await p.locator(".mt-card-actions button[data-act=\"main\"]", { hasText: /^Finish (→ |& Transfer →)/ }).first().click(); await p.waitForTimeout(900);   // card button "Finish → <Dept>" since 2026-12-17 (owner 10:56, item 1)
   const body1 = await p.locator("[data-transfer-pending]").locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]").innerText();
   ok(T + "Transfer popup: long helper texts are gone", GONE.every((re) => !re.test(body1)), GONE.filter((re) => re.test(body1)).join(" "));
   ok(T + "Transfer popup: no \"Transferred by\" box", await p.locator("[data-transfer-by]").count() === 0);

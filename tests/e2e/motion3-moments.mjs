@@ -41,7 +41,7 @@ async function acceptOn(p, sn) {
   const { p, errs, ctx } = await page(`(${goLiveSeed})()`);
   const card = p.locator(".mt-card").filter({ hasText: "SN-101" }).first();
   const before = await card.locator("[data-step-glide]").getAttribute("data-step-glide");
-  await card.getByRole("button", { name: /Finish & Transfer/ }).first().click(); await p.waitForTimeout(800);
+  await card.getByRole("button", { name: /^Finish (→ |& Transfer →)/ }).first().click(); await p.waitForTimeout(800);   // card: "Finish → <Dept>" (owner 2026-12-17 10:56)
   await p.locator("button", { hasText: /^Finish & Transfer → Electrical/ }).click(); await p.waitForTimeout(1500);
   const hNew = (await ls(p, "erp_handovers")).find((h) => h.machineId === 1 && h.status === "pending");
   ok("A: Finish & Transfer created the hand-over (real flow)", !!hNew);

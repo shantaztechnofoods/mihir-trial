@@ -128,6 +128,69 @@ html body .mt-premium [data-job-critical-chip] {
   background: var(--p-badBg, #FDECEC) !important; color: var(--p-badTx, #B42318) !important; border: 1px solid var(--p-badLine, rgba(180, 35, 24, .4)) !important;
 }
 
+/* ── 2026-12-17 10:56 (owner: "LIVE K LIA HA HE", review item 4): ONE amber "Jobs" row per card ──
+   Admin card (.mt-card-actions > .mt-jobs-row) and staff card ([data-staff-jobs-row]) group every pending-jobs
+   control: the open-issue summary, "Mark jobs done · N" (checklist drawer), Missing parts, "All jobs done · N"
+   and "View pending (N)" (sheet). Layout and colour only: every button stays visible; a zero count is muted
+   (neutral band, grey text, still AA) but never hidden. Tested by tests/mtJobsRow.test.mjs. */
+.mt-jobs-row {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 12px; box-sizing: border-box;
+  background: var(--p-warnBg, #FFF0D9); border: 1px solid var(--p-warnLine, rgba(140, 75, 0, .35));
+}
+.mt-jobs-row[data-jobs-open="0"] { background: var(--p-s2, #F5F8F9); border-color: var(--p-line, #D9E2E4); }
+html body .mt-premium .mt-card-actions > .mt-jobs-row { order: 22; flex: 0 1 auto; max-width: 100%; gap: 8px !important; }
+html body .mt-premium [data-staff-jobs-row] { flex: 1 1 100%; }
+html body .mt-premium .mt-jobs-row > .mt-jobs-label {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; text-align: left;
+  padding: 0 4px !important; font-size: 13px !important; font-weight: 800; color: var(--p-warnTx, #8C4B00);
+}
+html body .mt-premium .mt-jobs-row[data-jobs-open="0"] > .mt-jobs-label { color: var(--p-tx2, #34484C); }
+.mt-jobs-row .mt-jobs-sum { font-size: 12px; font-weight: 800; }
+.mt-jobs-row .mt-jobs-sum.is-bad { color: var(--p-badTx, #B42318); }
+/* buttons inside the band: one calm surface; amber text for waiting work, red only for open issues, grey for zero */
+html body .mt-premium .mt-jobs-row > button { background: var(--p-s1, #FFFFFF) !important; }
+html body .mt-premium .mt-jobs-row > [data-card-jobs]:not([data-card-issues]),
+html body .mt-premium .mt-jobs-row > [data-card-missing],
+html body .mt-premium .mt-jobs-row > [data-staff-jobs],
+html body .mt-premium .mt-jobs-row > .mjs-card-btn.has {
+  color: var(--p-warnTx, #8C4B00) !important; border: 1px solid var(--p-warnLine, rgba(140, 75, 0, .35)) !important;
+}
+html body .mt-premium .mt-jobs-row > [data-card-jobs][data-card-issues] {
+  color: var(--p-badTx, #B42318) !important; border: 1px solid var(--p-badLine, rgba(180, 35, 24, .4)) !important;
+}
+html body .mt-premium .mt-jobs-row > .mjs-card-btn:not(.has) {
+  color: var(--p-tx2, #34484C) !important; border: 1px solid var(--p-line, #D9E2E4) !important; font-weight: 700 !important;
+}
+html body .mt-premium .mt-jobs-row > [data-card-jobs-done] { color: var(--p-okTx, #11703F) !important; }
+@media (max-width: 767.98px) {
+  html body .mt-premium .mt-card-actions > .mt-jobs-row { flex: 1 1 100%; }
+  html body .mt-premium .mt-jobs-row > button { flex: 1 1 auto; min-height: 44px; font-size: 13px !important; }   /* content width first: a label wraps only when it is wider than the row */
+  html body .mt-premium .mt-jobs-row > .mt-jobs-label { flex: 0 1 auto; padding: 2px 4px 0 !important; }
+}
+/* the stepper's "N pending" chip keeps its 28 px look (MT-07) but gets a 44 px tap area on phones / touch */
+@media (max-width: 767.98px), (pointer: coarse) {
+  .mt-card-stages .mt-tl-jobs { position: relative; }
+  .mt-card-stages .mt-tl-jobs::before { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 44px; min-width: 44px; transform: translateY(-50%); }
+}
+
+/* ── 2026-12-17 11:15 (owner: "TO JITNI GALTI DIKH RAHI HE VO SAB THIK KAR DO ... KABHI BHI ESI GALTI DOBARA NA HO") ──
+   A) the machine code tile (e.g. HKM-15) was clipped to "ıKM-15": the 11 px laptop type floor (mtPolish2.css) made the
+      code wider than the fixed 44 px tile, and overflow:hidden cut both ends. The tile now grows with its code (44-96 px)
+      and a very long code wraps inside it — never clipped.
+   B) Delete sat alone on its own row: it now shares the records row (History · Delete), last; the records group always
+      starts its own row, so Delete is never pushed onto a row by itself on a laptop.
+   Guarded by tests/e2e/mt-card-guards.mjs (390 / 1366 / 1920, admin + staff). */
+html body .mt-premium .mt-card-key {
+  width: auto !important; min-width: 44px; max-width: 96px; height: auto !important; min-height: 44px;
+  padding: 2px 6px !important; overflow: visible !important; white-space: normal !important; overflow-wrap: anywhere;
+  text-overflow: clip !important; text-align: center; line-height: 1.1;
+}
+html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="2"] { flex: 0 0 100%; height: 0; }
+/* phone: no forced break before Delete, so it pairs with History on the records row when there is room */
+@media (max-width: 767.98px) {
+  html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="3"] { flex: 0 0 0; width: 0; margin: 0 -4px !important; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mt-flash { animation: none; }
   html body .mt-premium .mt-card-actions button, .mt-card-stages .mt-tl-jobs { transition: none; }

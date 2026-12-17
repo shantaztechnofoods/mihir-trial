@@ -24,7 +24,7 @@ import { formatDuration } from "../../utils/handoverLogic.js";
 //          nextDept, canFinish }
 // returns { kind: "resume"|"accept"|"checklist"|"finish", label } or null.
 export function nextStepFor(s = {}) {
-  if (s.held) return s.canResume ? { kind: "resume", label: "Resume" } : null;
+  if (s.held) return s.canResume ? { kind: "resume", label: "Release hold" } : null;   // 2026-12-17 10:56 (owner, item 1): one name per action
   if (s.toAccept) return s.canAccept ? { kind: "accept", label: s.acceptDept ? `Accept into ${s.acceptDept}` : "Accept" } : null;
   const left = Math.max(0, Number(s.checklistLeft) || 0);
   if (left > 0 && s.canChecklist !== false) return { kind: "checklist", label: `Fill checklist (${left} left)` };

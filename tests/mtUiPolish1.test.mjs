@@ -88,7 +88,9 @@ test("MT-17: the search box has an accessible name", () => {
 test("MT-18: on a closed day the timer pill itself says paused", () => {
   assert.match(MP, /closedToday && !t\.isOverrun \? " mt-timer-paused" : ""/);
   assert.match(MP, /Paused — closed day \(timers count working days only\)/);
-  assert.match(MP, /\{closedToday \? " · paused" : ""\}/);
+  // 2026-12-17 11:15 (owner): the chip words come from cardTimerText.js; a closed day still adds "· paused"
+  assert.match(MP, /paused: !!closedToday \}\)/);
+  assert.match(read("src/modules/machine-tracker/cardTimerText.js"), /const pause = paused \? " · paused" : "";/);
 });
 
 test("MT-20: card actions are 40 px on desktop and 44 px on touch", () => {

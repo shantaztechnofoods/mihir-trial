@@ -14,7 +14,7 @@ test("next step: Accept → Fill checklist (n left) → Finish → next dept; Re
   assert.deepEqual(nextStepFor({ toAccept: true, canAccept: true, acceptDept: "Mechanical" }), { kind: "accept", label: "Accept into Mechanical" });
   assert.deepEqual(nextStepFor({ checklistLeft: 3, nextDept: "Electrical", canFinish: true }), { kind: "checklist", label: "Fill checklist (3 left)" });
   assert.deepEqual(nextStepFor({ checklistLeft: 0, nextDept: "Electrical", canFinish: true }), { kind: "finish", label: "Finish → Electrical" });
-  assert.deepEqual(nextStepFor({ held: true, canResume: true, toAccept: true, canAccept: true }), { kind: "resume", label: "Resume" });
+  assert.deepEqual(nextStepFor({ held: true, canResume: true, toAccept: true, canAccept: true }), { kind: "resume", label: "Release hold" });   // 2026-12-17 10:56 (owner, item 1): was "Resume"
 });
 
 test("next step: never offers what the user may not do", () => {

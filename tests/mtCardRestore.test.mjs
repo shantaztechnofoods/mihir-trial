@@ -1,7 +1,8 @@
 // Owner 2026-12-16 00:08 / 00:12: the Active Builds machine card was good BEFORE PR #640 — bring the
 // earlier card back and only polish it; every button must be VISIBLE on the card ("he will never open a
 // More menu"), in tidy groups with equal heights, on laptop and phone. Nothing hidden or removed.
-// This test fails on the #640 card (⋯ More menu, 6-stop journey, "Mark jobs done").
+// This test fails on the #640 card (⋯ More menu, 6-stop journey). Since 2026-12-17 10:56 (owner) the drawer
+// button is named "Mark jobs done · N" again, inside the one Jobs row (review item 4).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -23,18 +24,24 @@ test("no ⋯ More menu on the machine card — the component and its hooks are g
   assert.doesNotMatch(CSS, /mt-more/);
 });
 
-test("every card action sits directly in the visible action row, in the earlier order", () => {
+// 2026-12-17 11:15 (owner: "TO JITNI GALTI DIKH RAHI HE VO SAB THIK KAR DO ..."): the DOM order is now the order you
+// SEE — main (hold badge, Release hold, Finish, Accept) · Report Issue · Put on hold · Jobs row · records · Delete last.
+test("every card action sits directly in the visible action row, DOM order = visual order", () => {
   const hooks = [
-    "Report Issue",                       // work
-    "data-card-hold={machine.id}",        // ON HOLD
-    "data-card-delete={machine.id}",      // Delete
-    "Finish & Transfer →",
-    "data-card-jobs={machine.id}",        // Pending Jobs · N (drawer)
+    "data-card-hold-badge={machine.id}",  // main: ON HOLD status badge
+    "data-card-release-hold={machine.id}",// main: Release hold
+    "Finish & Transfer →",                 // main: fallback when the next department is unknown (else "Finish → <Dept>")
+    "data-card-accept={h.id}",            // main: Accept into <Dept>
+    '<AlertOctagon size={16} aria-hidden="true" />Report Issue', // work
+    "data-card-hold={machine.id}",        // Put on hold
+    "data-card-jobs-row={machine.id}",    // 2026-12-17 10:56 (owner, item 4): the one Jobs row
+    "data-card-jobs={machine.id}",        // Mark jobs done · N (drawer)
     "data-card-jobs-done={machine.id}",
+    "<PendingJobsButton machine={machine}", // View pending (N) (sheet) — inside the Jobs row
     "data-card-customer-report={machine.id}",
-    "<PendingJobsButton machine={machine}",
     "<MachineSerialsButton machine={machine}",
     '{isExpanded ? "Hide" : "History"}',
+    "data-card-delete={machine.id}",      // Delete, last
   ];
   let last = -1;
   for (const h of hooks) {
@@ -43,16 +50,28 @@ test("every card action sits directly in the visible action row, in the earlier 
     last = at;
   }
   // same gates as before #640
-  assert.match(row, /\{!isComplete && \(machine\.holdActive \? canReleaseMachine\(machine\) : canHoldMachine\(machine\)\) && \(/);
+  // the same hold gate as before, split in two so each button sits where it is seen:
+  // (machine.holdActive ? canReleaseMachine(machine) : canHoldMachine(machine))
+  assert.match(row, /\{!isComplete && machine\.holdActive && canReleaseMachine\(machine\) && \(\s*<button data-needs-net type="button" data-card-release-hold=/);
+  assert.match(row, /\{!isComplete && !machine\.holdActive && canHoldMachine\(machine\) && \(\s*<button data-needs-net type="button" data-card-hold=/);
   assert.match(row, /currentUser\?\.role === "super_admin" && onDeleteMachine && machine\.stage !== "BOM Issued"/);
   assert.match(row, /onRaisePendingItem && canDo\("machines","accept"\)/);
   assert.match(row, /\{canOpenRep\("customer"\) && \(/);
 });
 
-test("earlier labels: Pending Jobs · N and Pending Jobs · all done (not 'Mark jobs done')", () => {
-  assert.match(row, /`Pending Jobs · \$\{machineOpenAll\.length\}`/);
-  assert.match(row, /Pending Jobs · all done \(/);
-  assert.doesNotMatch(MP, /Mark jobs done|Mark done · /);
+// 2026-12-17 10:56 (owner: "LIVE K LIA HA HE", review items 1 + 4) — the owner now approved new names:
+// one name per action for every role and distinct verbs for the two jobs buttons. Replaces the
+// 2026-12-16 check that kept "Pending Jobs · N" / "Pending Jobs · all done".
+test("one name per action: Put on hold, Release hold, Accept into <Dept>, Finish → <Dept>; jobs: Mark jobs done · N / View pending (N)", () => {
+  assert.match(row, /<LeadIcon e="⏸" \/>Put on hold\n/);
+  assert.match(row, /<LeadIcon e="▶" \/>Release hold\{/);
+  assert.match(row, /\{h\.toDepartment \? `Accept into \$\{h\.toDepartment\}` : "Accept"\}/);
+  assert.match(row, /\? `Finish → \$\{nextDepartment\(machine\.currentDepartment \|\| machine\.stage\)\}` : "Finish & Transfer →"\}/);
+  assert.match(row, /\{`Mark jobs done · \$\{machineOpenAll\.length\}`\}/);
+  assert.match(row, /All jobs done · \{/);
+  assert.doesNotMatch(row, />ON HOLD\n|Release ON HOLD\n|✓ Accept Machine|Pending Jobs · /, "no old button names on the card");
+  // the red ON HOLD status badge keeps its text (only the action button was renamed)
+  assert.match(row, /data-card-hold-badge=\{machine\.id\}[\s\S]*?<LeadIcon e="⏸" \/>ON HOLD\{machine\.holdReason/);
 });
 
 test("earlier 4-step stepper Mechanical → Electrical → Trial → Ready, with the Assembly line", () => {
