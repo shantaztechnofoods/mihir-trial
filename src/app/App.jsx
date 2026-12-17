@@ -95,6 +95,7 @@ import { SkeletonLoader, PageSkeleton } from "../shared/ui/primitives.jsx";
 import { Topbar } from "../shared/ui/Topbar.jsx";
 import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
+import { onSignerChange, setSavedSignatureAuditor } from "../utils/savedSignature.js";
 // One flat copy of the items map per items object (the bell list); WeakMap so an old map is freed.
 const bellFlatCache = new WeakMap();
 function flatItemsForBell(safeItems) {
@@ -189,6 +190,22 @@ export default function App() {
     }
     setDismissedIds(loadDismissed(uid));
   }, [currentUser?.id]);
+  // 2026-12-17 (owner 14:04) — "Use my saved signature": the signature pad offers
+  // only the signed-in user's own saved signature; signing out (or switching user)
+  // clears the previous user's one from this device.
+  const savedSigPrevUser = useRef(null);
+  useEffect(() => {
+    const uid = currentUser?.id || null;
+    onSignerChange(savedSigPrevUser.current, uid);
+    savedSigPrevUser.current = uid;
+  }, [currentUser?.id]);
+  // Saved signature events (the pad lives in src/shared, so it reports through this hook).
+  // Registered without deps so it always writes with the current user; never behind an early return.
+  useEffect(() => {
+    setSavedSignatureAuditor((kind, uid) => appendAuditWithUser(kind === "used"
+      ? { type: "signature_used_saved", module: "Users", action: `Saved signature used by ${currentUser?.username || currentUser?.fullName || "user"}`, ref: String(uid) }
+      : { type: "signature_saved", module: "Users", action: `Signature saved on this device by ${currentUser?.username || currentUser?.fullName || "user"}`, ref: String(uid) }));
+  });
 
   // ── Toast notification system ──
   const [toasts, setToasts] = useState([]);

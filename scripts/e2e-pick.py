@@ -113,6 +113,8 @@ PATH_MAP = [
     (r"^(src/modules/machine-tracker/(rackEmptyAge|RackEmptyAge)|src/modules/pending-jobs/partArrived|tests/e2e/part-arrived-rack-red)", MT + ["part-arrived-rack-red", "role-visibility"]),
     # 2026-12-11 idea 6: read-only BOM pick list (button in the BOM drawer)
     (r"^(src/modules/bom/(pickList|BomPickList|bomPickList)|tests/e2e/bom-pick-list)", ["bom-pick-list", "bom-unselected"]),
+    # 2026-12-17 (owner 14:04) "Use my saved signature": the shared pad + its per-user storage helper
+    (r"^(src/shared/ui/SignaturePad\.jsx|src/utils/savedSignature\.js|tests/e2e/saved-signature)", ["saved-signature", "signature-touch", "pending-part-or-comment", "trial-signature-report", "srm-trial-cert", "sender-undo", "go-live-workflows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes"]),
