@@ -9,14 +9,23 @@
 // which still needs a written reason. Pure — no React, no DOM, no database.
 import { owedPartLines, arrivedPartLines } from "../pending-jobs/index.js";
 import { sameId } from "../../utils/sameId.js";
+import { HOLD_REASON_CHIPS, HOLD_OTHER } from "./mtUx.js";
 
-// Hold reasons that mean "waiting for material / a part". The chip "Material not arrived"
-// (mtUx.js HOLD_REASON_CHIPS) and the same thing typed by hand. "Part defective" is NOT one.
+// Hold reasons that mean "waiting for material / a part". The saved text is "<chip> — <typed note>"
+// (composeHoldReason). Only the chip "Material not arrived", or a free-typed reason with NO chip in
+// front (the "Other" chip saves the note alone), may count. Any other chip — "Part defective",
+// "Waiting for QC", "No power", … — never counts, whatever its note says (watcher on PR #700:
+// "Part defective — replacement part not arrived yet" must not offer a release).
 const NOT_ARRIVED = /\b(material|materials|part|parts|item|items|stock|component|components|spare|spares)\b[^.;]*?\bnot\s+(yet\s+)?(arrived|received|come|available|in\s+stock)\b/i;
 const WAITING_FOR = /\b(waiting|awaiting|wait)\s+(for\s+)?(the\s+)?(material|materials|part|parts|spare|spares|component|components)\b/i;
+export const MATERIAL_CHIP = "Material not arrived";
+// "<chip>" alone, or followed by anything that is not a letter / digit (" — note", ", note", ": note").
+const startsWithChip = (r, chip) => { const l = r.toLowerCase(), c = chip.toLowerCase(); return l.startsWith(c) && !/[a-z0-9]/.test(l.charAt(c.length)); };
 export function isPartNotArrivedReason(reason) {
-  const r = String(reason == null ? "" : reason);
-  if (!r.trim()) return false;
+  const r = String(reason == null ? "" : reason).replace(/\s+/g, " ").trim();
+  if (!r) return false;
+  if (startsWithChip(r, MATERIAL_CHIP)) return true;
+  if (HOLD_REASON_CHIPS.some((c) => c !== MATERIAL_CHIP && c !== HOLD_OTHER && startsWithChip(r, c))) return false;
   return NOT_ARRIVED.test(r) || WAITING_FOR.test(r);
 }
 

@@ -71,7 +71,7 @@ import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast bo
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
-import { LiveStatusPill, PullToRefresh } from "./LiveStatusPill.jsx"; import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): MT premium — Live pill, phone pull-to-refresh, "Part has arrived" on a held card (UI only)
+import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js";   // 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -1170,7 +1170,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const canHoldMachine = (m) => canHoldAny && holdAllowedByDb({ isAdmin: isAdminUser, canDo, departments: assignedDepartments, machine: m });
   // 2026-12-09 (owner) — Release ON HOLD: every logged-in user who sees the machine, with a written reason.
   const canReleaseMachine = (m) => !!onSetMachineHold && mayReleaseHold(currentUser, m);
-  const arrivedData = useMemo(() => ({ items, jobs: pendingHandoverItems, pendingLog, machines: machineLog }), [items, pendingHandoverItems, pendingLog, machineLog]);   // 2026-12-17 (owner 16:26): data for "Part has arrived" (read only)
   const heldMsgById = (id) => holdBlockMsg((machineLog || []).find((x) => sameId(x.id, id)));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
@@ -1750,9 +1749,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       </div>
       </div>
 
-      <PullToRefresh scrollRef={mtRootRef} />{/* 2026-12-17 (owner 16:26): phone pull-to-refresh → the existing catch-up refetch (local build: re-read saved data) */}
       <Topbar title="Machine Tracker" subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready">
-        <LiveStatusPill />{/* 2026-12-17 (owner 16:26): Live / Reconnecting… / Offline — never "Live" in the local build */}
         {/* 2026-10-31 — the Report Center opens from here (no sidebar entry). */}
         {/* 2026-11-03 — one Reports menu: the four PDF reports, plus the full
             Report Center link inside it. */}
@@ -1962,7 +1959,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const holdBadge = (m) => (m && m.holdActive) ? (<>
             <div data-staff-hold-badge={m.id} className="wu-hold-badge" style={{ flexWrap: "wrap" }}>
               <LeadIcon e="⏸" />ON HOLD{m.holdReason ? ` · ${m.holdReason}` : ""}<HoldMetaLine hold={holdInfo(m, allUsers)} mid={m.id} />{/* 2026-12-14 (owner 11:54): + department, who, since */}
-            </div>{canReleaseMachine(m) && <PartArrivedHoldLine machine={m} data={arrivedData} big onRelease={() => setHoldModal({ machine: m, release: true, reason: "", chip: "", busy: false, error: "" })} />}{/* 2026-12-17 (owner 16:26): part here → offer the existing Release sheet */}
+            </div>{canReleaseMachine(m) && <PartArrivedHoldLine machine={m} items={items} jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} big onRelease={() => setHoldModal({ machine: m, release: true, reason: "", chip: "", busy: false, error: "" })} />}{/* 2026-12-17 (owner 16:26): part here → offer the existing Release sheet */}
           </>) : null;
           const remarksOf = (m) => (m ? machineRemarks({ machine: m, items: pendingHandoverItems, checklistResponses }) : []);
           // 2026-11-06 MT UX pack — a held machine's ONE next step is Resume
@@ -3573,7 +3570,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
                     {/* 2026-12-14 (owner 11:54 / 11:57) — a full-width red ON HOLD banner (department, reason, who, since) and the checklist remarks travelling with the machine. */}
                     {!isComplete && cardHold && <HoldBanner hold={cardHold} mid={machine.id} />}
-                    {!isComplete && machine.holdActive && canReleaseMachine(machine) && <PartArrivedHoldLine machine={machine} data={arrivedData} onRelease={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })} />}{/* 2026-12-17 (owner 16:26): "Part has arrived — you can release the hold" (same gate + sheet as Release hold) */}
+                    {!isComplete && machine.holdActive && canReleaseMachine(machine) && <PartArrivedHoldLine machine={machine} items={items} jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} onRelease={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })} />}{/* 2026-12-17 (owner 16:26): "Part has arrived — you can release the hold" (same gate + sheet as Release hold) */}
                     {cardRemarks.length > 0 && <RemarksNote remarks={cardRemarks} mid={machine.id} onMore={() => setJobsSheet(machine.id)} />}
                     {/* Actions — max-w-full so the row wraps on a phone instead
                         of being clipped by the card's overflow-hidden. */}

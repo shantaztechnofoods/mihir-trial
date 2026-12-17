@@ -10,6 +10,14 @@
   html body .app-shell .mt-premium > .page-header:has(> .page-header-actions > .mtl-pill-row) { flex-wrap: wrap !important; }
   html body .app-shell .mt-premium > .page-header > .page-header-actions:has(> .mtl-pill-row) { flex-wrap: wrap !important; flex: 1 0 100% !important; width: 100% !important; }
   html body .mt-premium > .page-header .page-header-actions > .mtl-pill-row { display: flex; flex: 0 0 100%; order: -1; min-width: 0; }
+  /* The pill row makes the sticky phone header taller. Anything the browser scrolls into view in the page
+     (the "jump to the list" after a summary tile tap, a focused box, a tapped disclosure) must land BELOW the
+     real header, not under it (watcher on PR #700: "Completed jobs" ended under the header at 360 px).
+     liveChrome.js publishes the header's real height as --mtl-head-h (offsetHeight: the collapse transform
+     does not change it). Only the page content (the block right after the header) gets the margin — never the header's own buttons or a pop-up (a
+     scroll-padding on the box would scroll the list to "show" the sticky header's ⋯ and re-open the bar). */
+  html body .mt-premium > .page-header + div :is(button, summary, a[href], input, select, textarea, [tabindex]:not([tabindex="-1"])) { scroll-margin-top: calc(var(--mtl-head-h, 124px) + 8px); }
+  html body .mt-premium [data-view-header], html body .mt-premium [data-jobs-board] { scroll-margin-top: max(140px, calc(var(--mtl-head-h, 124px) + 16px)); }
 }
 .mtl-pill {
   display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;

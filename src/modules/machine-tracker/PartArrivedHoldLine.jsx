@@ -16,9 +16,9 @@ const flatStock = (items) => {
   return f;
 };
 
-// machine + the page's data → the line (or nothing). `data` = { items, jobs, pendingLog, machines }.
-export function PartArrivedHoldLine({ machine, data = {}, onRelease = null, big = false }) {
-  const { items, jobs, pendingLog, machines } = data || {};
+// machine + the page's data → the line (or nothing). items = Item Master map, jobs = pending handover
+// items, pendingLog = Pending Materials, machines = every machine. Read only.
+export function PartArrivedHoldLine({ machine, items = null, jobs = null, pendingLog = null, machines = null, onRelease = null, big = false }) {
   const info = useMemo(() => (machine && machine.holdActive
     ? holdPartArrived({ machine, items: jobs || [], pendingLog: pendingLog || [], machines: machines || [], stockItems: flatStock(items) })
     : null), [machine, items, jobs, pendingLog, machines]);

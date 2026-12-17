@@ -21,7 +21,7 @@ const seed = () => {
     { id: "u_mech", username: "mech", password: pwd("mech123"), fullName: "Ramesh (Mechanical)", role: "Production", status: "active", departments: ["Mechanical"] }]);
   localStorage.removeItem("erp_roles");
   const it = (id, code, name, stock) => ({ id, code, name, unit: "Nos", stock, min: 0, status: "safe", trend: [stock, stock, stock, stock, stock], history: [], isCritical: false });
-  S("erp_items", { Mechanical: [it(1, "GBX-140", "Gearbox 1:40", 3), it(2, "BRG-6205", "Bearing 6205", 1)] });
+  S("erp_items", { Mechanical: [it(1, "GBX-140", "Gearbox 1:40", 3), it(2, "BRG-6205", "Bearing 6205", 1), it(3, "SPR-1", "Spare kit", 9)] });
   S("erp_bomdefs", { "M-10": { label: "Kneading Machine 10kg", rackCapacity: 2, items: [{ code: "BRG-6205", qty: 1 }] } });
   const m = (id, sn, extra) => ({ id, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: sn, stage: "Mechanical", status: "active", currentDepartment: "Mechanical", departmentEnteredAt: iso(6), createdDate: "08 Dec 2026", history: [], ...extra });
   const held = (reason) => ({ holdActive: true, holdReason: reason, holdBy: "super_admin_001", holdAt: iso(5) });
@@ -30,9 +30,11 @@ const seed = () => {
     m(302, "SN-0302", held("Material not arrived")),                          // owed BRG × 4, 1 in stock → no line
     m(303, "SN-0303", held("Part defective — bearing noise")),                // owed GBX × 1 (in stock) but other reason → no line
     m(304, "SN-0304", {}),                                                    // not held
+    m(305, "SN-0305", held("Part defective — replacement part not arrived yet")),   // watcher #700: other chip + not-arrived note, part in stock → no line
+    m(306, "SN-0306", held("Waiting for QC — parts not arrived for QC")),            // same
   ]);
   const job = (id, machineId, code, name, qty, h) => ({ id, machineId, description: "Part not issued at BOM Outward", itemCode: code, itemName: name, qty, assignedDepartment: "Stores", raisedInDepartment: "Stores", kind: "owed", status: "open", raisedAt: iso(h), source: "not_issued", receivedQty: 0, receipts: [] });
-  S("erp_pending_handover_items", [job(61, 301, "GBX-140", "Gearbox 1:40", 2, 30), job(62, 302, "BRG-6205", "Bearing 6205", 4, 30), job(63, 303, "GBX-140", "Gearbox 1:40", 1, 20)]);
+  S("erp_pending_handover_items", [job(61, 301, "GBX-140", "Gearbox 1:40", 2, 30), job(62, 302, "BRG-6205", "Bearing 6205", 4, 30), job(63, 303, "GBX-140", "Gearbox 1:40", 1, 20), job(64, 305, "SPR-1", "Spare kit", 1, 20), job(65, 306, "SPR-1", "Spare kit", 1, 20)]);
   for (const k of ["erp_handovers", "erp_checklist_templates", "erp_checklist_responses", "erp_dept_ratings", "erp_attachments", "erp_outward", "erp_pending"]) localStorage.setItem(k, "[]");
 };
 
@@ -128,6 +130,14 @@ for (const [user, pass] of [["admin", "admin123"], ["mech", "mech123"]]) {
   ok(`${user} 390: refresh brought the other tab's change in`, (await p.evaluate(() => document.querySelector(".mt-premium").textContent)).includes("SN-PULLED"));
   const after = await ptr(p);
   ok(`${user} 390: back to idle, still exactly one refresh`, after.count === 1 && after.state === "idle", JSON.stringify(after));
+  // watcher on PR #700: a pull far past the threshold that the browser CANCELS never refreshes
+  { const cdp = await ctx.newCDPSession(p);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 200, y: 260 }] });
+    for (let k = 1; k <= 14; k++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 200, y: 260 + (300 * k) / 14 }] }); await p.waitForTimeout(16); }
+    const armed = (await ptr(p)).state;
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] }); await p.waitForTimeout(400);
+    const c = await ptr(p);
+    ok(`${user} 390: a cancelled pull (was ${armed}) runs no refresh and the indicator goes away`, armed === "armed" && c.count === 1 && c.state === "idle", JSON.stringify(c)); }
   // sideways swipe at the top: no refresh
   await drag(ctx, p, [60, 300], [330, 360]); await p.waitForTimeout(400);
   ok(`${user} 390: a sideways swipe runs no refresh`, (await ptr(p)).count === 1);
@@ -153,6 +163,27 @@ for (const [user, pass] of [["admin", "admin123"], ["mech", "mech123"]]) {
   await ctx.close();
 }
 
+// ── 2b. The taller phone header (pill row) never hides what the page scrolls to ─────────────
+// Watcher on PR #700 (CI shard 7/7, mt-phone-taps-keyboard #9 at 360): after the Pending Jobs tile jump, the
+// "Completed jobs" disclosure scrolled into view sat under the sticky header (the fixed 140 px scroll margin
+// was sized for a header without the pill row).
+for (const w of [360, 390]) {
+  const { ctx, p } = await open({ viewport: { width: w, height: w === 360 ? 780 : 844 }, mobile: true });
+  await p.locator('[data-summary-card="jobs"]').first().click(); await p.waitForTimeout(1400);
+  const j = await p.evaluate(() => {
+    const hb = document.querySelector(".mt-premium > .page-header").getBoundingClientRect().bottom;
+    const board = (document.querySelector("[data-view-header]") || document.querySelector("[data-jobs-board]")).getBoundingClientRect();   // the jump's own target (mtPolish.js jumpToList)
+    const s = document.querySelector("[data-jobs-board] > details > summary");
+    s.scrollIntoView({ block: "nearest" });
+    const r = s.getBoundingClientRect(); const h2 = document.querySelector(".mt-premium > .page-header").getBoundingClientRect().bottom;
+    const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return { boardTop: Math.round(board.top), headBottom: Math.round(hb), sumTop: Math.round(r.top), head2: Math.round(h2), hit: !!e && (e === s || s.contains(e)) };
+  });
+  ok(`${w}: the Pending Jobs jump lands its target below the header`, j.boardTop >= j.headBottom - 1, JSON.stringify(j));
+  ok(`${w}: "Completed jobs" scrolled into view is below the header and a tap lands on it`, j.hit && j.sumTop >= j.head2 - 1, JSON.stringify(j));
+  await ctx.close();
+}
+
 // ── 3. Part has arrived — release hold? ──────────────────────────────────
 for (const [user, pass] of [["admin", "admin123"], ["mech", "mech123"]]) {
   for (const vp of [{ width: 390, height: 844 }, { width: 1366, height: 900 }, ...(user === "admin" ? [{ width: 1920, height: 1080 }] : [])]) {
@@ -164,6 +195,8 @@ for (const [user, pass] of [["admin", "admin123"], ["mech", "mech123"]]) {
     ok(`${tag}: part still short (302) → no line`, (await p.locator('[data-hold-part-arrived="302"]').count()) === 0);
     ok(`${tag}: other hold reason (303, part in stock) → no line`, (await p.locator('[data-hold-part-arrived="303"]').count()) === 0);
     ok(`${tag}: machine not on hold (304) → no line`, (await p.locator('[data-hold-part-arrived="304"]').count()) === 0);
+    ok(`${tag}: "Part defective — replacement part not arrived yet" / "Waiting for QC — parts not arrived for QC", part in stock → no line`,
+      (await p.locator('[data-hold-part-arrived="305"], [data-hold-part-arrived="306"]').count()) === 0 && (await p.locator('[data-hold-banner="305"], [data-staff-hold-badge="305"]').count()) >= 1);
     await line.scrollIntoViewIfNeeded().catch(() => {});
     const fit = await line.evaluate((el) => { const r = el.getBoundingClientRect(); const btn = el.querySelector("button").getBoundingClientRect(); const card = (el.closest("[data-mt-card], [data-staff-card], .wu-card, article, .mt-card") || el.parentElement).getBoundingClientRect();
       return { inside: r.left >= card.left - 0.5 && r.right <= card.right + 0.5, btnH: btn.height, btnIn: btn.right <= r.right + 0.5 && btn.left >= r.left - 0.5 }; });
