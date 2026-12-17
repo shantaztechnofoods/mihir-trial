@@ -11,7 +11,8 @@
 //     "My work today" panel (one panel, never two titles); each tap lands on the card.
 //  4. A user with nothing to do sees "Nothing waiting for you right now ✓" (muted), never an empty box.
 //  5. A store login (department Stores): "Parts owed to machines".
-//  At 390 / 1366 / 1920: no overlap inside the panel, targets ≥ 44 px, no sideways scroll, no page error.
+//  At 390 / 1366 / 1920: no overlap inside the panel, targets ≥ 44 px, no text under 12px (owner rule; 11px phone
+//  title failed mt-speed-phone-text at 12e9a8a), no sideways scroll, no page error.
 // SHOT_DIR=<dir> also saves one screenshot per role and size.
 import { launch, login, makeOk, settle } from "./lib/helpers.mjs";
 
@@ -94,7 +95,12 @@ const layout = (p) => p.evaluate(() => {
   const small = rows.filter((r) => r.height < 44 || r.width < 44).length;
   const pr = panel.getBoundingClientRect();
   const clipped = [...panel.querySelectorAll(".mwt-label, .mwt-sub, .mwt-late")].filter((e) => e.scrollWidth > e.clientWidth + 1).length;
-  return { ok: overlap === 0 && small === 0 && pr.right <= innerWidth + 0.5 && pr.left >= -0.5 && clipped === 0, overlap, small, clipped, rows: rows.length, right: Math.round(pr.right) };
+  // owner rule (mt-speed-phone-text): no Machine Tracker text under 12px; a sentence (p / li / label) never under 13px
+  const tiny = [...panel.querySelectorAll("*")].filter((e) => [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()))
+    .filter((e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.display !== "none" && cs.visibility !== "hidden"; })
+    .filter((e) => { const f = parseFloat(getComputedStyle(e).fontSize); return f < 11.95 || (/^(P|LI|LABEL)$/.test(e.tagName) && f < 12.95); })
+    .map((e) => `${e.className} ${getComputedStyle(e).fontSize} "${e.textContent.trim().slice(0, 20)}"`);
+  return { ok: overlap === 0 && small === 0 && pr.right <= innerWidth + 0.5 && pr.left >= -0.5 && clipped === 0 && tiny.length === 0, overlap, small, clipped, tiny, rows: rows.length, right: Math.round(pr.right) };
 });
 const noSideScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
 const shot = async (p, name) => { if (SHOT) await p.screenshot({ path: `${SHOT}/${name}.png` }).catch(() => {}); };
@@ -221,6 +227,7 @@ for (const [W, H] of SIZES) {
     await shot(p, `${W}-zero`);
     const z = await p.locator("[data-mwt-zero]").innerText({ timeout: 3000 }).catch(() => "");
     ok(`[${W} zero] "Nothing waiting for you right now ✓" shows`, z === "Nothing waiting for you right now ✓", z);
+    ok(`[${W} zero] text at least 12px (the sentence 13px)`, await p.locator("[data-my-work-today]").evaluate((w) => [...w.querySelectorAll("*")].every((e) => ![...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim()) || parseFloat(getComputedStyle(e).fontSize) >= (/^(P|LI|LABEL)$/.test(e.tagName) ? 12.95 : 11.95))).catch(() => false));
     ok(`[${W} zero] no rows, no empty boxes`, await p.locator("[data-mwt-row], .mwt-rows").count() === 0);
     const muted = await p.locator("[data-mwt-zero]").evaluate((e) => getComputedStyle(e).fontWeight, null, { timeout: 3000 }).catch(() => "");
     ok(`[${W} zero] muted (normal weight)`, Number(muted) <= 500, muted);

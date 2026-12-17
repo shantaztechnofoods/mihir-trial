@@ -35,12 +35,12 @@
   /* standalone: no box, the title a small label to the LEFT of the chip line, so the panel is one 44 px line */
   .mwt:not(.is-embedded) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 6px; align-items: center;
     padding: 0; background: none; border: 0; box-shadow: none; }
-  .mwt:not(.is-embedded) > .mwt-title { grid-row: 1; grid-column: 1; width: 64px; margin: 0; font-size: 11px; line-height: 1.2; font-weight: 700;
+  .mwt:not(.is-embedded) > .mwt-title { grid-row: 1; grid-column: 1; width: 76px; margin: 0; font-size: 12px; line-height: 1.2; font-weight: 700;
     letter-spacing: .03em; text-transform: uppercase; color: var(--p-tx3); }
   .mwt:not(.is-embedded) > .mwt-zero, .mwt:not(.is-embedded) > .mwt-group { grid-column: 2; margin: 0; }
   .mwt.is-embedded { padding: 0; max-width: calc(100vw - 32px); }   /* inside the head's panel header (a flex item): never wider than the page */
   .mwt-group + .mwt-group { margin-top: 6px; }
-  .mwt-dept { margin: 0 0 4px; font-size: 11.5px; }
+  .mwt-dept { margin: 0 0 4px; font-size: 12px; }   /* owner rule: no Machine Tracker text under 12px */
   .mwt-rows { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; }
   .mwt-rows::-webkit-scrollbar { display: none; }
   .mwt-rows > li { flex: 0 0 auto; max-width: none; }
