@@ -1,3 +1,4 @@
+import { sameId } from "../../utils/sameId.js";
 // Vendor import helpers. Pure functions — no React, no Supabase, no DOM — so the
 // logic can be unit-tested from Node against the operator's real accounting-sheet
 // column headers ("Name", "Mobile No.", "E-Mail", "Address Line1..4", "GST No.",
@@ -157,4 +158,31 @@ export function parseRows(rawRows, existingVendors) {
     out.push(row);
   }
   return out;
+}
+
+// 2026-12-17 (data-safety hunt #11) — the import modal classified the rows against the vendor list
+// that was on screen when the file was read. Right before writing, handleBulkAddVendors re-checks
+// every row against a FRESH list with the same name rule as parseRows: a "ready" row whose name now
+// exists becomes an "update" of that vendor (or "archived" when only an archived one has it), an
+// "update" row follows the vendor that holds the name now, and a second row with the same name in
+// one import is a "duplicate" (skipped). Rows keep every other field.
+export function reclassifyImportRows(importRows, freshVendors) {
+  const existing = new Map();
+  for (const v of freshVendors || []) {
+    const k = normVendorKey(v && v.name);
+    if (!k) continue;
+    if (!existing.has(k) || (existing.get(k).archived && !v.archived)) existing.set(k, v);
+  }
+  const seen = new Set();
+  return (Array.isArray(importRows) ? importRows : []).map((r) => {
+    const key = normVendorKey(r && r.name);
+    if (!key) return r;
+    if (seen.has(key)) return { ...r, _status: "duplicate" };
+    seen.add(key);
+    const byId = r._existingId != null ? (freshVendors || []).find((v) => v && sameId(v.id, r._existingId)) : null;
+    const match = byId && !byId.archived ? byId : existing.get(key);
+    if (match && match.archived) return { ...r, _status: "archived", _existingId: match.id };
+    if (match) return { ...r, _status: "update", _existingId: match.id };
+    return { ...r, _status: "ready", _existingId: null };
+  });
 }
