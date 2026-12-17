@@ -85,6 +85,14 @@ test("chunk keys are stable: facade path, chunk name, name@largest module when n
   assert.equal(k.get(b), "chunk:index@npm:sonner/dist/index.mjs");
   assert.equal(k.get(v), "chunk:react-vendor");
   assert.equal(k.get(entry), "index.html");
+  // a dependency facade gets the same key wherever node_modules is (CI 2026-12-17: "npm:recharts/es6/index.js"
+  // on the runner vs "chunk:charts" in a worktree with a symlinked node_modules failed the first PR run)
+  const dep = (id) => mk({ name: "charts", facadeModuleId: id, isDynamicEntry: true, modules: { [id]: { renderedLength: 5 } } });
+  const ciKey = chunkKeys([dep("/r/node_modules/recharts/es6/index.js")], root);
+  const wtKey = chunkKeys([dep("/elsewhere/node_modules/recharts/es6/index.js")], root);
+  assert.equal([...ciKey.values()][0], "chunk:charts"); assert.equal([...wtKey.values()][0], "chunk:charts");
+  const sonnerCi = mk({ facadeModuleId: "/r/node_modules/sonner/dist/index.mjs", isDynamicEntry: true, modules: { "/r/node_modules/sonner/dist/index.mjs": { renderedLength: 9 } } });
+  assert.equal(chunkKeys([sonnerCi, a], root).get(sonnerCi), "chunk:index@npm:sonner/dist/index.mjs");
   assert.equal(kindOf(page), "page"); assert.equal(kindOf(a), "shared"); assert.equal(kindOf(v), "vendor"); assert.equal(kindOf(entry), "entry");
 });
 

@@ -19,8 +19,10 @@ export function chunkKeys(chunks, root) {
   const rel = (id) => posix(relative(root, String(id).split("?")[0]));
   const own = (c) => {
     const id = c.facadeModuleId ? String(c.facadeModuleId) : "";
-    if (!id || id.startsWith("\0")) return "";
-    const r = rel(id); return r.startsWith("..") ? "" : r.replace(/^node_modules\//, "npm:");
+    // a dependency's own entry (recharts, xlsx, sonner) is keyed by chunk name, never by path: the path
+    // depends on where node_modules sits (CI: ./node_modules; a dev worktree may symlink it elsewhere)
+    if (!id || id.startsWith("\0") || id.includes("node_modules")) return "";
+    const r = rel(id); return r.startsWith("..") ? "" : r;
   };
   const names = new Map();
   for (const c of chunks) if (!own(c)) names.set(c.name, (names.get(c.name) || 0) + 1);
