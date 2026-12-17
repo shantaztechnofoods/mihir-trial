@@ -69,7 +69,7 @@ COMPONENT_MAP = [
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference", "po-zero-rate", "low-stock-drafts", "import-fresh-dedupe"]),
-    (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
+    (r"^(DashboardPage|MyDashboard\w*|dashboardCounts|summaryParts|Spark)$", ["dashboard-line", "dashboard-v4-text", "dashboard-v2", "my-dashboard", "go-live-workflows", "owner-brief"]),
     (r"^(OwnerBrief|computeOwnerBrief)$", ["owner-brief"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),
@@ -134,7 +134,7 @@ PATH_MAP = [
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^src/modules/(order-pipeline|vendors|analytics)/", ["ui-polish-phone", "perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "po-zero-rate", "low-stock-drafts"]),
     (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
-    (r"^src/modules/dashboard/", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
+    (r"^src/modules/dashboard/", ["dashboard-line", "dashboard-v4-text", "dashboard-v2", "my-dashboard", "go-live-workflows", "owner-brief"]),
     # 2026-12-10 Owner Brief card: its pure maths + the Analytics money rules it reuses
     (r"^src/(utils/(ownerBrief|readyPopup|vendorOnTime)\.js|modules/analytics/poAnalytics\.js)", ["owner-brief"]),
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),
