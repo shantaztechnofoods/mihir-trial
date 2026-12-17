@@ -124,7 +124,7 @@ PATH_MAP = [
     (r"^(src/modules/bom/(pickList|BomPickList|bomPickList)|tests/e2e/bom-pick-list)", ["bom-pick-list", "bom-unselected"]),
     # 2026-12-17 (owner 14:04) "Use my saved signature": the shared pad + its per-user storage helper
     # 2026-12-17 (owner 16:26) premium items: department icons, part photos (shared pieces + machineStages)
-    (r"^(src/shared/(machineStages\.js|ui/(StageIcon|stageIcon|PartThumb|partThumb|partPhoto))|tests/e2e/mt-premium-icons-photo)", MT + ["role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
+    (r"^(src/shared/(machineStages\.js|ui/(StageIcon|stageIcon|PartThumb|partThumb|partPhoto))|src/modules/machine-tracker/mtPremium|tests/e2e/mt-premium-icons-photo)", MT + ["role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
     (r"^(src/shared/ui/(SignaturePad\.jsx|inkSmooth\.js)|src/utils/savedSignature\.js|tests/e2e/saved-signature)", ["saved-signature", "signature-touch", "pending-part-or-comment", "trial-signature-report", "srm-trial-cert", "sender-undo", "go-live-workflows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),

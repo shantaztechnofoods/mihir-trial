@@ -2,7 +2,7 @@
 // premium item 1). Display only, always BESIDE the department name (never replaces the
 // words): 15 px, the department's colour, aligned to the text. Unknown stage → nothing.
 import React from "react";
-import { STAGE_ICONS, stageIconColor } from "../machineStages.js";
+import { STAGE_ICONS, stageIconColor } from "./stageIcons.js";
 import "./stageIcon.css";
 
 export function StageIcon({ stage, size = 15, color = null, className = "" }) {

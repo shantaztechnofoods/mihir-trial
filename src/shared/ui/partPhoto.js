@@ -5,21 +5,27 @@ import { safeImageSrc } from "../../utils/safeUrl.js";
 
 const key = (code) => String(code == null ? "" : code).trim().toLowerCase();
 
+const AMBIGUOUS = Symbol("ambiguous name");
+
 // items: the Item Master as the app keeps it ({ category: [item] }) or a flat array.
 export function buildPartPhotoIndex(items) {
   const idx = new Map();
+  const names = new Map();
   const add = (it) => {
     if (!it || it.code == null || it.code === "") return;
     const k = key(it.code);
     if (!k || idx.has(k)) return;
     const src = safeImageSrc(it.photo) || "";
     idx.set(k, src);
-    // A part typed by name only (Add Pending Item has no code): exact item name, first item wins.
+    // A part typed by name only (Add Pending Item has no code): exact item name — but only when ONE item has
+    // that name. Two or more items with the same name (e.g. "Motor 1HP" M-1 and S-9) → "" so the placeholder
+    // shows, never the wrong item's photo (watcher #703).
     const n = key(it.name);
-    if (n && !idx.has(`n:${n}`)) idx.set(`n:${n}`, src);
+    if (n) names.set(n, names.has(n) ? AMBIGUOUS : src);
   };
   if (Array.isArray(items)) items.forEach(add);
   else if (items && typeof items === "object") Object.values(items).forEach((list) => { if (Array.isArray(list)) list.forEach(add); });
+  for (const [n, src] of names) idx.set(`n:${n}`, src === AMBIGUOUS ? "" : src);
   return idx;
 }
 
