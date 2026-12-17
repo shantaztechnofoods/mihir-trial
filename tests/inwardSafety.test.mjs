@@ -97,6 +97,10 @@ test("Inward page: Enter in Qty and handleSubmit both check inward.submit; expor
   assert.match(s.slice(a, a + 300), /if \(!canDo\("inward", "submit"\)\) return;/);
   assert.match(s, /inwardExportRows\(/);
   assert.match(s, /inwardDisplayDate\(entry\)/);
+  // 2026-12-17 (hunt #4): the manual inward save moved from App.jsx's inline onAddInward into
+  // inward/handlers.js handleAddInward (retried + duplicate-safe); a retry may ADOPT the row (r.found).
   const app = fs.readFileSync(new URL("../src/app/App.jsx", import.meta.url), "utf8");
-  assert.match(app, /applySavedInwardRow\(prev, entry\.id, r\?\.success \? r\.entry : null\)/);
+  assert.match(app, /onAddInward=\{handleAddInward\}/);
+  const h = fs.readFileSync(new URL("../src/modules/inward/handlers.js", import.meta.url), "utf8");
+  assert.match(h, /applySavedInwardRow\(prev, entry\.id, r\?\.success \? \(r\.entry \|\| r\.found \|\| null\) : null\)/);
 });
