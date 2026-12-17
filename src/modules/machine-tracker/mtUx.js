@@ -32,6 +32,13 @@ export function nextStepFor(s = {}) {
   return null;
 }
 
+// 2026-12-17 14:04 (owner approved batch 3, item 4) — ONE name for the During-Work checklist action on every
+// card and for every role: "Fill checklist (N left)", or "Fill checklist" when no count is known / nothing is left.
+export function checklistLabel(left) {
+  const n = Math.max(0, Math.floor(Number(left) || 0));
+  return n > 0 ? `Fill checklist (${n} left)` : "Fill checklist";
+}
+
 // During-Work items still open: the template's points, or 0 once a During-Work
 // response was saved for this machine in this department since it arrived.
 export function checklistLeftFor(template, responses, machine) {

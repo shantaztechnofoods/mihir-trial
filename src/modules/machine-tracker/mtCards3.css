@@ -1,0 +1,90 @@
+/* ── 2026-12-17 14:04 (owner approved: "हाँ, तो आपने ABC तीनों काम कर लो जो आपने बताया वो सब") — Machine Tracker cards, batch 3.
+   UI only: no button is hidden, renamed or moved into a menu. Guarded by tests/e2e/mt-card-guards-3.mjs (390 / 768 / 1366 / 1920).
+   1. "Called": the red count badge sits on the button's corner, clear of the word; the phone icon is never squashed.
+   3. Phone admin card: daily-work buttons up to three per row (44 px), the Jobs buttons up to three per row (44 px), the record
+      buttons (Customer report, Edit serials, History, Delete) in one compact row of icon + label, four per row (>= 44 px).
+   4. The During-Work checklist action: one green style on every card for every role ("Fill checklist (N left)").
+   5. The stepper "N pending" chip keeps its 28 px look; its tap area is >= 40 px on a laptop (44 px on a phone: mtPolish.css).
+   6. Delete always shares its row: with 5 record buttons the row goes three + two, so Delete is never alone. */
+
+/* 1 — Called */
+html body .page-header .page-header-actions > button[data-mt-called-btn] { flex: 0 0 auto !important; overflow: visible; padding-left: 12px; padding-right: 12px; }
+html body .page-header .page-header-actions > button[data-mt-called-btn][data-has-count] { padding-right: 30px !important; }
+html body .page-header .page-header-actions > button[data-mt-called-btn] > svg { flex: 0 0 auto; width: 16px; height: 16px; }
+html body .page-header .page-header-actions > button[data-mt-called-btn] > [data-called-badge] { top: -7px !important; right: 3px !important; left: auto !important; }   /* sticks up over the top edge; stays inside the box sideways (overlap-guard: header buttons hold their content) */
+
+/* 4 — the checklist action: one green look (admin card and staff card alike) */
+html body .mt-premium .mt-checklist-btn:not(:disabled) { background: var(--mtx-go, #12804A) !important; color: #fff !important; border: 1px solid transparent !important; }
+html body .mt-premium .mt-checklist-btn:disabled { background: var(--mtx-go, #12804A) !important; color: #fff !important; border: 1px solid transparent !important; }
+html body .mt-premium .mt-checklist-btn svg { color: #fff; }
+@media (hover: hover) and (pointer: fine) { html body .mt-premium .mt-checklist-btn:hover:not(:disabled) { background: var(--mtx-go-press, #0E6C3E) !important; } }
+
+/* A — an overdue Accept says on the button itself that it releases the hold (phones have no tooltips) */
+html body .mt-premium .mt-accept-sub { font-size: 12px; font-weight: 700; opacity: .92; margin-left: 4px; white-space: nowrap; }
+
+/* 5 — stepper chip: same 28 px look, a 40 px tap area on a laptop */
+.mt-card-stages .mt-tl-jobs { position: relative; }
+.mt-card-stages .mt-tl-jobs::before { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 40px; min-width: 44px; transform: translateY(-50%); }
+@media (max-width: 767.98px), (pointer: coarse) {
+  .mt-card-stages .mt-tl-jobs::before { height: 44px; }
+}
+
+/* 2 — Pull back on the card sits beside the "Awaiting accept" chip */
+html body .mt-premium .mt-card-actions [data-card-pullback] { min-height: 40px; white-space: nowrap; }
+
+/* 3 + 6 — phone admin card */
+@media (max-width: 767.98px) {
+  /* the "Awaiting accept" chip and Pull back share one row */
+  html body .mt-premium .mt-card-actions > [data-act="main"]:has(> [data-card-pullback]) > span { flex: 1 1 0 !important; min-width: 0; }
+  html body .mt-premium .mt-card-actions > [data-act="main"] > [data-card-pullback] { flex: 0 0 auto !important; min-height: 44px; }
+
+  /* daily work (Fill checklist, Report Issue, Put on hold, Certificate, Join): up to three per row, 44 px */
+  html body .mt-premium .mt-card-actions > button:not([data-act]):not(.rcs-card-btn) {
+    flex: 1 1 0 !important; min-width: calc((100% - 13px) / 3); min-height: 44px; padding: 4px 6px !important;
+    font-size: 12.5px !important; line-height: 1.15; gap: 4px;
+  }
+  /* the checklist label is the longest: it takes the spare width, so it reads on two lines, not three */
+  html body .mt-premium .mt-card-actions > button.mt-checklist-btn:not([data-act]):not(.rcs-card-btn) { flex-grow: 1.6 !important; }
+  html body .mt-premium .mt-card-actions > button:not([data-act]):not(.rcs-card-btn):not(.mt-checklist-btn) { min-width: calc((100% - 12px) * .3); }
+  /* one type size on the daily and record rows (the shared .wu-cardbtn type rule carries an id-level :not(#_)) */
+  html body .mt-premium:not(#_) .mt-card-actions > button.wu-cardbtn:not([data-act]) { font-size: 12.5px !important; }
+  html body .mt-premium:not(#_) .mt-card-actions > button.wu-cardbtn[data-card-delete] { font-size: 12px !important; }
+  /* the group breaks are zero-height rows: they must not add a row gap, so the rows are spaced by a top margin
+     on every real control (6 px) instead of row-gap, and the breaks carry none */
+  html body .mt-premium .mt-list-card .mt-card-actions { row-gap: 0 !important; margin-top: -6px; }
+  html body .mt-premium .mt-list-card .mt-card-actions > :not(.mt-act-sep) { margin-top: 6px !important; }
+  html body .mt-premium .mt-list-card .mt-card-actions > .mt-act-sep { margin-top: 0 !important; margin-bottom: 0 !important; }
+  /* name · stepper · actions: 12 px apart instead of 16 */
+  html body .mt-premium .mt-list-card .mt-card-head { row-gap: 12px !important; }
+  /* the whole action block: 6 px between rows instead of 8 (taps stay >= 44 px apart from centre to centre) */
+  html body .mt-premium .mt-card-actions { column-gap: 6px !important; }
+  /* ON HOLD badge and Release hold share one row */
+  html body .mt-premium .mt-card-actions > [data-card-hold-badge] { flex: 1 1 calc(50% - 3px) !important; min-width: 0; display: inline-flex; align-items: center; justify-content: center; white-space: normal !important; line-height: 1.2; }
+  html body .mt-premium .mt-card-actions > [data-card-release-hold] { flex: 1 1 calc(50% - 3px) !important; min-height: 44px; justify-content: center; }
+  /* an empty Jobs row ("View pending (0)") sits beside a lone daily button instead of taking a row of its own */
+  html body .mt-premium .mt-card-actions > .mt-jobs-row[data-jobs-open="0"] { flex: 1 1 0 !important; min-width: calc(60% - 3px); }
+
+  /* Jobs row: the summary line on top, then the Jobs buttons up to three per row, 44 px */
+  html body .mt-premium .mt-card-actions > .mt-jobs-row { padding: 4px 6px !important; gap: 6px !important; }
+  html body .mt-premium .mt-jobs-row:has(.mt-jobs-sum) > .mt-jobs-label { flex: 1 1 100% !important; }
+  html body .mt-premium .mt-card-actions .mt-jobs-row > button {
+    flex: 1 1 0 !important; min-width: calc((100% - 13px) / 3); min-height: 44px; padding: 4px 6px !important;
+    font-size: 12.5px !important; line-height: 1.15; white-space: normal !important; text-align: center;
+  }
+
+  /* records: icon over the label, four per row, never under 44 px */
+  html body .mt-premium .mt-card-actions > [data-act="records"],
+  html body .mt-premium .mt-card-actions > .rcs-card-btn,
+  html body .mt-premium .mt-card-actions > button[data-card-delete] {
+    flex: 1 1 0 !important; min-width: calc((100% - 24px) / 4); max-width: none; margin-left: 0 !important;
+    flex-direction: column !important; justify-content: center !important; gap: 2px !important;
+    min-height: 44px; padding: 2px !important; font-size: 12px !important; line-height: 1.05; white-space: normal !important; text-align: center;
+  }
+  html body .mt-premium .mt-card-actions > [data-act="records"] svg,
+  html body .mt-premium .mt-card-actions > .rcs-card-btn svg,
+  html body .mt-premium .mt-card-actions > button[data-card-delete] svg { margin: 0 !important; width: 14px !important; height: 14px !important; }
+  /* 6 — five record buttons go three + two, so Delete is never alone on its row */
+  html body .mt-premium .mt-card-actions:has(> :nth-child(5 of [data-act="records"], .rcs-card-btn, [data-act="danger"])):not(:has(> :nth-child(6 of [data-act="records"], .rcs-card-btn, [data-act="danger"]))) > :is([data-act="records"], .rcs-card-btn, [data-act="danger"]) {
+    min-width: calc((100% - 16px) / 3);
+  }
+}

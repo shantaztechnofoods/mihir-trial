@@ -49,11 +49,15 @@ import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
-import { nextStepFor, checklistLeftFor, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
+import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
+import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
+// 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
 import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
-import { PhoneCall } from "lucide-react";   // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell   // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
+// 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell
+import { PhoneCall } from "lucide-react";
+import { ClipboardList } from "lucide-react";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
@@ -1765,13 +1769,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             <button type="button" onClick={() => setShowCalled((v) => !v)}
                     aria-label={`Departments called: ${calledN} open`}
                     title={calledN ? `${calledN} open issue${calledN === 1 ? "" : "s"} — departments called` : "No department has been called"}
-                    data-mt-called-btn
+                    data-mt-called-btn data-has-count={calledN > 0 ? "1" : undefined}
                     className="relative h-9 px-2.5 gap-1.5 rounded-lg inline-flex items-center justify-center text-[12px] font-bold transition-all"
                     style={{ border: "1px solid var(--border-subtle)", background: showCalled ? "rgba(220,38,38,0.08)" : "var(--surface-card)",
                              color: calledN ? "#dc2626" : "var(--text-dim)" }}>
               <PhoneCall size={16} aria-hidden="true" /><span>Called</span>
               {calledN > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black text-white flex items-center justify-center"
+                <span data-called-badge className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black text-white flex items-center justify-center"
                       style={{ background: "#dc2626", boxShadow: "0 0 0 2px var(--surface-card)" }}>{calledN}</span>
               )}
             </button>
@@ -2198,7 +2202,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 <span className="mt-jobs-label">Jobs</span>
                               {jobs.length > 0 && (
                                 <button type="button" data-staff-jobs={m.id} onClick={() => setJobsDrawer(m.id)} className="wu-chip wu-chip-bad">
-                                  <LeadIcon e="✅" />Mark jobs done · {jobs.length}
+                                  <ClipboardList size={16} aria-hidden="true" />Mark jobs done · {jobs.length}{/* 2026-12-17 14:04 (owner, batch 3 B): no ✅ while jobs are open */}
                                 </button>
                               )}
                               <PendingJobsButton machine={m} count={jobs.length} hold={!!m.holdActive} onOpen={() => setJobsSheet(m.id)} />
@@ -2227,8 +2231,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 </button>
                               )}
                               {during && (!step || step.kind !== "checklist") && (
-                                <button type="button" data-staff-during={m.id} className="mtx-sec disabled:opacity-50 disabled:cursor-not-allowed" onClick={() => openDuringWorkModal(m)} disabled={!!holdBlockMsg(m)} title={holdBlockMsg(m) || undefined} data-hold-blocked={holdBlockMsg(m) ? "checklist" : undefined}>
-                                  During-Work Checks
+                                <button type="button" data-staff-during={m.id} className="mtx-sec mt-checklist-btn disabled:opacity-50 disabled:cursor-not-allowed" onClick={() => openDuringWorkModal(m)} disabled={!!holdBlockMsg(m)} title={holdBlockMsg(m) || undefined} data-hold-blocked={holdBlockMsg(m) ? "checklist" : undefined}>
+                                  <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(m))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name for every role */}
                                 </button>
                               )}
                               {canReport && (
@@ -3649,6 +3653,17 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 <LeadIcon e="⏳" />Awaiting accept{h ? ` · ${h.toDepartment}` : ""}
                               </span>
                             )}
+                            {/* 2026-12-17 14:04 (owner approved batch 3, item 2) — admin / super admin pull back straight from the card:
+                                the SAME dialog and handler as the Pending Acceptance list (setPullBack → onPullBackHandover), same hold gate. */}
+                            {h && isAdminUser && onPullBackHandover && (
+                              <button type="button" data-card-pullback={h.id} onClick={() => setPullBack({ handover: h, reason: "", busy: false, error: "" })}
+                                      disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "pullback" : undefined}
+                                      title={holdBlockMsg(machine) || "Admin: cancel this hand-over and return the machine to the sending department"}
+                                      className="mt-card-pullback text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                      style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}>
+                                ↩ Pull back
+                              </button>
+                            )}
                             {cardCanAccept && (
                               <button data-needs-net type="button" data-card-accept={h.id}
                                       onClick={() => { if (!acceptModal) openAcceptModal(h); }}
@@ -3657,6 +3672,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                       style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
                                       title={machineOverdue ? `ON HOLD — accept this machine into ${h.toDepartment} to release it (a reason is required)` : `Accept this machine into ${h.toDepartment}`}>
                                 {h.toDepartment ? `Accept into ${h.toDepartment}` : "Accept"}{/* 2026-12-17 10:56 (owner, item 1): one name for every role; overdue still says ON HOLD on the pill beside it */}
+                                {machineOverdue && <span className="mt-accept-sub" data-accept-releases-hold={h.id}>· releases hold · reason needed</span>}{/* 2026-12-17 14:04 (owner, batch 3 A): visible on phones too, not only in the tooltip */}
                               </button>
                             )}
                           </div>
@@ -3712,11 +3728,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           Finish & Transfer. */}
                       {!isComplete && !machine.pendingHandoverId && onSubmitDuringWorkChecklist
                         && pickTemplate(checklistTemplates, machine.bomKey, machine.currentDepartment || machine.stage, "during_work") && (
-                        <button onClick={() => openDuringWorkModal(machine)}
-                                className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
+                        <button onClick={() => openDuringWorkModal(machine)} data-card-checklist={machine.id}
+                                className="mt-checklist-btn text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                style={{ background: "var(--mtx-go, #12804A)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
                                 disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "checklist" : undefined} title={holdBlockMsg(machine) || "During-Work Checks"}>
-                          <LeadIcon e="📋" />During-Work Checks
+                          <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(machine))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name + one green style for every role */}
                         </button>
                       )}
                       {/* Phase 1 — report a fault to the department responsible (Trial calls
@@ -3769,7 +3785,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 className="text-[10px] font-black px-2.5 py-1.5 rounded-lg border transition-all"
                                 style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}
                                 title={`${machineOpenItems.length ? `${machineOpenItems.length} open issue${machineOpenItems.length === 1 ? "" : "s"} · ` : ""}${machineOpenAll.length} item${machineOpenAll.length === 1 ? "" : "s"} open on ${machine.serialNo || machine.bomKey} — tap to see the detail and mark them resolved. Tracking only: nothing is blocked.`}>
-                          {machineOpenItems.length > 0 ? <LeadIcon e="⚠" /> : <LeadIcon e="✅" />}{`Mark jobs done · ${machineOpenAll.length}`}
+                          {machineOpenItems.length > 0 ? <LeadIcon e="⚠" /> : <ClipboardList size={16} aria-hidden="true" />}{`Mark jobs done · ${machineOpenAll.length}`}{/* 2026-12-17 14:04 (owner, batch 3 B): no ✅ while jobs are open */}
                         </button>
                       )}
                       {/* 2026-12-07 (owner) — parts short at BOM issue (rack or
