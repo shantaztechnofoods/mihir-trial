@@ -1,0 +1,6 @@
+/* Department icon beside its name (premium item 1, 2026-12-17). Inline on the text line (so it stays on
+   the first line when the words wrap), optically centred on the capitals, never shrinks or clips. */
+.stage-icon { display: inline-block; flex: 0 0 auto; vertical-align: middle; position: relative; top: -0.1em; margin-right: 4px; overflow: visible; }
+/* Electrical icon: darker yellow on light surfaces (4.92:1), the department yellow on dark (stageIcons.js) */
+:root { --stage-icon-electrical: #a16207; }
+html[data-theme="dark"] { --stage-icon-electrical: #eab308; }

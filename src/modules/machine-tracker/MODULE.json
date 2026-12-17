@@ -21,6 +21,7 @@
       "JobsDrawerDoneBar",
       "JobsDrawerHead",
       "PendingJobRows",
+      "arrivedPartLines",
       "calledJobsFor",
       "canActOnPendingJob",
       "cleanPendingJobs",
@@ -30,6 +31,7 @@
       "flagField",
       "jobCanBulkDone",
       "newReceiptKey",
+      "owedPartLines",
       "pendingItemsProblem",
       "pendingJobNeedsClose"
     ],
@@ -109,10 +111,13 @@
     "shared/motion/motion3-lists.css",
     "shared/motion/viewTransition.js",
     "shared/ui/Count.jsx",
+    "shared/ui/PartThumb.jsx",
     "shared/ui/SignaturePad.jsx",
+    "shared/ui/StageIcon.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/a11yTouch.css",
     "shared/ui/focusCard.js",
+    "shared/ui/partPhoto.js",
     "shared/ui/toast.js",
     "shared/ui/useDialogFocus.js",
     "shared/ui/useSwap.js",
@@ -126,7 +131,8 @@
       "config/env.js"
     ],
     "realtime": [
-      "realtime/liveRecord.js"
+      "realtime/liveRecord.js",
+      "realtime/liveStatus.js"
     ],
     "supabase": [
       "supabase/client.js"

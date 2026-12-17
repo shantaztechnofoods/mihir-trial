@@ -511,6 +511,11 @@
    "raw": 93047,
    "gz": 27665
   },
+  "src/shared/ui/inkSmooth.js": {
+   "kind": "page",
+   "raw": 2567,
+   "gz": 1796
+  },
   "src/stores/adminApi.js": {
    "kind": "page",
    "raw": 5584,
