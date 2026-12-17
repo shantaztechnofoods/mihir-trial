@@ -56,7 +56,7 @@ FULL_SHARDS = 7            # functional shards on a full run (keep in step with 
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3"]   # mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-live"]   # mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -121,6 +121,8 @@ PATH_MAP = [
     (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle", "null-rows"]),
     # 2026-12-10 critical serials on the rack (read-only view over reports rptCriticalItems)
     (r"^(src/modules/machine-tracker/(rackSerials|RackCriticalSerials)|tests/e2e/rack-critical-serials)", MT + ["rack-critical-serials"]),
+    # 2026-12-17 (owner 16:26) MT premium: Live pill + phone pull-to-refresh, "Part has arrived — release hold?"
+    (r"^(src/realtime/liveStatus|src/modules/machine-tracker/(LiveStatusPill|PartArrivedHoldLine|holdPartArrived|mtPremiumLive)|tests/e2e/mt-premium-live)", MT + ["mt-premium-live", "part-arrived-rack-red", "part-received-completes", "live-sync", "role-visibility"]),
     # 2026-12-14 17:58 (owner): "Part arrived" bell + Fill Rack red after 2 days
     (r"^(src/modules/machine-tracker/(rackEmptyAge|RackEmptyAge)|src/modules/pending-jobs/partArrived|tests/e2e/part-arrived-rack-red)", MT + ["part-arrived-rack-red", "role-visibility"]),
     # 2026-12-11 idea 6: read-only BOM pick list (button in the BOM drawer)

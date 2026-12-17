@@ -47,6 +47,7 @@ import { fetchRatings } from "../stores/ratingsStore.js";
 import { useRealtimeTables } from "../realtime/useRealtimeTables.js";
 import { makeHiddenTabPauser, hiddenUnsubscribeMs, reportRealtimeSim } from "../realtime/scale.js";
 import { mergeRemoteSettings, parseLocalSync } from "../realtime/liveRecord.js";
+import { registerRefresher } from "../realtime/liveStatus.js";   // 2026-12-17 (owner 16:26): Machine Tracker pull-to-refresh, local build
 // perf/smooth-ops (2026-12-14): a realtime refetch that changed nothing keeps the same list (no re-render).
 import { adoptShared } from "../realtime/shareStructure.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
@@ -654,7 +655,9 @@ export default function App() {
   const rtSettings  = useCallback(() => { latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
   // 2026-12-17 (scale) — a catch-up (wake / back online) reads updated_at first and the
   // ~768 KB row only when it changed; a realtime settings event always reads the row.
-  const rtSettingsCatchUp = useCallback(() => { latestRef.current.settings(loadSettingsIfChanged(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }); }, []);
+  // Watcher round 1 (finding 3): only the full read goes through latestRef — an "unchanged"
+  // answer never counts as the newest settings refresh (an in-flight full read still lands).
+  const rtSettingsCatchUp = useCallback(() => { loadSettingsIfChanged({ read: () => latestRef.current.settings(loadSettings(), (x) => { if (x && !isStaleList(x)) setSettings((prev) => mergeRemoteSettings(prev, x)); }) }).catch(() => {}); }, []);
   const rtSettingsLive = useCallback((payload) => (payload?.eventType === "CATCH_UP" ? rtSettingsCatchUp() : rtSettings()), [rtSettingsCatchUp, rtSettings]);
   const rtVendors   = useCallback(() => { latestRef.current.vendors(listVendors(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setVendorList(adoptShared(x)); }); }, []);
   const rtFollowUps = useCallback(() => { latestRef.current.followups(fetchFollowUps(), (x) => { if (Array.isArray(x) && !isStaleList(x)) setFollowUps(adoptShared(x)); }); }, []);
@@ -715,6 +718,23 @@ export default function App() {
       document.removeEventListener("visibilitychange", onVis);
       if (listening) window.removeEventListener("storage", onStorage);
     };
+  }, []);
+  // 2026-12-17 (owner 16:26, MT premium item 1) — pull-to-refresh in the localStorage build re-reads
+  // the Machine Tracker data saved on this device (another tab's writes). Supabase mode registers the
+  // realtime catch-up refetch instead (useRealtimeTables). Read only — nothing is written.
+  useEffect(() => {
+    if (isSupabaseEnabled()) return undefined;
+    const reread = {
+      erp_machines: setMachineLog, erp_handovers: setHandovers, erp_pending_handover_items: setPendingHandoverItems,
+      erp_items: setItems, erp_pending: setPendingLog, erp_checklist_responses: setChecklistResponses, erp_attachments: setAttachments,
+    };
+    return registerRefresher(() => {
+      for (const [k, set] of Object.entries(reread)) {
+        let raw = null; try { raw = localStorage.getItem(k); } catch { raw = null; }
+        const v = parseLocalSync(k, raw);
+        if (v) set(v);
+      }
+    });
   }, []);
   // Migration 053 — the four Machine Tracker side tables. Same shape as the
   // login hydration below; also used as the rollback path when one of these

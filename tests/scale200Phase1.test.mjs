@@ -9,10 +9,13 @@ import {
   realtimeReconnectDelay, RECONNECT_STEPS_MS,
   makeCatchUpScheduler, CATCHUP_JITTER_MS, CATCHUP_MIN_GAP_MS,
   makeHiddenTabPauser, HIDDEN_UNSUBSCRIBE_MS,
+  pullRefreshCatchUp, isExpectedRealtimeRejoin, setExpectedRealtimeRejoin,
 } from "../src/realtime/scale.js";
+import { registerRefresher, requestRefresh } from "../src/realtime/liveStatus.js";
+import { makeLatest } from "../src/utils/inFlight.js";
 import { makeCoalescer } from "../src/realtime/coalesce.js";
 import { REALTIME_DEBOUNCE_MS, REALTIME_MAX_WAIT_MS, REALTIME_JITTER_MS } from "../src/realtime/useRealtimeTables.js";
-import { decideSettingsReread } from "../src/utils/settingsStamp.js";
+import { decideSettingsReread, settingsCatchUp } from "../src/utils/settingsStamp.js";
 import {
   accountCheckDue, rolesUsersReloadDue, ACCOUNT_FOCUS_RECHECK_GAP_MS, ROLES_USERS_RELOAD_GAP_MS, ACCOUNT_RECHECK_MS,
 } from "../src/auth/sessionDecisions.js";
@@ -195,7 +198,7 @@ test("hook: hidden-tab pause removes the channel, rejoins on a NEW topic, catche
   assert.match(rt, /if \(my !== gen \|\| disposed\) return;/, "old-channel events ignored");
   assert.match(rt, /gen\+\+;   \/\/ anything still arriving on the old channel is ignored/);
   assert.match(rt, /c\.removeChannel\(old\)/);
-  assert.match(rt, /onPause: \(\) => \{ pausedRef\.current = true; leave\(\);/);
+  assert.match(rt, /onPause: \(\) => \{ pausedRef\.current = true; setExpectedRealtimeRejoin\(true\); leave\(\);/);
   assert.match(rt, /if \(rejoining\) \{[\s\S]{0,400}catchUpRef\.current\?\.\("rejoined"\)/);
   assert.match(rt, /hideAfterMs: hiddenUnsubscribeMs\(\)/);
   // local (offline-dev) mode follows the same rule for its storage-event stand-in
@@ -247,7 +250,7 @@ test("stores: the big tables cache through the idle writer; cache reads flush fi
   }
   assert.match(read("src/stores/checklistsStore.js"), /scheduleCacheWrite\(R_LOCAL, out\);/);
   assert.match(read("src/stores/itemsStore.js"), /scheduleCacheWrite\(LOCAL_KEY, grouped\);/);
-  assert.match(read("src/stores/settingsStore.js"), /if \(value\) scheduleCacheWrite\(LOCAL_KEY, value\);/);
+  assert.match(read("src/stores/settingsStore.js"), /if \(value\) \{ scheduleCacheWrite\(LOCAL_KEY, value\);/);
   assert.match(read("src/utils/fetchAll.js"), /export function readLocalJson\(key, fallback\) \{\n  flushCacheWrite\(key\);/);
 });
 
@@ -266,11 +269,13 @@ test("settings store + App: catch-up asks updated_at first, realtime events read
   const s = read("src/stores/settingsStore.js");
   const fn = s.slice(s.indexOf("export async function loadSettingsIfChanged"), s.indexOf("function isMissingFunctionError"));
   assert.match(fn, /c\.from\("settings"\)\.select\("updated_at"\)\.eq\("key", "org"\)\.maybeSingle\(\)/);
-  assert.ok(fn.indexOf('select("updated_at")') < fn.indexOf("await loadSettings()"), "updated_at first, then the row");
-  assert.match(fn, /if \(d\.action === "skip"\) \{[^}]*return null; \}/);
-  assert.match(fn, /if \(probe && probe\.error\) \{[^}]*return staleSettingsLocal\(\); \}/, "a failed probe keeps the live settings");
+  assert.match(fn, /settingsCatchUp\(\{/, "updated_at first, then the row only through read()");
+  assert.match(fn, /if \(r\.result === "unchanged"\) \{[^}]*return null; \}/);
+  assert.match(fn, /if \(r\.result === "probe-failed"\) \{[^}]*return null; \}/, "a failed probe keeps the live settings");
   const app = read("src/app/App.jsx");
-  assert.match(app, /const rtSettingsCatchUp = useCallback\(\(\) => \{ latestRef\.current\.settings\(loadSettingsIfChanged\(\),/);
+  // Watcher round 1 (finding 3): the probe is NOT passed to latestRef; only the full read is.
+  assert.doesNotMatch(app, /latestRef\.current\.settings\(loadSettingsIfChanged\(\)/);
+  assert.match(app, /const rtSettingsCatchUp = useCallback\(\(\) => \{ loadSettingsIfChanged\(\{ read: \(\) => latestRef\.current\.settings\(loadSettings\(\),/);
   assert.match(app, /payload\?\.eventType === "CATCH_UP" \? rtSettingsCatchUp\(\) : rtSettings\(\)/);
   assert.match(app, /onSettingsChange:\s+rtSettingsLive,/);
 });
@@ -287,13 +292,155 @@ test("auth: focus re-check at most once per 5 min; refused write still 30 s; rol
   assert.equal(accountCheckDue({ now, lastCheck: now - 31_000, trigger: "denied" }), true, "a refused write re-checks soon");
   assert.equal(accountCheckDue({ now, lastCheck: now - 10_000, trigger: "denied" }), false);
   assert.equal(accountCheckDue({ now, lastCheck: now - ACCOUNT_RECHECK_MS + 1000, trigger: "timer" }), true, "timer keeps its 5 min beat");
-  assert.equal(accountCheckDue({ now, lastCheck: now - 60_000, trigger: "timer" }), false, "timer right after a focus check waits");
+  // Watcher round 1 (BLOCKER): the timer is never skipped (b2ae998 skipped it within 4m55s of a login / focus check).
+  assert.equal(accountCheckDue({ now, lastCheck: now - 60_000, trigger: "timer" }), true, "every timer tick checks");
+  assert.equal(accountCheckDue({ now, lastCheck: now - 60_000, trigger: "focus", missedTick: true }), true, "focus after a hidden (missed) tick checks at once");
   assert.equal(rolesUsersReloadDue({ now, lastReload: now - 60_000 }), false);
   assert.equal(rolesUsersReloadDue({ now, lastReload: now - 300_000 }), true);
   const auth = read("src/auth/AuthContext.jsx");
-  assert.match(auth, /if \(!accountCheckDue\(\{ now, lastCheck: Math\.max\(lastAccountCheck, accountFreshAt\.current\.check\), trigger \}\)\) return;/);
+  assert.match(auth, /if \(!accountCheckDue\(\{ now, lastCheck: Math\.max\(lastAccountCheck, accountFreshAt\.current\.check\), trigger, missedTick \}\)\) return;\n\s*missedTick = false;/);
+  assert.match(auth, /if \(isVisible\(\)\) checkAccount\(\{ trigger: "timer" \}\); else missedTick = true;/);
   assert.match(auth, /accountCheckRef\.current\?\.\(\{ trigger: "denied" \}\)/);
   assert.equal([...auth.matchAll(/accountFreshAt\.current = \{ check: Date\.now\(\), roles: Date\.now\(\) \};/g)].length, 2, "login + session load count as fresh");
   // the deactivated-user safety check is still there
   assert.match(auth, /decideAccountCheck\(\{ loadedUserId: uid, failed, authError, authUserId, profile, profileError \}\)/);
+});
+
+// ── Watcher round 1 on #705 ────────────────────────────────────────────────
+// BLOCKER — a deactivated user is signed out within 5 minutes in EVERY scenario.
+// Second-by-second model of AuthContext.jsx's account checks: the 5-min interval starts
+// at APP OPEN (t=0), runs only while visible (hidden → missedTick), focus / visible run a
+// "focus" check, login / session load mark the account fresh; every call goes through the
+// real accountCheckDue with the same arguments AuthContext passes. Fails on b2ae998
+// (login at t=1 min, deactivated at 1m01s → first check at 10 min = 8m59s late).
+function simulateDeactivation({ loginAt, deactivatedAt, hidden = [], focusAt = [], horizon = 40 * 60 }) {
+  const S = 1000;
+  const isHidden = (t) => hidden.some(([a, b]) => t >= a && t < b);
+  let lastAccountCheck = 0, freshCheck = 0, missedTick = false, loggedIn = false, detectedAt = null;
+  const check = (t, trigger) => {
+    if (!loggedIn || detectedAt != null) return;
+    const now = t * S;
+    if (!accountCheckDue({ now, lastCheck: Math.max(lastAccountCheck, freshCheck), trigger, missedTick })) return;
+    missedTick = false;
+    lastAccountCheck = now;
+    if (t >= deactivatedAt) detectedAt = t;   // the server says "inactive" → signed out
+  };
+  const violations = [];
+  for (let t = 0; t <= horizon; t++) {
+    if (t === loginAt) { loggedIn = true; freshCheck = t * S; }
+    const h = isHidden(t);
+    if (t > 0 && !h && isHidden(t - 1)) check(t, "focus");            // visibilitychange → visible
+    if (focusAt.includes(t) && !h) check(t, "focus");                 // window focus
+    if (t > 0 && t % (ACCOUNT_RECHECK_MS / S) === 0) { if (!h) check(t, "timer"); else missedTick = true; }
+    // Invariant: while the tab is in use (visible), never more than 5 min after deactivation.
+    if (loggedIn && !h && detectedAt == null && t - deactivatedAt > ACCOUNT_RECHECK_MS / S) violations.push(t);
+  }
+  return { detectedAt, firstViolation: violations[0] ?? null };
+}
+
+test("watcher #705 BLOCKER: deactivation is detected within 5 minutes in every scenario", () => {
+  // The watcher's case: login at t=1 min, no focus at all.
+  const w = simulateDeactivation({ loginAt: 60, deactivatedAt: 61 });
+  assert.equal(w.firstViolation, null, `login at 1 min: detected at ${w.detectedAt}s`);
+  assert.ok(w.detectedAt - 61 <= 300, `detected ${w.detectedAt - 61}s after deactivation`);
+  const hiddenSets = [[], [[280, 320]], [[590, 610]], [[100, 700]], [[290, 305]], [[200, 900], [1190, 1250]], [[299, 301]]];
+  const focusSets = [[], [65], [250, 290, 299], Array.from({ length: 40 }, (_, i) => 30 + i * 60)];
+  let runs = 0;
+  for (const loginAt of [0, 60, 170, 290, 301]) {
+    for (const hidden of hiddenSets) {
+      for (const focusAt of focusSets) {
+        for (let d = loginAt; d <= loginAt + 900; d += 7) {
+          const r = simulateDeactivation({ loginAt, deactivatedAt: d, hidden, focusAt: focusAt.map((f) => f + loginAt) });
+          runs++;
+          assert.equal(r.firstViolation, null,
+            `login ${loginAt}s, deactivated ${d}s, hidden ${JSON.stringify(hidden)}, focus ${focusAt.length}: still signed in at ${r.firstViolation}s (detected ${r.detectedAt}s)`);
+        }
+      }
+    }
+  }
+  assert.ok(runs > 10000, `ran ${runs} scenarios`);
+});
+
+test("watcher #705 BLOCKER: a refused write still re-checks after 30 s; focus stays throttled", () => {
+  const now = 50_000_000;
+  assert.equal(accountCheckDue({ now, lastCheck: now - 30_000, trigger: "denied" }), true);
+  assert.equal(accountCheckDue({ now, lastCheck: now - 29_999, trigger: "denied" }), false);
+  assert.equal(accountCheckDue({ now, lastCheck: now - 120_000, trigger: "focus" }), false, "focus without a missed tick stays at most once per 5 min");
+});
+
+// Finding 2 — pull-to-refresh runs the catch-up at once, even inside the 60 s gap.
+test("watcher #705: pull-to-refresh catch-up runs at once, even within 60 s of the previous one", () => {
+  const clk = fakeClock();
+  const runs = [];
+  const sched = makeCatchUpScheduler((why) => runs.push({ why, at: clk.now() }), { setT: clk.setT, clearT: clk.clearT, now: clk.now, random: () => 0.99 });
+  const catchUp = (why, opts) => sched.request(why, opts);
+  sched.request("visible");
+  clk.advance(CATCHUP_JITTER_MS);
+  assert.equal(runs.length, 1, "the wake catch-up ran");
+  clk.advance(10_000);   // 10 s later — well inside the 60 s gap
+  const unregister = registerRefresher(pullRefreshCatchUp(catchUp));
+  try {
+    const t0 = clk.now();
+    assert.equal(requestRefresh("pull"), true);
+    assert.equal(runs.length, 2, "the pull ran synchronously — no jitter, no gap wait");
+    assert.deepEqual(runs[1], { why: "pull", at: t0 });
+    // a wake right after the pull still respects the gap (no burst)
+    assert.equal(sched.request("visible"), "deferred");
+  } finally { unregister(); }
+  // the hook registers exactly this wrapper, and keeps the "skip while the channel is left" check
+  const hook = read("src/realtime/useRealtimeTables.js");
+  assert.match(hook, /const pullRefresh = pullRefreshCatchUp\(catchUp\);/);
+  assert.match(hook, /const unregister = registerRefresher\(pullRefresh\);/);
+  assert.doesNotMatch(hook, /registerRefresher\(catchUp\)/, "never the jittered catch-up directly");
+  assert.match(hook, /const onOnline = \(\) => \{ if \(!pausedRef\.current\) catchUp\("online"\); \};/);
+  assert.match(hook, /visibilityState === "visible" && !pausedRef\.current\) catchUp\("visible"\)/);
+  // the Live pill says "connecting" on every join, the rejoin after the hidden-tab leave included
+  const join = hook.slice(hook.indexOf("const join = () => {"), hook.indexOf("const leave = () => {"));
+  assert.match(join, /setLiveStatus\("connecting"\);\n\s*chan\.subscribe\(/);
+});
+
+// Finding 3 — an unchanged settings probe never counts as the newest refresh.
+test("watcher #705: settings 'unchanged' does not bump the refresh sequence (in-flight full read still lands)", async () => {
+  const latest = makeLatest();
+  const applied = [];
+  let releaseFull;
+  const full = new Promise((r) => { releaseFull = r; });
+  const inFlight = latest(full, (v) => applied.push(v));     // a realtime settings event: full read in flight
+  let reads = 0;
+  const r = await settingsCatchUp({
+    lastStamp: "T1",
+    probe: async () => ({ data: { updated_at: "T1" }, error: null }),
+    read: () => { reads++; return latest(Promise.resolve({ x: "catch-up" }), (v) => applied.push(v)); },
+  });
+  assert.equal(r.result, "unchanged");
+  assert.equal(reads, 0, "unchanged → no read, no sequence bump");
+  releaseFull({ x: "full" });
+  await inFlight;
+  assert.deepEqual(applied, [{ x: "full" }], "the in-flight full read is applied, not thrown away");
+  // probe failure: same — nothing started
+  const f = await settingsCatchUp({ lastStamp: "T1", probe: async () => { throw new Error("offline"); }, read: () => { reads++; } });
+  assert.equal(f.result, "probe-failed"); assert.equal(reads, 0);
+  // changed → read once, stamp moves only on a good value
+  const c = await settingsCatchUp({ lastStamp: "T1", probe: async () => ({ data: { updated_at: "T2" }, error: null }), read: async () => ({ ok: 1 }) });
+  assert.deepEqual([c.result, c.stamp], ["read", "T2"]);
+  const st = await settingsCatchUp({ lastStamp: "T1", probe: async () => ({ data: { updated_at: "T2" }, error: null }), read: async () => ({ ok: 1 }), isStale: () => true });
+  assert.equal(st.stamp, "T1", "a stale (failed) read never moves the stamp");
+});
+
+// Finding 4 — the rejoin after the hidden-tab leave is marked as expected for #698's reporter.
+test("watcher #705: rejoin after the hidden-tab leave is flagged as expected (for #698's self-heal reporter)", () => {
+  assert.equal(isExpectedRealtimeRejoin(), false);
+  setExpectedRealtimeRejoin(true);
+  assert.equal(isExpectedRealtimeRejoin(), true);
+  setExpectedRealtimeRejoin(false);
+  const hook = read("src/realtime/useRealtimeTables.js");
+  assert.match(hook, /onPause: \(\) => \{ pausedRef\.current = true; setExpectedRealtimeRejoin\(true\); leave\(\);/);
+  assert.equal([...hook.matchAll(/setExpectedRealtimeRejoin\(false\)/g)].length, 3, "cleared on SUBSCRIBED, on the slow-rejoin fallback and on unmount");
+  assert.match(read("src/realtime/scale.js"), /export function isExpectedRealtimeRejoin\(\)/);
+});
+
+// Finding 5 — the first server read of settings is cached at once (not on idle).
+test("watcher #705: the first settings read is written to the cache at once", () => {
+  const s = read("src/stores/settingsStore.js");
+  assert.match(s, /if \(value\) \{ scheduleCacheWrite\(LOCAL_KEY, value\); if \(!settingsCachedOnce\) \{ settingsCachedOnce = true; flushCacheWrite\(LOCAL_KEY\); \} \}/);
 });

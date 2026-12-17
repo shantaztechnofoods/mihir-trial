@@ -14,7 +14,8 @@ import { useEffect, useRef } from "react";
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { makeCoalescer } from "./coalesce.js";
-import { makeCatchUpScheduler, makeHiddenTabPauser, hiddenUnsubscribeMs, reportRealtimeSim } from "./scale.js";
+import { makeCatchUpScheduler, makeHiddenTabPauser, hiddenUnsubscribeMs, reportRealtimeSim, setExpectedRealtimeRejoin, pullRefreshCatchUp } from "./scale.js";
+import { setLiveStatus, channelStatusToLive, registerRefresher } from "./liveStatus.js";   // 2026-12-17 (owner 16:26): status + pull-to-refresh for the UI, display only
 
 // 2026-11-04 — every handler below refetches its WHOLE table. A single BOM
 // issue writes dozens of stock_movements / items rows; without coalescing,
@@ -123,6 +124,11 @@ export function useRealtimeTables({
     }, { lastRunAt: Date.now() });
     const catchUp = (why, opts) => sched.request(why, opts);
     catchUpRef.current = catchUp;
+    // 2026-12-17 (watcher round 1 on #705) — pull-to-refresh (PR #700) is an explicit
+    // user request: it runs the catch-up AT ONCE ({ immediate: true }), never waiting for
+    // the 0–5 s jitter or the 60 s gap. Wake / online / rejoin keep the jittered schedule.
+    const pullRefresh = pullRefreshCatchUp(catchUp);   // = (why) => catchUp(why, { immediate: true })
+    const unregister = registerRefresher(pullRefresh);   // 2026-12-17: pull-to-refresh runs this same catch-up refetch
     const onVis = () => { if (document.visibilityState === "visible" && !pausedRef.current) catchUp("visible"); };
     // While the hidden-tab pause has left the channel, the rejoin catches up after SUBSCRIBED.
     const onOnline = () => { if (!pausedRef.current) catchUp("online"); };
@@ -131,6 +137,7 @@ export function useRealtimeTables({
     return () => {
       sched.cancel();
       catchUpRef.current = null;
+      unregister();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("online", onOnline);
     };
@@ -209,13 +216,18 @@ export function useRealtimeTables({
       // supabase-js rejoins a dropped channel by itself, but events sent while
       // it was down are not replayed — refetch once when it comes back.
       let hadError = false;
+      // PR #700 Live pill: every join (the first one AND the rejoin after the hidden-tab
+      // leave) starts as "connecting", so the pill never says Live before SUBSCRIBED.
+      setLiveStatus("connecting");
       chan.subscribe((status, err) => {
-        if (my !== gen || disposed) return;
+        if (my !== gen || disposed) return;   // an older (left) channel's CLOSED never reaches the pill
+        { const live = channelStatusToLive(status); if (live) setLiveStatus(live); }   // 2026-12-17 (owner 16:26): MT "Live" pill
         if (status === "SUBSCRIBED") {
           console.info(`[realtime] subscribed to ${wired.length} tables:`, wired.join(", "));
           if (rejoining) {
             // Back from the hidden-tab pause: the new channel is live — now catch up once.
             rejoining = false; hadError = false; pausedRef.current = false;
+            setExpectedRealtimeRejoin(false);   // the planned rejoin is done (see scale.js §4)
             clearTimeout(slowRejoin); slowRejoin = null;
             try { catchUpRef.current?.("rejoined"); } catch {}
           } else if (hadError) { hadError = false; try { catchUpRef.current?.("resubscribed"); } catch {} }
@@ -240,14 +252,16 @@ export function useRealtimeTables({
     // (the socket then closes by itself); visible again → rejoin, then catch up.
     const pauser = makeHiddenTabPauser({
       hideAfterMs: hiddenUnsubscribeMs(),
-      onPause: () => { pausedRef.current = true; leave(); console.info("[realtime] tab hidden 2 min — left the channel"); reportRealtimeSim({ state: "paused" }); },
+      // setExpectedRealtimeRejoin(true): the socket closing now and connecting again on wake
+      // is EXPECTED — PR #698's self-heal reporter reads isExpectedRealtimeRejoin() (scale.js §4).
+      onPause: () => { pausedRef.current = true; setExpectedRealtimeRejoin(true); leave(); console.info("[realtime] tab hidden 2 min — left the channel"); reportRealtimeSim({ state: "paused" }); },
       onResume: () => {
         rejoining = true;
         join();
         // Not SUBSCRIBED in 10 s (weak Wi-Fi)? Refresh the lists anyway; the
         // channel keeps retrying and catches up again when it is back.
         clearTimeout(slowRejoin);
-        slowRejoin = setTimeout(() => { slowRejoin = null; if (disposed || !rejoining) return; pausedRef.current = false; try { catchUpRef.current?.("rejoin-slow"); } catch {} }, 10000);
+        slowRejoin = setTimeout(() => { slowRejoin = null; if (disposed || !rejoining) return; pausedRef.current = false; setExpectedRealtimeRejoin(false); try { catchUpRef.current?.("rejoin-slow"); } catch {} }, 10000);
       },
     });
     const hasDoc = typeof document !== "undefined";
@@ -263,6 +277,7 @@ export function useRealtimeTables({
       if (hasDoc) document.removeEventListener("visibilitychange", onVis);
       clearTimeout(slowRejoin);
       pausedRef.current = false;
+      setExpectedRealtimeRejoin(false);
       leave();
     };
   }, [onItemsChange, onMovementsChange, onPosChange, onInwardChange, onOutwardChange, onAuditChange, onMachinesChange, onPendingChange, onHandoversChange, onPendingItemsChange, onChecklistResponsesChange, onRatingsChange, onAttachmentsChange, onBomsChange, onChecklistTemplatesChange, onSettingsChange, onVendorsChange, onFollowUpsChange]);

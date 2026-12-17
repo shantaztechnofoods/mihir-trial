@@ -45,7 +45,7 @@ test("#1 AuthContext reloads roles + users on an ok re-check (at most every 5 mi
   assert.match(okBranch, /if \(!rolesUsersReloadDue\(\{ now: Date\.now\(\), lastReload: accountFreshAt\.current\.roles \}\)\) \{\s*if \(changed\) setSupaUser\(profile\);\s*return;/);
   // refocus + timer still drive the re-check; a disabled row still signs out
   assert.match(auth, /window\.addEventListener\("focus", onFocus\)/);
-  assert.match(auth, /setInterval\(\(\) => \{ if \(isVisible\(\)\) checkAccount\(\{ trigger: "timer" \}\); \}, ACCOUNT_RECHECK_MS\)/);
+  assert.match(auth, /setInterval\(\(\) => \{ if \(isVisible\(\)\) checkAccount\(\{ trigger: "timer" \}\); else missedTick = true; \}, ACCOUNT_RECHECK_MS\)/);
   assert.deepEqual(
     decideAccountCheck({ loadedUserId: "u1", authUserId: "u1", profile: { id: "u1", status: "disabled" } }),
     { action: "signout", message: DEACTIVATED_MSG },

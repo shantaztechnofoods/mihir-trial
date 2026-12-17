@@ -184,11 +184,17 @@ export function AuthProvider({ children }) {
     let lastAccountCheck = 0;
     // 2026-12-17 (scale) — trigger "focus" (focus / visible): at most once per
     // 5 min; "timer": the 5-min interval; "denied": a refused write (30 s gap).
+    // Watcher round 1 (BLOCKER): EVERY visible timer tick checks again (as before
+    // #705), so a deactivated user is signed out within 5 minutes. A tick that
+    // fell while the tab was hidden sets missedTick; the next focus / visible then
+    // checks at once, whatever the 5-minute focus gap says.
+    let missedTick = false;
     const checkAccount = async ({ trigger = "focus" } = {}) => {
       const uid = loadedUserId.current;
       if (cancelled || !uid || accountChecking || loginBusy.current > 0) return;
       const now = Date.now();
-      if (!accountCheckDue({ now, lastCheck: Math.max(lastAccountCheck, accountFreshAt.current.check), trigger })) return;
+      if (!accountCheckDue({ now, lastCheck: Math.max(lastAccountCheck, accountFreshAt.current.check), trigger, missedTick })) return;
+      missedTick = false;
       accountChecking = true;
       lastAccountCheck = now;
       let failed = false, authError = null, authUserId = null, profile = null, profileError = null;
@@ -254,7 +260,7 @@ export function AuthProvider({ children }) {
       document.addEventListener("visibilitychange", onVisibility);
       window.addEventListener("focus", onFocus);
     }
-    const accountTimer = setInterval(() => { if (isVisible()) checkAccount({ trigger: "timer" }); }, ACCOUNT_RECHECK_MS);
+    const accountTimer = setInterval(() => { if (isVisible()) checkAccount({ trigger: "timer" }); else missedTick = true; }, ACCOUNT_RECHECK_MS);
     const stopAccountCheck = () => {
       clearInterval(accountTimer);
       if (hasDom) {

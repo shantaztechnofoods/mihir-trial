@@ -5,9 +5,10 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { markStaleMap, isStaleList } from "../utils/fetchAll.js";
 import { scheduleCacheWrite, dropCacheWrite, flushCacheWrite } from "../utils/idleCache.js";
-import { decideSettingsReread } from "../utils/settingsStamp.js";
+import { settingsCatchUp } from "../utils/settingsStamp.js";
 
 const LOCAL_KEY = "erp_settings";
+let settingsCachedOnce = false;   // watcher round 1 on #705: the first server read is cached at once
 
 // Hardening (harden/stores-utils): only a plain object is a settings value. A
 // corrupt / hand-edited cache ("\"abc\"", "[1,2]", "42") used to be returned
@@ -68,7 +69,10 @@ export async function loadSettings() {
     console.error("[settings:load] supabase rpc error", rpc.error);
     return staleSettingsLocal();
   }
-  if (value) scheduleCacheWrite(LOCAL_KEY, value);   // 2026-12-17 (scale): the big settings row is cached when idle
+  // 2026-12-17 (scale): the big settings row is cached when idle. Watcher round 1 (finding 5):
+  // the FIRST server read of this page load is written at once, so a crash / tab kill right
+  // after login still leaves the fresh settings cached for the next (offline) start.
+  if (value) { scheduleCacheWrite(LOCAL_KEY, value); if (!settingsCachedOnce) { settingsCachedOnce = true; flushCacheWrite(LOCAL_KEY); } }
   return value || null;
 }
 
@@ -76,23 +80,29 @@ export async function loadSettings() {
 // the small updated_at first and the big settings row only when it changed
 // (decideSettingsReread). Returns null when unchanged (the caller keeps what it has).
 // Where updated_at is not readable (RLS: super admin only) it reads the row as before.
+//
+// Watcher round 1 (finding 3): the full read goes through `read` (App passes its
+// latest-wins wrapper), and `read` is called ONLY when the row changed — an
+// "unchanged" or failed probe starts nothing and does not count as the newest
+// refresh, so a full read already in flight is never thrown away.
 let lastSettingsStamp = null;
 let settingsStampHidden = false;   // this user cannot read updated_at → read the row directly, no extra request
-export async function loadSettingsIfChanged() {
-  if (!isSupabaseEnabled()) return loadSettings();
+export async function loadSettingsIfChanged({ read = loadSettings } = {}) {
+  if (!isSupabaseEnabled()) return read();
   const c = getSupabase();
-  if (!c || settingsStampHidden) return loadSettings();
-  let probe;
-  try { probe = await c.from("settings").select("updated_at").eq("key", "org").maybeSingle(); }
-  catch (e) { probe = { data: null, error: e }; }
-  // The small probe failed (weak Wi-Fi): keep what is on screen (stale-marked cache), try again on the next wake.
-  if (probe && probe.error) { console.warn("[settings:load] updated_at check failed — keeping current settings", probe.error); return staleSettingsLocal(); }
-  const d = decideSettingsReread(lastSettingsStamp, probe);
-  if (d.hidden) settingsStampHidden = true;
-  if (d.action === "skip") { console.info("[settings:load] unchanged since last read — skipped"); return null; }
-  const v = await loadSettings();
-  if (v && !isStaleList(v) && d.stamp) lastSettingsStamp = d.stamp;   // a failed read (stale cache) never sets the stamp
-  return v;
+  if (!c || settingsStampHidden) return read();
+  const r = await settingsCatchUp({
+    lastStamp: lastSettingsStamp,
+    probe: () => c.from("settings").select("updated_at").eq("key", "org").maybeSingle(),
+    read,
+    isStale: isStaleList,
+  });
+  // The small probe failed (weak Wi-Fi): keep what is on screen, try again on the next wake.
+  if (r.result === "probe-failed") { console.warn("[settings:load] updated_at check failed — keeping current settings", r.error); return null; }
+  if (r.result === "unchanged") { console.info("[settings:load] unchanged since last read — skipped"); return null; }
+  if (r.hidden) settingsStampHidden = true;
+  lastSettingsStamp = r.stamp;
+  return r.value;
 }
 
 // "function public.get_org_settings() does not exist" (42883) or PostgREST's

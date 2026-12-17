@@ -92,17 +92,26 @@ export const ACCOUNT_RECHECK_MIN_GAP_MS = 30 * 1000;
 // Roles + users are re-read at most once per 5 minutes too.
 export const ACCOUNT_FOCUS_RECHECK_GAP_MS = 5 * 60 * 1000;
 export const ROLES_USERS_RELOAD_GAP_MS = 5 * 60 * 1000;
-const ACCOUNT_TIMER_SLACK_MS = 5000;   // setInterval drifts a little
 
 /**
  * Is an account re-check due?  trigger: "focus" (window focus / tab visible),
  * "timer" (the 5-minute interval) or "denied" (a write was refused — check soon).
  * `lastCheck` = when the account was last checked or loaded (0 = never).
+ * `missedTick` = a 5-minute timer tick fell while the tab was hidden (no check ran).
+ *
+ * Watcher round 1 on #705 (BLOCKER, 2026-12-17): a deactivated user must be signed
+ * out within 5 minutes. The timer therefore ALWAYS checks (as before #705) — it is
+ * never skipped because a login / session load / focus check happened recently (that
+ * made the worst case ~9.9 min, since the interval starts at app open, not at login).
+ * A focus / visible after a missed (hidden) tick checks at once. Only focus checks
+ * are throttled to once per 5 minutes. Proven by the scenario simulation in
+ * tests/scale200Phase1.test.mjs ("deactivation is detected within 5 minutes").
  */
-export function accountCheckDue({ now, lastCheck = 0, trigger = "focus" } = {}) {
+export function accountCheckDue({ now, lastCheck = 0, trigger = "focus", missedTick = false } = {}) {
+  if (trigger === "timer") return true;
   const since = now - (Number(lastCheck) || 0);
   if (trigger === "denied") return since >= ACCOUNT_RECHECK_MIN_GAP_MS;
-  if (trigger === "timer") return since >= ACCOUNT_RECHECK_MS - ACCOUNT_TIMER_SLACK_MS;
+  if (missedTick) return true;
   return since >= ACCOUNT_FOCUS_RECHECK_GAP_MS;
 }
 

@@ -65,6 +65,13 @@ export function makeCatchUpScheduler(run, {
   };
 }
 
+// Pull-to-refresh (PR #700, liveStatus.registerRefresher) is an explicit user request:
+// it must run AT ONCE — never wait for the 0–5 s jitter or the 60 s gap. Wrap the
+// catch-up request with this before registering it (watcher round 1 on #705, finding 2).
+export function pullRefreshCatchUp(catchUp) {
+  return (why = "pull") => catchUp(why, { immediate: true });
+}
+
 // ── 3. hidden-tab pauser ───────────────────────────────────────────────────
 export const HIDDEN_UNSUBSCRIBE_MS = 2 * 60 * 1000;
 
@@ -111,3 +118,22 @@ export function reportRealtimeSim(entry) {
   if (!s) return;
   try { if (!Array.isArray(s.log)) s.log = []; s.log.push({ at: Date.now(), ...entry }); } catch { /* test seam only */ }
 }
+
+// ── 4. "this rejoin is expected" flag (for PR #698's self-heal reporter) ─────
+// 2026-12-17 (watcher round 1 on #705, finding 4). The hidden-tab pause above LEAVES the
+// realtime channel on purpose after 2 minutes hidden; the socket then closes by itself.
+// When the phone wakes, the socket is down and has to connect again — that is the normal
+// path after this PR, not an error. PR #698 (self-heal) reports `realtime_reconnect` as a
+// full Sentry event whenever a wake finds the socket down; without this flag every phone
+// that slept > 2 minutes would send one.
+//
+// Contract: isExpectedRealtimeRejoin() is true from the moment the hidden-tab pause leaves
+// the channel until the rejoined channel is SUBSCRIBED (or the 10 s slow-rejoin fallback
+// fires, or the hook unmounts). #698's reporter must check it at wake time and send a
+// breadcrumb instead of an event, i.e. in useRealtimeTables.js:
+//   const expected = isExpectedRealtimeRejoin();
+//   reportSelfHeal(reconnected && !expected ? "realtime_reconnect" : "catch_up_refetch", { ...d, expected_rejoin: expected }, { breadcrumbOnly: !reconnected || expected });
+// Read-only for everyone except useRealtimeTables.js, which calls setExpectedRealtimeRejoin.
+let expectedRejoin = false;
+export function setExpectedRealtimeRejoin(on) { expectedRejoin = !!on; }
+export function isExpectedRealtimeRejoin() { return expectedRejoin; }

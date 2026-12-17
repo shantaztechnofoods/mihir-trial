@@ -26,3 +26,28 @@ export function decideSettingsReread(lastStamp, probe) {
   if (stamp && lastStamp && stamp === String(lastStamp)) return { action: "skip", stamp, hidden: false };
   return { action: "load", stamp, hidden };
 }
+
+/**
+ * 2026-12-17 (watcher round 1 on #705, finding 3) — one settings catch-up, pure.
+ *
+ * The full row is read ONLY through `read()`, and `read` is called only when the
+ * row changed (or the stamp is unknown). "Unchanged" and "probe failed" return
+ * without calling `read`, so the caller's latest-wins sequence (makeLatest) is NOT
+ * bumped: a full settings read already in flight (a realtime settings event) still
+ * lands. Before this, the probe's `null` went through makeLatest and counted as the
+ * newest refresh, so that in-flight read's result was thrown away.
+ *
+ * @param {{ lastStamp: string|null, probe: () => Promise<any>, read: () => Promise<any>, isStale?: (v:any)=>boolean }} o
+ * @returns {Promise<{ result: "unchanged"|"probe-failed"|"read", value?: any, stamp: string|null, hidden: boolean }>}
+ */
+export async function settingsCatchUp({ lastStamp = null, probe, read, isStale = () => false } = {}) {
+  let p;
+  try { p = await probe(); } catch (e) { p = { data: null, error: e }; }
+  if (p && p.error) return { result: "probe-failed", stamp: lastStamp, hidden: false, error: p.error };
+  const d = decideSettingsReread(lastStamp, p);
+  if (d.action === "skip") return { result: "unchanged", stamp: lastStamp, hidden: false };
+  const value = await read();
+  // A failed read (stale cache / nothing) never moves the stamp forward.
+  const stamp = value && !isStale(value) && d.stamp ? d.stamp : lastStamp;
+  return { result: "read", value, stamp, hidden: d.hidden };
+}
