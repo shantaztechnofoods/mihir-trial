@@ -101,7 +101,7 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   Every heal is reported to Sentry tagged `self_heal=true`, level info, max 3 events per kind per page load (`reportSelfHeal`;
   utils/ and realtime/ report through `utils/selfHealReport.js`, plugged in by `main.jsx`, and lazyImport asks `decideUpdateReload`
   through `setReloadDecider` — no import cycle, no utils → shared import).
-  Tests `tests/selfHeal.test.mjs`, e2e `tests/e2e/self-heal.mjs`.
+  Tests `tests/selfHeal.test.mjs`, e2e `tests/e2e/self-heal.mjs` + `tests/e2e/self-heal-dialog.mjs` (open sheet, blocked storage).
   Counts read "1 BOM / 2 BOMs" through `countOf` (`shared/format.js`) in Outward, Pending Stock, BOM and History & Reports.
   Big popups (PO wizard, Receive Goods, Item import, Vendor import) sit in their own `SafeBoundary`
   (`shared/components/SafeBoundary.jsx`, `message` prop): a crash shows "Something went wrong, close and try again"

@@ -107,7 +107,7 @@ PATH_MAP = [
     (r"^(src/utils/lazyImport|src/shared/components/OfflineRetry|src/app/lazyPages|tests/e2e/offline-page-load)", ["offline-page-load", "offline"]),
     (r"online|offline", ["offline", "offline-draft"]),
     # 2026-12-17 self-healing: stale-build reload once + unsaved guard, page boundary retry → self-heal
-    (r"^(src/utils/(selfHeal|lazyImport)|src/shared/components/PageErrorBoundary|src/shared/sentry|src/realtime/wakeUp|src/main\.jsx|tests/e2e/self-heal)", ["self-heal", "offline-page-load", "page-smoke"]),
+    (r"^(src/utils/(selfHeal|lazyImport)|src/shared/components/PageErrorBoundary|src/shared/sentry|src/realtime/wakeUp|src/main\.jsx|tests/e2e/self-heal)", ["self-heal", "self-heal-dialog", "offline-page-load", "page-smoke"]),
     (r"voice|GlobalSearch", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create", "user-lifecycle"]),
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),
