@@ -72,7 +72,7 @@ COMPONENT_MAP = [
     (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["bom-trial-phone", "bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "keyboard-rows-cards"]),
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
-    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference", "po-zero-rate", "low-stock-drafts"]),
+    (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference", "po-zero-rate", "low-stock-drafts", "import-fresh-dedupe"]),
     (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
     (r"^(OwnerBrief|computeOwnerBrief)$", ["owner-brief"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
@@ -118,6 +118,7 @@ PATH_MAP = [
     (r"^src/utils/(handover|rackSlots|pendingJobs|workCalendar|checklist|bomCost)", MT + TIMER + ["bom-unselected", "assembly-start-checklist", "fill-rack-shortage"]),
     (r"^src/utils/(poTemplate|gst|parseDate|itemImport|storeQty|store)", ["store-audit", "reports-v2", "inward-outward-stock", "item-media"]),
     (r"^src/(utils/(vendorPreference|preferredVendor)|modules/inward/inwardVendor|modules/item-master/itemVendor)", ["vendor-preference", "inward-outward-stock", "role-visibility"]),
+    (r"^src/modules/vendors/(handlers|vendorImport)\.js$", ["import-fresh-dedupe"]),
     # 2026-12-09 (H2) null rows: rows are cleaned where the stores load (fetchAll / safeList)
     (r"^src/utils/(safeList|fetchAll)\.js", ["null-rows", "store-audit", "go-live-workflows", "inward-outward-stock"]),
     (r"^src/stores/", ["store-audit", "go-live-workflows", "po-receive-local", "inward-outward-stock", "po-full-cycle", "null-rows"]),

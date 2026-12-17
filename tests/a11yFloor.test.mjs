@@ -78,6 +78,9 @@ test("item 9: the Dashboard snow is drawn with gradients, so it is never the LCP
     assert.ok(at >= 0, `${sel} found`);
     const rule = css.slice(at, css.indexOf("}", at));
     assert.match(rule, /background-image: radial-gradient\(/, `${sel} draws the snow with gradients`);
+    // one value ("180px") computes to "180px auto" = the whole layer height on a gradient: no repeat, the loop jumps
+    const size = sel.includes("far") ? "180px 180px" : "260px 260px";
+    assert.ok(rule.includes(`background-size: ${size};`), `${sel} tiles are square: background-size: ${size}`);
   }
   const snowRules = css.match(/[^}\n]*\.fx-snow[^{]*\{[^}]*\}/g) || [];
   assert.ok(snowRules.length >= 4);

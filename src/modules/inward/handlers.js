@@ -8,6 +8,10 @@ import { fulfilPendingOnInward } from "../../stores/pendingStore.js";
 import { canUndoEntry, checkInwardUndoStock, isAdminUser, undoKey, undoMovementFor, entryTimeMs, isEntryUndone, undoneInfo, undoneMapFromAudit, UNDO_AUDIT_TYPE } from "../../utils/stockEntryUndo.js";
 import { fetchRecentAuditByTypeChecked } from "../../auth/auditStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
+import { applySavedInwardRow } from "../../utils/stockEntryUndo.js";
+import { createInward, latestInwardId, findInwardRowAfter } from "../../stores/inwardStore.js";
+import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
+import { settle } from "../../utils/settle.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
@@ -19,6 +23,36 @@ export function createInwardHandlers(shell) {
   // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
   // the key is freed when the first call finishes (success, failure or throw), never on a timer.
   const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
+
+  // 2026-12-17 (data-safety hunt #4, owner 16:40) — the manual inward row (moved from the inline
+  // onAddInward in App.jsx, same behaviour on screen). The stock has ALREADY moved when this runs,
+  // and this row is the only record of where it came from: before, createInward was called once
+  // and a dropped answer lost the row for good. Now it is the same pattern as Outward
+  // (outward/handlers.js saveOutwardRow): saveWithRetry (3 tries with backoff) + idempotentSave, so a
+  // retry first looks for the row an earlier try may have written (id above the one read before the
+  // first try) and adopts it — never a second row.
+  const saveInwardRow = async (entry) => {
+    const base = await settle(latestInwardId());
+    const before = base.success ? base.id : null;
+    const save = idempotentSave({
+      find: () => (before == null ? { success: false, error: "could not check what was already saved" } : findInwardRowAfter(entry, before)),
+      create: () => createInward(entry),
+    });
+    return saveWithRetry(save, { attempts: 3 });
+  };
+  const handleAddInward = (entry) => {
+    const sb = isSupabaseEnabled();
+    setInwardLog((prev) => [sb ? { ...entry, savePending: true } : entry, ...prev]);
+    const saved = sb
+      ? saveInwardRow(entry).then((r) => {
+          setInwardLog((prev) => applySavedInwardRow(prev, entry.id, r?.success ? (r.entry || r.found || null) : null));
+          if (!r?.success) notSaved("Manual inward", r?.error);
+          return r;
+        }, (e) => { setInwardLog((prev) => applySavedInwardRow(prev, entry.id, null)); notSaved("Manual inward", e); return { success: false, error: e?.message || String(e) }; })
+      : Promise.resolve({ success: true });
+    logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } });
+    return saved;
+  };
 
   const handleInwardComplete = async (code, category, inwardQty) => {
     // Auto-fulfill pending entries for this item with the newly received stock
@@ -32,11 +66,12 @@ export function createInwardHandlers(shell) {
         const fulfillments = [];
         for (const p of pendingForCode) {
           if (remaining <= 0) break;
-          const canFulfill = Math.min(p.pendingQty, remaining);
+          // 2026-12-17 (hunt #13): every qty here rounded with roundQty, the same helper Pending Stock uses.
+          const canFulfill = roundQty(Math.min(p.pendingQty, remaining));
           // Bug hunt 2026-12-07 — rounded: 0.7 - 0.4 is 0.29999999999999993 in JS, which left a
           // ghost 5e-17 shortfall on the next row (on screen and in pending_log via the RPC).
           remaining = roundQty(remaining - canFulfill);
-          totalToDeduct += canFulfill;
+          totalToDeduct = roundQty(totalToDeduct + canFulfill);
           fulfillments.push({ entry: p, canFulfill });
         }
         if (totalToDeduct > 0) {
@@ -75,8 +110,8 @@ export function createInwardHandlers(shell) {
             const key = fulfilKey(p);
             const can = fulfillMap.get(key);
             if (can) {
-              const rem = p.pendingQty - can;
-              if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: (p.issueQty || 0) + can });
+              const rem = roundQty(p.pendingQty - can);   // hunt #13: rounded like Pending Stock
+              if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) });
             } else { acc.push(p); }
             return acc;
           }, []);
@@ -157,5 +192,5 @@ export function createInwardHandlers(shell) {
     return { success: true };
   };
 
-  return { handleInwardComplete, handleUndoStockEntry };
+  return { handleAddInward, handleInwardComplete, handleUndoStockEntry };
 }

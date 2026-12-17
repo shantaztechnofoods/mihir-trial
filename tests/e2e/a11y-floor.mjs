@@ -200,6 +200,11 @@ for (const [user, pass] of ONLY_LCP ? [] : ROLES) {
   }
 }
 // ── item 9 (speed): the login's LCP is the login card, and the Dashboard's festive snow is never the LCP ──
+const snowTiles = () => [...document.querySelectorAll(".fx-snow")].map((el) => {
+  const bs = getComputedStyle(el).backgroundSize; const want = el.classList.contains("fx-snow--far") ? "180px" : "260px";
+  const parts = bs.split(",").map((x) => x.trim());
+  return { cls: el.className, bs: parts[0] + (parts.length > 1 ? ` ×${parts.length}` : ""), ok: parts.length > 0 && parts.every((x) => x === `${want} ${want}`) };
+});
 const lcpInit = () => { window.__lcp = []; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lcp.push({ size: e.size, url: String(e.url || "").slice(0, 20), cls: e.element ? String(e.element.className || "") : "", inCard: !!(e.element && e.element.closest && e.element.closest(".lg-card")) }); }).observe({ type: "largest-contentful-paint", buffered: true }); };
 {
   // The login boot copy alone (index.html, before any app JavaScript): its card text must be an LCP
@@ -213,12 +218,25 @@ const lcpInit = () => { window.__lcp = []; new PerformanceObserver((l) => { for 
   ok("login boot copy: the login card's text is the Largest Contentful Paint", boot === 0 || (l.length > 0 && l[l.length - 1].inCard), JSON.stringify(l));
   await ctx.close();
 }
+for (const vp of [[390, 844], [1366, 768]]) {   // the login page's snow (festival on)
+  const ctx = await b.newContext({ viewport: { width: vp[0], height: vp[1] } }); const p = await ctx.newPage();
+  await p.goto(`${BASE}?festive-date=2026-12-17`, { waitUntil: "networkidle" });
+  await p.locator(".fx--login .fx-snow").first().waitFor({ state: "attached", timeout: 15000 }).catch(() => {});
+  const tiles = await p.evaluate(snowTiles);
+  ok(`${vp[0]} login (festival on): every snow layer repeats in a square tile (180 / 260 px)`, tiles.length > 0 && tiles.every((t) => t.ok), JSON.stringify(tiles));
+  await ctx.close();
+}
 {
   const { p, ctx } = await open("admin", "admin123", [1366, 768]);
   await p.addInitScript(lcpInit);
   await p.goto(`${BASE}?festive-date=2026-12-17`, { waitUntil: "networkidle" }); await settle(p, 4000); await p.waitForTimeout(3500);
   const r = await p.evaluate(() => ({ lcp: window.__lcp, snow: document.querySelectorAll(".fx-snow").length }));
   const last = r.lcp[r.lcp.length - 1] || {};
+  // watcher round 2 on #701: one background-size value ("180px") computes to "180px auto", and on a gradient
+  // "auto" is the whole layer height — the dots stopped repeating every 180 / 260 px and the drift loop jumped.
+  // Every snow layer's tile must be square (two equal px values), here and on the login page below.
+  const tiles = await p.evaluate(snowTiles);
+  ok("1366 Dashboard (festival on): every snow layer repeats in a square tile (180 / 260 px)", tiles.length > 0 && tiles.every((t) => t.ok), JSON.stringify(tiles));
   ok("1366 Dashboard (festival on): the snow layer is still there", r.snow > 0, `snow layers ${r.snow}`);
   ok("1366 Dashboard (festival on): the snow is never the Largest Contentful Paint", r.lcp.length > 0 && !/fx-snow/.test(last.cls) && !r.lcp.some((e) => /fx-snow/.test(e.cls)), JSON.stringify(r.lcp));
   await ctx.close();

@@ -14,15 +14,15 @@
     ]
   },
   "handlers": [
-    "handleUpdateStock",
-    "logAudit",
-    "notSaved"
+    "handleUpdateStock"
   ],
   "ownHandlers": [
+    "handleAddInward",
     "handleInwardComplete",
     "handleUndoStockEntry"
   ],
   "stores": [
+    "stores/inwardStore.js",
     "stores/localDate.js",
     "stores/pendingStore.js"
   ],
@@ -50,9 +50,11 @@
       "config/env.js"
     ],
     "utils": [
+      "utils/handoverLogic.js",
       "utils/inFlight.js",
       "utils/preferredVendor.js",
       "utils/sameId.js",
+      "utils/settle.js",
       "utils/stockEntryUndo.js",
       "utils/vendorPreference.js"
     ]

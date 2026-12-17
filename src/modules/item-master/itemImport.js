@@ -278,3 +278,55 @@ export function fillBlankItemFields(existing, row) {
   const unitMissing = isBlankText(existing.unit);
   return { merged, filled, unitMissing };
 }
+
+// 2026-12-17 (data-safety hunt #11) — the fresh item list (read right before the import) first,
+// then any item on screen that it does not have yet (one this device just added). Grouped by category.
+export function mergeItemLists(fresh, onScreen) {
+  const out = {};
+  const seen = new Set();
+  for (const src of [fresh, onScreen]) {
+    if (!src || typeof src !== "object" || Array.isArray(src)) continue;
+    for (const [cat, list] of Object.entries(src)) {
+      for (const it of Array.isArray(list) ? list : []) {
+        const c = String(it?.code || "").trim().toUpperCase();
+        if (c && seen.has(c)) continue;
+        if (c) seen.add(c);
+        (out[cat] || (out[cat] = [])).push(it);
+      }
+    }
+  }
+  return out;
+}
+
+// 2026-12-17 (data-safety hunt #11) — the modal classified the rows against the items on screen
+// when the file was read. Right before writing, handleBulkAddItems re-checks each row against the
+// FRESH list with parseRows' own rule (code first, then name): a "ready" row that now matches an
+// item becomes an "update" of it (blank fields only); an "update" row follows the item that holds
+// its code / name now. Every other field is kept.
+export function reclassifyItemRows(importRows, groupedItems) {
+  const byCode = new Map();
+  const byName = new Map();
+  for (const [cat, list] of Object.entries(groupedItems || {})) {
+    for (const it of Array.isArray(list) ? list : []) {
+      const c = String(it?.code || "").trim().toUpperCase();
+      const n = normItemName(it?.name);
+      const row = { ...it, category: it?.category || cat };
+      if (c && !byCode.has(c)) byCode.set(c, row);
+      if (n && !byName.has(n)) byName.set(n, row);
+    }
+  }
+  return (Array.isArray(importRows) ? importRows : []).map((r) => {
+    if (!r || (r._status !== "ready" && r._status !== "update")) return r;
+    const rowCode = String(r.code || "").trim().toUpperCase();
+    const existingCode = String(r._existingCode || "").trim().toUpperCase();
+    const match = (existingCode && byCode.get(existingCode)) || (rowCode && byCode.get(rowCode)) || byName.get(normItemName(r.name)) || null;
+    if (!match) return r;
+    return {
+      ...r,
+      _status: "update",
+      _existingCode: match.code,
+      _existingCategory: match.category,
+      _matchedBy: r._matchedBy || (rowCode && String(match.code || "").toUpperCase() === rowCode ? "code" : "name"),
+    };
+  });
+}
