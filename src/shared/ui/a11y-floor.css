@@ -68,3 +68,11 @@ html body .um-you { font-size: 12px; }
 @media (max-width: 767.98px) {
   main[data-page="audit"] th[data-sort-th] > button { min-height: 44px; }
 }
+
+/* ── 8. Outward BOM card head on a phone: the ⋮ grew 28 → 44 px and pushed "Kneading Machine 10kg" onto
+         two lines. Win the 16 px back without clipping the title: 8 px gaps (were 12) and the ⋮ reaches
+         8 px into the card's own 16 px padding. Same order, same sizes, nothing hidden. ── */
+@media (max-width: 767.98px) {
+  main[data-page="outward"] [data-bom-card] > .p-4 > .flex.flex-wrap.items-center.gap-3 { column-gap: 8px; }
+  main[data-page="outward"] [data-bom-card] > .p-4 > .flex.flex-wrap.items-center.gap-3 > .relative.flex-shrink-0:last-child { margin-right: -8px; }
+}

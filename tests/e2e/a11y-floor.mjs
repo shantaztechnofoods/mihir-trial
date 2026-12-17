@@ -141,6 +141,31 @@ for (const [user, pass] of ONLY_LCP ? [] : ROLES) {
         const live = await p.evaluate(() => { const el = document.querySelector("main [data-page-toast-live]"); return !!el && /polite|assertive/.test(el.getAttribute("aria-live") || ""); });
         ok(`${tag} ${label}: the page toast lives in an aria-live region`, live);
       }
+      if ((label === "Audit Trail" || label === "Item Master") && !phone) {
+        // Same look as main (watcher on #701): a sort header's words look exactly like a plain header's
+        // (Audit Trail: "Timestamp" next to "Description", normal case, weight 500) — the button inside
+        // the <th> inherits case, weight, size and spacing from the <th>.
+        const look = await p.evaluate(() => {
+          const st = (el) => { const c = getComputedStyle(el); return [c.textTransform, c.fontWeight, c.fontSize, c.letterSpacing].join(" "); };
+          const ths = [...document.querySelectorAll("main thead th")].filter((t) => t.getBoundingClientRect().width > 0);
+          const sortBtns = ths.map((t) => t.querySelector("button")).filter(Boolean);
+          const plain = ths.find((t) => !t.querySelector("button") && t.textContent.trim());
+          return { th: ths.filter((t) => t.querySelector("button")).map(st), btn: sortBtns.map(st), plain: plain ? st(plain) : null, plainText: plain ? plain.textContent.trim() : "" };
+        });
+        const same = look.btn.length > 0 && look.btn.every((x, i) => x === look.th[i]) && (!look.plain || look.btn.every((x) => x === look.plain));
+        ok(`${tag} ${label}: sort header words look exactly like the other headers (case, weight, size, spacing)`, same, JSON.stringify(look));
+        if (label === "Audit Trail") ok(`${tag} Audit Trail: headers stay normal case and weight 500, as on main`, look.btn.length === 5 && look.btn.every((x) => /^none 500 /.test(x)), JSON.stringify(look.btn));
+      }
+      if (label === "Outward" && phone) {
+        // the 44 px BOM ⋮ must not push the BOM name onto a second line (watcher on #701); no ellipsis either
+        const t = await p.evaluate(() => {
+          const c = document.querySelector("[data-bom-card]"); if (!c) return null;
+          const el = [...c.querySelectorAll("div")].find((d) => !d.children.length && d.textContent.trim() === "Kneading Machine 10kg");
+          if (!el) return null; const cs = getComputedStyle(el);
+          return { lines: Math.round(el.getBoundingClientRect().height / parseFloat(cs.lineHeight)), ellipsis: cs.textOverflow === "ellipsis" };
+        });
+        ok(`${tag} Outward: the BOM name stays on one line next to the 44 px ⋮ (no ellipsis)`, !!t && t.lines === 1 && !t.ellipsis, JSON.stringify(t));
+      }
       if (label === "Audit Trail" && user === "admin") {
         const before = await p.locator("th", { hasText: /^User/ }).first().getAttribute("aria-sort").catch(() => null);
         await p.locator("th button", { hasText: /^User/ }).first().focus({ timeout: 1500 }).catch(() => {});

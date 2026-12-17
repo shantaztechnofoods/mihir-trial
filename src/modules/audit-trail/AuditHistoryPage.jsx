@@ -168,7 +168,7 @@ function exportExcel(rows) {
 // so a keyboard or screen-reader user could not sort, and `Th` was a new component on every render
 // (React remounted every header each time). Now: defined once, a real <button> inside the <th>
 // (Tab + Enter / Space), and aria-sort on the <th> says which column sorts and which way.
-// Same look: the button inherits the old header's text classes. Guarded by tests/e2e/a11y-floor.mjs.
+// Same look: the button inherits the header's text style (font, case, spacing, colour) from the <th>. Guarded by tests/e2e/a11y-floor.mjs.
 export function SortTh({ col, children, w, sortBy, sortDir, onSort }) {
   const on = sortBy === col;
   return (
@@ -176,8 +176,8 @@ export function SortTh({ col, children, w, sortBy, sortDir, onSort }) {
         className="px-0 py-0 text-left text-[10px] font-bold text-slate-500 uppercase tracking-wide"
         style={{ width: w }}>
       <button type="button" onClick={() => onSort(col)}
-        className="w-full px-3 py-2.5 flex items-center gap-1 text-left uppercase tracking-wide font-bold cursor-pointer hover:text-slate-900 transition-colors select-none"
-        style={{ font: "inherit", color: "inherit", letterSpacing: "inherit" }}>
+        className="w-full px-3 py-2.5 flex items-center gap-1 text-left cursor-pointer hover:text-slate-900 transition-colors select-none"
+        style={{ font: "inherit", color: "inherit", letterSpacing: "inherit", textTransform: "inherit" }}>
         {children}
         {on && <span className="text-slate-500" aria-hidden="true">{sortDir === "asc" ? "▲" : "▼"}</span>}
       </button>

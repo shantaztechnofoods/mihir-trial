@@ -939,8 +939,8 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                     <th key={label} aria-sort={col ? (sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
                         className={`text-left text-[10px] font-semibold text-slate-600 uppercase tracking-[0.06em] px-4 py-3 ${col ? "cursor-pointer hover:text-slate-900 select-none" : ""}`}>
                       {col ? (
-                        <button type="button" onClick={() => toggleSort(col)} className="uppercase text-left cursor-pointer select-none"
-                                style={{ font: "inherit", color: "inherit", letterSpacing: "inherit" }}>
+                        <button type="button" onClick={() => toggleSort(col)} className="text-left cursor-pointer select-none"
+                                style={{ font: "inherit", color: "inherit", letterSpacing: "inherit", textTransform: "inherit" }}>
                           {label}{col && sortIcon(col)}
                         </button>
                       ) : label}

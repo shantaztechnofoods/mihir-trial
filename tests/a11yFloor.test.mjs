@@ -35,6 +35,8 @@ test("item 7: Audit Trail's sort header is defined once, outside the page (a rea
   const th = s.slice(s.indexOf("export function SortTh("), s.indexOf("export default function AuditHistoryPage"));
   assert.match(th, /aria-sort=/);
   assert.match(th, /<button type="button" onClick=\{\(\) => onSort\(col\)\}/);
+  assert.match(th, /textTransform: "inherit"/, "the button takes the <th>'s case (Audit headers are normal case, as on main)");
+  assert.doesNotMatch(th.slice(th.indexOf("<button")), /className="[^"]*\b(uppercase|font-bold|tracking-wide)\b/, "no own case / weight / tracking on the button");
 });
 
 test("item 7: Item Master's sortable headers are buttons with aria-sort", () => {
@@ -71,13 +73,16 @@ test("item 9: the login card's entrance never starts fully transparent (LCP is t
 
 test("item 9: the Dashboard snow is drawn with gradients, so it is never the LCP image", () => {
   const css = readSrc("src/shared/festive/festive.css");
-  for (const sel of [".fx-snow--far {", ".fx-snow--near {", 'html:not([data-theme="dark"]) .fx-zone .fx-snow--far {', 'html:not([data-theme="dark"]) .fx-zone .fx-snow--near {']) {
-    const at = css.lastIndexOf(sel);
+  for (const sel of [".fx-snow--far {", ".fx-snow--near {"]) {
+    const at = css.lastIndexOf("\n" + sel);
     assert.ok(at >= 0, `${sel} found`);
     const rule = css.slice(at, css.indexOf("}", at));
-    assert.match(rule, /background-image: radial-gradient\(/, `the LAST ${sel} rule draws the snow with gradients`);
-    assert.doesNotMatch(rule, /url\(/, `the LAST ${sel} rule has no url() image`);
+    assert.match(rule, /background-image: radial-gradient\(/, `${sel} draws the snow with gradients`);
   }
+  const snowRules = css.match(/[^}\n]*\.fx-snow[^{]*\{[^}]*\}/g) || [];
+  assert.ok(snowRules.length >= 4);
+  for (const r of snowRules) assert.doesNotMatch(r, /url\(/, `no snow rule may use an image: ${r.slice(0, 80)}`);
+  for (const t of ["--fx-sc: rgba(143,166,190,.6)", "--fx-sc: rgba(143,166,190,.8)"]) assert.ok(css.includes(t), `light-theme snow colour ${t}`);
 });
 
 test("item 10: every page toast host is inside an aria-live region (PageToastLive) with .page-toast", () => {
