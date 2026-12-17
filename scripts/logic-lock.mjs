@@ -12,6 +12,11 @@
 //       src/**/handlers.js, src/stores/*.js, supabase/migrations/* (pure additions pass);
 //   (d) weakens the lock itself: removes lines from this script, its tests, the feature
 //       inventory test or tests/ownerRules.test.mjs, or drops this step from ci.yml.
+//   (e) raises the speed guard's budgets (owner 2026-12-17 16:32: "the ERP must never get slower — if a
+//       change makes it slow, it must not go to Live"): any chunk budget in docs/perf/size-budget.json or
+//       page budget in docs/perf/speed-budget.json goes UP or is removed, the headroom / factor / floor goes
+//       up, the file is deleted, or the CI steps that run the speed guard ("Chunk size budget" in job ci,
+//       "Run the page-speed gate" in job e2e-perf) are removed or changed. NEW chunk / page budgets pass.
 // A protected PR passes only with BOTH the label `owner-approved-logic` AND a PR-body line
 //   Owner approval: <date> <time> "<the owner's words>"
 // e.g.  Owner approval: 2026-12-07 17:08 "logic kabhi na badle uske liye kya karna chahiye vo bhi kar dena"
@@ -46,6 +51,12 @@ export const LOCK_FILES = [
   "tests/logicLock.test.mjs",
   "tests/featureInventory.test.mjs",
   "tests/ownerRules.test.mjs",
+  // (2026-12-17) the speed guard: its checkers and the page-speed suite may not be weakened silently
+  "scripts/size-budget.mjs",
+  "scripts/lib/speed-budget.mjs",
+  "scripts/vite-chunk-sizes.mjs",
+  "tests/e2e/page-speed.mjs",
+  "tests/speedGuard.test.mjs",
 ];
 
 // ── paths ────────────────────────────────────────────────────────────────────
@@ -302,9 +313,59 @@ export function ciStepWeakenings(baseCi, headCi) {
   return [];
 }
 
+// ── (e) speed guard budgets (owner 2026-12-17 16:32) ─────────────────────────
+export const SIZE_BUDGET = "docs/perf/size-budget.json";
+export const SPEED_BUDGET = "docs/perf/speed-budget.json";
+export const SPEED_GUARD_STEPS = [{ name: "Chunk size budget", job: "ci" }, { name: "Run the page-speed gate", job: "e2e-perf" }];
+const num = (x) => (Number.isFinite(Number(x)) ? Number(x) : NaN);
+// base / head file texts → [{ where, why }]. No base file yet (the PR that adds the guard): nothing to weaken.
+export function budgetWeakenings(file, baseText, headText) {
+  if (baseText == null) return [];
+  let base; try { base = JSON.parse(baseText); } catch { return []; }
+  if (headText == null) return [{ where: file, why: "budget file deleted" }];
+  let head; try { head = JSON.parse(headText); } catch { return [{ where: file, why: "budget file is no longer valid JSON" }]; }
+  const out = [];
+  const up = (where, what, b, h) => { if (num(h) > num(b) || (Number.isFinite(num(b)) && !Number.isFinite(num(h)))) out.push({ where, why: `${what} raised ${b} → ${h}` }); };
+  if (file === SIZE_BUDGET) {
+    up(file, "headroomPct", base.headroomPct, head.headroomPct);
+    up(file, "minHeadroomBytes", base.minHeadroomBytes, head.minHeadroomBytes);
+    for (const [k, b] of Object.entries(base.chunks || {})) {
+      const h = (head.chunks || {})[k];
+      if (!h) { out.push({ where: `${file} ${k}`, why: "chunk budget removed" }); continue; }
+      up(`${file} ${k}`, "raw budget", b.raw, h.raw);
+      up(`${file} ${k}`, "gzip budget", b.gz, h.gz);
+    }
+  } else {
+    up(file, "factor", base.factor, head.factor);
+    up(file, "floorMs", base.floorMs, head.floorMs);
+    if (num(head.runs) < num(base.runs)) out.push({ where: file, why: `runs lowered ${base.runs} → ${head.runs}` });
+    for (const [k, b] of Object.entries(base.pages || {})) {
+      const h = (head.pages || {})[k];
+      if (!h) { out.push({ where: `${file} ${k}`, why: "page budget removed" }); continue; }
+      for (const [env, ms] of Object.entries(b.budgetMs || {})) up(`${file} ${k}`, `budgetMs.${env}`, ms, (h.budgetMs || {})[env]);
+      for (const [env, ms] of Object.entries(b.baselineMs || {})) up(`${file} ${k}`, `baselineMs.${env}`, ms, (h.baselineMs || {})[env]);
+    }
+  }
+  return out;
+}
+// The CI steps that run the speed guard: once main has one, the PR must keep it line for line.
+export function speedStepWeakenings(baseCi, headCi) {
+  const out = [];
+  for (const st of SPEED_GUARD_STEPS) {
+    const b = extractCiStep(baseCi, st.name);
+    if (!b) continue;
+    const h = extractCiStep(headCi, st.name);
+    if (!h) { out.push(`the speed-guard step "${st.name}" was removed`); continue; }
+    if (h.job !== b.job) { out.push(`the speed-guard step "${st.name}" moved from job ${b.job} to ${h.job}`); continue; }
+    if (b.lines.join("\n") !== h.lines.join("\n")) out.push(`the speed-guard step "${st.name}" was changed (its lines differ from main's)`);
+  }
+  return out;
+}
+
 // ── verdict ──────────────────────────────────────────────────────────────────
 export function evaluate({ diff, baseFeatures = null, headFeatures = null, baseRules = null, headRules = null,
-  baseCi = null, headCi = null, labels = [], body = "" }) {
+  baseCi = null, headCi = null, labels = [], body = "",
+  baseSizeBudget = null, headSizeBudget = null, baseSpeedBudget = null, headSpeedBudget = null }) {
   const files = typeof diff === "string" ? parseUnifiedDiff(diff) : diff;
   const items = [];
   for (const w of featureWeakenings(baseFeatures, headFeatures)) items.push({ rule: "a", where: `${FEATURES} ${w.id}`, why: w.why });
@@ -322,6 +383,9 @@ export function evaluate({ diff, baseFeatures = null, headFeatures = null, baseR
     items.push({ rule, where: file, why: `${st === "deleted" ? "file deleted" : `${ls.length} line(s) removed or changed`}: ${ls.slice(0, 3).map((x) => JSON.stringify(x.length > 90 ? x.slice(0, 87) + "…" : x)).join("; ")}${ls.length > 3 ? " …" : ""}` });
   }
   for (const why of ciStepWeakenings(baseCi, headCi)) items.push({ rule: "d", where: CI_YML, why });
+  for (const w of budgetWeakenings(SIZE_BUDGET, baseSizeBudget, headSizeBudget)) items.push({ rule: "e", ...w });
+  for (const w of budgetWeakenings(SPEED_BUDGET, baseSpeedBudget, headSpeedBudget)) items.push({ rule: "e", ...w });
+  for (const why of speedStepWeakenings(baseCi, headCi)) items.push({ rule: "e", where: CI_YML, why });
   const appr = approval({ labels, body });
   const triggered = items.length > 0;
   return { triggered, items, approval: appr, ok: !triggered || appr.ok };
@@ -381,6 +445,8 @@ function runOn(baseRef, headRef, labels, body) {
     baseFeatures: show(baseRef, FEATURES), headFeatures: show(headRef, FEATURES),
     baseRules: show(baseRef, OWNER_RULES), headRules: show(headRef, OWNER_RULES),
     baseCi: show(baseRef, CI_YML), headCi: show(headRef, CI_YML),
+    baseSizeBudget: show(baseRef, SIZE_BUDGET), headSizeBudget: show(headRef, SIZE_BUDGET),
+    baseSpeedBudget: show(baseRef, SPEED_BUDGET), headSpeedBudget: show(headRef, SPEED_BUDGET),
     labels, body,
   });
 }
