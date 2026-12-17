@@ -1,0 +1,32 @@
+/* src/modules/machine-tracker/mtPremium.css — premium items 1 + 2 (owner 2026-12-17 16:26). Display only.
+   1 · department icon beside the card stepper label (never instead of it)
+   2 · part photo on the card "Missing: …" chip and in the Part received sheet */
+
+/* stepper label: icon + word on one line, centred under the dot (the label may be wider than the dot) */
+.mt-card-stages .mt-step-label { max-width: none !important; }
+.mt-card-stages .mt-step-label .mt-step-icon { margin-right: 2px; }
+
+/* card "Missing: X × N" chip: photos left, words right; the box keeps its size while a photo loads */
+.mt-missing-chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; }
+.mt-missing-chip .mt-missing-photos { display: inline-flex; gap: 4px; flex: 0 0 auto; }
+.mt-missing-chip .mt-missing-text { min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: none; }
+
+/* Part received sheet: the photo sits left of the part's description */
+[data-job-action-sheet] .mt-recv-photo { float: left; margin: 1px 10px 4px 0; }
+
+/* View pending sheet → Parts: photo · name block (takes the room) · status pill */
+.mjs-part-head > .mjs-part-photo { margin-top: 1px; }
+.mjs-part-head > .mjs-part-photo + .min-w-0 { flex: 1 1 auto; }
+/* Mark jobs done drawer: the part row's photo sits between the tick and the title */
+.pjc-main > .pjc-photo { margin-top: -2px; }
+
+/* phone: the Missing chip stays in the Jobs band's one row (mt-card-guards-3 height budget) and gets the
+   widest share */
+@media (max-width: 767.98px) {
+  html body .mt-premium .mt-card-actions .mt-jobs-row:has(> .mt-missing-chip) > button { min-width: 0 !important; }
+  html body .mt-premium .mt-card-actions .mt-jobs-row > button.mt-missing-chip {
+    flex: 1.8 1 0 !important; gap: 6px; padding: 4px 6px !important; justify-content: flex-start; text-align: left !important;
+  }
+  /* one photo (the first part's) so the words keep room; every part's photo is one tap away (Mark jobs done / View pending) */
+  .mt-missing-chip .mt-missing-photos > .part-thumb + .part-thumb { display: none; }
+}
