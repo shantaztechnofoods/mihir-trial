@@ -805,6 +805,19 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   late stays "<actual> / <target>"; the staff strip keeps "⏰ Late by <dur>"). Guards: `tests/e2e/mt-card-guards.mjs` (390 / 1366 / 1920,
   admin + staff: no clipped text in any card, Delete shares a row and is last, late chip has Target + late and no " / ", the item-1 / item-4
   names), `tests/cardTimerText.test.mjs`.
+* **Machine Tracker cards batch 3** (owner 2026-12-17 14:04, UI only, same handlers and gates; `mtCards3.css`): **1** the header
+  "Called" count badge sits on the button corner, clear of the word, and the phone icon is never squashed. **2** admin / super admin
+  cards awaiting accept show **↩ Pull back** (`data-card-pullback`) right next to "Awaiting accept · <Dept>": the same Pull back dialog
+  (`setPullBack`) and `handlePullBackHandover`, disabled with the hold message on a held machine; the Pending Acceptance list button
+  stays; staff never see it. **3** phone admin card about 25 % shorter: daily-work buttons (Fill checklist, Report Issue, Put on hold,
+  Join, Certificate) and the Jobs buttons up to three per row at 44 px, the ON HOLD badge beside Release hold, an empty Jobs row beside
+  a lone daily button, the records Customer report · Edit serials · History · Delete in one row of four (icon over label, >= 44 px).
+  **4** one name and one green style for the During-Work checklist action on every card for every role: "Fill checklist (N left)",
+  or "Fill checklist" (`checklistLabel`, mtUx.js); the checklist sheet keeps its title. **5** the stepper "N pending" chip keeps its
+  28 px look with a 40 px tap area on a laptop (44 px on a phone). **6** Delete never sits alone on a row (five record buttons go
+  three + two). **A** an overdue Accept into <Dept> reads "· releases hold · reason needed" on the button. **B** "Mark jobs done · N"
+  shows a checklist icon (⚠ when an issue is open), never the ✅ done tick. Guards: `tests/e2e/mt-card-guards-3.mjs` (390 / 768 / 1366 /
+  1920, admin + staff, incl. zero overlaps between any two buttons on every card and in the page header), `tests/mtCardsBatch3.test.mjs`.
 * **Machine Tracker polish 2** (owner 2026-12-15 23:37, UI only, no logic, no label changes; review items 2/3/5/6/8/9 of 16 Dec):
   **Tab order** on a card follows what you see — Finish & Transfer first, Delete last (`mtTabOrder.js`, `useMtTabOrder`; keyboard
   only, no button moves or hides); **laptop type floor** — no text under 11 px on the board (rack labels, legend, stepper labels,
@@ -1489,6 +1502,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 93. Pending Stock "Parts arrived for machines" list with Issue now + bell `parts_arrived_issue` for parts owed by Stores that are in stock again (2026-12-16, §6).
 94. Machine Tracker cards: one name per action for every role (Put on hold, Release hold, Accept into <Dept>, Finish → <Dept>) and one amber Jobs row per card (Mark jobs done · N, View pending (N), Missing, All jobs done · N; zero muted, never hidden) (2026-12-17, owner 10:56; §9).
 95. Machine Tracker Active Builds card fixes: the machine code tile never clips its code (e.g. HKM-15), Delete shares the records row (History · Delete, last; DOM order = visual order: main · Report · Hold · Jobs · records · Delete), and the late chip reads "Took <actual> · Target <target> · <over> late" (`cardTimerText.js`); guarded by `tests/e2e/mt-card-guards.mjs` at 390 / 1366 / 1920, admin + staff (2026-12-17, owner 11:15; §9).
+96. Machine Tracker cards batch 3: Called badge clear of the word, ↩ Pull back on the awaiting-accept card (admin / super admin, same dialog and hold gate), one name + one green style "Fill checklist (N left)" for every role, overdue Accept says "· releases hold", no ✅ on Mark jobs done · N, 40 px stepper chip tap area on a laptop, phone admin card about 25 % shorter with Customer report · Edit serials · History · Delete in one compact row; guarded by `tests/e2e/mt-card-guards-3.mjs` (2026-12-17, owner 14:04; §9).
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard
