@@ -108,13 +108,17 @@ export async function saveSettingsKeys(value, writes) {
   if (!isSupabaseEnabled()) return { success: true };
   const c = getSupabase();
   if (!c) return { success: false, error: "Supabase client not initialized" };
+  // savedKeys (2026-12-17, watcher #699): the keys already saved before a failure, so the caller
+  // rolls back only the ones that were not saved.
+  const savedKeys = [];
   for (const w of writes || []) {
     const { error } = await c.rpc("save_org_setting", { p_key: w.key, p_value: w.value });
     if (error) {
       console.error("[settings:saveKeys] rpc failed", w.key, error);
-      if (isMissingFunctionError(error)) return { success: false, error: "Saving this setting needs database update 072 — ask the Super Admin." };
-      return { success: false, error: error.message };
+      if (isMissingFunctionError(error)) return { success: false, error: "Saving this setting needs database update 072 — ask the Super Admin.", savedKeys };
+      return { success: false, error: error.message, savedKeys };
     }
+    savedKeys.push(w.key);
   }
   return { success: true };
 }

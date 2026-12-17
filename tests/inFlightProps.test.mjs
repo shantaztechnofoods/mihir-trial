@@ -42,11 +42,10 @@ const ALLOW = {
   handleUpdateChecklistTemplate: "Also used by the FROZEN BOMDrawer checklist editor (same handler); locking it changes frozen behaviour.",
   handleDeleteChecklistTemplate: "Switch-off through handleUpdateChecklistTemplate; also used by the FROZEN BOMDrawer checklist editor.",
   // ── Not frozen, safe without a handler lock ──
+  handleAddInward: "InwardPage submitLock (useInFlightLock) holds Submit; a per-item key would drop a real second inward of the same item. Its save is retried + duplicate-safe (hunt #4, 2026-12-17).",
   handleInwardComplete: "InwardPage submitLock (useInFlightLock) holds Submit; a per-item key would drop a real second inward of the same item.",
   handleReceivePO: "Own in-flight set: receivingRef.current.add(id) refuses a second receive of the same PO until the first finishes.",
   handleFollowUpDone: "Synchronous (wrapping makes it return a Promise); the follow-up modal closes on the first tap.",
-  handleBulkAddItems: "Import modal closes (setShowImport(false)) before the import starts, so there is no second button to tap.",
-  handleBulkAddVendors: "Import modal closes (setShowImport(false)) before the import starts, so there is no second button to tap.",
   handleLowStockDraftsDone: "Audit only (one summary row, no data write); called once after the batch, which the sheet holds with its own busy flag (draftBusy) while each draft goes through the locked handleCreatePO.",
   handleSetItemDefaultRate: "Idempotent (the same rate written twice); POModal fires it once on save, BomCostPanel (FROZEN bom/) holds a per-line busy flag.",
   handleSaveSettings: "Idempotent whole-settings save; Settings and WhatsApp save different fields back to back, which one lock key would drop.",

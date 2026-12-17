@@ -3,6 +3,7 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
+import { sameId } from "../utils/sameId.js";
 
 const LOCAL_KEY = "erp_pending";
 
@@ -58,6 +59,17 @@ export async function fetchPending() {
   setLocal(out);
   console.info("[pending:load] supabase ok", { count: out.length });
   return out;
+}
+
+// 2026-12-17 (data-safety hunt) — re-read ONE pending row after a compare-and-set conflict
+// (utils/pendingCas.js), so the caller recomputes from the qty the database holds now.
+// { success, row } — row is null when the line is gone (closed on another device).
+export async function fetchPendingRow(id) {
+  if (!isSupabaseEnabled()) return { success: true, row: getLocal().find((p) => sameId(p.id, id)) || null };
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.from("pending_log").select("*").eq("id", id).limit(1);
+  if (error) { console.error("[pending:fetchRow] failed", error); return { success: false, error: error.message }; }
+  return { success: true, row: Array.isArray(data) && data.length ? fromRow(data[0]) : null };
 }
 
 export async function bulkCreatePending(entries) {

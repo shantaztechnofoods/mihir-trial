@@ -19,18 +19,19 @@ import { readLocalJson, isStaleList } from "../utils/fetchAll.js";
 import { isPermissionDenied, PERMISSION_DENIED_SAVE_MSG } from "../utils/failMessage.js";
 import { MobileNavContext } from "../shared/components/PageHeader.jsx";
 import { appendAuditWithUser, getAuditLog, subscribeAudit, fetchRecentAuditByType, setAuditFailListener } from "../auth/auditStore.js";
-import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE, applySavedInwardRow } from "../utils/stockEntryUndo.js";
+import { undoneMapFromAudit, isAdminUser, UNDO_AUDIT_TYPE } from "../utils/stockEntryUndo.js";
 import { isSupabaseEnabled, ALLOW_DEMO, ENABLED_MODULES_ENV, ERP_INSTANCE } from "../config/env.js";
 import { effectiveEnabledModules, isModuleOn } from "../utils/modules.js";
 import { loadSettings, saveSettings, saveSettingsKeys } from "../stores/settingsStore.js";
 import { adminSettingsPatch, settingsSaveRefusal } from "../utils/adminSettingsKeys.js";
+import { rollbackSettings } from "../utils/settingsRollback.js";
 import { canEditWorkDays, workDayReminders, reminderText, reminderId, activityDates, setWorkingDay, readWorkDayDismissed, writeWorkDayDismissed, dayLabel, withLiveWorkCalendar } from "../utils/workDays.js";
 import { listVendors } from "../stores/vendorsStore.js";
 import { fetchItems, fetchArchivedItems, updateStockAndHistory, fetchItemStock } from "../stores/itemsStore.js";
 import { needsLiveCheck, planAfterLiveRead } from "../utils/stockClampGuard.js";
 import { fetchBOMs } from "../stores/bomsStore.js";
 import { fetchPOs } from "../stores/posStore.js";
-import { fetchInward, createInward } from "../stores/inwardStore.js";
+import { fetchInward } from "../stores/inwardStore.js";
 import { fetchOutward } from "../stores/outwardStore.js";
 import { fetchPending } from "../stores/pendingStore.js";
 import { fetchFollowUps } from "../stores/followupsStore.js";
@@ -493,6 +494,9 @@ export default function App() {
     const adminWrites = currentUser?.role === "Admin" ? adminSettingsPatch(before, newSettings, SETTINGS_DEFAULTS.report) : null;
     const res = await settle(adminWrites ? saveSettingsKeys(newSettings, adminWrites) : saveSettings(newSettings));
     if (!res.success) {
+      // 2026-12-17 (hunt #5): roll the screen back to what is stored, like handleSetWorkingDay.
+      // Watcher #699 (2): only the keys that were NOT saved (an Admin save writes one key at a time).
+      setSettings((prev) => rollbackSettings(prev, before, newSettings, { savedKeys: res.savedKeys }));
       saveFailed("Settings", res.error);
       return res;
     }
@@ -1395,7 +1399,7 @@ export default function App() {
   const { handleAddVendor, handleEditVendor, handleDeleteVendor, handleRestoreVendor, handleBulkAddVendors } = createVendorsHandlers(shell);
   const { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine } = createOutwardHandlers(shell);
   const { handleClearPending, handleFulfillPending, handleFulfillGroup } = createPendingStockHandlers(shell);
-  const { handleInwardComplete, handleUndoStockEntry } = createInwardHandlers(shell);
+  const { handleAddInward, handleInwardComplete, handleUndoStockEntry } = createInwardHandlers(shell);
   const canUndoStockEntries = isAdminUser(currentUser) && canDo("inventory", "adjust");
   const { handleCreateItemRow, handleUpdateItemRow, handleDeleteItemRow, handleRestoreItemRow, handleSetItemDefaultRate, handleBulkAddItems, handleInventoryCorrection } = createItemMasterHandlers(shell);
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
@@ -1495,7 +1499,7 @@ export default function App() {
                               onBulkAddItems={handleBulkAddItems}
                               canClearDemoData={isAdminUser(currentUser)}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
-    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={(entry) => { const sb = isSupabaseEnabled(); setInwardLog(prev => [sb ? { ...entry, savePending: true } : entry, ...prev]); if (sb) createInward(entry).then((r) => { setInwardLog(prev => applySavedInwardRow(prev, entry.id, r?.success ? r.entry : null)); if (!r?.success) notSaved("Manual inward", r?.error); }, (e) => { setInwardLog(prev => applySavedInwardRow(prev, entry.id, null)); notSaved("Manual inward", e); }); logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } }); }} appInwardLog={inwardLog} canDo={canDo} userKey={currentUser?.id || ""}
+    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={handleAddInward} appInwardLog={inwardLog} canDo={canDo} userKey={currentUser?.id || ""}
                               onUndoEntry={canUndoStockEntries ? handleUndoStockEntry : null} undoneEntryMap={undoneEntryMap} />,
     outward:   <OutwardPage {...outwardPageProps} />,
     pending:   <PendingPage   pendingLog={pendingLog} items={items} bomDefs={bomDefs} pos={pos}

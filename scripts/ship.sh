@@ -242,7 +242,8 @@ PY
   fi
   PR_NUM=$n; echo "$n" >/tmp/ship.last_pr
 }
-# "e2e perf (report-only)" (frame-time / INP budgets, see ci.yml) is left out: it never gates wait or merge.
+# "e2e perf ..." (page-speed gate + report-only frame-time / INP budgets, see ci.yml) is left out here: its
+# page-speed result already gates through the "e2e" check, which needs that job (2026-12-17).
 checks(){ gh api "repos/$REPO/commits/$1/check-runs" --jq '[.check_runs[]|select(.name|startswith("e2e perf")|not)|.name+"="+.status+":"+(.conclusion//"")]|join(",")'; }
 cmd_wait(){
   local sha; sha=$(git rev-parse HEAD); say "waiting for CI on ${sha:0:7} ..."
