@@ -7,7 +7,8 @@ import { fmtDate, recomputeStatus, roundQty } from "../../shared/format.js";
 import { deleteFollowUpsByPO, createFollowUp as followupCreate, updateFollowUp as followupUpdate } from "../../stores/followupsStore.js";
 import { deleteInwardByPO } from "../../stores/inwardStore.js";
 import { updateStockAndHistory } from "../../stores/itemsStore.js";
-import { updatePending as pendingUpdate, deletePending as pendingDelete, bulkCreatePending } from "../../stores/pendingStore.js";
+import { updatePending as pendingUpdate, deletePending as pendingDelete, bulkCreatePending, fetchPendingRow } from "../../stores/pendingStore.js";
+import { casPendingTake } from "../../utils/pendingCas.js";
 import { buildReceiveRows, receiveTotals, shortLineText, withReceivedQty, openLines, hasEarlierReceipt, addReceivedQty, statusAfterReceive } from "../../utils/poReceive.js";
 import { inwardRowsAfterFill, lastReceiveRecord, netByCode, pendingKey, planPendingFill, planPendingRestore, receivedByCode, receiveRecordSinceReverse } from "./receiveMath.js";
 import { createPO as poCreate, isUniqueViolation, updatePO as poUpdate, fetchPOStatus, deletePO as poDelete, nextPONumber, receivePO as poReceive } from "../../stores/posStore.js";
@@ -254,34 +255,48 @@ export function createOrderPipelineHandlers(shell) {
     // Hardening B #3: save the pending rows the fill closed and WAIT for each answer. A row whose save
     // failed keeps its shortfall open, so the qty it would have taken goes back into stock (database
     // and screen) instead of disappearing, and the "Received" record is corrected to match.
+    // 2026-12-17 (data-safety hunt #2, owner 16:40) — every pending write here is a compare-and-set
+    // on the qty this screen read (casPendingTake, the same expectedPendingQty pattern as Pending
+    // Stock). A row another device changed in between is re-read and only what is STILL short is
+    // taken; whatever could not be taken goes back into stock below — never deducted twice.
+    const savedRemaining = new Map();   // pendingKey -> remaining qty the database now holds
     if (isSupabaseEnabled() && Object.keys(lineDeductions).length > 0) {
       const writes = await Promise.all(fills.map(async (f) => {
         const p = pendingLog.find((x) => x.id === f.id);
-        if (!p) return { f, ok: true };
+        if (!p) return { f, ok: true, applied: f.qty };
         const can = lineDeductions[f.code]?.fMap.get(f.key) || 0;
-        const rem = p.pendingQty - can;
-        const r = rem > 0
-          ? await settle(pendingUpdate(p.id, { pendingQty: rem, issueQty: (p.issueQty || 0) + can }))
-          : await settle(pendingDelete(p.id));
-        if (!r.success) notSaved(rem > 0 ? "PO receive: pending update" : "PO receive: pending delete", r.error);
-        return { f, ok: r.success };
+        const r = await casPendingTake(p, can, { update: pendingUpdate, del: pendingDelete, fetchRow: fetchPendingRow });
+        const applied = r.success ? roundQty(r.applied) : 0;
+        if (r.success) savedRemaining.set(f.key, roundQty(r.remaining));
+        if (r.conflict && applied < can) flashStockError(`${p.name || p.code}: this pending line changed on another device — only ${applied} was taken for it, the rest went into stock. Refresh and check the line.`);
+        else if (!r.success) notSaved(roundQty(p.pendingQty - can) > 0 ? "PO receive: pending update" : "PO receive: pending delete", r.error);
+        return { f, ok: r.success && applied >= can, applied };
       }));
-      const failedFills = writes.filter((w) => !w.ok).map((w) => w.f);
+      const failedFills = writes.filter((w) => !w.ok);
       if (failedFills.length) {
         const catOf = (code) => (po.lineItems || []).find((l) => l.code === code)?.category;
-        for (const f of failedFills) {
+        const dropped = new Set();
+        for (const { f, applied } of failedFills) {
           const ld = lineDeductions[f.code];
-          ld.fMap.delete(f.key);
-          ld.deduct = roundQty(ld.deduct - f.qty);
-          ld.fills = ld.fills.filter((x) => x !== f && x.key !== f.key);
-          netAdded[f.code] = roundQty((netAdded[f.code] || 0) + f.qty);
+          const back = roundQty(f.qty - applied);   // what did not come off the pending row
+          ld.deduct = roundQty(ld.deduct - back);
+          netAdded[f.code] = roundQty((netAdded[f.code] || 0) + back);
+          if (applied > 0) {
+            ld.fMap.set(f.key, applied);
+            f.qty = applied;
+          } else {
+            ld.fMap.delete(f.key);
+            ld.fills = ld.fills.filter((x) => x !== f && x.key !== f.key);
+            dropped.add(f);
+          }
           if (!ld.fMap.size) delete lineDeductions[f.code];
-          const back = await settle(updateStockAndHistory(catOf(f.code), f.code, f.qty, `PO: ${id} (pending fill not saved)`));
-          if (!back.success) { notSaved(`PO receive: stock for ${f.code}`, back.error); reconcileItems(); }
+          if (back > 0) {
+            const put = await settle(updateStockAndHistory(catOf(f.code), f.code, back, `PO: ${id} (pending fill not saved)`));
+            if (!put.success) { notSaved(`PO receive: stock for ${f.code}`, put.error); reconcileItems(); }
+          }
         }
-        const failedSet = new Set(failedFills);
         const recIdx = newLog.findIndex((e) => e && e.action === "Received" && e.fills === fills);
-        const keptFills = fills.filter((f) => !failedSet.has(f));
+        const keptFills = fills.filter((f) => !dropped.has(f));
         fills.length = 0; fills.push(...keptFills);
         if (recIdx >= 0) newLog[recIdx] = { ...newLog[recIdx], added: { ...netAdded }, fills: keptFills };
         const fix = await settle(poUpdate(id, { activityLog: newLog }));
@@ -335,8 +350,10 @@ export function createOrderPipelineHandlers(shell) {
         if (!ld) { acc.push(p); return acc; }
         const can = ld.fMap.get(pendingKey(p)) || 0;
         if (can) {
-          const rem = p.pendingQty - can;
-          if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: (p.issueQty || 0) + can });
+          // 2026-12-17 (hunt #13): rounded like Pending Stock (0.7 - 0.4 left a ghost 5e-17 line); after a
+          // compare-and-set the database's own remaining qty wins over this screen's copy.
+          const rem = savedRemaining.has(pendingKey(p)) ? savedRemaining.get(pendingKey(p)) : roundQty(p.pendingQty - can);
+          if (rem > 0) acc.push({ ...p, pendingQty: rem, issueQty: roundQty((p.issueQty || 0) + can) });
         } else { acc.push(p); }
         return acc;
       }, []);
@@ -560,7 +577,7 @@ export function createOrderPipelineHandlers(shell) {
     let reopenOk = reopen;
     if (isSupabaseEnabled() && reopen.length) {
       const res = await Promise.all(reopen.map((r) => (r.row.id != null
-        ? settle(pendingUpdate(r.row.id, { pendingQty: r.pendingQty, issueQty: r.issueQty }))
+        ? settle(pendingUpdate(r.row.id, { pendingQty: r.pendingQty, issueQty: r.issueQty }, { expectedPendingQty: Number(r.row.pendingQty) }))   // hunt #2: compare-and-set, a line changed elsewhere is not overwritten
         : Promise.resolve({ success: true }))));
       res.filter((x) => !x.success).forEach((x) => notSaved("PO reverse: pending reopen", x.error));
       reopenOk = reopen.filter((_, n) => res[n].success);

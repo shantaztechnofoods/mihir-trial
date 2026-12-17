@@ -2,7 +2,10 @@
 // Moved verbatim from src/app/App.jsx (via the former modules/purchase/handlers.js); App.jsx calls
 // createVendorsHandlers(shell) every render, right after it builds the shell object, and wires the
 // returned handlers into the pages exactly as before.
-import { createVendor, updateVendor, archiveVendor, restoreVendor } from "../../stores/vendorsStore.js";
+import { createVendor, updateVendor, archiveVendor, restoreVendor, listVendors } from "../../stores/vendorsStore.js";
+import { reclassifyImportRows, normVendorKey, ARCHIVED_MATCH_MESSAGE } from "./vendorImport.js";
+import { isStaleList } from "../../utils/fetchAll.js";
+import { sameId } from "../../utils/sameId.js";
 import { posForVendor } from "./vendorMatch.js";
 import { makeInFlight } from "../../utils/inFlight.js";
 import { settle } from "../../utils/settle.js";
@@ -83,16 +86,30 @@ export function createVendorsHandlers(shell) {
   // missing fields into the existing vendor (operator requirement #5); rows tagged
   // _status:"ready" become new vendors. Returns { imported, updated, failed, failures }
   // so the toast can show "Imported X · Updated Y · Failed Z".
-  const handleBulkAddVendors = async (importRows) => {
+  // 2026-12-17 (data-safety hunt #11, owner 16:40): one import at a time (in-flight lock — a second
+  // tap / second import gets "Already saving"), each row under its own record lock, and every row
+  // checked again against a FRESH vendor list read right before the import (another device may have
+  // added the same vendor since the file was read): a "new" row whose name now exists fills that
+  // vendor's blank fields instead of creating a second one.
+  const handleBulkAddVendors = (importRows) => locked("vendor-import", () => bulkAddVendors(importRows));
+  const bulkAddVendors = async (importRowsIn) => {
     let imported = 0, updated = 0, failed = 0;
     const failures = [];
-    if (!Array.isArray(importRows) || importRows.length === 0) {
+    if (!Array.isArray(importRowsIn) || importRowsIn.length === 0) {
       return { imported, updated, failed, failures };
     }
     if (denied("add")) {
       notSaved("Vendor import", "you do not have permission to add vendors.");
-      return { imported, updated, failed: importRows.length, failures: importRows.map((r) => ({ name: r?.name, error: "no permission" })) };
+      return { imported, updated, failed: importRowsIn.length, failures: importRowsIn.map((r) => ({ name: r?.name, error: "no permission" })) };
     }
+    const fresh = await settle(Promise.resolve(listVendors()).then((list) => (Array.isArray(list) && !isStaleList(list) ? { success: true, list } : { success: false, error: "could not read the latest vendor list" })));
+    if (!fresh.success) {
+      notSaved("Vendor import", `${fresh.error} — nothing was imported. Please try again.`);
+      return { imported, updated, failed: importRowsIn.length, failures: importRowsIn.map((r) => ({ name: r?.name, error: fresh.error })) };
+    }
+    const freshList = fresh.list;
+    const importRows = reclassifyImportRows(importRowsIn, freshList);
+    const vendorById = (id) => freshList.find((v) => sameId(v.id, id)) || vendorList.find((v) => sameId(v.id, id));
     const buildNewVendor = (r) => ({
       id:            r._localId || `V${Date.now().toString(36)}${Math.random().toString(36).slice(2,5)}`,
       name:          r.name,
@@ -116,9 +133,11 @@ export function createVendorsHandlers(shell) {
     });
     for (const row of importRows) {
       try {
+        if (row._status === "archived") { failed++; failures.push({ name: row.name, error: ARCHIVED_MATCH_MESSAGE }); continue; }
+        if (row._status === "duplicate") continue;   // same name twice in this import: the first row covers it
         if (row._status === "update" && row._existingId) {
           // Merge "missing fields only" — never overwrite a field that already has data.
-          const existing = vendorList.find((v) => v.id === row._existingId);
+          const existing = vendorById(row._existingId);
           if (!existing) { failed++; failures.push({ name: row.name, error: "existing vendor not found" }); continue; }
           if (existing.archived) { failed++; failures.push({ name: row.name, error: "matches an archived vendor — restore it first" }); continue; }
           const fillIfBlank = (key) => existing[key] && String(existing[key]).trim() ? existing[key] : (row[key] || existing[key] || "");
@@ -137,7 +156,7 @@ export function createVendorsHandlers(shell) {
           const dirty = ["contactPerson","phone","email","gst","address","location","category","paymentTerms"]
             .some((k) => (existing[k] || "") !== (merged[k] || ""));
           if (!dirty) { continue; }
-          const ures = await updateVendor(merged);
+          const ures = await locked(`vendor-edit:${merged.id ?? ""}`, () => settle(updateVendor(merged)));
           if (ures?.success) {
             updated++;
             setVendorList((prev) => prev.map((v) => v.id === merged.id ? (ures.vendor || merged) : v));
@@ -147,7 +166,7 @@ export function createVendorsHandlers(shell) {
           }
         } else {
           const newVendor = buildNewVendor(row);
-          const cres = await createVendor(newVendor);
+          const cres = await locked(`vendor-import-row:${normVendorKey(newVendor.name)}`, () => settle(createVendor(newVendor)));
           if (cres?.success) {
             imported++;
             setVendorList((prev) => [...prev, cres.vendor || newVendor]);

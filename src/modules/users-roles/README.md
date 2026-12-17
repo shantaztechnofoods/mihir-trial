@@ -16,6 +16,7 @@ User Management (create users incl. Department Staff, reset password, deactivate
 | `UserManagementPage.jsx` | 941 |
 | `UserMgmtParts.jsx` | 164 (dialog shell, username rules, strength bar, password fields, copy button, login details card) |
 | `index.js` | 7 |
+| `userAudit.js` | Audit rows for every User Management write (create, edit status / password, delete, disable / enable, reset), written in BOTH modes; never a password value (`sanitizeUserAudit`, data-safety hunt #1, 2026-12-17) |
 | `usersRoles.css` | User Management look (light blue / petrol dark), phone cards + bottom sheets, role editor |
 
 `index.js` is the public surface — the app shell and other modules import only from it:

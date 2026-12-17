@@ -13,6 +13,7 @@ import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from ".
 import { getSupabase } from "../../supabase/client.js";
 import { holdBlockMsg } from "../../utils/holdRule.js";
 import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
+import { adoptSavedPendingIds } from "./pendingIdAdopt.js";
 // Hardening 2026-12-14: settle() turns a thrown store call into { success:false } so the
 // existing "not saved" toast shows instead of an unhandled rejection that hid the failure.
 import { settle } from "../../utils/settle.js";
@@ -65,14 +66,9 @@ export function createOutwardHandlers(shell) {
         // the id-less rows had already been replaced by real ones.
         const saved = Array.isArray(r.entries) ? r.entries : [];
         if (saved.length > 0) {
-          setPendingLog((prev) => {
-            const byKey = new Map(saved.map((e) => [`${e.issueId}|${e.code}`, e]));
-            return prev.map((p) => {
-              if (p.id != null) return p;
-              const match = byKey.get(`${p.issueId}|${p.code}`);
-              return match ? { ...p, id: match.id } : p;
-            });
-          });
+          // 2026-12-17 (hunt #3): matched by a stable per-line key (issueId + code + occurrence),
+          // not `${issueId}|${code}` — two lines of one BOM with the same code got the same id.
+          setPendingLog((prev) => adoptSavedPendingIds(prev, issueId, saved));
         }
         if (saved.length !== rows.length) {
           saveFailed("Pending bulk-create", `saved ${saved.length} of ${rows.length}`);
@@ -522,6 +518,7 @@ export function createOutwardHandlers(shell) {
         setPendingLog((prev) => prev.filter((p) => !issueIds.includes(String(p.issueId))));
         if (isSupabaseEnabled()) {
           orphans.forEach((p) => {
+            // pending-write-ok: the machine is taken off the rack, so ALL of its shortfall rows go, whatever their qty (stock was already reversed above).
             if (p.id) pendingDelete(p.id).then((r) => { if (!r?.success) notSaved("Remove from rack: pending delete", r?.error); }, (e) => notSaved("Remove from rack: pending delete", e));
           });
         }

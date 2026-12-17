@@ -9,6 +9,7 @@ import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
 import { makeInFlight, makeLatest } from "../../utils/inFlight.js";
 import { settle } from "../../utils/settle.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
+import { sanitizeUserAudit, userCreatedAudit, userDeletedAudit, userStatusAudit, userPasswordAudit } from "./userAudit.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { adminCreateUser, adminDeactivateUser, adminDeleteUser, adminResetPassword } from "../../stores/adminApi.js";
 import { generatePassword, loginShareText, lastLoginText, filterUsers } from "../../auth/passwordKit.js";
@@ -195,6 +196,10 @@ export default function UserManagementPage({ canDo }) {
     return true;
   };
 
+  // 2026-12-17 (data-safety hunt #1): every User Management write logs through here, in BOTH modes
+  // (Supabase and local), after the write succeeded; a password value is never in the row.
+  const writeUserAudit = (entry) => appendAuditWithUser(sanitizeUserAudit(entry));
+
   const handleSave = () => lock.run("form", saveForm);
 
   const saveForm = async () => {
@@ -220,7 +225,7 @@ export default function UserManagementPage({ canDo }) {
             return;
           }
           setUsers((prev) => prev.map((u) => u.id === editUser.id ? { ...u, ...plan.localPatch } : u));
-          appendAuditWithUser({
+          writeUserAudit({
             type: "user_edit", module: "User Mgmt", action: `User Updated: ${username}`, ref: editUser.id,
             oldValue: { role: editUser.role, fullName: editUser.fullName, mobile: editUser.mobile, departments: editUser.departments || [] },
             newValue: plan.localPatch,
@@ -230,11 +235,13 @@ export default function UserManagementPage({ canDo }) {
         if (plan.statusChange) {
           const res = await adminDeactivateUser({ userId: editUser.id, status: plan.statusChange });
           if (res.success) setUsers((prev) => prev.map((u) => u.id === editUser.id ? { ...u, status: plan.statusChange } : u));
+          if (res.success) writeUserAudit(userStatusAudit(editUser, editUser.status, plan.statusChange, "edit"));
           steps.push({ label: "Status", ok: !!res.success, error: res.error });
         }
         if (plan.passwordChange) {
           const res = await adminResetPassword({ userId: editUser.id, newPassword: form.password });
           if (!res.success) setErrors({ password: res.error || "Password not changed" });
+          else writeUserAudit(userPasswordAudit(editUser, editUser.id, "edit"));
           steps.push({ label: "Password", ok: !!res.success, error: res.error });
         }
         const sum = summariseEdit(username, steps);
@@ -252,7 +259,7 @@ export default function UserManagementPage({ canDo }) {
           ...u, ...newSnap, fullName, departments: [...(form.departments || [])],
           ...(form.password ? { password: hashPassword(form.password) } : {}),
         }));
-        appendAuditWithUser({
+        writeUserAudit({
           type: "user_edit", module: "User Mgmt",
           action: `User Updated: ${username}`,
           ref: editUser.id, oldValue: oldSnap, newValue: newSnap,
@@ -286,13 +293,18 @@ export default function UserManagementPage({ canDo }) {
           setUsers((prev) => prev.some((u) => u.id === row.id) ? prev.map((u) => u.id === row.id ? row : u) : [...prev, row]);
         }
         const list = await fetchAllUsers(); if (Array.isArray(list) && list.length) setUsers(list);
+        const madeUser = (list || []).find((u) => u.username === username) || (res.user ? mapSupabaseUser(res.user) : null);
+        writeUserAudit(userCreatedAudit({
+          id: madeUser?.id, username, role: staff ? DEPARTMENT_STAFF_ROLE : form.role, status: staff ? "active" : form.status,
+          mobile: staff ? "" : form.mobile.trim(), departments: [...form.departments],
+        }));
         // Older admin-create-user deployments did not save departments; only
         // then is this second write needed (it is skipped when they match).
         const created = (list || []).find((u) => u.username === username) || (res.user ? mapSupabaseUser(res.user) : null);
         const savedDepts = [...(created?.departments || [])].sort().join("|");
         if (created && form.departments.length && (form.kind === "department" || roleWorksOnFloor) && savedDepts !== [...form.departments].sort().join("|")) {
           await persistDepartments(created.id, form.departments);
-          appendAuditWithUser({
+          writeUserAudit({
             type: "user_create", module: "User Mgmt",
             action: `Departments set for ${username}: ${form.departments.join(", ")}`,
             ref: created.id, newValue: { departments: form.departments },
@@ -312,11 +324,7 @@ export default function UserManagementPage({ canDo }) {
           departments: [...form.departments],
         };
         setUsers((prev) => [...prev, newUser]);
-        appendAuditWithUser({
-          type: "user_create", module: "User Mgmt",
-          action: `User Created: ${username}`, ref: newUser.id,
-          newValue: { username, role: newUser.role, status: newUser.status, mobile: newUser.mobile, departments: newUser.departments },
-        });
+        writeUserAudit(userCreatedAudit(newUser));
         showToast(`Created ${username}`);
         cardShownAt.current = Date.now();
         setCreated({ username, password: form.password, roleKey: newUser.role, departments: [...newUser.departments] });
@@ -361,13 +369,8 @@ export default function UserManagementPage({ canDo }) {
         }
       } else {
         setUsers((prev) => prev.filter((u) => u.id !== user.id));
-        appendAuditWithUser({
-          type: "user_delete", module: "User Mgmt",
-          action: `User Deleted: ${user.username}`,
-          ref: user.id,
-          oldValue: { username: user.username, role: user.role, status: user.status },
-        });
       }
+      writeUserAudit(userDeletedAudit(user));   // both modes, after the delete went through
       showToast(`Deleted ${user.username}`);
       setDeleteConfirm(null);
     } finally {
@@ -397,14 +400,10 @@ export default function UserManagementPage({ canDo }) {
           return false;
         }
         refreshUsers();
+        writeUserAudit(userStatusAudit(user, user.status, newStatus));   // the status changed (a warning below is about sign-out only)
         if (res.warning) { showToast(res.warning, "error"); return true; }
       } else {
-        appendAuditWithUser({
-          type: newStatus === "disabled" ? "user_disabled" : "user_enabled",
-          module: "User Mgmt",
-          action: `User ${newStatus === "disabled" ? "Disabled" : "Enabled"}: ${user.username}`,
-          ref: user.id, oldValue: { status: user.status }, newValue: { status: newStatus },
-        });
+        writeUserAudit(userStatusAudit(user, user.status, newStatus));
       }
       showToast(newStatus === "disabled" ? `${user.username} is disabled — this login cannot sign in now` : `${user.username} is enabled — this login can sign in again`);
       return true;
@@ -447,12 +446,8 @@ export default function UserManagementPage({ canDo }) {
         setResetSignedOut({ ok: res.signedOutEverywhere === true, warning: res.warning || "" });
       } else {
         setUsers((prev) => prev.map((u) => u.id !== resetPw.userId ? u : { ...u, password: hashPassword(resetPw.pw) }));
-        appendAuditWithUser({
-          type: "user_password_reset", module: "User Mgmt",
-          action: `Password Reset (admin): ${user?.username || resetPw.userId}`,
-          ref: resetPw.userId,
-        });
       }
+      writeUserAudit(userPasswordAudit(user, resetPw.userId));   // both modes; never the password itself
       showToast(`New password saved for ${user?.username || ""} — they sign in with it from now on`);
       cardShownAt.current = Date.now();
       setResetStep("done");   // show the new login details once, with Copy

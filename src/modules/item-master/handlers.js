@@ -4,8 +4,9 @@
 // wires the returned handlers into the pages exactly as before.
 import { isSupabaseEnabled } from "../../config/env.js";
 import { recomputeStatus, fmtDate, roundQty } from "../../shared/format.js";
-import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory, fetchItemStock } from "../../stores/itemsStore.js";
-import { generateItemCode, fillBlankItemFields } from "./itemImport.js";
+import { createItem as itemCreate, updateItem as itemUpdate, deleteItem as itemDelete, restoreItem as itemRestore, updateStockAndHistory, fetchItemStock, fetchItems } from "../../stores/itemsStore.js";
+import { generateItemCode, fillBlankItemFields, reclassifyItemRows, mergeItemLists } from "./itemImport.js";
+import { isStaleList } from "../../utils/fetchAll.js";
 import { settle } from "../../utils/settle.js";
 import { makeInFlight } from "../../utils/inFlight.js";
 
@@ -13,14 +14,25 @@ import { makeInFlight } from "../../utils/inFlight.js";
 const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createItemMasterHandlers(shell) {
-  const { currentUser, inFlightRef, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
+  const itemsOnScreen = shell.items;
+  const { canDo, currentUser, inFlightRef, items, logAudit, notSaved, saveFailed, setArchivedItems, setItems } = shell;
   // Hardening H3 (2026-12-09): one write per record at a time, the same lock as vendors / order-pipeline.
   // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
   // the key is freed when the first call finishes (success, failure or throw), never on a timer.
   const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
+  // 2026-12-17 (data-safety hunt #15, owner 16:40): the inventory.* permission is checked INSIDE each
+  // write as well as on its button — the same rule as vendors / order-pipeline — so no other caller
+  // can write without it. The action is the one the button already checks (Add Item / Import → add,
+  // Edit / Default rate → edit, Archive / Restore → delete, Correct stock → adjust). Without a canDo
+  // function (unit-test harnesses) nothing is refused, as before.
+  const denied = (action) => typeof canDo === "function" && !canDo("inventory", action);
+  const refuse = (what, error) => { notSaved(what, error); return { success: false, error }; };
 
   // ── Item handlers ── (routed through itemsStore: Supabase when enabled, localStorage otherwise)
-  const handleCreateItemRow = (category, newItem) => locked(`item-create:${category}:${newItem?.code}`, () => createItemRow(category, newItem));
+  const handleCreateItemRow = (category, newItem) => {
+    if (denied("add")) return Promise.resolve(refuse("Item create", "you do not have permission to add items."));
+    return locked(`item-create:${category}:${newItem?.code}`, () => createItemRow(category, newItem));
+  };
   const createItemRow = async (category, newItem) => {
     console.log("%c[App] handleCreateItemRow CALLED", "color:#10b981;font-weight:bold", { code: newItem.code, category });
     let res;
@@ -51,7 +63,10 @@ export function createItemMasterHandlers(shell) {
     return { success: true, item: res.item, mediaStripped: !!res.mediaStripped };
   };
 
-  const handleUpdateItemRow = (origCode, origCategory, updatedItem, newCategory) => locked(`item-update:${origCategory}:${origCode}`, () => updateItemRow(origCode, origCategory, updatedItem, newCategory));
+  const handleUpdateItemRow = (origCode, origCategory, updatedItem, newCategory) => {
+    if (denied("edit")) return Promise.resolve(refuse("Item update", "you do not have permission to edit items."));
+    return locked(`item-update:${origCategory}:${origCode}`, () => updateItemRow(origCode, origCategory, updatedItem, newCategory));
+  };
   const updateItemRow = async (origCode, origCategory, updatedItem, newCategory) => {
     console.info("[App] handleUpdateItemRow", { origCode, origCategory, newCode: updatedItem.code, newCategory });
     const before = (items[origCategory] || []).find((i) => i.code === origCode);
@@ -85,7 +100,14 @@ export function createItemMasterHandlers(shell) {
   // Owner rule (2026-11-05): an item is never deleted — "Archive" hides it
   // from every list (is_active=false, migration 008) and keeps the row, its
   // rates and its history. It comes back from Item Master → Archived (N).
-  const handleDeleteItemRow = async (category, code) => {
+  // 2026-12-17 (hunt #15): archive and restore of one item hold ONE lock key (a double tap, or an
+  // archive racing a restore of the same item, gets "Already saving" instead of a second write).
+  // The key differs from App.jsx's outer guard (`item-del:` / `item-restore:`), so the two never block each other.
+  const handleDeleteItemRow = (category, code) => {
+    if (denied("delete")) return Promise.resolve(refuse("Item archive", "you do not have permission to archive items."));
+    return locked(`item-archive-state:${code}`, () => deleteItemRow(category, code));
+  };
+  const deleteItemRow = async (category, code) => {
     console.info("[App] handleDeleteItemRow (archive)", { code, category });
     const before = (items[category] || []).find((i) => i.code === code);
     const res = await itemDelete(category, code);
@@ -102,7 +124,13 @@ export function createItemMasterHandlers(shell) {
     return { success: true };
   };
 
-  const handleRestoreItemRow = async ({ category, item }) => {
+  const handleRestoreItemRow = async (row) => {
+    const code = row?.item?.code;
+    if (!code) return { success: false, error: "item not found" };
+    if (denied("delete")) return refuse("Item restore", "you do not have permission to restore items.");
+    return locked(`item-archive-state:${code}`, () => restoreItemRow(row));
+  };
+  const restoreItemRow = async ({ category, item }) => {
     const code = item?.code;
     if (!code) return { success: false, error: "item not found" };
     const res = await itemRestore(category, code);
@@ -126,6 +154,7 @@ export function createItemMasterHandlers(shell) {
   // for the same item auto-fills from it. Fire-and-forget — the line save
   // shouldn't wait on this round trip.
   const handleSetItemDefaultRate = async (code, rate) => {
+    if (denied("edit")) return refuse("Default rate", "you do not have permission to edit items.");
     const r = Number(rate);
     if (!code || !isFinite(r) || r <= 0) return { success: false, error: "invalid rate" };
     // Find which category holds the item — items are grouped that way in state.
@@ -166,10 +195,28 @@ export function createItemMasterHandlers(shell) {
   // — code is the table's PK-style identifier so it's almost always set).
   // Returns { imported, updated, skipped, failed, failures } for the toast;
   // skipped = already exists and had no blank field the row could fill.
-  const handleBulkAddItems = async (importRows) => {
+  // 2026-12-17 (data-safety hunt #11, owner 16:40): one import at a time (in-flight lock), each row
+  // under the same record lock as a single Add / Edit of that item, and every row checked again
+  // against a FRESH item list read right before the import (another device may have added the item
+  // since the file was read): a "new" row that now matches fills the blank fields of that item, as
+  // parseRows would have done, instead of creating a second copy with a "-2" code.
+  const handleBulkAddItems = (importRows) => locked("item-import", () => bulkAddItems(importRows));
+  const bulkAddItems = async (importRowsIn) => {
     let imported = 0, updated = 0, skipped = 0, failed = 0, unitMissing = 0;
     const failures = [];
-    if (!Array.isArray(importRows) || importRows.length === 0) return { imported, updated, skipped, failed, unitMissing, failures };
+    if (!Array.isArray(importRowsIn) || importRowsIn.length === 0) return { imported, updated, skipped, failed, unitMissing, failures };
+    if (denied("add")) {
+      notSaved("Item import", "you do not have permission to add items.");
+      return { imported, updated, skipped, failed: importRowsIn.length, unitMissing, failures: importRowsIn.map((r) => ({ name: r?.name, error: "no permission" })) };
+    }
+    const freshRes = await settle(Promise.resolve(fetchItems()).then((g) => (g && typeof g === "object" && !Array.isArray(g) && !isStaleList(g) ? { success: true, items: g } : { success: false, error: "could not read the latest item list" })));
+    if (!freshRes.success) {
+      notSaved("Item import", `${freshRes.error} — nothing was imported. Please try again.`);
+      return { imported, updated, skipped, failed: importRowsIn.length, unitMissing, failures: importRowsIn.map((r) => ({ name: r?.name, error: freshRes.error })) };
+    }
+    // The fresh list first, then anything on screen it does not have (a row this device just added).
+    const items = mergeItemLists(freshRes.items, itemsOnScreen);
+    const importRows = reclassifyItemRows(importRowsIn, items);
 
     // Build a flat code-set across categories so auto-generated codes don't collide
     // mid-batch (importRows themselves can also collide on auto-gen).
@@ -211,7 +258,7 @@ export function createItemMasterHandlers(shell) {
           if (noUnit) unitMissing++;   // unit stays blank — reported as "Unit missing"
           if (filled.length === 0) { skipped++; continue; }   // reported as "skipped (already exist)"
           const incomingCode = merged.code;
-          const ures = await itemUpdate(existing.code, existingCat, merged, existingCat);
+          const ures = await locked(`item-update:${existingCat}:${existing.code}`, () => settle(itemUpdate(existing.code, existingCat, merged, existingCat)));
           if (ures?.success) {
             updated++;
             setItems((prev) => {
@@ -248,7 +295,7 @@ export function createItemMasterHandlers(shell) {
             designFile:       row.designFile  || "",
             designName:       row.designName  || "",
           };
-          const cres = await itemCreate(category, newItem);
+          const cres = await locked(`item-create:${category}:${newItem.code}`, () => settle(itemCreate(category, newItem)));
           if (cres?.success) {
             imported++;
             setItems((prev) => ({ ...prev, [category]: [...(prev[category] || []), cres.item] }));
@@ -268,6 +315,7 @@ export function createItemMasterHandlers(shell) {
   const handleInventoryCorrection = (category, code, newStock, reason = "") => locked(`item-correct:${category}:${code}`, () => inventoryCorrection(category, code, newStock, reason));
   const inventoryCorrection = async (category, code, newStock, reason = "") => {
     if (currentUser?.role !== "super_admin") return { success: false, error: "Only Super Admin can perform inventory corrections" };
+    if (denied("adjust")) return { success: false, error: "You do not have permission to adjust stock" };   // hunt #15: same check as the button
     const item = items[category]?.find((i) => i.code === code);
     if (!item) return { success: false, error: "Item not found" };
     // 2026-12-07 (hunt) — the form (stockCorrectionPreview) already refuses

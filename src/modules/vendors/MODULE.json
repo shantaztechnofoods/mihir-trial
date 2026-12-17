@@ -36,8 +36,10 @@
     "utils": [
       "utils/archive.js",
       "utils/failMessage.js",
+      "utils/fetchAll.js",
       "utils/inFlight.js",
       "utils/parseDate.js",
+      "utils/sameId.js",
       "utils/settle.js",
       "utils/vendorOnTime.js",
       "utils/whatsapp.js"
