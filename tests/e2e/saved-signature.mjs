@@ -1,5 +1,5 @@
 // "Use my saved signature" (owner 2026-12-17 14:04). LOCAL TEST DATA ONLY.
-// At 390, 1366 and 1920, as admin AND as department staff:
+// Accept pad only (never the Trial Certificate pads). At 390, 1366 and 1920, as admin AND as department staff:
 //   1. first Accept: no "Use my saved signature" yet; the "Save my signature" tick is OFF by default;
 //      draw + tick → saved for THIS user only (erp_saved_sig_<userId>); the hand-over saves with a signature.
 //   2. next Accept: "Use my saved signature" (≥ 44 px, small preview) shows; Confirm is disabled until

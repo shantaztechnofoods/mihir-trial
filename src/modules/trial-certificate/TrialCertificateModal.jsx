@@ -246,7 +246,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const renderSig = (field, open, setOpen, alt) => {
     if (open) {
       return (
-        <SignaturePad light offerSaved
+        <SignaturePad light
           onSave={(svg) => { upd(field, svg); setOpen(false); }}
           onCancel={() => setOpen(false)} />
       );

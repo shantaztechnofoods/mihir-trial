@@ -1,4 +1,4 @@
-// "Use my saved signature" (owner 2026-12-17 14:04) — one signature per signed-in
+// "Use my saved signature" (owner 2026-12-17 14:04; Accept pad only) — one signature per signed-in
 // user, kept on THIS device only (localStorage key erp_saved_sig_<userId>).
 //
 // Rules:

@@ -3,7 +3,8 @@
 // never trusted as markup (it is rebuilt from parsed strokes).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { execSync } from "node:child_process";
 import {
   savedSigKey, strokesToSvg, svgToStrokes, readSavedSignature, writeSavedSignature,
   forgetSavedSignature, onSignerChange, getActiveSigner, purgeOtherSavedSignatures,
@@ -138,9 +139,24 @@ test("wiring: the pad offers it only where asked, App sets the signer and logs b
   assert.match(app, /"signature_saved"/);
   const accept = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
   assert.match(accept, /<SignaturePad onSave=\{\(svg\) => setField\(\{ sigSvg: svg[^\n]*onInk=\{[^\n]*\} offerSaved \/>/);
-  const tc = readFileSync(new URL("../src/modules/trial-certificate/TrialCertificateModal.jsx", import.meta.url), "utf8");
-  assert.match(tc, /<SignaturePad light offerSaved/);
   // The part-received pad is another person's signature: never offered there.
   const jobs = readFileSync(new URL("../src/modules/machine-tracker/MachineJobsSheet.jsx", import.meta.url), "utf8");
   assert.doesNotMatch(jobs, /offerSaved/);
+});
+
+// Owner decision 2026-12-17: the Trial Certificate's three signature boxes (Trial By, Check By,
+// Assisted By) belong to different people, so a saved signature must never land there.
+test("NEVER-AGAIN: no Trial Certificate signature pad offers \"Use my saved signature\"", () => {
+  const dir = new URL("../src/modules/trial-certificate/", import.meta.url);
+  const files = readdirSync(dir).filter((f) => /\.(jsx?|mjs)$/.test(f));
+  assert.ok(files.includes("TrialCertificateModal.jsx"));
+  for (const f of files) {
+    const src = readFileSync(new URL(f, dir), "utf8");
+    assert.doesNotMatch(src, /offerSaved|savedSignature|Use my saved signature/, `${f} must not offer the saved signature`);
+  }
+  const tc = readFileSync(new URL("TrialCertificateModal.jsx", dir), "utf8");
+  assert.match(tc, /<SignaturePad light\s*\n\s*onSave=/, "the TC pad stays a plain pad");
+  // Only the Accept pad turns it on, anywhere in the app.
+  const all = execSync("grep -rl \"offerSaved\" src --include=*.jsx --include=*.js", { cwd: new URL("..", import.meta.url) }).toString().trim().split("\n").sort();
+  assert.deepEqual(all, ["src/modules/machine-tracker/MachinePage.jsx", "src/shared/ui/SignaturePad.jsx"]);
 });
