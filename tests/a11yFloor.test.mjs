@@ -57,6 +57,13 @@ test("item 8: the phone bar's More button is named starting with its visible wor
   assert.match(btn, /data-nav-more=""/, "tests find it by data-nav-more, not by its wording");
 });
 
+test("item 8: no browser suite or script finds the More button by its old name", () => {
+  // #699's new suite used [aria-label="All pages"] and timed out on CI after the rename: find it by data-nav-more.
+  const files = srcFiles("tests").concat(srcFiles("scripts")).filter((f) => /\.(mjs|js|py)$/.test(f) && !/a11yFloor\.test\.mjs$/.test(f));
+  const bad = files.filter((f) => /aria-label="All pages"/.test(readSrc(f))).map(rel);
+  assert.deepEqual(bad, [], `use [data-nav-more]: ${bad.join(", ")}`);
+});
+
 test("item 8: the Order Pipeline phone stage tabs are named by their visible words", () => {
   const s = readSrc("src/modules/order-pipeline/OrderPipelinePage.jsx");
   const nav = s.slice(s.indexOf('<nav className="pipe-stages"'), s.indexOf("</nav>", s.indexOf('<nav className="pipe-stages"')));
