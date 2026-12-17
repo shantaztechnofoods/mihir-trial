@@ -138,13 +138,13 @@ html body .mt-premium [data-job-critical-chip] {
   background: var(--p-warnBg, #FFF0D9); border: 1px solid var(--p-warnLine, rgba(140, 75, 0, .35));
 }
 .mt-jobs-row[data-jobs-open="0"] { background: var(--p-s2, #F5F8F9); border-color: var(--p-line, #D9E2E4); }
-html body .mt-premium .mt-card-actions > .mt-jobs-row { order: 22; flex: 1 1 100%; gap: 8px !important; }
+html body .mt-premium .mt-card-actions > .mt-jobs-row { order: 22; flex: 0 1 auto; max-width: 100%; gap: 8px !important; }
 html body .mt-premium [data-staff-jobs-row] { flex: 1 1 100%; }
 html body .mt-premium .mt-jobs-row > .mt-jobs-label {
   flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; text-align: left;
   padding: 0 4px !important; font-size: 13px !important; font-weight: 800; color: var(--p-warnTx, #8C4B00);
 }
-.mt-jobs-row[data-jobs-open="0"] > .mt-jobs-label { color: var(--p-tx2, #34484C); }
+html body .mt-premium .mt-jobs-row[data-jobs-open="0"] > .mt-jobs-label { color: var(--p-tx2, #34484C); }
 .mt-jobs-row .mt-jobs-sum { font-size: 12px; font-weight: 800; }
 .mt-jobs-row .mt-jobs-sum.is-bad { color: var(--p-badTx, #B42318); }
 /* buttons inside the band: one calm surface; amber text for waiting work, red only for open issues, grey for zero */
@@ -163,8 +163,9 @@ html body .mt-premium .mt-jobs-row > .mjs-card-btn:not(.has) {
 }
 html body .mt-premium .mt-jobs-row > [data-card-jobs-done] { color: var(--p-okTx, #11703F) !important; }
 @media (max-width: 767.98px) {
-  html body .mt-premium .mt-jobs-row > button { flex: 1 1 140px; min-height: 44px; font-size: 13px !important; }
-  html body .mt-premium .mt-jobs-row > .mt-jobs-label { flex: 1 1 100%; padding: 2px 4px 0 !important; }
+  html body .mt-premium .mt-card-actions > .mt-jobs-row { flex: 1 1 100%; }
+  html body .mt-premium .mt-jobs-row > button { flex: 1 1 auto; min-height: 44px; font-size: 13px !important; }   /* content width first: a label wraps only when it is wider than the row */
+  html body .mt-premium .mt-jobs-row > .mt-jobs-label { flex: 0 1 auto; padding: 2px 4px 0 !important; }
 }
 /* the stepper's "N pending" chip keeps its 28 px look (MT-07) but gets a 44 px tap area on phones / touch */
 @media (max-width: 767.98px), (pointer: coarse) {
@@ -185,6 +186,10 @@ html body .mt-premium .mt-card-key {
   text-overflow: clip !important; text-align: center; line-height: 1.1;
 }
 html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="2"] { flex: 0 0 100%; height: 0; }
+/* phone: no forced break before Delete, so it pairs with History on the records row when there is room */
+@media (max-width: 767.98px) {
+  html body .mt-premium .mt-card-actions > .mt-act-sep[data-sep="3"] { flex: 0 0 0; width: 0; margin: 0 -4px !important; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .mt-flash { animation: none; }

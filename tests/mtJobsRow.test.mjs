@@ -78,7 +78,8 @@ test("item 4 CSS: amber band, zero muted but visible, 44 px stepper tap area on 
   assert.match(CSS, /\.mt-jobs-row \{\s*display: flex;[^}]*background: var\(--p-warnBg/);
   assert.match(CSS, /\.mt-jobs-row\[data-jobs-open="0"\] \{ background: var\(--p-s2/);
   assert.match(CSS, /\.mt-jobs-row > \.mjs-card-btn:not\(\.has\) \{\s*color: var\(--p-tx2/);
-  assert.match(CSS, /\.mt-card-actions > \.mt-jobs-row \{ order: 22; flex: 1 1 100%;/);
+  assert.match(CSS, /\.mt-card-actions > \.mt-jobs-row \{ order: 22; flex: 0 1 auto; max-width: 100%;/);   // one cluster in the work row on a laptop
+  assert.match(CSS, /\.mt-card-actions > \.mt-jobs-row \{ flex: 1 1 100%; \}/);   // its own full row on a phone
   assert.match(CSS, /\.mt-card-stages \.mt-tl-jobs::before \{[^}]*height: 44px; min-width: 44px;/);
   assert.doesNotMatch(CSS, /mt-jobs-row[^{]*\{[^}]*(display:\s*none|visibility:\s*hidden|opacity:\s*0)/, "nothing in the Jobs row is hidden");
   // MT-07 look kept: the chip itself is still 28 px / 12 px
