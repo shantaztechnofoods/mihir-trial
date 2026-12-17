@@ -291,7 +291,7 @@ export function createOrderPipelineHandlers(shell) {
           if (applied > 0) {
             f.qty = applied;
           } else {
-            ld.fills = ld.fills.filter((x) => !(x.id != null && x.id === f.id));
+            ld.fills = ld.fills.filter((x) => !sameId(x.id, f.id));
             dropped.add(f);
           }
           if (!ld.fMap.size) delete lineDeductions[f.code];
