@@ -77,7 +77,9 @@ test("admin: five rows, each opens its list view and lands on the first card", (
   const d = myWorkToday({ mode: "admin", awaitingAccept: [{}, {}], held: [{}], late: [{}, {}, {}], jobs: [{}, {}], racksToFill: ["S1"], canPullBack: true });
   const rows = d.groups[0].rows;
   assert.deepEqual(rows.map((r) => `${r.label}:${r.n}`), ["Awaiting accept:2", "On hold:1", "Late:3", "Pending jobs:2", "Racks to fill:1"]);
-  assert.equal(rows[0].sub, "Pull back available");
+  assert.equal(rows[0].sub, "can be pulled back");
+  assert.doesNotMatch(rowAria(rows[0]), /Pull back/, "a jump button never carries the words Pull back (go-live-workflows picks that button)");
+  assert.equal(myWorkToday({ mode: "admin", late: [{}], scopeMine: true }).groups[0].rows[0].label, "Late in my departments");
   assert.deepEqual(rows[0].view, { tab: "transfer", filter: "pendingAccept" });
   assert.deepEqual(rows[1].view, { tab: "production", filter: "held" });
   assert.deepEqual(rows[2].view, { tab: "production", filter: "late" });

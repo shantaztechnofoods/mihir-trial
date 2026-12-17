@@ -1702,7 +1702,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const cardRows = useProgressiveCount(tabList.length, `${mtTab}|${filter}|${searchText}`, { initial: 24, step: 48 });
   const idleReady = useIdleReady();
 
-  const mwtData = buildMyWorkToday({ staffMode, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
+  const mwtData = buildMyWorkToday({ staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
   return (
     /* mt-premium (2026-10-31): cream/ivory surfaces and gold hairlines scoped
        to this page only — the rest of the ERP keeps its standard white. */

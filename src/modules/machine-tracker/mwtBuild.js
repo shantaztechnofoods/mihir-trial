@@ -29,7 +29,7 @@ export function buildMyWorkToday(c) {
   const racksToFill = racksToFillOf(c);
   if (!c.staffMode) {   // admin tracker: the Transfer & Accept / list filters / Pending Jobs tab lists
     return myWorkToday({ mode: "admin", awaitingAccept: c.pendingAccept, held: heldList(c.started), late: lateList(c.started, c.todayLate), jobs: c.openJobsScoped,
-                         racksToFill, canPullBack: c.isAdminUser && !!c.onPullBackHandover });
+                         racksToFill, canPullBack: c.isAdminUser && !!c.onPullBackHandover, scopeMine: !!c.scopeMine });
   }
   if (!c.isProdHead && !c.hasDepartments && !c.isDeptHead) return null;   // "No department assigned yet" already says it
   const mOf = (h) => (c.machineLog || []).find((x) => sameId(x.id, h.machineId)) || null;

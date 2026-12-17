@@ -61,9 +61,11 @@ function staffRows(L, dept, { offLine = false } = {}) {
 function adminRows(L) {
   const rows = [];
   const n = (x) => arr(x).length;
-  if (n(L.awaitingAccept)) rows.push({ key: "awaiting", label: "Awaiting accept", sub: L.canPullBack ? "Pull back available" : "", n: n(L.awaitingAccept), tone: "wait", view: { tab: "transfer", filter: "pendingAccept" }, target: ".mt-list-card" });
+  // The sub-text never says "Pull back": this button only jumps to the list (the card's ↩ Pull back does the work).
+  if (n(L.awaitingAccept)) rows.push({ key: "awaiting", label: "Awaiting accept", sub: L.canPullBack ? "can be pulled back" : "", n: n(L.awaitingAccept), tone: "wait", view: { tab: "transfer", filter: "pendingAccept" }, target: ".mt-list-card" });
   if (n(L.held)) rows.push({ key: "held", label: "On hold", n: n(L.held), tone: "bad", view: { tab: "production", filter: "held" }, target: ".mt-list-card" });
-  if (n(L.late)) rows.push({ key: "late", label: "Late", n: n(L.late), tone: "bad", view: { tab: "production", filter: "late" }, target: ".mt-list-card" });
+  // An admin looking at "my departments" counts late machines there only: the label says so (the Today line counts all).
+  if (n(L.late)) rows.push({ key: "late", label: L.scopeMine ? "Late in my departments" : "Late", n: n(L.late), tone: "bad", view: { tab: "production", filter: "late" }, target: ".mt-list-card" });
   if (n(L.jobs)) rows.push({ key: "jobs", label: "Pending jobs", n: n(L.jobs), tone: "bad", view: { tab: "pending" }, target: "[data-jobs-board] [data-job-row]" });
   if (n(L.racksToFill)) rows.push({ key: "racks", label: "Racks to fill", n: n(L.racksToFill), tone: "ok", view: { tab: "production" }, target: `[data-rack-fill="${esc(L.racksToFill[0])}"]` });
   return rows;

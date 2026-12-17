@@ -2,7 +2,7 @@
 // Owner approval 2026-12-17 16:34 IST: "3 नंबर का भी बराबर है ... हर रोल का अपना काम वाला अपना पेज, ठीक है? वो भी चालू कर दो".
 // NEVER-AGAIN guards (each FAILS on the old code e9ee0a0: there was no panel):
 //  1. Admin / Super Admin: a compact panel is the first block of the page (above search), with
-//     Awaiting accept (Pull back available) / On hold / Late / Pending jobs / Racks to fill. Each count
+//     Awaiting accept (can be pulled back) / On hold / Late / Pending jobs / Racks to fill. Each count
 //     equals the cards it opens, and each tap lands that card under the page header.
 //  2. Mechanical worker: Waiting for you to accept / On the rack for you / In your department now — late /
 //     Checklists to fill / Pending jobs for your department. Counts = the cards in his sections; each tap
@@ -110,7 +110,11 @@ for (const [W, H] of SIZES) {
   ok(t + "the panel shows, for the admin", await p.locator('[data-my-work-today="admin"]').count() === 1);
   const order = await p.evaluate(() => ["[data-my-work-today]", "[data-mt-search]", "[data-mt-today]"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
   ok(t + "the panel is the first block: above search and the Today row (which keep their order)", order.every((y) => y != null) && order[0] < order[1] && order[1] < order[2], JSON.stringify(order));
-  ok(t + "Awaiting accept says Pull back available", /Pull back available/.test(await p.locator('[data-mwt-row="awaiting"]').innerText({ timeout: 2000 }).catch(() => "")));
+  ok(t + "Awaiting accept says it can be pulled back (in its name; never the words \"Pull back\" on this jump button)",
+     /can be pulled back/.test(await p.locator('[data-mwt-row="awaiting"]').getAttribute("aria-label", { timeout: 2000 }).catch(() => ""))
+     && await p.locator("[data-my-work-today] button", { hasText: /Pull back/ }).count() === 0);
+  if (W < 768) ok(t + "phone: the panel adds at most 90 px (it never pushes the cards down)", await p.locator("[data-my-work-today]").evaluate((e) => e.getBoundingClientRect().height <= 90).catch(() => false),
+     String(await p.locator("[data-my-work-today]").evaluate((e) => Math.round(e.getBoundingClientRect().height)).catch(() => null)));
   ok(t + "layout: no overlap, ≥ 44 px rows, nothing clipped", (await layout(p)).ok, JSON.stringify(await layout(p)));
   // Each list row: the count = the cards in the list it opens; the first card lands under the header.
   for (const [key, label] of [["awaiting", "Awaiting accept"], ["held", "On hold"], ["late", "Late"]]) {
@@ -150,6 +154,7 @@ for (const [W, H] of SIZES) {
   await shot(p, `${W}-mech`);
   ok(t + "the panel shows, for a department worker", await p.locator('[data-my-work-today="staff"]').count() === 1);
   ok(t + "layout: no overlap, ≥ 44 px rows, nothing clipped", (await layout(p)).ok, JSON.stringify(await layout(p)));
+  if (W < 768) ok(t + "phone: the panel adds at most 90 px", await p.locator("[data-my-work-today]").evaluate((e) => e.getBoundingClientRect().height <= 90).catch(() => false));
   const sec = (name) => p.locator(`[data-staff-section='${name}'] .wu-card`).count();
   ok(t + "Waiting for you to accept = the To accept cards (1)", await rowN(p, "accept") === 1 && await sec("To accept") === 1);
   ok(t + "On the rack for you = its cards (1)", await rowN(p, "rack") === 1 && await sec("On the rack for you") === 1);

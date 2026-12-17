@@ -1,7 +1,7 @@
 /* src/modules/machine-tracker/myWorkToday.css — compact "My work today" panel (2026-12-17, owner 16:34).
    Calm: one white card, hairline border, rows as quiet 48 px tap targets with a tabular count on the right.
    Colour only marks meaning (late / waiting) and always sits next to words. Laptop: rows sized to their words, in one line where they fit.
-   Phone: two columns, so the first machine card stays inside the first screen. */
+   Phone: one sideways-scrolling line of chips, so the first machine card stays inside the first screen. */
 .mwt { background: var(--p-s1); border: 1px solid var(--p-hair2); border-radius: var(--r-card, 16px); padding: 12px; box-shadow: var(--p-shadow); }
 .mwt.is-embedded { background: none; border: 0; box-shadow: none; padding: 0; margin-top: 10px; }
 .mwt-title { margin: 0 2px 8px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--p-tx1); }
@@ -29,13 +29,21 @@
 .mwt-row.is-ok .mwt-n { background: var(--p-okBg); color: var(--p-okTx); }
 .mwt-go { flex: 0 0 auto; color: var(--p-tx3); }
 .mwt-zero { margin: 0; min-height: 28px; display: flex; align-items: center; padding: 0 2px; font-size: 14px; font-weight: 500; color: var(--p-tx3); }
-/* phone: two columns, so five rows take three lines and the first machine card stays in the first screen */
+/* phone (owner rule: the panel never pushes the cards down): ONE line of 44 px chips per group, scrolling
+   sideways inside the panel, so the panel adds about 85 px (title + one chip line). */
 @media (max-width: 560px) {
-  .mwt { padding: 10px; }
-  .mwt-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .mwt-row { height: 100%; }
-  .mwt-row { padding: 6px 6px 6px 10px; gap: 6px; }
-  .mwt-label { font-size: 13.5px; white-space: normal; overflow-wrap: anywhere; }
-  .mwt-go { display: none; }
+  .mwt { padding: 8px 10px; }
+  .mwt.is-embedded { padding: 0; max-width: calc(100vw - 32px); }   /* inside the head's panel header (a flex item): never wider than the page */
+  .mwt-title { margin: 0 0 6px; font-size: 13.5px; }
+  .mwt-group + .mwt-group { margin-top: 6px; }
+  .mwt-dept { margin: 0 0 4px; font-size: 11.5px; }
+  .mwt-rows { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; }
+  .mwt-rows::-webkit-scrollbar { display: none; }
+  .mwt-rows > li { flex: 0 0 auto; max-width: none; }
+  .mwt-row { min-height: 44px; padding: 0 6px 0 12px; gap: 6px; border-radius: var(--r-pill, 999px); }
+  .mwt-text { flex-direction: row; align-items: baseline; gap: 6px; }
+  .mwt-late { white-space: nowrap; }
+  .mwt-sub, .mwt-go { display: none; }
+  .mwt-n { height: 26px; min-width: 28px; font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .mwt-row { transition: none; } .mwt-row:active { transform: none; } }
