@@ -9,7 +9,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkSizes, sizeBudgetFor, sizeReport, sizeFailureLine, addNew, initBudget } from "../scripts/size-budget.mjs";
 import { chunkKeys, kindOf } from "../scripts/vite-chunk-sizes.mjs";
-import { median, speedBudgetFor, checkSpeed, speedReport, pageBaseline, calibrate } from "../scripts/lib/speed-budget.mjs";
+import { median, speedBudgetFor, checkSpeed, speedReport, pageBaseline, pageBudget, calibrate, speedEnv } from "../scripts/lib/speed-budget.mjs";
 import { applyBaselines, pooledMedians } from "../scripts/speed-budget.mjs";
 import { evaluate, budgetWeakenings, speedStepWeakenings, SIZE_BUDGET, SPEED_BUDGET, LOCK_FILES } from "../scripts/logic-lock.mjs";
 
@@ -90,16 +90,22 @@ test("chunk keys are stable: facade path, chunk name, name@largest module when n
 
 // ── page-speed gate logic ───────────────────────────────────────────────────
 const speedDoc = { factor: 1.35, floorMs: 300, runs: 5, pages: {
-  "390/login": { baselineMs: { local: 1000, ci: 1200 }, budgetMs: speedBudgetFor(1200) },
-  "1366/inward": { baselineMs: { ci: 60 }, budgetMs: speedBudgetFor(60) },
+  "390/login": { baselineMs: { local: 2000, ci: 1200 }, budgetMs: { local: speedBudgetFor(2000), ci: speedBudgetFor(1200) } },
+  "1366/inward": { baselineMs: { ci: 60 }, budgetMs: { ci: speedBudgetFor(60) } },
 } };
 
-test("speed budget = baseline x 1.35, at least baseline + 300 ms; the baseline is the slower environment", () => {
+test("speed budget = baseline x 1.35, at least baseline + 300 ms, per environment (ci = the gate, local = dev box)", () => {
   assert.equal(speedBudgetFor(1200), 1620);
   assert.equal(speedBudgetFor(60), 360);
   assert.equal(speedBudgetFor(857), 1160);       // 1156.95 → rounded up to 10 ms
-  assert.equal(pageBaseline(speedDoc.pages["390/login"]), 1200);
+  assert.equal(pageBaseline(speedDoc.pages["390/login"], "ci"), 1200);
+  assert.equal(pageBudget(speedDoc.pages["390/login"], "local"), 2700);
+  assert.ok(Number.isNaN(pageBudget(speedDoc.pages["1366/inward"], "local")));
+  assert.equal(speedEnv({ GITHUB_ACTIONS: "true" }), "ci"); assert.equal(speedEnv({}), "local"); assert.equal(speedEnv({ GITHUB_ACTIONS: "true", SPEED_ENV: "local" }), "local");
   assert.equal(median([5, 1, 3]), 3); assert.equal(median([4, 1, 3, 2]), 2.5); assert.ok(Number.isNaN(median([])));
+  // the dev box budget never loosens the gate: the same 2100 ms login passes locally and fails on CI
+  assert.equal(checkSpeed({ "390/login": [2100], "1366/inward": [10] }, speedDoc, {}, "ci").failures.length, 1);
+  assert.equal(checkSpeed({ "390/login": [2100] }, { pages: { "390/login": speedDoc.pages["390/login"] } }, {}, "local").failures.length, 0);
 });
 
 test("CPU calibration: a GitHub runner gets 4x and plain wall time; a busy box is scaled to runner-equivalent ms", () => {
@@ -142,6 +148,7 @@ test("speed gate: fails when the median AND every confirmation round are over bu
 test("speed gate: a measured page without a budget fails; a budgeted page that was not measured fails", () => {
   const v = checkSpeed({ "390/login": [1000], "1366/inward": [10], "390/vendors": [400] }, speedDoc);
   assert.deepEqual(v.failures.map((f) => [f.key, f.status]), [["390/vendors", "unbudgeted"]]);
+  assert.match(speedReport(v), /390\/vendors: measured but has no "ci" budget/);
   const m = checkSpeed({ "390/login": [1000] }, speedDoc);
   assert.deepEqual(m.failures.map((f) => [f.key, f.status]), [["1366/inward", "missing"]]);
 });
@@ -150,14 +157,16 @@ test("speed-budget writer: pooled medians per page; --add-new never touches an e
   assert.deepEqual(pooledMedians([{ measured: { a: [1, 2, 3] } }, { measured: { a: [10, 20] } }]), { a: 3 });
   const { doc, changed } = applyBaselines(speedDoc, "ci", { "390/login": 5000, "390/vendors": 400 }, { onlyNew: true });
   assert.deepEqual(changed, ["390/vendors"]);
-  assert.equal(doc.pages["390/login"].budgetMs, 1620);
-  assert.equal(doc.pages["390/vendors"].budgetMs, 700);
+  assert.deepEqual(doc.pages["390/login"].budgetMs, { local: 2700, ci: 1620 });
+  assert.deepEqual(doc.pages["390/vendors"], { baselineMs: { ci: 400 }, budgetMs: { ci: 700 } });
+  const l = applyBaselines(speedDoc, "local", { "1366/inward": 300 }, { onlyNew: true }).doc;
+  assert.deepEqual(l.pages["1366/inward"], { baselineMs: { ci: 60, local: 300 }, budgetMs: { ci: 360, local: 600 } }, "a new environment for a page is new, not a raise");
   assert.ok(doc._README.some((l) => /OWNER'S YES/.test(l)));
 });
 
 // ── logic lock rule (e): raising a budget needs the owner's yes ─────────────
 const sizeJ = (o = {}) => JSON.stringify({ headroomPct: 8, minHeadroomBytes: 1024, chunks: { "index.html": { kind: "entry", raw: 200000, gz: 60000 }, ...o } });
-const speedJ = (o = {}, top = {}) => JSON.stringify({ factor: 1.35, floorMs: 300, runs: 5, ...top, pages: { "390/login": { baselineMs: { ci: 1200 }, budgetMs: 1620 }, ...o } });
+const speedJ = (o = {}, top = {}) => JSON.stringify({ factor: 1.35, floorMs: 300, runs: 5, ...top, pages: { "390/login": { baselineMs: { ci: 1200 }, budgetMs: { ci: 1620 } }, ...o } });
 const APPROVED = { labels: ["owner-approved-logic"], body: 'Owner approval: 2026-12-17 16:32 "yes"' };
 
 test("logic lock (e): a raised chunk budget fails without the owner's approval and passes with it", () => {
@@ -172,14 +181,16 @@ test("logic lock (e): a raised chunk budget fails without the owner's approval a
 test("logic lock (e): a NEW chunk / page budget, or a LOWER budget, passes without approval", () => {
   assert.equal(evaluate({ diff: "", baseSizeBudget: sizeJ(), headSizeBudget: sizeJ({ "chunk:plus": { kind: "vendor", raw: 1354, gz: 1294 } }) }).triggered, false);
   assert.equal(evaluate({ diff: "", baseSizeBudget: sizeJ(), headSizeBudget: sizeJ({ "index.html": { kind: "entry", raw: 190000, gz: 59000 } }) }).triggered, false);
-  assert.equal(evaluate({ diff: "", baseSpeedBudget: speedJ(), headSpeedBudget: speedJ({ "390/vendors": { baselineMs: { ci: 400 }, budgetMs: 700 } }) }).triggered, false);
+  assert.equal(evaluate({ diff: "", baseSpeedBudget: speedJ(), headSpeedBudget: speedJ({ "390/vendors": { baselineMs: { ci: 400 }, budgetMs: { ci: 700 } } }) }).triggered, false);
+  assert.equal(evaluate({ diff: "", baseSpeedBudget: speedJ(), headSpeedBudget: speedJ({ "390/login": { baselineMs: { ci: 1200, local: 3000 }, budgetMs: { ci: 1620, local: 4050 } } }) }).triggered, false, "adding the local budget of a page");
   assert.equal(evaluate({ diff: "", baseSizeBudget: null, headSizeBudget: sizeJ() }).triggered, false, "the PR that adds the guard");
 });
 
 test("logic lock (e): page budget / baseline raised, page or chunk removed, factor / floor / headroom raised, file deleted all trigger", () => {
   const w = (f, b, h) => budgetWeakenings(f, b, h).map((x) => x.why).join(" | ");
-  assert.match(w(SPEED_BUDGET, speedJ(), speedJ({ "390/login": { baselineMs: { ci: 1200 }, budgetMs: 1700 } })), /budgetMs raised 1620 → 1700/);
-  assert.match(w(SPEED_BUDGET, speedJ(), speedJ({ "390/login": { baselineMs: { ci: 1300 }, budgetMs: 1620 } })), /baselineMs\.ci raised/);
+  assert.match(w(SPEED_BUDGET, speedJ(), speedJ({ "390/login": { baselineMs: { ci: 1200 }, budgetMs: { ci: 1700 } } })), /budgetMs\.ci raised 1620 → 1700/);
+  assert.match(w(SPEED_BUDGET, speedJ(), speedJ({ "390/login": { baselineMs: { ci: 1300 }, budgetMs: { ci: 1620 } } })), /baselineMs\.ci raised/);
+  assert.match(w(SPEED_BUDGET, speedJ(), speedJ({ "390/login": { baselineMs: { ci: 1200 }, budgetMs: {} } })), /budgetMs\.ci raised 1620 → undefined/, "dropping an environment's budget");
   assert.match(w(SPEED_BUDGET, speedJ(), JSON.stringify({ factor: 1.35, floorMs: 300, runs: 5, pages: {} })), /page budget removed/);
   assert.match(w(SPEED_BUDGET, speedJ(), speedJ({}, { factor: 1.5 })), /factor raised/);
   assert.match(w(SPEED_BUDGET, speedJ(), speedJ({}, { floorMs: 500 })), /floorMs raised/);
@@ -211,8 +222,10 @@ test("docs/perf budget files: owner rule in the header, every budget follows its
   const want = ["390", "1366"].flatMap((v) => ["login", "dashboard", "machines", "inventory", "inward"].map((p) => `${v}/${p}`)).sort();
   assert.deepEqual(Object.keys(speed.pages).sort(), want);
   for (const [k, e] of Object.entries(speed.pages)) {
-    assert.ok(Number.isFinite(e.baselineMs.ci) && Number.isFinite(e.baselineMs.local), `${k}: both baselines recorded`);
-    assert.equal(e.budgetMs, speedBudgetFor(pageBaseline(e), speed.factor, speed.floorMs), `${k}: budgetMs follows the formula`);
+    for (const env of ["ci", "local"]) {
+      assert.ok(Number.isFinite(e.baselineMs[env]), `${k}: ${env} baseline recorded`);
+      assert.equal(e.budgetMs[env], speedBudgetFor(e.baselineMs[env], speed.factor, speed.floorMs), `${k}: budgetMs.${env} follows the formula`);
+    }
   }
 });
 

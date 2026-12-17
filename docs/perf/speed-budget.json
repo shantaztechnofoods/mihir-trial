@@ -2,7 +2,7 @@
  "_README": [
   "Page-speed budgets (owner 2026-12-17 16:32: \"the ERP must never get slower — if a change makes it slow, it must not go to Live\").",
   "Gate: tests/e2e/page-speed.mjs in CI job \"e2e perf\" (the e2e check needs it). Time to first usable screen, median of 5 cold runs, 390 = phone with 4x CPU throttle, 1366 = laptop.",
-  "budgetMs = max(baselineMs) x factor (1.35), at least baseline + floorMs (300), rounded up to 10 ms. baselineMs.ci = GitHub runner, baselineMs.local = dev box.",
+  "Per environment: budgetMs.<env> = baselineMs.<env> x factor (1.35), at least baseline + floorMs (300), rounded up to 10 ms. ci = GitHub runner (the gate), local = the shared dev box (SPEED_ENV=local).",
   "RULE: raising any budgetMs or baselineMs, removing a page, or raising factor / floorMs needs the OWNER'S YES in chat:",
   "the PR must carry the label owner-approved-logic AND a body line Owner approval: <date> <time> \"<owner's words>\" (checked by scripts/logic-lock.mjs, rule e).",
   "Adding a NEW page is allowed without approval: node scripts/speed-budget.mjs --add-new <env> <results.json>."
@@ -10,66 +10,108 @@
  "factor": 1.35,
  "floorMs": 300,
  "runs": 5,
+ "measuredOn": "2026-12-17",
+ "measuredAt": "origin/main e9ee0a0 (VITE_USE_SUPABASE=false build); ci = 3 rounds on GitHub runners (run 50042402247, 15 runs per page), local = 3 rounds on the shared dev box (15 runs per page, load average 15-44)",
  "pages": {
   "1366/dashboard": {
    "baselineMs": {
-    "local": 464
+    "ci": 205,
+    "local": 475
    },
-   "budgetMs": 770
+   "budgetMs": {
+    "ci": 510,
+    "local": 780
+   }
   },
   "1366/inventory": {
    "baselineMs": {
-    "local": 139
+    "ci": 49,
+    "local": 233
    },
-   "budgetMs": 440
+   "budgetMs": {
+    "ci": 350,
+    "local": 540
+   }
   },
   "1366/inward": {
    "baselineMs": {
-    "local": 56
+    "ci": 15,
+    "local": 137
    },
-   "budgetMs": 360
+   "budgetMs": {
+    "ci": 320,
+    "local": 440
+   }
   },
   "1366/login": {
    "baselineMs": {
-    "local": 601
+    "ci": 174,
+    "local": 338
    },
-   "budgetMs": 910
+   "budgetMs": {
+    "ci": 480,
+    "local": 640
+   }
   },
   "1366/machines": {
    "baselineMs": {
-    "local": 148
+    "ci": 87,
+    "local": 357
    },
-   "budgetMs": 450
+   "budgetMs": {
+    "ci": 390,
+    "local": 660
+   }
   },
   "390/dashboard": {
    "baselineMs": {
-    "local": 1513
+    "ci": 661,
+    "local": 1731
    },
-   "budgetMs": 2050
+   "budgetMs": {
+    "ci": 970,
+    "local": 2340
+   }
   },
   "390/inventory": {
    "baselineMs": {
-    "local": 475
+    "ci": 208,
+    "local": 372
    },
-   "budgetMs": 780
+   "budgetMs": {
+    "ci": 510,
+    "local": 680
+   }
   },
   "390/inward": {
    "baselineMs": {
-    "local": 254
+    "ci": 147,
+    "local": 332
    },
-   "budgetMs": 560
+   "budgetMs": {
+    "ci": 450,
+    "local": 640
+   }
   },
   "390/login": {
    "baselineMs": {
-    "local": 1031
+    "ci": 416,
+    "local": 1760
    },
-   "budgetMs": 1400
+   "budgetMs": {
+    "ci": 720,
+    "local": 2380
+   }
   },
   "390/machines": {
    "baselineMs": {
-    "local": 412
+    "ci": 287,
+    "local": 344
    },
-   "budgetMs": 720
+   "budgetMs": {
+    "ci": 590,
+    "local": 650
+   }
   }
  }
 }

@@ -9,7 +9,8 @@
 //   machines / inventory / inward   sidebar tap (after the app went quiet) → the page heading AND its first content
 //              (machine cards / item status / the inward item picker), no page skeleton
 // The first-usable moment is read in a requestAnimationFrame loop installed before any app script.
-// Budgets: docs/perf/speed-budget.json (logic: scripts/lib/speed-budget.mjs, tests/speedGuard.test.mjs).
+// Budgets: docs/perf/speed-budget.json, one per environment ("ci" = GitHub runner, the gate; "local" = dev box)
+// (logic: scripts/lib/speed-budget.mjs, tests/speedGuard.test.mjs).
 // A page over budget is measured again (up to SPEED_CONFIRM_ROUNDS=2 confirmation rounds of the same
 // number of runs); it fails only when every one of those medians is over budget too. CI: job "e2e perf" runs this suite as its GATING step;
 // the frame-time / INP suites in the same job stay report-only (scripts/e2e-ci.sh GATED list).
@@ -17,9 +18,10 @@
 import fs from "fs";
 import { BASE, track, settle } from "./lib/helpers.mjs";
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { checkSpeed, speedReport, failureLine, calibrate, SPEED_BUDGET_FILE } from "../../scripts/lib/speed-budget.mjs";
+import { checkSpeed, speedReport, failureLine, calibrate, speedEnv, SPEED_BUDGET_FILE } from "../../scripts/lib/speed-budget.mjs";
 
 const RUNS = Number(process.env.SPEED_RUNS || 5);
+const ENV = speedEnv(process.env);   // "ci" on GitHub Actions, else "local" (SPEED_ENV overrides): which budgets apply
 const TIMEOUT = 30000;
 const budgetDoc = JSON.parse(fs.readFileSync(new URL(`../../${SPEED_BUDGET_FILE}`, import.meta.url), "utf8"));
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
@@ -146,7 +148,7 @@ async function round(only = null) {
 // warm-up run (not counted): the OS file cache, Chromium's first launch and the preview server
 await oneRun(VIEWPORTS[1]);
 const measured = await round();
-let v = checkSpeed(measured, budgetDoc);
+let v = checkSpeed(measured, budgetDoc, {}, ENV);
 const missed = v.rows.filter((r) => r.status === "miss").map((r) => r.key);
 const CONFIRM_ROUNDS = Number(process.env.SPEED_CONFIRM_ROUNDS || 2);
 const confirm = {};
@@ -155,10 +157,11 @@ for (let r = 1; r <= CONFIRM_ROUNDS && still.length; r++) {
   console.log(`over budget: ${still.join(", ")} — confirmation round ${r}/${CONFIRM_ROUNDS} (${RUNS} runs)`);
   const again = await round(still);
   for (const k of still) (confirm[k] ||= []).push(again[k] || []);
-  v = checkSpeed(measured, budgetDoc, confirm);
+  v = checkSpeed(measured, budgetDoc, confirm, ENV);
   still = v.rows.filter((x) => x.status === "miss").map((x) => x.key);
 }
 console.log(`cpu benchmark per run (vp: ms unthrottled -> throttle, time factor; runner = ${process.env.SPEED_REF_BENCH_MS || 128} ms): ${benches.map((x) => `${x.vp}: ${x.bench}->${x.rate}x,x${x.norm}`).join("  ")}`);
+console.log(`budgets: "${ENV}" (docs/perf/speed-budget.json)`);
 console.log(speedReport(v));
 if (process.env.SPEED_OUT) fs.writeFileSync(process.env.SPEED_OUT, JSON.stringify({ runs: RUNS, measured, confirm, benches, raw }, null, 1) + "\n");
 if (process.env.GITHUB_STEP_SUMMARY) {

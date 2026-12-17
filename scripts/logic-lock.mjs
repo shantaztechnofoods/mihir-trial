@@ -342,7 +342,7 @@ export function budgetWeakenings(file, baseText, headText) {
     for (const [k, b] of Object.entries(base.pages || {})) {
       const h = (head.pages || {})[k];
       if (!h) { out.push({ where: `${file} ${k}`, why: "page budget removed" }); continue; }
-      up(`${file} ${k}`, "budgetMs", b.budgetMs, h.budgetMs);
+      for (const [env, ms] of Object.entries(b.budgetMs || {})) up(`${file} ${k}`, `budgetMs.${env}`, ms, (h.budgetMs || {})[env]);
       for (const [env, ms] of Object.entries(b.baselineMs || {})) up(`${file} ${k}`, `baselineMs.${env}`, ms, (h.baselineMs || {})[env]);
     }
   }

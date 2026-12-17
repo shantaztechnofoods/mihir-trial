@@ -3,8 +3,10 @@
 // job "e2e perf"), scripts/speed-budget.mjs (writes baselines) and tests/speedGuard.test.mjs.
 //
 // Budget of one page = its baseline median × factor (1.35), but at least baseline + floorMs (300 ms),
-// rounded up to 10 ms. The baseline of a page is the LARGER of the medians measured on the dev box and on
-// the GitHub CI runner (the gate runs on the CI runner; the same budget must also hold on the dev box).
+// rounded up to 10 ms — PER ENVIRONMENT: "ci" (the GitHub runner, where the gate runs; used whenever
+// GITHUB_ACTIONS is set) and "local" (the shared dev box, SPEED_ENV=local, the default off CI). One
+// budget cannot serve both: the dev box is up to 10x slower and far noisier (other agents' browsers),
+// and a budget loose enough for it would let a real slowdown through on the runner.
 // A page misses only when the MEDIAN of its runs is over budget AND every confirmation round (2 more
 // rounds of the same number of runs, measured only for the pages that missed) is over budget too: a noisy
 // round never turns CI red, a real slowdown misses all three.
@@ -24,25 +26,25 @@ export function speedBudgetFor(baselineMs, factor = 1.35, floorMs = 300) {
   return Math.ceil(Math.max(b * factor, b + floorMs) / 10) * 10;
 }
 
-// baseline of a page entry = max over its environments ({ local: 812, ci: 1040 } → 1040)
-export function pageBaseline(entry) {
-  const v = Object.values(entry?.baselineMs || {}).map(Number).filter(Number.isFinite);
-  return v.length ? Math.max(...v) : NaN;
-}
+export const speedEnv = (env = {}) => env.SPEED_ENV || (env.GITHUB_ACTIONS ? "ci" : "local");
+// baseline / budget of a page entry in one environment ({ baselineMs: { ci, local }, budgetMs: { ci, local } })
+export const pageBaseline = (entry, env) => num(entry?.baselineMs?.[env]);
+export const pageBudget = (entry, env) => num(entry?.budgetMs?.[env]);
+const num = (x) => (x == null || x === "" ? NaN : Number(x));
 
 // measured: { "<viewport>/<page>": [ms, ms, ...] }  (runs of the first round)
 // confirm:  { "<viewport>/<page>": [[ms, ...], [ms, ...]] } confirmation rounds, only for the pages that
 //           missed in round one (may be {}; a single round [ms, ...] is accepted too)
 // → { rows: [{ key, median, budget, baseline, runs, confirmMedian, status: ok|miss|unbudgeted|missing }], failures: [...] }
-export function checkSpeed(measured, budgetDoc, confirm = {}) {
+export function checkSpeed(measured, budgetDoc, confirm = {}, env = "ci") {
   const pages = budgetDoc?.pages || {};
   const rows = [];
   for (const [key, runs] of Object.entries(measured || {})) {
     const med = median(runs);
     const entry = pages[key];
-    if (!entry) { rows.push({ key, median: med, runs, status: "unbudgeted" }); continue; }
-    const budget = Number(entry.budgetMs);
-    const baseline = pageBaseline(entry);
+    const budget = pageBudget(entry, env);
+    if (!entry || !Number.isFinite(budget)) { rows.push({ key, median: med, runs, status: "unbudgeted", env }); continue; }
+    const baseline = pageBaseline(entry, env);
     const row = { key, median: med, runs, budget, baseline };
     if (!Number.isFinite(med)) row.status = "missing";
     else if (med <= budget) row.status = "ok";
@@ -56,7 +58,7 @@ export function checkSpeed(measured, budgetDoc, confirm = {}) {
     }
     rows.push(row);
   }
-  for (const key of Object.keys(pages)) if (!(key in (measured || {}))) rows.push({ key, status: "missing", budget: Number(pages[key].budgetMs) });
+  for (const key of Object.keys(pages)) if (!(key in (measured || {}))) rows.push({ key, status: "missing", budget: pageBudget(pages[key], env) });
   const failures = rows.filter((r) => r.status !== "ok");
   return { rows, failures };
 }
@@ -85,7 +87,7 @@ export function speedReport({ rows, failures }) {
 }
 
 export function failureLine(f) {
-  if (f.status === "unbudgeted") return `${f.key}: measured but has no budget in ${SPEED_BUDGET_FILE} (add it: node scripts/speed-budget.mjs --add-new <results.json>)`;
+  if (f.status === "unbudgeted") return `${f.key}: measured but has no "${f.env}" budget in ${SPEED_BUDGET_FILE} (add it: node scripts/speed-budget.mjs --add-new ${f.env} <results.json>)`;
   if (f.status === "missing") return `${f.key}: has a budget but was not measured (page did not become usable within the time limit, or the suite lost it)`;
   const conf = (f.confirmMedians || []).length ? ` (confirmation rounds ${f.confirmMedians.map(ms).join(" / ")})` : "";
   return `${f.key} is ${ms(f.median)}${conf} vs budget ${ms(f.budget)}: ${pct(f.median, f.budget)} over budget, ${pct(f.median, f.baseline)} vs the baseline ${ms(f.baseline)}`;
