@@ -14,7 +14,9 @@ import { useEffect, useRef } from "react";
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { makeCoalescer } from "./coalesce.js";
-import { makeCatchUpScheduler, makeHiddenTabPauser, hiddenUnsubscribeMs, reportRealtimeSim, setExpectedRealtimeRejoin, pullRefreshCatchUp } from "./scale.js";
+import { makeCatchUpScheduler, makeHiddenTabPauser, hiddenUnsubscribeMs, reportRealtimeSim, setExpectedRealtimeRejoin, isExpectedRealtimeRejoin, pullRefreshCatchUp } from "./scale.js";
+import { makeHiddenClock, shouldReconnect, ensureRealtimeConnected, reconnectReport } from "./wakeUp.js";   // 2026-12-17 (PR #698 self-heal)
+import { reportSelfHeal } from "../utils/selfHealReport.js";
 import { setLiveStatus, channelStatusToLive, registerRefresher } from "./liveStatus.js";   // 2026-12-17 (owner 16:26): status + pull-to-refresh for the UI, display only
 
 // 2026-11-04 — every handler below refetches its WHOLE table. A single BOM
@@ -30,6 +32,8 @@ import { setLiveStatus, channelStatusToLive, registerRefresher } from "./liveSta
 // costs one refetch, not two. The window is 1–2 s (1 s quiet, at most 1.5 s, plus
 // 0–0.5 s random jitter per burst) so 200 tablets do not refetch in the same instant.
 export const REALTIME_DEBOUNCE_MS = 1000;
+// PR #698: per tab (module scope, survives a remount on sign-out / sign-in) — the last realtime_reconnect Sentry event.
+let lastReconnectEventAt = 0;
 export const REALTIME_MAX_WAIT_MS = 1500;
 export const REALTIME_JITTER_MS = 500;
 
@@ -108,39 +112,8 @@ export function useRealtimeTables({
   useEffect(() => {
     if (!isSupabaseEnabled()) return;
     if (typeof document === "undefined" || typeof window === "undefined") return;
-    // 2026-12-17 (scale, phase 1) — 0–5 s random jitter, and never twice within
-    // 60 s (a request inside the gap runs once when the gap ends, so nothing is
-    // missed). The login hydration counts as the first catch-up. Each refetch runs
-    // once even when two tables share it (items + stock_movements → one reload).
-    const sched = makeCatchUpScheduler((why) => {
-      console.info(`[realtime] catch-up refetch (${why})`);
-      const seen = new Set();
-      for (const [name, cb] of Object.entries(cbRef.current)) {
-        if (typeof cb !== "function" || seen.has(cb)) continue;
-        seen.add(cb);
-        try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
-      }
-      reportRealtimeSim({ state: "catch-up", why });
-    }, { lastRunAt: Date.now() });
-    const catchUp = (why, opts) => sched.request(why, opts);
-    catchUpRef.current = catchUp;
-    // 2026-12-17 (watcher round 1 on #705) — pull-to-refresh (PR #700) is an explicit
-    // user request: it runs the catch-up AT ONCE ({ immediate: true }), never waiting for
-    // the 0–5 s jitter or the 60 s gap. Wake / online / rejoin keep the jittered schedule.
-    const pullRefresh = pullRefreshCatchUp(catchUp);   // = (why) => catchUp(why, { immediate: true })
-    const unregister = registerRefresher(pullRefresh);   // 2026-12-17: pull-to-refresh runs this same catch-up refetch
-    const onVis = () => { if (document.visibilityState === "visible" && !pausedRef.current) catchUp("visible"); };
-    // While the hidden-tab pause has left the channel, the rejoin catches up after SUBSCRIBED.
-    const onOnline = () => { if (!pausedRef.current) catchUp("online"); };
-    document.addEventListener("visibilitychange", onVis);
-    window.addEventListener("online", onOnline);
-    return () => {
-      sched.cancel();
-      catchUpRef.current = null;
-      unregister();
-      document.removeEventListener("visibilitychange", onVis);
-      window.removeEventListener("online", onOnline);
-    };
+    // The body is startCatchUp below (exported so tests can run it: pull-to-refresh, sign-out cleanup).
+    return startCatchUp({ cbRef, catchUpRef, pausedRef });
   }, []);
 
   useEffect(() => {
@@ -281,4 +254,68 @@ export function useRealtimeTables({
       leave();
     };
   }, [onItemsChange, onMovementsChange, onPosChange, onInwardChange, onOutwardChange, onAuditChange, onMachinesChange, onPendingChange, onHandoversChange, onPendingItemsChange, onChecklistResponsesChange, onRatingsChange, onAttachmentsChange, onBomsChange, onChecklistTemplatesChange, onSettingsChange, onVendorsChange, onFollowUpsChange]);
+}
+
+// 2026-12-17 (PR #698, merged with #700 + #705): the catch-up effect of useRealtimeTables as a
+// plain function, so tests/selfHeal.test.mjs can run it for real (pull-to-refresh runs the
+// catch-up at once; the sign-out cleanup throws nothing and unregisters). `document` / `window` /
+// `getClient` default to the browser's; tests pass fakes. Returns the cleanup.
+export function startCatchUp({ cbRef, catchUpRef, pausedRef = { current: false }, document = globalThis.document, window = globalThis.window, getClient = getSupabase }) {
+  // 2026-12-17 (scale, phase 1) — 0–5 s random jitter, and never twice within
+  // 60 s (a request inside the gap runs once when the gap ends, so nothing is
+  // missed). The login hydration counts as the first catch-up. Each refetch runs
+  // once even when two tables share it (items + stock_movements → one reload).
+  const sched = makeCatchUpScheduler((why) => {
+    console.info(`[realtime] catch-up refetch (${why})`);
+    const seen = new Set();
+    for (const [name, cb] of Object.entries(cbRef.current)) {
+      if (typeof cb !== "function" || seen.has(cb)) continue;
+      seen.add(cb);
+      try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
+    }
+    reportRealtimeSim({ state: "catch-up", why });
+  }, { lastRunAt: Date.now() });
+  const catchUp = (why, opts) => sched.request(why, opts);
+  catchUpRef.current = catchUp;
+  // 2026-12-17 (watcher round 1 on #705) — pull-to-refresh (PR #700) is an explicit
+  // user request: it runs the catch-up AT ONCE ({ immediate: true }), never waiting for
+  // the 0–5 s jitter or the 60 s gap. Wake / online / rejoin keep the jittered schedule.
+  const pullRefresh = pullRefreshCatchUp(catchUp);   // = (why) => catchUp(why, { immediate: true })
+  const unregister = registerRefresher(pullRefresh);   // 2026-12-17: pull-to-refresh runs this same catch-up refetch
+  // PR #698 self-heal, layered on #705: waking after > 2 min hidden, or "online", makes sure the
+  // realtime socket is connected (supabase-js connect() is a no-op when it is up; no new channel,
+  // so no duplicate subscription) and reports it — an EXPECTED rejoin after the hidden-tab pause
+  // (scale.js isExpectedRealtimeRejoin) is a breadcrumb only, any other reconnect at most one
+  // Sentry event per tab per 10 min (wakeUp.js reconnectReport).
+  const hidden = makeHiddenClock();
+  const wake = (why, hiddenMs) => {
+    // Watcher round 4 on #698: while #705's hidden-tab pause has left the channel, its own rejoin
+    // handles the socket. connect() here would reopen an EMPTY socket that keeps heartbeating
+    // (e.g. an "online" event while the tab is still hidden) and defeat the pause.
+    if (pausedRef.current) return;
+    if (!shouldReconnect(why, hiddenMs)) return;
+    const reconnected = ensureRealtimeConnected(getClient());
+    const now = Date.now();
+    const r = reconnectReport({ reconnected, expected: isExpectedRealtimeRejoin(), lastEventAt: lastReconnectEventAt, now });
+    if (r.event) lastReconnectEventAt = now;
+    try { reportSelfHeal(r.kind, { why, hidden_s: Math.round((hiddenMs || 0) / 1000), expected: r.expected }, { breadcrumbOnly: !r.event }); } catch { /* best effort */ }
+  };
+  const onWakeVis = () => { if (document.visibilityState !== "visible") hidden.hide(); else wake("visible", hidden.wake()); };
+  const onWakeOnline = () => wake("online", 0);
+  const onVis = () => { if (document.visibilityState === "visible" && !pausedRef.current) catchUp("visible"); };
+  // While the hidden-tab pause has left the channel, the rejoin catches up after SUBSCRIBED.
+  const onOnline = () => { if (!pausedRef.current) catchUp("online"); };
+  document.addEventListener("visibilitychange", onWakeVis);   // PR #698 self-heal (before the catch-up)
+  window.addEventListener("online", onWakeOnline);
+  document.addEventListener("visibilitychange", onVis);
+  window.addEventListener("online", onOnline);
+  return () => {
+    sched.cancel();
+    catchUpRef.current = null;
+    unregister();
+    document.removeEventListener("visibilitychange", onVis);
+    window.removeEventListener("online", onOnline);
+    document.removeEventListener("visibilitychange", onWakeVis);
+    window.removeEventListener("online", onWakeOnline);
+  };
 }
