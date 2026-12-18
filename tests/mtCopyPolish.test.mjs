@@ -90,7 +90,7 @@ test("placeholder-only inputs get visible labels; pinned placeholders kept", () 
   }
   assert.ok(!pj.includes(">Part name</span>"), "label matches the pinned Item name placeholder");
   assert.ok(pj.includes('placeholder="Item name *"') && pj.includes('placeholder="Quantity *"'), "e2e-pinned placeholders kept");
-  const mp = src(MP);
+  const mp = src(MP) + src("modules/machine-tracker/RaiseIssueModal.jsx");   // 2026-12-17: Report-issue modal moved there verbatim
   for (const l of ["Part code", "Quantity", "Reason"]) assert.match(mp, new RegExp(`<span [^>]*>${l}</span>`));
   assert.match(src("modules/bom/BOMDrawer.jsx"), /text-slate-600">Quantity <input type="number" min="0\.1"/);
 });
