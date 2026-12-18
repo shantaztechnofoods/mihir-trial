@@ -168,6 +168,48 @@ export function reportError(error, extra) {
   } catch {}
 }
 
+// 2026-12-17 (feat/self-healing-errors) — every automatic recovery (stale build
+// reload, page retry after a crash, realtime reconnect, catch-up refetch) is
+// reported tagged self_heal=true, at level "info", grouped per kind, so Sentry
+// shows WHAT healed. The owner's email alerts only fire for warning and above,
+// so a heal never pages anybody. A no-op when Sentry is off (dev, CI, e2e).
+export const SELF_HEAL_TAG = "self_heal";
+/** The capture options for one self-heal report — pure, for tests. */
+export function selfHealCapture(kind, data) {
+  const k = String(kind || "unknown").replace(/[^a-z0-9_.-]/gi, "_").slice(0, 64);
+  const extra = {};
+  if (data && typeof data === "object") for (const [key, v] of Object.entries(data)) if (v == null || typeof v !== "object") extra[key] = v;
+  return {
+    message: `Self-heal: ${k}`,
+    options: { level: "info", tags: { [SELF_HEAL_TAG]: "true", self_heal_kind: k }, fingerprint: ["self-heal", k], extra },
+  };
+}
+// Quota guard (300 tablets): at most SELF_HEAL_EVENTS_PER_KIND events per kind per
+// page load; after that, and for `breadcrumbOnly` reports, only a breadcrumb (it
+// rides along with the next real error report).
+export const SELF_HEAL_EVENTS_PER_KIND = 3;
+const healCounts = new Map();
+/** Pure: send an event for this report, or only a breadcrumb? Counts the event when it says yes. */
+export function selfHealWantsEvent(kind, counts = healCounts, cap = SELF_HEAL_EVENTS_PER_KIND, breadcrumbOnly = false) {
+  if (breadcrumbOnly) return false;
+  const n = counts.get(kind) || 0;
+  if (n >= cap) return false;
+  counts.set(kind, n + 1);
+  return true;
+}
+/** Report one automatic recovery (breadcrumb + info event tagged self_heal=true). */
+export function reportSelfHeal(kind, data, { breadcrumbOnly = false } = {}) {
+  if (!settings || !settings.enabled) return;
+  try {
+    const c = selfHealCapture(kind, data);
+    const event = selfHealWantsEvent(c.options.tags.self_heal_kind, healCounts, SELF_HEAL_EVENTS_PER_KIND, breadcrumbOnly);
+    if (sdk) {
+      try { if (sdk.addBreadcrumb) sdk.addBreadcrumb({ category: SELF_HEAL_TAG, message: c.message, level: "info", data: c.options.extra }); } catch {}
+      if (event) sdk.captureMessage(c.message, c.options);
+    } else if (event) push({ kind: "selfHeal", heal: c });
+  } catch {}
+}
+
 export function setSentryPage(page) {
   scope.page = String(page || "");
   try { if (sdk) sdk.setTag("page", scope.page || "login"); } catch {}
@@ -193,6 +235,7 @@ async function load(release) {
     applyScope(S);
     try { window.removeEventListener("error", onEarlyError); window.removeEventListener("unhandledrejection", onEarlyRejection); } catch {}
     for (const q of queue.splice(0)) {
+      if (q.kind === "selfHeal") { try { S.captureMessage(q.heal.message, q.heal.options); } catch {} continue; }
       try { S.captureException(q.error, q.extra ? { contexts: { react: q.extra } } : undefined); } catch {}
     }
     if (wantsTestEvent()) {

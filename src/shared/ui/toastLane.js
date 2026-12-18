@@ -98,7 +98,8 @@ function dialogRects(dialogs, vh) {
 }
 
 function toastStack(vw) {
-  const rs = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true']), .toast-container > *, [data-mt-toast-live] > div")]
+  // 2026-12-17 (feat/self-healing-errors): the self-heal notes (utils/selfHeal.js, data-erp-heal-note) share this lane too.
+  const rs = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true']), .toast-container > *, [data-mt-toast-live] > div, [data-erp-heal-note]")]
     .map((t) => t.getBoundingClientRect()).filter(vis);
   const H = rs.length ? Math.round(Math.max(...rs.map((r) => r.bottom)) - Math.min(...rs.map((r) => r.top))) : 64;
   const phone = vw < 768;
@@ -128,7 +129,7 @@ export function installToastLane() {
     if (ro) ro.disconnect();
     if (h && typeof ResizeObserver !== "undefined") { ro = new ResizeObserver(queue); ro.observe(h); }
   };
-  const WATCH = ".page-header, .modal-backdrop, [aria-modal='true'], [data-sonner-toast], .toast-container, [data-mt-toast-live], .arrival-banner";
+  const WATCH = ".page-header, .modal-backdrop, [aria-modal='true'], [data-sonner-toast], .toast-container, [data-mt-toast-live], .arrival-banner, [data-erp-heal-note]";
   const touches = (n) => n.nodeType === 1 && (n.matches(WATCH) || !!n.querySelector(WATCH));
   const bodyMo = typeof MutationObserver !== "undefined"
     ? new MutationObserver((recs) => { for (const r of recs) { for (const n of r.addedNodes) if (touches(n)) return queue(); for (const n of r.removedNodes) if (touches(n)) return queue(); } })
