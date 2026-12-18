@@ -18,6 +18,7 @@
     "SECTION_REPORTS",
     "canEditReportMaster",
     "canOpenReport",
+    "collectHoldEvents",
     "machineReportRef",
     "printWithTitle",
     "reportShows",

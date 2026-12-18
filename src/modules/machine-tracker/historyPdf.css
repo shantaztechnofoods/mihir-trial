@@ -1,0 +1,61 @@
+/* Internal History PDF ("machine kundli", owner 2026-12-18 11:22, item 15). Loaded with HistoryPdf.jsx only.
+   Screen: full-screen sheet over the tracker. Print: only the sheet, "Internal — not for customer" on every page. */
+.mhp-modal { position: fixed; inset: 0; z-index: 96; display: flex; flex-direction: column; background: rgba(17, 24, 39, 0.55); backdrop-filter: blur(6px); }
+.mhp-bar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex-shrink: 0; background: var(--surface-card, #fff); border-bottom: 1px solid var(--border-subtle, #e2e8f0); }
+.mhp-bar-t { flex: 1; min-width: 0; font-size: 13px; font-weight: 900; color: var(--text-strong, #0f172a); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mhp-btn { min-height: 40px; padding: 0 12px; border-radius: 8px; font-size: 13px; font-weight: 900; border: 1px solid var(--border-rim, #cbd5e1); color: var(--text-strong, #0f172a); background: var(--surface-card, #fff); white-space: nowrap; }
+.mhp-btn-main { background: #2640B0; border-color: #2640B0; color: #fff; }
+.mhp-x { width: 40px; padding: 0; border-radius: 999px; }
+.mhp-scroll { flex: 1; overflow-y: auto; padding: 8px; }
+.mhp-sheet { position: relative; max-width: 960px; margin: 0 auto; background: #fff; color: #0f172a; border-radius: 12px; padding: 20px; box-shadow: 0 24px 60px rgba(17, 24, 39, 0.25); font-size: 12px; line-height: 1.45; }
+.mhp-internal { display: inline-block; margin-bottom: 12px; padding: 4px 10px; border-radius: 6px; border: 2px solid #b91c1c; color: #b91c1c; font-weight: 900; font-size: 13px; letter-spacing: 0.02em; }
+.mhp-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 12px; }
+.mhp-head h1 { font-size: 20px; font-weight: 900; margin: 2px 0; }
+.mhp-co { font-size: 13px; font-weight: 800; color: #334155; }
+.mhp-sub { font-size: 12px; color: #475569; }
+.mhp-logo { height: 44px; width: auto; }
+.mhp-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 16px; margin: 0 0 16px; }
+.mhp-facts dt { font-size: 12px; color: #64748b; font-weight: 700; }
+.mhp-facts dd { margin: 0; font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+.mhp-sec { margin: 0 0 18px; break-inside: auto; }
+.mhp-sec h2 { font-size: 14px; font-weight: 900; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid #cbd5e1; break-after: avoid; }
+.mhp-count { margin-left: 8px; font-size: 12px; font-weight: 800; color: #64748b; }
+.mhp-strip { display: flex; gap: 2px; height: 8px; margin: 4px 0 8px; }
+.mhp-strip > i { display: block; border-radius: 2px; min-width: 6px; }
+.mhp-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.mhp-table th, .mhp-table td { text-align: left; vertical-align: top; padding: 5px 6px; border-bottom: 1px solid #e2e8f0; overflow-wrap: anywhere; }
+.mhp-table th { font-weight: 800; color: #475569; background: #f8fafc; }
+.mhp-table .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mhp-table tr { break-inside: avoid; }
+.mhp-table .stage-icon { display: inline-block; vertical-align: -2px; }
+.mhp-sig { display: block; max-width: 96px; max-height: 32px; margin-top: 2px; }
+.mhp-note { color: #475569; font-size: 12px; margin-top: 2px; }
+.mhp-foot, .mhp-none { color: #64748b; font-size: 12px; margin: 4px 0 0; }
+.mhp-check { margin: 0 0 8px; break-inside: avoid; }
+.mhp-check-h { font-size: 12px; margin-bottom: 2px; }
+.mhp-check ul, .mhp-notes { margin: 0; padding-left: 18px; }
+.mhp-check li.no { color: #b91c1c; }
+.mhp-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.mhp-photo { margin: 0; break-inside: avoid; }
+.mhp-photo img, .mhp-photo-ph { display: block; width: 100%; height: 100px; object-fit: cover; border-radius: 6px; border: 1px solid #e2e8f0; background: #f1f5f9; }
+.mhp-photo-ph { display: flex; align-items: center; justify-content: center; color: #64748b; }
+.mhp-photo figcaption { font-size: 12px; color: #475569; margin-top: 2px; overflow-wrap: anywhere; }
+.mhp-pagefoot { margin-top: 16px; padding-top: 6px; border-top: 1px solid #cbd5e1; font-size: 12px; color: #b91c1c; font-weight: 800; }
+@media (max-width: 767px) {
+  .mhp-btn { min-height: 44px; }
+  .mhp-x { width: 44px; }
+  .mhp-sheet { padding: 12px; }
+  .mhp-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mhp-scroll { padding: 4px; }
+  .mhp-table { display: block; overflow-x: auto; }
+}
+@media print {
+  body.print-mt-history > :not(.mhp-modal) { display: none !important; }
+  body.print-mt-history .mhp-modal { position: static !important; inset: auto !important; display: block !important; background: #fff !important; backdrop-filter: none !important; }
+  body.print-mt-history .mhp-bar { display: none !important; }
+  body.print-mt-history .mhp-scroll { overflow: visible !important; padding: 0 !important; }
+  body.print-mt-history .mhp-sheet { max-width: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+  body.print-mt-history .mhp-table { display: table !important; }
+  body.print-mt-history .mhp-pagefoot { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; }
+  body.print-mt-history { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

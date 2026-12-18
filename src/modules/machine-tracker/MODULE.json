@@ -42,6 +42,7 @@
       "PendingJobsReport",
       "RPT_PERIODS",
       "canOpenReport",
+      "collectHoldEvents",
       "machineReportRef",
       "printWithTitle",
       "resolveReportMaster",

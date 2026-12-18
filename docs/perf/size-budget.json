@@ -401,6 +401,16 @@
    "raw": 8742,
    "gz": 2961
   },
+  "src/modules/machine-tracker/HistoryPdf.jsx": {
+   "kind": "page",
+   "raw": 11790,
+   "gz": 4582
+  },
+  "src/modules/machine-tracker/HistoryPdf.jsx.css": {
+   "kind": "page-css",
+   "raw": 5744,
+   "gz": 2494
+  },
   "src/modules/machine-tracker/Machine3DSheet.jsx": {
    "kind": "page",
    "raw": 6575,
