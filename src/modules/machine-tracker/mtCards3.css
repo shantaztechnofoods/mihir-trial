@@ -88,3 +88,9 @@ html body .mt-premium .mt-card-actions [data-card-pullback] { min-height: 40px; 
     min-width: calc((100% - 16px) / 3);
   }
 }
+
+/* 2026-12-18 (owner 11:04) quick reason chips: Release / Work completed chips light green when picked
+   (Hold, late Finish and Report Issue keep the red "problem" look of the Hold chips). */
+@media screen {
+  .mtx-chip.mtx-chip-ok[aria-pressed="true"] { background: var(--p-okBg); color: var(--p-okTx); border-color: var(--p-okLine); }
+}
