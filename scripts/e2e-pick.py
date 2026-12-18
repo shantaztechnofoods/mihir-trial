@@ -60,7 +60,7 @@ FULL_SHARDS = 7            # functional shards on a full run (keep in step with 
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live"]   # mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-phone-speed"]   # mt-phone-speed: owner 2026-12-18 11:04 render-count guard; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -140,6 +140,7 @@ PATH_MAP = [
     (r"^(src/shared/(machineStages\.js|ui/(StageIcon|stageIcon|PartThumb|partThumb|partPhoto))|src/modules/machine-tracker/mtPremium|tests/e2e/mt-premium-icons-photo)", MT + ["role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
     (r"^(src/shared/ui/(SignaturePad\.jsx|inkSmooth\.js)|src/utils/savedSignature\.js|tests/e2e/saved-signature)", ["saved-signature", "signature-touch", "pending-part-or-comment", "trial-signature-report", "srm-trial-cert", "sender-undo", "go-live-workflows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
+    (r"^(src/modules/machine-tracker/(boardStamp|cardClock|MtCardTick|mtPaint)|tests/e2e/mt-phone-speed)", MT + ["go-live-workflows", "role-visibility", "page-smoke", "page-speed"]),   # 2026-12-18 MT phone speed
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
     (r"^src/modules/outward/", ["store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
