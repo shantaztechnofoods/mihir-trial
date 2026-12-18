@@ -1819,7 +1819,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
-          <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}</>}
+          <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
                        rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
