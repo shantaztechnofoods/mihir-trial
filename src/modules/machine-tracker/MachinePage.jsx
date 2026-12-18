@@ -74,6 +74,7 @@ import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { 
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
+import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList, lateList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1418,6 +1419,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                    : filter === "pendingAccept" ? pendingAccept
                    : filter === "hold" ? onHold
                    : filter === "onRack" ? onRackMachines
+                   : filter === "held" ? heldList(started) : filter === "late" ? lateList(started, todayLate)   // 2026-12-17 (owner 16:34): "My work today" → On hold / Late (mwtBuild.js)
                    : started;
 
   const stageIdx = (s) => MACHINE_STAGES.indexOf(s);
@@ -1705,6 +1707,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const cardRows = useProgressiveCount(tabList.length, `${mtTab}|${filter}|${searchText}`, { initial: 24, step: 48 });
   const idleReady = useIdleReady();
 
+  const mwtData = buildMyWorkToday({ staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
   return (
     /* mt-premium (2026-10-31): cream/ivory surfaces and gold hairlines scoped
        to this page only — the rest of the ERP keeps its standard white. */
@@ -1810,13 +1813,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {/* 2026-12-05 (B1) — admin view: the Today numbers sit in the one
             "Today:" row below the search (with its chips), not on a second line.
             As in the chip row, a count of 0 is hidden, except the first one. */}
+        {mwtData && !isDeptHead && <MyWorkToday data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}{/* 2026-12-17 (owner 16:34): first on the page; a head gets it inside his "My work today" panel below */}
         {(!myWorkShown || !isDeptHead) && staffMode && (
           <TodayLine counts={todayStats} className={myWorkShown ? "mtx-today-wide" : ""} />
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
           <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}</>}
-                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday}
+                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
@@ -3417,6 +3421,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 sub: filter === "active"    ? "in production right now"
                    : filter === "completed" ? "finished — Ready is the final stage"
                    : filter === "onRack"    ? "assembled, waiting for a production head to transfer them"
+                   : filter === "held" ? "put on hold — release the hold to continue" : filter === "late" ? "accept overdue, or over the department time"
                    : "every machine that has started production" };
           if (searchText) { view.title = `Search: "${searchQ.trim()}"`; view.sub = `${started.filter(searchHit).length} found`; }
           return (

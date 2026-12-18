@@ -45,6 +45,7 @@ for (const [W, H] of SIZES) {
   const { b, p, errs } = await launch(seed, { width: W, height: H });
   await login(p, "admin", "admin123"); await gotoMT(p);
   await p.waitForSelector("[data-mt-jump-machines]", { timeout: 6000 }).catch(() => {});   // the list count arrives with the data
+  await p.waitForSelector("[data-mt-jump-rack]", { timeout: 4000 }).catch(() => {});   // the rack (and its chip) joins on the first idle moment (useIdleReady); 2026-12-17: de-flake, failed on main e9ee0a0 at 1920 under load
   const chip = await onScreen(p, "[data-mt-jump-machines]");
   ok(`${W} admin: "Machines (N) ↓" chip visible and uncovered on first load`, chip.ok, JSON.stringify(chip));
   ok(`${W} admin: chip counts the list (Machines (6))`, (await p.locator("[data-mt-jump-machines]").innerText().catch(() => "")).includes("Machines (6)"));

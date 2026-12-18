@@ -22,7 +22,9 @@ test("the dashboard empty card is a module-level component, not one re-created p
 });
 
 test('every "+N more" dashboard link has a 44px tap height on phones', () => {
-  const more = src.match(/<button onClick=\{\(\) => go\("[a-z]+"\)\} className="w-full text-\[10px\][^"]*"/g) || [];
+  // Dashboard v2 (2026-12-17): the five links share one class; its height is 44px at every width.
+  const more = src.match(/<button onClick=\{\(\) => go\("[a-z]+"\)\} className="dv2-more"/g) || [];
   assert.equal(more.length, 5, "five +N more links");
-  for (const m of more) assert.match(m, /max-sm:!min-h-\[44px\]/, m);
+  const css = readFileSync(new URL("../src/modules/dashboard/dashboard-v2.css", import.meta.url), "utf8");
+  assert.match(css, /\.dv2-more \{ width: 100%; min-height: 44px;/);
 });

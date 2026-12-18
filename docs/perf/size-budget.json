@@ -179,12 +179,12 @@
   "chunk:index@src/modules/dashboard/DashboardPage.jsx": {
    "kind": "shared",
    "raw": 63459,
-   "gz": 18775
+   "gz": 21190
   },
   "chunk:index@src/modules/dashboard/DashboardPage.jsx.css": {
    "kind": "shared-css",
-   "raw": 45705,
-   "gz": 8195
+   "raw": 57604,
+   "gz": 10197
   },
   "chunk:index@src/modules/outward/OutwardPage.jsx": {
    "kind": "shared",
