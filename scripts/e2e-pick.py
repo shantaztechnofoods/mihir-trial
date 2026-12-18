@@ -60,7 +60,7 @@ FULL_SHARDS = 7            # functional shards on a full run (keep in step with 
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-dispatch"]   # mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-dispatch"]   # mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -115,6 +115,8 @@ PATH_MAP = [
     # 2026-12-07 a page opened offline stays in the app (no reload) → offline-page-load
     (r"^(src/utils/lazyImport|src/shared/components/OfflineRetry|src/app/lazyPages|tests/e2e/offline-page-load)", ["offline-page-load", "offline"]),
     (r"online|offline", ["offline", "offline-draft"]),
+    # 2026-12-17 self-healing: stale-build reload once + unsaved guard, page boundary retry → self-heal
+    (r"^(src/utils/(selfHeal|lazyImport)|src/shared/components/PageErrorBoundary|src/shared/sentry|src/realtime/wakeUp|src/main\.jsx|tests/e2e/self-heal)", ["self-heal", "self-heal-dialog", "offline-page-load", "page-smoke"]),
     (r"voice|GlobalSearch", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^src/modules/users-roles/|^src/auth/|^src/stores/admin", ["dept-staff-create", "user-lifecycle"]),
     (r"^src/modules/audit-trail/|^src/auth/audit", ["perf-budget"]),

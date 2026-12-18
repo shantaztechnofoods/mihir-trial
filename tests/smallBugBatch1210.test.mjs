@@ -97,7 +97,7 @@ test("#7 dateSortValue orders '9 Dec 2026', '10 Dec 2026' and ISO dates by the r
 test("#8 PageErrorBoundary and SafeBoundary call reportError in componentDidCatch", () => {
   for (const f of ["src/shared/components/PageErrorBoundary.jsx", "src/shared/components/SafeBoundary.jsx"]) {
     const src = read(f);
-    assert.match(src, /import \{ reportError \} from "\.\.\/sentry\.js";/, f);
+    assert.match(src, /import \{ reportError(, reportSelfHeal)? \} from "\.\.\/sentry\.js";/, f);   // 2026-12-17: PageErrorBoundary also imports reportSelfHeal
     const catchBody = src.slice(src.indexOf("componentDidCatch("), src.indexOf("componentDidCatch(") + 900);
     assert.match(catchBody, /reportError\(error, \{ (page|area):/, f);
   }
