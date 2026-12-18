@@ -66,7 +66,7 @@ if (off.length) {
 }
 
 // ── 2. The copy matches the real rule and the delay card agrees with Today ──
-const lateChip = p.locator('[data-mt-today-chip="hold"]');
+const lateChip = p.locator('[data-mt-today-chip="late"]');   // 2026-12-18: one late list (was the On HOLD chip)
 const lateN = (await lateChip.count()) ? Number((await lateChip.innerText()).match(/\d+/)[0]) : 0;
 const lateNow = await p.locator("[data-delay-late-now]").innerText().catch(() => "");
 ok("delay card shows 'Late right now: N' from the same list as the Today line", lateNow.includes(`Late right now: ${lateN}`), `${lateNow} vs ${lateN}`);

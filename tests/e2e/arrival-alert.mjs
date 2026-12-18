@@ -115,15 +115,26 @@ await pa.locator("[data-mt-today-chip='completed']").click(); await pa.waitForTi
 ok("tapping 'ready' applies the Ready filter (same as the count box)", await pa.locator("[data-summary-card='completed'][aria-current='page']").count() === 1 && /SN-105/.test(await pa.locator("body").innerText()));
 await pa.locator("[data-mt-today-chip='pendingAccept']").click(); await pa.waitForTimeout(500);
 ok("tapping 'waiting to accept' applies the Pending Acceptance filter", await pa.locator("[data-summary-card='pendingAccept'][aria-current='page']").count() === 1);
-// Make SN-103 late (put on hold) → a red 'late' chip appears and filters On HOLD.
+// 2026-12-18 (owner 11:04, one late count): a machine put ON HOLD is counted as "on hold", never as late,
+// and the red 'late' chip lists exactly the late machines (it used to count and open the On HOLD list).
 await pa.evaluate(() => { const ms = JSON.parse(localStorage.getItem("erp_machines")); ms.find((x) => x.id === 3).holdActive = true; localStorage.setItem("erp_machines", JSON.stringify(ms)); });
 await pa.reload({ waitUntil: "networkidle" }); await pa.waitForTimeout(600); await pa.addStyleTag({ content: hide });
 if (await pa.locator("#login-username").count()) await loginAdmin(pa);
 await gotoMachineTracker(pa);
+const held = (await today.innerText()).replace(/\s+/g, " ");
+ok("a machine on hold shows '1 on hold' and no late chip", /1 on hold/.test(held) && await pa.locator("[data-mt-today-chip='late']").count() === 0 && await pa.locator("[data-mt-today-chip='hold']").count() === 0, held);
+// Make SN-103 really late (over its department target) → a red 'late' chip appears and lists it.
+await pa.evaluate(() => { const ms = JSON.parse(localStorage.getItem("erp_machines")); const m = ms.find((x) => x.id === 3); const d = m.currentDepartment || m.stage;
+  Object.assign(m, { holdActive: false, pendingHandoverId: null, departmentEnteredAt: new Date(Date.now() - 240 * 3600e3).toISOString(), deptDurations: { [d]: { minutes: 60 } } }); localStorage.setItem("erp_machines", JSON.stringify(ms));
+  localStorage.setItem("erp_handovers", JSON.stringify(JSON.parse(localStorage.getItem("erp_handovers") || "[]").filter((h) => String(h.machineId) !== "3"))); });
+await pa.reload({ waitUntil: "networkidle" }); await pa.waitForTimeout(600); await pa.addStyleTag({ content: hide });
+if (await pa.locator("#login-username").count()) await loginAdmin(pa);
+await gotoMachineTracker(pa);
 const late = (await today.innerText()).replace(/\s+/g, " ");
-ok("a late machine shows a red dot + '1 late'", /1 late/.test(late) && await pa.locator("[data-mt-today-chip='hold'] .lead-dot").count() === 1, late);
-await pa.locator("[data-mt-today-chip='hold']").click(); await pa.waitForTimeout(500);
-ok("tapping 'late' applies the On HOLD filter", await pa.locator("[data-summary-card='hold'][aria-current='page']").count() === 1);
+ok("a late machine shows a red dot + '1 late'", /1 late/.test(late) && await pa.locator("[data-mt-today-chip='late'] .lead-dot").count() === 1, late);
+await pa.locator("[data-mt-today-chip='late']").click(); await pa.waitForTimeout(500);
+ok("tapping 'late' lists exactly the late machine", await pa.locator("[data-mt-today-chip='late'][aria-pressed='true']").count() === 1 && /Late machines/.test(await pa.locator("[data-view-header]").innerText())
+  && JSON.stringify(await pa.locator(".mt-list-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-mt-mid")))) === '["3"]');
 if (SHOTS) {
   await pa.setViewportSize({ width: 1280, height: 800 }); await pa.evaluate(() => document.querySelector(".mt-premium").scrollTo(0, 0)); await pa.waitForTimeout(400); await pa.screenshot({ path: `${SHOTS}/today-1280.png` });
   await pa.setViewportSize({ width: 390, height: 844 }); await pa.evaluate(() => document.querySelector(".mt-premium").scrollTo(0, 0)); await pa.waitForTimeout(400); await pa.screenshot({ path: `${SHOTS}/today-390.png` });

@@ -1,0 +1,20 @@
+/* 2026-12-18 (owner 11:14, item 7) — "Parts machines are waiting for" panel (lazy chunk). Display only. Text >= 12px, tap targets >= 44px. */
+.mtpb { border: 1px solid var(--border-subtle, #e5e7eb); border-radius: 14px; background: var(--surface, #fff); overflow: hidden; }
+.mtpb-head { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+  font-size: 14px; font-weight: 800; color: var(--text-strong, #0f172a); background: transparent; text-align: left; }
+.mtpb-title { flex: 1 1 auto; min-width: 0; }
+.mtpb-count { flex-shrink: 0; font-size: 12px; font-weight: 700; color: var(--text-dim, #475569); font-variant-numeric: tabular-nums; }
+.mtpb-chev { flex-shrink: 0; transition: transform 160ms ease-out; }
+.mtpb-chev.is-open { transform: rotate(180deg); }
+.mtpb-list { list-style: none; margin: 0; padding: 0 8px 8px; display: grid; gap: 4px; }
+.mtpb-row, .mtpb-more { width: 100%; min-height: 44px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+  gap: 2px 12px; padding: 6px 10px; border-radius: 10px; text-align: left; background: transparent; border: 1px solid transparent; }
+.mtpb-row:hover, .mtpb-more:hover { background: var(--surface-raised, #f4f5f7); }
+.mtpb-row.is-on { background: rgba(37, 99, 235, 0.08); border-color: rgba(37, 99, 235, 0.35); }
+.mtpb-name { font-size: 14px; font-weight: 700; color: var(--text-strong, #0f172a); min-width: 0; overflow-wrap: anywhere; }
+.mtpb-code { font-size: 12px; font-weight: 600; color: var(--text-dim, #475569); font-family: ui-monospace, monospace; }
+.mtpb-meta { font-size: 13px; font-weight: 600; color: #b91c1c; font-variant-numeric: tabular-nums; }
+.mtpb-meta.has-stock { color: #15803d; }
+.mtpb-more { justify-content: center; font-size: 13px; font-weight: 700; color: var(--text-dim, #475569); }
+@media (prefers-reduced-motion: reduce) { .mtpb-chev { transition: none; } }
+

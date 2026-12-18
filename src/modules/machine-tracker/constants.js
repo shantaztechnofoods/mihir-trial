@@ -6,6 +6,7 @@
 export const MT_FILTER_LABELS = {
   active: "Active Builds", completed: "Ready", pendingAccept: "Pending Acceptance",
   hold: "On HOLD", onRack: "Waiting release",
+  late: "Late machines", partWait: "Waiting for a part",   // 2026-12-18 (owner 11:04 / 11:14): the Today "late" chip and the parts panel
 };
 
 // Rack units (2026-10-31): model colours as on the shop floor, and statuses.
