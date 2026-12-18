@@ -1,6 +1,6 @@
 {
  "_README": [
-  "Chunk size budgets (owner 2026-12-17 16:32: \"the ERP must never get slower — if a change makes it slow, it must not go to Live\").",
+  "Chunk size budgets (owner 2026-12-17 16:32: \"the ERP must never get slower \u2014 if a change makes it slow, it must not go to Live\").",
   "RULE: raising any budget below, removing a chunk's budget, or raising headroomPct / minHeadroomBytes needs the OWNER'S YES in chat:",
   "the PR must carry the label owner-approved-logic AND a body line Owner approval: <date> <time> \"<owner's words>\" (checked by scripts/logic-lock.mjs, rule e).",
   "Adding a budget for a NEW chunk is allowed without approval: node scripts/size-budget.mjs --add-new (size + 8%, at least + 1 KB).",
@@ -401,6 +401,26 @@
    "raw": 8742,
    "gz": 2961
   },
+  "src/modules/machine-tracker/HistoryPdf.jsx": {
+   "kind": "page",
+   "raw": 11790,
+   "gz": 4582
+  },
+  "src/modules/machine-tracker/HistoryPdf.jsx.css": {
+   "kind": "page-css",
+   "raw": 5744,
+   "gz": 2494
+  },
+  "src/modules/machine-tracker/JourneyBar.jsx": {
+   "kind": "page",
+   "raw": 8112,
+   "gz": 4140
+  },
+  "src/modules/machine-tracker/JourneyBar.jsx.css": {
+   "kind": "page-css",
+   "raw": 1127,
+   "gz": 1137
+  },
   "src/modules/machine-tracker/CalledInSheet.jsx": {
    "kind": "page",
    "raw": 3920,
@@ -429,7 +449,7 @@
   "src/modules/machine-tracker/index.js": {
    "kind": "page",
    "raw": 459183,
-   "gz": 127420
+   "gz": 128444
   },
   "src/modules/machine-tracker/index.js.css": {
    "kind": "page-css",
