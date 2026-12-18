@@ -386,6 +386,8 @@ const AUDIT_EVENT_TYPES = [
   "pending_item_issue_undo_failed",
   // 2026-12-17 (owner 14:04) — "Use my saved signature" (src/utils/savedSignature.js).
   "signature_saved", "signature_used_saved",
+  // 2026-12-18 (owner 11:18) — Dispatch + gate pass after Ready (machine-tracker/dispatch.js MACHINE_DISPATCHED, DB 114).
+  "machine_dispatched", "machine_dispatch_undone",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {

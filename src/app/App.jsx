@@ -85,6 +85,7 @@ import { calledBellNotifications } from "../modules/pending-jobs/index.js";   //
 import { partArrivedBellNotifications } from "../modules/pending-jobs/index.js";   // 2026-12-14 17:58 (owner): "Part arrived — collect from Store" bell
 import { partsArrivedIssueBell } from "../modules/pending-stock/index.js";   // 2026-12-16: "Parts arrived for machines — Issue now" bell (issuers only)
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
+import { createDispatchHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-18 (owner 11:18 IST, item 11): Dispatch + gate pass (migration 114)
 import { createTrialGroupHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines (migration 104)
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
 import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
@@ -1467,6 +1468,8 @@ export default function App() {
   const { handleUpdateTrialCertificate, handleSaveTrialVideo, handleSkipTrialVideo } = createTrialCertificateHandlers(shell);   // 2026-12-14: + trial video (owner 17:56)
   const { handleJoinTrialGroup, handleLeaveTrialGroup } = createTrialGroupHandlers(shell);
   const trialGroupApi = { onJoin: handleJoinTrialGroup, onLeave: handleLeaveTrialGroup, currentUser, canDo };
+  const { handleDispatchMachine, handleUndoDispatch } = createDispatchHandlers(shell);
+  const dispatchApi = { onDispatch: handleDispatchMachine, onUndo: handleUndoDispatch, currentUser, canDo, settings };
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
   const { handleCorrectCriticalSerial, handleAddCriticalSerial, handleChangeMachineSerial } = createSerialCorrectionHandler(shell);   // 2026-12-10 (owner 14:35 IST) Super Admin; 2026-12-14 11:49 IST Admin too + add a missing serial + main machine serial; DB: 084 / 103
   repairStuckCancelRef.current = repairCancelledHandoverLink;   // 2026-12-07 guard (finding 3), run by the stuck-repair effect
@@ -1582,7 +1585,7 @@ export default function App() {
                               onReverseReceive={handleReverseReceive}
                               onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined}
                               onLowStockDraftsDone={handleLowStockDraftsDone} />,
-    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} onSaveTrialVideo={handleSaveTrialVideo} onSkipTrialVideo={handleSkipTrialVideo} trialGroupApi={trialGroupApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
+    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} onSaveTrialVideo={handleSaveTrialVideo} onSkipTrialVideo={handleSkipTrialVideo} trialGroupApi={trialGroupApi} dispatchApi={dispatchApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown
                                  only to roles that may issue a BOM, same as Outward. */

@@ -79,6 +79,9 @@ function fromRow(r) {
     // written by the trigger machine_log_zz_rack_left_stamp. The rack view shows "Not filled for N days".
     rackLeftSlot:        r.rack_left_slot || null,
     rackLeftAt:          r.rack_left_at || null,
+    // Migration 114 (owner 2026-12-18 11:18) — the active dispatch + gate pass of a Ready machine (no photo; the
+    // photo stays in machine_dispatches). Read only; written by dispatch_machine / undo_machine_dispatch. NULL = not dispatched.
+    dispatch:            (r.dispatch && typeof r.dispatch === "object") ? r.dispatch : null,
   };
 }
 

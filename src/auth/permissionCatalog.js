@@ -55,6 +55,7 @@ export const ACTION_INFO = {
   "machines.finishTransfer": { label: "Finish & Transfer", help: "Send a finished machine to the next department. Also: Hold in own department, close own department's pending jobs, upload the trial video, join a trial group (Trial), start assembly (Assembly)." },
   "machines.release":        { label: "Send off rack",    help: "Send a machine from the Production Rack into production (production head)." },
   "machines.updateStage":    { label: "Change stage",     help: "Admin correction: change a machine's stage directly (the button shows on Admin logins). Can also hold any machine and start assembly." },
+  "machines.dispatch":       { label: "Dispatch",         help: "Dispatch a Ready machine (vehicle, date, photo, signature) and print its gate pass. Undo dispatch stays Admin / Super Admin only." },
   "machines.configDept":     { label: "Department setup", help: "Settings → Department Workflow and checklists (time limits, checklist points), and delete files on a machine." },
   // Vendors
   "vendors.add":    { label: "Add vendor",    help: "Add a vendor." },
@@ -75,7 +76,7 @@ export const ACTION_INFO = {
 // Display order of the pills per module (keys not listed here — e.g. a key a
 // later change adds — still show, after these, with their ACTION_LABELS name).
 const ACTION_ORDER = {
-  machines: ["accept", "finishTransfer", "release", "updateStage", "configDept"],
+  machines: ["accept", "finishTransfer", "release", "updateStage", "configDept", "dispatch"],
   outward:  ["bom", "manual", "editBOM", "delete"],
 };
 

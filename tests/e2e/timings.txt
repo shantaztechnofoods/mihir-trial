@@ -48,6 +48,7 @@ mt-finish-photo 60
 mt-called-in-pending 60
 mt-late-parts-checklist 120
 mt-journey-pdf 70
+mt-dispatch 150
 mt-layout-batch3 110
 mt-pending-hold-keyboard 47
 mt-pending-sheet 32
