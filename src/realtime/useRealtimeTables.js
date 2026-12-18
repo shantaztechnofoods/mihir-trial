@@ -289,6 +289,10 @@ export function startCatchUp({ cbRef, catchUpRef, pausedRef = { current: false }
   // Sentry event per tab per 10 min (wakeUp.js reconnectReport).
   const hidden = makeHiddenClock();
   const wake = (why, hiddenMs) => {
+    // Watcher round 4 on #698: while #705's hidden-tab pause has left the channel, its own rejoin
+    // handles the socket. connect() here would reopen an EMPTY socket that keeps heartbeating
+    // (e.g. an "online" event while the tab is still hidden) and defeat the pause.
+    if (pausedRef.current) return;
     if (!shouldReconnect(why, hiddenMs)) return;
     const reconnected = ensureRealtimeConnected(getClient());
     const now = Date.now();

@@ -287,3 +287,31 @@ test("#705: an EXPECTED rejoin after the hidden-tab pause is a breadcrumb only (
   cleanup(); rep.setSelfHealReporter(null);
   assert.deepEqual(got, [["realtime_reconnect", true, true], ["realtime_reconnect", false, false], ["realtime_reconnect", true, false]]);
 });
+
+test("watcher round 4: while #705's pause has left the channel, a wake never calls connect(); an unpaused visible wake does", async () => {
+  const rt = await import("../src/realtime/useRealtimeTables.js");
+  let connects = 0, up = false;
+  const client = { realtime: { isConnected: () => up, connect: () => { connects++; up = true; } } };
+  const doc = fakeTarget(), win = fakeTarget();
+  const pausedRef = { current: true };
+  const realNow = Date.now;
+  let t = realNow();
+  Date.now = () => t;
+  try {
+    const cleanup = rt.startCatchUp({ cbRef: { current: {} }, catchUpRef: { current: null }, pausedRef, document: doc, window: win, getClient: () => client });
+    doc.visibilityState = "hidden"; doc.fire("visibilitychange");
+    win.fire("online");                                   // online while hidden and paused
+    assert.equal(connects, 0, "paused + online: no empty socket reopened");
+    t += 3 * 60_000; doc.visibilityState = "visible"; doc.fire("visibilitychange");
+    assert.equal(connects, 0, "paused + visible: #705's rejoin owns the socket");
+    pausedRef.current = false;                            // rejoin done
+    doc.visibilityState = "hidden"; doc.fire("visibilitychange");
+    t += 3 * 60_000; doc.visibilityState = "visible"; doc.fire("visibilitychange");
+    assert.equal(connects, 1, "unpaused visible wake after > 2 min reconnects the dropped socket");
+    up = false; win.fire("online");
+    assert.equal(connects, 2, "unpaused online reconnects too");
+    cleanup();
+  } finally { Date.now = realNow; }
+  const src = read("src/realtime/useRealtimeTables.js");
+  assert.match(src, /const wake = \(why, hiddenMs\) => \{[\s\S]{0,400}if \(pausedRef\.current\) return;/);
+});
