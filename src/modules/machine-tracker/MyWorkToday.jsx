@@ -13,7 +13,8 @@ export function MyWorkToday({ data, onGo, embedded = false, role = "staff" }) {
   const body = data.empty ? (
     <p className="mwt-zero" data-mwt-zero>Nothing waiting for you right now ✓</p>
   ) : (
-    data.groups.map((g, gi) => (
+    // One .mwt-body: on a phone every chip of every group sits on ONE sideways line (src/world-ui.css)
+    <div className="mwt-body">{data.groups.map((g, gi) => (
       <div key={g.dept || `g${gi}`} className="mwt-group" data-mwt-group={g.dept || ""}>
         {g.dept && <h3 className="mwt-dept">{g.dept}</h3>}
         <ul className="mwt-rows">
@@ -23,6 +24,7 @@ export function MyWorkToday({ data, onGo, embedded = false, role = "staff" }) {
                       data-n={r.n} data-late={r.late != null ? r.late : undefined} aria-label={rowAria(r, g.dept)}
                       onClick={() => onGo && onGo(r)}>
                 <span className="mwt-text">
+                  {g.dept && <span className="mwt-chipdept" aria-hidden="true">{g.dept}</span>}
                   <span className="mwt-label">{r.label}</span>
                   {r.late > 0 && <span className="mwt-late" data-mwt-late>{r.late} late</span>}
                   {r.sub && <span className="mwt-sub">{r.sub}</span>}
@@ -34,7 +36,7 @@ export function MyWorkToday({ data, onGo, embedded = false, role = "staff" }) {
           ))}
         </ul>
       </div>
-    ))
+    ))}</div>
   );
   if (embedded) return <div className="mwt is-embedded" data-my-work-today={role} data-mwt-total={data.total}>{body}</div>;
   return (

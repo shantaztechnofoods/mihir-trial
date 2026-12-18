@@ -1732,6 +1732,7 @@
 .mwt.is-embedded { background: none; border: 0; box-shadow: none; padding: 0; margin-top: 10px; }
 .mwt-title { margin: 0 2px 8px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--p-tx1); }
 .mwt-group + .mwt-group { margin-top: 10px; }
+.mwt-chipdept { display: none; }   /* phone only: the department inside each chip */
 .mwt-dept { margin: 0 2px 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--p-tx3); }
 .mwt-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .mwt-rows > li { flex: 0 1 auto; min-width: 0; max-width: 100%; }
@@ -1763,7 +1764,13 @@
     padding: 0; background: none; border: 0; box-shadow: none; }
   .mwt:not(.is-embedded) > .mwt-title { grid-row: 1; grid-column: 1; width: 76px; margin: 0; font-size: 12px; line-height: 1.2; font-weight: 700;
     letter-spacing: .03em; text-transform: uppercase; color: var(--p-tx3); }
-  .mwt:not(.is-embedded) > .mwt-zero, .mwt:not(.is-embedded) > .mwt-group { grid-column: 2; margin: 0; }
+  .mwt:not(.is-embedded) > .mwt-zero, .mwt:not(.is-embedded) > .mwt-body { grid-column: 2; margin: 0; min-width: 0; }
+  /* every group on ONE chip line: the department is a small label inside each chip, no heading lines */
+  .mwt-body { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .mwt-body::-webkit-scrollbar { display: none; }
+  .mwt-body .mwt-group, .mwt-body .mwt-rows { display: contents; }
+  .mwt-body .mwt-dept { display: none; }
+  .mwt-body .mwt-chipdept { display: inline; font-size: 12px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--p-tx3); }
   .mwt.is-embedded { padding: 0; max-width: calc(100vw - 32px); }   /* inside the head's panel header (a flex item): never wider than the page */
   .mwt-group + .mwt-group { margin-top: 6px; }
   .mwt-dept { margin: 0 0 4px; font-size: 12px; }   /* owner rule: no Machine Tracker text under 12px */

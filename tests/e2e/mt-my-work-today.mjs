@@ -246,4 +246,22 @@ for (const [W, H] of SIZES) {
     await b.close();
   }
 }
+// ── 6. Phone height: every role's block is ONE chip line (≤ 60 px), at 390 and 360 ───────────────────
+// (watcher a93a1bd: the Production Head's block was 138 px — a heading + chip line per department — and
+// pushed his first card down 148 px). The department is a small label inside each chip instead.
+for (const [W, H] of [[390, 844], [360, 780]]) {
+  for (const [user, pass, what] of [["admin", "admin123", "admin"], ["mech", "mech123", "Mechanical worker"], ["ph", "ph123", "Production Head"], ["ready", "ready123", "zero state"]]) {
+    const { b, p, errs } = await launch(seed, { width: W, height: H });
+    await login(p, user, pass); await gotoMT(p); await closeBanner(p);
+    await p.waitForSelector("[data-my-work-today]", { timeout: 8000 }).catch(() => {});
+    const m = await p.evaluate(() => { const e = document.querySelector("[data-my-work-today]"); if (!e) return null;
+      const chips = [...e.querySelectorAll("[data-mwt-row]")].map((c) => Math.round(c.getBoundingClientRect().top));
+      return { h: Math.round(e.getBoundingClientRect().height), lines: new Set(chips).size, depts: [...e.querySelectorAll(".mwt-chipdept")].filter((x) => x.getBoundingClientRect().width > 0).map((x) => x.textContent) }; });
+    ok(`[${W} ${what}] phone: the My work today block is at most 60 px (one chip line)`, !!m && m.h <= 60 && m.lines <= 1, JSON.stringify(m));
+    if (user === "ph") ok(`[${W} ${what}] phone: each chip names its department (Mechanical, Electrical)`, !!m && m.depts.includes("Mechanical") && m.depts.includes("Electrical"), JSON.stringify(m && m.depts));
+    ok(`[${W} ${what}] no sideways scroll`, await noSideScroll(p));
+    ok(`[${W} ${what}] no page errors`, errs.length === 0, errs.join(" | "));
+    await b.close();
+  }
+}
 await done({ close: async () => {} });
