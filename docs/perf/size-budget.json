@@ -1,6 +1,6 @@
 {
  "_README": [
-  "Chunk size budgets (owner 2026-12-17 16:32: \"the ERP must never get slower \u2014 if a change makes it slow, it must not go to Live\").",
+  "Chunk size budgets (owner 2026-12-17 16:32: \"the ERP must never get slower — if a change makes it slow, it must not go to Live\").",
   "RULE: raising any budget below, removing a chunk's budget, or raising headroomPct / minHeadroomBytes needs the OWNER'S YES in chat:",
   "the PR must carry the label owner-approved-logic AND a body line Owner approval: <date> <time> \"<owner's words>\" (checked by scripts/logic-lock.mjs, rule e).",
   "Adding a budget for a NEW chunk is allowed without approval: node scripts/size-budget.mjs --add-new (size + 8%, at least + 1 KB).",
@@ -164,7 +164,7 @@
   "chunk:gatePassPrint": {
    "kind": "shared",
    "raw": 5333,
-   "gz": 3025
+   "gz": 3026
   },
   "chunk:gst": {
    "kind": "shared",
@@ -406,6 +406,31 @@
    "raw": 8742,
    "gz": 2961
   },
+  "src/modules/machine-tracker/CalledInSheet.jsx": {
+   "kind": "page",
+   "raw": 3920,
+   "gz": 2319
+  },
+  "src/modules/machine-tracker/DispatchControls.jsx": {
+   "kind": "page",
+   "raw": 11360,
+   "gz": 4460
+  },
+  "src/modules/machine-tracker/DispatchSheet.jsx": {
+   "kind": "page",
+   "raw": 10775,
+   "gz": 4496
+  },
+  "src/modules/machine-tracker/FinishPhoto.jsx": {
+   "kind": "page",
+   "raw": 5023,
+   "gz": 2647
+  },
+  "src/modules/machine-tracker/FinishPhoto.jsx.css": {
+   "kind": "page-css",
+   "raw": 3963,
+   "gz": 1980
+  },
   "src/modules/machine-tracker/HistoryPdf.jsx": {
    "kind": "page",
    "raw": 11790,
@@ -425,21 +450,6 @@
    "kind": "page-css",
    "raw": 1127,
    "gz": 1137
-  },
-  "src/modules/machine-tracker/CalledInSheet.jsx": {
-   "kind": "page",
-   "raw": 3920,
-   "gz": 2319
-  },
-  "src/modules/machine-tracker/FinishPhoto.jsx": {
-   "kind": "page",
-   "raw": 5023,
-   "gz": 2647
-  },
-  "src/modules/machine-tracker/FinishPhoto.jsx.css": {
-   "kind": "page-css",
-   "raw": 3963,
-   "gz": 1980
   },
   "src/modules/machine-tracker/Machine3DSheet.jsx": {
    "kind": "page",
