@@ -39,6 +39,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `StartProductionModals.jsx` (2026-12-17: the Production Rack "Fill <slot>" popup and the "Start Production" popup; moved out of `MachinePage.jsx` unchanged, pure move for the size cap; MachinePage passes its state and handlers) | 206 |
 | `cardTimerText.js` (2026-12-17 owner 11:15: the Active Builds card timer chip words — late reads "Took · Target · late"; pure, copy only) | 11 |
 | `liveChrome.js` (2026-12-17 owner 16:26, display only, installed by `useMtMotion`: header pill Live / Reconnecting… / Offline — showing saved data, "Offline mode" in the local build; phone pull-to-refresh → `requestRefresh` of `src/realtime/liveStatus.js`; a cancelled touch never refreshes) + `holdPartArrived.js` (pure: hold with the "Material not arrived" chip or a chip-less typed not-arrived reason AND the owed part(s) in stock or received) + `PartArrivedHoldLine.jsx` (the green "Part has arrived — you can release the hold" line; its button opens the existing Release ON HOLD sheet) + `mtPremiumLive.css` | 190 |
+| `reasonChips.js` (2026-12-18 owner 11:04: the quick reason chip lists for Release ON HOLD, late Finish delay reason, Work completed remark and Report an issue + pure `applyReasonChip` / `activeReasonChip`; a chip only writes text into the existing box) + `ReasonChips.jsx` (the 44 px chip row, same `.mtx-chip` look as the Hold chips; `data-reason-chip`) | 71 |
 | `machine3dControls.js` | 87 |
 | `machine3dModel.js` | 103 |
 | `machine3dParts.js` | 9 |

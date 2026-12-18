@@ -68,6 +68,7 @@ import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedBy
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
+import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
@@ -4507,11 +4508,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </div>
               )}
               <label className="block text-[11px] font-bold text-slate-600 mb-1">{holdModal.release ? <>Reason for release <span className="text-red-500">*</span></> : holdModal.chip && holdModal.chip !== HOLD_OTHER ? "Note (optional)" : <>Reason <span className="text-red-500">*</span></>}</label>
+              {holdModal.release && <ReasonChips kind="release" tone="ok" label="Reason for release" value={holdModal.reason} disabled={!!holdModal.busy} setText={(fn) => setHoldModal((prev) => prev ? { ...prev, reason: fn(prev.reason || ""), error: "" } : prev)} />}
+              {(() => { const holdBox = (
               <textarea data-hold-reason rows={2} value={holdModal.reason} disabled={holdModal.busy} autoFocus={!!holdModal.release}
                         onChange={(e) => setHoldModal((prev) => prev ? { ...prev, reason: e.target.value, error: "" } : prev)}
                         placeholder={holdModal.release ? "e.g. motor arrived" : holdModal.chip && holdModal.chip !== HOLD_OTHER ? "Add detail, e.g. motor from vendor" : "e.g. waiting for motor; quality check"}
                         className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none"
                         style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
+              ); return holdModal.release && canVoice ? <VoiceNoteRecorder place="Release reason" disabled={!!holdModal.busy} setText={(fn) => setHoldModal((prev) => prev ? { ...prev, reason: fn(prev.reason || ""), error: "" } : prev)}>{holdBox}</VoiceNoteRecorder> : holdBox; })()}
               {holdModal.error && <div className="mt-3 text-[11px] font-bold px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#dc2626" }}>{holdModal.error}</div>}
               <div className="flex gap-2 mt-4">
                 <button type="button" onClick={() => setHoldModal(null)} disabled={holdModal.busy} className="flex-1 h-11 rounded-lg text-[13px] font-bold text-slate-600 border transition-all disabled:opacity-40" style={{ borderColor: "rgba(17,24,39,0.12)" }}>Cancel</button>
@@ -4850,6 +4854,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 <p className="text-[11px] font-bold mb-2" style={{ color: "#b45309" }}>This part has not been recorded as received. Mark it completed only if the work is actually done.</p>
               )}
               <label className="block text-[11px] font-bold text-slate-600 mb-1">{isReceive ? "Receive remark / reason (optional)" : <>Completion remark <span className="text-red-500">*</span></>}</label>
+              {!isReceive && <ReasonChips kind="workDone" tone="ok" label="Completion remark" value={jobAction.notes} disabled={!!jobAction.busy} setText={(fn) => setJobAction((prev) => prev ? { ...prev, notes: fn(prev.notes || ""), error: "" } : prev)} />}
               {(() => {
                 const remarkBox = (
                   <input value={jobAction.notes} disabled={jobAction.busy} autoFocus data-job-remark={isReceive ? undefined : ""}
@@ -5015,6 +5020,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       Delay reason (required)
                       <span className="text-slate-500 ml-0.5">*</span>
                     </label>
+                    <ReasonChips kind="finishLate" label="Delay reason" value={narration} disabled={transferBusy} setText={(fn) => setFinishModal((prev) => prev ? { ...prev, narration: fn(prev.narration || "") } : prev)} />
                     {(() => {
                       const delayBox = (
                         <textarea
