@@ -29,7 +29,7 @@ async function open(width, height) {
   return { p, ctx };
 }
 const goto = async (p, label) => {
-  await p.locator('[aria-label="All pages"]').click(); await p.waitForTimeout(400);
+  await p.locator('[data-nav-more]').click(); await p.waitForTimeout(400);
   await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${label}`) }).first().click(); await p.waitForTimeout(900);
 };
 const noSideScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);

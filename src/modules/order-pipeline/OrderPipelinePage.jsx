@@ -398,7 +398,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
         {pipelineStageTabs({ low: lowStock.length, approval: approvalPOs.length, order: makeOrderPOs.length, followup: enrichedFU.length, received: receivedPOs.length })
           .map((st, i) => (
             <button key={st.id} type="button" onClick={() => goToStage(i)} aria-current={activeStage === i ? "true" : undefined}
-                    aria-label={`${st.title}: ${st.count}`} className="pipe-stage" data-no-min="">
+                    title={`${st.title}: ${st.count}`} className="pipe-stage" data-no-min="">
               <span className="pipe-stage-count tabular-nums">{st.count}</span>
               <span className="pipe-stage-label">{st.short}</span>
             </button>

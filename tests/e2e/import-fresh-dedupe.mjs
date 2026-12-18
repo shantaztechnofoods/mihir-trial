@@ -34,7 +34,7 @@ async function open(user, pass, width) {
   return { p, ctx, errs };
 }
 const gotoPage = async (p, label) => {
-  const allPages = p.locator('[aria-label="All pages"]:visible');
+  const allPages = p.locator('[data-nav-more]:visible');
   if (await allPages.count()) { await allPages.first().click(); await p.waitForTimeout(400); }
   const item = p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${label}`) }).first();
   if (!(await item.count())) return false;

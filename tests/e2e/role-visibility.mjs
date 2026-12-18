@@ -362,7 +362,7 @@ const runOne = async (role, user, pass, W) => {
   await closeAll();   // e.g. the Ready popup an admin gets on sign-in
   const navOpen = async () => (await p.locator(".nav-backdrop:visible").count()) > 0;
   // the tab bar's "More", or the ☰ "Open navigation" of a one-page login (no tab bar)
-  const openNav = async () => { if (mobile && await navOpen()) return; const m = p.locator('[aria-label="All pages"]:visible, [aria-label="Open navigation"]:visible'); if (await m.count()) { await m.first().click(); await settle(p, 500, 120); } };
+  const openNav = async () => { if (mobile && await navOpen()) return; const m = p.locator('[data-nav-more]:visible, [aria-label="Open navigation"]:visible'); if (await m.count()) { await m.first().click(); await settle(p, 500, 120); } };
   const closeNav = async () => {
     for (let k = 0; k < 3 && mobile && await navOpen(); k++) {
       if (k === 0) await p.keyboard.press("Escape"); else await p.locator(".nav-backdrop:visible").first().click({ position: { x: W - 10, y: 400 }, force: true, timeout: 2000 }).catch(() => {});

@@ -30,7 +30,7 @@ const tappable = (p, sel) => p.evaluate((sel) => {
   return hit && (el === hit || el.contains(hit)) ? "ok" : `covered by ${hit?.tagName}.${String(hit?.className).slice(0, 40)}`;
 }, sel);
 const goto = async (p, label) => {
-  await p.locator('[aria-label="All pages"]').click(); await p.waitForTimeout(400);
+  await p.locator('[data-nav-more]').click(); await p.waitForTimeout(400);
   await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${label}`) }).first().click(); await p.waitForTimeout(900);
 };
 

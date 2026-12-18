@@ -21,6 +21,7 @@ import { readInwardDraft, writeInwardDraft, clearInwardDraft, INWARD_DRAFT_RESTO
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { qtyProblem } from "../../shared/qtyRules.js";
 import { flagField } from "../pending-jobs/index.js";
+import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -109,17 +110,17 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
 
   return (
     <div className="flex-1 overflow-y-auto">
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
+      <PageToastLive>{toast && (
+        <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(34,197,94,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg"><Glyph e="📥" size={18} /></span>
           <div>
             <div className="text-xs font-black text-slate-900">+{toast.qty} {toast.unit} — {toast.item}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">From: {toast.vendor}</div>
+            <div className="text-xs text-slate-500 mt-0.5">From: {toast.vendor}</div>
           </div>
           <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
-      )}
+      )}</PageToastLive>
 
       <Topbar title="Inward" subtitle="Goods receipt & stock addition">
         <Btn variant="ghost" size="sm" onClick={async () => {

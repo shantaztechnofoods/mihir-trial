@@ -35,6 +35,10 @@ UI_GUARD = "visible-ui-guard"
 # alert types, form sections) at 1366 and 390 must not silently disappear. Any UI change, any role /
 # permission code and any change to its snapshot (tests/snapshots/role-visibility.json) runs it.
 ROLE_GUARD = ["role-visibility"]
+# 2026-12-17 (owner 16:40, "ये ऐसी गलती हो ही ना") — a11y floor: every non-Machine-Tracker page, admin / store / staff,
+# 390 · 1366 · 1920: no phone control under 44 px, no text under 12 px, toasts in aria-live and above the phone bar,
+# sortable headers are keyboard buttons, nav names start with the visible words. Any UI change runs it.
+A11Y_GUARD = "a11y-floor"
 # Always-run smoke (owner rule 51, 2026-12-14 14:40): any change to code the browser runs picks these.
 ALWAYS = ["page-smoke"]
 ALWAYS_FILE = re.compile(r"^(src/|index\.html$|vite\.config|package(-lock)?\.json$|public/)")
@@ -56,7 +60,7 @@ FULL_SHARDS = 7            # functional shards on a full run (keep in step with 
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-live"]   # mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live"]   # mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -83,6 +87,8 @@ PATH_MAP = [
     (r"^src/shared/festive/", ["festive-layer", "login-festival", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
     # 2026-12-10 part-serial search in the global search (admin only; read-only over reports rptCriticalItems)
     (r"^(src/app/layout/(partSerialIndex|GlobalSearch)|tests/e2e/part-serial-search)", ["part-serial-search", "voice-search", "role-visibility"]),
+    # 2026-12-17 (owner 16:40) a11y floor: the shared floor stylesheet + the page toast live region
+    (r"^(src/shared/ui/(a11y-floor\.css|PageToast\.jsx)|tests/e2e/a11y-floor)", ["a11y-floor", "mobile-sweep", "big-ui", "overlap-guard", "visible-ui-guard", "shell-guards", "role-visibility"]),
     # 2026-12-17 (owner 14:04, MT layout batch 3): the one toast lane (header re-measure, dialogs, arrival banner)
     (r"^(src/shared/ui/(toastLane|AppToaster)|tests/e2e/mt-layout-batch3)", ["mt-layout-batch3", "pending-part-or-comment", "arrival-alert", "mobile-sweep", "role-visibility"]),
     # 2026-12-10 big-ui: Btn heights / Saving… Saved ✓ / text floor / phone header wrap (shared primitives + consistency.css)
@@ -128,7 +134,9 @@ PATH_MAP = [
     # 2026-12-11 idea 6: read-only BOM pick list (button in the BOM drawer)
     (r"^(src/modules/bom/(pickList|BomPickList|bomPickList)|tests/e2e/bom-pick-list)", ["bom-pick-list", "bom-unselected"]),
     # 2026-12-17 (owner 14:04) "Use my saved signature": the shared pad + its per-user storage helper
-    (r"^(src/shared/ui/SignaturePad\.jsx|src/utils/savedSignature\.js|tests/e2e/saved-signature)", ["saved-signature", "signature-touch", "pending-part-or-comment", "trial-signature-report", "srm-trial-cert", "sender-undo", "go-live-workflows"]),
+    # 2026-12-17 (owner 16:26) premium items: department icons, part photos (shared pieces + machineStages)
+    (r"^(src/shared/(machineStages\.js|ui/(StageIcon|stageIcon|PartThumb|partThumb|partPhoto))|src/modules/machine-tracker/mtPremium|tests/e2e/mt-premium-icons-photo)", MT + ["role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
+    (r"^(src/shared/ui/(SignaturePad\.jsx|inkSmooth\.js)|src/utils/savedSignature\.js|tests/e2e/saved-signature)", ["saved-signature", "signature-touch", "pending-part-or-comment", "trial-signature-report", "srm-trial-cert", "sender-undo", "go-live-workflows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),
     (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
@@ -294,6 +302,8 @@ def changed(base):
     ui = sorted(f for f in files if UI_FILE.match(f))
     if ui and UI_GUARD not in picked:
         add([UI_GUARD], f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''})")
+    if ui and A11Y_GUARD not in picked:
+        add([A11Y_GUARD], f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''}): a11y floor")
     if ui and ROLE_GUARD[0] not in picked:
         add(ROLE_GUARD, f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''}): role visibility")
     # 2026-12-14 owner rule 51 ("No mistake may reach Live"): ANY change to code the browser runs also runs

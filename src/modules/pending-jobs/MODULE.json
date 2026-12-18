@@ -64,7 +64,8 @@
   ],
   "shared": [
     "shared/format.js",
-    "shared/printFormat.js"
+    "shared/printFormat.js",
+    "shared/ui/PartThumb.jsx"
   ],
   "core": {
     "config": [

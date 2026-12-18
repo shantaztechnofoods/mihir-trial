@@ -144,7 +144,7 @@ const seedPhone = new Function(`window.__VP_PRESET__ = ${JSON.stringify(preset)}
 const ph = await launch(seedPhone, { width: 390, height: 844 });
 await loginAdmin(ph.p);
 const pp = ph.p;
-await pp.locator('[aria-label="All pages"]').click(); await settle(pp, 400);
+await pp.locator('[data-nav-more]').click(); await settle(pp, 400);
 await pp.locator("aside button.sb-item").filter({ hasText: /^\s*Item Master/ }).first().click(); await settle(pp, 1200);
 await pp.getByRole("button", { name: "More: Vendor Pref Shaft" }).first().click(); await settle(pp, 800);
 const pr = await pp.locator("[data-item-vendor-rank]").evaluateAll((els) => els.map((e) => e.dataset.itemVendorRank));

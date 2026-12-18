@@ -72,7 +72,7 @@ import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
-import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js";   // 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
+import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1303,7 +1303,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-12-15 (owner item 5) — drawer checklist (JobChecklist.jsx); a tick only where the per-row done button shows (same canCompleteJob gate).
   const pickFor = (st) => (sameId(st.mid, jobsDrawer) ? st : { mid: jobsDrawer, ids: [], open: [] });
   const setPick = (fn) => setJobsPick((prev) => ({ ...fn(pickFor(prev)), mid: jobsDrawer }));
-  const renderCheckGroup = (m, list, key) => <JobChecklistGroup key={key} machine={m} list={list} pick={pickFor(jobsPick)} setPick={setPick} canTick={(p) => !!onResolvePendingItem && jobCanBulkDone(p, canCompleteJob)} renderActions={jobActions} renderDetail={jobDetail} renderOrigin={jobOrigin} />;
+  const renderCheckGroup = (m, list, key) => <JobChecklistGroup key={key} machine={m} list={list} pick={pickFor(jobsPick)} setPick={setPick} canTick={(p) => !!onResolvePendingItem && jobCanBulkDone(p, canCompleteJob)} renderActions={jobActions} renderDetail={jobDetail} renderOrigin={jobOrigin} photoFor={partPhotoFor(items)} />;
   const renderJobGroup = (m, list, key) => {
     return (
                   <div key={key} className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
@@ -2027,7 +2027,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {isProdHead ? "Production Head" : `Your department${myDepartments.length === 1 ? "" : "s"}:`}
                     </span>
                     <span className="wu-hero-dept">
-                      {isProdHead ? "Rack release" : myDepartments.join(", ")}
+                      {isProdHead ? <><StageIcon stage="Rack" size={16} />Rack release</> : myDepartments.map((d, i) => <React.Fragment key={`${d}-${i}`}>{i ? ", " : ""}<span className="whitespace-nowrap"><StageIcon stage={d} size={16} />{d}</span></React.Fragment>)}
                     </span>
                     {currentUser?.fullName && <span className="wu-hero-name">{currentUser.fullName}</span>}
                   </div>
@@ -2075,7 +2075,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
-                              {m.bomLabel || ""}{m.rackSlot ? ` · ${slotLabel(m.rackSlot)}` : " · on the rack"} · to {h.toDepartment}
+                              {m.bomLabel || ""}{m.rackSlot ? ` · ${slotLabel(m.rackSlot)}` : " · on the rack"} · to <span className="whitespace-nowrap"><StageIcon stage={h.toDepartment} />{h.toDepartment}</span>
                             </div>
                           </div>)}
                           {/* The release itself happens only in the Rack View
@@ -2108,7 +2108,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
-                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}<span className="whitespace-nowrap">{m?.rackSlot ? `Rack ${slotLabel(m.rackSlot)}` : "on the rack"}</span>
+                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}<span className="whitespace-nowrap"><StageIcon stage="Rack" />{m?.rackSlot ? `Rack ${slotLabel(m.rackSlot)}` : "on the rack"}</span>
                             </div>
                             {holdBadge(m)}
                           </div>)}
@@ -2150,7 +2150,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
-                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}from {h.fromDepartment}{waited ? ` · waiting ${waited}` : ""}
+                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}from <span className="whitespace-nowrap"><StageIcon stage={h.fromDepartment} />{h.fromDepartment}</span>{waited ? ` · waiting ${waited}` : ""}
                             </div>
                             {stageLine(h.toDepartment)}
                             {late && <div className="wu-note wu-note-bad"><LeadIcon e="🚦" />ON HOLD — accept deadline passed</div>}
@@ -2187,7 +2187,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <Card key={m.id} mid={m.id}>
                           {withPhoto(m, null, <div>
                             <div className="wu-title">{titleOf(m)}</div>
-                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in {dept}</div>
+                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in <span className="whitespace-nowrap"><StageIcon stage={dept} />{dept}</span></div>
                             {stageLine(dept)}
                             <div className="flex items-center gap-2 flex-wrap mt-2">
                               {t && (
@@ -2797,9 +2797,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const cards = [
             { key: "pendingAccept", tab: "transfer",   label: "Pending Acceptance", value: pendingAccept.length,   sub: "waiting for next dept",   color: "#b45309", strip: "status-strip-yellow" },
             { key: "hold",          tab: "transfer",   label: "On HOLD",            value: onHold.length,          sub: "overdue or put on hold",    color: "#dc2626", strip: "status-strip-red" },
-            { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple" },
+            { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple", stage: "Rack" },
             { key: "active",        tab: "production", label: "Active Builds",      value: active.length,          sub: "in production",           color: "#b45309", strip: "status-strip-blue" },
-            { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green" },
+            { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green", stage: "Ready" },
             { key: "jobs",          tab: "pending",    label: "Pending Jobs",       value: openJobsScoped.length,  sub: "parts & work still open", color: "#b91c1c", strip: "status-strip-red" },
           ];
           return (
@@ -2816,7 +2816,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           className={`kpi-tile status-strip ${c.strip} text-left`} data-ready-count={c.key === "completed" ? c.value : undefined}
                           style={isOn ? { borderColor: c.color, boxShadow: `0 0 0 1px ${c.color}, 0 4px 16px -4px ${c.color}55` } : {}}>
                     <div className="flex items-center justify-between mb-2">
-                      <div className="mt-kpi-label text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: c.color }}>{c.label}</div>
+                      <div className="mt-kpi-label text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: c.color }}>{c.stage && <StageIcon stage={c.stage} size={14} />}{c.label}</div>
                       <span className="w-2 h-2 rounded-full" style={{ background: c.color }} />
                     </div>
                     <div className="mt-kpi-value text-[26px] font-extrabold leading-none tabular-nums tracking-[-0.02em]" style={{ color: c.color }}><Count value={c.value} intro="mt" delta /></div>
@@ -3795,10 +3795,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           the same drawer with Part received. Display only. */}
                       {notIssuedOpenFor(machine).length > 0 && (
                         <button type="button" data-card-missing={machine.id} onClick={() => setJobsDrawer(machine.id)}
-                                className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border text-left"
+                                className="mt-missing-chip text-[10px] font-bold px-2.5 py-1.5 rounded-lg border text-left"
                                 style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.35)", color: "#b45309" }}
                                 title={notIssuedOpenFor(machine).map(missingLabel).join(", ")}>
-                          Missing: {notIssuedOpenFor(machine).slice(0, 2).map(missingLabel).join(", ")}{notIssuedOpenFor(machine).length > 2 ? ` +${notIssuedOpenFor(machine).length - 2} more` : ""}
+                          <MissingPhotos jobs={notIssuedOpenFor(machine)} photoFor={partPhotoFor(items)} /><span className="mt-missing-text">Missing: {notIssuedOpenFor(machine).slice(0, 2).map(missingLabel).join(", ")}{notIssuedOpenFor(machine).length > 2 ? ` +${notIssuedOpenFor(machine).length - 2} more` : ""}</span>
                         </button>
                       )}
                       {/* 2026-11-02 — completed jobs stay visible: the same drawer shows who completed what, and when. */}
@@ -3867,7 +3867,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <div className="px-5 pb-5 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
                     {/* 2026-12-14 (owner 11:57) — the machine detail shows the same overview as the Pending jobs sheet. */}
                     <div className="mjs-inline" data-detail-jobs-overview={machine.id}><div className="mjs-inline-t">Pending jobs · parts and departments</div>
-                      <MachineJobsBody view={machineJobsView({ machine, items: pendingHandoverItems, checklistResponses, users: allUsers })} users={allUsers} canReceive={canReceiveJob} onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} /></div>
+                      <MachineJobsBody view={machineJobsView({ machine, items: pendingHandoverItems, checklistResponses, users: allUsers })} users={allUsers} photoFor={partPhotoFor(items)} canReceive={canReceiveJob} onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                       {/* ── Phase 1 — Production report ──
                           Where this machine stalled and why, pulled from data
@@ -4634,7 +4634,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           when the machine has no job left. */}
       {/* 2026-12-14 (owner 11:57) — one machine's Pending jobs sheet: parts | departments; Part received opens the same dialog as everywhere (on top). */}
       {jobsSheet != null && (() => { const m = (machineLog || []).find((x) => sameId(x.id, jobsSheet)) || null; return m ? (
-        <MachineJobsSheet machine={m} users={allUsers} view={machineJobsView({ machine: m, items: pendingHandoverItems, checklistResponses, users: allUsers })} canReceive={canReceiveJob}
+        <MachineJobsSheet machine={m} users={allUsers} photoFor={partPhotoFor(items)} view={machineJobsView({ machine: m, items: pendingHandoverItems, checklistResponses, users: allUsers })} canReceive={canReceiveJob}
                           onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} onOpenAll={() => { setJobsSheet(null); setJobsDrawer(m.id); }} onClose={() => setJobsSheet(null)} />) : null; })()}
       {jobsDrawer != null && (() => {
         const m = machineLog.find((x) => sameId(x.id, jobsDrawer)) || null;
@@ -4754,7 +4754,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               <p className="text-[11px] text-slate-500 mb-3">
                 {m?.bomKey || "Machine"}{m?.serialNo ? ` · S/N ${m.serialNo}` : ""}{p.assignedDepartment ? ` · ${p.assignedDepartment}` : ""}
               </p>
-              <div className="rounded-lg px-3 py-2 mb-3 text-[11.5px] text-slate-700" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+              <div className="flow-root rounded-lg px-3 py-2 mb-3 text-[11.5px] text-slate-700" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>{isReceive && <PartThumb src={partPhotoFor(items)(p)} size={40} className="mt-recv-photo" />}
                 <div className="font-semibold">{p.description}</div>
                 {p.itemCode && <div className="text-[10.5px] text-slate-500 mt-0.5">Part <span className="font-mono font-bold text-slate-700">{p.itemCode}</span>{p.itemName ? ` · ${p.itemName}` : ""}{p.qty != null ? ` · qty ${p.qty}` : ""}</div>}
                 <JobHistory item={p} users={allUsers} compact />
@@ -5374,7 +5374,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <div className="text-[13px] font-bold text-slate-800 mb-2">
                     Anything still pending from {fromDepartment}?
                   </div>
-                  <PendingJobRows rows={finishModal.owedItems || []} inventory={inventoryFlat} disabled={transferBusy}
+                  <PendingJobRows rows={finishModal.owedItems || []} inventory={inventoryFlat} photoFor={partPhotoFor(items)} disabled={transferBusy}
                                   addLabel="+ Add Pending Item" mode="item" allowComment
                                   renderVoice={canVoice ? (i, r, setText, field) => <VoiceNoteRecorder place="Pending item" item={r.description} disabled={transferBusy} setText={setText || null}>{field}</VoiceNoteRecorder> : null}
                                   onChange={(rows) => setFinishModal((prev) => prev ? { ...prev, owedItems: rows } : prev)} />
@@ -5632,7 +5632,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {/* Phase B — raise new pending items at this transfer; never at Accept into Ready (owner 2026-12-09 14:08) */ acceptMayRaisePending(handover.toDepartment) && (
                     <div data-accept-pending className="accept-step rounded-xl px-3 py-3" style={{ background: "#fff", border: "1px solid rgba(14,23,38,0.12)" }}>
                       {stepHead(stepBase + 1 + (hasChecklist ? 1 : 0), `Anything still pending from ${handover.fromDepartment}?`, false)}
-                      <PendingJobRows rows={acceptModal.pendingItemsToRaise || []} inventory={inventoryFlat} disabled={acceptModal.busy}
+                      <PendingJobRows rows={acceptModal.pendingItemsToRaise || []} inventory={inventoryFlat} photoFor={partPhotoFor(items)} disabled={acceptModal.busy}
                                       accent="#dc2626" addLabel="+ Add Pending Item" mode="item" allowComment
                                       renderVoice={canVoice ? (i, r, setText, field) => <VoiceNoteRecorder place="Pending item" item={r.description} disabled={!!acceptModal.busy} setText={setText || null}>{field}</VoiceNoteRecorder> : null}
                                       onChange={(rows) => setField({ pendingItemsToRaise: rows })} />
