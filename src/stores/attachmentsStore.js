@@ -5,6 +5,7 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { shrinkImageFile } from "../utils/imageResize.js";
+import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_attachments";
 const BUCKET    = "machine-attachments";
@@ -27,7 +28,7 @@ const fromRow = (r) => ({
 });
 
 const getLocal = () => readLocalJson(LOCAL_KEY, []);
-const setLocal = (a) => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} };
+const setLocal = (a) => { dropCacheWrite(LOCAL_KEY); try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} };
 
 // Pick a kind from the mime type if the caller didn't specify.
 export function inferKind(mimeType, fileName = "") {
@@ -57,7 +58,7 @@ export async function fetchAllAttachments() {
   const { data, error } = await fetchAllRows(() => c.from("machine_attachments").select("*").order("uploaded_at", { ascending: false }).order("id", { ascending: false }), { tag: "attachments:all" });
   if (error) { console.warn("[attachments:all] load failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
-  setLocal(out);
+  scheduleCacheWrite(LOCAL_KEY, out);   // 2026-12-17 (scale): cache written when idle
   return out;
 }
 

@@ -29,6 +29,7 @@ fill-rack-shortage 25
 frame-budget 104
 go-live-workflows 102
 harden-stress 25
+hidden-tab-catchup 45
 im-rows-load 38
 inp-guard 43
 inward-outward-stock 28

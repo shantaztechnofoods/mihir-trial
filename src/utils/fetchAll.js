@@ -18,6 +18,7 @@
 //    where a list was expected …).
 
 import { cleanRows, isRow } from "./safeList.js";
+import { flushCacheWrite } from "./idleCache.js";
 
 export const PAGE_SIZE = 1000;
 // Safety stop so a buggy server / mock that always returns full pages cannot
@@ -102,6 +103,7 @@ export async function fetchAllRows(makeQuery, { pageSize = PAGE_SIZE, maxPages =
 // as `fallback` (array ↔ array, plain object ↔ plain object). A corrupt or
 // hand-edited cache value used to reach `.map` / `.filter` and white-screen.
 export function readLocalJson(key, fallback) {
+  flushCacheWrite(key);   // 2026-12-17 (scale): a pending idle cache write (utils/idleCache.js) lands first
   try {
     if (typeof localStorage === "undefined") return fallback;
     const s = localStorage.getItem(key);
