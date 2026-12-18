@@ -20,7 +20,10 @@ import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owne
 import { importWithReload } from "../../utils/lazyImport.js";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 // 2026-12-18 10:59 (owner): the Called items of this machine. Loaded on demand (only when the sheet shows called items) so the Machine Tracker page download stays inside its size budget.
-const CalledInSheet = lazy(() => importWithReload(() => import("./CalledInSheet.jsx")).then((m) => ({ default: m.CalledInSheet })));
+const LazyCalledInSheet = lazy(() => importWithReload(() => import("./CalledInSheet.jsx")).then((m) => ({ default: m.CalledInSheet })));
+function CalledInSheet(props) {
+  return <SafeBoundary name="mt-called-in-sheet" label="the Called list"><Suspense fallback={null}><LazyCalledInSheet {...props} /></Suspense></SafeBoundary>;
+}
 
 const when = (iso) => {
   if (!iso) return "";
@@ -231,7 +234,7 @@ export function MachineJobsSheet({ machine, view, users = [], canReceive = null,
           <button ref={closeRef} type="button" aria-label="Close" className="mjs-x" onClick={onClose}>✕</button>
         </div>
         <div className="mjs-scroll">
-          {called && <SafeBoundary><Suspense fallback={null}><CalledInSheet called={called} onOpenAll={onOpenAll} onOpenCalled={onOpenCalled} /></Suspense></SafeBoundary>}
+          {called && <CalledInSheet called={called} onOpenAll={onOpenAll} onOpenCalled={onOpenCalled} />}
           <MachineJobsBody view={view} users={users} canReceive={canReceive} onReceive={onReceive} onOpenAll={onOpenAll} photoFor={photoFor} />
         </div>
       </FocusDialog>
