@@ -1493,7 +1493,7 @@ export function createMachineTrackerHandlers(shell) {
 
   return { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink };
 }
-
 // 2026-12-10 (owner 14:35 IST) — Super Admin corrects a critical serial; lives in its own file, re-exported here because the app shell imports module handlers only from handlers.js.
 export { createSerialCorrectionHandler } from "./serialCorrection.js";
-export { createTrialGroupHandlers } from "./trialGroupHandlers.js"; export { createDispatchHandlers } from "./dispatchHandlers.js";   // 2026-12-18 (owner 11:18): + Dispatch / gate pass (migration 114). 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate (migration 104)
+export { createTrialGroupHandlers } from "./trialGroupHandlers.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate (migration 104)
+export { createDispatchHandlers } from "./dispatchHandlers.js";   // 2026-12-18 (owner 11:18 IST, item 11): Dispatch + gate pass (migration 114)
