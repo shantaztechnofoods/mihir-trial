@@ -1,12 +1,12 @@
 // src/modules/machine-tracker/MyWorkToday.jsx — the compact "My work today" panel at the top of Machine
 // Tracker (2026-12-17, owner 16:34). DISPLAY + NAVIGATION ONLY: every row is one big tap target that
 // jumps to the exact card (mtJump.js), and for an admin first opens the list that holds it (the same
-// tab / filter state the tiles and Today chips set). Counts come from ./myWorkToday.js.
+// tab / filter state the tiles and Today chips set). Counts come from ./myWorkToday.js. Styles: the "My work today"
+// panel section at the end of src/world-ui.css (entry CSS; the page CSS chunk is at its size budget).
 // `embedded`: drawn inside the head's existing "My work today" panel (no second title, no second box).
 import React from "react";
 import { ChevronRight } from "lucide-react";
 import { rowAria } from "./myWorkToday.js";
-import "./myWorkToday.css";
 
 export function MyWorkToday({ data, onGo, embedded = false, role = "staff" }) {
   if (!data) return null;

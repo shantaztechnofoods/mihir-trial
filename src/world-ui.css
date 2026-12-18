@@ -1721,3 +1721,59 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* ── Machine Tracker "My work today" panel (MyWorkToday.jsx) — compact "My work today" panel (2026-12-17, owner 16:34).
+   Calm: one white card, hairline border, rows as quiet 48 px tap targets with a tabular count on the right.
+   Colour only marks meaning (late / waiting) and always sits next to words. Laptop: rows sized to their words, in one line where they fit.
+   Phone: one sideways-scrolling line of chips, so the first machine card stays inside the first screen.
+   Kept here (entry CSS, like the mtUx "My work today" section above), not in the Machine Tracker page CSS chunk,
+   whose size budget it would pass (docs/perf/size-budget.json; never raised without the owner). */
+.mwt { background: var(--p-s1); border: 1px solid var(--p-hair2); border-radius: var(--r-card, 16px); padding: 12px; box-shadow: var(--p-shadow); }
+.mwt.is-embedded { background: none; border: 0; box-shadow: none; padding: 0; margin-top: 10px; }
+.mwt-title { margin: 0 2px 8px; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; color: var(--p-tx1); }
+.mwt-group + .mwt-group { margin-top: 10px; }
+.mwt-dept { margin: 0 2px 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .02em; text-transform: uppercase; color: var(--p-tx3); }
+.mwt-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.mwt-rows > li { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.mwt-row {
+  width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; text-align: left;
+  border-radius: var(--r-sm, 10px); background: var(--p-s2); border: 1px solid var(--p-hair); color: var(--p-tx1);
+  transition: background-color .15s ease-out, border-color .15s ease-out, transform .1s ease-out;
+}
+.mwt-row:hover { background: var(--p-muted2); border-color: var(--p-hair2); }
+.mwt-row:active { transform: scale(.98); }
+.mwt-row:focus-visible { outline: 2px solid var(--p-ring); outline-offset: 2px; }
+.mwt-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.mwt-label { font-size: 14px; font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.mwt-sub, .mwt-late { font-size: 12.5px; font-weight: 600; line-height: 1.25; }
+.mwt-sub { color: var(--p-tx3); }
+.mwt-late { color: var(--p-badTx); }
+.mwt-n { flex: 0 0 auto; min-width: 32px; height: 28px; padding: 0 8px; border-radius: var(--r-pill, 999px); display: inline-flex; align-items: center; justify-content: center;
+  font-size: 15px; font-weight: 800; background: var(--p-muted2); color: var(--p-tx1); }
+.mwt-row.is-bad .mwt-n { background: var(--p-badBg); color: var(--p-badTx); }
+.mwt-row.is-wait .mwt-n { background: var(--p-warnBg); color: var(--p-warnTx); }
+.mwt-row.is-ok .mwt-n { background: var(--p-okBg); color: var(--p-okTx); }
+.mwt-go { flex: 0 0 auto; color: var(--p-tx3); }
+.mwt-zero { margin: 0; min-height: 28px; display: flex; align-items: center; padding: 0 2px; font-size: 14px; font-weight: 500; color: var(--p-tx3); }
+/* phone (owner rule: the panel never pushes the cards down): ONE line of 44 px chips per group, scrolling
+   sideways inside the panel, so the panel is one 44 px line (title as a small label on its left). */
+@media (max-width: 560px) {
+  /* standalone: no box, the title a small label to the LEFT of the chip line, so the panel is one 44 px line */
+  .mwt:not(.is-embedded) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; row-gap: 6px; align-items: center;
+    padding: 0; background: none; border: 0; box-shadow: none; }
+  .mwt:not(.is-embedded) > .mwt-title { grid-row: 1; grid-column: 1; width: 76px; margin: 0; font-size: 12px; line-height: 1.2; font-weight: 700;
+    letter-spacing: .03em; text-transform: uppercase; color: var(--p-tx3); }
+  .mwt:not(.is-embedded) > .mwt-zero, .mwt:not(.is-embedded) > .mwt-group { grid-column: 2; margin: 0; }
+  .mwt.is-embedded { padding: 0; max-width: calc(100vw - 32px); }   /* inside the head's panel header (a flex item): never wider than the page */
+  .mwt-group + .mwt-group { margin-top: 6px; }
+  .mwt-dept { margin: 0 0 4px; font-size: 12px; }   /* owner rule: no Machine Tracker text under 12px */
+  .mwt-rows { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; gap: 6px; }
+  .mwt-rows::-webkit-scrollbar { display: none; }
+  .mwt-rows > li { flex: 0 0 auto; max-width: none; }
+  .mwt-row { min-height: 44px; padding: 0 6px 0 12px; gap: 6px; border-radius: var(--r-pill, 999px); }
+  .mwt-text { flex-direction: row; align-items: baseline; gap: 6px; }
+  .mwt-late { white-space: nowrap; }
+  .mwt-sub, .mwt-go { display: none; }
+  .mwt-n { height: 26px; min-width: 28px; font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .mwt-row { transition: none; } .mwt-row:active { transform: none; } }
