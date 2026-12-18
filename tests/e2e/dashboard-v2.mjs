@@ -218,6 +218,12 @@ for (const [role, user, pass] of ROLES) for (const [W, H] of WIDTHS) {
     const ob = admin ? await p.evaluate(() => { const r = [...document.querySelectorAll("[data-owner-brief] [data-brief]")].map((e) => e.getBoundingClientRect()); return new Set(r.map((x) => Math.round(x.left))).size === 1 && r.every((x) => x.height >= 44 && x.right <= innerWidth); }) : true;
     ok(`${tag}: phone stack — Owner Brief one column, cards full width`, ob && await p.evaluate(() => { const cs = [...document.querySelectorAll(".dv2-card")].map((e) => e.getBoundingClientRect()); return cs.length > 0 && cs.every((r) => r.left >= 0 && r.right <= innerWidth + 0.5) && new Set(cs.map((r) => Math.round(r.left))).size === 1; }));
   }
+  // 12 px text floor (§0, 2026-12-10; 2026-12-18: v2 hints / codes / tags / counts were 11.5 px).
+  const tiny = await p.evaluate(() => { const root = document.querySelector("#dv2"); if (!root) return ["no #dv2"]; const out = []; const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    while (tw.nextNode()) { const n = tw.currentNode; if (!n.textContent.trim()) continue; const e = n.parentElement; if (e.closest("[aria-hidden='true'], .dash-line-delta")) continue; const s = getComputedStyle(e), r = e.getBoundingClientRect();
+      if (s.display === "none" || s.visibility === "hidden" || !r.width || !r.height) continue; if (parseFloat(s.fontSize) < 12) out.push(`${s.fontSize} "${n.textContent.trim().slice(0, 24)}"`); }
+    return out; });
+  ok(`${tag}: no Dashboard text under 12 px`, tiny.length === 0, tiny.slice(0, 6).join(" | "));
   ok(`${tag}: no page errors`, errs.length === 0, errs.join(" | "));
   if (SHOTS) {
     const fullH = await p.evaluate(() => { const sc = document.querySelector("main[data-page='dashboard'] .overflow-y-auto"); return sc ? sc.scrollHeight + (sc.getBoundingClientRect().top || 0) + 40 : 0; });
