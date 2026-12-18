@@ -85,6 +85,40 @@ export function decideSessionLoad({ loadedUserId = null, sessUserId = null, fail
 
 export const ACCOUNT_RECHECK_MS = 5 * 60 * 1000;
 export const ACCOUNT_RECHECK_MIN_GAP_MS = 30 * 1000;
+// 2026-12-17 (owner 16:45 / 18:22, scale to 200 users) — window focus / tab visible
+// re-checks the account at most once per 5 minutes (it used to be every 30 s, and
+// every ok check also re-downloaded ALL roles and ALL users). The 5-minute timer
+// keeps running; a refused write still re-checks after 30 s (ACCOUNT_RECHECK_MIN_GAP_MS).
+// Roles + users are re-read at most once per 5 minutes too.
+export const ACCOUNT_FOCUS_RECHECK_GAP_MS = 5 * 60 * 1000;
+export const ROLES_USERS_RELOAD_GAP_MS = 5 * 60 * 1000;
+
+/**
+ * Is an account re-check due?  trigger: "focus" (window focus / tab visible),
+ * "timer" (the 5-minute interval) or "denied" (a write was refused — check soon).
+ * `lastCheck` = when the account was last checked or loaded (0 = never).
+ * `missedTick` = a 5-minute timer tick fell while the tab was hidden (no check ran).
+ *
+ * Watcher round 1 on #705 (BLOCKER, 2026-12-17): a deactivated user must be signed
+ * out within 5 minutes. The timer therefore ALWAYS checks (as before #705) — it is
+ * never skipped because a login / session load / focus check happened recently (that
+ * made the worst case ~9.9 min, since the interval starts at app open, not at login).
+ * A focus / visible after a missed (hidden) tick checks at once. Only focus checks
+ * are throttled to once per 5 minutes. Proven by the scenario simulation in
+ * tests/scale200Phase1.test.mjs ("deactivation is detected within 5 minutes").
+ */
+export function accountCheckDue({ now, lastCheck = 0, trigger = "focus", missedTick = false } = {}) {
+  if (trigger === "timer") return true;
+  const since = now - (Number(lastCheck) || 0);
+  if (trigger === "denied") return since >= ACCOUNT_RECHECK_MIN_GAP_MS;
+  if (missedTick) return true;
+  return since >= ACCOUNT_FOCUS_RECHECK_GAP_MS;
+}
+
+/** After an ok re-check: re-read the roles map and the user list only every 5 minutes. */
+export function rolesUsersReloadDue({ now, lastReload = 0 } = {}) {
+  return now - (Number(lastReload) || 0) >= ROLES_USERS_RELOAD_GAP_MS;
+}
 export const DEACTIVATED_MSG = "Your account has been deactivated. Contact your administrator.";
 export const SESSION_ENDED_MSG = "Your session has ended. Please sign in again.";
 export const PROFILE_MISSING_MSG = "User profile missing in database. Contact your administrator.";

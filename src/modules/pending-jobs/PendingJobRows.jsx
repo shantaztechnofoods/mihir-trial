@@ -2,8 +2,9 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useRef } from "react";
 import { CRITICAL_MODES, critModeOf, emptyPendingJob, flagField, normalizePendingJob, pendingRowIsComment } from "./pendingJobs.js";
+import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo on a saved part row
 
-export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b45309", addLabel = "+ Add pending job", disabled = false, mode = "job", renderVoice = null, allowComment = false }) {
+export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b45309", addLabel = "+ Add pending job", disabled = false, mode = "job", renderVoice = null, allowComment = false, photoFor = null }) {
   // mode "item" (BOM Outward → Add Pending Item): an item with a name, a
   // pending quantity and a Critical Yes / No choice; the free-text line is a
   // note. mode "job" (Finish & Transfer, Accept, Report Issue): unchanged.
@@ -40,6 +41,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
         ) : r.saved ? (
           <div key={i} data-pending-item-saved data-pending-saved-type="part" className="rounded-lg px-2.5 py-2 flex items-center gap-2 flex-wrap"
                style={{ background: `${accent}0d`, border: `1px solid ${accent}40` }}>
+            {photoFor && <PartThumb src={photoFor(r)} size={36} />}
             <span className="text-[12px] font-bold text-slate-800">✓ {allowComment ? "📦 " : ""}{r.itemName.trim()} × {r.qty}</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                   style={r.critical ? { background: "#dc26261a", color: "#dc2626" } : { background: "#15803d1a", color: "#15803d" }}>

@@ -46,7 +46,7 @@ const noOverflow = (p) => p.evaluate(() => document.documentElement.scrollWidth 
 const openDashboard = async (p) => {
   const line = p.locator("[data-production-line]");
   if (await line.first().waitFor({ state: "attached", timeout: 10000 }).then(() => true, () => false)) return;
-  const menu = p.locator('[aria-label="All pages"]:visible');
+  const menu = p.locator('[data-nav-more]:visible');
   if (await menu.count()) { await menu.first().click(); await p.locator("aside button.sb-item:visible").first().waitFor({ timeout: 5000 }).catch(() => {}); }
   const item = p.locator("aside button.sb-item:visible, button:visible, a:visible").filter({ hasText: /^Dashboard/ }).first();
   await item.scrollIntoViewIfNeeded(); await item.click(); await settle(p, 1200);

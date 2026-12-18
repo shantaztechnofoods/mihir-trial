@@ -126,7 +126,8 @@ test("G: realtime covers the four Machine Tracker side tables and catches up on 
   for (const t of ["pending_handover_items", "checklist_responses", "department_ratings", "machine_attachments"]) assert.match(rt, new RegExp(`wire\\("${t}",`));
   assert.match(rt, /document\.addEventListener\("visibilitychange", onVis\)/);
   assert.match(rt, /window\.addEventListener\("online", onOnline\)/);
-  assert.match(rt, /timer = setTimeout\(\(\) => \{/, "debounced");
+  // 2026-12-17 (scale): debounced by the catch-up scheduler (0–5 s jitter, ≥ 60 s apart).
+  assert.match(rt, /const sched = makeCatchUpScheduler\(/, "debounced");
   assert.match(app, /onPendingItemsChange:\s+rtPendingItems,/);
   assert.match(app, /onChecklistResponsesChange:\s+rtResponses,/);
   assert.match(app, /onRatingsChange:\s+rtRatings,/);

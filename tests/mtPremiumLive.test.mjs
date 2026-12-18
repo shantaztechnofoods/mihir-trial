@@ -44,7 +44,8 @@ test("requestRefresh runs the one registered refresher exactly once", () => {
 test("wiring: the realtime hook reports status and registers its catch-up; subscription logic unchanged", () => {
   const rt = read("src/realtime/useRealtimeTables.js");
   assert.match(rt, /const live = channelStatusToLive\(status\); if \(live\) setLiveStatus\(live\);/);
-  assert.match(rt, /registerRefresher\(catchUp\)/);
+  // #705 watcher round 1: pull-to-refresh registers the catch-up wrapped with { immediate: true }
+  assert.match(rt, /const pullRefresh = pullRefreshCatchUp\(catchUp\);[^\n]*\n\s*const unregister = registerRefresher\(pullRefresh\);/);
   assert.match(rt, /if \(status === "SUBSCRIBED"\) \{/);
   assert.match(rt, /if \(status === "CHANNEL_ERROR" \|\| status === "TIMED_OUT"\) \{ hadError = true;/);
   const app = read("src/app/App.jsx");

@@ -133,7 +133,7 @@ try {
       await p.locator("#login-username").waitFor({ state: "detached", timeout: 20000 });
       await settle(p);
       if (PAGE) {
-        if (vp.name === "phone") { await p.locator('[aria-label="All pages"]').click(); await settle(p); }
+        if (vp.name === "phone") { await p.locator('[data-nav-more]').click(); await settle(p); }
         await p.locator("aside button.sb-item").filter({ hasText: new RegExp(`^\\s*${PAGE}`) }).first().click();
         await settle(p);
         const k = `${theme}/${vp.name}`;
@@ -148,7 +148,7 @@ try {
         continue;
       }
       // open Item Master: sidebar on desktop; on phone the "All pages" button opens the same sidebar (as tests/e2e/mobile-sweep.mjs)
-      if (vp.name === "phone") { await p.locator('[aria-label="All pages"]').click(); await settle(p); }
+      if (vp.name === "phone") { await p.locator('[data-nav-more]').click(); await settle(p); }
       await p.locator("aside button.sb-item").filter({ hasText: /^\s*Item Master/ }).first().click();
       await p.locator(".wu-imrow, [data-item-row], table").first().waitFor({ timeout: 15000 }).catch(() => {});
       await settle(p);

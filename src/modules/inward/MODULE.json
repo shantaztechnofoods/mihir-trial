@@ -37,6 +37,7 @@
     "shared/inFlightLock.js",
     "shared/loadXlsx.js",
     "shared/qtyRules.js",
+    "shared/ui/PageToast.jsx",
     "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx"

@@ -3,6 +3,7 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { localIsoDate } from "./localDate.js";
+import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_machines";
 
@@ -97,7 +98,7 @@ function toIsoDate(s) {
 }
 
 function getLocal() { return readLocalJson(LOCAL_KEY, []); }
-function setLocal(a) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} }
+function setLocal(a) { dropCacheWrite(LOCAL_KEY); try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} }
 
 export async function fetchMachines() {
   const mode = isSupabaseEnabled() ? "SUPABASE" : "LOCAL";
@@ -109,7 +110,7 @@ export async function fetchMachines() {
   // caller can keep its live list instead of overwriting it with old data.
   if (error) { console.error("[machines:load] failed", error); return markStaleList(getLocal()); }
   const out = (data || []).map(fromRow);
-  setLocal(out);
+  scheduleCacheWrite(LOCAL_KEY, out);   // 2026-12-17 (scale): cache written when idle
   console.info("[machines:load] supabase ok", { count: out.length });
   return out;
 }

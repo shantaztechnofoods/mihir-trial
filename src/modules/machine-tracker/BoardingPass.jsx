@@ -6,6 +6,7 @@
 import React from "react";
 import { formatDuration } from "../../utils/handoverLogic.js";
 import "./boardingPass.css";
+import { StageIcon } from "../../shared/ui/StageIcon.jsx";   // 2026-12-17 (owner 16:26, premium item 1): department icon beside From / To
 
 const ArrowIcon = () => (
   <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.6"
@@ -38,12 +39,12 @@ export function BoardingPass({ kind, model, name, serial, from, to, toLabel = "T
         <div className="bp-route">
           <div className="bp-stop">
             <span className="bp-k">From</span>
-            <b className="bp-v" data-bp-from>{from}</b>
+            <b className="bp-v" data-bp-from><StageIcon stage={from} size={16} />{from}</b>
           </div>
           <span className="bp-arrow"><ArrowIcon /></span>
           <div className="bp-stop is-to">
             <span className="bp-k">{toLabel}</span>
-            <b className="bp-v" data-bp-to>{to}</b>
+            <b className="bp-v" data-bp-to><StageIcon stage={to} size={16} />{to}</b>
           </div>
         </div>
       </div>

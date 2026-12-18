@@ -4,6 +4,7 @@ import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
 import { cleanRows } from "../utils/safeList.js";
 import { localIsoDate } from "./localDate.js";
+import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_outward";
 
@@ -44,7 +45,7 @@ function toIsoDate(s) {
 }
 
 function getLocal() { return readLocalJson(LOCAL_KEY, []); }
-function setLocal(a) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} }
+function setLocal(a) { dropCacheWrite(LOCAL_KEY); try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} }
 
 export async function fetchOutward() {
   const mode = isSupabaseEnabled() ? "SUPABASE" : "LOCAL";
@@ -66,7 +67,7 @@ export async function fetchOutward() {
   }
   // Newest first for the UI, as before.
   const out = rows.map(fromRow).reverse();
-  setLocal(out);
+  scheduleCacheWrite(LOCAL_KEY, out);   // 2026-12-17 (scale): cache written when idle
   console.info("[outward:load] supabase ok", { count: out.length });
   return out;
 }

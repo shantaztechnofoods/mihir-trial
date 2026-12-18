@@ -120,7 +120,7 @@ async function sample(label, p, open, dialog, close) {
   console.log(`SAMPLE ${label}: INP median ${med(inps)} ms (${inps.join("/")}), open median ${med(opens)} ms (${opens.join("/")})`);
 }
 const nav = async (p, mobile, label) => {
-  if (mobile) { await p.locator('[aria-label="All pages"]').first().click(); await p.waitForTimeout(400); }
+  if (mobile) { await p.locator('[data-nav-more]').first().click(); await p.waitForTimeout(400); }
   await p.locator("aside button.sb-item").filter({ hasText: label }).first().click();
 };
 
@@ -193,7 +193,7 @@ const nav = async (p, mobile, label) => {
   await gate("390 Dashboard: theme switch (tap)", p, () => btn().click(), () => btn().click());
   await p.waitForTimeout(400);
   await gate("390 Dashboard: theme switch back (tap)", p, () => btn().click(), () => btn().click());
-  const menu = p.locator('[aria-label="All pages"]').first();
+  const menu = p.locator('[data-nav-more]').first();
   await gate("390 Dashboard: ☰ All pages opens", p, () => menu.click(), async () => { await p.keyboard.press("Escape"); await p.locator(".nav-backdrop").click({ timeout: 1000 }).catch(() => {}); await p.waitForTimeout(400); });
   ok("390: no browser errors", errs.length === 0, errs.join(" ; "));
   await ctx.close();
