@@ -78,6 +78,7 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
     ok(tag + "customer prefilled read-only from the machine", (await p.locator("[data-dispatch-customer-ro]").innerText().catch(() => "")) === "ACME Foods");
     ok(tag + "delivery address prefilled", (await p.locator("#dsp-address").inputValue().catch(() => "")) === "Rajkot, Gujarat");
     ok(tag + "dispatch date defaults to today", /^\d{4}-\d{2}-\d{2}$/.test(await p.locator("#dsp-dispatchDate").inputValue().catch(() => "")));
+    await stableBox(p.locator("[data-dispatch-confirm]"), 4000, 6);   // the sheet slides in (motion): measure once it is still
     const fit = await sheetFit(p);
     ok(tag + "sheet fits: on screen, confirm visible, no sideways scroll", fit.inView && fit.btnInView && fit.noSide, JSON.stringify(fit));
     ok(tag + "no text under 12 px in the sheet", fit.small && fit.small.length === 0, JSON.stringify(fit.small));
