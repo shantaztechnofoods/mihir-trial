@@ -1,0 +1,4 @@
+/* Machine journey line (owner 2026-12-18 11:13, item 1). Styles are inline in JourneyBar.jsx (MT CSS size budget);
+   here only the hidden <summary> marker and the 44 px phone tap height (--mtj-h, read by the inline min-height). */
+.mt-journey-s::-webkit-details-marker{display:none}
+@media (max-width:767px){.mt-journey{--mtj-h:44px}}

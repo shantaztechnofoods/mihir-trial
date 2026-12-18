@@ -23,6 +23,8 @@
       "PendingJobRows",
       "arrivedPartLines",
       "calledJobsFor",
+      "calledJobsForMachine",
+      "calledScopeDepartments",
       "canActOnPendingJob",
       "cleanPendingJobs",
       "dbUnscopedBy",
@@ -42,6 +44,7 @@
       "PendingJobsReport",
       "RPT_PERIODS",
       "canOpenReport",
+      "collectHoldEvents",
       "machineReportRef",
       "printWithTitle",
       "resolveReportMaster",
@@ -50,8 +53,7 @@
       "rptWhen"
     ],
     "trial-certificate": [
-      "TrialCertificateModal",
-      "TrialCertificatePrintModal"
+      "*"
     ],
     "whatsapp": [
       "waAlertTime",

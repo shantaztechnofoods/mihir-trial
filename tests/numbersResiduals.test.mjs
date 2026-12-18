@@ -107,7 +107,10 @@ test("10#14 Owner Brief and Dashboard Open PO Value show the without-price note"
   assert.match(brief, /to approve \/ receive\$\{withoutPriceNote\(brief\.pos\.unpriced\)\}/);
   assert.match(brief, /withoutPriceNote\(brief\.received\.unpriced, "this week without price"\)/);
   const dash = read("src/modules/dashboard/DashboardPage.jsx");
-  assert.match(dash, /sub: `\$\{openPOs\.length\} open` \+ withoutPriceNote\(openPOs\.filter\(\(p\) => !\(\(Number\(p\.amount\) \|\| 0\) > 0\)\)\.length\)/);
-  // the Open PO rule itself is unchanged (10 #13 "cancelled" waits for the owner)
-  assert.match(dash, /const openPOs\s*=\s*pos\.filter\(\(p\) => !\["received", "rejected"\]\.includes\(p\.status\)\);/);
+  // Dashboard v2 (2026-12-17, one count selector): the tile's "without price" note counts the open POs
+  // whose poAmount (amount, else subtotal) is 0 — the Owner Brief's own rule, so both notes agree.
+  assert.match(dash, /sub: `\$\{openPOs\.length\} open` \+ withoutPriceNote\(c\.openPOUnpriced\)/);
+  // 10 #13 decided with Dashboard v2 (owner delegated 2026-12-17 18:22): the Open PO Value tile uses the Owner
+  // Brief's open list (not received, not rejected / cancelled) — one list for both (tests/dashCounts.test.mjs).
+  assert.match(dash, /const openPOs\s*=\s*c\.openPOs;/);
 });

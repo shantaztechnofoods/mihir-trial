@@ -8,11 +8,13 @@ import { bomFillCheck } from "../../utils/rackSlots.js";
 import { pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { myWorkToday } from "./myWorkToday.js";
 import { jumpTo } from "./mtJump.js";
+import { lateMachines, lateIdSet } from "./lateMachines.js";
 
 // The admin's On hold / Late lists (also the list filters "held" / "late"): the card's ON HOLD badge, and the
 // Today line's late rule (accept overdue, or over the department target) for machines not on hold.
 export const heldList = (started) => (started || []).filter((m) => m.status !== "completed" && m.holdActive);
-export const lateList = (started, isLate) => (started || []).filter((m) => m.status !== "completed" && !m.holdActive && isLate(m));
+// 2026-12-18 (owner 11:04): the ONE late list — lateList is lateMachines() (same rule: not finished, not ON HOLD, isLate).
+export const lateList = (started, isLate) => lateMachines({ machines: started, isLate });
 
 // The rack face's ENABLED "Fill Rack" buttons: empty slot, BOM fillable, outward BOM permission, handler
 // present, and the rack is on this user's page (admin Production tab; Production Head / Assembly floor).
@@ -48,7 +50,8 @@ export function buildMyWorkToday(c) {
   return myWorkToday({ mode: "staff", departments: c.myDepartments, racksToFill, jobs,
     toAccept: (c.askableHandovers || []).filter(mine).map((h) => ({ mid: mid(h), dept: h.toDepartment })),                                   // "To accept"
     onRack: (c.handovers || []).filter((h) => h.status === "pending" && c.isAwaitingRelease(h) && mine(h)).map((h) => ({ mid: mid(h), dept: h.toDepartment })),   // "On the rack for you"
-    working: (c.myWorking || []).map((m) => { const t = c.deptTimerOf(m).t; return { mid: m.id, dept: m.currentDepartment || m.stage, late: !!(t && t.isOverrun) }; }),   // "In your department"
+    working: (() => { const lateIds = lateIdSet(lateMachines({ machines: c.myWorking, isLate: (m) => { const t = c.deptTimerOf(m).t; return !!(t && t.isOverrun); } }));   // 2026-12-18 (owner 11:04): the one late list (ON HOLD is not late); no hand-over here, so = todayLate
+      return (c.myWorking || []).map((m) => ({ mid: m.id, dept: m.currentDepartment || m.stage, late: lateIds.has(String(m.id)) })); })(),   // "In your department"
     checklists: (c.myWorking || []).filter((m) => { const s = c.stepForWorking(m); return !m.holdActive && s && s.kind === "checklist"; })
       .map((m) => ({ mid: m.id, dept: m.currentDepartment || m.stage })),
   });

@@ -13,6 +13,7 @@ import React, { useState } from "react";
 import { Check, ClipboardList, ArrowRight, Play, Timer, X, Wrench, ChevronDown, CircleCheck, Send, Clock, CirclePause } from "lucide-react";
 import { BomPhotoThumb } from "../bom/index.js";
 import { nearLimitText, summaryText, todayParts, todayText } from "./mtUx.js";
+import { MtTopActions } from "./MtTopActions.jsx";   // 2026-12-18 (owner 11:04): staff top-card actions
 
 const STEP_ICON = { accept: Check, checklist: ClipboardList, finish: ArrowRight, resume: Play };
 
@@ -64,7 +65,7 @@ export function NearLimitStrip({ rows, onDismiss, onOpen }) {
 const TONE_WORD = { bad: "is-bad", wait: "is-wait", hold: "is-bad", ok: "is-ok" };
 
 // rows: [{ key, m, title, sub, status, tone, step, run, photoUrl }]
-export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts, onToggle, showToggle, phoneOnly, maxCards = 6, today = null, workListed = false }) {
+export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts, onToggle, showToggle, phoneOnly, maxCards = 6, today = null, workListed = false, topActs = null }) {
   const list = rows || [];
   if (!isHead && !list.length) return null;
   const shown = list.slice(0, maxCards);
@@ -103,6 +104,7 @@ export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts,
                   </div>
                 </div>
                 {r.step && <NextStepButton step={r.step} onClick={r.run} data-mywork-next={r.m.id} />}
+                {topActs && <MtTopActions m={r.m} step={r.step} toAccept={!!r.toAccept} ctx={topActs} />}
               </article>
             ))}
           </div>

@@ -136,6 +136,8 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
       if (await p.locator("[data-boarding-pass]").count()) { await p.locator("[data-boarding-pass]").first().evaluate((el) => el.closest("[role=dialog], .bp-dialog")?.querySelector("[aria-label='Close'], button")?.click()).catch(() => {}); await settle(p, 600); }
     } else {
       await p.locator("[data-staff-dashboard]").first().waitFor({ timeout: 15000 }).catch(() => {});
+      // 2026-12-18 (owner 11:04, staff top-card actions): the taller "Your machines" card can push the header below the fold; measure it in view (clipping, not scroll position).
+      await p.locator("[data-staff-hero]").first().evaluate((el) => el.scrollIntoView({ block: "center" })).catch(() => {}); await settle(p, 300);
       const hero = await p.evaluate((src) => eval(`(${src})`)("[data-staff-hero] .wu-hero-dept > span"), iconProbe.toString());
       ok(tag + "1 · staff header: Mechanical with its icon", hero.length === 1 && hero[0].stage === "Mechanical" && hero[0].text === "Mechanical" && hero[0].w === 16 && hero[0].dy <= 3 && hero[0].beside && !hero[0].clipped, JSON.stringify(hero));
       const lines = await p.evaluate((src) => eval(`(${src})`)("[data-staff-dashboard] .wu-card .wu-meta > span.whitespace-nowrap"), iconProbe.toString());
