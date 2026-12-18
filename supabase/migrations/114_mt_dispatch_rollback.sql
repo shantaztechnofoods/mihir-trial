@@ -1,0 +1,10 @@
+-- 114 rollback — DOCUMENTATION ONLY. Never run automatically; never run on Live without the owner.
+-- Gate pass history lives in machine_dispatches: export it before dropping anything.
+-- BEGIN;
+-- DROP FUNCTION IF EXISTS public.undo_machine_dispatch(bigint, text);
+-- DROP FUNCTION IF EXISTS public.dispatch_machine(bigint, jsonb, text);
+-- DROP TRIGGER IF EXISTS machine_log_dispatch_guard ON public.machine_log;
+-- DROP FUNCTION IF EXISTS public.machine_log_dispatch_guard();
+-- UPDATE public.roles SET actions = actions #- '{machines,dispatch}' WHERE key IN ('Admin', 'Production Head');
+-- (keep machine_dispatches, gate_pass_counters and machine_log.dispatch: data, never dropped in a hurry)
+-- COMMIT;

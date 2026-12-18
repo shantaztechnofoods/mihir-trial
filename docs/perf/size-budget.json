@@ -161,6 +161,11 @@
    "raw": 1448,
    "gz": 1333
   },
+  "chunk:gatePassPrint": {
+   "kind": "shared",
+   "raw": 5333,
+   "gz": 3025
+  },
   "chunk:gst": {
    "kind": "shared",
    "raw": 5641,
@@ -400,6 +405,16 @@
    "kind": "page-css",
    "raw": 8742,
    "gz": 2961
+  },
+  "src/modules/machine-tracker/DispatchControls.jsx": {
+   "kind": "page",
+   "raw": 11360,
+   "gz": 4458
+  },
+  "src/modules/machine-tracker/DispatchSheet.jsx": {
+   "kind": "page",
+   "raw": 10775,
+   "gz": 4495
   },
   "src/modules/machine-tracker/Machine3DSheet.jsx": {
    "kind": "page",

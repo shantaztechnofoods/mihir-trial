@@ -90,6 +90,7 @@
   "stores": [
     "stores/attachmentsStore.js",
     "stores/checklistsStore.js",
+    "stores/dispatchStore.js",
     "stores/handoverStore.js",
     "stores/localDate.js",
     "stores/machinesStore.js",
@@ -110,6 +111,7 @@
     "shared/motion/bigMoments.js",
     "shared/motion/motion3-lists.css",
     "shared/motion/viewTransition.js",
+    "shared/printFormat.js",
     "shared/ui/Count.jsx",
     "shared/ui/PartThumb.jsx",
     "shared/ui/SignaturePad.jsx",
@@ -145,6 +147,7 @@
       "utils/handoverLogic.js",
       "utils/haptics.js",
       "utils/holdRule.js",
+      "utils/imageResize.js",
       "utils/inFlight.js",
       "utils/lazyImport.js",
       "utils/online.js",

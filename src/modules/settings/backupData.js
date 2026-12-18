@@ -56,7 +56,10 @@ export const BACKUP_TABLES = [
 // fail. The receipts themselves are backed up in pending_item_receipts.
 // mt_emergency_imports (100, 2026-12-11): Super Admin read only, and missing on a database
 // where 100 is not applied yet; the daily server backup (dbBackupCore) keeps it.
-export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "pending_receipt_requests", "db_backup_runs", "mt_emergency_imports"];
+// machine_dispatches / gate_pass_counters (114, 2026-12-18): gate_pass_counters has no grants to app users, and both are
+// missing on a database where 114 is not applied yet; the daily server backup (dbBackupCore) keeps them. The active
+// dispatch of each machine is also in machine_log.dispatch, which this download keeps.
+export const BACKUP_EXCLUDED_TABLES = ["backup_secrets", "settings", "sheet_sync_clients", "pending_receipt_requests", "db_backup_runs", "mt_emergency_imports", "machine_dispatches", "gate_pass_counters"];
 
 // 2026-12-11 (fix/backup-residuals, audit 11-7) — offline (localStorage) mode:
 // "Backup Now" saved only the first 11 erp_* keys and left out the Machine

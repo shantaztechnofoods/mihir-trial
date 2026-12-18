@@ -66,6 +66,7 @@ import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
+import { DispatchButton, DispatchPanel, isDispatched } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
@@ -144,7 +145,7 @@ function LeftToDo({ text, ...rest }) {
   );
 }
 
-export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, onSaveTrialVideo = null, onSkipTrialVideo = null, trialGroupApi = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
+export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, onSaveTrialVideo = null, onSkipTrialVideo = null, trialGroupApi = null, dispatchApi = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
   // 2026-10-30 — the BOM Outward section (an embedded OutwardPage), or null
   // when this role may not issue a BOM.
   bomSection = null,
@@ -1043,7 +1044,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
   // Machine Tracker shows ONLY machines that have STARTED production (left the rack).
   // Rack machines sit at stage "BOM Issued" and appear solely in the Production Rack View.
-  const startedAll = machineLog.filter((m) => m.stage !== "BOM Issued");
+  const startedAll = machineLog.filter((m) => m.stage !== "BOM Issued" && !isDispatched(m));   // 2026-12-18 (owner 11:18): a dispatched machine leaves the Active / Ready lists (DispatchPanel lists it)
   // What "mine" means, bucket by bucket:
   //   take in  — a handover addressed to one of my departments
   //   working  — the machine is sitting in one of my departments
@@ -2332,6 +2333,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             </div>
           );
         }} />}
+        {staffMode && <DispatchPanel machineLog={machineLog} api={dispatchApi} staff />}{/* 2026-12-18 (owner 11:18): Ready to dispatch + Dispatched, only for a login with machines.dispatch */}
 
         {/* ── Pending Jobs (2026-10-30) ──
             Every unfinished job and missing part, grouped by machine and serial
@@ -3822,6 +3824,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <LeadIcon e="📋" />Certificate
                         </button>
                       )}
+                      {isComplete && <DispatchButton machine={machine} api={dispatchApi} />}{/* 2026-12-18 (owner 11:18): Dispatch on a Ready card */}
                       {isComplete && canOpenRep("company") && (
                         <button type="button" data-card-report={machine.id} onClick={() => setReportMachineId(machine.id)} data-act="records"
                                 className="text-[11px] font-black px-3 py-1.5 rounded-lg border transition-all"
@@ -4220,6 +4223,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           )}
         </div>
         )} />}
+        {!staffMode && mtTab === "production" && <DispatchPanel machineLog={machineLog} api={dispatchApi} />}{/* 2026-12-18 (owner 11:18): Dispatched section, collapsed */}
 
       </div>
 

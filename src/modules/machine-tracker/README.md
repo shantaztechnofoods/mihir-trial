@@ -24,6 +24,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `RackEmptyAge.jsx` + `rackEmptyAge.js` + `rackEmptyAge.css` (2026-12-14 owner 17:58: an empty rack unit not filled for more than 48 h turns red, "Not filled for N days"; reads machine_log.rack_left_slot / rack_left_at, migration 108) | 18 + 59 |
 | `trialGroupRules.js` (2026-12-14: pure Trial-group helpers — members, join candidates by serial ending, who may join, group certificate block, Ready pre-check; up to 3 machines) | 125 |
 | `trialGroupHandlers.js` (2026-12-14: `handleJoinTrialGroup` / `handleLeaveTrialGroup`, DB `join_trial_group` / `leave_trial_group`, migration 104; `finishTrialWithGroup` sends a joined group to Ready with one certificate) | 120 |
+| `dispatch.js` + `dispatchHandlers.js` + `dispatchLazy.jsx` (light entry, the rest loads on demand) + `DispatchControls.jsx` + `DispatchSheet.jsx` + `gatePassPrint.js` (2026-12-18 owner 11:18, item 11: 🚚 Dispatch on a Ready card — vehicle, date, driver, transporter, invoice, address, photo, notes, signature; Dispatched section with search, Print gate pass GP-<year>-NNNN, Undo dispatch for Admin / Super Admin; `handleDispatchMachine` / `handleUndoDispatch`; data `stores/dispatchStore.js`, migration 114) | 140 + 95 + 190 + 170 + 95 |
 | `checklists.jsx` | 142 |
 | `constants.js` | 22 |
 | `handlers.js` | 1163 |

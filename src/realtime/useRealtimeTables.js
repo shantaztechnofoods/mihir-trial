@@ -58,6 +58,7 @@ export const REALTIME_TABLE_CALLBACKS = Object.freeze({
   follow_ups:             "onFollowUpsChange",
 });
 export const REALTIME_STATIC_TABLES = Object.freeze({
+  machine_dispatches:  "dispatch photo read on demand only; the live dispatch state comes with machine_log.dispatch (migration 114)",
   audit_log:           "not in the realtime publication; Audit Trail refetches itself (subscribeAudit)",
   users:               "login / users area — not in the publication (off-limits)",
   roles:               "login / users area — not in the publication (off-limits)",

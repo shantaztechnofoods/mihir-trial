@@ -30,7 +30,7 @@ export const ROLE_MODULE_ACTIONS = {
   inventory: ["add", "edit", "delete", "adjust"],
   pipeline:  ["create", "approve", "reject", "ordered", "receive", "delete"],
   outward:   ["bom", "manual", "editBOM"],
-  machines:  ["updateStage", "acceptReady"],   // acceptReady added 2026-12-15 (owner): Accept into Ready
+  machines:  ["updateStage", "acceptReady", "dispatch"],   // acceptReady added 2026-12-15 (owner): Accept into Ready
   vendors:   ["add", "edit", "delete"],
   inward:    ["submit"],
   pending:   ["fulfill", "clear"],
@@ -58,7 +58,7 @@ export const ACTION_LABELS = {
   add: "Add", edit: "Edit", delete: "Delete", adjust: "Adjust stock",
   create: "Create", approve: "Approve", reject: "Reject", ordered: "Mark ordered", receive: "Receive",
   bom: "Issue BOM", manual: "Manual issue", editBOM: "Edit BOM",
-  updateStage: "Change stage", acceptReady: "Accept into Ready", submit: "Submit", fulfill: "Fulfil", clear: "Clear", view: "View",
+  updateStage: "Change stage", acceptReady: "Accept into Ready", dispatch: "Dispatch", submit: "Submit", fulfill: "Fulfil", clear: "Clear", view: "View",
 };
 
 // Pages that can never be switched off for the super_admin key (lock-out guard).
