@@ -14,6 +14,8 @@ import { useEffect, useRef } from "react";
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { makeCoalescer } from "./coalesce.js";
+import { makeCatchUpScheduler, makeHiddenTabPauser, hiddenUnsubscribeMs, reportRealtimeSim, setExpectedRealtimeRejoin, pullRefreshCatchUp } from "./scale.js";
+import { setLiveStatus, channelStatusToLive, registerRefresher } from "./liveStatus.js";   // 2026-12-17 (owner 16:26): status + pull-to-refresh for the UI, display only
 
 // 2026-11-04 — every handler below refetches its WHOLE table. A single BOM
 // issue writes dozens of stock_movements / items rows; without coalescing,
@@ -21,8 +23,15 @@ import { makeCoalescer } from "./coalesce.js";
 // that hammers PostgREST and can land responses out of order). Events for one
 // table are now coalesced: one refetch REALTIME_DEBOUNCE_MS after the last
 // event, and never later than REALTIME_MAX_WAIT_MS after the first.
-export const REALTIME_DEBOUNCE_MS = 300;
+//
+// 2026-12-17 (scale to 200 users, phase 1) — one coalescer per REFETCH (callback),
+// not per table: items + stock_movements both reload the stock, pending-job rows +
+// part receipts both reload the jobs list, so a BOM issue that writes both tables
+// costs one refetch, not two. The window is 1–2 s (1 s quiet, at most 1.5 s, plus
+// 0–0.5 s random jitter per burst) so 200 tablets do not refetch in the same instant.
+export const REALTIME_DEBOUNCE_MS = 1000;
 export const REALTIME_MAX_WAIT_MS = 1500;
+export const REALTIME_JITTER_MS = 500;
 
 // 2026-11-04 (fix/live-sync) — the subscription map. Every table the client
 // reads is either here (live: a realtime event refetches it on every screen)
@@ -92,29 +101,43 @@ export function useRealtimeTables({
   // same catch-up refetch after the channel recovers from an error.
   const catchUpRef = useRef(null);
   cbRef.current = { onItemsChange, onMovementsChange, onPosChange, onInwardChange, onOutwardChange, onMachinesChange, onPendingChange, onHandoversChange, onPendingItemsChange, onChecklistResponsesChange, onRatingsChange, onAttachmentsChange, onBomsChange, onChecklistTemplatesChange, onSettingsChange, onVendorsChange, onFollowUpsChange };
+  // 2026-12-17 (scale, phase 1): true while the hidden-tab pause has left the
+  // channel and the rejoin has not reached SUBSCRIBED yet — the rejoin then runs
+  // the catch-up itself, AFTER the new channel is live, so no event falls between.
+  const pausedRef = useRef(false);
   useEffect(() => {
     if (!isSupabaseEnabled()) return;
     if (typeof document === "undefined" || typeof window === "undefined") return;
-    let timer = null;
-    const catchUp = (why) => {
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        timer = null;
-        console.info(`[realtime] catch-up refetch (${why})`);
-        for (const [name, cb] of Object.entries(cbRef.current)) {
-          if (typeof cb !== "function") continue;
-          try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
-        }
-      }, 400);
-    };
+    // 2026-12-17 (scale, phase 1) — 0–5 s random jitter, and never twice within
+    // 60 s (a request inside the gap runs once when the gap ends, so nothing is
+    // missed). The login hydration counts as the first catch-up. Each refetch runs
+    // once even when two tables share it (items + stock_movements → one reload).
+    const sched = makeCatchUpScheduler((why) => {
+      console.info(`[realtime] catch-up refetch (${why})`);
+      const seen = new Set();
+      for (const [name, cb] of Object.entries(cbRef.current)) {
+        if (typeof cb !== "function" || seen.has(cb)) continue;
+        seen.add(cb);
+        try { cb({ eventType: "CATCH_UP", why }); } catch (e) { console.error(`[realtime] catch-up ${name} threw`, e); }
+      }
+      reportRealtimeSim({ state: "catch-up", why });
+    }, { lastRunAt: Date.now() });
+    const catchUp = (why, opts) => sched.request(why, opts);
     catchUpRef.current = catchUp;
-    const onVis = () => { if (document.visibilityState === "visible") catchUp("visible"); };
-    const onOnline = () => catchUp("online");
+    // 2026-12-17 (watcher round 1 on #705) — pull-to-refresh (PR #700) is an explicit
+    // user request: it runs the catch-up AT ONCE ({ immediate: true }), never waiting for
+    // the 0–5 s jitter or the 60 s gap. Wake / online / rejoin keep the jittered schedule.
+    const pullRefresh = pullRefreshCatchUp(catchUp);   // = (why) => catchUp(why, { immediate: true })
+    const unregister = registerRefresher(pullRefresh);   // 2026-12-17: pull-to-refresh runs this same catch-up refetch
+    const onVis = () => { if (document.visibilityState === "visible" && !pausedRef.current) catchUp("visible"); };
+    // While the hidden-tab pause has left the channel, the rejoin catches up after SUBSCRIBED.
+    const onOnline = () => { if (!pausedRef.current) catchUp("online"); };
     document.addEventListener("visibilitychange", onVis);
     window.addEventListener("online", onOnline);
     return () => {
-      if (timer) clearTimeout(timer);
+      sched.cancel();
       catchUpRef.current = null;
+      unregister();
       document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("online", onOnline);
     };
@@ -125,69 +148,137 @@ export function useRealtimeTables({
     const c = getSupabase();
     if (!c) return;
 
-    const ch = c.channel("erp-realtime");
-    const wired = [];
-    const coalescers = [];
-    const wire = (table, cb) => {
-      if (!cb) return;
-      wired.push(table);
-      const run = makeCoalescer((payload) => {
-        try { cb(payload); } catch (e) { console.error(`[realtime:${table}] handler threw`, e); }
-      }, { wait: REALTIME_DEBOUNCE_MS, maxWait: REALTIME_MAX_WAIT_MS });
-      coalescers.push(run);
-      ch.on("postgres_changes", { event: "*", schema: "public", table }, (payload) => {
-        console.info(`[realtime:${table}]`, payload?.eventType, payload?.new?.id || payload?.old?.id);
-        run(payload);
-      });
-    };
-    // The 5 inventory-critical tables (per spec) + machine/pending for live workflow sync.
-    wire("items",            onItemsChange);
-    wire("stock_movements",  onMovementsChange);
-    wire("purchase_orders",  onPosChange);
-    wire("inward_log",       onInwardChange);
-    wire("outward_log",      onOutwardChange);
-    wire("audit_log",        onAuditChange);
-    wire("machine_log",      onMachinesChange);
-    wire("pending_log",      onPendingChange);
-    // handover_events — the department-to-department baton.
-    //
-    // This was the one table in the workflow with no subscription, and the
-    // omission was invisible on a desktop where people reload all day. On the
-    // factory floor it is not: Assembly sends a machine on, and the tablet
-    // standing in Mechanical goes on showing nothing at all until somebody
-    // thinks to pull-to-refresh. The receiving department cannot accept work it
-    // cannot see. Wiring it is the difference between a shared tablet being a
-    // live queue and being a stale screenshot.
-    wire("handover_events",  onHandoversChange);
-    // Migration 053 — pending jobs, checklist responses, ratings and
-    // attachments: raised on one tablet, read on the next department's.
-    wire("pending_handover_items", onPendingItemsChange);
-    wire("checklist_responses",    onChecklistResponsesChange);
-    wire("department_ratings",     onRatingsChange);
-    wire("machine_attachments",    onAttachmentsChange);
-    // Part receipts are folded into the pending-items list (fetchPendingItems).
-    wire("pending_item_receipts",  onPendingItemsChange);
-    // 2026-11-04 (fix/live-sync) — the five tables added to the publication.
-    wire("bom_definitions",        onBomsChange);
-    wire("checklist_templates",    onChecklistTemplatesChange);
-    wire("settings",               onSettingsChange);
-    wire("vendors",                onVendorsChange);
-    wire("follow_ups",             onFollowUpsChange);
+    // 2026-12-17 (scale, phase 1) — the channel can be left and joined again
+    // (hidden-tab pause). `gen` numbers each join: an event or status from an
+    // older channel is ignored, so a channel that is still closing can never
+    // double an update. A rejoin uses a new topic name, never the closing one.
+    let gen = 0;
+    let ch = null;
+    let coalescers = [];
+    let rejoining = false;
+    let slowRejoin = null;
+    let disposed = false;
+    const join = () => {
+      const my = ++gen;
+      const chan = c.channel(my === 1 ? "erp-realtime" : `erp-realtime-${my}`);
+      const wired = [];
+      const runs = new Map();   // callback → its coalescer (shared by the tables that reload the same list)
+      const wire = (table, cb) => {
+        if (!cb) return;
+        wired.push(table);
+        let run = runs.get(cb);
+        if (!run) {
+          run = makeCoalescer((payload) => {
+            try { cb(payload); } catch (e) { console.error(`[realtime:${table}] handler threw`, e); }
+          }, { wait: REALTIME_DEBOUNCE_MS, maxWait: REALTIME_MAX_WAIT_MS, jitter: REALTIME_JITTER_MS });
+          runs.set(cb, run);
+        }
+        chan.on("postgres_changes", { event: "*", schema: "public", table }, (payload) => {
+          if (my !== gen || disposed) return;
+          console.info(`[realtime:${table}]`, payload?.eventType, payload?.new?.id || payload?.old?.id);
+          run(payload);
+        });
+      };
+      // The 5 inventory-critical tables (per spec) + machine/pending for live workflow sync.
+      wire("items",            onItemsChange);
+      wire("stock_movements",  onMovementsChange);
+      wire("purchase_orders",  onPosChange);
+      wire("inward_log",       onInwardChange);
+      wire("outward_log",      onOutwardChange);
+      wire("audit_log",        onAuditChange);
+      wire("machine_log",      onMachinesChange);
+      wire("pending_log",      onPendingChange);
+      // handover_events — the department-to-department baton.
+      //
+      // This was the one table in the workflow with no subscription, and the
+      // omission was invisible on a desktop where people reload all day. On the
+      // factory floor it is not: Assembly sends a machine on, and the tablet
+      // standing in Mechanical goes on showing nothing at all until somebody
+      // thinks to pull-to-refresh. The receiving department cannot accept work it
+      // cannot see. Wiring it is the difference between a shared tablet being a
+      // live queue and being a stale screenshot.
+      wire("handover_events",  onHandoversChange);
+      // Migration 053 — pending jobs, checklist responses, ratings and
+      // attachments: raised on one tablet, read on the next department's.
+      wire("pending_handover_items", onPendingItemsChange);
+      wire("checklist_responses",    onChecklistResponsesChange);
+      wire("department_ratings",     onRatingsChange);
+      wire("machine_attachments",    onAttachmentsChange);
+      // Part receipts are folded into the pending-items list (fetchPendingItems).
+      wire("pending_item_receipts",  onPendingItemsChange);
+      // 2026-11-04 (fix/live-sync) — the five tables added to the publication.
+      wire("bom_definitions",        onBomsChange);
+      wire("checklist_templates",    onChecklistTemplatesChange);
+      wire("settings",               onSettingsChange);
+      wire("vendors",                onVendorsChange);
+      wire("follow_ups",             onFollowUpsChange);
 
-    // supabase-js rejoins a dropped channel by itself, but events sent while
-    // it was down are not replayed — refetch once when it comes back.
-    let hadError = false;
-    ch.subscribe((status, err) => {
-      if (status === "SUBSCRIBED") {
-        console.info(`[realtime] subscribed to ${wired.length} tables:`, wired.join(", "));
-        if (hadError) { hadError = false; try { catchUpRef.current?.("resubscribed"); } catch {} }
-      }
-      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") { hadError = true; console.warn(`[realtime] channel ${status} (auto-retrying)`, err?.message || err); }
+      // supabase-js rejoins a dropped channel by itself, but events sent while
+      // it was down are not replayed — refetch once when it comes back.
+      let hadError = false;
+      // PR #700 Live pill: every join (the first one AND the rejoin after the hidden-tab
+      // leave) starts as "connecting", so the pill never says Live before SUBSCRIBED.
+      setLiveStatus("connecting");
+      chan.subscribe((status, err) => {
+        if (my !== gen || disposed) return;   // an older (left) channel's CLOSED never reaches the pill
+        { const live = channelStatusToLive(status); if (live) setLiveStatus(live); }   // 2026-12-17 (owner 16:26): MT "Live" pill
+        if (status === "SUBSCRIBED") {
+          console.info(`[realtime] subscribed to ${wired.length} tables:`, wired.join(", "));
+          if (rejoining) {
+            // Back from the hidden-tab pause: the new channel is live — now catch up once.
+            rejoining = false; hadError = false; pausedRef.current = false;
+            setExpectedRealtimeRejoin(false);   // the planned rejoin is done (see scale.js §4)
+            clearTimeout(slowRejoin); slowRejoin = null;
+            try { catchUpRef.current?.("rejoined"); } catch {}
+          } else if (hadError) { hadError = false; try { catchUpRef.current?.("resubscribed"); } catch {} }
+        }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") { hadError = true; console.warn(`[realtime] channel ${status} (auto-retrying)`, err?.message || err); }
+      });
+      ch = chan;
+      coalescers = [...runs.values()];
+      reportRealtimeSim({ state: "live", gen: my });
+    };
+    const leave = () => {
+      for (const r of coalescers) { try { r.cancel(); } catch {} }
+      coalescers = [];
+      const old = ch;
+      ch = null;
+      gen++;   // anything still arriving on the old channel is ignored
+      if (old) { try { Promise.resolve(c.removeChannel(old)).catch(() => {}); } catch {} }
+    };
+    join();
+
+    // 2026-12-17 (scale, phase 1) — a tab hidden for 2 minutes leaves the channel
+    // (the socket then closes by itself); visible again → rejoin, then catch up.
+    const pauser = makeHiddenTabPauser({
+      hideAfterMs: hiddenUnsubscribeMs(),
+      // setExpectedRealtimeRejoin(true): the socket closing now and connecting again on wake
+      // is EXPECTED — PR #698's self-heal reporter reads isExpectedRealtimeRejoin() (scale.js §4).
+      onPause: () => { pausedRef.current = true; setExpectedRealtimeRejoin(true); leave(); console.info("[realtime] tab hidden 2 min — left the channel"); reportRealtimeSim({ state: "paused" }); },
+      onResume: () => {
+        rejoining = true;
+        join();
+        // Not SUBSCRIBED in 10 s (weak Wi-Fi)? Refresh the lists anyway; the
+        // channel keeps retrying and catches up again when it is back.
+        clearTimeout(slowRejoin);
+        slowRejoin = setTimeout(() => { slowRejoin = null; if (disposed || !rejoining) return; pausedRef.current = false; setExpectedRealtimeRejoin(false); try { catchUpRef.current?.("rejoin-slow"); } catch {} }, 10000);
+      },
     });
+    const hasDoc = typeof document !== "undefined";
+    const onVis = () => { if (document.visibilityState === "hidden") pauser.hidden(); else pauser.visible(); };
+    if (hasDoc) {
+      document.addEventListener("visibilitychange", onVis);
+      if (document.visibilityState === "hidden") pauser.hidden();
+    }
 
     return () => {
-      for (const r of coalescers) { try { r.cancel(); } catch {} }
-      try { c.removeChannel(ch); } catch {}
+      disposed = true;
+      pauser.dispose();
+      if (hasDoc) document.removeEventListener("visibilitychange", onVis);
+      clearTimeout(slowRejoin);
+      pausedRef.current = false;
+      setExpectedRealtimeRejoin(false);
+      leave();
     };
   }, [onItemsChange, onMovementsChange, onPosChange, onInwardChange, onOutwardChange, onAuditChange, onMachinesChange, onPendingChange, onHandoversChange, onPendingItemsChange, onChecklistResponsesChange, onRatingsChange, onAttachmentsChange, onBomsChange, onChecklistTemplatesChange, onSettingsChange, onVendorsChange, onFollowUpsChange]);
 }

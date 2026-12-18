@@ -9,7 +9,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
-const page = read("src/modules/machine-tracker/MachinePage.jsx");
+// 2026-12-17: the Report-issue and Start-production / Fill-rack sheets moved verbatim out of MachinePage.jsx
+// (pure move, size cap) — read together, so every assertion below is unchanged.
+const page = read("src/modules/machine-tracker/MachinePage.jsx") + "\n" + read("src/modules/machine-tracker/RaiseIssueModal.jsx") + "\n" + read("src/modules/machine-tracker/StartProductionModals.jsx");
 
 test("Accept / Finish & Transfer / Hold / Report issue sheets are focus-managed dialogs with a name", () => {
   assert.match(page, /import \{ FocusDialog \} from "\.\.\/\.\.\/shared\/ui\/useDialogFocus\.js";/);

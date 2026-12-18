@@ -178,11 +178,16 @@ function moveMode(baseSha) {
     return m ? `import(${q}${m[1]}${q})` : all;
   });
   const wiringLines = [], wiringBad = [];
+  // E. component extraction: per head file, the wiring lines to take out (filled below, before A is counted)
+  const extractWiring = new Map();
   const linesOf = (file, code, readF, side) => {
     const code2 = [], comments = [];
-    const w = phaseCWiring(file, nonImportLines(code));
+    const w = phaseCWiring(file, codeLinesOf(code));
     if (side === "head") { wiringLines.push(...w.wiring.map((l) => `${file}: ${l.trim()}`)); wiringBad.push(...w.bad); }
+    const drop = side === "head" ? [...(extractWiring.get(file) || [])] : [];
     for (const l of w.keep) {
+      const k = drop.indexOf(l.trimEnd());
+      if (k >= 0) { drop.splice(k, 1); continue; }
       if (!l.trim()) continue;
       if (isComment(l)) { comments.push(l.trim()); continue; }
       code2.push(norm(lazyIndex(".", file, l, readF)));
@@ -229,8 +234,70 @@ function moveMode(baseSha) {
     metadataOnly.add(SC);
     if (scOk) wiringLines.push(...codeL.map((l) => `${SC}: ${l.trim()}`));
   }
+  // E. Component extraction (2026-12-17, MachinePage.jsx size cap): a JSX block moved out of a screen file
+  // into a NEW module-local file, its lines verbatim (same indentation). The only lines allowed to be new:
+  //   new file   `export function Name({ a, b, c }) {` … `}` (identifier list only; the `}` is the next
+  //              column-0 `}`), plus `  return (` / `  );` directly inside it when the moved block was
+  //              plain JSX. No other code line may sit outside these components.
+  //   importer   `{cond && <Name a={a} b={b} c={c} />}` — one line, every prop passes the same-named
+  //              identifier, the prop list equals the header's list, and the file imports the new file.
+  // The importer's base side gives up exactly the old wrapper pair at the same indentation:
+  //   IIFE form  `{cond && (() => {` + `})()}`   (component without `return (`, the body keeps its own return)
+  //   JSX form   `{cond && (` + `)}`             (component with the `return (` / `);` frame)
+  // so no expression, prop rename or logic can enter through these shapes.
+  const COMP_HEAD = /^export function ([A-Z][\w$]*)\(\{ ([A-Za-z_$][\w$]*(?:, [A-Za-z_$][\w$]*)*) \}\) \{$/;
+  const CALL_SITE = /^(\s*)\{([A-Za-z_$][\w$]*) && <([A-Z][\w$]*)((?: [A-Za-z_$][\w$]*=\{[A-Za-z_$][\w$]*\})+) \/>\}$/;
+  const comps = new Map(), extractions = [], extractBad = [], excuse = [];
+  for (const x of addedInfo.filter(moduleLocal)) {
+    const ls = codeLinesOf(readHead(x.f)).map((l) => l.trimEnd());
+    let found = 0;
+    for (let i = 0; i < ls.length; i++) {
+      const m = ls[i].match(COMP_HEAD);
+      if (!m) continue;
+      const j = ls.findIndex((l, k) => k > i && l === "}");
+      if (j < 0) { extractBad.push(`${x.f}: ${m[1]} is not closed by a column-0 }`); continue; }
+      const jsx = ls[i + 1] === "  return (";
+      if (jsx && ls[j - 1] !== "  );") { extractBad.push(`${x.f}: ${m[1]} opens \`  return (\` but does not end with \`  );\``); continue; }
+      const w = [ls[i], ls[j], ...(jsx ? ["  return (", "  );"] : [])];
+      extractWiring.set(x.f, [...(extractWiring.get(x.f) || []), ...w]);
+      comps.set(m[1], { file: x.f, props: m[2].split(", "), form: jsx ? "jsx" : "iife", from: i, to: j, sites: 0 });
+      found++;
+    }
+    if (!found) continue;
+    // nothing but these components (comments / blanks aside) may live in the file
+    const inside = (k) => [...comps.values()].some((c) => c.file === x.f && k >= c.from && k <= c.to);
+    ls.forEach((l, k) => { if (l.trim() && !isComment(l) && !inside(k)) extractBad.push(`${x.f}: code outside an extracted component: ${l.trim().slice(0, 100)}`); });
+  }
+  if (comps.size) for (const g of headFiles) {
+    const src = readHead(g);
+    if (!src || !/ && <[A-Z]/.test(src)) continue;
+    for (const l of codeLinesOf(src).map((s) => s.trimEnd())) {
+      const m = l.match(CALL_SITE);
+      if (!m || !comps.has(m[3])) continue;
+      const c = comps.get(m[3]);
+      const pairs = m[4].trim().split(" ").map((p) => p.match(/^([\w$]+)=\{([\w$]+)\}$/));
+      const sameNames = pairs.every((p) => p && p[1] === p[2]);
+      const names = pairs.map((p) => p && p[1]);
+      const sameList = JSON.stringify([...names].sort()) === JSON.stringify([...c.props].sort());
+      const imports = importersOf(c.file).includes(g);
+      if (!sameNames || !sameList || !imports) { extractBad.push(`${g}: call site of ${m[3]} ${!imports ? "is in a file that does not import it" : !sameNames ? "passes a prop under another name" : "passes other props than the component takes"}`); continue; }
+      c.sites++;
+      extractWiring.set(g, [...(extractWiring.get(g) || []), l]);
+      const pair = c.form === "iife" ? [`${m[1]}{${m[2]} && (() => {`, `${m[1]}})()}`] : [`${m[1]}{${m[2]} && (`, `${m[1]})}`];
+      excuse.push({ file: g, lines: pair });
+      extractions.push(`${m[3]} (${c.file}, ${c.form === "iife" ? "IIFE block" : "JSX block"}) ← ${g}: \`{${m[2]} && <${m[3]} … />}\`, ${c.props.length} same-named props`);
+    }
+  }
+  for (const [n, c] of comps) if (c.sites !== 1) extractBad.push(`${n}: ${c.sites} call sites (exactly one allowed)`);
   const A = [], B = [], cA = [], cB = [];
-  for (const f of baseFiles.filter((x) => !(svMeta && x === SV))) { const r = linesOf(f, readBase(f), readBase, "base"); A.push(...r.code); cA.push(...r.comments); }
+  for (const f of baseFiles.filter((x) => !(svMeta && x === SV))) {
+    const r = linesOf(f, readBase(f), readBase, "base");
+    for (const e of excuse.filter((x) => x.file === f)) for (const l of e.lines) {
+      const k = r.code.indexOf(l);
+      if (k < 0) extractBad.push(`${f}: base has no \`${l.trim()}\` for the extracted block`); else r.code.splice(k, 1);
+    }
+    A.push(...r.code); cA.push(...r.comments);
+  }
   for (const f of headFiles.filter((x) => !metadataOnly.has(x))) { const r = linesOf(f, readHead(f), readHead, "head"); B.push(...r.code); cB.push(...r.comments); }
   const d = diff(multiset(A), multiset(B));
   const dc = diff(multiset(cA), multiset(cB));
@@ -285,9 +352,24 @@ function moveMode(baseSha) {
   say2(`- ${wiringLines.length} wiring line(s) in the working tree, all in the allowed shapes (identifier lists only; not counted in A on either side)`);
   for (const l of wiringLines.filter((x) => !/^\S+: [A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)*\s*,?$/.test(x))) say2(`  - \`${l.slice(0, 160)}\``);
   say2();
+  say2(`## E. Component extractions (a JSX block moved verbatim into a new module-local file)`);
+  say2();
+  if (extractBad.length) good = false;
+  for (const b of extractBad) say2(`- BAD: ${b}`);
+  if (!extractions.length && !extractBad.length) say2(`- none`);
+  for (const e of extractions) say2(`- ${e}`);
+  if (extractions.length) say2(`- wiring taken out of A: each component's \`export function Name({ … }) {\` / \`}\` (and \`return (\` / \`);\` for a JSX block), each call site, and the old wrapper pair on the base side`);
+  say2();
   say2(`**Result: ${good ? "PURE MOVE — every code line accounted for" : "FAILED — see above"}**`);
   if (WRITE) fs.writeFileSync(path.join(ROOT, "docs/MOVE-ACCOUNTING.md"), report.join("\n") + "\n");
   return good ? 0 : 1;
+}
+
+// Lines that carry code: not part of an import statement, and not a one-line re-export
+// `export { a, b } from "./x.js";` (a binding like an import — no logic; module-move mode only).
+const REEXPORT = /^export \{[^}]*\} from ["'][^"']+["'];?\s*(\/\/.*)?$/;
+function codeLinesOf(code) {
+  return nonImportLines(code).filter((l) => !REEXPORT.test(l));
 }
 
 // Lines that are not part of an import statement. Import statements start at

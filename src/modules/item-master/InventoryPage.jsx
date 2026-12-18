@@ -24,6 +24,7 @@ import { LineChart } from "lucide-react";
 import { localIsoDate } from "../../stores/localDate.js";
 import { IDLE_DAYS, idleStatus, idleSummary, lastMovementByCode } from "../../utils/idleStock.js";
 import { itemVendorName } from "./itemVendor.js";
+import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -933,10 +934,16 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
               <thead>
                 <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
                   {cols.map(({ col, label }) => (
-                    <th key={label}
-                        onClick={col ? () => toggleSort(col) : undefined}
+                    // fix/ui-a11y-hunt-17dec (owner 2026-12-17 16:40): a sortable header is a real <button>
+                    // (Tab + Enter / Space) and the <th> says the sort order (aria-sort). Same look.
+                    <th key={label} aria-sort={col ? (sortCol === col ? (sortDir === "asc" ? "ascending" : "descending") : "none") : undefined}
                         className={`text-left text-[10px] font-semibold text-slate-600 uppercase tracking-[0.06em] px-4 py-3 ${col ? "cursor-pointer hover:text-slate-900 select-none" : ""}`}>
-                      {label}{col && sortIcon(col)}
+                      {col ? (
+                        <button type="button" onClick={() => toggleSort(col)} className="text-left cursor-pointer select-none"
+                                style={{ font: "inherit", color: "inherit", letterSpacing: "inherit", textTransform: "inherit" }}>
+                          {label}{col && sortIcon(col)}
+                        </button>
+                      ) : label}
                     </th>
                   ))}
                 </tr>
@@ -1130,18 +1137,18 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         </div>
       )}
 
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
+      <PageToastLive>{toast && (
+        <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
              style={{ background: "var(--surface-raised)", border: `1px solid ${toast.status === "critical" ? "rgba(239,68,68,0.45)" : toast.status === "warning" ? "rgba(217, 119, 6,0.45)" : "rgba(34,197,94,0.45)"}`, boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg">{toast.status === "critical" ? "🔴" : toast.status === "warning" ? "🟠" : "✅"}</span>
           <div>
             <div className="text-xs font-black text-slate-900">{toast.name} added</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Category: {toast.machine}</div>
+            <div className="text-xs text-slate-500 mt-0.5">Category: {toast.machine}</div>
           </div>
           <StatusBadge status={toast.status} />
-          <button onClick={() => setToast(null)} className="ml-1 w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:text-slate-500 text-[10px]">✕</button>
+          <button onClick={() => setToast(null)} aria-label="Close message" className="ml-1 w-5 h-5 rounded flex items-center justify-center text-slate-600 hover:text-slate-500 text-[10px]">✕</button>
         </div>
-      )}
+      )}</PageToastLive>
     </div>
   );
 }

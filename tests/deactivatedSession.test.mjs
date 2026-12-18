@@ -84,7 +84,7 @@ test("AuthContext re-checks on refocus and every ~5 min while visible", () => {
   assert.match(auth, /decideAccountCheck\(\{/);
   assert.match(auth, /addEventListener\("visibilitychange", onVisibility\)/);
   assert.match(auth, /addEventListener\("focus", onFocus\)/);
-  assert.match(auth, /setInterval\(\(\) => \{ if \(isVisible\(\)\) checkAccount\(\{ force: true \}\); \}, ACCOUNT_RECHECK_MS\)/);
+  assert.match(auth, /setInterval\(\(\) => \{ if \(isVisible\(\)\) checkAccount\(\{ trigger: "timer" \}\); else missedTick = true; \}, ACCOUNT_RECHECK_MS\)/);
   assert.match(auth, /removeEventListener\("visibilitychange", onVisibility\)/);
   // checkAccount signs out only after decideAccountCheck said "signout"
   const chk = auth.slice(auth.indexOf("const checkAccount"), auth.indexOf("accountCheckRef.current = checkAccount"));

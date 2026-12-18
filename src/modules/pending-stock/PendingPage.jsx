@@ -11,6 +11,7 @@ import { cleanRows } from "../../utils/safeList.js";
 import { displayDay } from "../../shared/displayDay.js";
 import "./pending-stock.css";
 import { PartsArrivedPanel } from "./PartsArrivedPanel.jsx";   // 2026-12-16: Parts arrived for machines — Issue now
+import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 // Read-only "when will it come" chip on a short line (owner, 5 Dec 2026:
 // show only, never block). Colours: ok = green, warn = amber, bad = red.
@@ -376,17 +377,17 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
   return (
     <div className="flex-1 overflow-y-auto">
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
+      <PageToastLive>{toast && (
+        <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
              style={{ background: "var(--surface-raised)", border: `1px solid ${toast.type === "error" ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.45)"}`, boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg">{toast.type === "error" ? "⚠️" : "✅"}</span>
           <div>
             <div className="text-xs font-bold text-slate-900">{toast.text}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">{toast.sub}</div>
+            <div className="text-xs text-slate-500 mt-0.5">{toast.sub}</div>
           </div>
           <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
-      )}
+      )}</PageToastLive>
 
       {BOMModal}
 

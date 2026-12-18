@@ -44,6 +44,7 @@ import { focusMachineCard } from "../../shared/ui/focusCard.js";   // 2026-12-15
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
+import { RaiseIssueModal } from "./RaiseIssueModal.jsx"; import { FillSlotModal, StartProdModal } from "./StartProductionModals.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap)
 import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
@@ -71,7 +72,8 @@ import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast bo
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
-import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js";   // 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
+import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
+import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList, lateList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -1303,7 +1305,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-12-15 (owner item 5) — drawer checklist (JobChecklist.jsx); a tick only where the per-row done button shows (same canCompleteJob gate).
   const pickFor = (st) => (sameId(st.mid, jobsDrawer) ? st : { mid: jobsDrawer, ids: [], open: [] });
   const setPick = (fn) => setJobsPick((prev) => ({ ...fn(pickFor(prev)), mid: jobsDrawer }));
-  const renderCheckGroup = (m, list, key) => <JobChecklistGroup key={key} machine={m} list={list} pick={pickFor(jobsPick)} setPick={setPick} canTick={(p) => !!onResolvePendingItem && jobCanBulkDone(p, canCompleteJob)} renderActions={jobActions} renderDetail={jobDetail} renderOrigin={jobOrigin} />;
+  const renderCheckGroup = (m, list, key) => <JobChecklistGroup key={key} machine={m} list={list} pick={pickFor(jobsPick)} setPick={setPick} canTick={(p) => !!onResolvePendingItem && jobCanBulkDone(p, canCompleteJob)} renderActions={jobActions} renderDetail={jobDetail} renderOrigin={jobOrigin} photoFor={partPhotoFor(items)} />;
   const renderJobGroup = (m, list, key) => {
     return (
                   <div key={key} className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
@@ -1959,11 +1961,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // Take (the handlers refuse them anyway), and the same Hold /
           // Release button for the same permission.
           const canHoldM = canHoldAny;
-          const holdBadge = (m) => (m && m.holdActive) ? (
+          const holdBadge = (m) => (m && m.holdActive) ? (<>
             <div data-staff-hold-badge={m.id} className="wu-hold-badge" style={{ flexWrap: "wrap" }}>
               <LeadIcon e="⏸" />ON HOLD{m.holdReason ? ` · ${m.holdReason}` : ""}<HoldMetaLine hold={holdInfo(m, allUsers)} mid={m.id} />{/* 2026-12-14 (owner 11:54): + department, who, since */}
-            </div>
-          ) : null;
+            </div>{canReleaseMachine(m) && <PartArrivedHoldLine machine={m} items={items} jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} big onRelease={() => setHoldModal({ machine: m, release: true, reason: "", chip: "", busy: false, error: "" })} />}{/* 2026-12-17 (owner 16:26): part here → offer the existing Release sheet */}
+          </>) : null;
           const remarksOf = (m) => (m ? machineRemarks({ machine: m, items: pendingHandoverItems, checklistResponses }) : []);
           // 2026-11-06 MT UX pack — a held machine's ONE next step is Resume
           // (same Release ON HOLD modal); putting on hold is a quiet secondary.
@@ -2030,7 +2032,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {isProdHead ? "Production Head" : `Your department${myDepartments.length === 1 ? "" : "s"}:`}
                     </span>
                     <span className="wu-hero-dept">
-                      {isProdHead ? "Rack release" : myDepartments.join(", ")}
+                      {isProdHead ? <><StageIcon stage="Rack" size={16} />Rack release</> : myDepartments.map((d, i) => <React.Fragment key={`${d}-${i}`}>{i ? ", " : ""}<span className="whitespace-nowrap"><StageIcon stage={d} size={16} />{d}</span></React.Fragment>)}
                     </span>
                     {currentUser?.fullName && <span className="wu-hero-name">{currentUser.fullName}</span>}
                   </div>
@@ -2078,7 +2080,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
-                              {m.bomLabel || ""}{m.rackSlot ? ` · ${slotLabel(m.rackSlot)}` : " · on the rack"} · to {h.toDepartment}
+                              {m.bomLabel || ""}{m.rackSlot ? ` · ${slotLabel(m.rackSlot)}` : " · on the rack"} · to <span className="whitespace-nowrap"><StageIcon stage={h.toDepartment} />{h.toDepartment}</span>
                             </div>
                           </div>)}
                           {/* The release itself happens only in the Rack View
@@ -2111,7 +2113,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
-                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}<span className="whitespace-nowrap">{m?.rackSlot ? `Rack ${slotLabel(m.rackSlot)}` : "on the rack"}</span>
+                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}<span className="whitespace-nowrap"><StageIcon stage="Rack" />{m?.rackSlot ? `Rack ${slotLabel(m.rackSlot)}` : "on the rack"}</span>
                             </div>
                             {holdBadge(m)}
                           </div>)}
@@ -2153,7 +2155,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
-                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}from {h.fromDepartment}{waited ? ` · waiting ${waited}` : ""}
+                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}from <span className="whitespace-nowrap"><StageIcon stage={h.fromDepartment} />{h.fromDepartment}</span>{waited ? ` · waiting ${waited}` : ""}
                             </div>
                             {stageLine(h.toDepartment)}
                             {late && <div className="wu-note wu-note-bad"><LeadIcon e="🚦" />ON HOLD — accept deadline passed</div>}
@@ -2190,7 +2192,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <Card key={m.id} mid={m.id}>
                           {withPhoto(m, null, <div>
                             <div className="wu-title">{titleOf(m)}</div>
-                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in {dept}</div>
+                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in <span className="whitespace-nowrap"><StageIcon stage={dept} />{dept}</span></div>
                             {stageLine(dept)}
                             <div className="flex items-center gap-2 flex-wrap mt-2">
                               {t && (
@@ -2800,9 +2802,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const cards = [
             { key: "pendingAccept", tab: "transfer",   label: "Pending Acceptance", value: pendingAccept.length,   sub: "waiting for next dept",   color: "#b45309", strip: "status-strip-yellow" },
             { key: "hold",          tab: "transfer",   label: "On HOLD",            value: onHold.length,          sub: "overdue or put on hold",    color: "#dc2626", strip: "status-strip-red" },
-            { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple" },
+            { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple", stage: "Rack" },
             { key: "active",        tab: "production", label: "Active Builds",      value: active.length,          sub: "in production",           color: "#b45309", strip: "status-strip-blue" },
-            { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green" },
+            { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green", stage: "Ready" },
             { key: "jobs",          tab: "pending",    label: "Pending Jobs",       value: openJobsScoped.length,  sub: "parts & work still open", color: "#b91c1c", strip: "status-strip-red" },
           ];
           return (
@@ -2819,7 +2821,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           className={`kpi-tile status-strip ${c.strip} text-left`} data-ready-count={c.key === "completed" ? c.value : undefined}
                           style={isOn ? { borderColor: c.color, boxShadow: `0 0 0 1px ${c.color}, 0 4px 16px -4px ${c.color}55` } : {}}>
                     <div className="flex items-center justify-between mb-2">
-                      <div className="mt-kpi-label text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: c.color }}>{c.label}</div>
+                      <div className="mt-kpi-label text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: c.color }}>{c.stage && <StageIcon stage={c.stage} size={14} />}{c.label}</div>
                       <span className="w-2 h-2 rounded-full" style={{ background: c.color }} />
                     </div>
                     <div className="mt-kpi-value text-[26px] font-extrabold leading-none tabular-nums tracking-[-0.02em]" style={{ color: c.color }}><Count value={c.value} intro="mt" delta /></div>
@@ -3574,6 +3576,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
                     {/* 2026-12-14 (owner 11:54 / 11:57) — a full-width red ON HOLD banner (department, reason, who, since) and the checklist remarks travelling with the machine. */}
                     {!isComplete && cardHold && <HoldBanner hold={cardHold} mid={machine.id} />}
+                    {!isComplete && machine.holdActive && canReleaseMachine(machine) && <PartArrivedHoldLine machine={machine} items={items} jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} onRelease={() => setHoldModal({ machine, release: true, reason: "", busy: false, error: "" })} />}{/* 2026-12-17 (owner 16:26): "Part has arrived — you can release the hold" (same gate + sheet as Release hold) */}
                     {cardRemarks.length > 0 && <RemarksNote remarks={cardRemarks} mid={machine.id} onMore={() => setJobsSheet(machine.id)} />}
                     {/* Actions — max-w-full so the row wraps on a phone instead
                         of being clipped by the card's overflow-hidden. */}
@@ -3798,10 +3801,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           the same drawer with Part received. Display only. */}
                       {notIssuedOpenFor(machine).length > 0 && (
                         <button type="button" data-card-missing={machine.id} onClick={() => setJobsDrawer(machine.id)}
-                                className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border text-left"
+                                className="mt-missing-chip text-[10px] font-bold px-2.5 py-1.5 rounded-lg border text-left"
                                 style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.35)", color: "#b45309" }}
                                 title={notIssuedOpenFor(machine).map(missingLabel).join(", ")}>
-                          Missing: {notIssuedOpenFor(machine).slice(0, 2).map(missingLabel).join(", ")}{notIssuedOpenFor(machine).length > 2 ? ` +${notIssuedOpenFor(machine).length - 2} more` : ""}
+                          <MissingPhotos jobs={notIssuedOpenFor(machine)} photoFor={partPhotoFor(items)} /><span className="mt-missing-text">Missing: {notIssuedOpenFor(machine).slice(0, 2).map(missingLabel).join(", ")}{notIssuedOpenFor(machine).length > 2 ? ` +${notIssuedOpenFor(machine).length - 2} more` : ""}</span>
                         </button>
                       )}
                       {/* 2026-11-02 — completed jobs stay visible: the same drawer shows who completed what, and when. */}
@@ -3870,7 +3873,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <div className="px-5 pb-5 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
                     {/* 2026-12-14 (owner 11:57) — the machine detail shows the same overview as the Pending jobs sheet. */}
                     <div className="mjs-inline" data-detail-jobs-overview={machine.id}><div className="mjs-inline-t">Pending jobs · parts and departments</div>
-                      <MachineJobsBody view={machineJobsView({ machine, items: pendingHandoverItems, checklistResponses, users: allUsers })} users={allUsers} canReceive={canReceiveJob} onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} /></div>
+                      <MachineJobsBody view={machineJobsView({ machine, items: pendingHandoverItems, checklistResponses, users: allUsers })} users={allUsers} photoFor={partPhotoFor(items)} canReceive={canReceiveJob} onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                       {/* ── Phase 1 — Production report ──
                           Where this machine stalled and why, pulled from data
@@ -4637,7 +4640,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           when the machine has no job left. */}
       {/* 2026-12-14 (owner 11:57) — one machine's Pending jobs sheet: parts | departments; Part received opens the same dialog as everywhere (on top). */}
       {jobsSheet != null && (() => { const m = (machineLog || []).find((x) => sameId(x.id, jobsSheet)) || null; return m ? (
-        <MachineJobsSheet machine={m} users={allUsers} view={machineJobsView({ machine: m, items: pendingHandoverItems, checklistResponses, users: allUsers })} canReceive={canReceiveJob}
+        <MachineJobsSheet machine={m} users={allUsers} photoFor={partPhotoFor(items)} view={machineJobsView({ machine: m, items: pendingHandoverItems, checklistResponses, users: allUsers })} canReceive={canReceiveJob}
                           onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} onOpenAll={() => { setJobsSheet(null); setJobsDrawer(m.id); }} onClose={() => setJobsSheet(null)} />) : null; })()}
       {jobsDrawer != null && (() => {
         const m = machineLog.find((x) => sameId(x.id, jobsDrawer)) || null;
@@ -4757,7 +4760,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               <p className="text-[11px] text-slate-500 mb-3">
                 {m?.bomKey || "Machine"}{m?.serialNo ? ` · S/N ${m.serialNo}` : ""}{p.assignedDepartment ? ` · ${p.assignedDepartment}` : ""}
               </p>
-              <div className="rounded-lg px-3 py-2 mb-3 text-[11.5px] text-slate-700" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+              <div className="flow-root rounded-lg px-3 py-2 mb-3 text-[11.5px] text-slate-700" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>{isReceive && <PartThumb src={partPhotoFor(items)(p)} size={40} className="mt-recv-photo" />}
                 <div className="font-semibold">{p.description}</div>
                 {p.itemCode && <div className="text-[10.5px] text-slate-500 mt-0.5">Part <span className="font-mono font-bold text-slate-700">{p.itemCode}</span>{p.itemName ? ` · ${p.itemName}` : ""}{p.qty != null ? ` · qty ${p.qty}` : ""}</div>}
                 <JobHistory item={p} users={allUsers} compact />
@@ -4895,320 +4898,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           Raises a pending item against the department that must come and fix
           it. The machine does not move; the responsible department is called
           to it. Tracking only — it never blocks Finish & Transfer. */}
-      {raiseModal && (() => {
-        const m = raiseModal.machine;
-        const here = m.currentDepartment || m.stage;
-        // Any production department except the one reporting — you do not call
-        // yourself. "BOM Issued" and "Ready" are not departments that do work.
-        const deptChoices = DEPARTMENT_SEQUENCE.filter(
-          (d) => d !== "BOM Issued" && d !== "Ready" && d !== here
-        );
-        const submit = async () => {
-          const desc = raiseText.trim();
-          if (!desc)      { setRaiseErr("Describe the issue."); return; }
-          if (!raiseDept) { setRaiseErr("Choose the department that must fix it."); return; }
-          setRaiseBusy(true); setRaiseErr("");
-          const part = cleanPendingJobs([{ ...raisePart, description: desc }])[0] || {};
-          const r = await onRaisePendingItem({
-            machineId: m.id, description: desc,
-            assignedDepartment: raiseDept, raisedInDepartment: here,
-            itemCode: part.itemCode || "", itemName: part.itemName || "", qty: part.qty ?? null, reason: part.reason || "",
-          });
-          setRaiseBusy(false);
-          if (r && r.success === false) { setRaiseErr(r.error || "Could not save the issue."); return; }
-          setRaiseModal(null);
-          showToast(`${m.bomKey}${m.serialNo ? ` — ${m.serialNo}` : ""}`, `${raiseDept} called · issue is tracked in Pending Jobs`, "urgent");
-        };
-        return (
-        <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
-             onClick={(e) => { if (e.target === e.currentTarget && !raiseBusy) { setRaiseModal(null); } }}>
-          <FocusDialog aria-labelledby="mt-raise-title" className="relative w-full max-w-lg rounded-2xl p-6"
-               style={{ background: "var(--surface-raised)", border: "1px solid rgba(239,68,68,0.35)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)" }}>
-            <ModalX disabled={raiseBusy} onClose={() => { setRaiseModal(null); }} />
-            <h3 id="mt-raise-title" className="text-base font-black text-slate-800 mb-1">Report an issue</h3>
-            <p className="text-[11px] text-slate-500 mb-4">
-              {m.bomKey}{m.serialNo ? ` · S/N ${m.serialNo}` : ""} · in {here}
-            </p>
-
-            <label htmlFor="raise-desc" className="block text-[11px] font-bold text-slate-600 mb-1.5">
-              What is wrong
-            </label>
-            {(() => {
-              const issueBox = (
-                <textarea id="raise-desc" rows={3} value={raiseText} disabled={raiseBusy}
-                          onChange={(e) => setRaiseText(e.target.value)}
-                          placeholder="e.g. noise coming from the gearbox"
-                          className="w-full rounded-lg px-3 py-2.5 pr-12 text-[13px] text-slate-800 outline-none resize-y"
-                          style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
-              );
-              // 2026-11-04 — the same small 🎤 as every other box: writes text only.
-              return <VoiceNoteRecorder place="Report Issue" setText={setRaiseText} disabled={raiseBusy}>{issueBox}</VoiceNoteRecorder>;
-            })()}
-
-            {/* 2026-10-30 — optional missing part, so the job is traceable. */}
-            <div className="block text-[11px] font-bold text-slate-600 mt-4 mb-1.5">Missing part (optional)</div>
-            <div className="grid grid-cols-[1fr_72px] sm:grid-cols-[150px_72px_1fr] gap-1.5">
-              {inventoryFlat.length > 0 && (
-                <datalist id="raise-part-codes">
-                  {inventoryFlat.slice(0, 2000).map((it) => <option key={it.code} value={it.code}>{it.name}</option>)}
-                </datalist>
-              )}
-              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Part code</span>
-              <input value={raisePart.itemCode} disabled={raiseBusy} list={inventoryFlat.length ? "raise-part-codes" : undefined}
-                     onChange={(e) => { const code = e.target.value; const hit = inventoryFlat.find((it) => it.code.toLowerCase() === code.trim().toLowerCase()); setRaisePart((p) => ({ ...p, itemCode: code, itemName: hit ? hit.name : p.itemName })); }}
-                     placeholder="Part / item code" className="min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none"
-                     style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
-              </label>
-              <label className="block min-w-0"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Quantity</span>
-              <input type="number" min="0" step="any" value={raisePart.qty} disabled={raiseBusy}
-                     onChange={(e) => setRaisePart((p) => ({ ...p, qty: e.target.value }))}
-                     placeholder="Qty" className="min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none text-right"
-                     style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
-              </label>
-              <label className="block min-w-0 col-span-2 sm:col-span-1"><span className="block text-[10.5px] font-bold text-slate-600 mb-0.5">Reason</span>
-              <input value={raisePart.reason} disabled={raiseBusy}
-                     onChange={(e) => setRaisePart((p) => ({ ...p, reason: e.target.value }))}
-                     placeholder="Reason — e.g. not in store, on order"
-                     className="col-span-2 sm:col-span-1 min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none"
-                     style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
-              </label>
-            </div>
-            {raisePart.itemName && <div className="text-[10px] text-slate-500 mt-1">{raisePart.itemName}</div>}
-
-            <label htmlFor="raise-dept" className="block text-[11px] font-bold text-slate-600 mt-4 mb-1.5">
-              Which department must fix it
-            </label>
-            <select id="raise-dept" value={raiseDept} disabled={raiseBusy}
-                    onChange={(e) => setRaiseDept(e.target.value)}
-                    className="w-full rounded-lg px-3 h-11 text-[13px] text-slate-800 outline-none"
-                    style={{ background: "var(--surface-elevated)", border: "2px solid rgba(239,68,68,0.45)" }}>
-              <option value="">— choose —</option>
-              {deptChoices.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-
-            <p className="text-[11px] text-slate-500 mt-3">
-              Tracked until fixed — it never blocks Finish &amp; Transfer, except Trial → Ready (Ready needs every job closed).
-            </p>
-
-            {raiseErr && (
-              <div className="mt-3 text-[11px] font-bold px-3 py-2 rounded-lg"
-                   style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#dc2626" }}>
-                {raiseErr}
-              </div>
-            )}
-
-            <div className="flex gap-2 mt-5">
-              <button type="button" onClick={() => { setRaiseModal(null); }} disabled={raiseBusy}
-                      className="mt-cancel flex-1 h-11 rounded-lg text-[13px] font-bold text-slate-600 border transition-all disabled:opacity-40"
-                      style={{ borderColor: "rgba(17,24,39,0.12)" }}>
-                Cancel
-              </button>
-              <button type="button" onClick={submit} disabled={raiseBusy} data-raise-send
-                      className="flex-[2] min-h-[48px] rounded-xl text-[14px] font-black text-slate-900 transition-all disabled:opacity-50"
-                      style={{ background: "#2E50D6", color: "#ffffff" }}>
-                {raiseBusy ? "Sending…" : (raiseDept ? `Call ${raiseDept}` : "Send")}
-              </button>
-            </div>
-          </FocusDialog>
-        </div>
-        );
-      })()}
+      {raiseModal && <RaiseIssueModal raiseModal={raiseModal} setRaiseModal={setRaiseModal} raiseText={raiseText} setRaiseText={setRaiseText} raiseDept={raiseDept} setRaiseDept={setRaiseDept} raiseBusy={raiseBusy} setRaiseBusy={setRaiseBusy} raiseErr={raiseErr} setRaiseErr={setRaiseErr} raisePart={raisePart} setRaisePart={setRaisePart} inventoryFlat={inventoryFlat} onRaisePendingItem={onRaisePendingItem} showToast={showToast} />}
 
       {/* ── Start Production Modal ── */}
-      {fillSlot && (() => {
-        const f = fillSlot.family;
-        const famBoms = rackBomsFor(f);
-        const famValid = famBoms.filter((b) => b.valid);
-        const famKeys = famValid.map((b) => b.key);
-        const candidates = rackView
-          .filter((m) => m.status !== "completed" && m.stage === "BOM Issued" && physicalRackFamily(m.bomKey)?.id === f.id && m.rackSlot !== fillSlot.slotId)
-          // Only sets of a valid mapped BOM may be placed (brief: no incompatible BOMs).
-          .filter((m) => famKeys.includes(m.bomKey))
-          .sort((a, b) => (a.createdDate || "").localeCompare(b.createdDate || ""));
-        return (
-        <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
-             onClick={(e) => e.target === e.currentTarget && setFillSlot(null)}>
-          <FocusDialog aria-label="Fill rack" className="w-full max-w-md rounded-2xl p-6 space-y-4"
-               style={{ background: "var(--surface-elevated)", border: `1px solid ${f.color}66`, boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg" style={{ background: f.color + "22", color: f.color }}>＋</div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-black" style={{ color: "var(--text-strong)" }}>Fill {slotLabel(fillSlot.slotId)}</div>
-                <div className="text-[10px] mt-0.5" style={{ color: "var(--text-dim)" }}>
-                  {famValid.length
-                    ? `Mapped BOM: ${famValid.map((b) => `${b.key} — ${b.label} (${b.components} components)`).join(" / ")} · one machine per slot`
-                    : `No valid BOM is mapped to the ${f.label} racks — create a ${f.boms.join(" / ")} BOM with Item Master components first`}
-                </div>
-                {famBoms.filter((b) => !b.valid).map((b) => (
-                  <div key={b.key} className="text-[10px] mt-0.5 font-semibold" style={{ color: "#b45309" }}>
-                    <LeadIcon e="⚠" />{b.key} also maps to these racks but {b.components === 0 ? "has no components" : `${b.missing} of ${b.components} components are not in the Item Master`} — do not use it for rack builds.
-                  </div>
-                ))}
-              </div>
-              <button onClick={() => setFillSlot(null)} className="text-slate-500 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
-            </div>
-            <div>
-              <div className="text-[10px] font-bold uppercase tracking-wide mb-1.5" style={{ color: "var(--text-dim)" }}>Machines on the rack without this slot</div>
-              {!canDo("machines", "updateStage") ? (
-                <div className="text-[11px] rounded-lg px-3 py-2.5" style={{ background: "rgba(17,24,39,0.03)", color: "var(--text-muted)" }}>Moving a set between slots needs the Machines → Update Stage permission. You can still reserve this slot for the next BOM set below.</div>
-              ) : candidates.length === 0 ? (
-                <div className="text-[11px] rounded-lg px-3 py-2.5" style={{ background: "rgba(17,24,39,0.03)", color: "var(--text-muted)" }}>No {f.label} set is waiting to be placed.</div>
-              ) : (
-                <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
-                  {candidates.map((m) => (
-                    <div key={m.id} className="flex items-center gap-2 rounded-lg px-3 py-2" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-[12px] font-mono font-bold truncate" style={{ color: "var(--text-strong)" }}>{m.serialNo || "(no serial)"}</div>
-                        <div className="text-[9px]" style={{ color: "var(--text-dim)" }}>{m.bomKey} · issued {m.createdDate}{m.rackSlot ? ` · now in ${slotLabel(m.rackSlot)}` : " · auto-placed"}</div>
-                      </div>
-                      <button type="button"
-                              onClick={async () => {
-                                setFillErr("");
-                                const r = onAssignRackSlot ? await onAssignRackSlot(m.id, fillSlot.slotId) : { success: false, error: "This action is not available. Tell your admin." };
-                                if (!r || r.success === false) { setFillErr((r && r.error) || "Could not assign"); return; }
-                                showToast(`${m.bomKey} — ${m.serialNo || ""}`, `Placed in ${slotLabel(fillSlot.slotId)}`);
-                                setFillSlot(null);
-                              }}
-                              disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "assign" : undefined} title={holdBlockMsg(m) || undefined}
-                              className="text-[10px] font-bold px-2.5 py-1.5 rounded-md text-white flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed" style={{ background: f.color }}>Assign here</button>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            {bomSection && canDo("outward", "bom") && (
-              <div className="rounded-xl p-3" style={{ background: "rgba(17,24,39,0.03)", border: "1px dashed rgba(17,24,39,0.15)" }}>
-                <div className="text-[11px] font-bold" style={{ color: "var(--text-strong)" }}>Issue a new BOM set into this slot</div>
-                <div className="text-[10px] mt-0.5 mb-2" style={{ color: "var(--text-muted)" }}>Open the {famKeys[0] || f.label} BOM above and Save To Rack — the new set is placed in {slotLabel(fillSlot.slotId)}.</div>
-                <button type="button"
-                        onClick={() => {
-                          if (onReserveRackSlot) onReserveRackSlot(fillSlot.slotId, famKeys.length === 1 ? famKeys[0] : null);
-                          if (!bomOpen) toggleBom();
-                          setFillSlot(null);
-                          showToast(`${slotLabel(fillSlot.slotId)} reserved`, `Issue the ${famKeys[0] || f.label} BOM and choose Save To Rack`);
-                          setTimeout(() => { try { document.getElementById("mt-bom-section")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch {} }, 50);
-                        }}
-                        className="text-[10px] font-bold px-2.5 py-1.5 rounded-md" style={{ background: "var(--surface-card)", color: f.color, border: `1px solid ${f.color}55` }}>Reserve slot & open BOM →</button>
-              </div>
-            )}
-            {fillErr && <div className="text-[11px] font-semibold" style={{ color: "#b91c1c" }}><LeadIcon e="⚠" />{fillErr}</div>}
-          </FocusDialog>
-        </div>
-        );
-      })()}
+      {fillSlot && <FillSlotModal fillSlot={fillSlot} setFillSlot={setFillSlot} fillErr={fillErr} setFillErr={setFillErr} rackBomsFor={rackBomsFor} rackView={rackView} canDo={canDo} onAssignRackSlot={onAssignRackSlot} onReserveRackSlot={onReserveRackSlot} bomSection={bomSection} bomOpen={bomOpen} toggleBom={toggleBom} showToast={showToast} />}
 
-      {startProd && (
-        <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
-             onClick={(e) => e.target === e.currentTarget && setStartProd(null)}>
-          <FocusDialog aria-label="Start production" className="w-full max-w-md rounded-2xl p-6 space-y-4"
-               style={{ background: "var(--surface-elevated)", border: "1px solid rgba(34,197,94,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center text-lg" style={{ background: "rgba(34,197,94,0.15)" }}>▶</div>
-              <div className="flex-1 min-w-0">
-                <div className="text-sm font-black text-slate-900">Start Production</div>
-                <div className="text-[10px] text-slate-500 mt-0.5 truncate">{startProd.key} — {startProd.label}</div>
-              </div>
-              <button onClick={() => setStartProd(null)} className="text-slate-500 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-xl text-center" style={{ background: "rgba(34,197,94,0.06)", border: "1px solid rgba(34,197,94,0.22)" }}>
-                <div className="text-[9px] font-bold text-emerald-400 uppercase tracking-wide">Available on Rack</div>
-                <div className="text-2xl font-black text-emerald-400 mt-1">{startProd.ready}</div>
-              </div>
-              <div className="p-3 rounded-xl text-center" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
-                <div className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Rack Capacity</div>
-                <div className="text-2xl font-black text-slate-500 mt-1">{startProd.configured ? startProd.capacity : "—"}</div>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-wide mb-1.5">Select Machine(s) to Start</label>
-              <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
-                {rackMachinesFor(startProd.key).map((m) => {
-                  const sel = startSel.has(m.id);
-                  const stillPending = pendingForMachine(m);
-                  return (
-                    <div key={m.id}
-                         className="w-full rounded-lg text-left transition-all"
-                         style={{ background: sel ? "rgba(34,197,94,0.1)" : "rgba(17,24,39,0.03)", border: `1px solid ${sel ? "rgba(34,197,94,0.45)" : stillPending.length ? "rgba(217,119,6,0.35)" : "rgba(17,24,39,0.10)"}` }}>
-                    <div className="w-full flex items-center gap-3 px-3 py-2.5">
-                      <button onClick={() => { toggleStartSel(m.id); setStartErr(""); }}
-                              disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "start" : undefined} title={holdBlockMsg(m) || undefined}
-                              className="flex items-center gap-3 flex-1 min-w-0 text-left disabled:opacity-50 disabled:cursor-not-allowed">
-                        <span className="w-4 h-4 rounded flex items-center justify-center flex-shrink-0 text-[10px] font-black"
-                              style={{ background: sel ? "#16a34a" : "transparent", border: `1.5px solid ${sel ? "#16a34a" : "rgba(17,24,39,0.22)"}`, color: "var(--text)" }}>
-                          {sel ? "✓" : ""}
-                        </span>
-                        <span className="text-[12px] font-mono font-bold text-slate-900 flex-1 truncate">{m.serialNo || "(no serial)"}</span>
-                        {stillPending.length > 0 && (
-                          <span className="text-[9px] font-black px-1.5 py-0.5 rounded flex-shrink-0"
-                                style={{ background: "rgba(217,119,6,0.14)", color: "#b45309", border: "1px solid rgba(217,119,6,0.3)" }}>
-                            <LeadIcon e="⚠" />{stillPending.length} pending
-                          </span>
-                        )}
-                        {holdBlockMsg(m) && <span className="text-[9px] font-black flex-shrink-0" style={{ color: "#dc2626" }}>{holdBlockMsg(m)}</span>}
-                        <span className="text-[9px] text-slate-500 flex-shrink-0">Issued {m.createdDate}</span>
-                      </button>
-                      {/* Feature 3: remove from rack — stock is reversed via the
-                          engine and audit is logged. Only shown when prop is
-                          provided. */}
-                      {onRemoveRackMachine && canDo("outward","delete") && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); setRemoveRackConfirm({ machineId: m.id, serialNo: m.serialNo, bomKey: m.bomKey }); }}
-                          disabled={!!holdBlockMsg(m)} data-hold-blocked={holdBlockMsg(m) ? "remove" : undefined} title={holdBlockMsg(m) || "Remove from rack (restore materials to stock)"}
-                          className="disabled:opacity-50 disabled:cursor-not-allowed w-6 h-6 rounded flex items-center justify-center text-[10px] font-black text-red-600 hover:text-red-800 hover:bg-red-500/20 transition-all flex-shrink-0"
-                          style={{ border: "1px solid rgba(239,68,68,0.25)" }}>
-                          🗑
-                        </button>
-                      )}
-                    </div>
-
-                    {/* Which components this rack machine is still waiting for.
-                        The store needs this before production starts on it. */}
-                    {stillPending.length > 0 && (
-                      <div className="px-3 pb-2.5 pt-0.5" style={{ borderTop: "1px dashed rgba(217,119,6,0.3)" }}>
-                        <div className="text-[9px] font-black uppercase tracking-wide mt-1.5 mb-1" style={{ color: "#b45309" }}>
-                          These items are still to be collected
-                        </div>
-                        {stillPending.map((p, i) => (
-                          <div key={`${p.code}-${i}`} className="flex items-center justify-between gap-2 py-0.5">
-                            <span className="text-[10px] text-slate-700 truncate">{p.item || p.name || p.code}</span>
-                            <span className="text-[10px] font-bold flex-shrink-0" style={{ color: "#b45309", fontVariantNumeric: "tabular-nums" }}>
-                              {p.pendingQty} {p.unit || ""}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                    </div>
-                  );
-                })}
-              </div>
-              <div className="text-[10px] text-slate-500 mt-1.5">
-                {startSel.size} selected · will move from rack → Assembly stage.
-              </div>
-              {startErr && <div className="text-[10px] text-red-600 mt-1">{startErr}</div>}
-            </div>
-
-            <div className="flex gap-2">
-              <button onClick={() => setStartProd(null)}
-                className="mt-cancel flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all"
-                style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
-                Cancel
-              </button>
-              <button onClick={confirmStartProd}
-                className="flex-1 py-2.5 rounded-xl text-xs font-black text-slate-900 transition-all"
-                style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
-                ▶ Start Production
-              </button>
-            </div>
-          </FocusDialog>
-        </div>
-      )}
+      {startProd && <StartProdModal startProd={startProd} setStartProd={setStartProd} startSel={startSel} toggleStartSel={toggleStartSel} startErr={startErr} setStartErr={setStartErr} rackMachinesFor={rackMachinesFor} pendingForMachine={pendingForMachine} confirmStartProd={confirmStartProd} onRemoveRackMachine={onRemoveRackMachine} setRemoveRackConfirm={setRemoveRackConfirm} canDo={canDo} />}
 
       {/* 2026-06-02 — Confirm-then-remove rack build modal. Mirrors the
           OutwardPage version. Without this modal AND its state, the parent
@@ -5377,7 +5072,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <div className="text-[13px] font-bold text-slate-800 mb-2">
                     Anything still pending from {fromDepartment}?
                   </div>
-                  <PendingJobRows rows={finishModal.owedItems || []} inventory={inventoryFlat} disabled={transferBusy}
+                  <PendingJobRows rows={finishModal.owedItems || []} inventory={inventoryFlat} photoFor={partPhotoFor(items)} disabled={transferBusy}
                                   addLabel="+ Add Pending Item" mode="item" allowComment
                                   renderVoice={canVoice ? (i, r, setText, field) => <VoiceNoteRecorder place="Pending item" item={r.description} disabled={transferBusy} setText={setText || null}>{field}</VoiceNoteRecorder> : null}
                                   onChange={(rows) => setFinishModal((prev) => prev ? { ...prev, owedItems: rows } : prev)} />
@@ -5635,7 +5330,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {/* Phase B — raise new pending items at this transfer; never at Accept into Ready (owner 2026-12-09 14:08) */ acceptMayRaisePending(handover.toDepartment) && (
                     <div data-accept-pending className="accept-step rounded-xl px-3 py-3" style={{ background: "#fff", border: "1px solid rgba(14,23,38,0.12)" }}>
                       {stepHead(stepBase + 1 + (hasChecklist ? 1 : 0), `Anything still pending from ${handover.fromDepartment}?`, false)}
-                      <PendingJobRows rows={acceptModal.pendingItemsToRaise || []} inventory={inventoryFlat} disabled={acceptModal.busy}
+                      <PendingJobRows rows={acceptModal.pendingItemsToRaise || []} inventory={inventoryFlat} photoFor={partPhotoFor(items)} disabled={acceptModal.busy}
                                       accent="#dc2626" addLabel="+ Add Pending Item" mode="item" allowComment
                                       renderVoice={canVoice ? (i, r, setText, field) => <VoiceNoteRecorder place="Pending item" item={r.description} disabled={!!acceptModal.busy} setText={setText || null}>{field}</VoiceNoteRecorder> : null}
                                       onChange={(rows) => setField({ pendingItemsToRaise: rows })} />

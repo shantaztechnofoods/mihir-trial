@@ -4,6 +4,7 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
+import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_pending_handover_items";
 
@@ -176,7 +177,7 @@ function isMissingColumnError(error) {
 }
 
 const getLocal = () => readLocalJson(LOCAL_KEY, []);
-const setLocal = (a) => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} };
+const setLocal = (a) => { dropCacheWrite(LOCAL_KEY); try { localStorage.setItem(LOCAL_KEY, JSON.stringify(a)); } catch {} };
 
 export async function fetchPendingItems() {
   if (!isSupabaseEnabled()) return getLocal();
@@ -194,7 +195,7 @@ export async function fetchPendingItems() {
       for (const j of out) j.receipts = by.get(j.id) || [];
     }
   } catch (e) { console.warn("[pending_items] receipts load failed", e); }
-  setLocal(out);
+  scheduleCacheWrite(LOCAL_KEY, out);   // 2026-12-17 (scale): cache written when idle
   return out;
 }
 

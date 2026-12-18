@@ -81,6 +81,11 @@
    "raw": 4500,
    "gz": 2056
   },
+  "chunk:PageToast": {
+   "kind": "shared",
+   "raw": 1227,
+   "gz": 1193
+  },
   "chunk:PendingJobRows": {
    "kind": "shared",
    "raw": 15699,
@@ -505,6 +510,11 @@
    "kind": "page",
    "raw": 93047,
    "gz": 27665
+  },
+  "src/shared/ui/inkSmooth.js": {
+   "kind": "page",
+   "raw": 2567,
+   "gz": 1796
   },
   "src/stores/adminApi.js": {
    "kind": "page",
