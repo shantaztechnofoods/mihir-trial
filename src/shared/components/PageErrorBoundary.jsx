@@ -15,8 +15,37 @@
 // We also console.error the error with a clear tag so it's findable in the
 // browser devtools. Vercel + Sentry-like tooling can pick it up from there.
 
-import { Component } from "react";
-import { reportError } from "../sentry.js";
+import { Component, Fragment } from "react";
+import { reportError, reportSelfHeal } from "../sentry.js";
+import { isSupabaseEnabled } from "../../config/env.js";
+import { AUTO_RETRY_MS, HEALING_TEXT, mayAutoRetry } from "../../utils/selfHeal.js";
+
+// 2026-12-17 (feat/self-healing-errors) — owner 16:29: "if an error happens it
+// fixes itself". On a render crash the page is first remounted once, after
+// AUTO_RETRY_MS, with a calm "Fixing this page…" note meanwhile (a crash from a
+// moment's bad data — a half-arrived refetch — is usually gone by then). Only if
+// it crashes again does the error screen below show, exactly as before, with the
+// same buttons. One automatic retry per AUTO_RETRY_COOLDOWN_MS, so it never loops.
+// A recovery is reported to Sentry tagged self_heal=true.
+// (AUTO_RETRY_MS, HEALING_TEXT and the pure mayAutoRetry live in utils/selfHeal.js.)
+
+// E2E only (never in a Supabase build, i.e. never on Trial or Live — the JSX below is
+// guarded by the build-time constant import.meta.env.VITE_USE_SUPABASE, so a Supabase
+// build drops this code entirely): the page named
+// in sessionStorage "erp_e2e_crash_page" throws on its first CRASH_PROBE_THROWS render
+// attempts of this page load (React itself retries a failed render once, so 2 throws
+// reach this boundary once), or on every render when "erp_e2e_crash_mode" is "always".
+// The browser suite tests/e2e/self-heal.mjs uses it to prove the retry above heals a
+// one-time crash and that a lasting crash still shows the error screen.
+export const CRASH_PROBE_THROWS = 2;
+let crashProbeThrows = 0;
+function E2ECrashProbe({ pageId }) {
+  let want = null, mode = "";
+  try { want = sessionStorage.getItem("erp_e2e_crash_page"); mode = sessionStorage.getItem("erp_e2e_crash_mode") || ""; } catch { return null; }
+  if (!want || want !== pageId) return null;
+  if (mode === "always" || crashProbeThrows < CRASH_PROBE_THROWS) { crashProbeThrows++; throw new Error("E2E one-time render crash"); }
+  return null;
+}
 
 const TAG = "%c[PageErrorBoundary]";
 const TAG_STYLE = "background:#7f1d1d;color:#fff;padding:2px 6px;border-radius:4px;font-weight:bold";
@@ -24,7 +53,14 @@ const TAG_STYLE = "background:#7f1d1d;color:#fff;padding:2px 6px;border-radius:4
 export default class PageErrorBoundary extends Component {
   constructor(props) {
     super(props);
-    this.state = { error: null, info: null, key: 0 };
+    this.state = { error: null, info: null, key: 0, healing: false };
+    this.lastAutoRetryAt = 0;
+    this.retryTimer = null;
+    this.healPending = false;
+  }
+
+  componentWillUnmount() {
+    if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
   }
 
   static getDerivedStateFromError(error) {
@@ -47,19 +83,66 @@ export default class PageErrorBoundary extends Component {
     // AppErrorBoundary (this boundary catches first, so it never reached Sentry).
     try { reportError(error, { page: this.props.pageId || "(unknown page)", componentStack: info?.componentStack || "" }); } catch { /* never break the fallback */ }
     this.setState({ info });
+    // Self-heal: remount the page once after AUTO_RETRY_MS (never twice within the cooldown).
+    const now = Date.now();
+    if (!this.retryTimer && mayAutoRetry(this.lastAutoRetryAt, now)) {
+      this.lastAutoRetryAt = now;
+      this.setState({ healing: true });
+      // (Navigating to another page clears this timer in componentDidUpdate.)
+      this.retryTimer = setTimeout(() => {
+        this.retryTimer = null;
+        this.healPending = true;
+        this.setState((s) => ({ error: null, info: null, healing: false, key: s.key + 1 }));
+      }, AUTO_RETRY_MS);
+    } else if (this.state.healing && !this.retryTimer) {
+      this.setState({ healing: false });
+    }
   }
 
-  componentDidUpdate(prevProps) {
+  componentDidUpdate(prevProps, prevState) {
     // Auto-reset when the operator navigates to a different page. Without
     // this, switching away after a crash would still show the fallback for
     // the new page because the boundary's error state is sticky.
     if (prevProps.pageId !== this.props.pageId && this.state.error) {
-      this.setState({ error: null, info: null });
+      if (this.retryTimer) { clearTimeout(this.retryTimer); this.retryTimer = null; }
+      this.healPending = false;
+      this.setState({ error: null, info: null, healing: false });
+    }
+    // The automatic retry rendered without a crash: the page healed itself.
+    if (this.healPending && !this.state.error && prevState && prevState.error) {
+      this.healPending = false;
+      try { reportSelfHeal("page_retry_recovered", { page: this.props.pageId || "(unknown page)" }); } catch { /* best effort */ }
+    } else if (this.healPending && this.state.error) {
+      this.healPending = false;   // crashed again: the error screen stays (no second automatic retry)
     }
   }
 
   render() {
-    if (!this.state.error) return this.props.children;
+    if (!this.state.error) {
+      // key: the automatic retry (and Try again) remounts the page, not just re-renders it.
+      return (
+        <Fragment key={this.state.key}>
+          {import.meta.env.VITE_USE_SUPABASE !== "true" && !isSupabaseEnabled() && <E2ECrashProbe pageId={this.props.pageId} />}
+          {this.props.children}
+        </Fragment>
+      );
+    }
+
+    // Healing also on the very first fallback render (componentDidCatch has not run yet,
+    // so `info` is still empty): no one-frame flash of the error screen before it.
+    const willHeal = !this.state.info && !this.retryTimer && !this.healPending && mayAutoRetry(this.lastAutoRetryAt);
+    if (this.state.healing || willHeal) {
+      return (
+        <div className="flex-1 overflow-y-auto" data-page-healing>
+          <div className="max-w-md mx-auto px-4 pt-24 pb-16">
+            <div role="status" aria-live="polite" className="rounded-2xl p-6 text-center text-sm font-bold"
+                 style={{ background: "var(--surface-card)", border: "1px solid var(--border-rim)", color: "var(--text-strong)", boxShadow: "0 12px 32px rgba(15,20,28,0.10)" }}>
+              {HEALING_TEXT}
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     const { error, info } = this.state;
     const onHome   = this.props.onNavigateHome;

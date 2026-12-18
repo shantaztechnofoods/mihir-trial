@@ -79,6 +79,8 @@ reports-pdf 25
 reports-v2 32
 reset-roles-confirm 16
 role-visibility 149
+self-heal 330
+self-heal-dialog 170
 sender-undo 33
 settings-bom-organised 31
 settings-clear-after-save 28
