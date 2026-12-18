@@ -75,6 +75,7 @@ import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
+import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 item 1 / 11:22 item 15): card journey line + internal History PDF, display only
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList, lateList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 
@@ -3577,6 +3578,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {!isFloorLogin && (
                     <CardStepper dispIdx={dispIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} machineStage={machine.stage} />
                     )}
+                    <JourneyRow machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 (owner 11:13 / 11:22): time in each department + History PDF (admin / heads) */}
 
                     {/* 2026-12-14 (owner 11:54 / 11:57) — a full-width red ON HOLD banner (department, reason, who, since) and the checklist remarks travelling with the machine. */}
                     {!isComplete && cardHold && <HoldBanner hold={cardHold} mid={machine.id} />}
@@ -3876,6 +3878,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   return (
                   <div className="px-5 pb-5 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
                     {/* 2026-12-14 (owner 11:57) — the machine detail shows the same overview as the Pending jobs sheet. */}
+                    <JourneyRow placement="history" machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 option B: phones show the journey line + History PDF here, not on the card */}
                     <div className="mjs-inline" data-detail-jobs-overview={machine.id}><div className="mjs-inline-t">Pending jobs · parts and departments</div>
                       <MachineJobsBody view={machineJobsView({ machine, items: pendingHandoverItems, checklistResponses, users: allUsers })} users={allUsers} photoFor={partPhotoFor(items)} canReceive={canReceiveJob} onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">

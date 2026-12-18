@@ -8,3 +8,4 @@ export { ReportCenterPage } from "./ReportCenterPage.jsx";
 export { machineReportRef, printWithTitle, RPT_PERIODS, rptCompany } from "./reportFormat.js";
 export { rptCriticalItems, rptWhen } from "./reportFormat.js";
 export { REPORT_KINDS, REPORT_SECTIONS, SECTION_REPORTS, canEditReportMaster, canOpenReport, reportShows, resolveReportMaster, serializeReportMaster } from "./reportMaster.js";
+export { collectHoldEvents } from "./reportFormat.js";
