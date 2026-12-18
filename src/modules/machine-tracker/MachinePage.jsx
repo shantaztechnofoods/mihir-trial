@@ -34,7 +34,7 @@ import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
 import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone, owedPartLines } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
-import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
+import { TrialCertificateModal, TrialCertificatePrintModal } from "./lazyTrialCert.jsx";   // 2026-12-18: loads on demand (MT size budget) — same names, same props
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
 import { fmtDate, svgDataUri } from "../../shared/format.js";
 import { DISPLAY_STAGES, DISPLAY_STAGE_COLORS, MACHINE_STAGES, STAGE_COLORS, displayStageOf } from "../../shared/machineStages.js";

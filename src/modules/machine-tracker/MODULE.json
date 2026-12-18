@@ -52,8 +52,7 @@
       "rptWhen"
     ],
     "trial-certificate": [
-      "TrialCertificateModal",
-      "TrialCertificatePrintModal"
+      "*"
     ],
     "whatsapp": [
       "waAlertTime",

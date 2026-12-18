@@ -471,6 +471,11 @@
    "raw": 2465,
    "gz": 1629
   },
+  "src/modules/trial-certificate/index.js": {
+   "kind": "page",
+   "raw": 71361,
+   "gz": 19404
+  },
   "src/modules/users-roles/index.js": {
    "kind": "page",
    "raw": 84568,
