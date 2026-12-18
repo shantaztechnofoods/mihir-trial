@@ -768,7 +768,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   When ANY joined machine still in Trial is over its own target (`trialGroupOverrun`, `utils/handoverLogic.js`), the certificate's existing
   reason box asks for the reason ("Joined machine over its own target: …", `data-cert-reason-group`) and it goes on every machine; a group send
   with an over-target machine and no reason is refused before anything moves (DB CHECK `handover_narration_when_over`, migration 021).
-* **Start Production** modal `MachinePage.jsx:4981` → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
+* **Start Production** modal `StartProductionModals.jsx` `StartProdModal` (moved out of `MachinePage.jsx` unchanged, 2026-12-17; the Fill rack popup `FillSlotModal` is in the same file) → `handleStartProduction` `handlers.js:145` (serial-based: only the chosen rack machines move to Assembly),
   with the Assembly **"Before Starting Work" checklist** `MachinePage.jsx:5721` and "Save · Next machine" `MachinePage.jsx:5767`.
 * **Machine card** `MachinePage.jsx:3399`: stage, timers (working minutes only), open issues, assigned team, history (Hide/History `MachinePage.jsx:3812`), attachments and
   **voice notes** (upload/delete `MachinePage.jsx:4139`, `:4163` → `handleUploadAttachment` `handlers.js:1367`, `handleDeleteAttachment` `:1386`).
@@ -925,7 +925,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   is missing (finding 5); a second person pressing Accept on a hand-over someone else already accepted only finishes the machine move —
   no second rating, checklist or jobs (finding 8).
 * **During-Work Checks** `MachinePage.jsx:3609`, `:5666` → `handleSubmitDuringWorkChecklist` `handlers.js:1116` (a ✗ point needs a reason, saved with the checklist; since 2026-12-07 it no longer raises a pending job — restored as before 6 Dec, owner).
-* **Report Issue** (call a department back to a machine) `MachinePage.jsx:3616`, modal `MachinePage.jsx:4863` → `handleRaisePendingItem` (§10).
+* **Report Issue** (call a department back to a machine) `MachinePage.jsx:3616`, modal `RaiseIssueModal.jsx` (moved out of `MachinePage.jsx` unchanged, 2026-12-17) → `handleRaisePendingItem` (§10).
   **Who sees the call** (owner 2026-12-14 11:57): `pending-jobs/calledJobs.js` `calledJobsFor` / `callDepartmentsFor` — the called
   department's logins (assigned + headed departments) and Admin / Super Admin always (the "My departments" view no longer hides calls
   from an Admin head): MT "Departments called" bell + panel, staff "Pending jobs for your department", and the main bell alert

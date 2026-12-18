@@ -247,7 +247,8 @@ test("not held: rack release, pull back and remove pass the hold check (refused 
 
 // ── the screen: disabled with the reason, Release for everyone ─────────────
 test("screen: blocked buttons are disabled with the hold reason; Release is open to every user and needs a reason", () => {
-  const P = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  // 2026-12-17: the Fill rack ("assign") and Start Production ("start", "remove") popups moved verbatim to StartProductionModals.jsx (pure move)
+  const P = readSrc("src/modules/machine-tracker/MachinePage.jsx") + "\n" + readSrc("src/modules/machine-tracker/StartProductionModals.jsx");
   const parts = readSrc("src/modules/machine-tracker/parts.jsx");
   assert.match(P, /import \{ holdBlockMsg, releaseReasonError, mayReleaseHold \} from "\.\.\/\.\.\/utils\/holdRule\.js";/);
   for (const kind of ["stage", "cert", "pullback", "remove", "send", "assign", "start"]) {

@@ -33,7 +33,8 @@ const BASELINE = {
   "src/modules/item-master/itemVendor.js": 1,
   "src/modules/machine-tracker/handlers.js": 29,
   "src/modules/machine-tracker/machine3dScene.js": 2,
-  "src/modules/machine-tracker/MachinePage.jsx": 27,
+  "src/modules/machine-tracker/MachinePage.jsx": 26,   // 2026-12-17: 27 → 26, one moved verbatim to StartProductionModals.jsx (pure move)
+  "src/modules/machine-tracker/StartProductionModals.jsx": 1,   // moved from MachinePage.jsx (fill-rack candidate filter), not new
   "src/modules/machine-tracker/mtMotion.js": 1,
   "src/modules/order-pipeline/handlers.js": 24,
   "src/modules/order-pipeline/OrderPipelinePage.jsx": 6,

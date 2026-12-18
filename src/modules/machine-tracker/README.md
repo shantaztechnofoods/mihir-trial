@@ -7,7 +7,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 
 ## Screens
 - Machine Tracker page (nav id `machines`) — summary boxes, Active Builds, Rack View, Ready
-- Finish & Transfer, Accept, Hold, Raise Pending Item, Remove-from-rack and Delete popups (inside MachinePage.jsx)
+- Finish & Transfer, Accept, Hold, Remove-from-rack and Delete popups (inside MachinePage.jsx); the Raise Pending Item (Report an issue) popup is in RaiseIssueModal.jsx, the Fill rack and Start Production popups in StartProductionModals.jsx (moved out unchanged, 2026-12-17)
 - Staff "My Dashboard" panel (StaffMyDashboard.jsx)
 - Admin "Ready machines" popup (ReadyMachinesPopup.jsx, mounted by the app shell)
 - Embedded BOM Outward section at the top (the `bomSection` prop = OutwardPage from modules/inventory)
@@ -35,6 +35,8 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `MyWork.jsx` | 144 |
 | `TimeRing.jsx` | 27 |
 | `CardStepper.jsx` (2026-12-16: the Active Builds card stepper Mechanical → Electrical → Trial → Ready + the Assembly line, moved out of `MachinePage.jsx` unchanged; display only) | 54 |
+| `RaiseIssueModal.jsx` (2026-12-17: the "Report an issue" popup — raises a pending item against the department that must fix it; moved out of `MachinePage.jsx` unchanged, pure move for the size cap; MachinePage passes its state and `onRaisePendingItem`) | 131 |
+| `StartProductionModals.jsx` (2026-12-17: the Production Rack "Fill <slot>" popup and the "Start Production" popup; moved out of `MachinePage.jsx` unchanged, pure move for the size cap; MachinePage passes its state and handlers) | 206 |
 | `cardTimerText.js` (2026-12-17 owner 11:15: the Active Builds card timer chip words — late reads "Took · Target · late"; pure, copy only) | 11 |
 | `liveChrome.js` (2026-12-17 owner 16:26, display only, installed by `useMtMotion`: header pill Live / Reconnecting… / Offline — showing saved data, "Offline mode" in the local build; phone pull-to-refresh → `requestRefresh` of `src/realtime/liveStatus.js`; a cancelled touch never refreshes) + `holdPartArrived.js` (pure: hold with the "Material not arrived" chip or a chip-less typed not-arrived reason AND the owed part(s) in stock or received) + `PartArrivedHoldLine.jsx` (the green "Part has arrived — you can release the hold" line; its button opens the existing Release ON HOLD sheet) + `mtPremiumLive.css` | 190 |
 | `machine3dControls.js` | 87 |

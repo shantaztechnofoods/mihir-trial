@@ -260,6 +260,7 @@ const DATE_FIELDS = "(createdDate|date|completedDate|receivedDate|dueDate|issued
 const CHECK5_ALLOW = {
   "src/modules/item-master/ItemDetailModal.jsx::date": "item history sorted by display date string; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
   "src/modules/machine-tracker/MachinePage.jsx::createdDate": "machine queue sorted by createdDate string (Machine Tracker is frozen; fix only with owner OK); known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
+  "src/modules/machine-tracker/StartProductionModals.jsx::createdDate": "the same known offender as MachinePage.jsx::createdDate (Fill rack candidates sorted by createdDate string), moved there verbatim on 2026-12-17 (pure move, size cap) — delete this line when fixed",
   "src/modules/order-pipeline/POModal.jsx::date": "last PO rate picked by string-sorted po.date; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
   "src/modules/reports/ReportCenterPage.jsx::createdDate": "report rows sorted by createdDate string; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
   "src/modules/vendors/VendorsPage.jsx::date": "vendor last-PO date picked by string-sorted po.date; known offender at guard creation (audit 2026-12-06) — delete this line when fixed",
