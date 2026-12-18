@@ -64,7 +64,7 @@ export function NearLimitStrip({ rows, onDismiss, onOpen }) {
 const TONE_WORD = { bad: "is-bad", wait: "is-wait", hold: "is-bad", ok: "is-ok" };
 
 // rows: [{ key, m, title, sub, status, tone, step, run, photoUrl }]
-export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts, onToggle, showToggle, phoneOnly, maxCards = 6, today = null }) {
+export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts, onToggle, showToggle, phoneOnly, maxCards = 6, today = null, workListed = false }) {
   const list = rows || [];
   if (!isHead && !list.length) return null;
   const shown = list.slice(0, maxCards);
@@ -89,7 +89,7 @@ export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts,
       </header>
       {!allDepts && (
         <>
-          {list.length === 0 && <div className="mtx-empty">Nothing needs your department right now.</div>}
+          {list.length === 0 && !workListed && <div className="mtx-empty">Nothing needs your department right now.</div>}{/* 2026-12-17 (owner 16:34): not under "My work today" rows that list work */}
           <div className="mtx-cards">
             {shown.map((r, i) => (
               <article key={r.key} className={`mtx-card${i === 0 && isHead ? " is-first" : ""}`} data-mywork-card={r.m.id} style={{ "--i": i }}>
