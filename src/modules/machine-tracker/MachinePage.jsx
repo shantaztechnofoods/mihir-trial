@@ -73,7 +73,7 @@ import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
-import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; import { MtCardTick } from "./MtCardTick.jsx"; import { waitForPaint } from "./mtPaint.js";   // 2026-12-18 (owner 11:04): MT phone speed — board redraws only when board data changes, per-card minute tick, "Saving…" painted before the save
+import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; import { MtCardTick } from "./MtCardTick.jsx"; import { paintOnce } from "./mtPaint.js";   // 2026-12-18 (owner 11:04): MT phone speed — board redraws only when board data changes, per-card minute tick, "Saving…" painted before the save
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList, lateList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 
@@ -635,6 +635,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
   const submitFinishTransfer = async () => {
     if (!finishModal || transferBusy) return;
+    const painted = paintOnce(`finish:${finishModal.machine?.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one send)
     const { machine, toDepartment, narration, template, answers,
             owedItems = [] } = finishModal;
     const fromDepartment = machine.currentDepartment || machine.stage;
@@ -672,7 +673,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setTransferBusy(true);
     try {
-      await waitForPaint();   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
+      await painted;   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
       const res = await onFinishTransfer({
         machineId: machine.id,
         fromDepartment,
@@ -764,6 +765,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
   const submitAcceptHandover = async () => {
     if (!acceptModal || acceptModal.busy) return;
+    const painted = paintOnce(`accept:${acceptModal.handover?.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one accept)
     // A hand-over accepted meanwhile (other device, double click) is refused
     // before any write.
     const live = (handovers || []).find((x) => sameId(x.id, acceptModal.handover.id));
@@ -813,7 +815,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setAcceptModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-    await waitForPaint();   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
+    await painted;   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
     const pendingItemsToRaise = acceptMayRaisePending(handover.toDepartment) ? cleanPendingJobs(acceptModal.pendingItemsToRaise) : [];   // 2026-12-09 14:08 (owner): none at Accept into Ready
     // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
     if (handover.toDepartment === "Ready") claimReadyCard(handover.machineId);   // the app-shell "🎉 Machine Ready" toast skips this machine; the card shows instead
@@ -4482,13 +4484,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         const m = holdModal.machine;
         const submit = async () => {
           if (holdModal.busy) return;
+          const painted = paintOnce(`hold:${m.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one hold, one audit)
           // 2026-11-06 — quick-pick reason chips: the chip and the note are
           // saved together as text in the same hold reason field.
           const why = holdModal.release ? holdModal.reason.trim() : composeHoldReason(holdModal.chip, holdModal.reason);
           const whyErr = holdModal.release ? releaseReasonError(holdModal.reason) : holdReasonError(holdModal.chip, holdModal.reason);
           if (whyErr) { setHoldModal((prev) => prev ? { ...prev, error: holdModal.release ? whyErr : whyErr === "Write the reason." ? whyErr : "Write why the machine is being put on hold — or pick a reason." } : prev); try { document.querySelector("[data-hold-reason]")?.focus(); } catch { /* ignore */ } return; }
           setHoldModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
-          await waitForPaint();   // 2026-12-18 (MT phone speed item 2): "Saving…" on screen first; the same reason (read above) is saved right after
+          await painted;   // 2026-12-18 (MT phone speed item 2): "Saving…" on screen first; the same reason (read above) is saved right after
           const r = await settleSave(() => onSetMachineHold({ machineId: m.id, hold: !holdModal.release, reason: why }));
           if (r && r.success === false) { setHoldModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setHoldModal(null);

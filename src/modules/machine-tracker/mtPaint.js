@@ -16,3 +16,15 @@ export function waitForPaint(maxMs = 120) {
     } catch { /* no rAF: the timeout above ends the wait */ }
   });
 }
+
+// Re-entry lock for the wait above (found by tests/e2e/harden-stress.mjs "10 rapid taps → one
+// audit event"). Ten taps that land in the same task all see the old, not-busy sheet; before the
+// wait the first save ran at once and blocked the rest, with the wait they would all save. So the
+// FIRST tap claims `key` synchronously and gets the wait's promise; every other tap with the same
+// key gets null until that wait is over (by then the sheet shows busy and its button is disabled).
+const painting = new Set();
+export function paintOnce(key, maxMs) {
+  if (painting.has(key)) return null;
+  painting.add(key);
+  return waitForPaint(maxMs).finally(() => painting.delete(key));
+}

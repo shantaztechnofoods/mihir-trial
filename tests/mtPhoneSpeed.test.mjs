@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { boardInputs } from "../src/modules/machine-tracker/boardStamp.js";
 import { tickGroups, subscribeCardMinute, cardClockSize, CARDS_PER_TASK } from "../src/modules/machine-tracker/cardClock.js";
-import { waitForPaint } from "../src/modules/machine-tracker/mtPaint.js";
+import { waitForPaint, paintOnce } from "../src/modules/machine-tracker/mtPaint.js";
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
@@ -51,13 +51,28 @@ test("item 1: the boards never read a sheet-only state (except the Accept double
 });
 
 test("item 2: Finish, Accept and Hold paint their busy state before the save, with the values read before the wait", () => {
-  const before = (save) => { const i = MP.indexOf(save); const w = MP.lastIndexOf("await waitForPaint();", i); return w > 0 && i - w < 900; };
+  const before = (save) => { const i = MP.indexOf(save); const w = MP.lastIndexOf("await painted;", i); return w > 0 && i - w < 900; };
   assert.ok(before("const res = await onFinishTransfer({"), "Finish & Transfer");
   assert.ok(before("res = await onAcceptHandover({"), "Accept");
   assert.ok(before("const r = await settleSave(() => onSetMachineHold("), "Put / Release ON HOLD");
-  assert.match(MP, /setTransferBusy\(true\);\n\s+try \{\n\s+await waitForPaint\(\);/);
-  assert.match(MP, /setAcceptModal\(\(prev\) => prev \? \{ \.\.\.prev, busy: true, error: "" \} : prev\);\n\s+await waitForPaint\(\);/);
-  assert.match(MP, /setHoldModal\(\(prev\) => prev \? \{ \.\.\.prev, busy: true, error: "" \} : prev\);\n\s+await waitForPaint\(\);/);
+  assert.match(MP, /setTransferBusy\(true\);\n\s+try \{\n\s+await painted;/);
+  assert.match(MP, /setAcceptModal\(\(prev\) => prev \? \{ \.\.\.prev, busy: true, error: "" \} : prev\);\n\s+await painted;/);
+  assert.match(MP, /setHoldModal\(\(prev\) => prev \? \{ \.\.\.prev, busy: true, error: "" \} : prev\);\n\s+await painted;/);
+});
+
+// Never-again (harden-stress "10 rapid taps → one audit event", CI shard 1 on PR #713): taps in one task save once.
+test("item 2: ten taps in the same task get ONE paint wait — the other nine are ignored", async () => {
+  const first = paintOnce("hold:1", 30);
+  const rest = Array.from({ length: 9 }, () => paintOnce("hold:1", 30));
+  assert.ok(first && typeof first.then === "function");
+  assert.ok(rest.every((x) => x === null), "taps 2-10 get null");
+  assert.ok(paintOnce("hold:2", 30), "another machine is not blocked");
+  await first;
+  assert.ok(paintOnce("hold:1", 30), "after the wait the key is free again (the sheet is busy / closed by then)");
+  for (const [save, key] of [["onFinishTransfer({", "finish:"], ["onAcceptHandover({", "accept:"], ["onSetMachineHold(", "hold:"]]) {
+    const i = MP.indexOf(save); const lock = MP.lastIndexOf(`paintOnce(\`${key}`, i);
+    assert.ok(lock > 0 && i - lock < 5000, `${save} is behind paintOnce(${key}…)`);
+  }
 });
 
 test("item 2: waitForPaint always ends, even with no animation frames (hidden tab / node)", async () => {
