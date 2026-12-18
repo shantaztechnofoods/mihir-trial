@@ -54,6 +54,7 @@ for (const [W, H] of [[1366, 900], [390, 844]]) {
   await login(p, "admin", "admin123"); await gotoMachineTracker(p);
   await p.locator('[data-mt-mid="1"]').first().waitFor({ timeout: 15000 }).catch(() => {});
   const card = (id) => p.locator(`.mt-list-card[data-mt-mid="${id}"]`);
+  await card(1).scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(200);   // 2026-12-18: at 390 the card sits below the fold (My work today + parts panel above); cards use content-visibility, so off-screen text reads ""
 
   // 1. the button replaces 3D on the Active Builds card
   const btn = card(1).locator('[data-card-pending-view="1"]');

@@ -32,7 +32,7 @@ import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhot
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
-import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
+import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone, owedPartLines } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -53,6 +53,11 @@ import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
+import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
+import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
+import { canSeePartsBlocking } from "./partsBlockingGate.js";
+import { checklistProgressFor } from "./checklistProgress.js";
+import { CkProgress } from "./CkProgress.jsx";   // 2026-12-18 (owner 11:14, item 10)
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
 // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
@@ -1240,12 +1245,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const t = deptTimerOf(m).t;
     return !!(t && t.isOverrun);
   };
-  // 2026-12-07 (Rule 1) — "Late right now" in "Why machines got delayed" is the
-  // same live rule as the Today line (and the card's "Late by"): on hold, accept
-  // overdue, or over the department target. It used to count the On HOLD list
-  // only, so it said 0 while a card said "Late by 6h 1m".
-  const lateNowCount = started.filter((m) => m.status !== "completed" && (m.holdActive || todayLate(m))).length;
-  const todayStats = todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate });
+  // 2026-12-18 (owner 11:04) — ONE late list (lateMachines.js), replacing the 2026-12-07 rule that also
+  // counted machines ON HOLD in "Late right now" ("Why machines got delayed"): the Today chip, the "late" filter (mwtBuild lateList delegates to
+  // lateMachines), the Today line, "Late right now" on the delay card, the My work summary and
+  // "My work today" all count exactly these machines. A single card's late rule is unchanged (todayLate =
+  // the card's own late text: accept overdue, else over the department target); a machine ON HOLD counts
+  // as "on hold" (On HOLD box, "held" filter), not late.
+  const lateNow = lateMachines({ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease });
+  const lateNowCount = lateNow.length;
+  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
+  const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
+  const [partPick, setPartPick] = useState(null);   // item 7: { code, ids } of the part tapped in "Parts machines are waiting for"
+  const showPartsBlocking = canSeePartsBlocking({ isAdmin: isAdminUser, isHead: isDeptHead || isProdHead, canReceiveParts: !!canDo("inward", "submit") });
   // Merged into "My work today" when that panel shows (never two lines):
   // the panel's summary already says "late", a head's footer says "sent forward".
   const todayOmit = isDeptHead ? ["late", "sent"] : ["late"];
@@ -1424,6 +1435,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                    : filter === "hold" ? onHold
                    : filter === "onRack" ? onRackMachines
                    : filter === "held" ? heldList(started) : filter === "late" ? lateList(started, todayLate)   // 2026-12-17 (owner 16:34): "My work today" → On hold / Late (mwtBuild.js)
+                   : filter === "partWait" ? started.filter((m) => !!partPick && partPick.ids.includes(String(m.id)))   // 2026-12-18 (owner 11:14, item 7)
                    : started;
 
   const stageIdx = (s) => MACHINE_STAGES.indexOf(s);
@@ -1824,8 +1836,16 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
           <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
+<<<<<<< HEAD
                        rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
+||||||| 938d609
+                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
+                       phoneOnly={!isDeptHead} showToggle={isDeptHead && !staffMode && showScopeSwitch}
+=======
+                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
+                       phoneOnly={!isDeptHead} showToggle={isDeptHead && !staffMode && showScopeSwitch}
+>>>>>>> origin/feat/mt-late-parts-checklist
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
 
@@ -1852,7 +1872,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             same lists the count boxes use. Each chip applies that box's filter. */}
         {!staffMode && (() => {
           const parts = [
-            { key: "hold",          tab: "transfer",   icon: "🔴", n: onHold.length,        word: "late",              color: "#b91c1c", bg: "rgba(239,68,68,0.08)",  bd: "rgba(239,68,68,0.40)" },
+            { key: "late",          tab: "production", icon: "🔴", n: lateNow.length,       word: "late",              color: "#b91c1c", bg: "rgba(239,68,68,0.08)",  bd: "rgba(239,68,68,0.40)" },
             { key: "pendingAccept", tab: "transfer",   icon: "🟠", n: pendingAccept.length, word: "waiting to accept", color: "#b45309", bg: "rgba(217,119,6,0.08)",  bd: "rgba(217,119,6,0.40)" },
             { key: "completed",     tab: "production", icon: "🟢", n: completed.length,     word: "ready",             color: "#15803d", bg: "rgba(21,128,61,0.08)",  bd: "rgba(21,128,61,0.35)" },
           ].filter((x) => x.n > 0);
@@ -1890,6 +1910,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             </div>
           );
         })()}
+        {showPartsBlocking && <PartsBlockingPanel jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} items={items} owedPartLines={owedPartLines} picked={partPick && partPick.code}
+          onPick={(g) => { if (!g) { setPartPick(null); if (filter === "partWait") setFilter("all"); return; } setPartPick({ code: g.code, name: g.name, ids: g.machines.map((m) => String(m.id)) });
+            if (staffMode) { openOwnCard(g.machines[0]); return; }
+            setSearchQ(""); setMtTab("production"); setFilter("partWait");
+            setTimeout(() => { try { document.querySelector("[data-view-header]")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } }, 80); }} />}{/* 2026-12-18 (owner 11:14, item 7): which part matters most */}
 
         {/* ── BOM Outward (2026-10-30) ──
             The Outward page's own BOM section, embedded: issuing here and
@@ -2246,7 +2271,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               )}
                               {during && (!step || step.kind !== "checklist") && (
                                 <button type="button" data-staff-during={m.id} className="mtx-sec mt-checklist-btn disabled:opacity-50 disabled:cursor-not-allowed" onClick={() => openDuringWorkModal(m)} disabled={!!holdBlockMsg(m)} title={holdBlockMsg(m) || undefined} data-hold-blocked={holdBlockMsg(m) ? "checklist" : undefined}>
-                                  <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(m))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name for every role */}
+                                  <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(m))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name for every role */}<CkProgress p={checklistProgressFor(duringTemplateOf(m), checklistResponses, m)} />
                                 </button>
                               )}
                               {canReport && (
@@ -3427,6 +3452,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                    : filter === "completed" ? "finished — Ready is the final stage"
                    : filter === "onRack"    ? "assembled, waiting for a production head to transfer them"
                    : filter === "held" ? "put on hold — release the hold to continue" : filter === "late" ? "accept overdue, or over the department time"
+                   : filter === "partWait"  ? `waiting for ${partPick ? partPick.name : "a part"}`
                    : "every machine that has started production" };
           if (searchText) { view.title = `Search: "${searchQ.trim()}"`; view.sub = `${started.filter(searchHit).length} found`; }
           return (
@@ -3748,7 +3774,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 className="mt-checklist-btn text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "var(--mtx-go, #12804A)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
                                 disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "checklist" : undefined} title={holdBlockMsg(machine) || "During-Work Checks"}>
-                          <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(machine))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name + one green style for every role */}
+                          <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(machine))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name + one green style for every role */}<CkProgress p={checklistProgressFor(duringTemplateOf(machine), checklistResponses, machine)} />
                         </button>
                       )}
                       {/* Phase 1 — report a fault to the department responsible (Trial calls

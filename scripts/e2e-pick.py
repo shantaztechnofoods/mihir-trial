@@ -60,7 +60,7 @@ FULL_SHARDS = 7            # functional shards on a full run (keep in step with 
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions"]   # mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist"]   # mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -134,7 +134,7 @@ PATH_MAP = [
     # 2026-12-18 (owner 11:04) quick reason chips + mic on Release / late Finish / Work completed / Report Issue
     (r"^(src/modules/machine-tracker/(reasonChips|ReasonChips|RaiseIssueModal)|tests/e2e/mt-reason-chips)", MT + ["staff-hold", "voice-note", "mt-polish", "delay-reasons", "role-visibility"]),
     # 2026-12-14 17:58 (owner): "Part arrived" bell + Fill Rack red after 2 days
-    (r"^(src/modules/machine-tracker/(rackEmptyAge|RackEmptyAge)|src/modules/pending-jobs/partArrived|tests/e2e/part-arrived-rack-red)", MT + ["part-arrived-rack-red", "role-visibility"]),
+    (r"^(src/modules/machine-tracker/(rackEmptyAge|RackEmptyAge)|src/modules/pending-jobs/partArrived|src/modules/machine-tracker/(lateMachines|partsBlocking|PartsBlockingPanel|checklistProgress|CkProgress)|tests/e2e/mt-late-parts-checklist|tests/e2e/part-arrived-rack-red)", MT + ["part-arrived-rack-red", "role-visibility"]),
     # 2026-12-11 idea 6: read-only BOM pick list (button in the BOM drawer)
     (r"^(src/modules/bom/(pickList|BomPickList|bomPickList)|tests/e2e/bom-pick-list)", ["bom-pick-list", "bom-unselected"]),
     # 2026-12-17 (owner 14:04) "Use my saved signature": the shared pad + its per-user storage helper
