@@ -42,3 +42,13 @@ test("#3: the 8 s timer starts only after the photos and the 3D code have loaded
   assert.match(view, /LOAD_TIMEOUT_MS/);
   assert.match(view, /window\.__dash3dTimeoutMs/, "e2e hook kept");
 });
+
+test("2026-12-18: the 8 s timer starts only once the 3D area is on screen (phone, 3D opened below the screen edge)", () => {
+  // line3d.js draws its first frame only while the canvas is visible (IntersectionObserver), so a timer that
+  // ran while the area was below the screen edge always fired "took too long" on the Dashboard v2 phone layout.
+  const scene = view.slice(view.indexOf("// 2. Scene:"), view.indexOf("function start("));
+  assert.match(scene, /new IntersectionObserver\(\(es\) => \{ if \(es\.some\(\(e\) => e\.isIntersecting\)\)[^]*?arm\(\)/, "timer armed when the 3D area intersects");
+  assert.match(scene, /seen\.observe\(glRef\.current\)/, "observes the 3D canvas host");
+  assert.match(scene, /seen\?\.disconnect\(\)/, "observer released on unmount / first sight");
+  assert.match(scene, /typeof IntersectionObserver === "undefined"[^]*?arm\(\)/, "no IntersectionObserver → old behaviour (timer at once)");
+});

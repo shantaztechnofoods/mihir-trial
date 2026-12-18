@@ -160,7 +160,7 @@ function RollNumber({ value }) {
 // dashboard-v4 (perf): the department timers only show minutes, so the panel's clock ticks on
 // the minute boundary (not 60 s after mount, drifting), and not at all while the tab is hidden;
 // coming back re-reads it at once. Same value as before: Date.now() at the tick.
-function useMinuteNow() {
+export function useMinuteNow() {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     let t = 0;
@@ -187,6 +187,35 @@ function useAfterPaint(value) {
   }, [value, shown]);
   return shown;
 }
+
+// Stage accent (display only): the worst state already in its words — On hold red, Late / Near amber.
+// Shared by the column heads and the Dashboard v2 rail nodes, so both always show the same colour.
+export function stageAccent(st, lines = stageStatusLines(st)) {
+  return lines.some((l) => l.icon === "hold") ? "hold" : lines.some((l) => l.icon === "late") ? "late" : lines.some((l) => l.icon === "near") ? "near" : st.count > 0 && st.key !== "Rack" ? "ok" : "idle";
+}
+
+// Dashboard v2 (owner 2026-12-17): the line itself — one track Rack → Ready with a node per department
+// in the department's colour (words stay in the columns under it). Display only, aria-hidden. On the
+// first show the track fills left → right once (transform only); after that a soft light runs along it,
+// paused while the browser tab is hidden (data-paused) and never under reduced motion / html.wu-lite.
+function useTabHidden() {
+  const [hidden, setHidden] = useState(() => typeof document !== "undefined" && !!document.hidden);
+  useEffect(() => {
+    const on = () => setHidden(!!document.hidden);
+    document.addEventListener("visibilitychange", on);
+    return () => document.removeEventListener("visibilitychange", on);
+  }, []);
+  return hidden;
+}
+const LineRail = memo(function LineRail({ stages, rise }) {
+  const paused = useTabHidden();
+  return (
+    <div className={`dash-line-rail${rise ? " is-rise" : ""}`} aria-hidden="true" data-line-rail data-paused={paused ? "" : undefined}>
+      <span className="dash-line-rail-track"><i className="dash-line-rail-fill" /><i className="dash-line-rail-glow" /></span>
+      {stages.map((st) => <span key={st.key} className="dash-line-rail-node" data-node={st.key} data-accent={stageAccent(st)} />)}
+    </div>
+  );
+});
 
 // dashboard-v4 (perf): the six department columns are their own memoised component, so a
 // tap on Line / 3D, Hide / Show or a parent re-render with the same data never re-renders
@@ -234,7 +263,7 @@ const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise
         const label = `${st.label}${st.head ? `, head ${st.head}` : ""}: ${st.count}${st.key === "Ready" ? " ready today" : ""}. ${lines.map((l) => l.text).join(". ")}. Open Machine Tracker`;
         const list = cards.by[st.key] || [];
         // Stage accent (display only): the worst state already in its words — On hold red, Late / Near amber.
-        const accent = lines.some((l) => l.icon === "hold") ? "hold" : lines.some((l) => l.icon === "late") ? "late" : lines.some((l) => l.icon === "near") ? "near" : st.count > 0 && st.key !== "Rack" ? "ok" : "idle";
+        const accent = stageAccent(st, lines);
         return (
           <div key={st.key} className="dash-line-col" data-col={st.key} data-accent={accent} data-empty={list.length === 0 ? "" : undefined}>
           {deltas && deltas[st.key] ? <span key={`d${deltas[st.key]}`} className="dash-line-delta" data-sign={deltas[st.key] > 0 ? "up" : "down"} aria-hidden="true">{deltaText(deltas[st.key])}</span> : null}
@@ -261,10 +290,14 @@ const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise
   );
 });
 
-export function ProductionLinePanel({ machines = [], handovers = [], settings = null, bomDefs = null, onOpenMachines }) {
+export function ProductionLinePanel({ machines = [], handovers = [], settings = null, bomDefs = null, onOpenMachines, line: shared = null }) {
   // Department timers move on their own: re-read the clock once a minute.
   const now = useMinuteNow();
-  const line = useMemo(() => buildProductionLine({ machines, handovers, settings, now }), [machines, handovers, settings, now]);
+  // Dashboard v2 (2026-12-17): the Dashboard builds the line once (dashCounts.js, its one count selector,
+  // same buildProductionLine and minute clock) and hands it in, so the panel and every other count on
+  // the page read the same object. Without it (any other caller) the panel builds its own, as before.
+  const own = useMemo(() => (shared ? null : buildProductionLine({ machines, handovers, settings, now })), [shared, machines, handovers, settings, now]);
+  const line = shared || own;
   // Same navigation as before; one stable function so the memoised columns / cards never
   // re-render just because the parent made a new callback.
   const openRef = useRef(onOpenMachines); openRef.current = onOpenMachines;
@@ -361,6 +394,7 @@ export function ProductionLinePanel({ machines = [], handovers = [], settings = 
         </div>
       )}
       {show3d ? null : (<>
+      <LineRail stages={line.stages} rise={!!lineIn.current} />
       <LineColumns line={line} cards={cards} bomDefs={bomDefs} open={open} rise={!!lineIn.current} />
 
       <div className="dash-line-legend">
