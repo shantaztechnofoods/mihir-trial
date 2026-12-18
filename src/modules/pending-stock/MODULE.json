@@ -31,6 +31,7 @@
     "shared/displayDay.js",
     "shared/format.js",
     "shared/machineStages.js",
+    "shared/ui/PageToast.jsx",
     "shared/ui/Topbar.jsx"
   ],
   "core": {

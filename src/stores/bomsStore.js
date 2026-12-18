@@ -3,6 +3,7 @@ import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleMap } from "../utils/fetchAll.js";
 import { cleanRowMap } from "../utils/safeList.js";
+import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const LOCAL_KEY = "erp_bomdefs";
 
@@ -101,7 +102,7 @@ function fromRow(r) {
 }
 
 function getLocal() { return cleanRowMap(readLocalJson(LOCAL_KEY, {})); }   // 2026-12-09 (H2): drop null BOM defs
-function setLocal(o) { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(o)); } catch {} }
+function setLocal(o) { dropCacheWrite(LOCAL_KEY); try { localStorage.setItem(LOCAL_KEY, JSON.stringify(o)); } catch {} }
 
 export async function fetchBOMs() {
   const mode = isSupabaseEnabled() ? "SUPABASE" : "LOCAL";
@@ -113,7 +114,7 @@ export async function fetchBOMs() {
   if (error) { console.error("[boms:load] failed", error); return markStaleMap(getLocal()); }
   const out = {};
   for (const r of (data || [])) out[r.key] = fromRow(r);
-  setLocal(out);
+  scheduleCacheWrite(LOCAL_KEY, out);   // 2026-12-17 (scale): cache written when idle
   console.info("[boms:load] supabase ok", { count: Object.keys(out).length });
   return out;
 }

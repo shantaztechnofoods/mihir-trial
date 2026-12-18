@@ -5,6 +5,7 @@
 import React from "react";
 import { DISPLAY_STAGES, DISPLAY_STAGE_COLORS } from "../../shared/machineStages.js";
 import { StagePills, OffTimelineHoldPill } from "./TimelinePills.jsx";
+import { StageIcon } from "../../shared/ui/StageIcon.jsx";   // 2026-12-17 (owner 16:26, premium item 1): department icon beside each stepper label
 
 export function CardStepper({ dispIdx, held = false, flags = null, mid = null, jobs = 0, onJobs = null, machineStage = "" }) {
   return (
@@ -29,7 +30,7 @@ export function CardStepper({ dispIdx, held = false, flags = null, mid = null, j
               </div>
               <div className="mt-step-label text-[9px] font-bold text-center leading-tight whitespace-nowrap"
                    style={{ color: done ? sc : "#6b7280", maxWidth: 44 }}>
-                {heldHere ? "ON HOLD" : stage}
+                {heldHere ? "ON HOLD" : <><StageIcon stage={stage} size={14} color={done ? null : "#6b7280"} className="mt-step-icon" />{stage}</>}
               </div>
               {current && jobs > 0 && <button type="button" data-stage-jobs={mid} onClick={onJobs} className="mt-tl-jobs" title="Pending jobs on this machine — tap to see them">{jobs} pending</button>}
             </div>
