@@ -10,15 +10,15 @@ import { owedPartLines } from "../pending-jobs/index.js";
 
 // Inline styles (no CSS file): the Machine Tracker page CSS chunk is at its size budget.
 const S = {
-  box: { border: "1px solid var(--border-subtle, #e5e7eb)", borderRadius: 14, background: "var(--surface, #fff)", overflow: "hidden" },
-  head: { width: "100%", minHeight: 48, display: "flex", alignItems: "center", gap: 8, padding: "0 14px", fontSize: 14, fontWeight: 800, color: "var(--text-strong, #0f172a)", background: "transparent", textAlign: "left" },
-  count: { flexShrink: 0, fontSize: 12, fontWeight: 700, color: "var(--text-dim, #475569)", fontVariantNumeric: "tabular-nums" },
+  box: { border: "1px solid var(--p-line, #e5e7eb)", borderRadius: 14, background: "var(--p-s1, #fff)", color: "var(--p-tx1, #0f172a)", overflow: "hidden" },
+  head: { width: "100%", minHeight: 48, display: "flex", alignItems: "center", gap: 8, padding: "0 14px", fontSize: 14, fontWeight: 800, color: "var(--p-tx1, #0f172a)", background: "transparent", textAlign: "left" },
+  count: { flexShrink: 0, fontSize: 12, fontWeight: 700, color: "var(--p-tx2, #475569)", fontVariantNumeric: "tabular-nums" },
   list: { listStyle: "none", margin: 0, padding: "0 8px 8px", display: "grid", gap: 4 },
   row: { width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "2px 12px", padding: "6px 10px", borderRadius: 10, textAlign: "left", background: "transparent", border: "1px solid transparent" },
-  on: { background: "rgba(37, 99, 235, 0.08)", borderColor: "rgba(37, 99, 235, 0.35)" },
-  name: { fontSize: 14, fontWeight: 700, color: "var(--text-strong, #0f172a)", minWidth: 0, overflowWrap: "anywhere" },
-  code: { fontSize: 12, fontWeight: 600, color: "var(--text-dim, #475569)", fontFamily: "ui-monospace, monospace" },
-  meta: (stock) => ({ fontSize: 13, fontWeight: 600, color: stock ? "#15803d" : "#b91c1c", fontVariantNumeric: "tabular-nums" }),
+  on: { background: "var(--p-priWash, rgba(37, 99, 235, 0.08))", borderColor: "var(--p-ring, rgba(37, 99, 235, 0.35))" },
+  name: { fontSize: 14, fontWeight: 700, color: "var(--p-tx1, #0f172a)", minWidth: 0, overflowWrap: "anywhere" },
+  code: { fontSize: 12, fontWeight: 600, color: "var(--p-tx2, #475569)", fontFamily: "ui-monospace, monospace" },
+  meta: (stock) => ({ fontSize: 13, fontWeight: 600, color: stock ? "var(--p-okTx, #15803d)" : "var(--p-badTx, #b91c1c)", fontVariantNumeric: "tabular-nums" }),
 };
 
 const SHOW = 5;
@@ -65,7 +65,7 @@ export function PartsBlockingPanel({ jobs, pendingLog, machines, items, picked =
             );
           })}
           {groups.length > SHOW && (
-            <li><button type="button" className="mtpb-more" style={{ ...S.row, justifyContent: "center", fontSize: 13, fontWeight: 700, color: "var(--text-dim, #475569)" }} data-parts-blocking-more onClick={() => setAll((v) => !v)}>
+            <li><button type="button" className="mtpb-more" style={{ ...S.row, justifyContent: "center", fontSize: 13, fontWeight: 700, color: "var(--p-tx2, #475569)" }} data-parts-blocking-more onClick={() => setAll((v) => !v)}>
               {all ? "Show fewer" : `Show all ${groups.length} parts`}
             </button></li>
           )}

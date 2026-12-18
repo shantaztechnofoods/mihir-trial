@@ -190,6 +190,7 @@ for (const [user, pass] of [["admin", "admin123"], ["mech", "mech123"]]) {
     const tag = `${user} ${vp.width}`;
     const { ctx, p, errs } = await open({ user, pass, viewport: vp, mobile: vp.width < 768 });
     const line = p.locator('[data-hold-part-arrived="301"]');
+    await line.first().scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(200);   // 2026-12-18: the parts panel above the list can push SN-0301 below a phone fold (cards use content-visibility, so off-screen text reads "")
     ok(`${tag}: held for material + part in stock → the green line shows`, (await line.count()) === 1 && /Part has arrived — you can release the hold/.test(await line.innerText()), await line.count() ? await line.innerText() : "missing");
     ok(`${tag}: …it names the part`, /Gearbox 1:40/.test(await line.innerText().catch(() => "")));
     ok(`${tag}: part still short (302) → no line`, (await p.locator('[data-hold-part-arrived="302"]').count()) === 0);
