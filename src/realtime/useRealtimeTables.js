@@ -296,13 +296,13 @@ export function startCatchUp({ cbRef, catchUpRef, pausedRef = { current: false }
     if (r.event) lastReconnectEventAt = now;
     try { reportSelfHeal(r.kind, { why, hidden_s: Math.round((hiddenMs || 0) / 1000), expected: r.expected }, { breadcrumbOnly: !r.event }); } catch { /* best effort */ }
   };
-  const onVis = () => {
-    if (document.visibilityState !== "visible") { hidden.hide(); return; }
-    wake("visible", hidden.wake());
-    if (!pausedRef.current) catchUp("visible");
-  };
+  const onWakeVis = () => { if (document.visibilityState !== "visible") hidden.hide(); else wake("visible", hidden.wake()); };
+  const onWakeOnline = () => wake("online", 0);
+  const onVis = () => { if (document.visibilityState === "visible" && !pausedRef.current) catchUp("visible"); };
   // While the hidden-tab pause has left the channel, the rejoin catches up after SUBSCRIBED.
-  const onOnline = () => { wake("online", 0); if (!pausedRef.current) catchUp("online"); };
+  const onOnline = () => { if (!pausedRef.current) catchUp("online"); };
+  document.addEventListener("visibilitychange", onWakeVis);   // PR #698 self-heal (before the catch-up)
+  window.addEventListener("online", onWakeOnline);
   document.addEventListener("visibilitychange", onVis);
   window.addEventListener("online", onOnline);
   return () => {
@@ -311,5 +311,7 @@ export function startCatchUp({ cbRef, catchUpRef, pausedRef = { current: false }
     unregister();
     document.removeEventListener("visibilitychange", onVis);
     window.removeEventListener("online", onOnline);
+    document.removeEventListener("visibilitychange", onWakeVis);
+    window.removeEventListener("online", onWakeOnline);
   };
 }

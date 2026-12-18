@@ -141,8 +141,9 @@ test("the catch-up is #705's scheduler (not replaced); the self-heal wake layer 
   const src = read("src/realtime/useRealtimeTables.js");
   assert.match(src, /const sched = makeCatchUpScheduler\(/, "#705's 60 s jittered scheduler stays");
   assert.match(src, /const unregister = registerRefresher\(pullRefresh\);/, "#705's immediate pull-to-refresh stays");
-  assert.match(src, /wake\("visible", hidden\.wake\(\)\);\n\s*if \(!pausedRef\.current\) catchUp\("visible"\);/);
-  assert.match(src, /const onOnline = \(\) => \{ wake\("online", 0\); if \(!pausedRef\.current\) catchUp\("online"\); \};/);
+  assert.match(src, /const onWakeVis = \(\) => \{ if \(document\.visibilityState !== "visible"\) hidden\.hide\(\); else wake\("visible", hidden\.wake\(\)\); \};/);
+  assert.match(src, /document\.addEventListener\("visibilitychange", onWakeVis\);/);
+  assert.match(src, /window\.addEventListener\("online", onWakeOnline\);/);
   assert.equal((src.match(/c\.channel\(/g) || []).length <= 2, true, "no extra channel from self-heal");
   assert.doesNotMatch(read("src/realtime/wakeUp.js"), /export function makeCatchUp\(/, "the old 400 ms debounce is gone");
 });
