@@ -35,6 +35,7 @@ const CERT_TITLE = "Machine Trial Certificate";
 
 // ── 1. Trial → Ready with an open job: refused, named, nothing sent ──
 const trialBtn = p.locator('button[title="Finish Trial → Ready"]').first();
+await trialBtn.waitFor({ timeout: 15000 }).catch(() => {});   // 2026-12-18: the board draws after the page (deferred board, first 8 cards) — on a slow CI runner the count ran before the card
 ok("the Finish Trial → Ready button is shown (not hidden)", await trialBtn.count() === 1);
 await trialBtn.click(); await settle(p, 700);
 const body1 = await p.locator("body").innerText();
