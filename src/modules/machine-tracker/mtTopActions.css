@@ -1,9 +1,0 @@
-/* 2026-12-18 (owner 11:04) — staff "Your machines" top card: action row.
-   Reuses .mtx-sec (44px, 14px text); wraps on a phone, never scrolls sideways. */
-.mtx-top-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: -4px; }
-.mtx-top-act { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 44px; flex: 1 1 auto; min-width: 0; max-width: 100%; font-size: 14px; }
-.mtx-top-act > span { white-space: normal; text-align: center; line-height: 1.2; }
-.mtx-top-act:disabled { opacity: .5; cursor: not-allowed; }
-@media (max-width: 767px) { .mtx-top-act { flex: 1 1 calc(50% - 4px); } }   /* 2 per row on a phone (watcher 2026-12-18): 3 actions in 2 rows; a long label wraps inside its 44px button */
-@media (min-width: 768px) { .mtx-top-act { flex: 0 0 auto; } }
