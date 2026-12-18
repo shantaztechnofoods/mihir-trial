@@ -81,6 +81,11 @@
    "raw": 4500,
    "gz": 2056
   },
+  "chunk:PageToast": {
+   "kind": "shared",
+   "raw": 1227,
+   "gz": 1193
+  },
   "chunk:PendingJobRows": {
    "kind": "shared",
    "raw": 15699,

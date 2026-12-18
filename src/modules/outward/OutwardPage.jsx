@@ -30,6 +30,7 @@ import { historyQtyLabel } from "./historyQty.js";
 import { displayDay } from "../../shared/displayDay.js";
 import { toastDurationMs } from "./toastDuration.js";
 import { cleanRows, isRow } from "../../utils/safeList.js";
+import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -899,17 +900,17 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
         </div>
       )}
 
-      {toast && (
-        <div className="fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
+      <PageToastLive>{toast && (
+        <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(217, 119, 6,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg">📤</span>
           <div>
             <div className="text-xs font-black text-slate-900">{toast.text}</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">{toast.sub}</div>
+            <div className="text-xs text-slate-500 mt-0.5">{toast.sub}</div>
           </div>
           <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
-      )}
+      )}</PageToastLive>
 
       {!embedded && <Topbar title="Outward" subtitle="BOM issue & material issue" />}
 
@@ -1136,7 +1137,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
               <div className="text-[11px] text-slate-500 mt-0.5">Partially-issued BOM materials are tracked in the Pending Stock module.</div>
             </div>
             {canDo("pending","clear") && (
-            <button onClick={onClearPending}
+            <button onClick={onClearPending} data-pending-clear=""
                     className="text-[10px] font-bold text-slate-500 hover:text-red-400 transition-colors flex-shrink-0">
               Clear
             </button>

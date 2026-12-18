@@ -35,6 +35,10 @@ UI_GUARD = "visible-ui-guard"
 # alert types, form sections) at 1366 and 390 must not silently disappear. Any UI change, any role /
 # permission code and any change to its snapshot (tests/snapshots/role-visibility.json) runs it.
 ROLE_GUARD = ["role-visibility"]
+# 2026-12-17 (owner 16:40, "ये ऐसी गलती हो ही ना") — a11y floor: every non-Machine-Tracker page, admin / store / staff,
+# 390 · 1366 · 1920: no phone control under 44 px, no text under 12 px, toasts in aria-live and above the phone bar,
+# sortable headers are keyboard buttons, nav names start with the visible words. Any UI change runs it.
+A11Y_GUARD = "a11y-floor"
 # Always-run smoke (owner rule 51, 2026-12-14 14:40): any change to code the browser runs picks these.
 ALWAYS = ["page-smoke"]
 ALWAYS_FILE = re.compile(r"^(src/|index\.html$|vite\.config|package(-lock)?\.json$|public/)")
@@ -83,6 +87,8 @@ PATH_MAP = [
     (r"^src/shared/festive/", ["festive-layer", "login-festival", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
     # 2026-12-10 part-serial search in the global search (admin only; read-only over reports rptCriticalItems)
     (r"^(src/app/layout/(partSerialIndex|GlobalSearch)|tests/e2e/part-serial-search)", ["part-serial-search", "voice-search", "role-visibility"]),
+    # 2026-12-17 (owner 16:40) a11y floor: the shared floor stylesheet + the page toast live region
+    (r"^(src/shared/ui/(a11y-floor\.css|PageToast\.jsx)|tests/e2e/a11y-floor)", ["a11y-floor", "mobile-sweep", "big-ui", "overlap-guard", "visible-ui-guard", "shell-guards", "role-visibility"]),
     # 2026-12-17 (owner 14:04, MT layout batch 3): the one toast lane (header re-measure, dialogs, arrival banner)
     (r"^(src/shared/ui/(toastLane|AppToaster)|tests/e2e/mt-layout-batch3)", ["mt-layout-batch3", "pending-part-or-comment", "arrival-alert", "mobile-sweep", "role-visibility"]),
     # 2026-12-10 big-ui: Btn heights / Saving… Saved ✓ / text floor / phone header wrap (shared primitives + consistency.css)
@@ -293,6 +299,8 @@ def changed(base):
     ui = sorted(f for f in files if UI_FILE.match(f))
     if ui and UI_GUARD not in picked:
         add([UI_GUARD], f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''})")
+    if ui and A11Y_GUARD not in picked:
+        add([A11Y_GUARD], f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''}): a11y floor")
     if ui and ROLE_GUARD[0] not in picked:
         add(ROLE_GUARD, f"UI change ({ui[0]}{' …' if len(ui) > 1 else ''}): role visibility")
     # 2026-12-14 owner rule 51 ("No mistake may reach Live"): ANY change to code the browser runs also runs

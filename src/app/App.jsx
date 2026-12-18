@@ -1922,7 +1922,8 @@ export default function App() {
             </button>
           );
         })}
-        <button onClick={() => setMobileNavOpen(true)} aria-label="All pages"
+        {/* fix/ui-a11y-hunt-17dec (WCAG 2.5.3): the name starts with the visible word "More" (was "All pages"). */}
+        <button onClick={() => setMobileNavOpen(true)} aria-label="More pages" data-nav-more=""
           className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10.5px] font-semibold"
           style={{ color: "var(--text-dim)", minHeight: 48 }}>
           <Menu size={20} aria-hidden="true" />
