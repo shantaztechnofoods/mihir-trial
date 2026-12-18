@@ -21,21 +21,23 @@ if (typeof window !== "undefined") {
   else window.setTimeout(go, 2500);
 }
 
-const LazyFill = lazy(() => preloadTrialCert().then((m) => ({ default: m.TrialCertificateModal })));
-const LazyView = lazy(() => preloadTrialCert().then((m) => ({ default: m.TrialCertificatePrintModal })));
+// "↻ Try again" after a failed download loads again: React.lazy keeps a failed load, so each
+// error makes a fresh lazy component, and the boundary's render prop picks the fresh one up.
+const mkFill = () => lazy(() => preloadTrialCert().then((m) => ({ default: m.TrialCertificateModal })));
+const mkView = () => lazy(() => preloadTrialCert().then((m) => ({ default: m.TrialCertificatePrintModal })));
+let LazyFill = mkFill();
+let LazyView = mkView();
 
 export function TrialCertificateModal(props) {
   return (
-    <SafeBoundary name="mt-trial-cert" label="the trial certificate">
-      <Suspense fallback={null}><LazyFill {...props} /></Suspense>
-    </SafeBoundary>
+    <SafeBoundary name="mt-trial-cert" label="the trial certificate" onError={() => { LazyFill = mkFill(); }}
+                  render={() => <Suspense fallback={null}><LazyFill {...props} /></Suspense>} />
   );
 }
 
 export function TrialCertificatePrintModal(props) {
   return (
-    <SafeBoundary name="mt-trial-cert-view" label="the trial certificate">
-      <Suspense fallback={null}><LazyView {...props} /></Suspense>
-    </SafeBoundary>
+    <SafeBoundary name="mt-trial-cert-view" label="the trial certificate" onError={() => { LazyView = mkView(); }}
+                  render={() => <Suspense fallback={null}><LazyView {...props} /></Suspense>} />
   );
 }

@@ -22,6 +22,9 @@ test("lazyTrialCert.jsx: same names, importWithReload via index.js, SafeBoundary
   assert.match(W, /export function TrialCertificatePrintModal\(props\)/);
   assert.match(W, /importWithReload\(\(\) => import\("\.\.\/trial-certificate\/index\.js"\)\)/);
   assert.equal((W.match(/<SafeBoundary /g) || []).length, 2);
-  assert.equal((W.match(/<Suspense fallback=\{null\}><Lazy(Fill|View) \{\.\.\.props\} \/><\/Suspense>/g) || []).length, 2);
+  assert.equal((W.match(/render=\{\(\) => <Suspense fallback=\{null\}><Lazy(Fill|View) \{\.\.\.props\} \/><\/Suspense>\}/g) || []).length, 2);
+  // "Try again" after a failed chunk load makes a fresh lazy component (React.lazy caches a failure)
+  assert.match(W, /onError=\{\(\) => \{ LazyFill = mkFill\(\); \}\}/);
+  assert.match(W, /onError=\{\(\) => \{ LazyView = mkView\(\); \}\}/);
   assert.match(W, /requestIdleCallback/);   // warmed when idle, so a tap opens at once
 });
