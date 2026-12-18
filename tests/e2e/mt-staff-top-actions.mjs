@@ -76,11 +76,18 @@ async function run(user, pass, width, mid, { held = false, finish = true } = {})
     const chips = [...document.querySelectorAll("[data-mt-jump]")].map((e) => e.getBoundingClientRect());
     const over = acts.some((a) => { const r = a.getBoundingClientRect(); return chips.some((q) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top); });
     const outside = acts.some((a) => { const r = a.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; });
+    // 2 per row on a phone: count distinct rows (by top edge) and the action area height
+    const tops = [...new Set(acts.map((a) => Math.round(a.getBoundingClientRect().top)))];
+    const perRow = tops.map((t) => acts.filter((a) => Math.round(a.getBoundingClientRect().top) === t).length);
+    const area = acts.length ? Math.max(...acts.map((a) => a.getBoundingClientRect().bottom)) - Math.min(...acts.map((a) => a.getBoundingClientRect().top)) : 0;
     const clipped = acts.some((a) => { const s = a.querySelector("span"); return s && (s.scrollWidth > s.clientWidth + 1 || a.scrollWidth > a.clientWidth + 1); });
-    return { clipped, prim: prim ? prim.getBoundingClientRect().height : null, minAct: acts.length ? Math.min(...acts.map((a) => a.getBoundingClientRect().height)) : null, small: small.length, over, outside, sx: document.documentElement.scrollWidth <= innerWidth + 2 };
+    return { n: acts.length, rows: tops.length, perRow, area: Math.round(area), clipped, prim: prim ? prim.getBoundingClientRect().height : null, minAct: acts.length ? Math.min(...acts.map((a) => a.getBoundingClientRect().height)) : null, small: small.length, over, outside, sx: document.documentElement.scrollWidth <= innerWidth + 2 };
   }, mid);
   ok(`${tag}: primary button >= 48px`, geo.prim == null || geo.prim >= 48, JSON.stringify(geo));
   ok(`${tag}: action buttons >= 44px, inside the screen`, (geo.minAct == null || geo.minAct >= 44) && !geo.outside, JSON.stringify(geo));
+  // owner watcher 2026-12-18: one-per-line pushed "Put on hold" below the fold at 360 — 2 per row, 3 buttons ≤ ~100 px
+  ok(`${tag}: actions sit 2 per row (no row of 1 except the last)`, geo.n < 2 || geo.perRow.slice(0, -1).every((k) => k === 2) && geo.perRow[geo.perRow.length - 1] <= 2, JSON.stringify(geo));
+  if (geo.n === 3) ok(`${tag}: 3 actions take ≤ 100 px (2 rows)`, geo.rows === 2 && geo.area <= 100, JSON.stringify(geo));
   ok(`${tag}: no clipped button label`, !geo.clipped, JSON.stringify(geo));
   ok(`${tag}: no text under 12px in the top card actions`, geo.small === 0, JSON.stringify(geo));
   ok(`${tag}: jump chip not covered`, !geo.over);
