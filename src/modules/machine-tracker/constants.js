@@ -6,7 +6,8 @@
 export const MT_FILTER_LABELS = {
   active: "Active Builds", completed: "Ready", pendingAccept: "Pending Acceptance",
   hold: "On HOLD", onRack: "Waiting release",
-  held: "On hold", late: "Late",   // 2026-12-17 (owner 16:34): "My work today" admin rows; 2026-12-18 (owner 11:04): also the Today "late" chip (one late list)
+  held: "On hold", late: "Late",   // 2026-12-17 (owner 16:34): "My work today" admin rows
+  // 2026-12-18 (owner 11:04): "late" is also the Today "late" chip (one late list)
   partWait: "Waiting for a part",   // 2026-12-18 (owner 11:14, item 7): the parts panel
 };
 

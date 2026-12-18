@@ -1,12 +1,12 @@
 // src/modules/machine-tracker/PartsBlockingPanel.jsx — "Parts machines are waiting for"
 // (owner 2026-12-18 11:14, finder item 7). One row per part, most machines first:
 //   "Bearing 6205 — 4 machines waiting · 1 in stock".
-// Tapping a part calls onPick(group): the page lists exactly those machines.
+// owedPartLines comes in from the page (pending-jobs/index.js, the module's one door) so this file loads in its own
+// small chunk (PartsBlockingLazy.jsx). Tapping a part calls onPick(group): the page lists exactly those machines.
 // Collapsed by default on a phone, open on a laptop. Read only — nothing is issued or changed here.
 import React, { useEffect, useMemo, useState } from "react";
 import { Package, ChevronDown } from "lucide-react";
 import { partsBlocking, partsBlockingText } from "./partsBlocking.js";
-import { owedPartLines } from "../pending-jobs/index.js";
 
 // Inline styles (no CSS file): the Machine Tracker page CSS chunk is at its size budget.
 const S = {
@@ -24,8 +24,8 @@ const S = {
 const SHOW = 5;
 const isPhone = () => { try { return window.matchMedia("(max-width: 767px)").matches; } catch { return false; } };
 
-export function PartsBlockingPanel({ jobs, pendingLog, machines, items, picked = null, onPick }) {
-  const groups = useMemo(() => partsBlocking({ lines: owedPartLines({ items: jobs, pendingLog, machines }), items }), [jobs, pendingLog, machines, items]);
+export function PartsBlockingPanel({ jobs, pendingLog, machines, items, owedPartLines, picked = null, onPick }) {
+  const groups = useMemo(() => partsBlocking({ lines: owedPartLines ? owedPartLines({ items: jobs, pendingLog, machines }) : [], items }), [jobs, pendingLog, machines, items, owedPartLines]);
   // Collapsed on a phone, open on a laptop — follows the screen width until the user taps the header.
   const [phone, setPhone] = useState(isPhone);
   const [userOpen, setUserOpen] = useState(null);

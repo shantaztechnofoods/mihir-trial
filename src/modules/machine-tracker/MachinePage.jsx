@@ -31,7 +31,7 @@ import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
-import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
+import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone, owedPartLines } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
 import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
@@ -53,8 +53,8 @@ import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
-import { PartsBlockingPanel } from "./PartsBlockingPanel.jsx";   // 2026-12-18 (owner 11:14, item 7)
-import { canSeePartsBlocking } from "./partsBlocking.js";
+import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
+import { canSeePartsBlocking } from "./partsBlockingGate.js";
 import { checklistProgressFor } from "./checklistProgress.js";
 import { CkProgress } from "./CkProgress.jsx";   // 2026-12-18 (owner 11:14, item 10)
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
@@ -1239,7 +1239,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     return !!(t && t.isOverrun);
   };
   // 2026-12-18 (owner 11:04) — ONE late list (lateMachines.js), replacing the 2026-12-07 rule that also
-  // counted machines ON HOLD: the Today chip, the "late" filter (mwtBuild lateList delegates to
+  // counted machines ON HOLD in "Late right now" ("Why machines got delayed"): the Today chip, the "late" filter (mwtBuild lateList delegates to
   // lateMachines), the Today line, "Late right now" on the delay card, the My work summary and
   // "My work today" all count exactly these machines. A single card's late rule is unchanged (todayLate =
   // the card's own late text: accept overdue, else over the department target); a machine ON HOLD counts
@@ -1895,7 +1895,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             </div>
           );
         })()}
-        {showPartsBlocking && <PartsBlockingPanel jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} items={items} picked={partPick && partPick.code}
+        {showPartsBlocking && <PartsBlockingPanel jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} items={items} owedPartLines={owedPartLines} picked={partPick && partPick.code}
           onPick={(g) => { if (!g) { setPartPick(null); if (filter === "partWait") setFilter("all"); return; } setPartPick({ code: g.code, name: g.name, ids: g.machines.map((m) => String(m.id)) });
             if (staffMode) { openOwnCard(g.machines[0]); return; }
             setSearchQ(""); setMtTab("production"); setFilter("partWait");

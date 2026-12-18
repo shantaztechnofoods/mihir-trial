@@ -45,7 +45,5 @@ export function partsBlockingText(g) {
   return `${n} machine${n === 1 ? "" : "s"} waiting · ${g.inStock} in stock`;
 }
 
-// Who sees the panel: admin, a department head / production head, or Stores (can receive parts).
-export function canSeePartsBlocking({ isAdmin = false, isHead = false, canReceiveParts = false } = {}) {
-  return !!(isAdmin || isHead || canReceiveParts);
-}
+// The view gate lives in partsBlockingGate.js (re-exported here for callers that already import it).
+export { canSeePartsBlocking } from "./partsBlockingGate.js";
