@@ -11,7 +11,7 @@
 //   npx vite preview --outDir /tmp/dist-e2e --port 5183 --strictPort &
 //   node tests/e2e/mt-finish-photo.mjs
 import pw from "/usr/local/lib/node_modules_global/playwright/index.js";
-import { BASE, makeOk, settle, track } from "./lib/helpers.mjs";
+import { BASE, makeOk, settle, stableBox, track } from "./lib/helpers.mjs";
 const { ok, done } = makeOk();
 
 const seed = () => {
@@ -66,7 +66,7 @@ for (const v of VIEWS) {
   await a.locator("[data-finish-photo-add]").waitFor({ timeout: 8000 }).catch(() => {});
   ok(T("Finish sheet shows 'Add photo (optional)'"), (await a.locator("[data-finish-photo-add]").innerText().catch(() => "")).includes("Add photo (optional)"));
   ok(T("Confirm is enabled with no photo"), await a.locator("[data-finish-confirm]").isEnabled());
-  { const r = await a.locator("[data-finish-photo-add]").boundingBox(); ok(T("photo button is at least 44px tall"), r && r.height >= 44, JSON.stringify(r)); }
+  { const r = await stableBox(a.locator("[data-finish-photo-add]")); ok(T("photo button is at least 44px tall"), r && r.height >= 44, JSON.stringify(r)); }
   { const fs = await a.locator("[data-finish-photo]").evaluate((el) => Math.min(...[...el.querySelectorAll("*")].filter((x) => x.childNodes.length && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())).map((x) => parseFloat(getComputedStyle(x).fontSize)))); ok(T("photo box text is 12px or more"), fs >= 12, `${fs}px`); }
   await tap(a.locator("[data-finish-confirm]"), v.phone); await a.locator("[data-finish-confirm]").waitFor({ state: "detached", timeout: 8000 }).catch(() => {}); await settle(a, 1200);
   let hs = await a.evaluate(() => JSON.parse(localStorage.getItem("erp_handovers") || "[]"));
@@ -82,7 +82,7 @@ for (const v of VIEWS) {
   await a.locator("[data-finish-photo-input]").setInputFiles({ name: "IMG_2001.png", mimeType: "image/png", buffer: png });
   await a.locator("img[data-finish-photo-thumb]").waitFor({ timeout: 8000 }).catch(() => {});
   ok(T("picked photo shows as a thumbnail"), await a.locator("img[data-finish-photo-thumb]").count() === 1 && await a.locator("img[data-finish-photo-thumb]").evaluate((i) => i.complete && i.naturalWidth > 0));
-  { const r = await a.locator("[data-finish-photo-remove]").boundingBox(); ok(T("Remove is at least 44x44"), r && r.height >= 44 && r.width >= 44, JSON.stringify(r)); }
+  { const r = await stableBox(a.locator("[data-finish-photo-remove]")); ok(T("Remove is at least 44x44"), r && r.height >= 44 && r.width >= 44, JSON.stringify(r)); }
   await tap(a.locator("[data-finish-photo-remove]"), v.phone); await settle(a, 400);
   ok(T("Remove takes the photo away and brings back 'Add photo (optional)'"), await a.locator("[data-finish-photo-thumb]").count() === 0 && await a.locator("[data-finish-photo-add]").count() === 1);
   await a.locator("[data-finish-photo-input]").setInputFiles({ name: "IMG_2002.png", mimeType: "image/png", buffer: png });
@@ -111,6 +111,8 @@ for (const v of VIEWS) {
   await e.evaluate((k) => { localStorage.setItem("erp_machines", k.m); localStorage.setItem("erp_handovers", k.h); localStorage.setItem("erp_attachments", k.at); }, keep);
   await e.reload({ waitUntil: "networkidle" });
   await login(e, "elec", "elec123"); await openMt(e, "[data-staff-accept]");
+  // The thumb's code loads on demand (lazyFinishPhoto.jsx): wait for it, never a fixed sleep.
+  await e.locator(`[data-finish-photo-from="${h1 && h1.id}"] img`).first().waitFor({ timeout: 10000 }).catch(() => {});
   ok(T("Electrical card shows 'Photo from Mechanical' for SN-101 only"), await e.locator(`[data-finish-photo-from="${h1 && h1.id}"]`).count() >= 1 && await e.locator(`[data-finish-photo-from="${h2 && h2.id}"]`).count() === 0
     && /Photo from Mechanical/.test(await e.locator(`[data-finish-photo-from="${h1 && h1.id}"]`).first().innerText().catch(() => "")));
   const accBtn = e.locator(`[data-staff-accept="${h1 && h1.id}"]`).first();
@@ -118,7 +120,7 @@ for (const v of VIEWS) {
   const inSheet = e.locator(`[role="dialog"] [data-finish-photo-from="${h1 && h1.id}"]`);
   await inSheet.locator("img").first().waitFor({ timeout: 8000 }).catch(() => {});
   ok(T("Accept sheet shows 'Photo from Mechanical' with a thumbnail"), await inSheet.count() === 1 && /Photo from Mechanical/.test(await inSheet.innerText()) && await inSheet.locator("img").count() === 1);
-  { const r = await inSheet.locator("button").boundingBox(); ok(T("photo chip is at least 44px tall"), r && r.height >= 44, JSON.stringify(r)); }
+  { const r = await stableBox(inSheet.locator("button")); ok(T("photo chip is at least 44px tall"), r && r.height >= 44, JSON.stringify(r)); }
   await tap(inSheet.locator("button"), v.phone); await e.locator("[data-finish-photo-viewer] img").waitFor({ timeout: 6000 }).catch(() => {});
   ok(T("tapping the thumbnail opens the photo larger"), await e.locator("[data-finish-photo-viewer] img").count() === 1 && await e.locator("[data-finish-photo-viewer] img").evaluate((i) => i.getBoundingClientRect().width > 150));
   await e.keyboard.press("Escape"); await settle(e, 400);

@@ -11,7 +11,7 @@
 .fph-row { display: flex; align-items: center; gap: 12px; }
 .fph-thumb { width: 64px; height: 64px; border-radius: 10px; object-fit: cover; background: #e2e8f0; border: 1px solid #cbd5e1; flex-shrink: 0; display: block; }
 .fph-name { font-size: 13px; font-weight: 700; color: #15803d; flex: 1; min-width: 0; }
-.fph-remove { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 14px; border-radius: 10px;
+.fph-remove { display: inline-flex; align-items: center; gap: 6px; min-height: 48px; min-width: 48px; box-sizing: border-box; padding: 0 14px; border-radius: 10px;
   border: 1px solid #fecaca; background: #fff; color: #b91c1c; font-size: 13px; font-weight: 700; cursor: pointer; }
 .fph-remove:hover { background: #fef2f2; }
 .fph-remove:disabled { opacity: .5; cursor: not-allowed; }
