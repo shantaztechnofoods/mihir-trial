@@ -147,6 +147,7 @@
       "utils/handoverLogic.js",
       "utils/haptics.js",
       "utils/holdRule.js",
+      "utils/imageResize.js",
       "utils/inFlight.js",
       "utils/lazyImport.js",
       "utils/online.js",

@@ -401,6 +401,16 @@
    "raw": 8742,
    "gz": 2961
   },
+  "src/modules/machine-tracker/FinishPhoto.jsx": {
+   "kind": "page",
+   "raw": 5023,
+   "gz": 2647
+  },
+  "src/modules/machine-tracker/FinishPhoto.jsx.css": {
+   "kind": "page-css",
+   "raw": 3963,
+   "gz": 1980
+  },
   "src/modules/machine-tracker/Machine3DSheet.jsx": {
    "kind": "page",
    "raw": 6575,
