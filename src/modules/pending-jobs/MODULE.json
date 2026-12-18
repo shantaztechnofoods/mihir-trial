@@ -19,6 +19,8 @@
     "callDepartmentsFor",
     "calledBellNotifications",
     "calledJobsFor",
+    "calledJobsForMachine",
+    "calledScopeDepartments",
     "canActOnPendingJob",
     "cleanPendingJobs",
     "dbUnscopedBy",

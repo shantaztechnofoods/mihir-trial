@@ -58,6 +58,7 @@ import { TimeRing } from "./TimeRing.jsx";
 import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
 // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell
 import { PhoneCall } from "lucide-react";
+import { calledJobsForMachine, calledScopeDepartments } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
 import { ClipboardList } from "lucide-react";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
@@ -4636,7 +4637,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       {/* 2026-12-14 (owner 11:57) — one machine's Pending jobs sheet: parts | departments; Part received opens the same dialog as everywhere (on top). */}
       {jobsSheet != null && (() => { const m = (machineLog || []).find((x) => sameId(x.id, jobsSheet)) || null; return m ? (
         <MachineJobsSheet machine={m} users={allUsers} photoFor={partPhotoFor(items)} view={machineJobsView({ machine: m, items: pendingHandoverItems, checklistResponses, users: allUsers })} canReceive={canReceiveJob}
-                          onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} onOpenAll={() => { setJobsSheet(null); setJobsDrawer(m.id); }} onClose={() => setJobsSheet(null)} />) : null; })()}
+                          called={calledJobsForMachine({ items: pendingHandoverItems, user: currentUser, departments: calledScopeDepartments({ staffMode, scopeMine, myDepartments, headDepartments }), machineId: m.id })} onOpenCalled={!staffMode ? () => { setJobsSheet(null); setShowCalled(true); } : null}
+                          onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} onOpenAll={() => { setJobsSheet(null); setJobsDrawer(m.id); }} onClose={() => setJobsSheet(null)} />) : null; })()}{/* 2026-12-18 10:59 (owner): the Called button's items for this machine (same selector + scope) */}
       {jobsDrawer != null && (() => {
         const m = machineLog.find((x) => sameId(x.id, jobsDrawer)) || null;
         const all = (pendingHandoverItems || []).filter((p) => sameId(p.machineId, jobsDrawer));

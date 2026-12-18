@@ -17,6 +17,7 @@ import { pendingItemRemaining, pendingItemIsOpen } from "../../stores/pendingIte
 import { holdText, machineRemarks } from "./machineJobsView.js";
 import "./mtJobsSheet.css";
 import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo
+import { CalledInSheet } from "./CalledInSheet.jsx";   // 2026-12-18 10:59 (owner): the Called items of this machine
 
 const when = (iso) => {
   if (!iso) return "";
@@ -204,7 +205,7 @@ export function PendingJobsButton({ machine, count = 0, hold = false, onOpen }) 
   );
 }
 
-export function MachineJobsSheet({ machine, view, users = [], canReceive = null, onReceive = null, onOpenAll = null, onClose, photoFor = null }) {
+export function MachineJobsSheet({ machine, view, users = [], canReceive = null, onReceive = null, onOpenAll = null, onClose, photoFor = null, called = null, onOpenCalled = null }) {   // 2026-12-18 10:59 (owner): + called (calledJobsForMachine) at the top
   const closeRef = useRef(null);
   useEffect(() => {
     const prev = typeof document !== "undefined" ? document.activeElement : null;
@@ -227,6 +228,7 @@ export function MachineJobsSheet({ machine, view, users = [], canReceive = null,
           <button ref={closeRef} type="button" aria-label="Close" className="mjs-x" onClick={onClose}>✕</button>
         </div>
         <div className="mjs-scroll">
+          {called && <CalledInSheet called={called} onOpenAll={onOpenAll} onOpenCalled={onOpenCalled} />}
           <MachineJobsBody view={view} users={users} canReceive={canReceive} onReceive={onReceive} onOpenAll={onOpenAll} photoFor={photoFor} />
         </div>
       </FocusDialog>

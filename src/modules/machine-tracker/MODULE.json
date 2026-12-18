@@ -23,6 +23,8 @@
       "PendingJobRows",
       "arrivedPartLines",
       "calledJobsFor",
+      "calledJobsForMachine",
+      "calledScopeDepartments",
       "canActOnPendingJob",
       "cleanPendingJobs",
       "dbUnscopedBy",
