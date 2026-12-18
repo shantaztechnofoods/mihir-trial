@@ -179,12 +179,12 @@
   "chunk:index@src/modules/dashboard/DashboardPage.jsx": {
    "kind": "shared",
    "raw": 63459,
-   "gz": 18775
+   "gz": 21190
   },
   "chunk:index@src/modules/dashboard/DashboardPage.jsx.css": {
    "kind": "shared-css",
-   "raw": 45705,
-   "gz": 8195
+   "raw": 57604,
+   "gz": 10197
   },
   "chunk:index@src/modules/outward/OutwardPage.jsx": {
    "kind": "shared",
@@ -420,6 +420,21 @@
    "kind": "page-css",
    "raw": 1127,
    "gz": 1137
+  },
+  "src/modules/machine-tracker/CalledInSheet.jsx": {
+   "kind": "page",
+   "raw": 3920,
+   "gz": 2319
+  },
+  "src/modules/machine-tracker/FinishPhoto.jsx": {
+   "kind": "page",
+   "raw": 5023,
+   "gz": 2647
+  },
+  "src/modules/machine-tracker/FinishPhoto.jsx.css": {
+   "kind": "page-css",
+   "raw": 3963,
+   "gz": 1980
   },
   "src/modules/machine-tracker/Machine3DSheet.jsx": {
    "kind": "page",

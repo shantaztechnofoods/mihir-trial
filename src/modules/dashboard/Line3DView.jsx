@@ -277,19 +277,26 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
   // 2. Scene: mounted when the photos are ready; disposed on unmount / remount.
   useEffect(() => {
     if (!photos || !glRef.current || !gpu || gpu.mode === "off") return undefined;
-    let alive = true, cleanup = null, timer = 0;
+    let alive = true, cleanup = null, timer = 0, seen = null;
     // No first 3D frame within ~8 s (software WebGL, a stuck shader compile) → back to Line.
     // The clock starts only once the photos and the three.js chunk are here, so slow
     // factory Wi-Fi never counts against the device (regression-hunt 08 #3).
+    // It also starts only once the 3D area is on screen: line3d.js draws its first frame only
+    // while the canvas is visible, so on a phone where 3D opens below the screen edge (Dashboard v2
+    // layout, 3D tapped at the bottom of the screen) the clock must not run out before the worker
+    // scrolls to it (2026-12-18, dashboard-3d-phone at 390).
     const armTimeout = () => {
       if (firstRef.current) return;
       const ms = (typeof window !== "undefined" && Number(window.__dash3dTimeoutMs)) || LOAD_TIMEOUT_MS; // e2e hook
-      timer = setTimeout(() => { if (alive && !firstRef.current) { console.warn("[dashboard-3d] no first frame in", ms, "ms after load"); failRef.current?.(NOTE_TIMEOUT); } }, ms);
+      const arm = () => { if (alive && !timer && !firstRef.current) timer = setTimeout(() => { if (alive && !firstRef.current) { console.warn("[dashboard-3d] no first frame in", ms, "ms after load"); failRef.current?.(NOTE_TIMEOUT); } }, ms); };
+      if (typeof IntersectionObserver === "undefined" || !glRef.current) { arm(); return; }
+      seen = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { seen?.disconnect(); seen = null; arm(); } });
+      seen.observe(glRef.current);
     };
     loadLine3d().then((mod) => { if (alive) { armTimeout(); cleanup = start(mod) || null; } }, (e) => {
       if (!alive) return; console.warn("[dashboard-3d] failed to load", e); failRef.current?.("3D view could not load. Showing Line.");
     });
-    return () => { alive = false; clearTimeout(timer); if (cleanup) cleanup(); };
+    return () => { alive = false; clearTimeout(timer); seen?.disconnect(); if (cleanup) cleanup(); };
   function start({ mountLine }) {
     if (!glRef.current) return undefined;
     const cur = latest.current, ph = (m) => ({ ...m, photo: m.url ? photos[m.url] || null : null });

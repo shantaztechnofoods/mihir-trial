@@ -10,3 +10,4 @@ export { jobCheckTitle, jobCheckMeta, jobCanBulkDone, togglePick, livePicks, bul
 export { MarkSelectedDoneBar } from "./MarkSelectedDoneBar.jsx";
 export { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar } from "./JobChecklist.jsx";
 export { JobDetailLines } from "./JobDetailLines.jsx";
+export { calledJobsForMachine, calledScopeDepartments } from "./calledForMachine.js";

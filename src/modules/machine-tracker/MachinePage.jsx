@@ -28,6 +28,7 @@ import { ChecklistBulkBar, ChecklistRows, flagChecklist } from "./checklists.jsx
 import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_ORDER } from "./constants.js";
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx"; import { RackEmptyAge } from "./RackEmptyAge.jsx";   // 2026-12-14 17:58 (owner): empty > 48 h → red "Not filled for N days"
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
+import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhoto } from "./lazyFinishPhoto.jsx";   // 2026-12-18 (owner item 4, 11:13): optional photo at Finish & Transfer (loads on demand)
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
@@ -58,6 +59,7 @@ import { TimeRing } from "./TimeRing.jsx";
 import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
 // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell
 import { PhoneCall } from "lucide-react";
+import { calledJobsForMachine, calledScopeDepartments } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
 import { ClipboardList } from "lucide-react";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
@@ -701,6 +703,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         showToast("Transfer failed", failText(res), "urgent");
         return;
       }
+      if (finishModal.photo) saveFinishPhoto({ onUpload: onUploadAttachment, file: finishModal.photo, machineId: machine.id, fromDepartment, toDepartment, handoverId: res.handover?.id }).then((r) => { if (r && r.success === false) showToast("Photo not saved", `${machine.bomKey} was sent. ${failText(r)}`, "warning"); });   // 2026-12-18 (owner item 4): optional photo, never blocks the transfer
       // 2026-12-06 (weak-wifi safety) — sent, but some owed jobs / the
       // checklist did not save: no plain success; offer a retry instead and
       // keep the draft (it is cleared only after a fully successful save).
@@ -2163,6 +2166,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             {holdBadge(m)}
                             <RemarksNote remarks={remarksOf(m)} mid={m && m.id} onMore={m ? () => setJobsSheet(m.id) : null} />
                             {voiceBadge(m) && <div className="mt-2">{voiceBadge(m)}</div>}
+                            <FinishPhotoThumb attachments={attachments} handover={h} />{/* 2026-12-18 (owner item 4) */}
                           </div>)}
                           {canAccept && m && m.holdActive && heldNote(m, "accept it")}
                           {m && m.holdActive && holdBtn(m)}
@@ -3997,6 +4001,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       {/* Stage history */}
                       <div>
                         <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-3">Stage History</div>
+                        <FinishPhotoHistory attachments={attachments} machineId={machine.id} />{/* 2026-12-18 (owner item 4) */}
                         <div className="relative pl-5">
                           <div className="absolute left-2 top-0 bottom-0 w-px" style={{ background: "rgba(17,24,39,0.06)" }} />
                           {!(machine.history || []).length && (
@@ -4644,7 +4649,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       {/* 2026-12-14 (owner 11:57) — one machine's Pending jobs sheet: parts | departments; Part received opens the same dialog as everywhere (on top). */}
       {jobsSheet != null && (() => { const m = (machineLog || []).find((x) => sameId(x.id, jobsSheet)) || null; return m ? (
         <MachineJobsSheet machine={m} users={allUsers} photoFor={partPhotoFor(items)} view={machineJobsView({ machine: m, items: pendingHandoverItems, checklistResponses, users: allUsers })} canReceive={canReceiveJob}
-                          onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} onOpenAll={() => { setJobsSheet(null); setJobsDrawer(m.id); }} onClose={() => setJobsSheet(null)} />) : null; })()}
+                          called={calledJobsForMachine({ items: pendingHandoverItems, user: currentUser, departments: calledScopeDepartments({ staffMode, scopeMine, myDepartments, headDepartments }), machineId: m.id })} onOpenCalled={!staffMode ? () => { setJobsSheet(null); setShowCalled(true); } : null}
+                          onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} onOpenAll={() => { setJobsSheet(null); setJobsDrawer(m.id); }} onClose={() => setJobsSheet(null)} />) : null; })()}{/* 2026-12-18 10:59 (owner): the Called button's items for this machine (same selector + scope) */}
       {jobsDrawer != null && (() => {
         const m = machineLog.find((x) => sameId(x.id, jobsDrawer)) || null;
         const all = (pendingHandoverItems || []).filter((p) => sameId(p.machineId, jobsDrawer));
@@ -5081,6 +5087,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                   onChange={(rows) => setFinishModal((prev) => prev ? { ...prev, owedItems: rows } : prev)} />
                   {pendingItemsProblem(finishModal.owedItems) && <div data-pending-item-problem className="mt-1.5 text-[11px] font-semibold" style={{ color: "#b45309" }}>{pendingItemsProblem(finishModal.owedItems)}</div>}
                 </div>
+                {onUploadAttachment && <FinishPhotoPicker file={finishModal.photo || null} disabled={transferBusy} onChange={(f) => setFinishModal((prev) => prev ? { ...prev, photo: f } : prev)} />}{/* 2026-12-18 (owner item 4): optional, never required */}
               </div>
               <LeftToDo data-finish-left style={{ background: "#fff", borderTop: "1px solid #f1f5f9" }} text={transferBusy ? "" : leftToDoText({
                 needLateReason: isOverrun && !narration.trim(),
@@ -5194,6 +5201,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   late={acceptLateNow(handover)} signed={!!sigSvg} openN={(pendingHandoverItems || []).filter((p) => sameId(p.machineId, handover.machineId) && pendingItemIsOpen(p)).length}
                   ckTotal={hasChecklist ? (acceptModal.checklistAnswers || []).length : 0}
                   ckLeft={hasChecklist ? validateChecklistAnswers(acceptModal.checklistAnswers || []).missing.length : 0} />
+                <FinishPhotoThumb attachments={attachments} handover={handover} />{/* 2026-12-18 (owner item 4): "Photo from <Dept>" */}
                 {handover.overrunNarration && (
                   <div className="rounded-lg px-3 py-2" style={{ background: "rgba(234,179,8,0.08)", border: "1px solid rgba(234,179,8,0.3)" }}>
                     <div className="text-[11px] font-bold text-amber-700 mb-0.5">Sender's delay note</div>

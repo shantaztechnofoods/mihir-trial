@@ -23,6 +23,14 @@ card above the page body with 5 lines (Ready today, Late now + worst department,
 receive + ₹, ₹ received this week vs last week), each opening its page. `OwnerBrief.jsx`; maths in
 `src/utils/ownerBrief.js` (reuses `productionOverview`, `readyAtOf`, Analytics `isCountedPO` / `poAmount`). Display only.
 
+**Dashboard v2** (owner 2026-12-17, approved preview): layout and look only, plus one plain summary sentence under
+the greeting built from the same numbers. Order: summary sentence → Owner Brief (admins) → Production line (Line first;
+a track with one node per department above the columns) → Data health → Production Overview (Delayed / On Hold /
+Awaiting acceptance / Open pending jobs, stage counts, In Production / Machines Ready) → Critical Stock (with Total SKUs /
+Critical Stock / Pending Materials) and Pending PO Approvals (with Pending Approvals / Pending POs / Open PO Value / In
+Follow Up) → Materials Blocking and Active Machines → Recent Movements (table on a laptop, cards on a phone). Every
+count comes from `dashCounts.js`.
+
 ## Screens
 - Dashboard (nav `dashboard`)
 
@@ -37,6 +45,9 @@ receive + ₹, ₹ received this week vs last week), each opening its page. `Own
 | `LinePoster.jsx` | 36 — instant plain-HTML stand-in shown while the 3D view loads (no three.js) |
 | `dashboardStats.js` | 80 — pure Dashboard counts: `productionOverview` (same hold/delay rules as `productionLine.js`), `blockingMaterialRows` |
 | `gpuCheck.js` | 58 — can this device draw the 3D view? WebGL / weak-GPU probe and load timeout (`decide3d`); otherwise back to Line with a note |
+| `dashCounts.js` | 150 — Dashboard v2 (2026-12-17): ONE count selector `dashboardCounts` — every number on the page (summary sentence, Owner Brief late list, Production line, production tiles, stage chips, stock / PO cards, Active machines) is read from it; plus the 7-day series (`readySeries`, `receivedSeries`, real data only), `sparkPath` and the summary sentence (`summaryParts`). Pure, tested in `tests/dashCounts.test.mjs` |
+| `Spark.jsx` | 25 — Dashboard v2 7-day sparkline (aria-hidden SVG + a screen-reader line), drawn only from real history |
+| `dashboard-v2.css` | 210 — Dashboard v2 look (approved preview `notes/dash-preview-v2`): summary sentence, cards, KPI strips, Production overview, rows, movements table / phone cards, Owner Brief v2, the Production line track (rail + subtle glow, paused while the tab is hidden), the one orchestrated load; reduced motion / `html.wu-lite`: no motion |
 | `lineSlide.js` | 70 — Production line card slide (display only): which machine moved stage by id (`diffMoves`), the +1 / −1 count chips, the FLIP offset; off under reduced motion / `html.wu-lite` |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
