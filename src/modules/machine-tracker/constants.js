@@ -6,6 +6,7 @@
 export const MT_FILTER_LABELS = {
   active: "Active Builds", completed: "Ready", pendingAccept: "Pending Acceptance",
   hold: "On HOLD", onRack: "Waiting release",
+  held: "On hold", late: "Late",   // 2026-12-17 (owner 16:34): "My work today" admin rows
 };
 
 // Rack units (2026-10-31): model colours as on the shop floor, and statuses.
