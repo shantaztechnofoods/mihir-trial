@@ -5,7 +5,7 @@
 //    Hover (title) or tap (the line opens) shows the exact entered / left dates in IST.
 //  * "History PDF" (admin / heads, gate passed in by MachinePage) opens the internal full-history
 //    sheet. Its code loads only when tapped (HistoryPdf.jsx), so the tracker download stays the same.
-import React, { Suspense, useMemo, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useState } from "react";
 import { machineJourney, journeySegments, fmtIst, journeyColor } from "./journey.js";
 import "./journey.css";
 
@@ -24,15 +24,33 @@ const S = {
 };
 const datesLine = (formatDuration, s) => `${s.dept}: ${fmtIst(s.enteredAt)} → ${s.ongoing ? "now" : fmtIst(s.leftAt)} · ${formatDuration(s.minutes)}${s.ongoing ? " so far" : ""}`;
 
+// Owner decision 2026-12-18 (option B, coordinator): phones (< 768 px) never get the line on the card (the
+// mt-card-guards-3 phone height budget stays as on main); there it shows inside the opened History panel
+// (placement="history"). Laptop / desktop: on the card only.
+const PHONE = "(max-width: 767px)";
+function usePhone() {
+  const mm = () => (typeof window !== "undefined" && typeof window.matchMedia === "function" ? window.matchMedia(PHONE) : null);
+  const [phone, setPhone] = useState(() => { const q = mm(); return !!(q && q.matches); });
+  useEffect(() => {
+    const q = mm(); if (!q) return undefined;
+    const on = () => setPhone(q.matches); on();
+    if (q.addEventListener) q.addEventListener("change", on); else if (q.addListener) q.addListener(on);
+    return () => { if (q.removeEventListener) q.removeEventListener("change", on); else if (q.removeListener) q.removeListener(on); };
+  }, []);
+  return phone;
+}
+
 // Loaded on demand by journeyLazy.jsx; the tracker-chunk helpers come in as `kit` (see the note there).
-export function JourneyRow({ kit, machine, handovers, nowMs, canPdf, pdfData }) {
+export function JourneyRow({ kit, machine, handovers, nowMs, canPdf, pdfData, placement = "card" }) {
   const { StageIcon, formatDuration, FileText, SafeBoundary, HistoryPdf } = kit;
   const [pdf, setPdf] = useState(false);
+  const phone = usePhone();
   const segs = useMemo(() => journeySegments(machineJourney({ machine, handovers, nowMs })), [machine, handovers, nowMs]);
+  if (placement === "history" ? !phone : phone) return null;
   if (!segs.length && !canPdf) return null;
   const total = segs.reduce((a, s) => a + s.minutes, 0) || 1;
   return (
-    <div className="mt-journey" style={S.row} data-journey={machine.id}>
+    <div className="mt-journey" style={placement === "history" ? { ...S.row, marginBottom: 12 } : S.row} data-journey={machine.id} data-journey-place={placement}>
       {segs.length > 0 ? (
         <details className="mt-journey-d" style={S.det}>
           <summary className="mt-journey-s" style={S.sum} title={`Time in each department (working time)\n${segs.map((s) => datesLine(formatDuration, s)).join("\n")}`}

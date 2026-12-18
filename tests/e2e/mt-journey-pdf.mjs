@@ -1,5 +1,6 @@
 // tests/e2e/mt-journey-pdf.mjs — owner 2026-12-18 11:13 (item 1, "machine journey") and 11:22 (item 15,
-// internal History PDF, "15 wala hamare lie chahie customer ko vo nai dena he"). NEVER-AGAIN guards at 390 and 1366,
+// internal History PDF, "15 wala hamare lie chahie customer ko vo nai dena he"). NEVER-AGAIN guards at 390, 1366 and 1920,
+// option B (2026-12-18): on a phone the line + History PDF live inside the opened History panel, never on the card;
 // admin and staff:
 //  1. the Active Builds card shows the journey line; its numbers are the seeded hand-over times
 //     (Assembly 3 days · Mechanical 5 days 2 h), the live department is timed from departmentEnteredAt;
@@ -56,7 +57,7 @@ const seed = () => {
   localStorage.setItem("erp_dept_ratings", "[]");
 };
 
-for (const [W, H] of [[390, 844], [1366, 900]]) {
+for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
   for (const [user, pass] of [["admin", "admin123"], ["mech", "mech123"]]) {
     const tag = `[${W} ${user}] `;
     const { b, p, errs } = await launch(seed, { width: 1200, height: 1000 });
@@ -68,6 +69,22 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
       const card = p.locator('.mt-list-card[data-mt-mid="1"]');
       await card.waitFor({ timeout: 15000 }).catch(() => {});
       await card.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(150);
+      const phone = W < 768;
+      // option B (2026-12-18): a phone card never carries the line (card heights = main); History opens it
+      const openLine = async (id) => {
+        const c = p.locator(`.mt-list-card[data-mt-mid="${id}"]`);
+        if (phone && (await c.locator("[data-journey]").count()) === 0) { await c.locator("[data-card-history]").click(); await p.waitForTimeout(400); }
+        return c;
+      };
+      if (phone) {
+        ok(tag + "phone: no journey line on any collapsed card", (await p.locator('.mt-list-card [data-journey]').count()) === 0);
+        const recRow = await card.evaluate((c) => { const r = [...c.querySelectorAll('.mt-card-actions > [data-card-customer-report], .mt-card-actions > .rcs-card-btn, .mt-card-actions > [data-card-history], .mt-card-actions > [data-card-delete]')]; return { n: r.length, rows: new Set(r.map((e) => Math.round(e.getBoundingClientRect().top))).size }; });
+        ok(tag + "Customer report · Edit serials · History · Delete still one row", recRow.n === 4 && recRow.rows === 1, JSON.stringify(recRow));
+        await openLine(1);
+        ok(tag + "phone: the line sits inside the opened History panel", (await card.locator('[data-journey-place="history"]').count()) === 1 && (await card.locator('[data-journey-place="card"]').count()) === 0);
+      } else {
+        ok(tag + "laptop: the line sits on the card, not in History", (await card.locator('[data-journey-place="card"]').count()) === 1 && (await card.locator('[data-journey-place="history"]').count()) === 0);
+      }
       // 1. numbers = the seeded hand-over times
       const segs = await card.locator("[data-jseg]").evaluateAll((els) => els.map((e) => ({ d: e.getAttribute("data-jseg"), min: Number(e.getAttribute("data-jmin")), live: e.hasAttribute("data-jlive"), t: e.textContent.replace(/\s+/g, " ").trim(), icon: !!e.querySelector("[data-stage-icon]") })));
       ok(tag + "journey bar visible on the card", segs.length >= 2, JSON.stringify(segs));
@@ -75,10 +92,12 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
       ok(tag + "Mechanical = the recorded 5 days 2 h", segs[1] && segs[1].d === "Mechanical" && segs[1].min === 5 * D + 120 && /Mechanical 5 days 2 h$/.test(segs[1].t), JSON.stringify(segs[1]));
       ok(tag + "Electrical (now) timed from departmentEnteredAt: 0-3 h, live, or absent on a closed day", segs.length === 2 || (segs[2].d === "Electrical" && segs[2].live && segs[2].min > 0 && segs[2].min <= 181 && segs.length === 3), JSON.stringify(segs[2] || null));
       ok(tag + "every segment carries its department icon", segs.every((s) => s.icon));
-      const m2 = await p.locator('.mt-list-card[data-mt-mid="2"] [data-jseg]').evaluateAll((els) => els.map((e) => e.getAttribute("data-jseg")));
+      const m2 = await (await openLine(2)).locator("[data-jseg]").evaluateAll((els) => els.map((e) => e.getAttribute("data-jseg")));
       ok(tag + "an unrecorded department gets no segment (machine 2: no Assembly)", !m2.includes("Assembly"), JSON.stringify(m2));
+      await openLine(3);
       ok(tag + "no data → no bar, a plain note (machine 3)", (await p.locator('.mt-list-card[data-mt-mid="3"] [data-jseg]').count()) === 0 && /No department times recorded yet/.test(await p.locator('.mt-list-card[data-mt-mid="3"] [data-journey]').innerText().catch(() => "")));
-      // 2. compact
+      // 2. compact (back on machine 1)
+      if (phone) { await openLine(1); await card.scrollIntoViewIfNeeded().catch(() => {}); }
       const geo = await card.evaluate((c) => {
         const s = c.querySelector(".mt-journey-s"), strip = c.querySelector(".mt-journey-strip"), txt = c.querySelector(".mt-journey-txt"), pdf = c.querySelector("[data-card-history-pdf]");
         const rs = strip.getBoundingClientRect(), rt = txt.getBoundingClientRect(), rp = pdf.getBoundingClientRect(), rsum = s.getBoundingClientRect();
@@ -95,13 +114,8 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
       const dates = await card.locator("[data-journey-dates]").innerText().catch(() => "");
       ok(tag + "tap opens the IST dates list", (await card.locator("[data-journey-dates]").isVisible()) && /IST/.test(dates) && /Mechanical/.test(dates), dates);
       await card.locator(".mt-journey-s").click(); await p.waitForTimeout(150);
-      // records row unchanged on a phone
-      if (W === 390) {
-        const recRow = await card.evaluate((c) => { const r = [...c.querySelectorAll('.mt-card-actions > [data-card-customer-report], .mt-card-actions > .rcs-card-btn, .mt-card-actions > [data-card-history], .mt-card-actions > [data-card-delete]')]; return { n: r.length, rows: new Set(r.map((e) => Math.round(e.getBoundingClientRect().top))).size }; });
-        ok(tag + "Customer report · Edit serials · History · Delete still one row", recRow.n === 4 && recRow.rows === 1, JSON.stringify(recRow));
-      }
       // 4. History PDF
-      ok(tag + "History PDF visible for admin on every card", (await p.locator("[data-card-history-pdf]").count()) === 3);
+      ok(tag + (phone ? "History PDF visible in the opened History (admin)" : "History PDF visible for admin on every card"), (await p.locator("[data-card-history-pdf]").count()) === (phone ? 1 : 3));
       ok(tag + "History button still there", (await card.locator("[data-card-history]").count()) === 1);
       await p.evaluate(() => { window.__prints = []; window.print = () => { window.__prints.push({ title: document.title, cls: document.body.className }); window.dispatchEvent(new Event("afterprint")); }; });
       await card.locator("[data-card-history-pdf]").click();

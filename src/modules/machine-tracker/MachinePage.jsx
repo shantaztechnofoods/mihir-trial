@@ -3874,6 +3874,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   return (
                   <div className="px-5 pb-5 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
                     {/* 2026-12-14 (owner 11:57) — the machine detail shows the same overview as the Pending jobs sheet. */}
+                    <JourneyRow placement="history" machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 option B: phones show the journey line + History PDF here, not on the card */}
                     <div className="mjs-inline" data-detail-jobs-overview={machine.id}><div className="mjs-inline-t">Pending jobs · parts and departments</div>
                       <MachineJobsBody view={machineJobsView({ machine, items: pendingHandoverItems, checklistResponses, users: allUsers })} users={allUsers} photoFor={partPhotoFor(items)} canReceive={canReceiveJob} onReceive={onReceivePendingItem ? (p) => setJobAction({ item: p, action: "receive", notes: "", busy: false, error: "" }) : null} /></div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
