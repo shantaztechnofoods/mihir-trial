@@ -60,7 +60,7 @@ FULL_SHARDS = 7            # functional shards on a full run (keep in step with 
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-late-parts-checklist"]   # mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-late-parts-checklist"]   # mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -73,7 +73,7 @@ COMPONENT_MAP = [
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference", "po-zero-rate", "low-stock-drafts", "import-fresh-dedupe"]),
-    (r"^(DashboardPage|MyDashboard\w*)$", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
+    (r"^(DashboardPage|MyDashboard\w*|dashboardCounts|summaryParts|Spark)$", ["dashboard-line", "dashboard-v4-text", "dashboard-v2", "my-dashboard", "go-live-workflows", "owner-brief"]),
     (r"^(OwnerBrief|computeOwnerBrief)$", ["owner-brief"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
     (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),
@@ -149,7 +149,7 @@ PATH_MAP = [
     (r"^src/modules/reports/", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^src/modules/(order-pipeline|vendors|analytics)/", ["ui-polish-phone", "perf-budget", "store-audit", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "po-zero-rate", "low-stock-drafts"]),
     (r"^src/modules/settings/", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
-    (r"^src/modules/dashboard/", ["dashboard-line", "dashboard-v4-text", "my-dashboard", "go-live-workflows", "owner-brief"]),
+    (r"^src/modules/dashboard/", ["dashboard-line", "dashboard-v4-text", "dashboard-v2", "my-dashboard", "go-live-workflows", "owner-brief"]),
     # 2026-12-10 Owner Brief card: its pure maths + the Analytics money rules it reuses
     (r"^src/(utils/(ownerBrief|readyPopup|vendorOnTime)\.js|modules/analytics/poAnalytics\.js)", ["owner-brief"]),
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),

@@ -123,6 +123,13 @@ if (await pa.locator("#login-username").count()) await loginAdmin(pa);
 await gotoMachineTracker(pa);
 const held = (await today.innerText()).replace(/\s+/g, " ");
 ok("a machine on hold shows '1 on hold' and no late chip", /1 on hold/.test(held) && await pa.locator("[data-mt-today-chip='late']").count() === 0 && await pa.locator("[data-mt-today-chip='hold']").count() === 0, held);
+// …and it is still counted in the On HOLD box, whose filter lists it (held = on hold, not late; the box is unchanged).
+const holdBox = pa.locator("[data-summary-card='hold']");
+const holdN = Number(((await holdBox.innerText().catch(() => "")).match(/\d+/) || [])[0]);
+await holdBox.click(); await pa.waitForTimeout(500);
+const holdIds = await pa.locator(".mt-list-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-mt-mid")));
+ok("the held machine is in the On HOLD box count and its list", holdN >= 1 && holdIds.includes("3") && holdIds.length === holdN, JSON.stringify({ holdN, holdIds }));
+await holdBox.click(); await pa.waitForTimeout(300);
 // Make SN-103 really late (over its department target) → a red 'late' chip appears and lists it.
 await pa.evaluate(() => { const ms = JSON.parse(localStorage.getItem("erp_machines")); const m = ms.find((x) => x.id === 3); const d = m.currentDepartment || m.stage;
   Object.assign(m, { holdActive: false, pendingHandoverId: null, departmentEnteredAt: new Date(Date.now() - 240 * 3600e3).toISOString(), deptDurations: { [d]: { minutes: 60 } } }); localStorage.setItem("erp_machines", JSON.stringify(ms));
@@ -133,7 +140,7 @@ await gotoMachineTracker(pa);
 const late = (await today.innerText()).replace(/\s+/g, " ");
 ok("a late machine shows a red dot + '1 late'", /1 late/.test(late) && await pa.locator("[data-mt-today-chip='late'] .lead-dot").count() === 1, late);
 await pa.locator("[data-mt-today-chip='late']").click(); await pa.waitForTimeout(500);
-ok("tapping 'late' lists exactly the late machine", await pa.locator("[data-mt-today-chip='late'][aria-pressed='true']").count() === 1 && /Late machines/.test(await pa.locator("[data-view-header]").innerText())
+ok("tapping 'late' lists exactly the late machine", await pa.locator("[data-mt-today-chip='late'][aria-pressed='true']").count() === 1 && /^Late\b/.test(await pa.locator("[data-view-header] h2").innerText())
   && JSON.stringify(await pa.locator(".mt-list-card").evaluateAll((els) => els.map((e) => e.getAttribute("data-mt-mid")))) === '["3"]');
 if (SHOTS) {
   await pa.setViewportSize({ width: 1280, height: 800 }); await pa.evaluate(() => document.querySelector(".mt-premium").scrollTo(0, 0)); await pa.waitForTimeout(400); await pa.screenshot({ path: `${SHOTS}/today-1280.png` });

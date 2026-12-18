@@ -115,8 +115,8 @@ test("Rule 1: Report Center minute columns read as durations, CSV keeps minutes"
 test("Rule 1: 'Late right now' counts the same late machines as the Today line", () => {
   const mp = readFileSync(join(SRC, "modules/machine-tracker/MachinePage.jsx"), "utf8");
   // 2026-12-18 (owner 11:04): one late list for every count (lateMachines.js; tests/mtLatePartsChecklist.test.mjs)
-  assert.match(mp, /const lateNowCount = lateList\.length;/);
-  assert.match(mp, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: lateList\.length \};/);
+  assert.match(mp, /const lateNowCount = lateNow\.length;/);
+  assert.match(mp, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: lateNow\.length \};/);
   assert.match(mp, /lateNow=\{lateNowCount\}/);
   assert.doesNotMatch(mp, /lateNow=\{onHold\.length\}/);
 });

@@ -79,6 +79,7 @@ import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { 
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
+import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList, lateList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1237,16 +1238,15 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const t = deptTimerOf(m).t;
     return !!(t && t.isOverrun);
   };
-  // 2026-12-07 (Rule 1) — "Late right now" in "Why machines got delayed" is the
-  // same live rule as the Today line (and the card's "Late by"): on hold, accept
-  // overdue, or over the department target. It used to count the On HOLD list
-  // only, so it said 0 while a card said "Late by 6h 1m".
-  // 2026-12-18 (owner 11:04) — ONE late list (lateMachines.js): the Today chip + its filter, the Today
-  // line, "Late right now" and My work all count exactly these machines. A single card's late rule is
-  // unchanged (todayLate = the card's own late text); a machine ON HOLD counts as "on hold", not late.
-  const lateList = lateMachines({ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease });
-  const lateNowCount = lateList.length;
-  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateList.length };
+  // 2026-12-18 (owner 11:04) — ONE late list (lateMachines.js), replacing the 2026-12-07 rule that also
+  // counted machines ON HOLD: the Today chip, the "late" filter (mwtBuild lateList delegates to
+  // lateMachines), the Today line, "Late right now" on the delay card, the My work summary and
+  // "My work today" all count exactly these machines. A single card's late rule is unchanged (todayLate =
+  // the card's own late text: accept overdue, else over the department target); a machine ON HOLD counts
+  // as "on hold" (On HOLD box, "held" filter), not late.
+  const lateNow = lateMachines({ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease });
+  const lateNowCount = lateNow.length;
+  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
   const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
   const [partPick, setPartPick] = useState(null);   // item 7: { code, ids } of the part tapped in "Parts machines are waiting for"
   const showPartsBlocking = canSeePartsBlocking({ isAdmin: isAdminUser, isHead: isDeptHead || isProdHead, canReceiveParts: !!canDo("inward", "submit") });
@@ -1427,8 +1427,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                    : filter === "pendingAccept" ? pendingAccept
                    : filter === "hold" ? onHold
                    : filter === "onRack" ? onRackMachines
-                   : filter === "late" ? lateList
-                   : filter === "partWait" ? started.filter((m) => !!partPick && partPick.ids.includes(String(m.id)))
+                   : filter === "held" ? heldList(started) : filter === "late" ? lateList(started, todayLate)   // 2026-12-17 (owner 16:34): "My work today" → On hold / Late (mwtBuild.js)
+                   : filter === "partWait" ? started.filter((m) => !!partPick && partPick.ids.includes(String(m.id)))   // 2026-12-18 (owner 11:14, item 7)
                    : started;
 
   const stageIdx = (s) => MACHINE_STAGES.indexOf(s);
@@ -1716,6 +1716,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const cardRows = useProgressiveCount(tabList.length, `${mtTab}|${filter}|${searchText}`, { initial: 24, step: 48 });
   const idleReady = useIdleReady();
 
+  const mwtData = buildMyWorkToday({ staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
   return (
     /* mt-premium (2026-10-31): cream/ivory surfaces and gold hairlines scoped
        to this page only — the rest of the ERP keeps its standard white. */
@@ -1821,13 +1822,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {/* 2026-12-05 (B1) — admin view: the Today numbers sit in the one
             "Today:" row below the search (with its chips), not on a second line.
             As in the chip row, a count of 0 is hidden, except the first one. */}
+        {mwtData && !isDeptHead && <MyWorkToday data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}{/* 2026-12-17 (owner 16:34): first on the page; a head gets it inside his "My work today" panel below */}
         {(!myWorkShown || !isDeptHead) && staffMode && (
           <TodayLine counts={todayStats} className={myWorkShown ? "mtx-today-wide" : ""} />
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
-          <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}</>}
-                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday}
+          <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
+                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
@@ -1855,7 +1857,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             same lists the count boxes use. Each chip applies that box's filter. */}
         {!staffMode && (() => {
           const parts = [
-            { key: "late",          tab: "production", icon: "🔴", n: lateList.length,      word: "late",              color: "#b91c1c", bg: "rgba(239,68,68,0.08)",  bd: "rgba(239,68,68,0.40)" },
+            { key: "late",          tab: "production", icon: "🔴", n: lateNow.length,       word: "late",              color: "#b91c1c", bg: "rgba(239,68,68,0.08)",  bd: "rgba(239,68,68,0.40)" },
             { key: "pendingAccept", tab: "transfer",   icon: "🟠", n: pendingAccept.length, word: "waiting to accept", color: "#b45309", bg: "rgba(217,119,6,0.08)",  bd: "rgba(217,119,6,0.40)" },
             { key: "completed",     tab: "production", icon: "🟢", n: completed.length,     word: "ready",             color: "#15803d", bg: "rgba(21,128,61,0.08)",  bd: "rgba(21,128,61,0.35)" },
           ].filter((x) => x.n > 0);
@@ -3433,7 +3435,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 sub: filter === "active"    ? "in production right now"
                    : filter === "completed" ? "finished — Ready is the final stage"
                    : filter === "onRack"    ? "assembled, waiting for a production head to transfer them"
-                   : filter === "late"      ? "past the department target or the accept deadline"
+                   : filter === "held" ? "put on hold — release the hold to continue" : filter === "late" ? "accept overdue, or over the department time"
                    : filter === "partWait"  ? `waiting for ${partPick ? partPick.name : "a part"}`
                    : "every machine that has started production" };
           if (searchText) { view.title = `Search: "${searchQ.trim()}"`; view.sub = `${started.filter(searchHit).length} found`; }

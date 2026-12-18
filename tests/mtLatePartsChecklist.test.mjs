@@ -69,14 +69,24 @@ test("every counter equals lateMachines().length on the seed", () => {
 });
 
 test("MachinePage wires every late counter to the one list", () => {
-  assert.match(MP, /const lateList = lateMachines\(\{ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease \}\);/);
-  assert.match(MP, /const lateNowCount = lateList\.length;/);
-  assert.match(MP, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: lateList\.length \};/);
-  assert.match(MP, /\{ key: "late",\s+tab: "production", icon: "🔴", n: lateList\.length,\s+word: "late"/);
-  assert.match(MP, /: filter === "late" \? lateList/);
+  assert.match(MP, /const lateNow = lateMachines\(\{ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease \}\);/);
+  assert.match(MP, /const lateNowCount = lateNow\.length;/);
+  assert.match(MP, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: lateNow\.length \};/);
+  assert.match(MP, /\{ key: "late",\s+tab: "production", icon: "🔴", n: lateNow\.length,\s+word: "late"/);
+  assert.match(MP, /filter === "late" \? lateList\(started, todayLate\)/, "the chip and My work today share #702's late filter");
   assert.match(MP, /summary=\{ownSummaryOne\}/);
   assert.match(MP, /lateNow=\{lateNowCount\}/);
   assert.doesNotMatch(MP, /n: onHold\.length,\s+word: "late"/, "the late chip never counts the On HOLD list again");
+  assert.doesNotMatch(MP, /const lateList = /, "no second list named lateList (mwtBuild owns that name)");
+});
+
+test("My work today (mwtBuild) uses the same late list", () => {
+  const mwt = fs.readFileSync(new URL("../src/modules/machine-tracker/mwtBuild.js", import.meta.url), "utf8");
+  assert.match(mwt, /export const lateList = \(started, isLate\) => lateMachines\(\{ machines: started, isLate \}\);/);
+  assert.match(mwt, /lateIdSet\(lateMachines\(\{ machines: c\.myWorking, isLate: /);
+  // admin (depts = null): the filter / My work today list equals the counted list
+  const viaMwt = machines.filter((m) => m.status !== "completed" && m.stage !== "BOM Issued");
+  assert.deepEqual(lateMachines({ machines: viaMwt, isLate }).map((m) => m.id), L().map((m) => m.id));
 });
 
 // ── Item 7: parts machines are waiting for ──

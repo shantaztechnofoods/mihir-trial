@@ -1,11 +1,20 @@
 // src/modules/dashboard/DashboardPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
+//
+// Dashboard v2 (owner 2026-12-17, approved preview notes/dash-preview-v2): layout and look only, plus the
+// one-line summary under the greeting. Every capability stays (Owner Brief, Production line Line / 3D,
+// Data health, the nine KPI tiles, Delayed / On Hold / Awaiting acceptance / Open pending jobs, stage
+// counts, Critical Stock, Pending PO Approvals, Materials Blocking, Active Machines with Update, Recent
+// Movements, + New PO). Every count is read from ONE selector (dashCounts.js dashboardCounts), so no two
+// places on the page can disagree.
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Hourglass, Boxes, AlertOctagon, AlertTriangle, Wallet, Cog, CircleCheckBig, ClipboardList, PhoneCall, Clock, AlertCircle } from "lucide-react";
+import { Hourglass, Boxes, AlertOctagon, AlertTriangle, Wallet, Cog, CircleCheckBig, ClipboardList, PhoneCall, Clock, AlertCircle, ChevronRight, ArrowDownToLine, ArrowUpFromLine, ArrowLeftRight } from "lucide-react";
 import { Glyph } from "../../shared/components/LeadIcon.jsx";
-import { readDeptWorkflowSettings, machineDeptTimer, formatDuration } from "../../utils/handoverLogic.js";
+import { formatDuration } from "../../utils/handoverLogic.js";
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
-import { productionOverview, blockingMaterialRows, dashboardPOCounts, machineCounts } from "./dashboardStats.js";
+import { dashboardCounts, lateOverviewFrom, lateTimer, readySeries, receivedSeries, summaryParts, CHIP_STAGES } from "./dashCounts.js";
+import { buildProductionLine } from "./productionLine.js";
+import { isCountedPO, poAmount } from "../analytics/index.js";
 import { fetchRecentMovements, MOVEMENT_META } from "../../stores/stockMovementsStore.js";
 import { getCurrSymbol, withoutPriceNote } from "../../shared/format.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
@@ -13,13 +22,15 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import Count from "../../shared/ui/Count.jsx";
 import { useSwap } from "../../shared/ui/useSwap.js";
-import { ProductionLinePanel } from "./ProductionLinePanel.jsx";
+import { ProductionLinePanel, useMinuteNow } from "./ProductionLinePanel.jsx";
 import { DataHealthPanel } from "../../shared/components/DataHealthPanel.jsx";
 import { OwnerBrief } from "./OwnerBrief.jsx";
 import { safeList } from "../../utils/safeList.js";
 import { FestiveLayer } from "../../shared/festive/FestiveLayer.jsx";
 import { festiveMode } from "../../shared/festive/festivals.js";
+import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import "./dashboard.css";
+import "./dashboard-v2.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
 // Animate an integer from 0 → target with an ease-out curve. Non-numeric values
@@ -78,6 +89,18 @@ function TileStatus({ bad }) {
   return <span key={String(bad)} className={`dash-tile-status${bad ? " is-bad" : ""} ${swap}`.trim()}>{bad ? "Action" : "On track"}</span>;
 }
 
+// Dashboard v2: one card head for every section (title · question · count · link on the right).
+function CardHead({ title, q, count = 0, tone, link, onLink }) {
+  return (
+    <div className="dv2-card-h">
+      <h2 className="dv2-card-title">{title}</h2>
+      {q && <span className="dv2-card-q">{q}</span>}
+      {count > 0 && <span className="dv2-count" data-tone={tone}>{count}</span>}
+      {link && onLink && <button type="button" onClick={onLink} className="dv2-link">{link}</button>}
+    </div>
+  );
+}
+
 // Deterministic smooth sparkline derived from a seed, so it's stable per-card.
 // (The decorative seeded Sparkline that used to sit here was removed on
 // 2026-10-31: the dashboard shows only real data.)
@@ -88,6 +111,10 @@ function TileStatus({ bad }) {
 // array comes back when it is already clean. Moved to utils/safeList.js
 // (2026-12-09) so the stores can share it; re-exported here unchanged.
 export { safeList };
+
+const DATE_FMT = (() => { try { return new Intl.DateTimeFormat("en-IN", { weekday: "long", day: "numeric", month: "short", year: "numeric" }); } catch { return null; } })();
+const TIME_FMT = (() => { try { return new Intl.DateTimeFormat("en-IN", { hour: "2-digit", minute: "2-digit", hour12: false }); } catch { return null; } })();
+const when = (iso) => { const t = Date.parse(iso || ""); return Number.isNaN(t) || !TIME_FMT ? "" : TIME_FMT.format(t); };
 
 export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLog = [], pendingLog = [], followUps = [], handovers = [], pendingHandoverItems = [], onNavigate, settings = SETTINGS_DEFAULTS, canView = null,
   // 2026-11-05 — opens Machine Tracker on one of its filters ("active",
@@ -111,16 +138,23 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
   // this role can't open are hidden (see `canOpen(...) &&` below).
   const go = (id) => { if (canOpen(id)) onNavigate?.(id); };
   const showPOs = canOpen("pipeline");
+  const showLine = typeof canView === "function" && canView("machines");
+
+  // Dashboard v2 — ONE count selector for the whole page (dashCounts.js). The Production line is built once
+  // here on the same minute clock the panel used, and handed to the panel, the tiles and the Owner Brief.
+  const now = useMinuteNow();
+  const line = useMemo(() => buildProductionLine({ machines: machineLog, handovers, settings, now }), [machineLog, handovers, settings, now]);
+  const c = useMemo(() => dashboardCounts({ items, pos, machineLog, handovers, pendingHandoverItems, pendingLog, followUps, settings, now, isOpenJob: pendingItemIsOpen, line, isCountedPO, poAmount }),
+    [items, pos, machineLog, handovers, pendingHandoverItems, pendingLog, followUps, settings, now, line]);
+
   // dashboard-v4 (perf): the same derived lists are reused while the data is unchanged
   // (a shell re-render no longer re-flattens every item).
   const allItems = useMemo(() => Object.entries(items).flatMap(([cat, list]) =>
     safeList(list).map((i) => ({ ...i, category: cat }))
   ), [items]);
-  const criticalItems = allItems.filter((i) => i.status === "critical");
-  const warningItems  = allItems.filter((i) => i.status === "warning");
-  const safeItems     = allItems.filter((i) => i.status === "safe");
-  const totalSKUs     = allItems.length;
-  const criticalN     = criticalItems.length;
+  const criticalItems = c.criticalItems;
+  const totalSKUs     = c.totalSKUs;
+  const criticalN     = c.critical;
 
   // Live recent stock movement feed from the immutable ledger (Supabase mode only).
   // Re-fetches whenever total on-hand changes (i.e. a movement was recorded), so the feed
@@ -134,14 +168,15 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     return () => { cancelled = true; };
   }, [moveSignal]);
 
-  const pendingPOs  = pos.filter((p) => ["pending","review","draft"].includes(p.status));
-  // 2026-12-11 — each PO tile counts its own statuses (dashboardStats.js dashboardPOCounts).
-  const poCounts    = dashboardPOCounts(pos);
-  // One Ready / in-progress definition for the tiles and the overview line (dashboardStats.js machineCounts).
-  const mCounts     = machineCounts(machineLog);
-  // Open = not received and not rejected (a rejected PO will never be paid).
-  const openPOs     = pos.filter((p) => !["received", "rejected"].includes(p.status));
-  const openPOValue = openPOs.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+  // Approvals list = the "Pending Approvals" tile's own POs (status compared in lower case, dashCounts.js).
+  const pendingPOs  = c.awaitingApprovalList;
+  // 2026-12-11 — each PO tile counts its own statuses (dashboardStats.js dashboardPOCounts, via dashCounts.js).
+  const poCounts    = { awaitingApproval: c.awaitingApproval, approvedNotReceived: c.approvedNotReceived };
+  // One Ready / in-progress definition for the tiles, the overview line, the stage chips and the line (dashCounts.js).
+  const mCounts     = { ready: c.readyTotal, inProgress: c.inProgress };
+  // Open = not received and not rejected / cancelled — the Owner Brief's own list (dashCounts.js), one ₹ total.
+  const openPOs     = c.openPOs;
+  const openPOValue = c.openPOValue;
 
   const curr    = getCurrSymbol(settings.currency);
   const fmtVal  = (v) =>
@@ -152,40 +187,58 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
 
   // Pending items where no stock is available (blocking production)
   // 2026-12-06 — pending qty added up per item code before comparing with stock.
-  const blockingAll = blockingMaterialRows(pendingLog, allItems);
+  const blockingAll = c.blocking;
   const blockingMaterials = blockingAll.slice(0, 5);
 
-  // Active machines (in-progress builds that need stage updates)
+  // Active machines = the machines in production on the line (not Ready, not on the rack).
   // 2026-12-10 — the badge shows the real total; only the list below stays capped at 4.
-  const activeMachinesAll = machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued");
+  const activeMachinesAll = c.activeMachines;
   const activeMachines = activeMachinesAll.slice(0, 4);
 
-  // 2026-10-31 — production overview, computed from live records only
-  // (machine log, handovers, pending jobs). Same rules as Machine Tracker
-  // and the Report Center: working-time timers, BOM target per department,
-  // On Hold = acceptance pending longer than the configured timeout.
-  // 2026-12-06 — Delayed excludes machines on hold / waiting to be accepted;
-  // On Hold counts each machine once (rules match productionLine.js).
-  const production = productionOverview({ machineLog, handovers, pendingHandoverItems, settings, isOpenJob: pendingItemIsOpen });
+  // Production overview, from the same selector as the line (late / on hold / waiting to accept are the
+  // line's own machines; parked-on-rack and open pending jobs from productionOverview, dashCounts.js).
+  const production = { delayed: c.late, holdCount: c.holdCount, awaiting: c.awaiting, onRack: c.onRackParked, openJobs: c.openJobs };
 
   // Same reasoning as the navigation: these nine tiles are the first thing
   // anyone sees, and emoji rendered in nine different device fonts is what made
   // the dashboard look assembled rather than designed. Stroked icons, all in
   // one quiet ink; meaning is a status dot + word, never a coloured number.
   const kpis = [
-    { label: "Total SKUs",        value: totalSKUs,                                              Icon: Boxes,        color: "#2E50D6", nav: "inventory",  sub: `${safeItems.length} safe`,        alert: false },
-    { label: "Critical Stock",    value: criticalN,                                              Icon: AlertOctagon, color: "#b91c1c", nav: "inventory",  sub: `${warningItems.length} warning`,  alert: criticalN > 0 },
+    { label: "Total SKUs",        value: totalSKUs,                                              Icon: Boxes,        color: "#2E50D6", nav: "inventory",  sub: `${c.safe} safe`,        alert: false },
+    { label: "Critical Stock",    value: criticalN,                                              Icon: AlertOctagon, color: "#b91c1c", nav: "inventory",  sub: `${c.warning} warning`,  alert: criticalN > 0 },
     { label: "Pending POs",       value: poCounts.approvedNotReceived,                           Icon: AlertTriangle,color: "#b45309", nav: "pipeline",   sub: "approved, not received",          alert: poCounts.approvedNotReceived > 0 },
-    { label: "Open PO Value",     value: fmtVal(openPOValue),                                    Icon: Wallet,       color: "#15803d", nav: "pipeline",   sub: `${openPOs.length} open` + withoutPriceNote(openPOs.filter((p) => !((Number(p.amount) || 0) > 0)).length) },
+    { label: "Open PO Value",     value: fmtVal(openPOValue),                                    Icon: Wallet,       color: "#15803d", nav: "pipeline",   sub: `${openPOs.length} open` + withoutPriceNote(c.openPOUnpriced) },
     { label: "In Production",     value: mCounts.inProgress,                                     Icon: Cog,          color: "#2640B0", nav: "machines",   sub: "BOM issued + in departments" },
     { label: "Machines Ready",    value: mCounts.ready,                                          Icon: CircleCheckBig, color: "#15803d", nav: "machines", sub: "Ready or completed" },
-    { label: "Pending Materials", value: pendingLog.length,                                      Icon: Hourglass,    color: "#b45309", nav: "pending",    sub: "items pending",                   alert: pendingLog.length > 0 },
+    { label: "Pending Materials", value: c.pendingMaterials,                                     Icon: Hourglass,    color: "#b45309", nav: "pending",    sub: "items pending",                   alert: c.pendingMaterials > 0 },
     { label: "Pending Approvals", value: poCounts.awaitingApproval,                              Icon: ClipboardList,color: "#2E50D6", nav: "pipeline",   sub: "awaiting approval",               alert: poCounts.awaitingApproval > 0 },
-    { label: "In Follow Up",      value: followUps.length,                                       Icon: PhoneCall,    color: "#6d28d9", nav: "pipeline",   sub: "orders tracked" },
+    { label: "In Follow Up",      value: c.followUps,                                            Icon: PhoneCall,    color: "#6d28d9", nav: "pipeline",   sub: "orders tracked" },
   ];
+  const kpi = Object.fromEntries(kpis.map((k) => [k.label, k]));
 
   // 2026-12-06 — PO tiles only for roles that can open Order Pipeline.
   const kpisShown = showPOs ? kpis : kpis.filter((k) => k.nav !== "pipeline");
+  const shown = new Set(kpisShown.map((k) => k.label));
+
+  // Dashboard v2 tile: one anatomy for the nine KPIs (number, label, sub; status dot + word for the
+  // alert tiles). The tile sits inside the card it belongs to; same label, number, sub and tap as before.
+  const tile = (label) => {
+    const k = kpi[label];
+    if (!k || !shown.has(label)) return null;
+    const hasStatus = "alert" in k && (k.alert || Number(String(k.value).replace(/[^\d.]/g, "")) !== 0);
+    return (
+      <button key={k.label} type="button" onClick={() => go(k.nav)} aria-disabled={!canOpen(k.nav) || undefined}
+        className="dv2-kpi" data-kpi={k.label} data-alert={k.alert ? "" : undefined} style={{ cursor: canOpen(k.nav) ? undefined : "default" }}>
+        <span className="dv2-kpi-top">
+          <CountUpValue value={k.value} className="dv2-kpi-v" intro="dash" />
+          {/* Display only: a count of 0 shows no status word (nothing to be on track about) */}
+          {hasStatus && <TileStatus bad={!!k.alert} />}
+        </span>
+        <span className="dv2-kpi-k">{k.label}</span>
+        <span className="dv2-kpi-h">{k.sub}</span>
+      </button>
+    );
+  };
 
   // EmptyState now lives at module level (DashEmptyState below the component): defined here it
   // was a NEW component type on every render, so each re-render remounted the empty card and a
@@ -198,30 +251,59 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
     if (h < 17) return "Good afternoon";
     return "Good evening";
   })();
+  const today = DATE_FMT ? DATE_FMT.format(now) : "";
+
+  // Owner Brief (Super Admin / Admin): the same late list as the line, real 7-day history only.
+  const lateOverview = useMemo(() => lateOverviewFrom(c), [c]);
+  const history = useMemo(() => (ownerBriefUid ? { ready: readySeries(machineLog, now), received: receivedSeries(pos, now, 7, { isCountedPO, poAmount }) } : null), [ownerBriefUid, machineLog, pos, now]);
+  const sentence = summaryParts(c, { showPOs });
+
+  // One orchestrated load (≤ 1.5 s): the sections rise in once per page load, 60 ms apart; the numbers
+  // count up (intro="dash") and the line track fills (ProductionLinePanel). Transform + opacity only;
+  // claimFirstShow is false under reduced motion, so nothing moves then.
+  const intro = useRef(null);
+  if (intro.current === null) intro.current = claimFirstShow("dash-v2");
+  const rv = (i) => (intro.current ? { "data-rv": "", style: { "--i": i } } : {});
+
+  const health = [
+    { label: "Delayed machines", n: production.delayed.length, Icon: Clock, tone: "late", nav: "machines", hint: "Past the department target" },
+    { label: "On Hold", n: production.holdCount, Icon: AlertCircle, tone: "hold", nav: "machines", hint: "Acceptance overdue / put on hold" },
+    { label: "Awaiting acceptance", n: production.awaiting, Icon: Hourglass, tone: "brand", nav: "machines", hint: production.onRack > 0 ? `Not yet accepted · ${production.onRack} on rack` : "Transferred, not yet accepted" },
+    { label: "Open pending jobs", n: production.openJobs.length, Icon: ClipboardList, tone: "ink", nav: "machines", hint: "Must close before Ready" },
+  ];
 
   return (
-    <div className="flex-1 overflow-y-auto">
-      <Topbar title={greeting} subtitle={`${settings.companyName || "Shantaz Technofoods"} — real-time overview`}
+    <div className="flex-1 overflow-y-auto dv2" id="dv2" data-dash-v2>
+      <Topbar title={greeting} subtitle={<>{settings.companyName || "Shantaz Technofoods"}<span className="dv2-sub-tail"> — real-time overview</span></>}
               decor={<FestiveLayer place="dash" mode={festiveMode(settings)} />}>
         {/* 2026-12-06 — "WhatsApp Alert" / "Send Report" placeholders (no click action) removed. */}
         {canOpen("pipeline") && <Btn variant="primary" size="sm" onClick={() => go("pipeline")}>+ New PO</Btn>}
       </Topbar>
 
+      {/* ── Dashboard v2 — the answer first: one plain sentence built from the same counts as every card. ── */}
+      <div className="dv2-hero" {...rv(0)}>
+        {today && <div className="dv2-date">{today}</div>}
+        <p className="dv2-answer" data-dash-summary>
+          {sentence.map((p, i) => (p.tone ? <b key={i} data-tone={p.tone}>{p.text}</b> : <React.Fragment key={i}>{p.text}</React.Fragment>))}
+        </p>
+      </div>
+
       {/* ── 2026-12-10 Owner Brief (Super Admin / Admin only) — above the page body so the
            Production line stays the first block inside it (e2e dashboard-line). ── */}
       {ownerBriefUid && (
-        <div className="dash-brief-wrap">
+        <div className="dash-brief-wrap" {...rv(1)}>
           <OwnerBrief uid={ownerBriefUid} items={items} pos={pos} machineLog={machineLog} handovers={handovers}
-            pendingHandoverItems={pendingHandoverItems} settings={settings} fmtMoney={fmtVal} canOpen={canOpen} go={go} onOpenMachines={onOpenMachines} />
+            pendingHandoverItems={pendingHandoverItems} settings={settings} fmtMoney={fmtVal} canOpen={canOpen} go={go} onOpenMachines={onOpenMachines}
+            lateOverview={lateOverview} history={history} readyToday={c.readyTodayList} />
         </div>
       )}
 
-      <div className="p-6 space-y-6">
+      <div className="p-6 space-y-6 dv2-body">
 
         {/* ── 2026-11-05 Production line today — only for logins that may open
              Machine Tracker (same gate as its nav item: canView("machines")). ── */}
-        {typeof canView === "function" && canView("machines") && (
-          <ProductionLinePanel machines={machineLog} handovers={handovers} settings={settings} bomDefs={bomDefs}
+        {showLine && (
+          <ProductionLinePanel machines={machineLog} handovers={handovers} settings={settings} bomDefs={bomDefs} line={line}
             onOpenMachines={(filter) => (onOpenMachines ? onOpenMachines(filter) : go("machines"))} />
         )}
 
@@ -229,384 +311,275 @@ export function DashboardPage({ items = {}, pos = [], vendorList = [], machineLo
              the Production line panel, which must stay first (e2e dashboard-line). ── */}
         {dataHealth && <DataHealthPanel problems={dataHealth} onNavigate={onNavigate} canView={canView} />}
 
-        {/* ── KPI tiles: ONE anatomy for all nine (icon · status, number, label, sub).
-             The number is always ink; meaning is a dot + one word, never a coloured number. ── */}
-        {(() => {
-          const tile = (kpi, big) => (
-            <button key={kpi.label} onClick={() => go(kpi.nav)} aria-disabled={!canOpen(kpi.nav) || undefined}
-              className={`dash-tile group${big ? " dash-tile--lg" : ""}`} style={{ cursor: canOpen(kpi.nav) ? undefined : "default" }}>
-              <div className="dash-tile-head">
-                <kpi.Icon size={big ? 18 : 16} strokeWidth={2} aria-hidden="true" className="dash-tile-icon" />
-                {/* Display only: a count of 0 shows no status word (nothing to be on track about) */}
-                {"alert" in kpi && (kpi.alert || Number(String(kpi.value).replace(/[^\d.]/g, "")) !== 0) && (
-                  <TileStatus bad={!!kpi.alert} />
-                )}
-              </div>
-              <CountUpValue value={kpi.value} className="dash-tile-value" intro="dash" />
-              <div className="dash-tile-label">{kpi.label}</div>
-              <div className="dash-tile-sub">{kpi.sub}</div>
-            </button>
-          );
-          return (
-            <>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">{kpisShown.slice(0, 3).map((k) => tile(k, true))}</div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">{kpisShown.slice(3).map((k) => tile(k, false))}</div>
-            </>
-          );
-        })()}
-
-        {/* ── Production overview (live data) ── */}
-        <div className="section-card overflow-hidden">
-          <div className="flex items-center justify-between px-5 pt-4 pb-3 flex-wrap gap-2">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(46, 80, 214,0.08)" }}>
-                <Cog size={16} style={{ color: "#2E50D6" }} />
-              </div>
-              <div>
-                <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Production Overview</div>
-                <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>{mCounts.inProgress} machine{mCounts.inProgress === 1 ? "" : "s"} in progress · {mCounts.ready} ready</div>
-              </div>
+        {/* ── Production overview (live data): the four "act now" tiles, the stage counts and the
+             In Production / Machines Ready tiles, all from the one selector. ── */}
+        <section className="section-card dv2-card" data-dash-overview aria-label="Production Overview" {...rv(2)}>
+          <div className="dv2-card-h">
+            <div className="min-w-0">
+              <h2 className="dv2-card-title">Production Overview</h2>
+              <div className="dv2-card-q">{mCounts.inProgress} machine{mCounts.inProgress === 1 ? "" : "s"} in progress · {mCounts.ready} ready</div>
             </div>
-            {canOpen("machines") && <button onClick={() => go("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Open Machine Tracker →</button>}
+            {canOpen("machines") && <button type="button" onClick={() => go("machines")} className="dv2-link">Open Machine Tracker →</button>}
           </div>
-          <div className="px-5 pb-4 space-y-3">
+          <div className="dv2-card-b">
             {/* Alerts row */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              {[
-                { label: "Delayed machines", n: production.delayed.length, Icon: Clock, tone: "bad", nav: "machines", hint: "Past the department target" },
-                { label: "On Hold", n: production.holdCount, Icon: AlertCircle, tone: "bad", nav: "machines", hint: "Acceptance overdue / put on hold" },
-                { label: "Awaiting acceptance", n: production.awaiting, Icon: Hourglass, tone: "warn", nav: "machines", hint: production.onRack > 0 ? `Not yet accepted · ${production.onRack} on rack` : "Transferred, not yet accepted" },
-                { label: "Open pending jobs", n: production.openJobs.length, Icon: ClipboardList, tone: "warn", nav: "machines", hint: "Must close before Ready" },
-              ].map((a) => (
-                <button key={a.label} onClick={() => go(a.nav)} aria-disabled={!canOpen(a.nav) || undefined} style={{ cursor: canOpen(a.nav) ? undefined : "default" }} className="dash-tile dash-tile--sm" data-on={a.n > 0 || undefined}>
-                  <div className="dash-tile-head">
-                    <a.Icon size={16} strokeWidth={2} aria-hidden="true" className="dash-tile-icon" />
-                    {a.n > 0 && <span className={`dash-tile-dot is-${a.tone}`} aria-hidden="true" />}
-                  </div>
-                  <CountUpValue value={a.n} className="dash-tile-value" intro="dash" />
-                  <div className="dash-tile-label">{a.label}</div>
-                  <div className="dash-tile-sub">{a.hint}</div>
+            <div className="dv2-health">
+              {health.map((a) => (
+                <button key={a.label} type="button" onClick={() => go(a.nav)} aria-disabled={!canOpen(a.nav) || undefined} style={{ cursor: canOpen(a.nav) ? undefined : "default" }}
+                  className="dv2-ht" data-tone={a.tone} data-on={a.n > 0 || undefined} data-health={a.label}>
+                  <CountUpValue value={a.n} className="dv2-ht-n" intro="dash" />
+                  <span className="dv2-ht-t">
+                    <span className="dv2-ht-l"><a.Icon size={15} strokeWidth={2.25} aria-hidden="true" />{a.label}</span>
+                    <span className="dv2-ht-s">{a.hint}</span>
+                  </span>
+                  <ChevronRight size={16} aria-hidden="true" className="dv2-ht-go" />
                 </button>
               ))}
             </div>
             {/* Department progress */}
-            {production.live === 0 ? (
+            {mCounts.inProgress === 0 && (
               <EmptyState icon="🏭" title="No machines in production" sub="Issue a BOM from Outward to start a build." action={canOpen("outward") ? () => go("outward") : null} actionLabel="Go to Outward" />
-            ) : (
-              <div>
-                <div className="text-[10px] font-semibold mb-1.5" style={{ color: "var(--text-dim)" }}>Machines by current stage</div>
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                  {Object.entries(production.byStage).map(([st, n]) => (
-                    <div key={st} className="dash-stage" data-zero={n > 0 ? undefined : ""}>
-                      <CountUpValue value={n} className="dash-stage-value" intro="dash" />
-                      <div className="dash-stage-label">{st === "BOM Issued" ? "Issued" : st}</div>
-                    </div>
-                  ))}
-                </div>
+            )}
+            <div className="dv2-stagerow">
+            {c.total > 0 && (
+              <div className="dv2-stagebar" data-stage-chips>
+                <span className="dv2-stagebar-l">Machines by current stage</span>
+                {CHIP_STAGES.map((st) => (
+                  <span key={st} className="dv2-sb" data-chip-stage={st} data-zero={c.byStage[st] > 0 ? undefined : ""}>
+                    <CountUpValue value={c.byStage[st]} className="dv2-sb-n" intro="dash" /> {st === "Ready" ? "Ready" : st}
+                  </span>
+                ))}
+                {c.toReady > 0 && <span className="dv2-sb" data-chip-stage="toReady"><b className="dv2-sb-n">{c.toReady}</b> to accept into Ready</span>}
               </div>
             )}
+            <div className="dv2-kn dv2-kn--2">{tile("In Production")}{tile("Machines Ready")}</div>
+            </div>
             {/* Delayed list */}
             {production.delayed.length > 0 && (
-              <div className="space-y-1.5">
+              <div className="dv2-delayed">
                 {production.delayed.slice(0, 4).map((m) => {
                   const dept = m.currentDepartment || m.stage;
-                  const cfg = (m.deptDurations && m.deptDurations[dept]) || (readDeptWorkflowSettings(settings).dept_durations || {})[dept];
-                  const t = machineDeptTimer(m, (cfg && cfg.minutes) || 0, Date.now());
+                  const t = lateTimer(m, settings, Date.now());
                   return (
-                    <div key={m.id} className="wu-delayrow flex items-center gap-3 px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)" }}>
-                      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: "#dc2626" }} />
+                    <div key={m.id} className="wu-delayrow dv2-li">
+                      <span className="dv2-li-dot" aria-hidden="true" />
                       <div className="min-w-0 flex-1">
-                        <span className="text-[11px] font-bold" style={{ color: "var(--text-strong)" }}>{m.bomLabel || m.bomKey}</span>
-                        {m.serialNo && <span className="text-[9px] font-mono ml-2 px-1.5 py-0.5 rounded" style={{ background: "rgba(17,24,39,0.05)", color: "var(--text-muted)" }}>{m.serialNo}</span>}
-                        <div className="text-[10px] mt-0.5" style={{ color: "var(--text-muted)" }}>{dept} · ⏱ {formatDuration(t.actualMinutes)} / {formatDuration(t.expectedMinutes)}</div>
+                        <span className="dv2-li-t">{m.bomLabel || m.bomKey}</span>
+                        {m.serialNo && <span className="dv2-code">{m.serialNo}</span>}
+                        <div className="dv2-li-s">{dept} · ⏱ {formatDuration(t.actualMinutes)} / {formatDuration(t.expectedMinutes)}</div>
                       </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full flex-shrink-0" style={{ background: "rgba(239,68,68,0.1)", color: "#b91c1c" }}>Late by {formatDuration(t.overrunMinutes)}</span>
+                      <span className="dv2-tag" data-tone="late"><AlertTriangle size={12} strokeWidth={2.5} aria-hidden="true" />Late by {formatDuration(t.overrunMinutes)}</span>
                     </div>
                   );
                 })}
                 {production.delayed.length > 4 && canOpen("machines") && (
-                  <button onClick={() => go("machines")} className="w-full text-[10px] py-1 max-sm:!min-h-[44px]" style={{ color: "var(--text-muted)" }}>+{production.delayed.length - 4} more delayed machines →</button>
+                  <button onClick={() => go("machines")} className="dv2-more">+{production.delayed.length - 4} more delayed machines →</button>
                 )}
               </div>
             )}
           </div>
-        </div>
+        </section>
 
         {/* ── Actionable Sections ── */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="dv2-two">
 
           {/* 1. Critical Stock Requiring Immediate Purchase */}
-          <div className="section-card status-strip status-strip-red overflow-hidden">
-            <div className="flex items-center justify-between px-5 pt-4 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(220,38,38,0.08)" }}>
-                  <AlertOctagon size={16} style={{ color: "#dc2626" }} />
-                </div>
-                <div>
-                  <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Critical Stock</div>
-                  <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>Order immediately</div>
-                </div>
-                {criticalN > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(220,38,38,0.08)", color: "#dc2626", border: "1px solid rgba(220,38,38,0.22)" }}>{criticalN}</span>
-                )}
-              </div>
-              {canOpen("inventory") && <button onClick={() => go("inventory")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View All →</button>}
-            </div>
-            <div className="px-5 pb-4">
+          <section className="section-card status-strip status-strip-red dv2-card" data-dash-card="stock" aria-label="Critical Stock" {...rv(3)}>
+            <CardHead title="Critical Stock" q="Order immediately" count={criticalN} tone="hold" link={canOpen("inventory") ? "View All →" : null} onLink={() => go("inventory")} />
+            <div className="dv2-kn">{tile("Total SKUs")}{tile("Critical Stock")}{tile("Pending Materials")}</div>
+            <div className="dv2-card-b">
             {criticalItems.length === 0 ? (
               <EmptyState icon="✅" title="All stock levels safe" sub="No critical items right now." action={canOpen("inventory") ? () => go("inventory") : null} actionLabel="View Inventory" />
             ) : (
-              <div className="space-y-2.5">
+              <div className="dv2-rows">
                 {criticalItems.slice(0, 4).map((item) => {
                   const pct = item.min > 0 ? Math.min(Math.round((item.stock / item.min) * 100), 100) : 0;
                   return (
-                    <div key={item.code} className="rounded-xl p-3.5 border bg-red-500/[0.06] border-red-500/20">
-                      <div className="flex items-start justify-between gap-3 mb-2">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-xs font-bold truncate" style={{ color: "var(--text-strong)" }}>{item.name}</span>
-                            <span className="text-[9px] font-mono text-slate-600 bg-slate-50 px-1.5 py-0.5 rounded flex-shrink-0">{item.code}</span>
-                          </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">
-                            Stock: <span className="text-red-600 font-bold">{item.stock} {item.unit}</span>
-                            {" · "}Min: <span className="font-bold" style={{ color: "var(--text-strong)" }}>{item.min} {item.unit}</span>
-                            {item.vendor && item.vendor !== "—" && <span className="text-slate-400"> · {item.vendor}</span>}
-                          </div>
+                    <div key={item.code} className="dv2-it">
+                      <div className="min-w-0">
+                        <div className="dv2-it-t"><span className="dv2-trunc">{item.name}</span><span className="dv2-code">{item.code}</span></div>
+                        <div className="dv2-it-s">
+                          Stock: <b data-tone="hold">{item.stock} {item.unit}</b>
+                          {" · "}Min: <b>{item.min} {item.unit}</b>
+                          {item.vendor && item.vendor !== "—" && <span> · {item.vendor}</span>}
                         </div>
-                        {canOpen("pipeline") && <Btn variant="primary" size="xs" onClick={() => go("pipeline")}>Order →</Btn>}
                       </div>
-                      <div className="h-1 rounded-full overflow-hidden" style={{ background: "rgba(220,38,38,0.12)" }}>
-                        <div className="h-full rounded-full bg-red-500" style={{ width: `${pct}%` }} />
-                      </div>
+                      <div className="dv2-meter" aria-hidden="true"><i style={{ transform: `scaleX(${pct / 100})` }} /></div>
+                      {canOpen("pipeline") && <Btn variant="primary" size="xs" onClick={() => go("pipeline")}>Order →</Btn>}
                     </div>
                   );
                 })}
                 {criticalItems.length > 4 && canOpen("inventory") && (
-                  <button onClick={() => go("inventory")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
+                  <button onClick={() => go("inventory")} className="dv2-more">
                     +{criticalItems.length - 4} more critical items →
                   </button>
                 )}
               </div>
             )}
             </div>
-          </div>
+          </section>
 
           {/* 2. Pending PO Approvals — only for roles that can open Order Pipeline */}
           {showPOs && (
-          <div className="section-card status-strip status-strip-yellow overflow-hidden">
-            <div className="flex items-center justify-between px-5 pt-4 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(217,119,6,0.08)" }}>
-                  <ClipboardList size={16} style={{ color: "#b45309" }} />
-                </div>
-                <div>
-                  <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Pending PO Approvals</div>
-                  <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>Needs review</div>
-                </div>
-                {pendingPOs.length > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(217,119,6,0.08)", color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" }}>{pendingPOs.length}</span>
-                )}
-              </div>
-              {canOpen("pipeline") && <button onClick={() => go("pipeline")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Open Pipeline →</button>}
-            </div>
-            <div className="px-5 pb-4">
+          <section className="section-card status-strip status-strip-yellow dv2-card" data-dash-card="approvals" aria-label="Pending PO Approvals" {...rv(4)}>
+            <CardHead title="Pending PO Approvals" q="Needs review" count={pendingPOs.length} tone="late" link={canOpen("pipeline") ? "Open Pipeline →" : null} onLink={() => go("pipeline")} />
+            <div className="dv2-kn">{tile("Pending Approvals")}{tile("Pending POs")}{tile("Open PO Value")}{tile("In Follow Up")}</div>
+            <div className="dv2-card-b">
             {pendingPOs.length === 0 ? (
               <EmptyState icon="✅" title="No approvals pending" sub="All POs are up to date." action={canOpen("pipeline") ? () => go("pipeline") : null} actionLabel="Create PO" />
             ) : (
-              <div className="space-y-2.5">
+              <div className="dv2-rows">
                 {pendingPOs.slice(0, 4).map((po) => (
-                  <div key={po.id} className="rounded-xl p-3.5 border bg-amber-600/[0.06] border-amber-500/20">
-                    <div className="flex items-center justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[11px] font-bold" style={{ color: "var(--text-strong)" }}>{po.id}</span>
-                          <span className={`text-[8px] font-black uppercase px-1.5 py-0.5 rounded tracking-wide flex-shrink-0 ${
-                            po.status === "draft"  ? "bg-slate-100 text-slate-500" :
-                            po.status === "review" ? "bg-blue-50 text-blue-600"   :
-                                                     "bg-amber-50 text-amber-700"
-                          }`}>{po.status}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                          {po.vendor} · {curr}{(Number(po.amount) || 0).toLocaleString("en-IN")} · {(po.lineItems || []).length} item{(po.lineItems || []).length !== 1 ? "s" : ""}
-                        </div>
+                  <div key={po.id} className="dv2-po">
+                    <div className="min-w-0">
+                      <div className="dv2-it-t">
+                        <span>{po.id}</span>
+                        <span className="dv2-tag dv2-cap" data-tone={String(po.status).toLowerCase() === "review" ? "brand" : String(po.status).toLowerCase() === "draft" ? "ink" : "late"}>{po.status}</span>
                       </div>
-                      {canOpen("pipeline") && <Btn variant="secondary" size="xs" onClick={() => go("pipeline")}>Review →</Btn>}
+                      <div className="dv2-it-s dv2-trunc">
+                        {po.vendor} · {(po.lineItems || []).length} item{(po.lineItems || []).length !== 1 ? "s" : ""}
+                      </div>
                     </div>
+                    <span className="dv2-amt">{curr}{(Number(po.amount) || 0).toLocaleString("en-IN")}</span>
+                    {canOpen("pipeline") && <Btn variant="secondary" size="xs" onClick={() => go("pipeline")}>Review →</Btn>}
                   </div>
                 ))}
                 {pendingPOs.length > 4 && canOpen("pipeline") && (
-                  <button onClick={() => go("pipeline")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
+                  <button onClick={() => go("pipeline")} className="dv2-more">
                     +{pendingPOs.length - 4} more pending →
                   </button>
                 )}
               </div>
             )}
             </div>
-          </div>
+          </section>
           )}
 
           {/* 3. Pending Materials Blocking Production */}
-          <div className="section-card status-strip status-strip-yellow overflow-hidden">
-            <div className="flex items-center justify-between px-5 pt-4 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(217,119,6,0.08)" }}>
-                  <Hourglass size={16} style={{ color: "#b45309" }} />
-                </div>
-                <div>
-                  <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Materials Blocking</div>
-                  <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>Production held up</div>
-                </div>
-                {blockingMaterials.length > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(217,119,6,0.08)", color: "#b45309", border: "1px solid rgba(217,119,6,0.22)" }}>{blockingAll.length}</span>
-                )}
-              </div>
-              {canOpen("pending") && <button onClick={() => go("pending")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Pending →</button>}
+          <section className="section-card status-strip status-strip-yellow dv2-card" data-dash-card="blocking" aria-label="Materials Blocking" {...rv(5)}>
+            <div className="dv2-card-h">
+              <h2 className="dv2-card-title">Materials Blocking</h2>
+              <span className="dv2-card-q">Production held up</span>
+              {blockingMaterials.length > 0 && (
+                <span className="dv2-count" data-tone="late">{blockingAll.length}</span>
+              )}
+              {canOpen("pending") && <button type="button" onClick={() => go("pending")} className="dv2-link">View Pending →</button>}
             </div>
-            <div className="px-5 pb-4">
+            <div className="dv2-card-b">
             {blockingMaterials.length === 0 ? (
               <EmptyState icon="✅" title="All materials available" sub="No production blockers right now." action={canOpen("pending") ? () => go("pending") : null} actionLabel="View Pending Stock" />
             ) : (
-              <div className="space-y-2.5">
-                {blockingMaterials.map((p, i) => {
+              <div className="dv2-rows">
+                {blockingMaterials.map((p) => {
                   const liveStock = p.stock;
                   const shortage  = p.shortage;
                   return (
-                    <div key={p.code} className="rounded-xl p-3.5 border bg-amber-600/[0.06] border-amber-500/20">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] font-bold truncate" style={{ color: "var(--text-strong)" }}>{p.name || p.code}</span>
-                            <span className="text-[9px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded flex-shrink-0">{p.code}</span>
-                          </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">
-                            Need: <span className="font-bold" style={{ color: "var(--text-strong)" }}>{p.pendingQty} {p.unit}</span>
-                            {" · "}Have: <span className={liveStock > 0 ? "text-amber-700 font-bold" : "text-red-600 font-bold"}>{liveStock} {p.unit}</span>
-                            {" · "}<span className="text-red-600">Short {shortage}</span>
-                          </div>
-                          {p.bomKeys.length > 0 && <div className="text-[9px] text-slate-400 mt-0.5">{p.bomKeys.slice(0, 3).join(", ")}{p.bomKeys.length > 3 ? "…" : ""}{p.entries === 1 && p.serialNo ? ` · ${p.serialNo}` : ""}{p.entries > 1 ? ` · ${p.entries} pending entries` : ""}</div>}
+                    <div key={p.code} className="dv2-po">
+                      <div className="min-w-0">
+                        <div className="dv2-it-t"><span className="dv2-trunc">{p.name || p.code}</span><span className="dv2-code">{p.code}</span></div>
+                        <div className="dv2-it-s">
+                          Need: <b>{p.pendingQty} {p.unit}</b>
+                          {" · "}Have: <b data-tone={liveStock > 0 ? "late" : "hold"}>{liveStock} {p.unit}</b>
+                          {" · "}<span data-tone="hold">Short {shortage}</span>
                         </div>
-                        {canOpen("pipeline") && <Btn variant="primary" size="xs" onClick={() => go("pipeline")}>+ PO</Btn>}
+                        {p.bomKeys.length > 0 && <div className="dv2-it-s dv2-it-s2">{p.bomKeys.slice(0, 3).join(", ")}{p.bomKeys.length > 3 ? "…" : ""}{p.entries === 1 && p.serialNo ? ` · ${p.serialNo}` : ""}{p.entries > 1 ? ` · ${p.entries} pending entries` : ""}</div>}
                       </div>
+                      <span />
+                      {canOpen("pipeline") && <Btn variant="primary" size="xs" onClick={() => go("pipeline")}>+ PO</Btn>}
                     </div>
                   );
                 })}
                 {blockingAll.length > 5 && canOpen("pending") && (
-                  <button onClick={() => go("pending")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
+                  <button onClick={() => go("pending")} className="dv2-more">
                     +{blockingAll.length - 5} more blocking →
                   </button>
                 )}
               </div>
             )}
             </div>
-          </div>
+          </section>
 
           {/* 4. Machines Ready for Next Stage */}
-          <div className="section-card status-strip status-strip-blue overflow-hidden">
-            <div className="flex items-center justify-between px-5 pt-4 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(37,99,235,0.08)" }}>
-                  <Cog size={16} style={{ color: "#2563eb" }} />
-                </div>
-                <div>
-                  <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Active Machines</div>
-                  <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>In production</div>
-                </div>
-                {activeMachines.length > 0 && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(37,99,235,0.08)", color: "#2563eb", border: "1px solid rgba(37,99,235,0.22)" }}>{activeMachinesAll.length}</span>
-                )}
-              </div>
-              {canOpen("machines") && <button onClick={() => go("machines")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">View Tracker →</button>}
+          <section className="section-card status-strip status-strip-blue dv2-card" data-dash-card="active" aria-label="Active Machines" {...rv(6)}>
+            <div className="dv2-card-h">
+              <h2 className="dv2-card-title">Active Machines</h2>
+              <span className="dv2-card-q">In production</span>
+              {activeMachines.length > 0 && (
+                <span className="dv2-count" data-tone="brand">{activeMachinesAll.length}</span>
+              )}
+              {canOpen("machines") && <button type="button" onClick={() => go("machines")} className="dv2-link">View Tracker →</button>}
             </div>
-            <div className="px-5 pb-4">
+            <div className="dv2-card-b">
             {activeMachines.length === 0 ? (
               <EmptyState icon="🔧" title="No active builds" sub="Start a machine from the rack to begin a build." action={canOpen("machines") ? () => go("machines") : null} actionLabel="Open Machine Tracker" />
             ) : (
-              <div className="space-y-2.5">
-                {activeMachines.map((m) => {
+              <div className="dv2-rows">
+                {activeMachinesAll.slice(0, 4).map((m) => {
                   const stages   = m.history || [];
                   const lastStage = stages[stages.length - 1];
                   const stageN    = stages.length;
                   return (
-                    <div key={m.id} className="rounded-xl p-3.5 border bg-indigo-500/[0.06] border-indigo-500/20">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-[11px] font-bold truncate" style={{ color: "var(--text-strong)" }}>{m.bomLabel || m.bomKey}</span>
-                            {m.serialNo && <span className="text-[9px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded flex-shrink-0">{m.serialNo}</span>}
-                          </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">
-                            {/* 2026-11-04 — showed "Stage 0" for every machine with no
-                                history rows; the current stage is what matters here. */}
-                            Stage <span className="font-bold" style={{ color: "var(--text-strong)" }}>{m.currentDepartment || m.stage || (stageN || "—")}</span>
-                            {lastStage && (lastStage.stage || lastStage.note) && (lastStage.stage || lastStage.note) !== (m.currentDepartment || m.stage) && <span className="text-slate-400"> · {lastStage.stage || lastStage.note}</span>}
-                          </div>
-                          {m.createdDate && <div className="text-[9px] text-slate-400 mt-0.5">Started {m.createdDate}</div>}
+                    <div key={m.id} className="dv2-po">
+                      <div className="min-w-0">
+                        <div className="dv2-it-t"><span className="dv2-trunc">{m.bomLabel || m.bomKey}</span>{m.serialNo && <span className="dv2-code">{m.serialNo}</span>}</div>
+                        <div className="dv2-it-s">
+                          {/* 2026-11-04 — showed "Stage 0" for every machine with no
+                              history rows; the current stage is what matters here. */}
+                          Stage <b>{m.currentDepartment || m.stage || (stageN || "—")}</b>
+                          {lastStage && (lastStage.stage || lastStage.note) && (lastStage.stage || lastStage.note) !== (m.currentDepartment || m.stage) && <span> · {lastStage.stage || lastStage.note}</span>}
+                          {m.createdDate && <span> · Started {m.createdDate}</span>}
                         </div>
-                        {canOpen("machines") && <Btn variant="primary" size="xs" onClick={() => go("machines")}>Update →</Btn>}
                       </div>
+                      <span />
+                      {canOpen("machines") && <Btn variant="primary" size="xs" onClick={() => go("machines")}>Update →</Btn>}
                     </div>
                   );
                 })}
-                {machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length > 4 && canOpen("machines") && (
-                  <button onClick={() => go("machines")} className="w-full text-[10px] text-slate-400 hover:text-blue-600 transition-colors py-1 max-sm:!min-h-[44px]">
-                    +{machineLog.filter((m) => m.status === "active" && m.stage !== "BOM Issued").length - 4} more active builds →
+                {activeMachinesAll.length > 4 && canOpen("machines") && (
+                  <button onClick={() => go("machines")} className="dv2-more">
+                    +{activeMachinesAll.length - 4} more active builds →
                   </button>
                 )}
               </div>
             )}
             </div>
-          </div>
+          </section>
 
         </div>
 
         {/* ── Recent Stock Movements (live ledger feed) ── */}
-        <div className="section-card status-strip status-strip-purple overflow-hidden">
-          <div className="flex items-center justify-between px-5 pt-4 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: "rgba(124,58,237,0.08)" }}>
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#7c3aed" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 12a9 9 0 11-6.219-8.56"/><polyline points="21 3 21 12 12 12"/></svg>
-              </div>
-              <div>
-                <div className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Recent Movements</div>
-                <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>Live stock ledger</div>
-              </div>
-            </div>
-            {canOpen("history") && <button onClick={() => go("history")} className="btn-ghost text-[11px] px-3 py-1.5 rounded-lg">Full Ledger →</button>}
-          </div>
-          <div className="px-5 pb-4">
+        <section className="section-card status-strip status-strip-purple dv2-card" data-dash-card="movements" aria-label="Recent Movements" {...rv(7)}>
+          <CardHead title="Recent Movements" q="Live stock ledger" link={canOpen("history") ? "Full Ledger →" : null} onLink={() => go("history")} />
           {recentMoves.length === 0 ? (
-            <EmptyState icon="📒" title="No movements recorded yet" sub="Stock changes appear here in real time." action={canOpen("history") ? () => go("history") : null} actionLabel="View History" />
+            <div className="dv2-card-b">
+              <EmptyState icon="📒" title="No movements recorded yet" sub="Stock changes appear here in real time." action={canOpen("history") ? () => go("history") : null} actionLabel="View History" />
+            </div>
           ) : (
-            <div className="space-y-1.5">
+            <div className="dv2-mv" role="table" aria-label="Recent stock movements">
+              <div className="dv2-mv-r dv2-mv-h" role="row">
+                <span role="columnheader">Item</span><span role="columnheader">Type</span><span role="columnheader">Reference</span>
+                <span role="columnheader">By</span><span role="columnheader" className="r">Qty</span><span role="columnheader" className="r">Stock after</span><span role="columnheader" className="r">When</span>
+              </div>
               {recentMoves.map((m) => {
                 const meta = MOVEMENT_META[m.movementType] || { label: m.movementType, sign: "±", color: "#6d28d9" };
                 const isIn = m.qty > 0;
+                const TypeIcon = isIn ? ArrowDownToLine : m.qty < 0 ? ArrowUpFromLine : ArrowLeftRight;
+                const ref = [m.referenceType, m.referenceId].filter(Boolean).join(" ");
                 return (
-                  <div key={m.id} className="flex items-center gap-3 px-3 py-2 rounded-lg" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.04)" }}>
-                    <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: meta.color }} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-[11px] font-bold truncate" style={{ color: "var(--text-strong)" }}>{m.itemName || m.itemCode}</span>
-                        <span className="text-[9px] font-mono text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded flex-shrink-0">{m.itemCode}</span>
-                      </div>
-                      <div className="text-[10px] text-slate-400 mt-0.5 truncate">
-                        <span style={{ color: meta.color }}>{meta.label}</span>
-                        {m.createdByName ? ` · ${m.createdByName}` : ""}
-                      </div>
-                    </div>
-                    <div className="text-right flex-shrink-0">
-                      <div className="text-[11px] font-black font-mono" style={{ color: isIn ? "#15803d" : "#dc2626", fontVariantNumeric: "tabular-nums" }}>
-                        {isIn ? "+" : ""}{m.qty}
-                      </div>
-                      <div className="text-[9px] text-slate-400">→ {m.afterStock}</div>
-                    </div>
+                  <div key={m.id} className="dv2-mv-r" role="row">
+                    <span role="cell" className="dv2-mv-item"><b className="dv2-trunc">{m.itemName || m.itemCode}</b><span className="dv2-code">{m.itemCode}</span></span>
+                    <span role="cell" className="dv2-mv-type" style={{ color: meta.color }}><TypeIcon size={13} strokeWidth={2.25} aria-hidden="true" />{meta.label}</span>
+                    <span role="cell" className="dv2-mv-ref dv2-trunc">{ref || "—"}</span>
+                    <span role="cell" className="dv2-mv-by dv2-trunc">{m.createdByName || "—"}</span>
+                    <span role="cell" className="r dv2-mv-q" data-dir={isIn ? "in" : "out"}>{isIn ? "+" : ""}{m.qty}</span>
+                    <span role="cell" className="r dv2-mv-after">→ {m.afterStock}</span>
+                    <span role="cell" className="r dv2-mv-when">{when(m.createdAt)}</span>
                   </div>
                 );
               })}
             </div>
           )}
-          </div>
-        </div>
+        </section>
       </div>
     </div>
   );
