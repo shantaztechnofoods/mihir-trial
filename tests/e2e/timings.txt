@@ -54,6 +54,7 @@ mt-polish 24
 mt-reason-chips 150
 mt-search 14
 mt-speed-phone-text 45
+mt-staff-top-actions 80
 my-dashboard 28
 no-delete 56
 null-rows 43

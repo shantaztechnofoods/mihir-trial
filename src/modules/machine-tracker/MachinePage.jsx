@@ -1225,6 +1225,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       photoUrl: (bomDefs || {})[r.m.bomKey]?.photoUrl,
       run: () => runStep(r.step, r.m, r.h) }));
   })();
+  // 2026-12-18 (owner 11:04) — staff top card: the full card's own gates + openers (MtTopActions; mtTopActions.js says which show).
+  const topActs = staffMode ? { canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, canReport: !!onRaisePendingItem && canDo("machines", "accept"), canCert: !!onUpdateTrialCertificate, canHold: (m) => canHoldAny && canHoldMachine(m), blockMsg: holdBlockMsg, next: (m) => nextDepartment(m.currentDepartment || m.stage), during: (m) => !!duringTemplateOf(m), checklistLabel: (m) => checklistLabel(checklistLeftOf(m)), jobsOf: (m) => (pendingHandoverItems || []).filter((p) => sameId(p.machineId, m.id) && pendingItemIsOpen(p)),
+    run: { finish: openFinishModal, checklist: openDuringWorkModal, hold: (m) => setHoldModal({ machine: m, release: false, reason: "", chip: "", busy: false, error: "" }), issue: (m) => { setRaiseModal({ machine: m }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); }, jobs: (m) => setJobsDrawer(m.id), cert: (m) => setTrialCertModal({ machine: m, editOnly: true }) } } : null;
   const ownSummary = myWorkSummary(ownRows);
   const sentToday = isDeptHead ? sentTodayCount(handovers, myDepartments, new Date(nowTick)) : 0;
   // 2026-11-06 (worker-ease) — "Today · N accepted · N sent forward · N late ·
@@ -1822,7 +1825,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {idleReady && (isDeptHead || ownRows.length > 0) && (
           <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
                        rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
-                       phoneOnly={!isDeptHead} showToggle={isDeptHead && !staffMode && showScopeSwitch}
+                       phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
 
