@@ -5,21 +5,10 @@
 //    Hover (title) or tap (the line opens) shows the exact entered / left dates in IST.
 //  * "History PDF" (admin / heads, gate passed in by MachinePage) opens the internal full-history
 //    sheet. Its code loads only when tapped (HistoryPdf.jsx), so the tracker download stays the same.
-import React, { Suspense, lazy, useMemo, useState } from "react";
-import { FileText } from "lucide-react";
-import { StageIcon } from "../../shared/ui/StageIcon.jsx";
-import { importWithReload } from "../../utils/lazyImport.js";
-import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
-import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
-import { svgDataUri } from "../../shared/format.js";
-import { signedUrlFor } from "../../stores/attachmentsStore.js";
-import { formatDuration } from "../../utils/handoverLogic.js";
+import React, { Suspense, useMemo, useState } from "react";
 import { machineJourney, journeySegments, fmtIst, journeyColor } from "./journey.js";
 import "./journey.css";
 
-const HistoryPdf = lazy(() => importWithReload(() => import("./HistoryPdf.jsx")));
-// Handed to the lazy HistoryPdf (see the note there): it must not import tracker-chunk modules itself.
-const KIT = { machineJourney, fmtIst, journeyColor, StageIcon, FocusDialog, formatDuration, svgDataUri, signedUrlFor };
 const S = {
   row: { flex: "1 1 100%", minWidth: 0, maxWidth: "100%", display: "flex", alignItems: "flex-start", gap: 8 },
   det: { flex: "1 1 auto", minWidth: 0 },
@@ -33,9 +22,11 @@ const S = {
   dates: { margin: "4px 0 2px", padding: "8px 10px", listStyle: "none", borderRadius: 8, fontSize: 12, lineHeight: 1.5, background: "var(--surface-sunk, rgba(15,23,42,0.04))", color: "var(--text-strong, #0f172a)", overflowWrap: "anywhere" },
   pdf: { minHeight: "var(--mtj-h, 32px)", flex: "0 0 auto", display: "inline-flex", alignItems: "center", gap: 5, padding: "0 10px", borderRadius: 8, border: "1px solid var(--border-rim, #cbd5e1)", background: "var(--surface-card, #fff)", color: "var(--text-strong, #0f172a)", fontSize: 12, fontWeight: 800, whiteSpace: "nowrap", transition: "transform 120ms ease-out" },
 };
-const datesLine = (s) => `${s.dept}: ${fmtIst(s.enteredAt)} → ${s.ongoing ? "now" : fmtIst(s.leftAt)} · ${formatDuration(s.minutes)}${s.ongoing ? " so far" : ""}`;
+const datesLine = (formatDuration, s) => `${s.dept}: ${fmtIst(s.enteredAt)} → ${s.ongoing ? "now" : fmtIst(s.leftAt)} · ${formatDuration(s.minutes)}${s.ongoing ? " so far" : ""}`;
 
-export function JourneyRow({ machine, handovers, nowMs, canPdf, pdfData }) {
+// Loaded on demand by journeyLazy.jsx; the tracker-chunk helpers come in as `kit` (see the note there).
+export function JourneyRow({ kit, machine, handovers, nowMs, canPdf, pdfData }) {
+  const { StageIcon, formatDuration, FileText, SafeBoundary, HistoryPdf } = kit;
   const [pdf, setPdf] = useState(false);
   const segs = useMemo(() => journeySegments(machineJourney({ machine, handovers, nowMs })), [machine, handovers, nowMs]);
   if (!segs.length && !canPdf) return null;
@@ -44,7 +35,7 @@ export function JourneyRow({ machine, handovers, nowMs, canPdf, pdfData }) {
     <div className="mt-journey" style={S.row} data-journey={machine.id}>
       {segs.length > 0 ? (
         <details className="mt-journey-d" style={S.det}>
-          <summary className="mt-journey-s" style={S.sum} title={`Time in each department (working time)\n${segs.map(datesLine).join("\n")}`}
+          <summary className="mt-journey-s" style={S.sum} title={`Time in each department (working time)\n${segs.map((s) => datesLine(formatDuration, s)).join("\n")}`}
                    aria-label={`Time in each department: ${segs.map((s) => `${s.dept} ${formatDuration(s.minutes)}`).join(", ")}. Tap for dates.`}>
             <span className="mt-journey-strip" style={S.strip} aria-hidden="true">
               {segs.map((s, i) => <i key={i} style={{ display: "block", height: 4, minWidth: 6, borderRadius: 2, flexGrow: Math.max(s.minutes / total, 0.04), background: journeyColor(s.dept) }} />)}
@@ -74,7 +65,7 @@ export function JourneyRow({ machine, handovers, nowMs, canPdf, pdfData }) {
       {pdf && (
         <SafeBoundary name="mt-history-pdf" label="the History PDF">
           <Suspense fallback={null}>
-            <HistoryPdf kit={KIT} machine={machine} handovers={handovers} nowMs={nowMs} {...pdfData} onClose={() => setPdf(false)} />
+            <HistoryPdf kit={{ ...kit, machineJourney, fmtIst, journeyColor }} machine={machine} handovers={handovers} nowMs={nowMs} {...pdfData} onClose={() => setPdf(false)} />
           </Suspense>
         </SafeBoundary>
       )}

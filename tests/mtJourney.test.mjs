@@ -83,7 +83,7 @@ test("working days only: a Tuesday inside a stay is not counted (owner rule 26)"
 
 test("exact IST dates; the bar text uses the one shared formatDuration (owner rule 31)", () => {
   const bar = readFileSync(new URL("../src/modules/machine-tracker/JourneyBar.jsx", import.meta.url), "utf8");
-  assert.match(bar, /<b>\{formatDuration\(s\.minutes\)\}<\/b>/);
+  assert.match(bar, /<b style=\{S\.b\}>\{formatDuration\(s\.minutes\)\}<\/b>/);
   assert.equal(fmtIst("2026-12-01T04:30:00Z"), "1 Dec 2026, 10:00 am IST");
   assert.equal(fmtIst(null), "—");
   assert.equal(fmtIst("not a date"), "—");
