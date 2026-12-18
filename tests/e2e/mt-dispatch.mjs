@@ -85,8 +85,8 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
     if (W < 768) ok(tag + "every sheet control >= 44 px tall on a phone", fit.taps && fit.taps.length === 0, JSON.stringify(fit.taps));
     await p.locator("[data-dispatch-confirm]").click();
     ok(tag + "empty confirm: vehicle box turns red (validation)", await flagged(p, "vehicleNo"));
-    await p.locator("#dsp-vehicleNo").fill("gj05ab1234");
-    ok(tag + "vehicle number is upper case", (await p.locator("#dsp-vehicleNo").inputValue()) === "GJ05AB1234");
+    await p.locator("#dsp-vehicleNo").click(); await p.keyboard.type("gj 05 ab 1234");
+    ok(tag + "vehicle number: typed key by key, upper case with spaces", (await p.locator("#dsp-vehicleNo").inputValue()) === "GJ 05 AB 1234");
     await p.locator("#dsp-driverName").fill("Ravi"); await p.locator("#dsp-driverPhone").fill("9825012345");
     await p.locator("#dsp-transporter").fill("VRL Logistics"); await p.locator("#dsp-invoiceNo").fill("INV-77");
     await p.locator("[data-dispatch-confirm]").click();
@@ -98,7 +98,7 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
     ok(tag + `confirm → gate pass GP-${YEAR}-0001`, (await doneBox.getAttribute("data-dispatch-done").catch(() => "")) === `GP-${YEAR}-0001`);
     const [pop] = await Promise.all([p.waitForEvent("popup", { timeout: 5000 }).catch(() => null), p.locator(`[data-gate-pass-print]`).click()]);
     const popHtml = pop ? await pop.content().catch(() => "") : "";
-    ok(tag + "Print gate pass opens the print window", !!pop && popHtml.includes("GATE PASS") && popHtml.includes(`GP-${YEAR}-0001`) && popHtml.includes("GJ05AB1234") && popHtml.includes("ACME Foods") && popHtml.includes("SN-711") && popHtml.includes("VRL Logistics") && popHtml.includes("INV-77") && popHtml.includes("Prepared by"));
+    ok(tag + "Print gate pass opens the print window", !!pop && popHtml.includes("GATE PASS") && popHtml.includes(`GP-${YEAR}-0001`) && popHtml.includes("GJ 05 AB 1234") && popHtml.includes("ACME Foods") && popHtml.includes("SN-711") && popHtml.includes("VRL Logistics") && popHtml.includes("INV-77") && popHtml.includes("Prepared by"));
     if (pop) await pop.close().catch(() => {});
     await p.locator("[data-dispatch-done]").getByRole("button", { name: "Done" }).click(); await settle(p, 800);
     ok(tag + "dispatched machine leaves the Active / Ready list", (await card(11).count()) === 0);
@@ -112,7 +112,7 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
     ok(tag + "Dispatched section lists the machine", await p.locator("[data-dispatched-row='11']").isVisible().catch(() => false));
     await p.locator("[data-dispatched-search]").fill("zzz"); await settle(p, 300);
     ok(tag + "search: no match → empty note", (await p.locator("[data-dispatched-row]").count()) === 0 && await p.locator("[data-dispatched-empty]").isVisible());
-    await p.locator("[data-dispatched-search]").fill("gj05"); await settle(p, 300);
+    await p.locator("[data-dispatched-search]").fill("gj05ab"); await settle(p, 300);
     ok(tag + "search by vehicle finds it", (await p.locator("[data-dispatched-row='11']").count()) === 1);
     const [pop2] = await Promise.all([p.waitForEvent("popup", { timeout: 5000 }).catch(() => null), p.locator("[data-gate-pass-reprint='11']").click()]);
     ok(tag + "reprint from the dispatched card", !!pop2 && (await pop2.content().catch(() => "")).includes(`GP-${YEAR}-0001`));

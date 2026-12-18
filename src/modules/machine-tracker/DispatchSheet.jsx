@@ -10,7 +10,7 @@ import { svgDataUri } from "../../shared/format.js";
 import { localIsoDate } from "../../stores/localDate.js";
 import { shrinkImageFile } from "../../utils/imageResize.js";
 import { flagField } from "../pending-jobs/index.js";
-import { VEHICLE_HINT, DISPATCH_PHOTO_MAX_EDGE, DISPATCH_PHOTO_MAX_CHARS, dispatchPrefill, validateDispatch, normalizeVehicle } from "./dispatch.js";
+import { VEHICLE_HINT, DISPATCH_PHOTO_MAX_EDGE, DISPATCH_PHOTO_MAX_CHARS, dispatchPrefill, validateDispatch, typingVehicle } from "./dispatch.js";
 import { openGatePass } from "./gatePassPrint.js";
 import { rptCompany } from "../reports/index.js";
 
@@ -108,7 +108,7 @@ export function DispatchSheet({ machine, api, ui, onClose }) {
                 </Field>
                 <Field name="vehicleNo" label="Vehicle number" required hint={VEHICLE_HINT}>
                   <input id="dsp-vehicleNo" className={`${INP} uppercase tracking-wide`} style={INP_STYLE} value={f.vehicleNo} autoCapitalize="characters" autoComplete="off" inputMode="text"
-                         onChange={(e) => set("vehicleNo")(normalizeVehicle(e.target.value))} placeholder="GJ 05 AB 1234" />
+                         onChange={(e) => set("vehicleNo")(typingVehicle(e.target.value))} placeholder="GJ 05 AB 1234" />
                 </Field>
                 <Field name="driverName" label="Driver name">
                   <input id="dsp-driverName" className={INP} style={INP_STYLE} value={f.driverName} onChange={set("driverName")} autoComplete="off" />

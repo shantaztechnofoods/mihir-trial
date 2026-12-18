@@ -41,6 +41,10 @@ export function vehicleLooksValid(v) {
   return s.length >= 5 && /[A-Z]/.test(s) && /\d/.test(s);
 }
 
+/** While typing: upper case, no stray symbols, single spaces — but a trailing space is kept, so "GJ 05" can be typed
+ *  (normalizeVehicle trims; it runs on save). */
+export const typingVehicle = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9 -]/g, "").replace(/\s+/g, " ").replace(/^ /, "");
+
 const phoneDigits = (p) => String(p || "").replace(/\D/g, "");
 
 /** The details as they are saved (trimmed; vehicle normalized). */

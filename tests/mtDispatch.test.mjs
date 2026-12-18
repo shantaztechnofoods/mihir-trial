@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   MACHINE_DISPATCHED, MACHINE_DISPATCH_UNDONE, isDispatched, canBeDispatched, canDispatch, canUndoDispatch,
-  normalizeVehicle, vehicleLooksValid, validateDispatch, formatGatePassNo, nextLocalGatePassNo, dispatchReduce,
+  normalizeVehicle, typingVehicle, vehicleLooksValid, validateDispatch, formatGatePassNo, nextLocalGatePassNo, dispatchReduce,
   dispatchSearchHit, dispatchedMachines, dispatchPrefill, DISPATCH_LOCAL_SEQ_KEY,
 } from "../src/modules/machine-tracker/dispatch.js";
 import { gatePassHtml } from "../src/modules/machine-tracker/gatePassPrint.js";
@@ -38,6 +38,10 @@ test("local gate pass numbers: sequential per year, no duplicates under concurre
 test("vehicle number: upper case, plain spaces, Indian plates + temporary plates", () => {
   assert.equal(normalizeVehicle("  gj05ab   1234 "), "GJ05AB 1234");
   assert.equal(normalizeVehicle("mh-12/de#4321"), "MH-12DE4321");
+  // typing: a space can be typed after "GJ" (review of #714: trimming on every key made spaces impossible)
+  assert.equal(typingVehicle("gj "), "GJ ");
+  assert.equal(typingVehicle("gj 05  ab"), "GJ 05 AB");
+  assert.equal(typingVehicle(" gj"), "GJ");
   for (const v of ["GJ05AB1234", "MH 12 DE 4321", "DL 1C 0001", "22 BH 1234 AA", "KA01 1234", "TEMP123"]) assert.ok(vehicleLooksValid(v), v);
   for (const v of ["", "1234", "ABCDE", "GJ"]) assert.ok(!vehicleLooksValid(v), v);
 });
