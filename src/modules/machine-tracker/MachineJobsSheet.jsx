@@ -7,7 +7,7 @@
 // HOLD. Display only: the one action calls the page's existing Part received
 // dialog. `inline` renders the same body inside the machine detail (History).
 import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, Suspense, lazy } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import { fmtDate, svgDataUri } from "../../shared/format.js";
@@ -17,7 +17,9 @@ import { pendingItemRemaining, pendingItemIsOpen } from "../../stores/pendingIte
 import { holdText, machineRemarks } from "./machineJobsView.js";
 import "./mtJobsSheet.css";
 import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo
-import { CalledInSheet } from "./CalledInSheet.jsx";   // 2026-12-18 10:59 (owner): the Called items of this machine
+import { importWithReload } from "../../utils/lazyImport.js";
+// 2026-12-18 10:59 (owner): the Called items of this machine. Loaded on demand (only when the sheet shows called items) so the Machine Tracker page download stays inside its size budget.
+const CalledInSheet = lazy(() => importWithReload(() => import("./CalledInSheet.jsx")).then((m) => ({ default: m.CalledInSheet })));
 
 const when = (iso) => {
   if (!iso) return "";
@@ -228,7 +230,7 @@ export function MachineJobsSheet({ machine, view, users = [], canReceive = null,
           <button ref={closeRef} type="button" aria-label="Close" className="mjs-x" onClick={onClose}>✕</button>
         </div>
         <div className="mjs-scroll">
-          {called && <CalledInSheet called={called} onOpenAll={onOpenAll} onOpenCalled={onOpenCalled} />}
+          {called && <Suspense fallback={null}><CalledInSheet called={called} onOpenAll={onOpenAll} onOpenCalled={onOpenCalled} /></Suspense>}
           <MachineJobsBody view={view} users={users} canReceive={canReceive} onReceive={onReceive} onOpenAll={onOpenAll} photoFor={photoFor} />
         </div>
       </FocusDialog>
