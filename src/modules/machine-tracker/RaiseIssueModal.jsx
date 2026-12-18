@@ -9,6 +9,7 @@ import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { VoiceNoteRecorder } from "../../shared/voice/VoiceNote.jsx";
 import { ModalX } from "./parts.jsx";
+import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips
 
 export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaiseText, raiseDept, setRaiseDept, raiseBusy, setRaiseBusy, raiseErr, setRaiseErr, raisePart, setRaisePart, inventoryFlat, onRaisePendingItem, showToast }) {
         const m = raiseModal.machine;
@@ -49,6 +50,7 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
             <label htmlFor="raise-desc" className="block text-[11px] font-bold text-slate-600 mb-1.5">
               What is wrong
             </label>
+            <ReasonChips kind="issue" label="What is wrong" value={raiseText} disabled={raiseBusy} setText={(fn) => { setRaiseText(fn); setRaiseErr(""); }} />
             {(() => {
               const issueBox = (
                 <textarea id="raise-desc" rows={3} value={raiseText} disabled={raiseBusy}

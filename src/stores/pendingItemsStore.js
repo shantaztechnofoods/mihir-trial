@@ -212,10 +212,23 @@ export async function fetchPendingItemsForHandover(handoverId) {
   return { success: true, items: (data || []).map(fromRow) };
 }
 
+// 2026-12-18 (fix, watcher on #716) — local (offline) mode id: Date.now(), but never one that is
+// already in the list. Two jobs saved in the same millisecond (Accept / Finish with a Comment row
+// AND a Part row) used to get the SAME id, and the second save's
+// setPendingHandoverItems((prev) => [item, ...prev.filter((x) => !sameId(x.id, item.id))]) then
+// dropped the first job. Supabase mode is unchanged (the database gives the id).
+export function freshLocalId(list, now = Date.now()) {
+  const used = new Set((list || []).map((x) => String(x && x.id)));
+  let id = now;
+  while (used.has(String(id))) id += 1;
+  return id;
+}
+
 export async function createPendingItem(p) {
   if (!isSupabaseEnabled()) {
-    const row = fromRow({ id: Date.now(), raised_at: new Date().toISOString(), ...toRow(p) });
-    setLocal([row, ...getLocal()]);
+    const list = getLocal();
+    const row = fromRow({ id: freshLocalId(list), raised_at: new Date().toISOString(), ...toRow(p) });
+    setLocal([row, ...list]);
     return { success: true, item: row };
   }
   const c = getSupabase(); if (!c) return { success: false, error: "no client" };

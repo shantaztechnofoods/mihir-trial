@@ -1,6 +1,6 @@
 // src/modules/machine-tracker/MachinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef, useMemo, useDeferredValue } from "react"; import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): safe id compare
+import React, { useEffect, useRef, useMemo, useDeferredValue } from "react"; import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): safe id compare
 import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
 import { Wrench, User, Boxes, AlertOctagon, Trash2, Bell, History } from "lucide-react";
@@ -32,9 +32,9 @@ import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhot
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
-import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
+import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone, owedPartLines } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
-import { TrialCertificateModal, TrialCertificatePrintModal } from "../trial-certificate/index.js";
+import { TrialCertificateModal, TrialCertificatePrintModal } from "./lazyTrialCert.jsx";   // 2026-12-18: loads on demand (MT size budget) — same names, same props
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
 import { fmtDate, svgDataUri } from "../../shared/format.js";
 import { DISPLAY_STAGES, DISPLAY_STAGE_COLORS, MACHINE_STAGES, STAGE_COLORS, displayStageOf } from "../../shared/machineStages.js";
@@ -53,6 +53,11 @@ import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
+import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
+import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
+import { canSeePartsBlocking } from "./partsBlockingGate.js";
+import { checklistProgressFor } from "./checklistProgress.js";
+import { CkProgress } from "./CkProgress.jsx";   // 2026-12-18 (owner 11:14, item 10)
 import { NextStepButton, NearLimitStrip, MyWorkPanel, TodayLine } from "./MyWork.jsx";
 import { TimeRing } from "./TimeRing.jsx";
 // 2026-12-15 23:20 (owner item 6): boarding-pass look for Finish & Transfer / Accept (UI only)
@@ -70,12 +75,14 @@ import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedBy
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
+import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
 import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 item 1 / 11:22 item 15): card journey line + internal History PDF, display only
+import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; import { MtCardTick } from "./MtCardTick.jsx"; import { paintOnce } from "./mtPaint.js";   // 2026-12-18 (owner 11:04): MT phone speed — board redraws only when board data changes, per-card minute tick, "Saving…" painted before the save
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList, lateList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 
@@ -189,6 +196,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-11-03 — { filter, n }: the admin Ready popup's "View in Machine
   // Tracker" opens this page on a given filter (n changes per request).
   filterRequest = null }) {
+  beginBoardTrack();   // 2026-12-18 (MT phone speed): before the first useState — see boardStamp.js
   // motion3 (visual only): hand-over glide on the card stepper + Ready sparkle
   useEffect(() => { installBigMoments(); }, []);
   const [filter,   setFilter]   = useState("active");
@@ -292,9 +300,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const mtRootRef = useRef(null);
   useMtMotion(mtRootRef); useMtListMotion(mtRootRef);   // 2026-12-15 motion pack item 5: list fade (display only)
   useMtTabOrder(mtRootRef);   // 2026-12-16 polish 2 (owner 2026-12-15 23:37): Tab on a card follows the visual order (keyboard only; no button moves)
-  // Fast tap (see DeferredBoard): a fresh stamp every render; the deferred copy
-  // lags one render behind during a tap, which lets the board wait its turn.
-  const boardStamp = useDeferredValue({});
   const [issuePopup, setIssuePopup] = useState(null); // pendingHandoverItem for the detail popup
   const [startProd, setStartProd] = useState(null); // rack object { key, label, ready, capacity }
   const [startSel,  setStartSel]  = useState(() => new Set()); // selected rack-machine ids
@@ -639,6 +644,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
   const submitFinishTransfer = async () => {
     if (!finishModal || transferBusy) return;
+    const painted = paintOnce(`finish:${finishModal.machine?.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one send)
     const { machine, toDepartment, narration, template, answers,
             owedItems = [] } = finishModal;
     const fromDepartment = machine.currentDepartment || machine.stage;
@@ -676,6 +682,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setTransferBusy(true);
     try {
+      await painted;   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
       const res = await onFinishTransfer({
         machineId: machine.id,
         fromDepartment,
@@ -768,6 +775,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
   const submitAcceptHandover = async () => {
     if (!acceptModal || acceptModal.busy) return;
+    const painted = paintOnce(`accept:${acceptModal.handover?.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one accept)
     // A hand-over accepted meanwhile (other device, double click) is refused
     // before any write.
     const live = (handovers || []).find((x) => sameId(x.id, acceptModal.handover.id));
@@ -817,6 +825,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     tapHaptic();           // worker-ease: very light tap on a registered confirm (phone only)
     releaseSheetFocus();   // fast tap (focus only): see releaseSheetFocus
     setAcceptModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
+    await painted;   // 2026-12-18 (MT phone speed item 2): "Please wait…" on screen first; the same values (read above) are saved right after
     const pendingItemsToRaise = acceptMayRaisePending(handover.toDepartment) ? cleanPendingJobs(acceptModal.pendingItemsToRaise) : [];   // 2026-12-09 14:08 (owner): none at Accept into Ready
     // 2026-12-06 (weak-wifi safety) — busy always resets, even if the call throws.
     if (handover.toDepartment === "Ready") claimReadyCard(handover.machineId);   // the app-shell "🎉 Machine Ready" toast skips this machine; the card shows instead
@@ -1225,6 +1234,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       photoUrl: (bomDefs || {})[r.m.bomKey]?.photoUrl,
       run: () => runStep(r.step, r.m, r.h) }));
   })();
+  // 2026-12-18 (owner 11:04) — staff top card: the full card's own gates + openers (MtTopActions; mtTopActions.js says which show).
+  const topActs = staffMode ? { canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, canReport: !!onRaisePendingItem && canDo("machines", "accept"), canCert: !!onUpdateTrialCertificate, canHold: (m) => canHoldAny && canHoldMachine(m), blockMsg: holdBlockMsg, next: (m) => nextDepartment(m.currentDepartment || m.stage), during: (m) => !!duringTemplateOf(m), checklistLabel: (m) => checklistLabel(checklistLeftOf(m)), jobsOf: (m) => (pendingHandoverItems || []).filter((p) => sameId(p.machineId, m.id) && pendingItemIsOpen(p)),
+    run: { finish: openFinishModal, checklist: openDuringWorkModal, hold: (m) => setHoldModal({ machine: m, release: false, reason: "", chip: "", busy: false, error: "" }), issue: (m) => { setRaiseModal({ machine: m }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); }, jobs: (m) => setJobsDrawer(m.id), cert: (m) => setTrialCertModal({ machine: m, editOnly: true }) } } : null;
   const ownSummary = myWorkSummary(ownRows);
   const sentToday = isDeptHead ? sentTodayCount(handovers, myDepartments, new Date(nowTick)) : 0;
   // 2026-11-06 (worker-ease) — "Today · N accepted · N sent forward · N late ·
@@ -1237,12 +1249,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const t = deptTimerOf(m).t;
     return !!(t && t.isOverrun);
   };
-  // 2026-12-07 (Rule 1) — "Late right now" in "Why machines got delayed" is the
-  // same live rule as the Today line (and the card's "Late by"): on hold, accept
-  // overdue, or over the department target. It used to count the On HOLD list
-  // only, so it said 0 while a card said "Late by 6h 1m".
-  const lateNowCount = started.filter((m) => m.status !== "completed" && (m.holdActive || todayLate(m))).length;
-  const todayStats = todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate });
+  // 2026-12-18 (owner 11:04) — ONE late list (lateMachines.js), replacing the 2026-12-07 rule that also
+  // counted machines ON HOLD in "Late right now" ("Why machines got delayed"): the Today chip, the "late" filter (mwtBuild lateList delegates to
+  // lateMachines), the Today line, "Late right now" on the delay card, the My work summary and
+  // "My work today" all count exactly these machines. A single card's late rule is unchanged (todayLate =
+  // the card's own late text: accept overdue, else over the department target); a machine ON HOLD counts
+  // as "on hold" (On HOLD box, "held" filter), not late.
+  const lateNow = lateMachines({ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease });
+  const lateNowCount = lateNow.length;
+  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
+  const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
+  const [partPick, setPartPick] = useState(null);   // item 7: { code, ids } of the part tapped in "Parts machines are waiting for"
+  const showPartsBlocking = canSeePartsBlocking({ isAdmin: isAdminUser, isHead: isDeptHead || isProdHead, canReceiveParts: !!canDo("inward", "submit") });
   // Merged into "My work today" when that panel shows (never two lines):
   // the panel's summary already says "late", a head's footer says "sent forward".
   const todayOmit = isDeptHead ? ["late", "sent"] : ["late"];
@@ -1421,6 +1439,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                    : filter === "hold" ? onHold
                    : filter === "onRack" ? onRackMachines
                    : filter === "held" ? heldList(started) : filter === "late" ? lateList(started, todayLate)   // 2026-12-17 (owner 16:34): "My work today" → On hold / Late (mwtBuild.js)
+                   : filter === "partWait" ? started.filter((m) => !!partPick && partPick.ids.includes(String(m.id)))   // 2026-12-18 (owner 11:14, item 7)
                    : started;
 
   const stageIdx = (s) => MACHINE_STAGES.indexOf(s);
@@ -1705,8 +1724,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // drawn in slices (first 24 at once, more as the user scrolls; Print and
   // "Show all" draw every card). Search/filters/counts still use the full list.
   const tabList = staffMode ? [] : listForTab();
-  const cardRows = useProgressiveCount(tabList.length, `${mtTab}|${filter}|${searchText}`, { initial: 24, step: 48 });
+  const cardRows = useProgressiveCount(tabList.length, `${mtTab}|${filter}|${searchText}`, { initial: 8, step: 12 });   // 2026-12-18 (MT phone speed item 3): first 8 cards, then 12 more as the list nears the screen (was 24 / 48)
   const idleReady = useIdleReady();
+  // Fast tap (see DeferredBoard): the stamp changes only when board data changes (boardStamp.js) — a sheet opening /
+  // closing no longer redraws the board; the admin cards tick on their own (MtCardTick), so the page minute does not redraw them.
+  const boardStamp = useDeferredValue(useBoardStamp([setRaiseModal, setReportMachineId, setReportsMenu, setReportDoc, setReadyCard, setReportPick, setHoldPeriod, setPendIncludeDone, setPendDept, setAttachAsk, setJobAction, setJobsDrawer, setJobsPick, setJobsSheet, setJobsView, setPullBack, setUndoAsk, setDeleteModal, setHoldModal, setRaiseText, setRaiseDept, setRaiseErr, setRaiseBusy, setRaisePart, setToast, setStartProd, setStartSel, setStartErr, setRemoveRackConfirm, setFinishModal, setTrialCertModal, setTrialCertViewModal, setDuringWorkModal, setStartChk, setAcceptModal, setTransferBusy, setMyDashOpen, setFillSlot, setRackSendAsk, setFillErr, setBackArmed, ...(staffMode ? [] : [setNowTick])],
+    [arguments[0], staffMode, online, idleReady, cardRows.shown, cardRows.more, staffMode ? "" : tabList.map((m) => m.id).join("|")]));   // eslint-disable-line prefer-rest-params
 
   const mwtData = buildMyWorkToday({ staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
   return (
@@ -1821,8 +1844,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
           <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
-                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummary} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
-                       phoneOnly={!isDeptHead} showToggle={isDeptHead && !staffMode && showScopeSwitch}
+                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
+                       phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
 
@@ -1849,7 +1872,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             same lists the count boxes use. Each chip applies that box's filter. */}
         {!staffMode && (() => {
           const parts = [
-            { key: "hold",          tab: "transfer",   icon: "🔴", n: onHold.length,        word: "late",              color: "#b91c1c", bg: "rgba(239,68,68,0.08)",  bd: "rgba(239,68,68,0.40)" },
+            { key: "late",          tab: "production", icon: "🔴", n: lateNow.length,       word: "late",              color: "#b91c1c", bg: "rgba(239,68,68,0.08)",  bd: "rgba(239,68,68,0.40)" },
             { key: "pendingAccept", tab: "transfer",   icon: "🟠", n: pendingAccept.length, word: "waiting to accept", color: "#b45309", bg: "rgba(217,119,6,0.08)",  bd: "rgba(217,119,6,0.40)" },
             { key: "completed",     tab: "production", icon: "🟢", n: completed.length,     word: "ready",             color: "#15803d", bg: "rgba(21,128,61,0.08)",  bd: "rgba(21,128,61,0.35)" },
           ].filter((x) => x.n > 0);
@@ -1887,6 +1910,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             </div>
           );
         })()}
+        {showPartsBlocking && <PartsBlockingPanel jobs={pendingHandoverItems} pendingLog={pendingLog} machines={machineLog} items={items} owedPartLines={owedPartLines} picked={partPick && partPick.code}
+          onPick={(g) => { if (!g) { setPartPick(null); if (filter === "partWait") setFilter("all"); return; } setPartPick({ code: g.code, name: g.name, ids: g.machines.map((m) => String(m.id)) });
+            if (staffMode) { openOwnCard(g.machines[0]); return; }
+            setSearchQ(""); setMtTab("production"); setFilter("partWait");
+            setTimeout(() => { try { document.querySelector("[data-view-header]")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } }, 80); }} />}{/* 2026-12-18 (owner 11:14, item 7): which part matters most */}
 
         {/* ── BOM Outward (2026-10-30) ──
             The Outward page's own BOM section, embedded: issuing here and
@@ -2243,7 +2271,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               )}
                               {during && (!step || step.kind !== "checklist") && (
                                 <button type="button" data-staff-during={m.id} className="mtx-sec mt-checklist-btn disabled:opacity-50 disabled:cursor-not-allowed" onClick={() => openDuringWorkModal(m)} disabled={!!holdBlockMsg(m)} title={holdBlockMsg(m) || undefined} data-hold-blocked={holdBlockMsg(m) ? "checklist" : undefined}>
-                                  <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(m))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name for every role */}
+                                  <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(m))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name for every role */}<CkProgress p={checklistProgressFor(duringTemplateOf(m), checklistResponses, m)} />
                                 </button>
                               )}
                               {canReport && (
@@ -3424,6 +3452,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                    : filter === "completed" ? "finished — Ready is the final stage"
                    : filter === "onRack"    ? "assembled, waiting for a production head to transfer them"
                    : filter === "held" ? "put on hold — release the hold to continue" : filter === "late" ? "accept overdue, or over the department time"
+                   : filter === "partWait"  ? `waiting for ${partPick ? partPick.name : "a part"}`
                    : "every machine that has started production" };
           if (searchText) { view.title = `Search: "${searchQ.trim()}"`; view.sub = `${started.filter(searchHit).length} found`; }
           return (
@@ -3468,7 +3497,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             select never shows a stale value. */}
         {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[stageMap, expanded, stageEditFor, cardRows.shown]} render={() => (
         <div className="space-y-4">
-          {tabList.slice(0, cardRows.shown).map((machine) => <SafeBoundary key={machine.id} name="machine-card" label="this machine card" render={() => {
+          {tabList.slice(0, cardRows.shown).map((machine) => <MtCardTick key={machine.id} machineLog={machineLog} pageNow={nowTick} render={(nowTick, acceptLateNow) => {   /* 2026-12-18 (MT phone speed item 4): this card's own minute — same SafeBoundary inside */
             const curIdx   = stageIdx(machine.stage);
             const isComplete = machine.status === "completed";
             const isExpanded = expanded === machine.id;
@@ -3746,7 +3775,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 className="mt-checklist-btn text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "var(--mtx-go, #12804A)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
                                 disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "checklist" : undefined} title={holdBlockMsg(machine) || "During-Work Checks"}>
-                          <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(machine))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name + one green style for every role */}
+                          <ClipboardList size={16} aria-hidden="true" />{checklistLabel(checklistLeftOf(machine))}{/* 2026-12-17 14:04 (owner, batch 3 item 4): one name + one green style for every role */}<CkProgress p={checklistProgressFor(duringTemplateOf(machine), checklistResponses, machine)} />
                         </button>
                       )}
                       {/* Phase 1 — report a fault to the department responsible (Trial calls
@@ -4485,12 +4514,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         const m = holdModal.machine;
         const submit = async () => {
           if (holdModal.busy) return;
+          const painted = paintOnce(`hold:${m.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one hold, one audit)
           // 2026-11-06 — quick-pick reason chips: the chip and the note are
           // saved together as text in the same hold reason field.
           const why = holdModal.release ? holdModal.reason.trim() : composeHoldReason(holdModal.chip, holdModal.reason);
           const whyErr = holdModal.release ? releaseReasonError(holdModal.reason) : holdReasonError(holdModal.chip, holdModal.reason);
           if (whyErr) { setHoldModal((prev) => prev ? { ...prev, error: holdModal.release ? whyErr : whyErr === "Write the reason." ? whyErr : "Write why the machine is being put on hold — or pick a reason." } : prev); try { document.querySelector("[data-hold-reason]")?.focus(); } catch { /* ignore */ } return; }
           setHoldModal((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
+          await painted;   // 2026-12-18 (MT phone speed item 2): "Saving…" on screen first; the same reason (read above) is saved right after
           const r = await settleSave(() => onSetMachineHold({ machineId: m.id, hold: !holdModal.release, reason: why }));
           if (r && r.success === false) { setHoldModal((prev) => prev ? { ...prev, busy: false, error: r.error || "Could not save." } : prev); return; }
           setHoldModal(null);
@@ -4520,11 +4551,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </div>
               )}
               <label className="block text-[11px] font-bold text-slate-600 mb-1">{holdModal.release ? <>Reason for release <span className="text-red-500">*</span></> : holdModal.chip && holdModal.chip !== HOLD_OTHER ? "Note (optional)" : <>Reason <span className="text-red-500">*</span></>}</label>
+              {holdModal.release && <ReasonChips kind="release" tone="ok" label="Reason for release" value={holdModal.reason} disabled={!!holdModal.busy} setText={(fn) => setHoldModal((prev) => prev ? { ...prev, reason: fn(prev.reason || ""), error: "" } : prev)} />}
+              {(() => { const holdBox = (
               <textarea data-hold-reason rows={2} value={holdModal.reason} disabled={holdModal.busy} autoFocus={!!holdModal.release}
                         onChange={(e) => setHoldModal((prev) => prev ? { ...prev, reason: e.target.value, error: "" } : prev)}
                         placeholder={holdModal.release ? "e.g. motor arrived" : holdModal.chip && holdModal.chip !== HOLD_OTHER ? "Add detail, e.g. motor from vendor" : "e.g. waiting for motor; quality check"}
                         className="w-full rounded-lg px-3 py-2.5 text-[13px] text-slate-800 outline-none"
                         style={{ background: "var(--surface-elevated)", border: "1px solid rgba(17,24,39,0.12)" }} />
+              ); return holdModal.release && canVoice ? <VoiceNoteRecorder place="Release reason" disabled={!!holdModal.busy} setText={(fn) => setHoldModal((prev) => prev ? { ...prev, reason: fn(prev.reason || ""), error: "" } : prev)}>{holdBox}</VoiceNoteRecorder> : holdBox; })()}
               {holdModal.error && <div className="mt-3 text-[11px] font-bold px-3 py-2 rounded-lg" style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.4)", color: "#dc2626" }}>{holdModal.error}</div>}
               <div className="flex gap-2 mt-4">
                 <button type="button" onClick={() => setHoldModal(null)} disabled={holdModal.busy} className="flex-1 h-11 rounded-lg text-[13px] font-bold text-slate-600 border transition-all disabled:opacity-40" style={{ borderColor: "rgba(17,24,39,0.12)" }}>Cancel</button>
@@ -4864,6 +4898,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 <p className="text-[11px] font-bold mb-2" style={{ color: "#b45309" }}>This part has not been recorded as received. Mark it completed only if the work is actually done.</p>
               )}
               <label className="block text-[11px] font-bold text-slate-600 mb-1">{isReceive ? "Receive remark / reason (optional)" : <>Completion remark <span className="text-red-500">*</span></>}</label>
+              {!isReceive && <ReasonChips kind="workDone" tone="ok" label="Completion remark" value={jobAction.notes} disabled={!!jobAction.busy} setText={(fn) => setJobAction((prev) => prev ? { ...prev, notes: fn(prev.notes || ""), error: "" } : prev)} />}
               {(() => {
                 const remarkBox = (
                   <input value={jobAction.notes} disabled={jobAction.busy} autoFocus data-job-remark={isReceive ? undefined : ""}
@@ -5029,6 +5064,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       Delay reason (required)
                       <span className="text-slate-500 ml-0.5">*</span>
                     </label>
+                    <ReasonChips kind="finishLate" label="Delay reason" value={narration} disabled={transferBusy} setText={(fn) => setFinishModal((prev) => prev ? { ...prev, narration: fn(prev.narration || "") } : prev)} />
                     {(() => {
                       const delayBox = (
                         <textarea
