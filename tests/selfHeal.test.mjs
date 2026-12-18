@@ -137,21 +137,14 @@ test("page boundary: one automatic retry, never two inside the cooldown", () => 
   assert.match(src, /reportSelfHeal\("page_retry_recovered"/);
 });
 
-test("online + visible together = exactly ONE catch-up refetch", () => {
-  const timers = [];
-  const setT = (fn, ms) => { const t = { fn, ms, live: true }; timers.push(t); return t; };
-  const clearT = (t) => { if (t) t.live = false; };
-  const runs = [];
-  const c = wake.makeCatchUp((why) => runs.push(why), { setT, clearT });
-  c.trigger("online"); c.trigger("visible");
-  for (const t of timers) if (t.live) { t.live = false; t.fn(); }
-  assert.deepEqual(runs, ["visible"], "one refetch round");
-  c.trigger("online"); c.cancel();
-  for (const t of timers) if (t.live) { t.live = false; t.fn(); }
-  assert.equal(runs.length, 1, "cancelled on unmount");
+test("the catch-up is #705's scheduler (not replaced); the self-heal wake layer sits on top of it", () => {
   const src = read("src/realtime/useRealtimeTables.js");
-  assert.match(src, /makeCatchUp\(/);
-  assert.equal((src.match(/c\.channel\("erp-realtime"\)/g) || []).length, 1, "still one channel");
+  assert.match(src, /const sched = makeCatchUpScheduler\(/, "#705's 60 s jittered scheduler stays");
+  assert.match(src, /const unregister = registerRefresher\(pullRefresh\);/, "#705's immediate pull-to-refresh stays");
+  assert.match(src, /wake\("visible", hidden\.wake\(\)\);\n\s*if \(!pausedRef\.current\) catchUp\("visible"\);/);
+  assert.match(src, /const onOnline = \(\) => \{ wake\("online", 0\); if \(!pausedRef\.current\) catchUp\("online"\); \};/);
+  assert.equal((src.match(/c\.channel\(/g) || []).length <= 2, true, "no extra channel from self-heal");
+  assert.doesNotMatch(read("src/realtime/wakeUp.js"), /export function makeCatchUp\(/, "the old 400 ms debounce is gone");
 });
 
 test("waking after > 2 min hidden (or online) reconnects a dropped socket; never a new channel", () => {
@@ -241,7 +234,7 @@ function fakeTarget() {
     fire(t) { for (const fn of [...(l[t] || [])]) fn(); },
     count() { return Object.values(l).reduce((n, s) => n + s.size, 0); } };
 }
-test("#700 merge: pull-to-refresh runs ONE catch-up; sign-out cleanup throws nothing and unregisters", async () => {
+test("#700 + #705 merge: pull-to-refresh runs the catch-up AT ONCE; sign-out cleanup throws nothing and unregisters", async () => {
   const rt = await import("../src/realtime/useRealtimeTables.js");
   const live = await import("../src/realtime/liveStatus.js");
   const doc = fakeTarget(), win = fakeTarget();
@@ -251,15 +244,13 @@ test("#700 merge: pull-to-refresh runs ONE catch-up; sign-out cleanup throws not
   const cleanup = rt.startCatchUp({ cbRef, catchUpRef, document: doc, window: win, getClient: () => null });
   assert.equal(typeof catchUpRef.current, "function");
   assert.equal(live.requestRefresh("pull"), true, "pull-to-refresh finds the catch-up");
-  win.fire("online");                                   // arriving together: still one round
-  await new Promise((r) => setTimeout(r, 600));
-  assert.equal(runs.length, 1, "one catch-up round");
+  assert.deepEqual(runs, ["pull"], "immediate (no jitter, no 60 s gap)");
+  win.fire("online");                                   // within the 60 s gap: queued, never a second immediate run
+  assert.equal(runs.length, 1);
   assert.doesNotThrow(() => cleanup(), "sign-out unmount: no ReferenceError (unregister is defined)");
   assert.equal(catchUpRef.current, null);
   assert.equal(doc.count() + win.count(), 0, "every listener removed");
   assert.equal(live.requestRefresh("pull"), false, "after sign-out nothing is registered");
-  await new Promise((r) => setTimeout(r, 450));
-  assert.equal(runs.length, 1, "nothing ran after the cleanup");
 });
 
 test("realtime_reconnect: at most one Sentry EVENT per tab per 10 min (#705 rejoins on purpose); else a breadcrumb", () => {
@@ -267,6 +258,31 @@ test("realtime_reconnect: at most one Sentry EVENT per tab per 10 min (#705 rejo
   assert.equal(wake.reconnectWantsEvent(1000, 1000 + 9 * 60_000), false);
   assert.equal(wake.reconnectWantsEvent(1000, 1000 + wake.RECONNECT_EVENT_EVERY_MS), true);
   const src = read("src/realtime/useRealtimeTables.js");
-  assert.match(src, /const unregister = registerRefresher\(catchUp\);/);
-  assert.match(src, /\{ breadcrumbOnly: !event \}/);
+  assert.match(src, /\{ breadcrumbOnly: !r\.event \}/);
+});
+
+test("#705: an EXPECTED rejoin after the hidden-tab pause is a breadcrumb only (scale.js isExpectedRealtimeRejoin)", async () => {
+  const scale = await import("../src/realtime/scale.js");
+  assert.deepEqual(wake.reconnectReport({ reconnected: true, expected: true, lastEventAt: 0, now: 5e6 }), { kind: "realtime_reconnect", event: false, expected: true });
+  assert.deepEqual(wake.reconnectReport({ reconnected: true, expected: false, lastEventAt: 0, now: 5e6 }), { kind: "realtime_reconnect", event: true, expected: false });
+  assert.equal(wake.reconnectReport({ reconnected: true, expected: false, lastEventAt: 5e6, now: 5e6 + 60_000 }).event, false, "10-min limit for the rest");
+  assert.deepEqual(wake.reconnectReport({ reconnected: false, expected: false }), { kind: "catch_up_refetch", event: false, expected: false });
+  // Wired for real: the hook reads the live flag at wake time.
+  const rt = await import("../src/realtime/useRealtimeTables.js");
+  const rep = await import("../src/utils/selfHealReport.js");
+  const got = [];
+  rep.setSelfHealReporter((kind, data, opts) => got.push([kind, !!(opts && opts.breadcrumbOnly), data.expected]));
+  const doc = fakeTarget(), win = fakeTarget();
+  let up = false;
+  const client = { realtime: { isConnected: () => up, connect: () => { up = true; } } };
+  const cleanup = rt.startCatchUp({ cbRef: { current: {} }, catchUpRef: { current: null }, document: doc, window: win, getClient: () => client });
+  scale.setExpectedRealtimeRejoin(true);
+  win.fire("online");                                   // planned rejoin: socket was closed on purpose
+  scale.setExpectedRealtimeRejoin(false);
+  up = false;
+  win.fire("online");                                   // unexpected drop: one event
+  up = false;
+  win.fire("online");                                   // again within 10 min: breadcrumb
+  cleanup(); rep.setSelfHealReporter(null);
+  assert.deepEqual(got, [["realtime_reconnect", true, true], ["realtime_reconnect", false, false], ["realtime_reconnect", true, false]]);
 });

@@ -126,10 +126,8 @@ test("G: realtime covers the four Machine Tracker side tables and catches up on 
   for (const t of ["pending_handover_items", "checklist_responses", "department_ratings", "machine_attachments"]) assert.match(rt, new RegExp(`wire\\("${t}",`));
   assert.match(rt, /document\.addEventListener\("visibilitychange", onVis\)/);
   assert.match(rt, /window\.addEventListener\("online", onOnline\)/);
-  // 2026-12-17 (feat/self-healing-errors): the same 400 ms debounce moved into realtime/wakeUp.js
-  // makeCatchUp (behaviour-tested in tests/selfHeal.test.mjs: online + visible = ONE refetch).
-  assert.match(rt, /makeCatchUp\(/, "debounced");
-  assert.match(fs.readFileSync(path.join(root, "src/realtime/wakeUp.js"), "utf8"), /timer = setT\(\(\) => \{/, "debounced");
+  // 2026-12-17 (scale): debounced by the catch-up scheduler (0–5 s jitter, ≥ 60 s apart).
+  assert.match(rt, /const sched = makeCatchUpScheduler\(/, "debounced");
   assert.match(app, /onPendingItemsChange:\s+rtPendingItems,/);
   assert.match(app, /onChecklistResponsesChange:\s+rtResponses,/);
   assert.match(app, /onRatingsChange:\s+rtRatings,/);

@@ -23,6 +23,7 @@ import './shared/ui/tablet.css'
 import './shared/ui/motion4.css'
 import './shared/ui/polish.css'
 import './shared/ui/phone-fit.css'
+import './shared/ui/a11y-floor.css'   // 2026-12-17: 12 px text floor, phone 44 px targets, page toasts above the bottom bar (tests/e2e/a11y-floor.mjs)
 import './shared/ui/mt-grade.css'   // 2026-12-15: Machine Tracker colour grade + type scale (load last)
 
 // ── Boot build marker ──────────────────────────────────────────────────────────

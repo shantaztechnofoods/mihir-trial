@@ -9,6 +9,7 @@ import { sameId } from "../../utils/sameId.js";
 import { jobCheckTitle, jobCheckMeta, jobCanBulkDone, togglePick, livePicks, bulkDoneDefaultNote, runMarkSelectedDone } from "./jobChecklist.js";
 import { MarkSelectedDoneBar } from "./MarkSelectedDoneBar.jsx";
 import "./jobChecklist.css";
+import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo
 
 // The drawer header: machine + serial ONCE (the rows do not repeat them).
 export function JobsDrawerHead({ machine: m, parts = 0, work = 0, done = 0, onClose }) {
@@ -31,7 +32,7 @@ export function JobsDrawerHead({ machine: m, parts = 0, work = 0, done = 0, onCl
 
 // One machine's rows: tick box + short title + one muted line; done rows struck
 // through and dimmed; the detail is one tap away on a phone (Show details).
-export function JobChecklistGroup({ machine: m, list = [], pick, setPick, canTick, renderActions, renderDetail, renderOrigin }) {
+export function JobChecklistGroup({ machine: m, list = [], pick, setPick, canTick, renderActions, renderDetail, renderOrigin, photoFor = null }) {
   const ids = pick?.ids || [], opened = pick?.open || [];
   return (
     <div className="pjc-list" data-check-list>
@@ -63,6 +64,7 @@ export function JobChecklistGroup({ machine: m, list = [], pick, setPick, canTic
                   <span className={`pjc-box ${done ? "is-done" : isPart ? "is-part" : "is-locked"}`}>{done ? "✓" : isPart ? "📦" : ""}</span>
                 </span>
               )}
+              {isPart && photoFor && <PartThumb src={photoFor(p)} size={36} className="pjc-photo" />}
               <div className="pjc-text">
                 <div className="pjc-title">
                   {done && <span className="sr-only">Done: </span>}{title}

@@ -11,7 +11,7 @@ import {
   AUTH_TIMEOUT_MS, LOGOUT_TIMEOUT_MS, SLOW_NETWORK_MSG,
   authEventAction, decideSessionLoad, quietRetryDelay,
   withTimeout, isAuthTimeout, clearStoredSupabaseSession,
-  decideAccountCheck, ACCOUNT_RECHECK_MS, ACCOUNT_RECHECK_MIN_GAP_MS, profileRefresh,
+  decideAccountCheck, ACCOUNT_RECHECK_MS, profileRefresh, accountCheckDue, rolesUsersReloadDue,
   reloadRolesAndUsers, sameData,
 } from "./sessionDecisions.js";
 
@@ -59,6 +59,9 @@ export function AuthProvider({ children }) {
   const retryAttempt = useRef(0);
   const loadRef = useRef(null);   // loadFromSession, shared with retryAuthLoad
   const accountCheckRef = useRef(null); // checkAccount, shared with recheckAccount
+  // 2026-12-17 (scale) — when the account / roles + users were last read (a login
+  // or session load counts), so a focus right after login does not read them again.
+  const accountFreshAt = useRef({ check: 0, roles: 0 });
 
   // currentUser derivation:
   // - Supabase mode → supaUser state (set on login / session restore)
@@ -161,6 +164,7 @@ export function AuthProvider({ children }) {
       if (rolesMap) setRolesState(rolesMap);
       if (allUsers) setUsersState(allUsers);
       loadedUserId.current = u.id;
+      accountFreshAt.current = { check: Date.now(), roles: Date.now() };   // 2026-12-17 (scale)
       setSupaUser(u);
       setSession({ userId: sess.user.id, loginTime: Date.now() });
       setAuthLoadError(null);
@@ -178,11 +182,19 @@ export function AuthProvider({ children }) {
     // timeout or 5xx leaves the worker signed in (the #401 phone-session fix).
     let accountChecking = false;
     let lastAccountCheck = 0;
-    const checkAccount = async ({ force = false } = {}) => {
+    // 2026-12-17 (scale) — trigger "focus" (focus / visible): at most once per
+    // 5 min; "timer": the 5-min interval; "denied": a refused write (30 s gap).
+    // Watcher round 1 (BLOCKER): EVERY visible timer tick checks again (as before
+    // #705), so a deactivated user is signed out within 5 minutes. A tick that
+    // fell while the tab was hidden sets missedTick; the next focus / visible then
+    // checks at once, whatever the 5-minute focus gap says.
+    let missedTick = false;
+    const checkAccount = async ({ trigger = "focus" } = {}) => {
       const uid = loadedUserId.current;
       if (cancelled || !uid || accountChecking || loginBusy.current > 0) return;
       const now = Date.now();
-      if (!force && now - lastAccountCheck < ACCOUNT_RECHECK_MIN_GAP_MS) return;
+      if (!accountCheckDue({ now, lastCheck: Math.max(lastAccountCheck, accountFreshAt.current.check), trigger, missedTick })) return;
+      missedTick = false;
       accountChecking = true;
       lastAccountCheck = now;
       let failed = false, authError = null, authUserId = null, profile = null, profileError = null;
@@ -204,11 +216,18 @@ export function AuthProvider({ children }) {
       const decision = decideAccountCheck({ loadedUserId: uid, failed, authError, authUserId, profile, profileError });
       if (decision.action === "ok") {
         // Regression-hunt 13 #1 — reload the roles map and the user list on
-        // every ok re-check (refocus / 5 min), as the refocus reload did before
+        // an ok re-check (at most every 5 min since 2026-12-17), as the refocus reload did before
         // #401, so Roles-page edits and new users reach an open tab. Review #3 —
         // also apply an admin's edit (departments / role / name) to this user.
         // Never signs anyone out; a failed read keeps what is on screen.
         const { changed } = profileRefresh(supaUserRef.current, profile);
+        // 2026-12-17 (scale) — roles + users are re-read at most once per 5 minutes
+        // (not on every focus); the user's own row above is still checked.
+        if (!rolesUsersReloadDue({ now: Date.now(), lastReload: accountFreshAt.current.roles })) {
+          if (changed) setSupaUser(profile);
+          return;
+        }
+        accountFreshAt.current = { ...accountFreshAt.current, roles: Date.now() };
         const { rolesMap, users: allUsers } = await reloadRolesAndUsers({
           fetchRoles: fetchAllRoles, fetchUsers: fetchAllUsers, timeoutMs: AUTH_TIMEOUT_MS,
         });
@@ -241,7 +260,7 @@ export function AuthProvider({ children }) {
       document.addEventListener("visibilitychange", onVisibility);
       window.addEventListener("focus", onFocus);
     }
-    const accountTimer = setInterval(() => { if (isVisible()) checkAccount({ force: true }); }, ACCOUNT_RECHECK_MS);
+    const accountTimer = setInterval(() => { if (isVisible()) checkAccount({ trigger: "timer" }); else missedTick = true; }, ACCOUNT_RECHECK_MS);
     const stopAccountCheck = () => {
       clearInterval(accountTimer);
       if (hasDom) {
@@ -400,6 +419,7 @@ export function AuthProvider({ children }) {
       // Update last_login (best-effort)
       touchLastLogin(profile.id);
       loadedUserId.current = profile.id;
+      accountFreshAt.current = { check: Date.now(), roles: Date.now() };   // 2026-12-17 (scale)
       setSupaUser(profile);
       setSession({ userId: profile.id, loginTime: Date.now() });
       setAuthLoadError(null);
@@ -587,7 +607,7 @@ export function AuthProvider({ children }) {
 
   // Re-check the signed-in account now (e.g. after the server refused a write).
   // Same rules as the refocus check: only a definitive answer signs out.
-  const recheckAccount = useCallback(() => { accountCheckRef.current?.(); }, []);
+  const recheckAccount = useCallback(() => { accountCheckRef.current?.({ trigger: "denied" }); }, []);
 
   const roleLabel = currentUser ? getRoleLabel(currentUser, roles) : "";
   const roleColor = currentUser ? getRoleColor(currentUser, roles) : "#B01218";

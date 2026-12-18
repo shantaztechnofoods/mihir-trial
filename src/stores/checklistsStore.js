@@ -4,6 +4,7 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 import { fetchAllRows, readLocalJson, markStaleList } from "../utils/fetchAll.js";
+import { scheduleCacheWrite, dropCacheWrite } from "../utils/idleCache.js";
 
 const T_LOCAL = "erp_checklist_templates";
 const R_LOCAL = "erp_checklist_responses";
@@ -74,7 +75,7 @@ function isMissingColumnError(err) {
 const getLocalT  = () => readLocalJson(T_LOCAL, []);
 const setLocalT  = (a) => { try { localStorage.setItem(T_LOCAL, JSON.stringify(a)); } catch {} };
 const getLocalR  = () => readLocalJson(R_LOCAL, []);
-const setLocalR  = (a) => { try { localStorage.setItem(R_LOCAL, JSON.stringify(a)); } catch {} };
+const setLocalR  = (a) => { dropCacheWrite(R_LOCAL); try { localStorage.setItem(R_LOCAL, JSON.stringify(a)); } catch {} };
 
 export async function fetchTemplates() {
   if (!isSupabaseEnabled()) return getLocalT();
@@ -186,7 +187,7 @@ export async function fetchResponses() {
   const { data, error } = await fetchAllRows(() => c.from("checklist_responses").select("*").order("submitted_at", { ascending: false }).order("id", { ascending: false }), { tag: "checklists:responses" });
   if (error) { console.warn("[checklists:responses] load failed", error); return markStaleList(getLocalR()); }
   const out = (data || []).map(rFrom);
-  setLocalR(out);
+  scheduleCacheWrite(R_LOCAL, out);   // 2026-12-17 (scale): cache written when idle
   return out;
 }
 

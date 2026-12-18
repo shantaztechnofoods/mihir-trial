@@ -1,4 +1,5 @@
 # seconds per suite on a GitHub CI runner (2 cores, 2 suites at a time; median of the 6-7 full 7-shard runs 2026-12-15, from the shard logs, refreshed by ci/e2e-timings-refresh; PERF suites keep their 2026-12-05 values, they are never sharded) - balances the CI shards; a suite missing here counts as 30 s (scripts/e2e-pick.py warns)
+a11y-floor 240
 arrival-alert 60
 assembly-head-assemble 22
 assembly-start-checklist 26
@@ -28,6 +29,7 @@ fill-rack-shortage 25
 frame-budget 104
 go-live-workflows 102
 harden-stress 25
+hidden-tab-catchup 45
 im-rows-load 38
 inp-guard 43
 inward-outward-stock 28

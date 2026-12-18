@@ -25,6 +25,21 @@
 //               user and as an admin; flags seq scans, per-row RLS functions,
 //               sorts without an index.
 //
+// 2026-12-17 (owner 16:45 / 18:22, scale to 200 users, phase 1) — the CLIENT side is now
+// modelled with the app's own code, so a client change shows in the numbers:
+//   --client legacy   the client before phase 1: one coalescer per TABLE (300 ms / ≤ 1.5 s),
+//                     catch-up 400 ms after every wake (every callback, duplicates included,
+//                     the 768 KB settings row every time), account re-check on focus every
+//                     ≥ 30 s with ALL roles + ALL users each time.
+//   --client phase1   (default) src/realtime/coalesce.js per REFETCH with 1–2 s jittered window,
+//                     src/realtime/scale.js catch-up scheduler (0–5 s jitter, ≥ 60 s apart),
+//                     settings updated_at probe (super admin) / direct read (others, RLS),
+//                     src/auth/sessionDecisions.js focus throttle (5 min) + roles/users (5 min).
+//   A write event is a BURST of row events (a BOM issue writes dozens of rows), coalesced per
+//   user exactly as the browser does; wakes: every --wake-interval s, --wake-share of the users
+//   bring the tab back to the front (phone unlocked / app switched).
+//   Reported: requestsPerLogin, requestsPerWriteEvent (all users), requestsPerWake (per user).
+//
 // Needs the `pg` driver (not an app dependency):  npm i --no-save pg
 //   or PG_MODULE_DIR=/path/containing/node_modules/pg
 // Exit code: 0 = pass criteria met, 1 = failed, 2 = setup problem.
@@ -33,6 +48,9 @@ import { createRequire } from "node:module";
 import { writeFileSync } from "node:fs";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { makeCoalescer } from "../../src/realtime/coalesce.js";
+import { makeCatchUpScheduler } from "../../src/realtime/scale.js";
+import { accountCheckDue, rolesUsersReloadDue } from "../../src/auth/sessionDecisions.js";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -58,6 +76,10 @@ const P95_MS = Number(opt("p95-ms", 1500));             // per request (= one HT
 const MAX_ERR_RATE = Number(opt("max-error-rate", 0.001));
 const BOOT_P95_MS = Number(opt("boot-p95-ms", 15000));   // whole first load, per user
 const STORM_P95_MS = Number(opt("storm-p95-ms", 5000));  // event → every list refreshed, per user
+const CLIENT = String(opt("client", "phase1"));          // legacy | phase1 (see header)
+if (!["legacy", "phase1"].includes(CLIENT)) { console.error("--client must be legacy or phase1"); process.exit(2); }
+const WAKE_INTERVAL_S = Number(opt("wake-interval", 10));
+const WAKE_SHARE = Number(opt("wake-share", 0.25));
 
 function loadPg() {
   const tries = [process.env.PG_MODULE_DIR, ROOT, process.cwd()].filter(Boolean);
@@ -92,14 +114,64 @@ const Q = {
   outward:        { from: "outward_log", order: "id", paged: true },
   vendors:        { from: "vendors", order: "name, id", paged: true },
   followups:      { from: "follow_ups", order: "next_follow_up, id", paged: true },
+  // 2026-12-17 — read on a wake / focus only (not at boot):
+  settings_stamp: { sql: () => `SELECT updated_at FROM public.settings WHERE key = 'org'`, single: true, wakeOnly: true },  // phase 1 probe
+  users_all:      { from: "users", order: "created_at", wakeOnly: true },                                                  // fetchAllUsers
 };
-const BOOT = Object.keys(Q);
+const BOOT = Object.keys(Q).filter((k) => !Q[k].wakeOnly).concat(["users_all"]);   // login loads profile + roles + users
 // realtime event → lists every open screen refetches (REALTIME_TABLE_CALLBACKS)
+// table → the App callback it runs (src/app/App.jsx useRealtimeTables call) → the lists that callback reads.
+const CALLBACK_OF = {
+  items: "rtItems", stock_movements: "rtItems", outward_log: "rtOutward", pending_log: "rtPending", machine_log: "rtMach",
+  handover_events: "rtHandoversAndJobs", pending_handover_items: "rtPendingItems", pending_item_receipts: "rtPendingItems",
+  checklist_responses: "rtResponses", purchase_orders: "rtPos", inward_log: "rtInward", follow_ups: "rtFollowUps",
+};
+const LISTS_OF = {
+  rtItems: ["items"], rtOutward: ["outward"], rtPending: ["pending"], rtMach: ["machines"],
+  rtHandoversAndJobs: ["handovers", "pending_items", "receipts"], rtPendingItems: ["pending_items", "receipts"],
+  rtResponses: ["ck_responses"], rtPos: ["pos"], rtInward: ["inward"], rtFollowUps: ["followups"],
+  rtBoms: ["boms"], rtTemplates: ["ck_templates"], rtRatings: ["ratings"], rtAttachments: ["attachments"], rtVendors: ["vendors"],
+};
+// Each write = a burst of row events: [table, rows] spread over `ms`.
 const STORMS = [
-  { name: "machine stage / hand-over", weight: 70, lists: ["machines", "handovers", "pending_items", "receipts", "ck_responses"] },
-  { name: "BOM issue (stock out)",     weight: 15, lists: ["items", "outward", "pending", "machines"] },
-  { name: "PO / inward",               weight: 15, lists: ["pos", "inward", "items", "followups"] },
+  { name: "machine stage / hand-over", weight: 70, ms: 1500, rows: [["machine_log", 2], ["handover_events", 2], ["pending_handover_items", 3], ["checklist_responses", 4]] },
+  { name: "BOM issue (stock out)",     weight: 15, ms: 2500, rows: [["items", 12], ["stock_movements", 12], ["outward_log", 12], ["pending_log", 2], ["machine_log", 1]] },
+  { name: "PO / inward",               weight: 15, ms: 1500, rows: [["purchase_orders", 1], ["inward_log", 5], ["items", 5], ["stock_movements", 5], ["follow_ups", 1]] },
 ];
+// The catch-up runs every callback passed to useRealtimeTables (17 entries; legacy ran duplicates).
+const CATCHUP_ENTRIES = ["rtItems", "rtItems", "rtPos", "rtInward", "rtOutward", "rtMach", "rtPending", "rtHandoversAndJobs", "rtPendingItems",
+  "rtResponses", "rtRatings", "rtAttachments", "rtBoms", "rtTemplates", "rtSettings", "rtVendors", "rtFollowUps"];
+
+// Plan one user's refetches for one burst with the app's own coalescer (fake clock): [{ at, cb }].
+function planBurst(storm) {
+  let clock = 0; const timers = []; const out = [];
+  const setT = (fn, ms) => { const t = { fn, at: clock + ms, live: true }; timers.push(t); return t; };
+  const clearT = (t) => { if (t) t.live = false; };
+  const now = () => clock;
+  const runs = new Map();
+  const runFor = (table) => {
+    const cb = CALLBACK_OF[table];
+    const key = CLIENT === "legacy" ? table : cb;            // legacy: one coalescer per table
+    if (!runs.has(key)) runs.set(key, makeCoalescer(() => out.push({ at: clock, cb }), CLIENT === "legacy"
+      ? { wait: 300, maxWait: 1500, setT, clearT, now }
+      : { wait: 1000, maxWait: 1500, jitter: 500, setT, clearT, now }));
+    return runs.get(key);
+  };
+  const events = [];
+  for (const [table, n] of storm.rows) for (let i = 0; i < n; i++) events.push({ at: Math.round(Math.random() * storm.ms), table });
+  events.sort((a, b) => a.at - b.at);
+  const step = (until) => {
+    for (;;) {
+      const due = timers.filter((t) => t.live && t.at <= until).sort((a, b) => a.at - b.at)[0];
+      if (!due) break;
+      due.live = false; clock = due.at; due.fn();
+    }
+    clock = until;
+  };
+  for (const e of events) { step(e.at); runFor(e.table)(e); }
+  step(storm.ms + 10000);
+  return out;
+}
 
 const PAGE = 1000;
 const pageSql = (q, offset) =>
@@ -117,13 +189,16 @@ const attempts = {};    // list name → requests sent (ok + failed)
 let inUse = 0, peakInUse = 0, waiting = 0, peakWaiting = 0, requests = 0;
 const bootMs = [], stormMs = [];
 const rec = (k, ms) => (lat[k] ??= []).push(ms);
+const bucketReq = { boot: 0, storm: 0, wake: 0 };
+let currentBucket = "boot";
 const pct = (a, p) => { if (!a.length) return 0; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.ceil(p / 100 * s.length) - 1)]; };
 
 const pool = new pg.Pool({ connectionString: DB_URL, max: POOL, connectionTimeoutMillis: ACQUIRE_MS, idleTimeoutMillis: 0 });
 pool.on("error", (e) => errors.push({ list: "pool", msg: e.message }));
 
-async function request(uid, list, sql) {
+async function request(uid, list, sql, bucket = currentBucket) {
   attempts[list] = (attempts[list] || 0) + 1;
+  bucketReq[bucket] = (bucketReq[bucket] || 0) + 1;
   const t0 = performance.now();
   waiting++; peakWaiting = Math.max(peakWaiting, waiting);
   let client;
@@ -148,11 +223,11 @@ async function request(uid, list, sql) {
   }
 }
 
-async function fetchList(uid, name) {
+async function fetchList(uid, name, bucket = currentBucket) {
   const q = Q[name];
-  if (!q.paged) return request(uid, name, q.sql ? q.sql(uid) : pageSql(q, 0).replace(/ LIMIT \d+ OFFSET \d+/, ""));
+  if (!q.paged) return request(uid, name, q.sql ? q.sql(uid) : pageSql(q, 0).replace(/ LIMIT \d+ OFFSET \d+/, ""), bucket);
   for (let page = 0; page < 200; page++) {
-    const res = await request(uid, name, pageSql(q, page * PAGE));
+    const res = await request(uid, name, pageSql(q, page * PAGE), bucket);
     if (!res) return;
     const n = JSON.parse(res.rows[0].body).length;
     if (n < PAGE) return;
@@ -210,27 +285,88 @@ async function main() {
   const perUserPages = Object.fromEntries(Object.entries(attempts).map(([k, n]) => [k, +(n / USERS).toFixed(1)]));
   console.log(`boot done in ${(bootWall / 1000).toFixed(1)}s`);
 
-  // phase 2 — realtime refetch storms
+  // phase 2 — realtime refetch storms + wakes (both modelled with the app's own client code)
+  currentBucket = "storm";
   const stormRuns = [];
   const stormCount = { };
   const end = performance.now() + DURATION_S * 1000;
-  let seq = 0;
+  let seq = 0, writeEvents = 0, wakes = 0;
+  const userIds = Array.from({ length: USERS }, (_, i) => i + 1);
+  // per-user client state for wakes
+  const bootAt = performance.now();
+  const st = userIds.map((n) => ({
+    lastCheck: CLIENT === "legacy" ? 0 : bootAt, lastRoles: bootAt, settingsStamp: null, stampHidden: false,
+    sched: null,
+  }));
+  const runCatchUp = async (n) => {
+    const uid = uidFor(n); const s0 = st[n - 1];
+    const entries = CLIENT === "legacy" ? CATCHUP_ENTRIES : [...new Set(CATCHUP_ENTRIES)];
+    const jobs = [];
+    for (const cb of entries) {
+      if (cb === "rtSettings") {
+        if (CLIENT === "legacy" || s0.stampHidden) { jobs.push(fetchList(uid, "org_settings", "wake")); continue; }
+        jobs.push((async () => {
+          const r = await fetchList(uid, "settings_stamp", "wake");
+          const row = r && r.rows && r.rows[0];
+          if (!row) { s0.stampHidden = true; return fetchList(uid, "org_settings", "wake"); }   // RLS: not readable
+          const stamp = String(row.updated_at);
+          if (stamp === s0.settingsStamp) return null;                                         // unchanged → skip 768 KB
+          s0.settingsStamp = stamp; return fetchList(uid, "org_settings", "wake");
+        })());
+        continue;
+      }
+      for (const k of LISTS_OF[cb] || []) jobs.push(fetchList(uid, k, "wake"));
+    }
+    await Promise.all(jobs);
+  };
+  const wake = async (n) => {
+    wakes++;
+    const uid = uidFor(n); const s0 = st[n - 1]; const now = performance.now();
+    // account re-check on focus
+    if (CLIENT === "legacy" ? now - s0.lastCheck >= 30000 : accountCheckDue({ now, lastCheck: s0.lastCheck, trigger: "focus" })) {
+      s0.lastCheck = now;
+      await fetchList(uid, "profile", "wake");
+      if (CLIENT === "legacy" || rolesUsersReloadDue({ now: performance.now(), lastReload: s0.lastRoles })) {
+        s0.lastRoles = performance.now();
+        await Promise.all([fetchList(uid, "roles", "wake"), fetchList(uid, "users_all", "wake")]);
+      }
+    }
+    // catch-up refetch
+    if (CLIENT === "legacy") { await sleep(400); await runCatchUp(n); return; }
+    if (!s0.sched) s0.sched = makeCatchUpScheduler(() => { stormRuns.push(runCatchUp(n)); }, { lastRunAt: bootAt });
+    s0.sched.request("visible");
+  };
+  let nextWake = performance.now() + WAKE_INTERVAL_S * 1000 / 2;
   while (performance.now() < end) {
     const r = Math.random() * 100;
     let acc = 0; const storm = STORMS.find((s) => (acc += s.weight) >= r) || STORMS[0];
     stormCount[storm.name] = (stormCount[storm.name] || 0) + 1;
-    seq++;
-    for (let n = 1; n <= USERS; n++) {
+    seq++; writeEvents++;
+    for (const n of userIds) {
+      const plan = planBurst(storm);
       stormRuns.push((async () => {
-        await sleep(300 + Math.random() * 700);              // coalescer debounce + network spread
         const s0 = performance.now();
-        await Promise.all(storm.lists.map((k) => fetchList(uidFor(n), k)));
+        await Promise.all(plan.map(async ({ at, cb }) => {
+          await sleep(at + Math.random() * 200);              // + network spread
+          await Promise.all((LISTS_OF[cb] || []).map((k) => fetchList(uidFor(n), k, "storm")));
+        }));
         stormMs.push(performance.now() - s0);
       })());
     }
-    await sleep(EVENT_INTERVAL_S * 1000);
+    const tickEnd = performance.now() + EVENT_INTERVAL_S * 1000;
+    while (performance.now() < tickEnd) {
+      if (performance.now() >= nextWake) {
+        nextWake += WAKE_INTERVAL_S * 1000;
+        for (const n of userIds) if (Math.random() < WAKE_SHARE) stormRuns.push(wake(n));
+      }
+      await sleep(Math.min(250, Math.max(0, tickEnd - performance.now())));
+    }
   }
   await Promise.all(stormRuns);
+  // A catch-up still planned for after the window (60 s gap) is dropped, like a legacy wake
+  // that would happen after the window: only work inside the window is counted.
+  let catchUpsDeferredPastWindow = 0;
+  for (const s0 of st) if (s0.sched && s0.sched.pending()) { catchUpsDeferredPastWindow++; s0.sched.cancel(); }
   const wall = performance.now() - t0;
   sampling = false;
 
@@ -281,7 +417,13 @@ async function main() {
     requestP50: +pct(all, 50).toFixed(0), requestP95: +pct(all, 95).toFixed(0), requestP99: +pct(all, 99).toFixed(0),
     bootP95: +pct(bootMs, 95).toFixed(0), stormP95: +pct(stormMs, 95).toFixed(0), storms: stormCount,
     requestsPerBoot: +(bootAttempts / USERS).toFixed(1),
-    requestsPerStormPerUser: Object.fromEntries(STORMS.map((s) => [s.name, s.lists.reduce((n, k) => n + (perUserPages[k] || 0), 0)])),
+    client: CLIENT,
+    requestsPerLogin: +(bucketReq.boot / USERS).toFixed(1),
+    writeEvents, requestsPerWriteEvent: +(bucketReq.storm / Math.max(1, writeEvents)).toFixed(1),
+    requestsPerWriteEventPerUser: +(bucketReq.storm / Math.max(1, writeEvents) / USERS).toFixed(2),
+    wakes, requestsPerWake: +(bucketReq.wake / Math.max(1, wakes)).toFixed(2), catchUpsDeferredPastWindow,
+    requestsByPhase: { ...bucketReq },
+    requestsPerStormPerUser: Object.fromEntries(STORMS.map((s) => [s.name, [...new Set(s.rows.flatMap(([t]) => LISTS_OF[CALLBACK_OF[t]] || []))].reduce((n, k) => n + (perUserPages[k] || 0), 0)])),   // one refetch of each list the burst touches
     connections: { poolMax: POOL, peakInUse, peakWaiting, peakBackends, peakActive },
   };
   console.log("\nsummary", JSON.stringify(summary, null, 2));

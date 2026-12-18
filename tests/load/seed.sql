@@ -147,6 +147,12 @@ SELECT 'IT-' || lpad((1 + g % 2000)::text, 5, '0'), 'Item', (ARRAY['purchase_in'
        now() - (g || ' minutes')::interval
 FROM generate_series(1, 20000) g;
 
+-- 2026-12-17 (scale, phase 1) — the org settings row at its production size (~768 KB: logo + photos
+-- inline). Read by get_org_settings() at login and by every catch-up; synthetic bytes only.
+INSERT INTO public.settings (key, value)
+VALUES ('org', jsonb_build_object('companyName', 'Load Test Foods', 'logo', 'data:image/png;base64,' || repeat('A', 760000)))
+ON CONFLICT (key) DO NOTHING;
+
 COMMIT;
 
 SELECT 'seeded: users=' || (SELECT count(*) FROM public.users WHERE status = 'active')
