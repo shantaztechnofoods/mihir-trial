@@ -25,10 +25,15 @@ test("Delete PO also removes that PO's follow-ups (local + Supabase)", () => {
 });
 
 test("Dashboard Open PO Value leaves out rejected POs and missing amounts", () => {
+  // Dashboard v2 (2026-12-17): the open list comes from the one count selector (dashCounts.js), which uses
+  // the Owner Brief's rule — not received, not rejected / cancelled; a missing amount adds 0 (poAmount).
   const d = body("function DashboardPage(", "const curr    = getCurrSymbol");
-  assert.match(d, /openPOs\s*=\s*pos\.filter\(\(p\) => !\["received", "rejected"\]\.includes\(p\.status\)\)/);
-  assert.match(d, /Number\(p\.amount\) \|\| 0/);
+  assert.match(d, /const openPOs\s*=\s*c\.openPOs;/);
+  assert.match(d, /const openPOValue = c\.openPOValue;/);
   assert.match(APP, /sub: `\$\{openPOs\.length\} open`/);
+  const sel = readFileSync(new URL("../src/modules/dashboard/dashCounts.js", import.meta.url), "utf8");
+  assert.match(sel, /const openList = poList\.filter\(\(p\) => isCountedPO\(p\) && stOf\(p\) !== "received"\);/);
+  assert.match(sel, /"rejected", "cancelled", "canceled"/);
 });
 
 test("Purchase page Open Value leaves out rejected POs", () => {
