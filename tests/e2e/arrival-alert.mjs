@@ -142,7 +142,7 @@ if (SHOTS) {
   await pa.setViewportSize({ width: 1200, height: 1000 });
 }
 // All clear → "✅ All machines on time".
-await pa.evaluate(() => { localStorage.setItem("erp_handovers", "[]"); const ms = JSON.parse(localStorage.getItem("erp_machines")).filter((x) => x.status !== "completed").map((x) => ({ ...x, holdActive: false, pendingHandoverId: null })); localStorage.setItem("erp_machines", JSON.stringify(ms)); });
+await pa.evaluate(() => { localStorage.setItem("erp_handovers", "[]"); const ms = JSON.parse(localStorage.getItem("erp_machines")).filter((x) => x.status !== "completed").map((x) => ({ ...x, holdActive: false, pendingHandoverId: null, ...(x.id === 3 ? { departmentEnteredAt: new Date().toISOString() } : {}) })); /* SN-103 was made late above */ localStorage.setItem("erp_machines", JSON.stringify(ms)); });
 await pa.reload({ waitUntil: "networkidle" }); await pa.waitForTimeout(600); await pa.addStyleTag({ content: hide });
 if (await pa.locator("#login-username").count()) await loginAdmin(pa);
 await gotoMachineTracker(pa);

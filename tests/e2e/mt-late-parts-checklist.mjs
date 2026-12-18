@@ -6,12 +6,11 @@
 //     lists exactly the late machines (old code: the held + overdue machines, missing the over-target ones).
 //  2. "Parts machines are waiting for": one row per part ("Gearbox — 2 machines waiting · 1 in stock"),
 //     admin + head see it, a plain worker does not; collapsed on a phone; tapping a part lists those machines.
-//  3. "Checklist 3/4" inside the card's Fill checklist button (no extra row).
+//  3. "Fill checklist · 3/4" (3 of 4 points ticked) inside the card's existing button (no extra row).
 // 390 / 1366 / 1920 × admin, head (Mechanical), staff (Mechanical worker).
-import { launch, login, makeOk, settle } from "./lib/helpers.mjs";
+import { launch, login, makeOk, settle, gotoMachineTracker } from "./lib/helpers.mjs";
 
 const { ok, done } = makeOk();
-const gotoMachineTracker = async (p) => { await p.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => /^Machine Tracker/.test((x.textContent || "").trim())); if (b) b.click(); }); await settle(p, 1500); };
 
 const seed = () => {
   const h = (n) => new Date(Date.now() - n * 3600e3).toISOString();
@@ -66,6 +65,8 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
     await login(p, user, pass); await gotoMachineTracker(p);
     await p.setViewportSize({ width: W, height: H }); await settle(p, 1500);
     await p.waitForTimeout(800);
+    if (user === "admin") await p.locator('[data-mt-today-chip="late"]').waitFor({ timeout: 15000 }).catch(() => {});
+    else await p.locator("[data-staff-dashboard]").first().waitFor({ timeout: 15000 }).catch(() => {});
 
     // ── 1. one late count ──
     const counts = await p.evaluate(() => {
@@ -127,7 +128,7 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
     if (user === "admin") { await p.locator("[data-view-clear]").click().catch(() => {}); await settle(p, 700); }
     const prog = p.locator('[data-checklist-progress="3/4"]').first();
     await prog.scrollIntoViewIfNeeded().catch(() => {});
-    ok(tag + "card shows 'Checklist 3/4' for the current department", await prog.count() === 1 && /Checklist 3\/4/.test(await prog.innerText()));
+    ok(tag + "card shows checklist progress '· 3/4' for the current department", await prog.count() === 1 && /· 3\/4/.test(await prog.innerText()));
     const inBtn = await prog.evaluate((e) => { const bt = e.closest("button"); const fs = parseFloat(getComputedStyle(e).fontSize); return { inBtn: !!bt, fs, h: bt ? bt.getBoundingClientRect().height : 0, fits: bt ? bt.scrollWidth <= bt.clientWidth + 1 : false }; }).catch(() => ({}));
     ok(tag + "it sits inside the existing Fill checklist button (no extra row), >= 12 px, not clipped", inBtn.inBtn && inBtn.fs >= 12 && inBtn.fits, JSON.stringify(inBtn));
     if (W < 768) ok(tag + "button still >= 44 px on a phone", inBtn.h >= 44, String(inBtn.h));

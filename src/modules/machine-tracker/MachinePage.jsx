@@ -53,7 +53,7 @@ import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
-import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
+import { PartsBlockingPanel } from "./PartsBlockingPanel.jsx";   // 2026-12-18 (owner 11:14, item 7)
 import { canSeePartsBlocking } from "./partsBlocking.js";
 import { checklistProgressFor } from "./checklistProgress.js";
 import { CkProgress } from "./CkProgress.jsx";   // 2026-12-18 (owner 11:14, item 10)
