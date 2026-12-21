@@ -188,7 +188,7 @@ jobs:
   # ── Browser e2e against the local-mode production build, split over parallel
   # runners (balanced by the CI-measured tests/e2e/timings.txt). Runs on every
   # push; the pull_request copy of this workflow skips it so it never runs twice.
-  #   * FULL suite (every functional tests/e2e/*.mjs, 14 shards, gate check "e2e") on main,
+  #   * FULL suite (every functional tests/e2e/*.mjs, 12 shards, gate check "e2e") on main,
   #     batch/**, modules/**, ci/**, any push whose head commit message holds
   #     "[full e2e]", whenever the related suites are most of the suite time, and
   #     whenever the branch touches a RISKY path (see "Plan the suites": the locked
@@ -197,7 +197,7 @@ jobs:
   #     on such PRs missed arrival-alert, bom-photo, offline-draft and po-receive-local
   #     regressions that only the full run on the batch PR caught.
   #   * Other feature branches: only the suites scripts/e2e-pick.py relates to the
-  #     branch's changes since main (1-14 shards, gate check "e2e (affected)").
+  #     branch's changes since main (1-12 shards, gate check "e2e (affected)").
   #     scripts/ship.sh merge still requires the FULL "e2e" check, so a feature
   #     PR reaches main through a batch/ PR (full run) or a "[full e2e]" push.
   # e2e-build builds the bundle ONCE; every shard downloads it instead of
@@ -253,8 +253,8 @@ jobs:
         env:
           FULL: ${{ steps.full.outputs.full }}
         run: |
-          # shards = FULL_SHARDS (14) and perf = PERF in scripts/e2e-pick.py (no checkout on a full run)
-          full(){ printf 'mode=full\nsuites=\ncount=all\nshards=[1,2,3,4,5,6,7,8,9,10,11,12,13,14]\nperf=frame-budget inp-guard dashboard-3d-phone-4x page-speed\n' | tee -a "$GITHUB_OUTPUT"; exit 0; }
+          # shards = FULL_SHARDS (12) and perf = PERF in scripts/e2e-pick.py (no checkout on a full run)
+          full(){ printf 'mode=full\nsuites=\ncount=all\nshards=[1,2,3,4,5,6,7,8,9,10,11,12]\nperf=frame-budget inp-guard dashboard-3d-phone-4x page-speed\n' | tee -a "$GITHUB_OUTPUT"; exit 0; }
           if [ "$FULL" = 1 ]; then full; fi
           base=$(git merge-base HEAD origin/main) || { echo "::warning::no merge-base with main: full run"; full; }
           # RISKY paths: code that many screens and suites share. Any change there runs the FULL

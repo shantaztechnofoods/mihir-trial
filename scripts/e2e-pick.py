@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pick browser suites (tests/e2e/*.mjs).
 
-  e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=14; longest-first
+  e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=12; longest-first
                                    into the shard that finishes earliest with E2E_PAR (2) suites at a time, by the
                                    CI-measured seconds in tests/e2e/timings.txt). The PERF suites are never in a shard.
   e2e-pick.py --perf [--from "a b c"]   the frame-time / INP suites (PERF) for the REPORT-ONLY CI job "e2e perf"
@@ -54,9 +54,9 @@ PERF = ["frame-budget", "inp-guard", "dashboard-3d-phone-4x", "page-speed"]
 # (GATED in scripts/e2e-ci.sh). It runs on every change to code the browser runs (see ALWAYS below).
 SPEED = ["page-speed"]
 SPEED_FILE = re.compile(r"^(docs/perf/speed-budget\.json|scripts/lib/speed-budget\.mjs)$")
-FULL_SHARDS = 14           # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
-# 2026-12-21 (owner 18:41, "10 मिनट में"): 7 -> 14 shards (the repo is public: standard runners are free, 20 jobs at
-# once = 14 shards + perf + build + ci + health + the pull_request ci/health). Same suites, same gates.
+FULL_SHARDS = 12           # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
+# 2026-12-21 (owner 18:41, "10 मिनट में"; protocol 19:00 "10-12 shards"): 7 -> 12 shards (public repo: free runners, ~20 jobs at
+# once per account: 12 shards + plan, build, perf, ci, health leave room for an overlapping run). Same suites, same gates.
 SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alone in its own shard (see shard())
 # arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
@@ -335,7 +335,7 @@ def changed(base):
     return picked, why
 
 
-PLAN_SHARD_SECS = 300      # suite-seconds per CI shard (a full run is ~9000 s over 14 shards, 2 suites at a time)
+PLAN_SHARD_SECS = 300      # suite-seconds per CI shard (a full run is ~9000 s over 12 shards, 2 suites at a time)
 PLAN_FULL_SHARE = 0.6      # related suites >= 60% of all suite time -> just run everything
 
 

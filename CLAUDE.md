@@ -190,7 +190,7 @@ make it pass.**
 
 1. Push to any branch → GitHub Actions `ci` workflow runs: job `ci`
    (`npm ci → npm test → npm run build` + bundle budget + per-chunk size budget), job `health`,
-   and the full browser e2e (`e2e build`, `e2e shard 1/14..14/14` + gate job `e2e`;
+   and the full browser e2e (`e2e build`, `e2e shard 1/12..12/12` + gate job `e2e`;
    job `e2e perf` runs the GATING page-speed suite — the `e2e` check needs it — and the
    frame-time / INP suites, which stay report-only).
    **Speed guard (owner 2026-12-17 16:32: "the ERP must never get slower"):** budgets live in
