@@ -37,6 +37,10 @@ Never put a risky change in FAST mode to save time. If you are unsure, pick the 
 - Refresh `tests/e2e/timings.txt` from real runs. Fix flaky tests without weakening any assertion.
 - Run the preflight before every push: `npm test`, the build, the size budget, the logic lock, the health check
   and the FEATURE-MAP numbering check. It catches failures about 15 minutes earlier than CI does.
+  Command: `bash scripts/preflight.sh` (after `npm ci`). It runs `npm test`, a `VITE_USE_SUPABASE=false` build
+  into `/tmp`, `node scripts/size-budget.mjs --report`, `node scripts/logic-lock.mjs --base origin/main`
+  (`PREFLIGHT_BASE` to change), `npm run health` on that build, the FEATURE-MAP §22 duplicate-number check and the
+  migration duplicate-number check; it prints one PASS/FAIL line per gate and exits non-zero on any FAIL.
 - Reuse test evidence only when the tested content, dependencies, configuration and required checks are
   byte-identical to the release candidate.
 - Run the full regression before every Live release. Never bypass a CI gate. Never raise a size or speed budget
