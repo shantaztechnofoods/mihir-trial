@@ -200,6 +200,38 @@ INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,crea
 SELECT pg_temp.chk('Join machine: lone 543 joins 545 (a group of one is not joined)', pg_temp.as_user(:ADM,'SELECT public.join_machine_group(545,543)') = '00000');
 SELECT pg_temp.chk('543 + 545 share one group', (SELECT count(DISTINCT trial_group_id)=1 AND count(*)=2 FROM public.machine_log WHERE id IN (543,545) AND trial_group_id IS NOT NULL));
 
+-- ── 9. watcher #717 re-review: a machine already sent on to Ready is never auto-joined, and an old group
+--      (before 115) whose member is already sent on can still be accepted in Ready / dispatched ──
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (550,'TM15','T','SZTM55','Trial','active',current_date,'[]','Trial');
+INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes)
+ VALUES (550,'TM15','SZTM55','Trial','Ready','pending',:SA,0,0,120);
+UPDATE public.machine_log SET pending_handover_id = (SELECT max(id) FROM public.handover_events WHERE machine_id=550) WHERE id=550;
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (551,'TR15','R','SZTM55','BOM Issued','active',current_date,'[]',NULL);
+SELECT pg_temp.chk('TR15 551 issued after TM15 550 was sent on to Ready: not auto-joined', pg_temp.as_user(:STO,'SELECT public.auto_join_paired_machine(551)') = '00000'
+  AND (SELECT count(*)=0 FROM public.machine_log WHERE id IN (550,551) AND trial_group_id IS NOT NULL));
+SELECT pg_temp.chk('...and from the other side (550) too', pg_temp.as_user(:STO,'SELECT public.auto_join_paired_machine(550)') = '00000'
+  AND (SELECT count(*)=0 FROM public.machine_log WHERE id IN (550,551) AND trial_group_id IS NOT NULL));
+-- an old group (made before 115): 552 sent on to Ready, 553 still in Mechanical
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department,trial_group_id) VALUES
+ (552,'X-1','X','SZX52','Trial','active',current_date,'[]','Trial','c0000000-0000-0000-0000-000000000552'),
+ (553,'M-10','K','SZKM53','Mechanical','active',current_date,'[]','Mechanical','c0000000-0000-0000-0000-000000000552'),
+ (554,'X-1','X','SZX54','Ready','active',current_date,'[]','Ready','c0000000-0000-0000-0000-000000000554'),
+ (555,'M-10','K','SZKM55','Mechanical','active',current_date,'[]','Mechanical','c0000000-0000-0000-0000-000000000554');
+INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes)
+ VALUES (552,'X-1','SZX52','Trial','Ready','pending',:SA,0,0,120);
+UPDATE public.machine_log SET pending_handover_id = (SELECT max(id) FROM public.handover_events WHERE machine_id=552) WHERE id=552;
+SELECT pg_temp.chk('old group: Ready accepts 552 that was sent on before 115 (partner in Mechanical)',
+  pg_temp.as_user(:ADM,$q$UPDATE public.machine_log SET stage='Ready', current_department='Ready', pending_handover_id=NULL WHERE id=552$q$) = '00000');
+SELECT pg_temp.chk('old group: a Ready member is dispatched (status completed) while its partner is in Mechanical',
+  pg_temp.as_user(:ADM,$q$UPDATE public.machine_log SET status='completed' WHERE id=554$q$) = '00000');
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department,trial_group_id) VALUES
+ (556,'X-1','X','SZX56','Trial','active',current_date,'[]','Trial','c0000000-0000-0000-0000-000000000556'),
+ (557,'M-10','K','SZKM57','Assembly','active',current_date,'[]','Assembly','c0000000-0000-0000-0000-000000000556');
+SELECT pg_temp.chk('old group not yet sent on: a member still cannot jump to Ready alone (guard kept)',
+  pg_temp.as_user(:ADM,$q$UPDATE public.machine_log SET stage='Ready', status='completed', current_department='Ready' WHERE id=556$q$) LIKE '55000%SZKM57 is still in Assembly%');
+
 -- ── 104 still works unchanged ──
 INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
  (520,'M-10','K','SZKM10C','Trial','active',current_date,'[]','Trial'),(521,'R-10','R','SZKR10C','Trial','active',current_date,'[]','Trial');

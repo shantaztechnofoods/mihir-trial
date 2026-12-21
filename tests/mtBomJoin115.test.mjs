@@ -104,6 +104,15 @@ test("paired auto-join plan: same serial + paired BOM, rack machines included, e
   assert.deepEqual(J.pairedAutoJoinPlan(log, { ...d, TM15: { label: "x" } }), [], "no plan when the BOMs are not paired");
 });
 
+test("paired auto-join never joins a machine already sent on from Trial to Ready (watcher #717 re-review)", () => {
+  const d = { TM15: { label: "T", joinPairGroup: "p1" }, TR15: { label: "R", joinPairGroup: "p1" } };
+  const sent = { id: 1, bomKey: "TM15", serialNo: "SZ55", stage: "Trial", currentDepartment: "Trial", status: "active", pendingHandoverId: 77 };
+  const issued = { id: 2, bomKey: "TR15", serialNo: "SZ55", stage: "BOM Issued", status: "active" };
+  assert.deepEqual(J.pairedAutoJoinPlan([sent, issued], d), [], "TM15 waiting for Ready must not be joined with the new TR15");
+  assert.deepEqual(J.pairedAutoJoinPlan([{ ...sent, pendingHandoverId: null }, issued], d).map((p) => [p.a.id, p.b.id]), [[1, 2]], "accepted in Trial (not sent) still joins");
+  assert.match(readFileSync(new URL("../supabase/migrations/115_mt_bom_join_pair.sql", import.meta.url), "utf8"), /IF public\.machine_join_sent_on\(OLD\) THEN RETURN NEW; END IF;/, "the Ready guard skips a machine already sent on");
+});
+
 test("join list: unpaired, not-joined Active Builds machines in ANY department; paired / joined / rack / Ready / sent left out", () => {
   const d = defs();
   const me = M(1, "M-10", "SZKM10A", "Trial");

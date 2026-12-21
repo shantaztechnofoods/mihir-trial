@@ -56,7 +56,8 @@ export function canLeaveMachineGroup(machineLog, m, bomDefs) {
  * machine is used once. Returns [{ a, b }] with a.id < b.id. Same rule as auto_join_paired_machine().
  */
 export function pairedAutoJoinPlan(machineLog, bomDefs) {
-  const log = (machineLog || []).filter((x) => x && !effGroupOf(machineLog, x) && !isDone(x) && normSerial(x.serialNo));
+  // Never a machine already sent on from Trial to Ready: joined then, its Ready accept would wait for the partner (watcher #717).
+  const log = (machineLog || []).filter((x) => x && !effGroupOf(machineLog, x) && !isDone(x) && !trialGroupSentToReady(x) && normSerial(x.serialNo));
   const sorted = log.slice().sort((a, b) => Number(a.id) - Number(b.id));
   const used = new Set();
   const out = [];

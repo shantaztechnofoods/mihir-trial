@@ -178,11 +178,11 @@ BEGIN
   IF v_m.id IS NULL THEN RAISE EXCEPTION 'Machine not found' USING ERRCODE = 'P0002'; END IF;
   IF public.machine_join_eff_group(v_m.trial_group_id) IS NOT NULL THEN RETURN v_m.trial_group_id; END IF;
   v_pkey := public.bom_join_partner_key(v_m.bom_key);
-  IF v_pkey IS NULL OR nullif(btrim(coalesce(v_m.serial_no, '')), '') IS NULL OR public.machine_join_done(v_m) THEN RETURN NULL; END IF;
+  IF v_pkey IS NULL OR nullif(btrim(coalesce(v_m.serial_no, '')), '') IS NULL OR public.machine_join_sent_on(v_m) THEN RETURN NULL; END IF;
   SELECT id INTO v_pid FROM public.machine_log x
    WHERE x.bom_key = v_pkey AND x.id <> v_m.id AND public.machine_join_eff_group(x.trial_group_id) IS NULL
      AND upper(btrim(coalesce(x.serial_no, ''))) = upper(btrim(v_m.serial_no))
-     AND NOT public.machine_join_done(x)
+     AND NOT public.machine_join_sent_on(x)   -- a machine already sent on to Ready is never joined (it would be stuck)
    ORDER BY x.id LIMIT 1;
   IF v_pid IS NULL THEN RETURN NULL; END IF;
 
@@ -190,7 +190,7 @@ BEGIN
   SELECT * INTO v_m FROM public.machine_log WHERE id = p_machine_id;
   SELECT * INTO v_p FROM public.machine_log WHERE id = v_pid;
   IF public.machine_join_eff_group(v_m.trial_group_id) IS NOT NULL THEN RETURN v_m.trial_group_id; END IF;   -- joined by someone else meanwhile
-  IF public.machine_join_eff_group(v_p.trial_group_id) IS NOT NULL OR public.machine_join_done(v_m) OR public.machine_join_done(v_p) THEN RETURN NULL; END IF;
+  IF public.machine_join_eff_group(v_p.trial_group_id) IS NOT NULL OR public.machine_join_sent_on(v_m) OR public.machine_join_sent_on(v_p) THEN RETURN NULL; END IF;
 
   v_group := gen_random_uuid();
   PERFORM set_config('erp.trial_group_rpc', 'on', true);
@@ -421,6 +421,9 @@ BEGIN
     IF NOT ((NEW.stage = 'Ready' AND OLD.stage IS DISTINCT FROM 'Ready')
          OR (NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed')) THEN RETURN NEW; END IF;
     IF NEW.trial_group_id IS NULL THEN RETURN NEW; END IF;
+    -- Already sent on (its Trial → Ready hand-over passed this guard, or existed before 115) or already Ready:
+    -- accepting it in Ready / dispatching it is never blocked.
+    IF public.machine_join_sent_on(OLD) THEN RETURN NEW; END IF;
     v_mid := NEW.id;
   END IF;
   v_block := public.joined_group_ready_block(v_mid);
