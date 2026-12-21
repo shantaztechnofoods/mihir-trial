@@ -65,7 +65,7 @@ import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
 // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell
 import { PhoneCall } from "lucide-react";
 import { calledJobsForMachine, calledScopeDepartments } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
-import { ClipboardList } from "lucide-react";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
+import { ClipboardList, ChevronDown } from "lucide-react"; import { usePhoneWidth } from "./usePhoneWidth.js";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
@@ -941,6 +941,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const [myDashOpen, setMyDashOpen] = useState(false);
   const canReleaseFromRack = canDo("machines", "release") || isAdminUser;
   const [rackTakeBusy, setRackTakeBusy] = useState(null);
+  // 2026-12-21 (owner 18:21, sweep item 6): phone only — each Active Build card is compact (identity, status,
+  // hold / late, remarks and EVERY button stay); the stepper's circles / labels open with the
+  // card's own "Details" toggle. Laptop cards are unchanged (toggle not rendered, CSS ≤ 767 px).
+  const phoneWidth = usePhoneWidth();
+  const [cardDetails, setCardDetails] = useState(() => new Set());
+  const toggleCardDetails = (id) => setCardDetails((prev) => { const n = new Set(prev); const k = String(id); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   // 2026-11-03 — ARRIVAL ALERT (client-side only, nothing stored but the
   // on/off choice). When a NEW hand-over for one of my departments appears
   // (To accept, or On the rack for you) the phone vibrates, plays a short
@@ -3501,7 +3507,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             stage <select>, expand / stage-edit toggles — are passed as
             `urgent`, so changing them re-renders the list at once and the
             select never shows a stale value. */}
-        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[stageMap, expanded, stageEditFor, cardRows.shown]} render={() => (
+        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[stageMap, expanded, stageEditFor, cardRows.shown, cardDetails, phoneWidth]} render={() => (
         <div className="space-y-4">
           {tabList.slice(0, cardRows.shown).map((machine) => <MtCardTick key={machine.id} machineLog={machineLog} pageNow={nowTick} render={(nowTick, acceptLateNow) => {   /* 2026-12-18 (MT phone speed item 4): this card's own minute — same SafeBoundary inside */
             const curIdx   = stageIdx(machine.stage);
@@ -3538,7 +3544,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             const member = mergedGroupOf(tabList.slice(0, cardRows.shown), machine);   // 2026-12-21 13:42 (owner): drawn inside ONE joined card (JoinedGroupCard)
 
             return (
-              <div key={machine.id} data-mt-mid={machine.id} className={`mt-card mt-list-card overflow-hidden${isComplete ? " mt-card-ready" : ""}`}>
+              <div key={machine.id} data-mt-mid={machine.id} className={`mt-card mt-list-card overflow-hidden${isComplete ? " mt-card-ready" : ""}`} data-pc-open={cardDetails.has(String(machine.id)) ? "" : undefined}>
 
                 {/* ── Card header ── */}
                 <div className="px-5 py-4">
@@ -3605,6 +3611,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       </div>
                     </div>
 
+                    {phoneWidth && <button type="button" className="mt-pc-toggle" data-card-details={machine.id} aria-expanded={cardDetails.has(String(machine.id))}
+                            aria-label={cardDetails.has(String(machine.id)) ? "Hide details" : "Show details: stages"} onClick={() => toggleCardDetails(machine.id)}>
+                      <span>{cardDetails.has(String(machine.id)) ? "Less" : "Details"}</span><ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
+                    </button>}{/* 2026-12-21 (owner 18:21, sweep item 6): phone-only Details toggle (usePhoneWidth; world-ui.css) */}
                     {/* Progress timeline — display only. Production stages are
                         Mechanical → Electrical → Trial → Ready (final); the
                         BOM Issued / Assembly phase is shown as the status pill
