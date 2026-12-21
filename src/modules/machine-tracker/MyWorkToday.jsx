@@ -12,7 +12,7 @@ import { rowAria } from "./myWorkToday.js";
 // hid "Racks to fill" with no sign that more was there. hiddenRight() counts the chips not fully visible
 // on the right (0 once scrolled to the end); the page then shows a "+N ›" cue (44 px, 12 px+ text) that
 // scrolls the line. Nothing is removed; the strip stays one line (owner rule: cards are not pushed down).
-export function hiddenRight(strip, cue = 52) {
+export function hiddenRight(strip, cue = 0) {   // cue: px of the strip covered on the right (0: the cue sits beside it)
   if (!strip) return 0;
   if (strip.scrollLeft + strip.clientWidth >= strip.scrollWidth - 2) return 0;
   const edge = strip.getBoundingClientRect().right - cue;

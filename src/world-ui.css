@@ -1784,11 +1784,15 @@
   .mwt-sub, .mwt-go { display: none; }
   .mwt-n { height: 26px; min-width: 28px; font-size: 14px; }
   /* 2026-12-21 (owner 17:53, sweep fix 4): "+N ›" scroll cue over the right end of the chip line, shown only while
-     chips are hidden there (MyWorkToday.jsx hiddenRight); 44 px tap target, 13 px text; a fade says the line goes on */
-  .mwt { position: relative; }
-  .mwt-more { display: inline-flex; position: absolute; right: 0; bottom: 0; height: 44px; min-width: 48px; padding: 0 8px 0 10px; gap: 2px;
+     chips are hidden there (MyWorkToday.jsx hiddenRight); 44 px tap target, 13 px text, beside the strip */
+  /* the cue sits BESIDE the strip (its own grid column / flex item), never on top of a chip */
+  .mwt:not(.is-embedded):has(> .mwt-more) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .mwt:not(.is-embedded) > .mwt-more { grid-row: 1; grid-column: 3; }
+  .mwt.is-embedded:has(> .mwt-more) { display: flex; align-items: center; gap: 6px; }
+  .mwt.is-embedded:has(> .mwt-more) > .mwt-body { flex: 1 1 auto; min-width: 0; }
+  .mwt-more { display: inline-flex; flex: 0 0 auto; height: 44px; min-width: 48px; padding: 0 8px 0 10px; gap: 2px;
     align-items: center; justify-content: center; border-radius: var(--r-pill, 999px); border: 1px solid var(--p-hair2); background: var(--p-s1);
-    color: var(--p-tx1); font-size: 13px; font-weight: 800; box-shadow: -14px 0 14px -2px var(--p-s1), var(--p-shadow); z-index: 1; }
+    color: var(--p-tx1); font-size: 13px; font-weight: 800; box-shadow: var(--p-shadow); }
   .mwt-more:focus-visible { outline: 2px solid var(--p-ring); outline-offset: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .mwt-row { transition: none; } .mwt-row:active { transform: none; } }
@@ -1799,11 +1803,12 @@
    open with the card's own "Details" toggle (MachinePage.jsx, usePhoneWidth.js). Phone only:
    laptop cards are unchanged (owner rejected compact laptop cards and a "More" menu). Nothing is removed. */
 @media (max-width: 767px) {
-  .mt-list-card .mt-card-head { position: relative; gap: 10px; }
+  .mt-list-card .mt-card-head { gap: 10px; }
   .mt-list-card > .px-5.py-4 { padding: 12px 14px; }
-  .mt-list-card .mt-card-id { width: 100%; }
-  .mt-list-card .mt-card-id > .min-w-0 > :nth-child(-n+2) { padding-right: 96px; }   /* model + S/N lines clear the Details toggle */
-  .mt-list-card .mt-pc-toggle { display: inline-flex; position: absolute; top: 0; right: 0; height: 44px; min-width: 88px; padding: 0 10px 0 12px;
+  /* identity and the Details toggle share the first line as flex items (never on top of each other) */
+  .mt-list-card .mt-card-id { flex: 1 1 0; min-width: 0; }
+  .mt-list-card .mt-card-head > .mt-card-stages { flex-basis: 100%; }
+  .mt-list-card .mt-pc-toggle { display: inline-flex; flex: 0 0 auto; align-self: flex-start; height: 44px; min-width: 88px; padding: 0 10px 0 12px;
     align-items: center; justify-content: center; gap: 4px; border-radius: var(--r-pill, 999px); border: 1px solid var(--p-hair2, rgba(17,24,39,.16));
     background: var(--p-s2, #f8fafc); color: var(--p-tx1, #0f172a); font-size: 13px; font-weight: 800; }
   .mt-list-card .mt-pc-toggle svg { transition: transform .15s ease-out; }
@@ -1814,7 +1819,7 @@
   .mt-list-card:not([data-pc-open]) .mt-card-stages .mt-stage-note,
   .mt-list-card:not([data-pc-open]) .mt-card-stages [data-step-glide] > div > div:not(.relative),
   .mt-list-card:not([data-pc-open]) .mt-card-stages [data-step-glide] > div > .relative > :not(button) { display: none !important; }
-  .mt-list-card:not([data-pc-open]) .mt-card-stages { min-width: 0; flex: 0 1 auto; }
+  .mt-list-card:not([data-pc-open]) .mt-card-stages { min-width: 0; flex: 1 1 100%; }   /* its own line, under the identity row */
   .mt-list-card:not([data-pc-open]) .mt-card-stages:not(:has(button)) { display: none; }
   .mt-list-card + .mt-list-card, .space-y-4 > .mt-list-card { scroll-margin-top: 180px; }
 }

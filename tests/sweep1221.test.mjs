@@ -72,11 +72,11 @@ test("fix 4: hiddenRight counts chips cut off on the right, 0 at the end", async
   const { hiddenRight } = await import("../src/modules/machine-tracker/MyWorkToday.jsx").catch(() => ({}));
   // JSX cannot load in node: check the pure rule through its source instead when the import fails.
   const src = read("modules/machine-tracker/MyWorkToday.jsx");
-  assert.match(src, /export function hiddenRight\(strip, cue = 52\)/);
+  assert.match(src, /export function hiddenRight\(strip, cue = 0\)/);
   const fn = hiddenRight || new Function(`return ${src.slice(src.indexOf("function hiddenRight"), src.indexOf("\n}\n", src.indexOf("function hiddenRight")) + 2)}`)();
   const chip = (right) => ({ getBoundingClientRect: () => ({ right }) });
   const strip = (scrollLeft, chips) => ({ scrollLeft, clientWidth: 300, scrollWidth: 600, getBoundingClientRect: () => ({ right: 340 }), querySelectorAll: () => chips });
-  assert.equal(fn(strip(0, [chip(150), chip(280), chip(310), chip(500)])), 2, "the cut 'Pending jobs' chip and the hidden 'Racks to fill' chip");
+  assert.equal(fn(strip(0, [chip(150), chip(280), chip(360), chip(500)])), 2, "the cut 'Pending jobs' chip and the hidden 'Racks to fill' chip");
   assert.equal(fn(strip(300, [chip(150), chip(340)])), 0, "scrolled to the end: no cue");
   assert.equal(fn(null), 0);
 });
@@ -88,7 +88,7 @@ test("fix 4: the cue is a 44 px button with 12 px+ text, phone only, and every c
   assert.match(src, /\{body\}\{cue\}/);
   const css = read("world-ui.css");
   const phone = css.slice(css.indexOf("@media (max-width: 560px) {", css.indexOf(".mwt {")));
-  const rule = phone.slice(phone.indexOf(".mwt-more {"), phone.indexOf("}", phone.indexOf(".mwt-more {")));
+  const at = phone.indexOf("  .mwt-more { display: inline-flex"); const rule = phone.slice(at, phone.indexOf("}", at));
   assert.match(rule, /height: 44px/); assert.match(rule, /min-width: 48px/);
   const fs_ = Number((rule.match(/font-size: (\d+)px/) || [])[1]); assert.ok(fs_ >= 12, `cue text ${fs_}px >= 12px`);
   assert.ok(css.indexOf(".mwt-more { display: none; }") < css.indexOf("@media (max-width: 560px) {", css.indexOf(".mwt {")), "hidden on laptop, shown by the later phone rule");
