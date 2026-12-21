@@ -18,8 +18,10 @@ Rollback tag: **`erp-pre-restore-32e3ffe`**
 >
 > Enforced by the `ci` step "Logic lock" (`scripts/logic-lock.mjs`) — see rule 15.
 
-### Development speed protocol (owner 2026-12-21 19:00) — READ FIRST
-Follow `docs/DEVELOPMENT-SPEED-PROTOCOL.md` on every task: classify FAST / STANDARD / DEEP; max 2 heavy agents;
+### Permanent standards + development speed protocol (owner 2026-12-21 19:00–19:03) — READ FIRST
+Follow `docs/PRODUCT-MASTER-STANDARDS.md` (owner 2026-12-21 19:02) and its linked standards — `docs/UI-UX-DESIGN-STANDARDS.md`,
+`docs/BUSINESS-LOGIC-STANDARDS.md`, `docs/TESTING-AND-RELEASE-STANDARDS.md`, `docs/OWNER-DECISIONS.md`, `docs/modules/` — and
+`docs/DEVELOPMENT-SPEED-PROTOCOL.md` on every task: classify FAST / STANDARD / DEEP; max 2 heavy agents;
 preflight before push; **every LIVE release needs the owner's separate explicit approval** (overrides the
 2026-12-21 18:45 auto-promote rule); log each task in `docs/perf/dev-lead-times.csv`.
 
