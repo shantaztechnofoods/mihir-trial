@@ -57,6 +57,11 @@ const open3d = async (p) => {
   // Tap via the DOM (a shared CI box can be slow to build the scene; the wait below is the real check).
   const t0 = Date.now();
   await p.locator('[data-line-views] [data-view="3d"]').evaluate((b) => b.click());
+  // 2026-12-21: line3d draws its first frame only while the canvas is on screen (Line3DView, 2026-12-18), and on a
+  // phone the Dashboard v2 layout opens 3D below the screen edge. Scroll to it, as the worker does; without this the
+  // wait below ran its full 90 s on every first open (3 x 90 s of each ~360 s matrix run, near the 420 s suite limit).
+  await p.locator("[data-floor-3d]").first().waitFor({ state: "attached", timeout: 30000 }).catch(() => {});
+  await p.locator("[data-floor-3d]").first().scrollIntoViewIfNeeded({ timeout: 5000 }).catch(() => {});
   await p.waitForFunction(() => (window.__dash3d && window.__dash3d.frames > 0) || document.querySelector("[data-line-3d-note]"), null, { timeout: 90000, polling: 250 }).catch(() => {});
   console.log(`MEASURE mount ${Date.now() - t0}ms`);
   await settle(p, 800);
