@@ -7,7 +7,7 @@
 // signedDate, signers, Joined) passed in by TrialCertificateSheet (no circular import).
 import { sameId } from "../../utils/sameId.js";
 import React from "react";
-import { TcVideoQr } from "./TcVideoQr.jsx";   // 2026-12-14 (owner 17:56): QR of the trial video below the signatures
+import { TcHeadQr } from "./TcVideoQr.jsx";   // 2026-12-14 (owner 17:56): QR of the trial video; 2026-12-21 (owner 18:18): top-right of the details
 import { ttFields, ttSection, ttSpeeds, ttValueText } from "../../utils/trialTemplate.js";
 
 export function TcTemplateSheet({ machine, cert, tpl, remarks = "", embedded = false, company = null, signatures = false, kit }) {
@@ -45,6 +45,7 @@ export function TcTemplateSheet({ machine, cert, tpl, remarks = "", embedded = f
       {!embedded && <div className="tc-title">MACHINE TRIAL CERTIFICATE</div>}
       {!embedded && <div className="tc-rule" />}
 
+      <TcHeadQr cert={c}>
       {embedded ? (
         <div className="tc-head tc-head-1">{dateField && <Field label={dateField.label} value={fmtDate(c.trialDate)} />}</div>
       ) : (
@@ -55,6 +56,7 @@ export function TcTemplateSheet({ machine, cert, tpl, remarks = "", embedded = f
           {dateField && <Field label={dateField.label} value={fmtDate(c.trialDate)} />}
         </div>
       )}
+      </TcHeadQr>
       <Joined cert={c} />
       {otherDetails.length > 0 && (
         <div className="tc-head" style={{ marginTop: "2mm" }}>
@@ -147,7 +149,6 @@ export function TcTemplateSheet({ machine, cert, tpl, remarks = "", embedded = f
           <Sig title={`For ${(company && String(company.name || "").trim()) || legalName}`} showName={false} />
         </div>
       )}
-      <TcVideoQr cert={c} />
 
       {!embedded && (
         <div className="tc-foot">

@@ -8,7 +8,7 @@
 //    audit trial_video_skipped; "Check again" after Drive is connected → the video is required again;
 //  - upload: name "<BOM> <serial> <YYYY-MM-DD>.mp4", progress %, a dropped piece is retried from Drive's byte
 //    count, link saved on the machine + audit trial_video_uploaded, "Fill trial report" unlocks;
-//  - the preview shows the QR below the signatures with "Scan to watch the trial video";
+//  - the preview shows the QR at the top-right of the details (owner 2026-12-21 18:18) with "Scan to watch the trial video";
 //  - Confirm saves the certificate WITH trialVideo; Admin sees "Replace video"; no sideways scroll, no page errors.
 import fs from "fs";
 import { launch, loginAdmin, gotoMachineTracker, makeOk, settle } from "./lib/helpers.mjs";
@@ -140,8 +140,12 @@ await p.locator("[data-tc-next]").click(); await settle(p, 600);
 const qr = p.locator("[data-tc-video-qr]");
 ok("preview: QR code with 'Scan to watch the trial video'", await qr.count() === 1 && /Scan to watch the trial video/.test(await qr.innerText()) && await qr.locator("svg path").count() === 1);
 ok("preview: QR encodes the Drive link", await qr.getAttribute("data-tc-video-qr") === "https://drive.google.com/file/d/1TrialVideoFileId0123456789/view?usp=drivesdk");
-const order = await p.evaluate(() => { const s = document.querySelector(".tc-sigs"), q = document.querySelector("[data-tc-video-qr]"); return !!(s && q && (s.compareDocumentPosition(q) & Node.DOCUMENT_POSITION_FOLLOWING)); });
-ok("preview: QR sits below the signatures", order);
+const order = await p.evaluate(() => { const s = document.querySelector(".tc-sigs"), q = document.querySelector("[data-tc-video-qr]"), h = document.querySelector("[data-tc-headrow] .tc-head");
+  if (!(s && q && h)) return { ok: false };
+  const a = q.getBoundingClientRect(), b = h.getBoundingClientRect();
+  const hit = [...h.querySelectorAll(".tc-field")].some((f) => { const r = f.getBoundingClientRect(); return !(r.right <= a.left || r.left >= a.right || r.bottom <= a.top || r.top >= a.bottom); });
+  return { ok: !!(q.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING) && a.left >= b.right - 1 && a.top <= b.top + 40 && !hit, a: [a.left, a.top, a.width], b: [b.right, b.top] }; });
+ok("preview: QR sits top-right beside the details, overlapping nothing", order.ok, JSON.stringify(order));
 await p.locator("[data-cert-confirm]").check(); await p.locator("[data-cert-submit]").click(); await settle(p, 1200);
 const after = await p.evaluate((id) => JSON.parse(localStorage.getItem("erp_machines")).find((m) => m.id === id), id1);
 ok("confirm: certificate saved WITH trialVideo", !!(after && after.trialCertificate && after.trialCertificate.trialByName === "Video Worker" && after.trialCertificate.trialVideo && after.trialCertificate.trialVideo.fileId === "FILE123"));
