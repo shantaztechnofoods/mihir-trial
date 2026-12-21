@@ -140,14 +140,14 @@ export function TrialGroupControls({ machine, machineLog, api }) {
     <>
       {badge}
       {canMore && (
-        <button type="button" data-needs-net data-trial-join={machine.id} disabled={busy} onClick={() => setOpen(true)} className={CHIP} style={LINK}
+        <button type="button" data-needs-net data-trial-join={machine.id} disabled={busy} onClick={() => setOpen(true)} className={CHIP} style={{ ...LINK, minHeight: 44 }}
                 title={anyDept ? "Join another Active Builds machine — one Trial Certificate, Ready together" : "Join another machine waiting in Trial — one Trial Certificate for both"}>
           🔗 Join machine
         </button>
       )}
       {machine.trialGroupId && leaveOk && (
         <button type="button" data-needs-net data-trial-unjoin={machine.id} disabled={busy} onClick={leave} className={CHIP}
-                style={{ background: "rgba(148,163,184,0.10)", border: "1px solid rgba(148,163,184,0.45)", color: "#475569" }}
+                style={{ background: "rgba(148,163,184,0.10)", border: "1px solid rgba(148,163,184,0.45)", color: "#475569", minHeight: 44 }}
                 title="Remove this machine from the joined trial">
           Unjoin
         </button>

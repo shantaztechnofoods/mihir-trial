@@ -8,6 +8,9 @@ import React, { useEffect, useId, useState } from "react";
 import { bomJoinPairOptions, bomJoinPartnerKey } from "../../utils/bomJoinPair.js";
 
 const SEL = "w-full min-h-[44px] bg-white border border-slate-300 rounded-lg px-3 text-[14px] text-slate-900 outline-none modal-input";
+// Page fields are 42 px on desktop (consistency.css, !important); this picker is a tap target, so it stays 44 px
+// everywhere — an inline !important (set on mount) is the only thing that outranks that rule.
+const tall44 = (el) => { if (el) { el.style.setProperty("height", "44px", "important"); el.style.setProperty("min-height", "44px", "important"); } };
 
 /** The picker alone (BOM Create). value = partner BOM key or "". */
 export function BomJoinPairSelect({ bomKey = "", bomDefs = {}, value = "", onChange, disabled = false, id = null }) {
@@ -18,7 +21,7 @@ export function BomJoinPairSelect({ bomKey = "", bomDefs = {}, value = "", onCha
   return (
     <div className="space-y-1.5" data-bom-join-pair="">
       <label htmlFor={sid} className="block text-[12px] font-bold text-slate-700">Always joins with BOM <span className="font-normal text-slate-500">(optional)</span></label>
-      <select id={sid} data-bom-join-pair-select="" className={SEL} value={value} disabled={disabled} onChange={(e) => onChange && onChange(e.target.value)}>
+      <select id={sid} ref={tall44} data-bom-join-pair-select="" className={SEL} value={value} disabled={disabled} onChange={(e) => onChange && onChange(e.target.value)}>
         <option value="">None — not paired</option>
         {opts.map((k) => (
           <option key={k} value={k}>{k}{bomDefs[k] && bomDefs[k].label ? ` · ${bomDefs[k].label}` : ""}{bomJoinPartnerKey(bomDefs, k) && bomJoinPartnerKey(bomDefs, k) !== bomKey ? ` (now with ${bomJoinPartnerKey(bomDefs, k)})` : ""}</option>
@@ -57,7 +60,7 @@ export function BomJoinPairStep({ bomKey, bomDefs = {}, canEdit = false, onSave 
     <div className="space-y-3 pt-4 mt-4 border-t border-slate-200" data-bom-join-pair-step="">
       <div className="flex flex-wrap items-center gap-2" data-bom-join-pair-current="">
         <span className="text-[12px] font-bold text-slate-700">Always joins with now:</span>
-        <span className="org-step-pill" data-done={current ? "1" : "0"}>{current ? `🔗 ${current}` : "Not paired"}</span>
+        <span className="org-step-pill" data-done={current ? "1" : "0"} style={{ fontSize: 12 }}>{current ? `🔗 ${current}` : "Not paired"}</span>
       </div>
       {canEdit && onSave ? (
         <>
@@ -65,7 +68,7 @@ export function BomJoinPairStep({ bomKey, bomDefs = {}, canEdit = false, onSave 
           {msg && <div role="status" data-bom-join-pair-msg="" className="text-[12px] font-semibold rounded-lg px-3 py-2" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
           <div className="flex justify-end">
             <button type="button" data-bom-join-pair-save="" disabled={busy || !changed} onClick={save}
-                    className="min-h-[44px] px-4 rounded-lg text-[14px] font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed" style={{ background: "#2640B0" }}>
+                    className="min-h-[44px] px-4 rounded-lg text-[14px] font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed" style={{ background: "#2640B0", minHeight: 44 }}>
               {busy ? "Saving…" : "Save pairing"}
             </button>
           </div>
