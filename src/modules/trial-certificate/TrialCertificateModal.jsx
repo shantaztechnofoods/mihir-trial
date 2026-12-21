@@ -88,6 +88,18 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const goStep = (i) => { setPStep(tcClampStep(i, pSteps.length)); if (bodyRef.current) bodyRef.current.scrollTop = 0; };
   const goStepId = (id) => { const i = pSteps.findIndex((x) => x[0] === id); if (i >= 0) goStep(i); };
   const [coOpen, setCoOpen] = useState(false);
+  // 2026-12-21 (owner 18:15, approved) — easy Trial Report on a phone: loaded on demand (TcPhoneEasy.jsx), phone only.
+  // Keyboard Next walks the boxes, a draft is kept on this phone, the login's name is offered as the main signer,
+  // a review list before Confirm, inline errors. Never fills a test result; desktop unchanged.
+  const [easy, setEasy] = useState(null);
+  const [ez, setEz] = useState({});
+  const ezApi = useRef({});
+  ezApi.current = { id: machine.id, on: !isSrm && !editOnly, user: currentUser, cert, setCert, dirtyRef, setEz, blank: () => ({ ...mkTrialCert(), ...(initialCert || {}) }), busy, goStep, body: bodyRef, sid, step: pStep, n: pSteps.length, steps: pSteps, video: videoOn, gate, stage, ez, bad: formError === TC_MAIN_SIGN_TEXT };
+  const E = phone ? easy : null;
+  useEffect(() => { if (phone && !easy) import("./TcPhoneEasy.jsx").then(setEasy).catch(() => {}); }, [phone, easy]);
+  useEffect(() => (easy ? easy.mount(ezApi) : undefined), [easy]);
+  useEffect(() => { if (easy) easy.save(ezApi.current); }, [easy, cert]);
+  useEffect(() => { if (E) E.focusStep(ezApi.current); }, [E, pStep, stage, gate]);
   // 2026-12-15 (owner 23:37, a11y pack; UX audit #02) — Esc on the Standard form with typed changes no longer
   // throws them away: it asks first, in the page (no browser dialog): "Keep editing" (default) or "Discard".
   // A form with no changes closes on Esc as before; the SRM form keeps its own draft. While saving, Esc does nothing.
@@ -205,6 +217,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
     if (!confirmed) return;
     if (videoOn && !tvValid(video) && !videoSkip) { setFormError("Upload the trial video first."); return; }
     submittedRef.current = isSrm;
+    ezApi.sub = true;
     onSubmit({ cert: withVideo(withTpl(tcStampSigned(initialCert, cert, new Date().toISOString()))), narration: needReason ? narration.trim() : "", actualDurationMinutes: actualMinutes, expectedDurationMinutes });
   };
 
@@ -308,6 +321,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   const renderEdit = () => (
     <>
       {phone && <TcPhoneStepBar steps={pSteps} step={pStep} fills={fills} onPick={goStep} />}
+      {E && <E.TcDraftBar a={ezApi.current} />}
       {isSrm && draftBar && (
         <div data-srm-draft className="rounded-lg border border-slate-200 bg-white px-4 py-2 flex items-center gap-3 text-[12px] text-slate-700">
           <span className="flex-1 min-w-0">Draft restored · your unsaved entries are back.</span>
@@ -474,9 +488,11 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             <TcLabel>{TC_MAIN_SIGNER_TITLE} (main sign)</TcLabel>
             <input value={cert.trialByName} onChange={(e) => upd("trialByName", e.target.value)} data-tc-main-name
                    placeholder="Name (required)" className={TC_INP} aria-label={`${TC_MAIN_SIGNER_TITLE} name`} />
+            {E && <E.SignHelp p="name" a={ezApi.current} />}
             <div data-tc-main-sign className="rounded-md">
               {renderSig("trialBySignature", trialSigOpen, setTrialSigOpen, "Trial By signature")}
             </div>
+            {E && <E.SignHelp p="signature" a={ezApi.current} />}
             <div className="text-[11px] text-slate-500">Required: name and signature.</div>
           </div>
           {phone && !coOpen && !coHas && !(tplOn && !ttSignerOn(tpl, "check") && !ttSignerOn(tpl, "assist")) && (
@@ -519,6 +535,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
 
   const renderPreview = () => (
     <>
+      {E && <E.TcPhoneReview a={ezApi.current} fills={fills} onEdit={(i) => { showStage("edit"); goStep(i); }} />}
       {missing.length > 0 && (
         <div className="rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-[12px] text-amber-900">
           <b>Incomplete:</b> {missing.join(", ")}. Use “Back to Edit” to complete it before confirming.
@@ -561,7 +578,9 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
         </header>
         <TcJoinedBanner members={trialGroup} />
 
-        <div ref={bodyRef} className="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-5 space-y-4">
+        <div ref={bodyRef} className="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-5 space-y-4"
+             onKeyDown={E ? (e) => E.onEnterKey(e, ezApi.current) : undefined}>
+          {E && <E.TcEasyProgress a={ezApi.current} />}
           {gate ? (
             <TcVideoGate machine={machine} members={trialGroup} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} canUploadVideo={canUploadVideo}
                          video={video} onVideo={setVideo} onBusy={setVideoBusy}
@@ -604,7 +623,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               {pStep < pSteps.length - 1 ? (
                 <button type="button" onClick={() => goStep(pStep + 1)} disabled={busy} data-tc-next
                         className={TC_BTN_PRIMARY + " !py-3 !text-[15px]"} style={{ color: "#fff" }}>
-                  Next: {pSteps[pStep + 1][1]} →
+                  Next
                 </button>
               ) : (
                 <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-next
@@ -682,7 +701,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             <div className="flex gap-2 mt-4">
               <button type="button" autoFocus onClick={() => setDiscardAsk(false)} data-tc-keep-editing
                       className="flex-[2] min-h-[44px] rounded-xl text-[14px] font-black text-white bg-slate-900" style={{ color: "#fff" }}>Keep editing</button>
-              <button type="button" onClick={() => { setDiscardAsk(false); onClose(); }} data-tc-discard
+              <button type="button" onClick={() => { setDiscardAsk(false); if (easy) easy.clearStdDraft(machine.id); onClose(); }} data-tc-discard
                       className="flex-1 min-h-[44px] rounded-xl text-[14px] font-bold text-red-700 bg-white border border-red-300">Discard</button>
             </div>
           </FocusDialog>

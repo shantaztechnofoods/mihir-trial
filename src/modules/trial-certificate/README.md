@@ -21,7 +21,11 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `trialVideoUpload.js` (browser uploader: Drive resumable session from Edge Function `trial-video`, bytes PUT straight to Drive with progress, weak-Wi-Fi retry / resume; e2e seam `window.__erpTrialVideo`) | 170 |
 | `trialVideoQr.js` (QR modules / SVG path of the video link, pinned `qrcode-generator@1.4.4`, no network) | 30 |
 | `TcVideoGate.jsx` (`TcVideoGate`: step 1 of Trial → Ready, "Upload trial video" → "Fill trial report"; `TcVideoPanel`: saved video line + "Replace video"; `ReplaceVideo` (2026-12-21): in-page confirm, reason after Ready) | 300 |
-| `TcVideoQr.jsx` (QR code below the signatures, "Scan to watch the trial video"; nothing for a certificate without a video) | 35 |
+| `TcVideoQr.jsx` (QR code "Scan to watch the trial video"; since 2026-12-21 (owner 18:18) `TcHeadQr` puts it at the top-right of the details block, beside Sr. No / Trial Date; nothing for a certificate without a video) | 45 |
+| `TcPhoneEasy.jsx` (2026-12-21, owner 18:15: easy Trial Report on a phone, loaded on demand — progress bar, keyboard Next walks boxes and steps, login name offered as main signer, phone draft, review list, inline errors; also carries the video shrink) | 165 |
+| `tcPhoneEasy.js` — pure rules of the above (draft, name, typing steps, next box, progress, review rows) | 50 |
+| `trialVideoShrink.jsx` (2026-12-21, owner 18:18: a clip of 20 MB+ is made smaller on the phone — 720p, ~2.5 Mbit/s, sound kept — before the Drive upload; any problem → the original) | 150 |
+| `trialVideoShrinkPlan.js` — pure shrink rules (when it pays off, target size, recorder type) | 40 |
 | `TcTemplateFields.jsx` (2026-12-14 owner 14:07: the Standard form drawn from the BOM's trial report template — only enabled fields, custom labels and custom fields; desktop tables + phone steps) | 175 |
 | `TcTemplateSheet.jsx` (2026-12-14 owner 14:07: the A4 sheet of a templated certificate, rendered from its own `templateSnapshot`) | 160 |
 | `TcJoinedMachines.jsx` (2026-12-14: `TcJoinedMachines` line on the sheet / print / reports, `TcJoinedBanner` on the form) | 30 |

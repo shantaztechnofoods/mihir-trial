@@ -183,7 +183,8 @@ test("Trial Certificate: Esc on a Standard form with changes asks Keep editing /
   assert.match(tc, /if \(!st\.dirty\(\)\) return;\s*\n\s*e\.stopImmediatePropagation\(\); e\.preventDefault\(\); setDiscardAsk\(true\);/);
   assert.match(tc, /if \(st\.busy\) \{ e\.stopImmediatePropagation\(\);/, "Esc never closes the form while it saves");
   assert.match(tc, />Keep editing<\/button>/);
-  assert.match(tc, /onClick=\{\(\) => \{ setDiscardAsk\(false\); onClose\(\); \}\} data-tc-discard/);
+  // 2026-12-21 (owner 18:15): Discard also drops the phone draft (TcPhoneEasy) before closing.
+  assert.match(tc, /onClick=\{\(\) => \{ setDiscardAsk\(false\);( if \(easy\) easy\.clearStdDraft\(machine\.id\);)? onClose\(\); \}\} data-tc-discard/);
   assert.doesNotMatch(tc, /window\.confirm\(/);
 });
 

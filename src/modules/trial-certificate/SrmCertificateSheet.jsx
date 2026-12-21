@@ -5,7 +5,7 @@
 // Standard sheet. TrialCertificateSheet passes its own pieces in as `kit` (no import cycle).
 // Printing never saves anything.
 import React from "react";
-import { TcVideoQr } from "./TcVideoQr.jsx";   // 2026-12-14 (owner 17:56): QR of the trial video below the signatures
+import { TcHeadQr } from "./TcVideoQr.jsx";   // 2026-12-14 (owner 17:56): QR of the trial video; 2026-12-21 (owner 18:18): top-right of the details (page 1)
 import { BRAND_LOGO_DATA_URI } from "../../utils/brandLogo.js";
 import { RPT_LEGAL_NAME, rptContactLine, rptFmtD } from "../../shared/printFormat.js";
 import { tcSignedDate, tcSigners } from "./certRules.js";
@@ -120,7 +120,7 @@ export function SrmCertificateSheet({ machine, cert, remarks = "", embedded = fa
     </table>
   );
 
-  const details = embedded ? (
+  const details0 = embedded ? (
     <div className="tc-head tc-head-1"><Field label="Trial Date" value={fmtDate(c.trialDate)} /></div>
   ) : (
     <div className="tc-head">
@@ -132,6 +132,7 @@ export function SrmCertificateSheet({ machine, cert, remarks = "", embedded = fa
       <Field label="Trial Location" value={c.location} />
     </div>
   );
+  const details = <TcHeadQr cert={c}>{details0}</TcHeadQr>;
 
   const khakhra = (
     <>
@@ -221,14 +222,13 @@ export function SrmCertificateSheet({ machine, cert, remarks = "", embedded = fa
       <div className="tc-stamp" data-srm-stamp><Sig title="Company authorization — sign & stamp" showName={false} /></div>
     </div>
   );
-  const videoQr = <TcVideoQr cert={c} />;
 
   if (embedded) {
     return (
       <div className="tc-srm">
         <style>{SRM_SHEET_CSS}</style>
         <div className="tc-sheet tc-embedded">
-          {details}<TcJoinedMachines cert={c} />{khakhra}{bhakhri}{checks}{electrical}{inspection}{remarkBlock}{signOff}{videoQr}
+          {details}<TcJoinedMachines cert={c} />{khakhra}{bhakhri}{checks}{electrical}{inspection}{remarkBlock}{signOff}
         </div>
       </div>
     );
@@ -253,7 +253,7 @@ export function SrmCertificateSheet({ machine, cert, remarks = "", embedded = fa
         {foot(1)}
       </div>
       <div className={pageCls} data-srm-page="2">
-        {run(2)}{checks}{electrical}{remarkBlock}{signOff}{videoQr}
+        {run(2)}{checks}{electrical}{remarkBlock}{signOff}
         {foot(2)}
       </div>
       <div className={`${pageCls} tc-srm-p3`} data-srm-page="3">
