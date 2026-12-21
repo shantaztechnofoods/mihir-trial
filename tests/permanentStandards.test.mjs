@@ -41,3 +41,11 @@ test("the protocol keeps its hard limits (2 heavy agents, no budget raise, dry-r
 test("the lead-time log has its header", () => {
   assert.match(read("docs/perf/dev-lead-times.csv").split("\n")[0], /^date,task,mode,dev_min,test_min,ci_min,review_fix_min,wait_min,trial_ready_at,owner_wait_min,live_at,first_pass_review,ci_failures,flaky_reruns,post_release_defects/);
 });
+
+test("LIVE approval protection stays in the promote script, bound to one release (owner 2026-12-21 19:11: keep permanently)", () => {
+  const s = read("scripts/promote-to-live.sh");
+  assert.match(s, /LIVE_APPROVAL:-/, "the owner's dated approval words must be required");
+  assert.match(s, /LIVE_APPROVAL_SHA/, "the approval must name the exact Trial commit");
+  assert.match(s, /REFUSED: Trial main is now/, "a moved Trial main must be refused");
+  assert.ok(s.indexOf("exit 3") < s.indexOf("gh api -X PUT"), "the refusal must come before any merge to Live");
+});
