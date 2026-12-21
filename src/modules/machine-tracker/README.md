@@ -28,6 +28,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `machineJoinView.js` (2026-12-21: the screen side of the join rules — Join button / list, group Trial → Ready wait text, "now in <department>", merged Active Builds card rows; kept out of the app shell chunk) | 109 |
 | `machineJoinHandlers.js` (2026-12-21: `handleJoinMachines` / `handleLeaveMachineGroup` / `handleAutoJoinPaired`; local write first, then RPC `join_machine_group` / `leave_machine_group` / `auto_join_paired_machine`, migration 115; uses the Trial join when all are in Trial) | 125 |
 | `PairedAutoJoin.js` (2026-12-21: renders nothing; mounted once in App.jsx, joins paired-BOM machines with the same serial, each pair tried once per session) | 32 |
+| `machineJoinLazy.js` (2026-12-21, size budget: the app shell imports `createMachineJoinHandlers` / `PairedAutoJoin` from here; it loads `machineJoinHandlers.js` on first use — pure loading change) | 52 |
 | `JoinedGroupCard.jsx` (2026-12-21, owner 13:42: one card per join group in Active Builds — "A + B" header, serials, step bar or per-member departments, ONE Finish → Ready; members keep their own card body; rendering only) | 126 |
 | `joinedJump.js` (2026-12-21, owner 13:36: tap "Joined with:" → scroll to and highlight the partner card; DOM only) | 39 |
 | `groupMembersCache.js` (2026-12-21, watcher #717: reads a join group through `trial_group_members` — partners department RLS hides — for the "Joined with" line and the Trial → Ready wait check; read only) | 67 |

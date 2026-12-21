@@ -89,6 +89,7 @@
       "utils/checklistLogic.js",
       "utils/failMessage.js",
       "utils/handoverLogic.js",
+      "utils/lazyImport.js",
       "utils/rackSlots.js",
       "utils/safeUrl.js",
       "utils/sameId.js",
