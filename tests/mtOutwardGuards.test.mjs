@@ -177,13 +177,15 @@ test("finding 1: local mode answers at once (no change in timing for a valid iss
 
 test("finding 1: BOMDrawer waits for the outward answer and stays open with 'Not saved — retry'", () => {
   const D = readSrc("src/modules/bom/BOMDrawer.jsx");
-  assert.match(D, /outwardSave\.track\(onIssue\(\{/, "the issue answer is tracked");
+  // 2026-12-21 (116): the payload is built once (issuePayload); the atomic save's answer is tracked the same way.
+  assert.match(D, /outwardSave\.track\(onIssue\(issuePayload\)\)/, "the issue answer is tracked");
+  assert.match(D, /onSaved: \(saved\) => outwardSave\.track\(saved\)/, "the atomic issue answer is tracked too");
   assert.doesNotMatch(D, /machineId: createdMachine \? createdMachine\.id : null \}\);\s*\n\s*onClose\(\);/, "the drawer no longer closes before the save answers");
   assert.match(D, /\{outwardSave\.alert\}/);
   const S = readSrc("src/modules/bom/OutwardSaveGuard.jsx");
   assert.match(S, /Not saved — retry/);
   const O = readSrc("src/modules/outward/OutwardPage.jsx");
-  assert.match(O, /const outwardSaved = onAddOutward\(entry, data\.pending\);/);
+  assert.match(O, /const outwardSaved = onAddOutward\(entry, data\.pending, preSaved\);/);
   assert.match(O, /return outwardSaved;/);
   // The stock moves still run before the outward row (order unchanged).
   assert.ok(D.indexOf("const results = await Promise.all(moves.map") < D.indexOf("outwardSave.track(onIssue("));

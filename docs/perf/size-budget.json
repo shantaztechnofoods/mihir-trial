@@ -605,6 +605,11 @@
    "kind": "page",
    "raw": 5584,
    "gz": 3005
+  },
+  "src/stores/atomicStockStore.js": {
+   "kind": "page",
+   "raw": 3438,
+   "gz": 2270
   }
  }
 }

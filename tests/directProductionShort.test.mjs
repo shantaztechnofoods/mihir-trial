@@ -33,6 +33,8 @@ test("short lines on a machine issue (rack or direct) become not-issued pending 
   assert.match(drawer, /if \(item\.pendingQty > 0 && shortToPending\) \{[\s\S]{0,800}?notIssued: true, short: true,[\s\S]{0,300}?requiredQty: item\.pendingQty \} \}\);\n        return;\n      \}\n      if \(item\.pendingQty > 0\) pending\.push\(\{ \.\.\.item \}\);/);
   // shortToPending does not depend on the destination
   assert.doesNotMatch(drawer, /shortToPending = [^;]*finalDest/);
-  assert.match(drawer, /onIssue\(\{ bomKey, label: bom\.label, units, issued, pending,/);
+  // 2026-12-21 (116): the payload is built once (issuePayload) for the atomic save AND onIssue.
+  assert.match(drawer, /const issuePayload = \{ bomKey, label: bom\.label, units, issued, pending,/);
+  assert.match(drawer, /onIssue\(issuePayload\)/);
   assert.match(drawer, /"Short components go to Pending Jobs \(Stores\) on this machine"/);
 });

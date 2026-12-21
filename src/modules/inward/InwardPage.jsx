@@ -27,7 +27,7 @@ const draftStorage = () => { try { return window.localStorage; } catch { return 
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 
-export function InwardPage({ items, handleUpdateStock, vendorList, onInwardComplete, onAddInward, appInwardLog = [], canDo = () => true, onUndoEntry = null, undoneEntryMap = null, userKey = "" }) {
+export function InwardPage({ items, handleUpdateStock, vendorList, onInwardComplete, onAddInward, onInwardSave = null, appInwardLog = [], canDo = () => true, onUndoEntry = null, undoneEntryMap = null, userKey = "" }) {
   // 2026-12-07 (F1) — a half-filled entry survives a refresh: read once on open.
   const [restored] = useState(() => readInwardDraft(draftStorage(), userKey));
   const [vendor,       setVendor]       = useState(() => restored?.vendor || "");
@@ -85,17 +85,24 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
 
     setSubmitting(true);
     try {
-      const res = await handleUpdateStock(selectedItem.category, selectedItem.code, n, "Inward");
+      // 2026-12-21 (migration 116) — the row is built first so onInwardSave can store it in the
+      // same database save as the stock; the fields are exactly the ones built here before.
+      const entryDraft = {
+        id: Date.now(), createdAt: new Date().toISOString(), date: fmtDate(new Date()),
+        vendor: vendor || "—", item: selectedItem.name,
+        code: selectedItem.code, unit: selectedItem.unit, qty: n, notes: notes || "—",
+      };
+      const res = onInwardSave
+        ? await onInwardSave({ category: selectedItem.category, code: selectedItem.code, qty: n, entry: entryDraft })
+        : await handleUpdateStock(selectedItem.category, selectedItem.code, n, "Inward");
       if (res && res.success === false) return;   // movement rejected — error toast already shown, don't log a phantom inward
       if (onInwardComplete) onInwardComplete(selectedItem.code, selectedItem.category, n);
       const entry = {
         // Temporary id until the DB row comes back (App swaps in the real id);
         // createdAt is the creation time the undo marker keys on.
-        id: Date.now(), createdAt: new Date().toISOString(), date: fmtDate(new Date()),
-        vendor: vendor || "—", item: selectedItem.name,
-        code: selectedItem.code, unit: selectedItem.unit, qty: n, notes: notes || "—",
+        ...entryDraft,
       };
-      if (onAddInward) onAddInward(entry);
+      if (onAddInward) onAddInward(entry, (res && res.saved) || null);
       setToast(entry);
       setTimeout(() => setToast(null), 3500);
       // 2026-12-05 — keep the vendor for the next line (fewer repeated taps);

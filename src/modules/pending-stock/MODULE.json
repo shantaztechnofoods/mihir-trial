@@ -4,7 +4,7 @@
   "frozen": false,
   "liveLock": false,
   "requiresCore": 1,
-  "requiresShell": 3,
+  "requiresShell": 9,
   "exports": [
     "PendingPage",
     "isIssuableOwedJob",
@@ -23,6 +23,7 @@
     "handleFulfillPending"
   ],
   "stores": [
+    "stores/atomicStockLoad.js",
     "stores/pendingItemsStore.js",
     "stores/pendingStore.js"
   ],
@@ -54,7 +55,8 @@
     "013_record_stock_movement",
     "026_items_critical",
     "052_pending_item_outward",
-    "074_dev_audit_safety"
+    "074_dev_audit_safety",
+    "116_atomic_stock_saves"
   ],
   "edgeFunctions": [],
   "serverless": [],
