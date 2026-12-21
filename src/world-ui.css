@@ -1789,7 +1789,7 @@
   .mwt:not(.is-embedded):has(> .mwt-more) { grid-template-columns: auto minmax(0, 1fr) auto; }
   .mwt:not(.is-embedded) > .mwt-more { grid-row: 1; grid-column: 3; }
   .mwt.is-embedded:has(> .mwt-more) { display: flex; align-items: center; gap: 6px; }
-  .mwt.is-embedded:has(> .mwt-more) > .mwt-body { flex: 1 1 auto; min-width: 0; }
+  .mwt.is-embedded > .mwt-body:has(~ .mwt-more) { flex: 1 1 auto; min-width: 0; }   /* :has() on the subject (perf #725, tests/hasSelectorCost) */
   .mwt-more { display: inline-flex; flex: 0 0 auto; height: 44px; min-width: 48px; padding: 0 8px 0 10px; gap: 2px;
     align-items: center; justify-content: center; border-radius: var(--r-pill, 999px); border: 1px solid var(--p-hair2); background: var(--p-s1);
     color: var(--p-tx1); font-size: 13px; font-weight: 800; box-shadow: var(--p-shadow); }

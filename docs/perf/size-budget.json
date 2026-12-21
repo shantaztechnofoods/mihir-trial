@@ -531,6 +531,11 @@
    "raw": 2465,
    "gz": 1629
   },
+  "src/modules/trial-certificate/TcPhoneEasy.jsx": {
+   "kind": "page",
+   "raw": 14488,
+   "gz": 6334
+  },
   "src/modules/trial-certificate/index.js": {
    "kind": "page",
    "raw": 71361,
@@ -605,6 +610,11 @@
    "kind": "page",
    "raw": 5584,
    "gz": 3005
+  },
+  "src/stores/atomicStockStore.js": {
+   "kind": "page",
+   "raw": 3438,
+   "gz": 2270
   }
  }
 }

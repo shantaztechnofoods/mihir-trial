@@ -767,7 +767,7 @@
   html:not([data-theme="dark"]) body .app-shell .page-header-actions button.bg-blue-500\/20 {
     background: var(--g-chip-hi) !important; color: #1d4ed8 !important; box-shadow: var(--g-chip-shadow), inset 0 0 0 1px rgba(29, 78, 216, .25) !important;
   }
-  html:not([data-theme="dark"]) body .app-shell .page-header-actions button.bg-blue-500\/20 ~ button, html:not([data-theme="dark"]) body .app-shell .page-header-actions div:has(> button.bg-blue-500\/20) > button:not(.bg-blue-500\/20) { background: transparent !important; box-shadow: none !important; }
+  html:not([data-theme="dark"]) body .app-shell .page-header-actions button.bg-blue-500\/20 ~ button, html:not([data-theme="dark"]) body .app-shell .page-header-actions div > button.bg-blue-500\/20 ~ button:not(.bg-blue-500\/20), html:not([data-theme="dark"]) body .app-shell .page-header-actions div > button:not(.bg-blue-500\/20):has(~ button.bg-blue-500\/20) { /* perf/lag-fix-1221: was div:has(> button.bg-blue-500\/20) > button:not(.bg-blue-500\/20) — same elements and specificity, no selector part after :has() */ background: transparent !important; box-shadow: none !important; }
 }
 
 /* ── Premium refinements (handler 14:08) — type, press, hover, numbers ──── */

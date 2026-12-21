@@ -18,6 +18,16 @@ Rollback tag: **`erp-pre-restore-32e3ffe`**
 >
 > Enforced by the `ci` step "Logic lock" (`scripts/logic-lock.mjs`) — see rule 15.
 
+### Permanent standards + development speed protocol (owner 2026-12-21 19:00–19:03) — READ FIRST
+Follow `docs/PRODUCT-MASTER-STANDARDS.md` (owner 2026-12-21 19:02) and its linked standards — `docs/UI-UX-DESIGN-STANDARDS.md`,
+`docs/BUSINESS-LOGIC-STANDARDS.md`, `docs/TESTING-AND-RELEASE-STANDARDS.md`, `docs/OWNER-DECISIONS.md`, `docs/modules/` — and
+`docs/DEVELOPMENT-SPEED-PROTOCOL.md` on every task: classify FAST / STANDARD / DEEP; max 2 heavy agents;
+preflight before push; **every LIVE release needs the owner's separate explicit approval** (overrides the
+2026-12-21 18:45 auto-promote rule); log each task in `docs/perf/dev-lead-times.csv`.
+Use skills and plugins on every task as `docs/SKILLS-AND-PLUGINS-PROTOCOL.md` says (owner 2026-12-21 19:16):
+load the applicable ones from `docs/SKILLS-REGISTRY.md` before implementation; every report ends with
+`Skills/plugins used:`.
+
 ### Required tools on every task (owner 2026-12-14 14:48)
 
 * **At start**, every session and agent loads `shantaz-erp-tool-router` and `shantaz-erp-zero-mistake-gate`.
@@ -190,7 +200,7 @@ make it pass.**
 
 1. Push to any branch → GitHub Actions `ci` workflow runs: job `ci`
    (`npm ci → npm test → npm run build` + bundle budget + per-chunk size budget), job `health`,
-   and the full browser e2e (`e2e build`, `e2e shard 1/7..7/7` + gate job `e2e`;
+   and the full browser e2e (`e2e build`, `e2e shard 1/12..12/12` + gate job `e2e`;
    job `e2e perf` runs the GATING page-speed suite — the `e2e` check needs it — and the
    frame-time / INP suites, which stay report-only).
    **Speed guard (owner 2026-12-17 16:32: "the ERP must never get slower"):** budgets live in

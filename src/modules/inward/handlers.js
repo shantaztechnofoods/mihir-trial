@@ -12,13 +12,15 @@ import { applySavedInwardRow } from "../../utils/stockEntryUndo.js";
 import { createInward, latestInwardId, findInwardRowAfter } from "../../stores/inwardStore.js";
 import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
 import { settle } from "../../utils/settle.js";
+import { loadAtomicStock } from "../../stores/atomicStockLoad.js";
+import { inwardToRow, inwardFromRow } from "../../stores/inwardStore.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
 
 export function createInwardHandlers(shell) {
   const { handleUpdateStock, items, logAudit, notSaved, notifyMachineComplete, pendingLog, reconcileItems, setPendingLog,
-    canDo, currentUser, inFlightRef, setInwardLog, setOutwardLog, undoneEntryMap } = shell;
+    canDo, currentUser, inFlightRef, setInwardLog, setOutwardLog, undoneEntryMap, applyServerStock, flashStockError, saveFailed } = shell;
   // Hardening H3 (2026-12-09): one write per record at a time, the same lock as vendors / order-pipeline.
   // A second tap while the first save is still running gets { success:false, busy:true } (no second write);
   // the key is freed when the first call finishes (success, failure or throw), never on a timer.
@@ -40,7 +42,43 @@ export function createInwardHandlers(shell) {
     });
     return saveWithRetry(save, { attempts: 3 });
   };
-  const handleAddInward = (entry) => {
+  // 2026-12-21 (migration 116, weak point 1) — the Inward page's stock + register row in ONE
+  // database save with a retry key (inward_save_atomic). Before, the stock moved first
+  // (handleUpdateStock) and the inward_log row was a second request; a dropped network between
+  // the two left stock added with no inward row. Answers like handleUpdateStock
+  // ({ success:false } = nothing saved, the red toast is already shown) plus `saved`, the stored
+  // row, which the page hands to handleAddInward so the row is not inserted a second time.
+  // Local mode, or a database without 116: exactly the old handleUpdateStock call.
+  const handleInwardSave = async ({ category, code, qty, entry }) => {
+    const oldPath = () => handleUpdateStock(category, code, qty, "Inward");
+    if (!isSupabaseEnabled()) return oldPath();
+    const name = entry?.item || code;
+    let atomic;
+    try { atomic = await loadAtomicStock(); } catch { return oldPath(); }   // not loaded: nothing was sent
+    let r;
+    try {
+      r = await atomic.inwardSaveAtomic(atomic.newStockSaveKey("inward"), { itemCode: code, qty: Number(qty), row: inwardToRow({ ...(entry || {}), code, qty }) });
+    } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
+    if (r && r.missing) return oldPath();
+    if (!r || !r.success) {
+      const err = (r && r.error) || "not saved";
+      if (typeof saveFailed === "function") saveFailed("Inward", err);
+      if (typeof flashStockError === "function") flashStockError(`${name}: ${err}`);
+      reconcileItems();   // show the database stock (after a lost answer it may already include this inward)
+      return { success: false, error: err };
+    }
+    applyServerStock(category, code, Number(qty), "Inward", r.after_stock);
+    return { success: true, saved: r.row ? inwardFromRow(r.row) : null, duplicate: !!r.duplicate };
+  };
+
+  const handleAddInward = (entry, savedRow = null) => {
+    // 116 — the row is already stored by handleInwardSave (same transaction as the stock):
+    // show it with its database id, write the same audit row, and do NOT insert it again.
+    if (savedRow && savedRow.id != null && isSupabaseEnabled()) {
+      setInwardLog((prev) => [{ ...entry, id: savedRow.id, createdAt: savedRow.createdAt || entry.createdAt || "" }, ...prev]);
+      logAudit({ type: "inward_manual", module: "Inward", action: `Manual Inward: ${entry.item} × ${entry.qty}`, ref: entry.code, itemCode: entry.code, itemName: entry.item, vendor: entry.vendor, qty: entry.qty, details: { unit: entry.unit, notes: entry.notes } });
+      return Promise.resolve({ success: true, entry: savedRow });
+    }
     const sb = isSupabaseEnabled();
     setInwardLog((prev) => [sb ? { ...entry, savePending: true } : entry, ...prev]);
     const saved = sb
@@ -192,5 +230,5 @@ export function createInwardHandlers(shell) {
     return { success: true };
   };
 
-  return { handleAddInward, handleInwardComplete, handleUndoStockEntry };
+  return { handleAddInward, handleInwardComplete, handleUndoStockEntry, handleInwardSave };
 }

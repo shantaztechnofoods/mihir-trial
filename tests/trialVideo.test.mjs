@@ -360,7 +360,7 @@ const J = await loadJsx({
 });
 const cert0 = { trialDate: "2026-12-14", trialByName: "Ravi", trialBySignature: "", checkPoints: {}, khakhraMode: {}, bakhriMode: {}, electricalLoad: {} };
 
-test("sheet: QR below the signatures with 'Scan to watch the trial video'; an old certificate renders exactly as before", () => {
+test("sheet: QR at the top-right of the details (owner 2026-12-21 18:18) with 'Scan to watch the trial video'; an old certificate renders exactly as before", () => {
   const old = J.render(J.Sheet.TrialCertificateSheet, { machine: M, cert: cert0 });
   const again = J.render(J.Sheet.TrialCertificateSheet, { machine: M, cert: { ...cert0, trialVideo: null } });
   assert.equal(again, old);
@@ -368,13 +368,14 @@ test("sheet: QR below the signatures with 'Scan to watch the trial video'; an ol
   const html = J.render(J.Sheet.TrialCertificateSheet, { machine: M, cert: { ...cert0, trialVideo: V1 } });
   assert.ok(html.includes(R.TV_QR_CAPTION));
   assert.ok(html.includes(`data-tc-video-qr="${URL1.replace(/&/g, "&amp;")}"`));
-  assert.ok(html.indexOf("tc-sigs") < html.indexOf("data-tc-video-qr"), "QR comes after the signatures");
-  assert.ok(html.indexOf("data-tc-video-qr") < html.indexOf("tc-foot"));
+  assert.ok(html.indexOf("Sr. No") < html.indexOf("data-tc-video-qr") && html.indexOf("data-tc-video-qr") < html.indexOf("tc-sigs"), "QR sits beside the details, above the tables and signatures");
+  assert.ok(html.includes("tc-headrow") && html.includes("tc-vqr-top"), "details block + QR at its top-right");
+  assert.equal(html.split("data-tc-video-qr").length, 2, "exactly one QR on the sheet");
   for (const form of [{ form: "srm" }]) {
     const srmOld = J.render(J.Sheet.TrialCertificateSheet, { machine: M, cert: { ...cert0, ...form } });
     const srm = J.render(J.Sheet.TrialCertificateSheet, { machine: M, cert: { ...cert0, ...form, trialVideo: V1 } });
     assert.ok(!srmOld.includes("data-tc-video-qr") && srm.includes(R.TV_QR_CAPTION), "SRM form too");
-    assert.ok(srm.indexOf("data-srm-stamp") < srm.indexOf("data-tc-video-qr"));
+    assert.ok(srm.indexOf("data-tc-video-qr") < srm.indexOf("data-srm-stamp") && srm.indexOf("data-tc-video-qr") < srm.indexOf('data-srm-page="2"'), "SRM: QR on page 1 beside the details");
   }
   const emb = J.render(J.Sheet.TrialCertificateSheet, { machine: M, cert: { ...cert0, trialVideo: V1 }, embedded: true });
   assert.ok(emb.includes(R.TV_QR_CAPTION), "inside the machine reports too");

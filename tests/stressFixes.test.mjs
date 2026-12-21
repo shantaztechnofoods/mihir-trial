@@ -106,7 +106,8 @@ test("BOM issue: sync lock before the commit, inline issue-box errors, Back guar
   const s = src("src/modules/bom/BOMDrawer.jsx");
   assert.match(s, /if \(issuing \|\| issueLock\.held\) return;/);
   assert.ok(s.indexOf("if (!issueLock.tryAcquire()) return;") < s.indexOf("setIssuing(true);"), "lock taken before the commit");
-  assert.equal((s.match(/setIssuing\(false\); issueLock\.releaseAfterRender\(\);/g) || []).length, 2, "both abort paths release");
+  // 2026-12-21 (116): a third abort path — the atomic save refused (atomicIssue.js onFailed) — releases too.
+  assert.equal((s.match(/setIssuing\(false\); issueLock\.releaseAfterRender\(\);/g) || []).length, 3, "all three abort paths release");
   assert.match(s, /applyIssueQtyInput\(e\.target\.value, item, setIssueQtys, setIssueQtyErr\)/);
   assert.match(src("src/modules/bom/issueQtyInput.js"), /issueQtyProblem\(raw, item\.unit\)/);
   assert.match(s, /useBackGuard\(\{ active: canIssueStock/);

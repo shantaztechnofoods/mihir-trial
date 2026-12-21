@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pick browser suites (tests/e2e/*.mjs).
 
-  e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=7; longest-first
+  e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=12; longest-first
                                    into the shard that finishes earliest with E2E_PAR (2) suites at a time, by the
                                    CI-measured seconds in tests/e2e/timings.txt). The PERF suites are never in a shard.
   e2e-pick.py --perf [--from "a b c"]   the frame-time / INP suites (PERF) for the REPORT-ONLY CI job "e2e perf"
@@ -54,13 +54,16 @@ PERF = ["frame-budget", "inp-guard", "dashboard-3d-phone-4x", "page-speed"]
 # (GATED in scripts/e2e-ci.sh). It runs on every change to code the browser runs (see ALWAYS below).
 SPEED = ["page-speed"]
 SPEED_FILE = re.compile(r"^(docs/perf/speed-budget\.json|scripts/lib/speed-budget\.mjs)$")
-FULL_SHARDS = 7            # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
+FULL_SHARDS = 12           # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
+# 2026-12-21 (owner 18:41, "10 मिनट में"; protocol 19:00 "10-12 shards"): 7 -> 12 shards (public repo: free runners, ~20 jobs at
+# once per account: 12 shards + plan, build, perf, ci, health leave room for an overlapping run). Same suites, same gates.
+SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alone in its own shard (see shard())
 # arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist", "mt-phone-speed", "mt-journey-pdf", "mt-dispatch", "mt-bom-join", "mt-phone-cards"]   # mt-bom-join: owner 2026-12-18 19:08 / 12-21 11:38 paired BOMs + join any Active Build; mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-my-work-today-2", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist", "mt-phone-speed", "mt-journey-pdf", "mt-dispatch", "mt-bom-join", "mt-phone-cards"]   # mt-bom-join: owner 2026-12-18 19:08 / 12-21 11:38 paired BOMs + join any Active Build; mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -76,7 +79,7 @@ COMPONENT_MAP = [
     (r"^(DashboardPage|MyDashboard\w*|dashboardCounts|summaryParts|Spark)$", ["dashboard-line", "dashboard-v4-text", "dashboard-v2", "my-dashboard", "go-live-workflows", "owner-brief"]),
     (r"^(OwnerBrief|computeOwnerBrief)$", ["owner-brief"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
-    (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace"]),
+    (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace", "trial-report-taps"]),
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search", "part-serial-search"]),
     (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed", "login-ease", "festive-layer", "login-festival"]),
@@ -143,7 +146,7 @@ PATH_MAP = [
     (r"^(src/shared/ui/(SignaturePad\.jsx|inkSmooth\.js)|src/utils/savedSignature\.js|tests/e2e/saved-signature)", ["saved-signature", "signature-touch", "pending-part-or-comment", "trial-signature-report", "srm-trial-cert", "sender-undo", "go-live-workflows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^(src/modules/machine-tracker/(boardStamp|cardClock|MtCardTick|mtPaint)|tests/e2e/mt-phone-speed)", MT + ["go-live-workflows", "role-visibility", "page-smoke", "page-speed"]),   # 2026-12-18 MT phone speed
-    (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace"]),
+    (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace", "trial-report-taps"]),
     (r"^src/(utils/bomJoinPair|stores/machineJoinStore)", ["mt-bom-join"]),   # 2026-12-21: paired BOMs + join any Active Build (migration 115)
     (r"^src/modules/bom/", ["mt-bom-join", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
     (r"^src/modules/outward/", ["mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
@@ -200,6 +203,9 @@ def shard(k, n, only=None):
         print("::warning title=e2e timings::no CI timing in tests/e2e/timings.txt for: " + " ".join(missing)
               + " (each counted as 30 s; shards may be unbalanced)", file=sys.stderr)
     bins = [[[0.0] * par, []] for _ in range(n)]
+    solo = []   # 2026-12-21: a suite of SOLO_SECS or more gets a shard to itself (no second browser beside it on the
+    #             2-core runner; it ran up to 421 s of its 420 s limit beside another suite), while at least half
+    #             the shards stay open for the rest. Every suite still runs exactly once.
 
     def after(b, secs):
         lanes = sorted(b[0])
@@ -207,7 +213,13 @@ def shard(k, n, only=None):
         return (max(lanes), sum(lanes))
     for s in suites:
         secs = t.get(s, 30.0)
-        b = min(bins, key=lambda x: after(x, secs))
+        if secs >= SOLO_SECS and len(solo) < n // 2:
+            b = bins[len(solo)]
+            solo.append(b)
+            b[0] = [secs] * par
+            b[1].append(s)
+            continue
+        b = min((x for x in bins if not any(x is y for y in solo)), key=lambda x: after(x, secs))
         i = b[0].index(min(b[0]))
         b[0][i] += secs
         b[1].append(s)
@@ -323,7 +335,7 @@ def changed(base):
     return picked, why
 
 
-PLAN_SHARD_SECS = 300      # suite-seconds per CI shard (a full run is ~2500 s over 8 shards)
+PLAN_SHARD_SECS = 300      # suite-seconds per CI shard (a full run is ~9000 s over 12 shards, 2 suites at a time)
 PLAN_FULL_SHARE = 0.6      # related suites >= 60% of all suite time -> just run everything
 
 

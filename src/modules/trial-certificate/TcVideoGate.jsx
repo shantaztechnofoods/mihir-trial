@@ -15,6 +15,10 @@ import { TV_IDLE, tvBusy, tvCanReplace, tvFileName, tvFileProblem, tvPercent, tv
 import { TV_REPLACE_CONFIRM_TEXT, TV_REPLACE_REASON_TEXT, tvMachineReady, tvReason, tvReplaceGate } from "./trialVideoRules.js";
 import { createTrialVideoUploader } from "./trialVideoUpload.js";
 import { tcGroupPeerIds } from "./trialGroupCert.js";
+// 2026-12-21 (owner 18:18, approved: "vide upload me bahot zyada time lag uraha he") — a big phone clip is first made
+// smaller on the phone (trialVideoShrink.jsx via the on-demand TcPhoneEasy.jsx chunk, only for files of 20 MB and more);
+// any problem → the original goes.
+const TV_SHRINK_FROM = 20 * 1048576;
 
 const mb = (n) => `${Math.max(0, Math.round((Number(n) || 0) / 1048576))} MB`;
 
@@ -51,11 +55,18 @@ function useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveT
   const upRef = useRef(null);
   if (!upRef.current) upRef.current = createTrialVideoUploader({ dispatch: safeDispatch, onUploaded: save });
   useEffect(() => () => { if (upRef.current) upRef.current.stop(); }, []);
-  const pick = (f) => {
+  const [shrink, setShrink] = useState(null);   // { pct } while the video is made smaller
+  const pick = async (f) => {
     if (!f || tvBusy(st)) return;
     const bad = tvFileProblem(f);
     if (bad) { dispatch({ type: "error", code: "bad_file", error: bad }); return; }
-    upRef.current.start(f, tvFileName({ machine, members, fileName: f.name, mime: f.type }));
+    let send = f;
+    if ((Number(f.size) || 0) >= TV_SHRINK_FROM) {
+      try { send = (await (await import("./TcPhoneEasy.jsx")).shrinkForUpload(f, live, setShrink)) || f; } catch { /* the original is uploaded */ }
+      if (!live.current) return;
+      setShrink(null);
+    }
+    upRef.current.start(send, tvFileName({ machine, members, fileName: send.name, mime: send.type }));
   };
   const retry = () => {
     if (pendingRef.current) { save(pendingRef.current); return; }
@@ -68,10 +79,11 @@ function useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveT
     dispatch(res === "ok" ? { type: "probed" } : { type: "skip", reason: res });
   };
   const canRetry = st.phase === "paused" || (st.phase === "error" && (st.code === "save" || (st.code !== "expired" && st.code !== "bad_file" && st.code !== "not_connected" && st.code !== "no_permission" && upRef.current.canResume)));
-  return { st, pick, retry, canRetry, probe };
+  return { st, pick, retry, canRetry, probe, shrink };
 }
 
-function Progress({ st }) {
+function Progress({ st, sh }) {
+  if (sh) return <sh.m.Shrinking pct={sh.pct} />;   // 2026-12-21: first "Making the video smaller…", then the upload
   const pct = tvPercent(st.sent, st.total, st.phase === "done");
   const label = st.phase === "starting" ? "Connecting to Google Drive…"
     : st.phase === "retrying" ? `Weak Wi-Fi — trying again (${st.tries})…`
@@ -204,8 +216,8 @@ export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, v
   // also replace — unless the caller says they cannot (canUploadVideo === false). The handler checks again.
   const rg = useReplaceGate({ machine, members, currentUser, canUpload: canUploadVideo !== false });
   const [reason, setReason] = useState("");
-  const { st, pick, retry, canRetry, probe } = useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveTrialVideo, replace: !!have, reason, onSaved: (v) => { setReason(""); if (onVideo) onVideo(v); } });
-  const busy = tvBusy(st);
+  const { st, pick, retry, canRetry, probe, shrink } = useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveTrialVideo, replace: !!have, reason, onSaved: (v) => { setReason(""); if (onVideo) onVideo(v); } });
+  const busy = tvBusy(st) || !!shrink;
   useWakeLock(busy);
   useEffect(() => { if (onBusy) onBusy(busy); }, [busy, onBusy]);
   // Is Drive connected / the server reachable? Asked once when the step opens (only while no video is saved).
@@ -238,7 +250,7 @@ export function TcVideoGate({ machine, members, currentUser, onSaveTrialVideo, v
               <button type="button" onClick={probe} data-tv-recheck className={TC_BTN_GHOST + " mt-2 !py-2"}>Check again</button>
             </div>
           )}
-          {busy && <Progress st={st} />}
+          {busy && <Progress st={st} sh={shrink} />}
           <Problem st={st} canRetry={canRetry} onRetry={retry} />
           {!have && !busy && !skipped && <Pickers big onPick={pick} disabled={busy || checking} />}
           {have && !busy && rg.allowed && !!onSaveTrialVideo && <ReplaceVideo key={have.fileId} needReason={rg.needReason} reason={reason} onReason={setReason} onPick={pick} disabled={busy} />}
@@ -269,9 +281,9 @@ export function TcVideoPanel({ machine, cert, members = null, currentUser, onSav
   const canReplace = !!have && rg.allowed && !!onSaveTrialVideo;
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState("");
-  const { st, pick, retry, canRetry } = useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveTrialVideo, replace: !!have, reason,
+  const { st, pick, retry, canRetry, shrink } = useTrialVideoUpload({ machine, members, targetIds, currentUser, onSaveTrialVideo, replace: !!have, reason,
     onSaved: (v) => { setOpen(false); setReason(""); if (onVideo) onVideo(v); } });
-  const busy = tvBusy(st);
+  const busy = tvBusy(st) || !!shrink;
   useWakeLock(busy);
   if (!have && !isAdmin) return null;
   const replaceUi = canReplace && !busy && <ReplaceVideo key={have.fileId} needReason={rg.needReason} reason={reason} onReason={setReason} onPick={pick} disabled={busy} />;
@@ -286,7 +298,7 @@ export function TcVideoPanel({ machine, cert, members = null, currentUser, onSav
           </button>
         )}
       </div>
-      {busy && <Progress st={st} />}
+      {busy && <Progress st={st} sh={shrink} />}
       <Problem st={st} canRetry={canRetry} onRetry={retry} />
       {replaceUi}
       {isAdmin && !have && open && !busy && (

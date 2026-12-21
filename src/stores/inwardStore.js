@@ -119,3 +119,6 @@ export async function deleteInwardByPO(poId) {
   console.info("[inward:deleteByPO] ok");
   return { success: true };
 }
+
+// 2026-12-21 (migration 116) — the same row mapping, for the atomic save (stores/atomicStockStore.js).
+export { toRow as inwardToRow, fromRow as inwardFromRow };

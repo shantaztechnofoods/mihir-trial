@@ -19,9 +19,9 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
-import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
+import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 
-export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
+export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
   outwardLog = [], bomDefs = {}, onSaveTrialTemplate = null, onSetTrialLinks = null, onSetJoinPair = null,   // 2026-12-14 (owner 14:07): + BOM edit → Trial report / Linked machines (migration 105)
   // 2026-10-22 — navigate to another page (e.g. Inventory from the Critical
@@ -641,7 +641,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       }
       createdMachine = mr.machine || null;
     }
-
+    const issuePayload = { bomKey, label: bom.label, units, issued, pending, note: issueNote, date: fmtDate(new Date()), serialNo, destination: finalDest, deptDurations, rackSet: rackSet || null, rackSlot: finalDest === "rack" ? (rackSet ? rackSet.slotId : slot) : null, extraPending: extraJobs, issueId, machineId: createdMachine ? createdMachine.id : null };
+    if (await tryAtomicIssue({ onIssueAtomic, moves, payload: issuePayload, createdMachine, onAbortMachine, onSaved: (saved) => outwardSave.track(saved), onFailed: (msg, err) => { setIssuing(false); issueLock.releaseAfterRender(); onStockIssueFailed?.(bomKey, [err]); setCriticalErr(msg); setShowCPBrief(true); } })) return;   // 2026-12-21 (116, weak point 1): one atomic save (atomicIssue.js); false = local / no 116 → the old moves below
     // Run the deductions and wait for every answer.
     const results = await Promise.all(moves.map((m) =>
       Promise.resolve(handleUpdateStock(m.category, m.code, -m.qty, `BOM: ${bomKey}`))
@@ -677,8 +678,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       return;
     }
 
-    outwardSave.track(onIssue({ bomKey, label: bom.label, units, issued, pending, note: issueNote, date: fmtDate(new Date()), serialNo, destination: finalDest, deptDurations, rackSet: rackSet || null, rackSlot: finalDest === "rack" ? (rackSet ? rackSet.slotId : slot) : null,
-              extraPending: extraJobs, issueId, machineId: createdMachine ? createdMachine.id : null }));   // issuing stays true: no second issue
+    outwardSave.track(onIssue(issuePayload));   // issuing stays true: no second issue
   };
 
   const addItemToBOM = () => {
