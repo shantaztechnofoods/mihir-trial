@@ -20,7 +20,7 @@ import { trialVideoServerOn } from "./trialVideoUpload.js";
 import { tcGridKeyDown } from "./tcGridNav.js";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
-export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null }) {
+export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null, canUploadVideo = null }) {   // canUploadVideo: 2026-12-21 (owner 15:09) Replace video — the upload gate (canFinishTransfer)
   // 2026-12-14 (owner 17:56, approved 17:58) — a NEW Trial → Ready first asks for the trial VIDEO
   // (uploaded to Google Drive); the form opens only after it is saved. A correction (editOnly) shows the
   // saved video with Admin "Replace video". The certificate carries the link (QR code on preview / print).
@@ -563,7 +563,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
 
         <div ref={bodyRef} className="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-5 space-y-4">
           {gate ? (
-            <TcVideoGate machine={machine} members={trialGroup} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo}
+            <TcVideoGate machine={machine} members={trialGroup} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} canUploadVideo={canUploadVideo}
                          video={video} onVideo={setVideo} onBusy={setVideoBusy}
                          onContinue={(skip) => {
                            if (tvValid(video)) setVideoSkip(null);
@@ -578,7 +578,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
               </div>
             )}
             {editOnly && stage === "edit" && (
-              <TcVideoPanel machine={machine} cert={initialCert} members={trialGroup} currentUser={currentUser}
+              <TcVideoPanel machine={machine} cert={initialCert} members={trialGroup} currentUser={currentUser} canUploadVideo={canUploadVideo === true}
                             onSaveTrialVideo={onSaveTrialVideo} video={video} onVideo={setVideo} />
             )}
             {stage === "edit" ? renderEdit() : renderPreview()}
@@ -693,7 +693,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
 }
 
 // Read-only view of an already-saved certificate. Print/PDF never saves.
-export function TrialCertificatePrintModal({ machine, onClose, company = null, currentUser = null, onSaveTrialVideo = null, members = null }) {
+export function TrialCertificatePrintModal({ machine, onClose, company = null, currentUser = null, onSaveTrialVideo = null, members = null, canUploadVideo = false }) {
   // 2026-12-14 (owner 17:56) — the saved trial video (QR on the sheet); Admin can replace it here too.
   const [video, setVideo] = useState(() => tvExisting(machine, members, machine.trialCertificate));   // 2026-12-15 (owner 13:42): joined trial — same video as the group (#633)
   const saved = machine.trialCertificate;
@@ -719,7 +719,7 @@ export function TrialCertificatePrintModal({ machine, onClose, company = null, c
                   className="text-slate-600 hover:text-slate-900 text-xl leading-none px-1 transition-colors">✕</button>
         </header>
         <div className="flex-1 overflow-y-auto bg-slate-200/70 p-3 md:p-6">
-          {(tvValid(video) || (tvCanReplace(currentUser) && onSaveTrialVideo)) && <div className="mb-3"><TcVideoPanel machine={machine} cert={saved} members={members} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} video={video} onVideo={setVideo} /></div>}
+          {(tvValid(video) || (tvCanReplace(currentUser) && onSaveTrialVideo)) && <div className="mb-3"><TcVideoPanel machine={machine} cert={saved} members={members} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} video={video} onVideo={setVideo} canUploadVideo={canUploadVideo === true} /></div>}
           <TcPreviewFrame>
             <TrialCertificateSheet machine={machine} cert={cert} company={company} />
           </TcPreviewFrame>

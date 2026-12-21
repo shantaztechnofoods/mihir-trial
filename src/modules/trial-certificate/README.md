@@ -17,10 +17,10 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `TrialCertificateModal.jsx` | 515 |
 | `TrialCertificateSheet.jsx` | 498 |
 | `trialGroupCert.js` (2026-12-14 owner 13:54 / 13:57: joined trial — pure helpers `tcJoinedMachines` / `tcJoinedSerialsText` / `tcWithGroup`, every serial of the group) | 25 |
-| `trialVideoRules.js` (2026-12-14 owner 17:56 / 17:58: trial video — pure rules: Drive file name `<BOM> <serial> <YYYY-MM-DD>.<ext>`, file check, 8 MB pieces, upload state machine, saved record, QR payload, who may replace) | 200 |
+| `trialVideoRules.js` (2026-12-14 owner 17:56 / 17:58: trial video — pure rules: Drive file name `<BOM> <serial> <YYYY-MM-DD>.<ext>`, file check, 8 MB pieces, upload state machine, saved record, QR payload, who may replace; 2026-12-21 owner 15:09: `tvReplaceGate` / `tvSupersede` / `tvMachineReady` — replace a wrong video, old one kept as superseded) | 270 |
 | `trialVideoUpload.js` (browser uploader: Drive resumable session from Edge Function `trial-video`, bytes PUT straight to Drive with progress, weak-Wi-Fi retry / resume; e2e seam `window.__erpTrialVideo`) | 170 |
 | `trialVideoQr.js` (QR modules / SVG path of the video link, pinned `qrcode-generator@1.4.4`, no network) | 30 |
-| `TcVideoGate.jsx` (`TcVideoGate`: step 1 of Trial → Ready, "Upload trial video" → "Fill trial report"; `TcVideoPanel`: saved video line + Admin "Replace video") | 230 |
+| `TcVideoGate.jsx` (`TcVideoGate`: step 1 of Trial → Ready, "Upload trial video" → "Fill trial report"; `TcVideoPanel`: saved video line + "Replace video"; `ReplaceVideo` (2026-12-21): in-page confirm, reason after Ready) | 300 |
 | `TcVideoQr.jsx` (QR code below the signatures, "Scan to watch the trial video"; nothing for a certificate without a video) | 35 |
 | `TcTemplateFields.jsx` (2026-12-14 owner 14:07: the Standard form drawn from the BOM's trial report template — only enabled fields, custom labels and custom fields; desktop tables + phone steps) | 175 |
 | `TcTemplateSheet.jsx` (2026-12-14 owner 14:07: the A4 sheet of a templated certificate, rendered from its own `templateSnapshot`) | 160 |
@@ -69,7 +69,7 @@ _none checked inside the module — page access is gated by `canView(<nav id>)` 
 The database (RLS policies) is the real enforcer; the UI gates only hide buttons.
 
 ## Audit event types (written by this module or its handlers)
-`trial_video_uploaded`, `trial_video_replaced` (handleSaveTrialVideo, 2026-12-14); `trial_video_skipped` (handleSkipTrialVideo: Drive not connected / server unreachable — never blocks Trial → Ready); `trial_certificate_updated`
+`trial_video_uploaded`, `trial_video_replaced` (handleSaveTrialVideo, 2026-12-14; since 2026-12-21 with old + new file names and the reason); `trial_video_skipped` (handleSkipTrialVideo: Drive not connected / server unreachable — never blocks Trial → Ready); `trial_certificate_updated`
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests
