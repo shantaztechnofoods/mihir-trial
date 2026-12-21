@@ -17,11 +17,49 @@ import { adoptSavedPendingIds } from "./pendingIdAdopt.js";
 // Hardening 2026-12-14: settle() turns a thrown store call into { success:false } so the
 // existing "not saved" toast shows instead of an unhandled rejection that hid the failure.
 import { settle } from "../../utils/settle.js";
+import { loadAtomicStock } from "../../stores/atomicStockLoad.js";
+import { outwardToRow, outwardFromRow } from "../../stores/outwardStore.js";
+import { pendingToRow, pendingFromRow } from "../../stores/pendingStore.js";
 
 export function createOutwardHandlers(shell) {
-  const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, notSaved, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog } = shell;
+  const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, notSaved, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog,
+    applyServerStock, flashStockError } = shell;
 
-  const handleAddOutward = (entry, pending) => {
+  // 2026-12-21 (migration 116, weak point 1) — a BOM issue in ONE database save with a retry key
+  // (bom_issue_atomic): every line out of stock + the outward_log row + the Pending Stock shortfall
+  // rows, all or nothing. Before, the lines moved one by one (handleUpdateStock), then the outward
+  // row and the shortfall rows were saved separately; a dropped network in between left stock gone
+  // with no outward record. BOMDrawer calls this (through OutwardPage) INSTEAD of its own moves:
+  //   { handled:false }                       local mode or no 116 yet → the drawer's old path runs
+  //   { handled:true, success:false, error }  NOTHING moved (the drawer aborts the machine as before)
+  //   { handled:true, success:true, saved }   saved; `saved` goes to handleAddOutward as preSaved
+  // moves: [{ category, code, qty, name }] — the same list the drawer moved one by one.
+  const handleAddOutwardAtomic = async (entry, pending, moves) => {
+    if (!isSupabaseEnabled() || !entry) return { handled: false };
+    const rows = (pending || []).map((p) => ({ ...p, bomKey: entry.ref, bomLabel: entry.label, date: entry.date, issueId: entry.id, serialNo: entry.serialNo || "" }));
+    let atomic;
+    try { atomic = await loadAtomicStock(); } catch { return { handled: false }; }   // not loaded: nothing was sent
+    let r;
+    try {
+      r = await atomic.bomIssueAtomic(atomic.newStockSaveKey("bom"), { moves: (moves || []).map((m) => ({ code: m.code, qty: Number(m.qty) })), outward: outwardToRow(entry), pending: rows.map(pendingToRow) });
+    } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
+    if (r && r.missing) return { handled: false };
+    if (!r || !r.success) {
+      const err = (r && r.error) || "not saved";
+      if (typeof saveFailed === "function") saveFailed("BOM issue", err);
+      if (typeof flashStockError === "function") flashStockError(`${entry.ref}${entry.serialNo ? ` · ${entry.serialNo}` : ""}: ${err}`);
+      reconcileItems();   // show the database stock
+      return { handled: true, success: false, error: err, unknown: !!(r && r.unknown) };
+    }
+    const after = new Map((Array.isArray(r.moves) ? r.moves : []).map((m) => [m.code, m.after_stock]));
+    for (const m of (moves || [])) {
+      if (typeof applyServerStock === "function") applyServerStock(m.category, m.code, -Number(m.qty), `BOM: ${entry.ref}`, after.has(m.code) ? after.get(m.code) : undefined);
+    }
+    return { handled: true, success: true, duplicate: !!r.duplicate,
+             saved: { outward: r.outward ? outwardFromRow(r.outward) : null, pending: (Array.isArray(r.pending) ? r.pending : []).map(pendingFromRow) } };
+  };
+
+  const handleAddOutward = (entry, pending, preSaved = null) => {
     setOutwardLog((prev) => [entry, ...prev]);
     if (entry && entry.rackCrate) {
       logAudit({
@@ -38,7 +76,9 @@ export function createOutwardHandlers(shell) {
     // backoff) and its answer is RETURNED, so the BOM drawer can wait for it
     // and stay open with "Not saved — retry" until it succeeds. Local mode
     // returns a plain { success: true } at once (no change in timing).
-    const outwardSaved = isSupabaseEnabled() ? saveOutwardRow(entry) : { success: true };
+    // 116 — preSaved: the outward row and the shortfall rows are already stored by
+    // handleAddOutwardAtomic (same transaction as the stock); nothing is inserted again.
+    const outwardSaved = preSaved ? { success: true, entry: preSaved.outward } : isSupabaseEnabled() ? saveOutwardRow(entry) : { success: true };
     if (pending && pending.length > 0) {
       const issueId = entry.id;
       const rows = pending.map((p) => ({ ...p, bomKey: entry.ref, bomLabel: entry.label, date: entry.date, issueId, serialNo: entry.serialNo || "" }));
@@ -46,7 +86,7 @@ export function createOutwardHandlers(shell) {
       // Losing these leaves the Pending Stock page empty after a reload, so the
       // shortfall is never chased and the machine sits blocked with no visible
       // reason why.
-      if (isSupabaseEnabled()) settle(bulkCreatePending(rows)).then((r) => {
+      if (isSupabaseEnabled()) settle(preSaved ? { success: true, entries: preSaved.pending } : bulkCreatePending(rows)).then((r) => {
         if (!r.success) {
           saveFailed("Pending bulk-create", r.error);
           flashSaveError("Pending Stock shortfall",
@@ -549,5 +589,5 @@ export function createOutwardHandlers(shell) {
     return { success: true, restored: issuedLines.length };
   };
 
-  return { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine };
+  return { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine, handleAddOutwardAtomic };
 }
