@@ -4,8 +4,11 @@
 // the trial-certificate chunk stay as they were. Layout and flow only: every field, signature, rule and
 // permission is unchanged, and test results are NEVER filled in for the worker (owner-rejected).
 
-// Draft of the Standard / template certificate, per machine, this browser only (the SRM form keeps its own).
-export const tcStdDraftKey = (machineId) => `erp_tc_cert_draft_${machineId}`;
+// Draft of the Standard / template certificate, per machine AND per signed-in user, this browser only (the SRM
+// form keeps its own). Per user: on a shared factory phone one worker's draft (name + signature) never opens
+// under another worker's login.
+export const tcDraftId = (machineId, user) => { const u = user ? String(user.id ?? "").trim() : ""; return u ? `${machineId}_u${u}` : `${machineId}`; };
+export const tcStdDraftKey = (draftId) => `erp_tc_cert_draft_${draftId}`;
 const store = (s) => s || (typeof localStorage !== "undefined" ? localStorage : null);
 export function readStdDraft(machineId, storage = null) {
   try {

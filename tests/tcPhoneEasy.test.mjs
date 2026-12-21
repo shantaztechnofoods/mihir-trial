@@ -29,6 +29,19 @@ test("draft: kept per machine, read back, cleared; an SRM draft is never taken",
   assert.equal(E.readStdDraft(1, bad), null); assert.equal(E.writeStdDraft(1, {}, bad), false); E.clearStdDraft(1, bad);
 });
 
+test("draft: one worker's draft (name + signature) never opens under another login on the same phone", () => {
+  const s = mem();
+  const ravi = { id: "u-ravi", fullName: "Ravi" }, sita = { id: "u-sita", fullName: "Sita" };
+  E.writeStdDraft(E.tcDraftId(6, ravi), { trialByName: "Ravi", trialBySignature: "data:image/svg+xml;ravi" }, s);
+  assert.equal(E.readStdDraft(E.tcDraftId(6, sita), s), null, "Sita does not get Ravi's draft");
+  assert.equal(E.readStdDraft(E.tcDraftId(6, ravi), s).cert.trialByName, "Ravi");
+  assert.equal(E.readStdDraft(E.tcDraftId(7, ravi), s), null, "nor does another machine");
+  assert.equal(E.tcStdDraftKey(E.tcDraftId(6, ravi)), "erp_tc_cert_draft_6_uu-ravi");
+  assert.equal(E.tcDraftId(6, null), "6", "no login (offline dev): per machine");
+  const ez = read("src/modules/trial-certificate/TcPhoneEasy.jsx");
+  assert.doesNotMatch(ez, /StdDraft\((a|c)\.id[,)]/, "every draft read / write / clear is keyed by machine AND user");
+});
+
 test("main signer: the login's name is offered (never a result value)", () => {
   assert.equal(E.tcUserName({ fullName: " Ravi Patel " }), "Ravi Patel");
   assert.equal(E.tcUserName({ full_name: "Sita" }), "Sita");
@@ -76,6 +89,14 @@ test("video shrink plan: only big clips that clearly shrink; 720p on the short s
   assert.equal(S.tvPickMime((m) => m === "video/webm"), "video/webm");
   assert.equal(S.tvPickMime((m) => m.startsWith("video/mp4")), "video/mp4;codecs=avc1.42E01F,mp4a.40.2");
   assert.equal(S.tvPickMime(() => false), "");
+});
+
+test("video shrink: leaving the screen mid-way uploads the ORIGINAL (never a frozen-picture copy)", () => {
+  const src = read("src/modules/trial-certificate/trialVideoShrink.jsx");
+  assert.match(src, /document\.addEventListener\("visibilitychange", onHide\)/, "listens for the screen being hidden");
+  assert.match(src, /onHide = \(\) => \{ if \(!document\.hidden\) return; failed = true;/, "hidden → failed → original");
+  assert.match(src, /document\.removeEventListener\("visibilitychange", onHide\)/, "listener removed in cleanup");
+  assert.match(src, /if \(failed \|\| !parts\.length\) return null;/, "failed → null → the original is uploaded");
 });
 
 test("static: phone helpers load on demand; no result is ever filled in; no 'Next:' label", () => {

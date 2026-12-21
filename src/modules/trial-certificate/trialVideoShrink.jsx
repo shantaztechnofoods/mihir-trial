@@ -45,8 +45,9 @@ function loadMeta(url) {
 export async function shrinkTrialVideo(file, { onProgress, onPlan, isCancelled } = {}) {
   if (!file || !tvShrinkSupported()) return null;
   const url = URL.createObjectURL(file);
-  let ctx = null, rec = null, raf = 0, v = null;
+  let ctx = null, rec = null, raf = 0, v = null, onHide = null;
   const cleanup = () => {
+    try { if (onHide) document.removeEventListener("visibilitychange", onHide); } catch { /* ok */ }
     try { cancelAnimationFrame(raf); } catch { /* ok */ }
     try { if (rec && rec.state !== "inactive") rec.stop(); } catch { /* ok */ }
     try { if (v) { v.pause(); v.removeAttribute("src"); v.load(); } } catch { /* ok */ }
@@ -88,6 +89,10 @@ export async function shrinkTrialVideo(file, { onProgress, onPlan, isCancelled }
       if (!v.ended) raf = requestAnimationFrame(draw);
     };
     v.onended = () => { try { g.drawImage(v, 0, 0, plan.w, plan.h); } catch { /* ok */ } setTimeout(() => { try { rec.stop(); } catch { /* ok */ } }, 120); };
+    // Screen hidden (another app, screen off): requestAnimationFrame stops while the clip keeps playing, so the
+    // recording would get a frozen picture. Stop at once and upload the ORIGINAL instead.
+    onHide = () => { if (!document.hidden) return; failed = true; try { v.pause(); } catch { /* ok */ } try { rec.stop(); } catch { /* ok */ } };
+    document.addEventListener("visibilitychange", onHide);
     v.currentTime = 0;
     rec.start(1000);
     await v.play();

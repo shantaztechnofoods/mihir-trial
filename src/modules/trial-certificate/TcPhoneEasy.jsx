@@ -13,9 +13,9 @@
 import React from "react";
 import { Check } from "lucide-react";
 import { tcMainSignMissing } from "./certRules.js";
-import { clearStdDraft, readStdDraft, tcJourney, tcNextBox, tcReviewRows, tcTypingStep, tcUserName, writeStdDraft } from "./tcPhoneEasy.js";
+import { clearStdDraft, readStdDraft, tcDraftId, tcJourney, tcNextBox, tcReviewRows, tcTypingStep, tcUserName, writeStdDraft } from "./tcPhoneEasy.js";
 
-export { readStdDraft, writeStdDraft, clearStdDraft, tcUserName, tcJourney } from "./tcPhoneEasy.js";
+export { readStdDraft, writeStdDraft, clearStdDraft, tcUserName, tcJourney, tcDraftId } from "./tcPhoneEasy.js";
 // The trial-video shrink (owner 18:18) rides in this same on-demand chunk (TcVideoGate imports it for big files).
 export { shrinkForUpload } from "./trialVideoShrink.jsx";
 
@@ -61,7 +61,7 @@ export const TC_EASY_CSS = [
 export function mount(ref) {
   const a = ref.current;
   if (a.on) {
-    const d = readStdDraft(a.id);
+    const d = readStdDraft(tcDraftId(a.id, a.user));
     if (d) { a.dirtyRef.current = true; a.setCert((p) => ({ ...p, ...d.cert })); a.setEz({ draft: true }); }
     else {
       const nm = tcUserName(a.user);
@@ -70,13 +70,13 @@ export function mount(ref) {
   }
   // Closed after a successful Confirm (the form closes while still saving): the draft is done with.
   // Closed any other way (Cancel, ✕, a failed save then Cancel): the draft stays.
-  return () => { const c = ref.current; if (ref.sub && c.busy && c.on) clearStdDraft(c.id); };
+  return () => { const c = ref.current; if (ref.sub && c.busy && c.on) clearStdDraft(tcDraftId(c.id, c.user)); };
 }
 /** Every change the worker makes is kept on this phone. */
-export function save(a) { if (a.on && a.dirtyRef.current) writeStdDraft(a.id, a.cert); }
+export function save(a) { if (a.on && a.dirtyRef.current) writeStdDraft(tcDraftId(a.id, a.user), a.cert); }
 /** Draft bar → Discard: start again from an empty form (name offered again). */
 export function discard(a) {
-  clearStdDraft(a.id);
+  clearStdDraft(tcDraftId(a.id, a.user));
   a.dirtyRef.current = false;
   const b = a.blank(); const nm = tcUserName(a.user);
   if (nm && !String(b.trialByName || "").trim()) b.trialByName = nm;

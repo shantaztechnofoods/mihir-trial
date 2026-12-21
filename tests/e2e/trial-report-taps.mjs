@@ -130,7 +130,7 @@ const get = (o, path) => path.split(".").reduce((x, k) => (x == null ? x : x[k])
 ok("saved: every typed value at its usual path, signature, name, video", !!cert && Object.entries(vals).every(([k, v]) => get(cert, k) === v)
   && Object.keys(vals).length === 50 && cert.trialByName === myName && String(cert.trialBySignature).includes("<svg") && !!(cert.trialVideo && cert.trialVideo.fileId));
 ok("saved: all 10 check-point ticks", !!cert && ["dbLevel", "ptfeBeltCentre", "ptfeBeltTension", "metalPartCentre", "conveyorSpeed", "tawaAlignment", "roastingTawaAlignment", "roastingStopCentre", "oilPipeCentre", "nutBoltMarking"].every((k) => cert.checkPoints[k] === true));
-ok("draft cleared after a successful confirm", await p.evaluate(() => localStorage.getItem("erp_tc_cert_draft_6")) === null);
+ok("draft cleared after a successful confirm", await p.evaluate(() => Object.keys(localStorage).filter((k) => /^erp_tc_cert_draft_6(_|$)/.test(k)).length === 0));
 console.log(`COUNT  taps=${n.taps} keys=${n.keys} typed=${n.typed} scrolls=${n.scrolls}   (before: taps=76 typed=51 scrolls=17)`);
 ok(`whole job: ≤ 22 screen taps (was 76)`, n.taps <= 22, String(n.taps));
 ok("whole job: ≤ 4 scrolls — only down the long check-point list; never to find a number box (was 17)", n.scrolls <= 4, String(n.scrolls));

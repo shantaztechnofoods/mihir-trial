@@ -701,7 +701,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             <div className="flex gap-2 mt-4">
               <button type="button" autoFocus onClick={() => setDiscardAsk(false)} data-tc-keep-editing
                       className="flex-[2] min-h-[44px] rounded-xl text-[14px] font-black text-white bg-slate-900" style={{ color: "#fff" }}>Keep editing</button>
-              <button type="button" onClick={() => { setDiscardAsk(false); if (easy) easy.clearStdDraft(machine.id); onClose(); }} data-tc-discard
+              <button type="button" onClick={() => { setDiscardAsk(false); if (easy) easy.clearStdDraft(easy.tcDraftId(machine.id, currentUser)); onClose(); }} data-tc-discard
                       className="flex-1 min-h-[44px] rounded-xl text-[14px] font-bold text-red-700 bg-white border border-red-300">Discard</button>
             </div>
           </FocusDialog>
