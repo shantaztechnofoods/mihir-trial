@@ -143,6 +143,35 @@ backup that was not taken from Live going into Live, even with `--live`; a targe
 Supabase or localhost address; no `RESTORE_SERVICE_ROLE_KEY`. A restore into Live needs the
 owner's written "haan" first, and the scratch drill must have passed.
 
+### D2. Quick restore drill on a laptop / dev box (no Supabase project needed, ~1 minute)
+
+`scripts/restore-drill.mjs` (2026-12-21, weak point 3) restores a backup ZIP into a **throw-away local
+PostgreSQL database** built from this repo's migrations, then counts every table and compares the
+counts with the backup's manifest. It never writes to Trial or Live.
+
+1. A local PostgreSQL 15+ must be running (`service postgresql start`). Run as root (the drill uses
+   `su postgres`, like the DB tests) or as a user whose `psql` may create databases.
+2. One ZIP (from the GitHub artifact, or Settings → Download):
+   `node scripts/restore-drill.mjs shantaz-erp-db-<ref>-<date>.zip`
+   Or the newest Supabase-side backup (download only, GET):
+   `SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<key> node scripts/restore-drill.mjs --latest`
+   (the key goes in the environment, never on the command line or in a file in the repo).
+3. It must end with `RESTORE DRILL PASSED — N tables, M rows restored and counted` (exit 0). Every table is
+   listed `OK` or `MISMATCH`; a table the migrations do not create is `MISSING TABLE`; any of these = exit 1.
+4. The drill database (`erp_restore_drill`) is dropped at the end; `--keep` keeps it to look inside,
+   `--db <name>` picks another name.
+
+What it proves: the ZIP is complete (sha256 + manifest), every table fits the current schema, and every
+row loads. What it does not cover: logins (auth.users), stored files and secret keys — see steps 6-8 above.
+
+### Backups that skip now turn RED
+
+* `drive-backup.yml`: a missing `SUPABASE_SERVICE_ROLE_KEY` / `SUPABASE_URL`, Google Drive not connected
+  (no token) or any other stop → the run fails with `::error::Drive backup NOT made — <reason>`.
+  Since 2026-12-21 a run that finished with problems (a table, a file or the ZIP skipped; status `partial`)
+  also fails: `::error::Drive backup only PARTLY made — N problem(s), first: …`.
+* `db-backup.yml`: missing or mismatched settings fail in the first step (unchanged).
+
 ## E. Files
 
 | File | What |
@@ -153,5 +182,6 @@ owner's written "haan" first, and the scratch drill must have passed.
 | `supabase/migrations/094_backup_files_admin_read.sql` | fixes "Backup Now" |
 | `.github/workflows/db-backup.yml`, `scripts/db-backup/offsite.mjs` | off-site GitHub copy |
 | `scripts/restore-from-backup.mjs` | dry run / restore |
+| `scripts/restore-drill.mjs` | restore drill into a throw-away local PostgreSQL + row-count check (D2) |
 | `src/utils/backupHealth.js`, `src/stores/backupHealthStore.js` | red bell alert for Super Admin |
 | `tests/dbBackup.test.mjs`, `tests/dbBackupTrial.test.mjs`, `tests/db/095_db_backup_tests.sql` | tests |

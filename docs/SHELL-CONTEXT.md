@@ -44,6 +44,7 @@ PR that adds keys to the shell object, and set the module's
 | 6 | modules/c-bom-issue | `authCanDo`, `handovers`, `outwardLog`, `saveFailed` (module-level helper in App.jsx, shell API) |
 | 7 | modules/c-pending-jobs | `issuePendingRef`, `pendingHandoverItems`, `receivePartRef`, `sendWhatsApp` — and `shell.call` name `inventory.addOutward` |
 | 8 | modules/c-machine-tracker | `attachments`, `releaseBusyRef`, `rtMach`, `setBomOpenRequest`, `stuckRepairDoneRef`, `transferringRef` — and the first `hooks.js` (`useMachineTrackerHooks`) |
+| 9 | fix/weak-points-1221 (migration 116) | `applyServerStock` — show a stock the database already moved inside an atomic save (Inward, BOM issue, Pending fulfil); used by inward, outward, pending-stock |
 
 ## A module's `handlers.js`
 
