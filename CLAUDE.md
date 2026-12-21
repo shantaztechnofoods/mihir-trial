@@ -24,6 +24,9 @@ Follow `docs/PRODUCT-MASTER-STANDARDS.md` (owner 2026-12-21 19:02) and its linke
 `docs/DEVELOPMENT-SPEED-PROTOCOL.md` on every task: classify FAST / STANDARD / DEEP; max 2 heavy agents;
 preflight before push; **every LIVE release needs the owner's separate explicit approval** (overrides the
 2026-12-21 18:45 auto-promote rule); log each task in `docs/perf/dev-lead-times.csv`.
+Use skills and plugins on every task as `docs/SKILLS-AND-PLUGINS-PROTOCOL.md` says (owner 2026-12-21 19:16):
+load the applicable ones from `docs/SKILLS-REGISTRY.md` before implementation; every report ends with
+`Skills/plugins used:`.
 
 ### Required tools on every task (owner 2026-12-14 14:48)
 
