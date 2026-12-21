@@ -216,3 +216,6 @@ export async function clearAllPending() {
   console.info("[pending:clearAll] ok");
   return { success: true };
 }
+
+// 2026-12-21 (migration 116) — the same row mapping, for the atomic save (stores/atomicStockStore.js).
+export { toRow as pendingToRow, fromRow as pendingFromRow };

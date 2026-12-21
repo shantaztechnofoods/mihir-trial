@@ -4,7 +4,7 @@
   "frozen": false,
   "liveLock": false,
   "requiresCore": 1,
-  "requiresShell": 6,
+  "requiresShell": 9,
   "exports": [
     "OutwardPage"
   ],
@@ -35,11 +35,13 @@
   "ownHandlers": [
     "handleAbortMachineCreate",
     "handleAddOutward",
+    "handleAddOutwardAtomic",
     "handleCreateMachine",
     "handleRemoveRackMachine",
     "raiseNotIssuedJobs"
   ],
   "stores": [
+    "stores/atomicStockLoad.js",
     "stores/machinesStore.js",
     "stores/outwardStore.js",
     "stores/pendingItemsStore.js",
@@ -99,7 +101,8 @@
     "026_items_critical",
     "052_pending_item_outward",
     "062_harden_load_indexes",
-    "074_dev_audit_safety"
+    "074_dev_audit_safety",
+    "116_atomic_stock_saves"
   ],
   "edgeFunctions": [],
   "serverless": [],

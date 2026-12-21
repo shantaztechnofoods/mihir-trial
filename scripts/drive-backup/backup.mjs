@@ -432,10 +432,18 @@ async function main() {
   await runUpdate({ status: problems.length ? "partial" : "ok", finished_at: new Date().toISOString(), summary, drive_url: driveUrl, zip_path: zipPath, error: problems.length ? `${problems.length} problem(s): ${problems[0]}` : null });
   log("done", JSON.stringify(summary));
   if (problems.length) console.warn(problems.join("\n"));
+  // 2026-12-21 (weak point 3, owner 18:36) — a run that skipped files / tables or the ZIP is
+  // recorded as "partial" AND turns the GitHub run RED, so a half backup never looks green.
+  if (problems.length) {
+    console.error(`::error::Drive backup only PARTLY made — ${problems.length} problem(s), first: ${problems[0]}`);
+    process.exitCode = 1;
+  }
 }
 
 main().catch(async (e) => {
   console.error(e);
+  // weak point 3 — e.g. "Drive token: Google Drive is not connected yet": a red run with the reason on top.
+  console.error(`::error::Drive backup NOT made — ${String((e && e.message) || e).slice(0, 300)}`);
   try { await runUpdate({ status: "failed", finished_at: new Date().toISOString(), error: String(e.message || e).slice(0, 1000) }); } catch { /* ignore */ }
   process.exit(1);
 });

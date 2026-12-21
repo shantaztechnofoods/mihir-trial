@@ -66,6 +66,7 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 49 | Release ON HOLD needs a written reason of 3+ letters, saved in history and the audit log; every logged-in user may release (2026-12-09) | locked |
 | 50 | Trial Certificate sign-off: the main signer (Machine Set and Trial By, name + signature) is required to confirm; optional Check By Service Engineer and Assisted By (Technician); reports show only who signed (2026-12-09) | locked |
 | 51 | No mistake may reach Live. Every change must pass the static safety check (undefined names), unit tests, build, and a smoke e2e that opens every main page and every Machine Tracker card for each role, BEFORE Live promotion. Fast mode may skip waiting for the full e2e only for the Trial merge — never for Live. (2026-12-14) | locked |
+| 52 | Every LIVE deployment needs the owner's separate, explicit approval for that one release: the promote script refuses unless LIVE_APPROVAL holds the owner's dated words and LIVE_APPROVAL_SHA is the exact Trial main commit approved; the protection is permanent (2026-12-21) | locked |
 
 Rule 51 source: owner in chat, 2026-12-14 14:40 (after the 14:39 Live incident, PR #617 "TrialGroupControls is not
 defined"): "गलती हो ही ना वैसा काम करो, गलती तो करनी ही नहीं है, और कभी हो ही ना सके उसके लिए काम कर लो। ओनर एमडी में डाल दो, आपको ये पढ़ के ही काम करना है".
@@ -73,6 +74,14 @@ Enforced by: `scripts/check-undefined.mjs` (step "Static safety check" in the `c
 `tests/checkUndefined.test.mjs` inside `npm test`, so the Live repo's `npm test` runs it on every promotion),
 `npm test`, `npm run build`, and `tests/e2e/page-smoke.mjs` (always picked by `scripts/e2e-pick.py` for any app-code change;
 every main page + every Machine Tracker card list for admin, production head and staff).
+
+Rule 52 source: owner in chat, 2026-12-21 19:00: "Every LIVE deployment requires separate, explicit owner approval."
+and 19:11: "Keep the LIVE approval protection permanently. Do not remove it. Ensure approval is specific to each
+release. Preserve all existing integrations, architecture and release workflow exactly as they are."
+It supersedes the 18:45 auto-promote rule (`docs/OWNER-DECISIONS.md`). Enforced by: `scripts/promote-to-live.sh`
+(exits 3 before any write unless `LIVE_APPROVAL` + `LIVE_APPROVAL_SHA` match), `tests/permanentStandards.test.mjs`
+(order + behaviour test with stubbed gh/git), and `scripts/logic-lock.mjs` (the script, the test and the standards
+docs are lock files). Rejected UI features: `docs/UI-UX-DESIGN-STANDARDS.md` (owner chat decisions 2026-12).
 
 ## Process rules
 

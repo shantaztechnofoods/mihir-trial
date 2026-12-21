@@ -207,3 +207,6 @@ export async function changeMachineSerial({ machineId, oldSerial, newSerial, rea
   if (error) { console.error("[outward:changeMachineSerial] failed", error); return { success: false, error: error.message || "Serial not changed" }; }
   return { success: true, result: data || null };
 }
+
+// 2026-12-21 (migration 116) — the same row mapping, for the atomic save (stores/atomicStockStore.js).
+export { toRow as outwardToRow, fromRow as outwardFromRow };

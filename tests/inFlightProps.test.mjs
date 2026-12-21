@@ -43,6 +43,8 @@ const ALLOW = {
   handleDeleteChecklistTemplate: "Switch-off through handleUpdateChecklistTemplate; also used by the FROZEN BOMDrawer checklist editor.",
   // ── Not frozen, safe without a handler lock ──
   handleAddInward: "InwardPage submitLock (useInFlightLock) holds Submit; a per-item key would drop a real second inward of the same item. Its save is retried + duplicate-safe (hunt #4, 2026-12-17).",
+  handleInwardSave: "InwardPage submitLock (useInFlightLock) holds Submit (2026-12-21, migration 116); a per-item key would drop a real second inward of the same item. Its database save carries its own retry key, so a retried answer never adds stock twice.",
+  handleAddOutwardAtomic: "BOM issue (FROZEN issue flow): BOMDrawer issue lock (useInFlightLock) holds the button (2026-12-21, migration 116); one atomic database save with its own retry key.",
   handleInwardComplete: "InwardPage submitLock (useInFlightLock) holds Submit; a per-item key would drop a real second inward of the same item.",
   handleReceivePO: "Own in-flight set: receivingRef.current.add(id) refuses a second receive of the same PO until the first finishes.",
   handleFollowUpDone: "Synchronous (wrapping makes it return a Promise); the follow-up modal closes on the first tap.",

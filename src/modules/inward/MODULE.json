@@ -4,7 +4,7 @@
   "frozen": false,
   "liveLock": false,
   "requiresCore": 1,
-  "requiresShell": 3,
+  "requiresShell": 9,
   "exports": [
     "InwardPage"
   ],
@@ -19,9 +19,11 @@
   "ownHandlers": [
     "handleAddInward",
     "handleInwardComplete",
+    "handleInwardSave",
     "handleUndoStockEntry"
   ],
   "stores": [
+    "stores/atomicStockLoad.js",
     "stores/inwardStore.js",
     "stores/localDate.js",
     "stores/pendingStore.js"
@@ -68,7 +70,8 @@
     "011_inventory_engine_items",
     "012_stock_movements",
     "013_record_stock_movement",
-    "074_dev_audit_safety"
+    "074_dev_audit_safety",
+    "116_atomic_stock_saves"
   ],
   "edgeFunctions": [],
   "serverless": [],
