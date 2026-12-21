@@ -73,7 +73,9 @@ import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
-import { joinedGroupWaitMessage } from "./machineJoinRules.js";   // 2026-12-21 (owner 12-18 19:08): a joined group goes to Ready only when every machine is accepted in Trial
+import { joinedGroupWaitMessage } from "./machineJoinView.js";   // 2026-12-21 (owner 12-18 19:08): a joined group goes to Ready only when every machine is accepted in Trial
+import { TrialGroupBadge } from "./TrialGroupControls.jsx";   // 2026-12-21 13:36 (owner): the joined line on the My work cards too
+import { joinedCardReducer, joinedCardElement } from "./JoinedGroupCard.jsx"; import { memberHidesReadyFinish, mergedGroupOf } from "./machineJoinView.js";   // 2026-12-21 13:42 (owner): one card per join group in Active Builds
 import { DispatchButton, DispatchPanel, isDispatched } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
@@ -1846,7 +1848,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
-          <MyWorkPanel today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
+          <MyWorkPanel renderJoined={(jm) => <TrialGroupBadge machine={jm} machineLog={machineLog} bomDefs={bomDefs} />} today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
                        rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
@@ -3533,6 +3535,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             );
             const cardHold = holdInfo(machine, allUsers); const tl = timelineFlags({ machine, hold: cardHold, handover: machineHandover(machine), nowMs: nowTick });   // 2026-12-14 13:37 (owner): stuck-stage pills, display only
             const cardRemarks = isComplete ? [] : machineRemarks({ machine, items: pendingHandoverItems, checklistResponses });
+            const member = mergedGroupOf(tabList.slice(0, cardRows.shown), machine);   // 2026-12-21 13:42 (owner): drawn inside ONE joined card (JoinedGroupCard)
 
             return (
               <div key={machine.id} data-mt-mid={machine.id} className={`mt-card mt-list-card overflow-hidden${isComplete ? " mt-card-ready" : ""}`}>
@@ -3642,7 +3645,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             <LeadIcon e="▶" />Release hold{/* 2026-12-17 10:56 (owner: one name per action, review item 1) */}
                           </button>
                       )}
-                      {!isComplete && nextDepartment(machine.currentDepartment || machine.stage) && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer && (
+                      {!isComplete && nextDepartment(machine.currentDepartment || machine.stage) && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer && !memberHidesReadyFinish(member, nextDepartment(machine.currentDepartment || machine.stage)) && (
                         <button data-needs-net onClick={() => openFinishModal(machine)} data-act="main"
                                 className={`font-black text-white rounded-lg transition-all ${isFloorLogin ? "text-[14px] px-5 py-2.5" : "text-[11px] px-3 py-1.5"}`}
                                 style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
@@ -4259,7 +4262,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 })()}
               </div>
             );
-          }} />)}
+          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal }))}{/* 2026-12-21 13:42 (owner): one card per join group */}
           {cardRows.more > 0 && (
             <div ref={cardRows.sentinelRef} data-more-rows={cardRows.more} className="text-center text-[12px] py-3" style={{ color: "var(--text-dim)" }}>
               <MoreRowsNote rows={cardRows} />

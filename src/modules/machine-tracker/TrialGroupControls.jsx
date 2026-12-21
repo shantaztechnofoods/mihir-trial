@@ -9,23 +9,44 @@ import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import { toast } from "../../shared/ui/toast.js";
 import { inTrialAccepted, trialGroupPartners, trialJoinCandidates, canJoinTrialGroup, canLeaveTrialGroup, canLeavePartlySentTrialGroup, machineShortLabel, trialGroupUnscoped, TRIAL_GROUP_MAX } from "./trialGroupRules.js";
 import { failText } from "./failText.js";
-import { canShowJoinMachine, machineJoinCandidates, canLeaveMachineGroup, isPairedMachine, machineJoinLabel } from "./machineJoinRules.js";   // 2026-12-21 (owner 12-18 19:08 / 12-21 11:38): paired BOMs + join any Active Build
+import { canLeaveMachineGroup, isPairedMachine, machineJoinLabel } from "./machineJoinRules.js"; import { canShowJoinMachine, machineJoinCandidates } from "./machineJoinView.js";   // 2026-12-21 (owner 12-18 19:08 / 12-21 11:38): paired BOMs + join any Active Build
 import { serialEndingMatch, SERIAL_MATCH_MIN } from "./trialGroupRules.js";
 import { bomJoinPartnerKey } from "../../utils/bomJoinPair.js";
+import { jumpToMachineCard } from "./joinedJump.js";   // 2026-12-21 13:36 (owner): tap "Joined with:" → the partner card
+import { joinedWhere } from "./machineJoinView.js";
 
 const CHIP = "text-[12px] font-bold px-3 min-h-[44px] inline-flex items-center gap-1 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed";   // 2026-12-21: 12px text, 44px tap target
 const LINK = { background: "rgba(79,70,229,0.08)", border: "1px solid rgba(79,70,229,0.35)", color: "#4338ca" };
 
-/** "Joined with TM15 · THEPLA MAKING MACHINE (SZTM6000625)" — shown on every machine of a joined group, any stage.
- *  2026-12-21 (owner): model key + model name + serial, not only the serial (paired machines share one serial). */
+/** "Joined with: TM15 · THEPLA MAKING MACHINE (SZTM6000625) — now in Electrical" — one line per partner, on every
+ *  machine of a joined group, any stage, every department.
+ *  2026-12-21 (owner): model key + model name + serial, not only the serial (paired machines share one serial).
+ *  2026-12-21 13:36 (owner): prominent on the card, with the partner's department; a tap scrolls to the partner card
+ *  and highlights it (joinedJump.js); ≥ 12 px text, ≥ 44 px tap target, full card width so it fits a phone. */
 export function TrialGroupBadge({ machine, machineLog, bomDefs = null }) {
   const partners = trialGroupPartners(machineLog, machine);
   if (!machine || !machine.trialGroupId || !partners.length) return null;
+  const go = async (x) => {
+    const found = await jumpToMachineCard(x.id);
+    if (!found) toast.info(`${machineJoinLabel(x, bomDefs)}`, { description: `Not in this list — it is ${joinedWhere(x)}.` });
+  };
   return (
-    <span data-trial-joined={machine.id} className="inline-flex items-center gap-1 text-[12px] font-black px-2.5 py-1.5 rounded-lg border min-w-0 max-w-full" style={LINK}
-          title="Joined — one Trial Certificate covers these machines and they go to Ready together">
-      <span aria-hidden="true">🔗</span><span className="min-w-0" style={{ overflowWrap: "anywhere" }}>Joined with {partners.map((p) => machineJoinLabel(p, bomDefs)).join(", ")}</span>
-    </span>
+    <div data-trial-joined={machine.id} className="flex flex-col gap-1.5 min-w-0 w-full" style={{ flexBasis: "100%", gridColumn: "1 / -1" }}
+         title="Joined — one Trial Certificate covers these machines and they go to Ready together">
+      {partners.map((x) => (
+        <button key={x.id} type="button" data-trial-joined-partner={x.id} onClick={() => go(x)}
+                className="w-full text-left rounded-xl border px-3 py-2 flex items-center gap-2 min-w-0 hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-600"
+                style={{ ...LINK, minHeight: 44, borderWidth: 1.5 }}
+                aria-label={`Joined with: ${machineJoinLabel(x, bomDefs)}, now ${joinedWhere(x)}. Show that machine.`}>
+          <span aria-hidden="true" className="text-[16px] shrink-0">🔗</span>
+          <span className="min-w-0 flex-1 text-[12px] leading-snug" style={{ overflowWrap: "anywhere" }}>
+            <span className="font-black">Joined with: </span><span className="font-bold">{machineJoinLabel(x, bomDefs)}</span>
+            <span className="font-semibold text-slate-600" data-trial-joined-where={x.id}> — now {joinedWhere(x)}</span>
+          </span>
+          <span aria-hidden="true" className="shrink-0 text-[12px] font-black">Show ›</span>
+        </button>
+      ))}
+    </div>
   );
 }
 

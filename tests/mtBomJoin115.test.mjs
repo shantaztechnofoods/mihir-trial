@@ -21,7 +21,7 @@ mock.module(new URL("../src/supabase/client.js", import.meta.url).href, {
 });
 
 const P = await import("../src/utils/bomJoinPair.js");
-const J = await import("../src/modules/machine-tracker/machineJoinRules.js");
+const J = { ...(await import("../src/modules/machine-tracker/machineJoinRules.js")), ...(await import("../src/modules/machine-tracker/machineJoinView.js")) };
 const { createMachineJoinHandlers } = await import("../src/modules/machine-tracker/machineJoinHandlers.js");
 const { createTrialGroupHandlers, finishTrialWithGroup } = await import("../src/modules/machine-tracker/trialGroupHandlers.js");
 const { createBomJoinPairHandlers } = await import("../src/modules/bom/bomJoinPairHandlers.js");
@@ -55,6 +55,30 @@ test("BOM pairing: mirrored pair id, partner lookup, options, problems, apply", 
   assert.equal(P.bomJoinPartnerKey({ A: { joinPairGroup: "g" }, B: { joinPairGroup: "g", retiredAt: "x" } }, "A"), "");
 });
 
+test("joined line says where the partner is now (owner 2026-12-21 13:36)", () => {
+  assert.equal(J.joinedWhere(M(1, "TR15", "S", "Electrical")), "in Electrical");
+  assert.equal(J.joinedWhere(M(1, "TR15", "S", "Mechanical", { pendingHandoverId: 3 })), "in Mechanical (handing over)");
+  assert.equal(J.joinedWhere(M(1, "TR15", "S", "Ready", { status: "completed" })), "in Ready");
+  assert.equal(J.joinedWhere(M(1, "TR15", "S", "BOM Issued")), "on the rack");
+  assert.equal(J.joinedWhere(M(1, "TR15", "S", "Ready", { status: "completed", dispatch: { gatePassNo: "GP-1" } })), "dispatched");
+});
+
+test("merged card rows: one row per join group present in the list, members in issue order (owner 13:42)", () => {
+  const { joinedCardRows, memberHidesReadyFinish } = J;
+  const list = [M(3, "B", "s3", "Mechanical", { trialGroupId: "g" }), M(2, "X-1", "s2", "Assembly"), M(1, "A", "s1", "Trial", { trialGroupId: "g" }), M(4, "C", "s4", "Trial", { trialGroupId: "h" })];
+  const rows = joinedCardRows(list);
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[0].members.map((m) => m.id), [1, 3], "members in issue order, at the place of the first one listed");
+  assert.equal(rows[1].machine.id, 2);
+  assert.equal(rows[2].machine.id, 4, "a group with one member in the list stays a normal card");
+  assert.equal(memberHidesReadyFinish({ groupId: "g" }, "Ready"), true);
+  assert.equal(memberHidesReadyFinish({ groupId: "g" }, "Trial"), false);
+  assert.equal(memberHidesReadyFinish(null, "Ready"), false);
+  assert.deepEqual(J.mergedGroupOf(list, list[0]), { groupId: "g" });
+  assert.equal(J.mergedGroupOf(list, list[3]), null, "alone in the list: a normal card");
+  assert.equal(J.mergedGroupOf(list, list[1]), null);
+});
+
 test("chip label names the model, not only the serial", () => {
   const tr = M(2, "TR15", "SZTM6000625", "Trial");
   assert.equal(J.machineJoinLabel(M(1, "TM15", "SZTM6000625", "Trial"), defs()), "TM15 · THEPLA MAKING MACHINE (SZTM6000625)");
@@ -81,10 +105,11 @@ test("paired auto-join plan: same serial + paired BOM, rack machines included, e
 
 test("join list: unpaired, not-joined Active Builds machines in ANY department; paired / joined / rack / Ready / sent left out", () => {
   const d = defs();
-  const me = M(1, "M-10", "SZKM10A", "Mechanical");
+  const me = M(1, "M-10", "SZKM10A", "Trial");
   const log = [
     me,
     M(2, "R-10", "SZKR10A", "Electrical"),
+    M(12, "X-1", "SZX9", "Mechanical"),
     M(3, "X-1", "SZX1", "Assembly"),
     M(4, "X-1", "SZX2", "Trial", { pendingHandoverId: 9 }),           // sent on to Ready
     M(5, "TR15", "SZTM6000625", "Trial"),                              // paired BOM
@@ -95,17 +120,22 @@ test("join list: unpaired, not-joined Active Builds machines in ANY department; 
     M(10, "R-10", "SZKR10D", "Mechanical", { pendingHandoverId: 11 }), // being handed over Mechanical → Electrical: still Active Build
   ];
   const ids = J.machineJoinCandidates(log, me, d, { endingMatch: serialEndingMatch }).map((r) => r.machine.id).sort((a, b) => a - b);
-  assert.deepEqual(ids, [2, 3, 10]);
+  assert.deepEqual(ids, [2, 3, 10, 12]);
   const row = J.machineJoinCandidates(log, me, d).find((r) => r.machine.id === 2);
   assert.equal(row.dept, "Electrical");
   assert.equal(J.canShowJoinMachine(log, M(5, "TR15", "S", "Trial"), d), false, "paired BOM: no Join machine");
   assert.equal(J.canShowJoinMachine(log, M(11, "X-1", "S", "Assembly", { holdActive: true }), d), false, "on hold: no Join");
   assert.equal(J.canShowJoinMachine(log, M(8, "X-1", "S", "BOM Issued"), d), false, "rack: no Join");
+  assert.equal(J.canShowJoinMachine(log, M(12, "X-1", "SZX9", "Mechanical"), d), false, "the button stays on the Trial card (compact phone cards); the list covers every department");
+  assert.equal(J.canShowJoinMachine(log, M(1, "M-10", "SZKM10A", "Trial", { pendingHandoverId: 4 }), d), false, "sent on from Trial: no Join");
+  const cross = [M(31, "M-10", "a", "Mechanical", { trialGroupId: "x" }), M(32, "R-10", "b", "Trial", { trialGroupId: "x" })];
+  assert.equal(J.canShowJoinMachine(cross, cross[0], d), false, "joined, but no machine can be joined: no Join (owner 13:42)");
+  assert.equal(J.canShowJoinMachine([...cross, M(33, "X-1", "c", "Assembly")], cross[0], d), true, "a joined machine in any department may add a 3rd when one is eligible");
   // group of 3 is full; group of 2 may add one
   const full = [M(1, "M-10", "a", "Trial", { trialGroupId: "g" }), M(2, "R-10", "b", "Mechanical", { trialGroupId: "g" }), M(3, "X-1", "c", "Assembly", { trialGroupId: "g" }), M(4, "X-1", "d", "Assembly")];
   assert.equal(J.canShowJoinMachine(full, full[0], d), false);
   assert.deepEqual(J.machineJoinCandidates(full, full[0], d), []);
-  assert.deepEqual(J.machineJoinCandidates(full.slice(1), full[1], d).map((r) => r.machine.id), [4]);
+  assert.deepEqual(J.machineJoinCandidates([full[0], full[1], full[3]], full[1], d).map((r) => r.machine.id), [4]);
 });
 
 test("unjoin rule across departments; never on a paired machine; not after one is sent to Ready", () => {
@@ -226,7 +256,13 @@ test("wiring: App, BOM edit + create, MachinePage wait, controls, store, migrati
   assert.ok(mp.split("\n").length <= 5800, "MachinePage.jsx stays under its 5800-line cap");
   const tgc = readSrc("src/modules/machine-tracker/TrialGroupControls.jsx");
   assert.match(tgc, /if \(paired\) return badge;/, "paired machine: no Join / Unjoin");
-  assert.match(tgc, /Joined with \{partners\.map\(\(p\) => machineJoinLabel\(p, bomDefs\)\)/);
+  assert.match(tgc, /<span className="font-black">Joined with: <\/span><span className="font-bold">\{machineJoinLabel\(x, bomDefs\)\}<\/span>/);
+  assert.match(tgc, /— now \{joinedWhere\(x\)\}/);
+  assert.match(tgc, /data-trial-joined-partner=\{x\.id\} onClick=\{\(\) => go\(x\)\}/);
+  assert.match(mp, /\}\} \/>\)\.reduce\(joinedCardReducer\(tabList\.slice\(0, cardRows\.shown\)\), \[\]\)\.map\(joinedCardElement\(\{ bomDefs, canFinish: canFinishTransfer\(canDo\) && !!onFinishTransfer, onFinishReady: openFinishModal \}\)\)\}/);
+  assert.match(mp, /const member = mergedGroupOf\(tabList\.slice\(0, cardRows\.shown\), machine\);/);
+  assert.match(mp, /!memberHidesReadyFinish\(member, nextDepartment\(machine\.currentDepartment \|\| machine\.stage\)\)/);
+  assert.match(mp, /<MyWorkPanel renderJoined=\{\(jm\) => <TrialGroupBadge machine=\{jm\}/);
   assert.match(tgc, /min-h-\[44px\]/);
   assert.match(readSrc("src/stores/bomsStore.js"), /joinPairGroup:\s+typeof r\.join_pair_group === "string"/);
   const st = readSrc("src/stores/machineJoinStore.js");
