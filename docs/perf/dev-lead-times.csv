@@ -2,3 +2,4 @@ date,task,mode,dev_min,test_min,ci_min,review_fix_min,wait_min,trial_ready_at,ow
 2026-12-21,#718 replace trial video,STANDARD,32(M),incl,18(M),3(M),0,16:02,0,16:06,y,0,0,0,baseline; request 15:09
 2026-12-21,#714 dispatch to Live + mig 114,DEEP,0,0,5(M),0,15(M) live-db sign-in,already,0,15:41,y,0,0,0,baseline
 2026-12-21,#717 BOM join + merged card + mig 115,DEEP,~120(E),incl,~40(M),~111(M),~25(M) owner prompt,17:11,0,17:34,n,2,1,0,baseline; ~6h total
+2026-12-21,module knowledge files + preflight.sh,FAST,~45(E),3(M) preflight,pending,0,0,,,,,,,,docs/scripts only; based on PR #721
