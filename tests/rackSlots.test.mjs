@@ -475,7 +475,7 @@ test("App: trial certificate confirmation-only gate, edit-later path, On Hold fi
   // handover_narration_when_over); see tests/trialCertRules.test.mjs.
   assert.match(app, /data-cert-submit\n\s+disabled=\{busy \|\| !confirmed \|\| !!reasonBlock\}/);
   // 2026-12-07 — plus bomDef / machineLog (SRM form per BOM, copy-from-last, median hints).
-  assert.match(app, /function TrialCertificateModal\(\{ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = \[\], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null \}\)/);   // 2026-12-14 (owner 13:54): + trialGroup (joined Trial machines, migration 104); (owner 17:56): + currentUser, onSaveTrialVideo, onSkipTrialVideo (trial video)
+  assert.match(app, /function TrialCertificateModal\(\{ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = \[\], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null, canUploadVideo = null \}\)/);   // 2026-12-14 (owner 13:54): + trialGroup (joined Trial machines, migration 104); (owner 17:56): + currentUser, onSaveTrialVideo, onSkipTrialVideo (trial video); 2026-12-21 (owner 15:09): + canUploadVideo (Replace video gate)
   assert.match(app, /onSubmit=\{trialCertModal\.editOnly \? saveTrialCertificate : submitTrialCertificate\}/);
   assert.match(app, /const handleUpdateTrialCertificate = async \(machineId, cert\) => \{/);
   assert.match(app, /data-cert-edit onClick=\{\(\) => setTrialCertModal\(\{ machine, editOnly: true \}\)\}/);

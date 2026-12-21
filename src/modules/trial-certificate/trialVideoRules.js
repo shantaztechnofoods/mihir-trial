@@ -216,3 +216,55 @@ export const tvGateOn = ({ editOnly, serverOn }) => !editOnly && !!serverOn;
 
 /** Who may replace a saved video: Admin or Super Admin (owner 17:56 "Admin can replace the video later"). */
 export const tvCanReplace = (user) => isAdminUser(user);
+
+// ── Replace a wrong video (owner 2026-12-21 15:09) ──────────────────────────
+// "If the wrong video was uploaded by mistake, the user can remove it and upload the correct one in its place."
+// Before Ready: whoever could upload (Machines → Finish & Transfer, or Admin) may replace.
+// After Ready: Admin / Super Admin only, and a reason is required.
+// The old file is NEVER deleted from Google Drive; the saved record lists it under `superseded` and the
+// screens, the QR code and the print only ever use the top-level (current) link.
+export const TV_REASON_MIN = 3;
+export const TV_REPLACE_CONFIRM_TEXT = "Replace this video? The old video will no longer be shown. It stays saved in Google Drive.";
+export const TV_REPLACE_NO_PERMISSION_TEXT = "You do not have permission to replace the trial video.";
+export const TV_REPLACE_READY_ADMIN_TEXT = "The machine is Ready: only Admin can replace the trial video.";
+export const TV_REPLACE_REASON_TEXT = "Write the reason for replacing the video (3 letters or more).";
+
+/** Is the machine Ready (same test as readyPopup.isReadyMachine)? */
+export const tvMachineReady = (m) => !!m && (m.status === "completed" || m.stage === "Ready");
+
+/**
+ * May this user replace the saved video? → { allowed, needReason, error }.
+ * canUpload: the same gate as the first upload (canFinishTransfer(canDo)).
+ * ready: the machine (or any machine of its joined trial) is Ready.
+ */
+export function tvReplaceGate({ user, canUpload = false, ready = false }) {
+  const admin = isAdminUser(user);
+  if (ready) return { allowed: admin, needReason: true, error: admin ? "" : TV_REPLACE_READY_ADMIN_TEXT };
+  const allowed = admin || !!canUpload;
+  return { allowed, needReason: false, error: allowed ? "" : TV_REPLACE_NO_PERMISSION_TEXT };
+}
+
+/** A usable reason ("" when too short). */
+export const tvReason = (s) => { const t = String(s ?? "").replace(/\s+/g, " ").trim(); return t.length >= TV_REASON_MIN ? t.slice(0, 300) : ""; };
+
+/**
+ * The new saved record when `next` replaces `old`: the current video is `next`; `old` (and anything it had
+ * replaced before) is kept under `superseded`, newest first — never shown, never deleted.
+ */
+export function tvSupersede(old, next, { user = null, reason = "", nowIso = new Date().toISOString() } = {}) {
+  const n = tvValid(next);
+  if (!n) return null;
+  const o = tvValid(old);
+  const { superseded: _drop, ...clean } = n;
+  if (!o) return clean;                                         // nothing to replace: the plain record
+  if (String(o.fileId) === String(n.fileId)) return o;          // same file again: nothing changes
+  const { superseded: prior, ...oldClean } = o;
+  const entry = {
+    ...oldClean,
+    supersededAt: nowIso,
+    supersededBy: (user && (user.name || user.fullName || user.full_name || user.email)) || "",
+    supersededById: (user && user.id) || null,
+    ...(String(reason || "").trim() ? { reason: String(reason).trim() } : {}),
+  };
+  return { ...clean, superseded: [entry, ...(Array.isArray(prior) ? prior : [])].slice(0, 20) };
+}
