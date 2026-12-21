@@ -1896,7 +1896,8 @@ tbody tr:hover {
     align-items: flex-start;
   }
   /* Row one: burger + title, title now free to use the space that is left. */
-  div:has(> .nav-menu-btn) > .flex-1 {
+  /* perf/lag-fix-1221: same elements, same specificity, written without a selector part AFTER :has() (Chrome then restyled ~270 elements on every DOM insert). Was: div:has(> .nav-menu-btn) > .flex-1 */
+  div > .nav-menu-btn ~ .flex-1, div > .flex-1:has(~ .nav-menu-btn), div > .flex-1.nav-menu-btn {
     flex: 1 1 0%;
     min-width: 0;
     align-self: center;
@@ -1953,8 +1954,9 @@ tbody tr:hover {
    icon vertically and do not need it. Applied up to 1180px, because the tablet
    lays these out three- and four-up and hits the same wall. */
 @media (max-width: 1180px) {
-  .hover-lift:has(> .absolute.top-4.right-4) > .uppercase,
-  .card-hover:has(> .absolute.top-4.right-4) > .uppercase {
+  /* perf/lag-fix-1221: same elements, same specificity, written without a selector part AFTER :has() (Chrome then restyled ~270 elements on every DOM insert). Was: .hover-lift / .card-hover:has(> .absolute.top-4.right-4) > .uppercase */
+  .hover-lift > .absolute.top-4.right-4 ~ .uppercase, .hover-lift > .uppercase:has(~ .absolute.top-4.right-4), .hover-lift > .uppercase.absolute.top-4.right-4,
+  .card-hover > .absolute.top-4.right-4 ~ .uppercase, .card-hover > .uppercase:has(~ .absolute.top-4.right-4), .card-hover > .uppercase.absolute.top-4.right-4 {
     padding-right: 42px;
   }
 }

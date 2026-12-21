@@ -70,7 +70,8 @@
 
 /* Print: only the pick list, black on white, one line per part with an empty tick box. */
 @media print {
-  body:has(> .bom-pick-list) > *:not(.bom-pick-list) { display: none !important; }
+  /* perf/lag-fix-1221: was `body:has(> .bom-pick-list) > *:not(.bom-pick-list)` — same elements and specificity, no selector part after :has() */
+  body > .bom-pick-list ~ *:not(.bom-pick-list), body > *:not(.bom-pick-list):has(~ .bom-pick-list) { display: none !important; }
   .bom-pick-list { position: static !important; inset: auto !important; display: block !important; background: #fff !important; color: #000 !important; }
   .bpl-close, .bpl-count, .bpl-note { display: none !important; }
   .bpl-head { border-bottom: 2px solid #000; padding: 0 0 6px; background: #fff !important; }

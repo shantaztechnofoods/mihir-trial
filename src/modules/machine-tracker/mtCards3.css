@@ -35,7 +35,8 @@ html body .mt-premium .mt-card-actions [data-card-pullback] { min-height: 40px; 
 /* 3 + 6 — phone admin card */
 @media (max-width: 767.98px) {
   /* the "Awaiting accept" chip and Pull back share one row */
-  html body .mt-premium .mt-card-actions > [data-act="main"]:has(> [data-card-pullback]) > span { flex: 1 1 0 !important; min-width: 0; }
+  /* perf/lag-fix-1221: was `[data-act="main"]:has(> [data-card-pullback]) > span` — same elements (Pull back is a button) and specificity, no selector part after :has() */
+  html body .mt-premium .mt-card-actions > [data-act="main"] > [data-card-pullback] ~ span, html body .mt-premium .mt-card-actions > [data-act="main"] > span:has(~ [data-card-pullback]) { flex: 1 1 0 !important; min-width: 0; }
   html body .mt-premium .mt-card-actions > [data-act="main"] > [data-card-pullback] { flex: 0 0 auto !important; min-height: 44px; }
 
   /* daily work (Fill checklist, Report Issue, Put on hold, Certificate, Join): up to three per row, 44 px */
