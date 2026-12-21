@@ -26,6 +26,7 @@ Users include employees with limited education. Every screen must make the next 
 - Size and speed budgets may never be raised without the owner's yes (docs/perf/*.json).
 
 ## The owner has rejected these — never build them
+Source: owner chat decisions 2026-12 (recorded here). They are not rows of `OWNER-RULES.md`; changing this list needs the owner's yes in chat.
 - QR stickers
 - a "⋯ More" menu on cards
 - a "Next:" label
