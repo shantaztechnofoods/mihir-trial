@@ -42,7 +42,9 @@
      buttons) wraps to a second line instead of clipping the last button. */
   html body .app-shell .page-header .page-header-actions { flex-wrap: wrap !important; row-gap: 8px; }
   html body .app-shell .page-header .page-header-actions > div:first-child:has(> button + button) { flex: 1 0 100%; display: flex; }
-  html body .app-shell .page-header .page-header-actions > div:first-child:has(> button + button) > button { flex: 1 1 0; }
+  /* perf/lag-fix-1221: was `> div:first-child:has(> button + button) > button` — the buttons of a first div that holds two
+     buttons side by side: same elements and specificity, no selector part after :has() (it restyled the page on every DOM insert). */
+  html body .app-shell .page-header .page-header-actions > div:first-child > button + button ~ button, html body .app-shell .page-header .page-header-actions > div:first-child > button + button:is(button), html body .app-shell .page-header .page-header-actions > div:first-child > button:is(button):has(+ button), html body .app-shell .page-header .page-header-actions > div:first-child > button:has(~ button + button) { flex: 1 1 0; }
 }
 
 /* ── B2 · Portrait tablet header (768–1024 portrait, e.g. iPad) ──────────────
@@ -97,7 +99,8 @@
     background: rgba(20, 40, 50, .06) !important; border-color: transparent !important; border-radius: 999px !important; padding: 3px !important; gap: 2px !important;
     box-shadow: inset 0 1px 2px rgba(20, 40, 50, .08) !important;
   }
-  html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:has(> button + button) > button:not(.x):not(.y) {
+  /* perf/lag-fix-1221: was `> div:first-child:has(> button + button) > button:not(.x):not(.y)` (same elements and specificity) */
+  html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button + button ~ button:not(.x):not(.y), html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button + button:is(button):not(.x):not(.y), html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button:is(button):has(+ button):not(.x):not(.y), html body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button:has(~ button + button):not(.x):not(.y) {
     background: transparent !important; box-shadow: none !important; border-color: transparent !important; border-radius: 999px !important;
     color: var(--ink-2, #3d4b55) !important; font-size: 13px !important; font-weight: 600 !important;
   }
@@ -108,7 +111,8 @@
   html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:has(> button + button) {
     background: rgba(0, 0, 0, .28) !important; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .4) !important;
   }
-  html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:has(> button + button) > button:not(.x):not(.y) { color: #a9bcc0 !important; }
+  /* perf/lag-fix-1221: was `> div:first-child:has(> button + button) > button:not(.x):not(.y)` (same elements and specificity) */
+  html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button + button ~ button:not(.x):not(.y), html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button + button:is(button):not(.x):not(.y), html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button:is(button):has(+ button):not(.x):not(.y), html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child > button:has(~ button + button):not(.x):not(.y) { color: #a9bcc0 !important; }
   html[data-theme="dark"] body .app-shell .page-header.page-header .page-header-actions.page-header-actions > div:first-child:is(button + button, *) > button[class*="bg-blue-500"]:where(:not(:only-of-type)):not(.x):not(.y) {
     background: rgba(255, 255, 255, .14) !important; color: #fff !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12), 0 2px 6px rgba(0, 0, 0, .35) !important;
   }

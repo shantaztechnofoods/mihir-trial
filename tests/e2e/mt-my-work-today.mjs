@@ -19,6 +19,11 @@ import { launch, login, makeOk, settle } from "./lib/helpers.mjs";
 const { ok, done } = makeOk();
 const SHOT = process.env.SHOT_DIR || "";
 const SIZES = [[390, 844], [1366, 768], [1920, 963]];
+// 2026-12-21 (CI, owner 19:10 "stabilise the flaky e2e suites"): one run of all six sections took 293-420 s on a CI runner,
+// at the 420 s per-suite limit (exit 124 on 2 of the last 60 pushes). The sections now run as two CI suites:
+// this file = part 1 (sections 1-2: admin, Mechanical worker); mt-my-work-today-2.mjs = part 2 (sections 3-6),
+// via MWT_PART=2. Same checks, same waits; run BOTH files for the whole guard (the CI full run does).
+const PART = Number(process.env.MWT_PART || 1);
 
 const seed = () => {
   const h = (n) => new Date(Date.now() - n * 3600e3).toISOString();
@@ -106,7 +111,7 @@ const noSideScroll = (p) => p.evaluate(() => document.documentElement.scrollWidt
 const shot = async (p, name) => { if (SHOT) await p.screenshot({ path: `${SHOT}/${name}.png` }).catch(() => {}); };
 
 // ── 1. Admin ────────────────────────────────────────────────────────────────
-for (const [W, H] of SIZES) {
+if (PART === 1) for (const [W, H] of SIZES) {
   const t = `[${W} admin] `;
   const { b, p, errs } = await launch(seed, { width: W, height: H });
   await login(p, "admin", "admin123"); await gotoMT(p);
@@ -151,7 +156,7 @@ for (const [W, H] of SIZES) {
 }
 
 // ── 2. Mechanical worker ────────────────────────────────────────────────────
-for (const [W, H] of SIZES) {
+if (PART === 1) for (const [W, H] of SIZES) {
   const t = `[${W} mech] `;
   const { b, p, errs } = await launch(seed, { width: W, height: H });
   await login(p, "mech", "mech123"); await gotoMT(p); await closeBanner(p);
@@ -193,7 +198,7 @@ for (const [W, H] of SIZES) {
 }
 
 // ── 3. Production Head (head of Mechanical + Electrical) ───────────────────
-for (const [W, H] of SIZES) {
+if (PART === 2) for (const [W, H] of SIZES) {
   const t = `[${W} prodHead] `;
   const { b, p, errs } = await launch(seed, { width: W, height: H });
   await login(p, "ph", "ph123"); await gotoMT(p); await closeBanner(p);
@@ -219,7 +224,7 @@ for (const [W, H] of SIZES) {
 }
 
 // ── 4 + 5. Zero state, store login ─────────────────────────────────────────
-for (const [W, H] of SIZES) {
+if (PART === 2) for (const [W, H] of SIZES) {
   {
     const { b, p, errs } = await launch(seed, { width: W, height: H });
     await login(p, "ready", "ready123"); await gotoMT(p); await closeBanner(p);
@@ -249,7 +254,7 @@ for (const [W, H] of SIZES) {
 // ── 6. Phone height: every role's block is ONE chip line (≤ 60 px), at 390 and 360 ───────────────────
 // (watcher a93a1bd: the Production Head's block was 138 px — a heading + chip line per department — and
 // pushed his first card down 148 px). The department is a small label inside each chip instead.
-for (const [W, H] of [[390, 844], [360, 780]]) {
+if (PART === 2) for (const [W, H] of [[390, 844], [360, 780]]) {
   for (const [user, pass, what] of [["admin", "admin123", "admin"], ["mech", "mech123", "Mechanical worker"], ["ph", "ph123", "Production Head"], ["ready", "ready123", "zero state"]]) {
     const { b, p, errs } = await launch(seed, { width: W, height: H });
     await login(p, user, pass); await gotoMT(p); await closeBanner(p);

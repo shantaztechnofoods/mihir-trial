@@ -1298,6 +1298,40 @@ export default function App() {
     return { success: true };
   };
 
+  // 2026-12-21 (migration 116, weak point 1) — the stock already moved IN the database, inside one
+  // atomic save (Inward / BOM issue / Pending fulfil with a retry key). Show it on screen exactly as
+  // handleUpdateStock's optimistic update would (stock, status, trend, item history line), but with
+  // the stock the database answered. No database call and no audit row here: the calling flow
+  // writes its own audit entry, as before.
+  const applyServerStock = (category, code, rawDelta, eventType, afterStock) => {
+    const delta = Number(rawDelta) || 0;
+    const event = eventType || (delta > 0 ? "Restock" : "Usage");
+    const dateStr = fmtDate(new Date());
+    const server = Number(afterStock);
+    const patch = (src) => {
+      const c = ((src[category] || []).some((i) => i.code === code))
+        ? category
+        : Object.keys(src).find((k) => Array.isArray(src[k]) && src[k].some((i) => i.code === code));
+      if (!c || !Array.isArray(src[c])) return src;
+      return {
+        ...src,
+        [c]: src[c].map((i) => {
+          if (i.code !== code) return i;
+          const newStock = roundQty(Number.isFinite(server) ? Math.max(0, server) : Math.max(0, (Number(i.stock) || 0) + delta));
+          return {
+            ...i,
+            stock:   newStock,
+            status:  recomputeStatus(newStock, i.min),
+            trend:   [...(i.trend || []).slice(1), newStock],
+            history: [{ date: dateStr, event, change: delta, qty: newStock }, ...(i.history || [])],
+          };
+        }),
+      };
+    };
+    itemsRef.current = patch(itemsRef.current || {});
+    setItems((prev) => patch(prev));
+  };
+
   // ── BOM / Outward handlers ──
 
   // ── Machine Tracker handlers ──
@@ -1449,6 +1483,7 @@ export default function App() {
     issuePendingRef, pendingHandoverItems, receivePartRef, sendWhatsApp,
     attachments, releaseBusyRef, rtMach, setBomOpenRequest, stuckRepairDoneRef, transferringRef,
     undoneEntryMap,
+    applyServerStock,
   };
   const { handleSaveModules, handleAdminCleanupDone, handleCreateChecklistTemplate, handleUpdateChecklistTemplate, handleDeleteChecklistTemplate, handleSaveUserDepartments } = createSettingsHandlers(shell);
   const { handleCreatePO, handleUpdatePO, handleReceivePO, handleDeletePO, handleReverseReceive, handleConfirmOrder, handleFollowUpDone } = createOrderPipelineHandlers(shell);
@@ -1459,9 +1494,9 @@ export default function App() {
     logAudit({ ...entry, type: "po_low_stock_drafts", module: "Purchase" });
   };
   const { handleAddVendor, handleEditVendor, handleDeleteVendor, handleRestoreVendor, handleBulkAddVendors } = createVendorsHandlers(shell);
-  const { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine } = createOutwardHandlers(shell);
+  const { handleAddOutward, raiseNotIssuedJobs, handleCreateMachine, handleAbortMachineCreate, handleRemoveRackMachine, handleAddOutwardAtomic } = createOutwardHandlers(shell);
   const { handleClearPending, handleFulfillPending, handleFulfillGroup } = createPendingStockHandlers(shell);
-  const { handleAddInward, handleInwardComplete, handleUndoStockEntry } = createInwardHandlers(shell);
+  const { handleAddInward, handleInwardComplete, handleUndoStockEntry, handleInwardSave } = createInwardHandlers(shell);
   const canUndoStockEntries = isAdminUser(currentUser) && canDo("inventory", "adjust");
   const { handleCreateItemRow, handleUpdateItemRow, handleDeleteItemRow, handleRestoreItemRow, handleSetItemDefaultRate, handleBulkAddItems, handleInventoryCorrection } = createItemMasterHandlers(shell);
   const { handleUpdateBOM, handleCreateBOM, handleDuplicateBOM, computeBOMDeletionInfo, handleDeleteBOM, handleRestoreBOM, handleRenameBOM, handleSaveBomChecklist } = createBomHandlers(shell);
@@ -1532,7 +1567,7 @@ export default function App() {
     // 2026-12-11 (audit 07-6) — one Manual Outward draft per signed-in user.
     userKey: currentUser?.id || "",
     onCreateBOM: handleCreateBOM, onRenameBOM: handleRenameBOM,
-    outwardLog, onAddOutward: handleAddOutward, onRaiseNotIssued: raiseNotIssuedJobs,
+    outwardLog, onAddOutward: handleAddOutward, onAddOutwardAtomic: handleAddOutwardAtomic, onRaiseNotIssued: raiseNotIssuedJobs,
     onUndoEntry: canUndoStockEntries ? handleUndoStockEntry : null, undoneEntryMap,
     pendingLog, onClearPending: handleClearPending,
     onCreateMachine: handleCreateMachine, onAbortMachine: handleAbortMachineCreate, machineLog, canDo,
@@ -1568,7 +1603,7 @@ export default function App() {
                               onBulkAddItems={handleBulkAddItems}
                               canClearDemoData={isAdminUser(currentUser)}
                               onCorrectStock={currentUser?.role === "super_admin" && canDo("inventory","adjust") ? handleInventoryCorrection : null} />,
-    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={handleAddInward} appInwardLog={inwardLog} canDo={canDo} userKey={currentUser?.id || ""}
+    inward:    <InwardPage    items={items} handleUpdateStock={handleUpdateStock} vendorList={vendorList} onInwardComplete={handleInwardComplete} onAddInward={handleAddInward} onInwardSave={handleInwardSave} appInwardLog={inwardLog} canDo={canDo} userKey={currentUser?.id || ""}
                               onUndoEntry={canUndoStockEntries ? handleUndoStockEntry : null} undoneEntryMap={undoneEntryMap} />,
     outward:   <OutwardPage {...outwardPageProps} />,
     pending:   <PendingPage   pendingLog={pendingLog} items={items} bomDefs={bomDefs} pos={pos}

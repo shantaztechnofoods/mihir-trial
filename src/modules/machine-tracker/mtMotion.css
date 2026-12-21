@@ -93,7 +93,8 @@
     box-shadow: 0 0 0 5px rgba(220, 38, 38, .18); opacity: 0; animation: mt-listen 1.4s ease-in-out infinite; }
   @keyframes mt-listen { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
   /* writing = a quiet shimmer across the box while the words are made */
-  .modal-backdrop .vn-field:has(> .vn-mic-busy) > input, .modal-backdrop .vn-field:has(> .vn-mic-busy) > textarea {
+  /* perf/lag-fix-1221: was `.vn-field:has(> .vn-mic-busy) > input|textarea` — same elements (the busy mark is a span) and specificity, no selector part after :has() */
+  .modal-backdrop .vn-field > .vn-mic-busy ~ input, .modal-backdrop .vn-field > input:has(~ .vn-mic-busy), .modal-backdrop .vn-field > .vn-mic-busy ~ textarea, .modal-backdrop .vn-field > textarea:has(~ .vn-mic-busy) {
     background-image: linear-gradient(100deg, transparent 30%, rgba(38, 64, 176, .07) 50%, transparent 70%) !important;
     background-size: 220% 100% !important; animation: wu-shimmer 1.2s linear infinite;
   }
@@ -158,7 +159,7 @@ html.wu-lite .wu-confetti { display: none !important; }
   .ck-reason { animation: wu-fade 120ms ease both; }
   .ck-no[aria-pressed="true"], .ck-reason .vn-mic:not(.vn-mic-busy) { animation: none; }
   .modal-backdrop .vn-bar::after { animation: none; opacity: .6; }
-  .modal-backdrop .vn-field:has(> .vn-mic-busy) > input, .modal-backdrop .vn-field:has(> .vn-mic-busy) > textarea { animation: none; }
+  .modal-backdrop .vn-field > .vn-mic-busy ~ input, .modal-backdrop .vn-field > input:has(~ .vn-mic-busy), .modal-backdrop .vn-field > .vn-mic-busy ~ textarea, .modal-backdrop .vn-field > textarea:has(~ .vn-mic-busy) { animation: none; }
   .ck-prog-pop { animation: wu-fade 120ms ease backwards; }
   .ck-prog-glow { animation: ck-glow 400ms ease 1; }
   .wu-timer.is-bad::after { animation: none; }

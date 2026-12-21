@@ -38,7 +38,7 @@ const draftStorage = () => { try { return window.localStorage; } catch { return 
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
 
-export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, onCreateBOM, onRenameBOM, outwardLog, onAddOutward, pendingLog, onClearPending, onCreateMachine, onAbortMachine = null, onRaiseNotIssued = null, machineLog = [], canDo = () => true, onRemoveRackMachine, onDuplicateBOM, onDeleteBOM, onRestoreBOM = null, computeBOMDeletionInfo, settings = {},
+export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, onCreateBOM, onRenameBOM, outwardLog, onAddOutward, onAddOutwardAtomic = null, pendingLog, onClearPending, onCreateMachine, onAbortMachine = null, onRaiseNotIssued = null, machineLog = [], canDo = () => true, onRemoveRackMachine, onDuplicateBOM, onDeleteBOM, onRestoreBOM = null, computeBOMDeletionInfo, settings = {},
   // 2026-10-30 — embedded: render only the BOM Outward section (with every
   // modal it opens) so Machine Tracker can issue a BOM through this exact
   // component — same BOM data, serial check, popups and issue logic. The
@@ -209,9 +209,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     }
   };
 
-  const handleBOMIssue = (data) => {
-    const id  = data.issueId || Date.now();
-    const entry = {
+  // The outward entry of one BOM issue (one place, so the atomic save and the old path store the
+  // very same row). 2026-12-21 (migration 116): moved out of handleBOMIssue unchanged.
+  const bomEntryOf = (data, id) => ({
       id, type: "bom", date: data.date,
       ref: data.bomKey, label: data.label, units: data.units,
       // 2026-10-31 M/R sets — each rack is its own BOM outward: the M fill
@@ -221,10 +221,14 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       items: data.issued,
       serialNo: data.serialNo,
       ...(data.rackSet && data.rackSet.mode === "crate" ? { rackCrate: { slotId: data.rackSet.slotId, setId: data.rackSet.setId, machineId: data.rackSet.machineId } } : {}),
-    };
+  });
+  // preSaved (116): the rows the atomic save already stored — handleAddOutward adopts them.
+  const handleBOMIssue = (data, preSaved = null) => {
+    const id  = data.issueId || Date.now();
+    const entry = bomEntryOf(data, id);
     // 2026-12-07 (guard, audit finding 1) — the outward save's answer goes back
     // to BOMDrawer, which stays open with "Not saved — retry" until it is saved.
-    const outwardSaved = onAddOutward(entry, data.pending);
+    const outwardSaved = onAddOutward(entry, data.pending, preSaved);
     if (data.rackSet && data.rackSet.mode === "crate" && onRaiseNotIssued) {
       const notIssuedCrate = notIssuedOf(data.issued);
       const extraCrate = data.extraPending || [];
@@ -249,6 +253,20 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     setActiveSerial("");
     setFillTarget(null);
     return outwardSaved;
+  };
+
+  // 2026-12-21 (migration 116, weak point 1) — BOMDrawer asks this BEFORE it moves any stock: the
+  // lines, the outward row and the shortfall rows are saved in ONE database transaction
+  // (App → handleAddOutwardAtomic). { handled:false } (local mode, no 116 yet) → the drawer runs its
+  // old one-by-one moves. Saved → the normal handleBOMIssue runs with the stored rows (same toast,
+  // same machine / R-crate / pending-job steps, same audit), and its answer goes back to the drawer.
+  const handleBOMIssueAtomic = async (moves, data) => {
+    if (!onAddOutwardAtomic) return { handled: false };
+    const id = data.issueId || Date.now();
+    const r = await onAddOutwardAtomic(bomEntryOf(data, id), data.pending, moves);
+    if (!r || !r.handled) return { handled: false };
+    if (!r.success) return r;
+    return { handled: true, success: true, saved: handleBOMIssue({ ...data, issueId: id }, r.saved) };
   };
 
   const handleManualSubmit = async () => {
@@ -697,6 +715,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           handleUpdateStock={handleUpdateStock}
           onClose={() => { setOpenBOM(null); setActiveSerial(""); setFillTarget(null); }}
           onIssue={handleBOMIssue}
+          onIssueAtomic={onAddOutwardAtomic ? handleBOMIssueAtomic : null}
           onCreateMachineFirst={handleCreateMachineFirst}
           onAbortMachine={onAbortMachine}
           onUpdateBOM={onUpdateBOM}

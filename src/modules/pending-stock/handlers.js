@@ -7,6 +7,7 @@ import { roundQty } from "../../shared/format.js";
 import { updatePending as pendingUpdate, deletePending as pendingDelete, clearAllPending } from "../../stores/pendingStore.js";
 import { makeInFlight } from "../../utils/inFlight.js";
 import { settle } from "../../utils/settle.js";
+import { loadAtomicStock } from "../../stores/atomicStockLoad.js";
 
 // Used only when the shell has no inFlightRef (unit-test harnesses); App.jsx always passes one.
 const FALLBACK_IN_FLIGHT = makeInFlight();
@@ -15,9 +16,40 @@ const FALLBACK_IN_FLIGHT = makeInFlight();
 const rowKey = (p) => (p.id != null ? `id:${p.id}` : `k:${p.issueId ?? ""}::${p.code}::${p.bomKey ?? ""}::${p.date ?? ""}`);
 
 export function createPendingStockHandlers(shell) {
-  const { canDo, flashStockError, handleUpdateStock, inFlightRef, items, logAudit, notSaved, notifyMachineComplete, pendingLog, setPendingLog } = shell;
+  const { canDo, flashStockError, handleUpdateStock, inFlightRef, items, logAudit, notSaved, notifyMachineComplete, pendingLog, setPendingLog,
+    applyServerStock, reconcileItems, saveFailed } = shell;
   // Hardening B #4/#9 — in-flight locks freed when the call finishes (never on a timer).
   const locked = (key, fn) => (inFlightRef?.current || FALLBACK_IN_FLIGHT).run(key, fn);
+
+  // 2026-12-21 (migration 116, weak point 1) — Give Material on one SAVED pending row in ONE
+  // database save with a retry key (pending_fulfil_atomic): stock out + the row reduced / removed
+  // together, compare-and-set on the qty this screen read. Before, the stock moved first and the row
+  // was a second request; a dropped network between them left stock gone with the shortfall still
+  // open (the app then had to put the stock back). Answers { missing } (no 116 yet → old path),
+  // { success } or { success:false, conflict?, error } — the red toast is already shown.
+  const fulfilRowAtomic = async (row, qty, label) => {
+    const name = row.name || row.code;
+    let atomic;
+    try { atomic = await loadAtomicStock(); } catch { return { missing: true }; }   // not loaded: nothing was sent
+    let r;
+    try {
+      r = await atomic.pendingFulfilAtomic(atomic.newStockSaveKey("fulfil"), { pendingId: row.id, qty, expectedPendingQty: Number(row.pendingQty), label });
+    } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
+    if (r && r.missing) return { missing: true };
+    if (!r || !r.success) {
+      if (r && r.conflict) {
+        flashStockError(`${name}: Already given on another device — no stock was taken. Refresh and check the line.`);
+        return { success: false, conflict: true, error: "Already given on another device" };
+      }
+      const err = (r && r.error) || "not saved";
+      if (typeof saveFailed === "function") saveFailed("Pending fulfil", err);
+      flashStockError(`${name}: ${err}`);
+      if (typeof reconcileItems === "function") reconcileItems();   // show the database stock
+      return { success: false, error: err };
+    }
+    if (typeof applyServerStock === "function") applyServerStock(row.category, row.code, -qty, label, r.after_stock);
+    return { success: true, remaining: Number(r.remaining) || 0 };
+  };
 
   // Hardening B #9: the permission is checked here as well as on the button, one clear at a time,
   // and the delete is awaited — if the database refuses, every line comes back on screen with the
@@ -92,14 +124,23 @@ export function createPendingStockHandlers(shell) {
     // the optimistic UI to DB truth, so we must not touch pending_log — otherwise
     // the stock comes back but the shortfall is already gone. Local mode always
     // resolves success, so this is a no-op delay there.
-    const moveRes = await handleUpdateStock(entry.category, entry.code, -qty, `Fulfill: ${entry.bomKey}`);
+    // 116 — one atomic database save for a saved row (old two-step path below when 116 is not installed).
+    let atomicDone = false;
+    if (isSupabaseEnabled() && matchedRow && matchedRow.id != null) {
+      const ar = await fulfilRowAtomic({ ...matchedRow, category: matchedRow.category || entry.category, name: entry.name || matchedRow.name }, qty, `Fulfill: ${entry.bomKey}`);
+      if (!ar.missing) {
+        if (!ar.success) return { success: false, issuedQty: 0, ...(ar.conflict ? { conflict: true } : {}), error: ar.error };
+        atomicDone = true;
+      }
+    }
+    const moveRes = atomicDone ? null : await handleUpdateStock(entry.category, entry.code, -qty, `Fulfill: ${entry.bomKey}`);
     if (moveRes && moveRes.success === false) return { success: false, issuedQty: 0, error: moveRes.error || "Stock move failed" };
 
     const issuedQtyApplied = qty;
     // Hardening B #4: save the pending row and WAIT. If it fails, the stock goes back (the shortfall
     // is still open in the database, so the material must not leave the store) and the screen keeps
     // the line as it was, with the red "Not saved" toast.
-    if (isSupabaseEnabled() && matchedRow && matchedRow.id != null) {
+    if (isSupabaseEnabled() && matchedRow && matchedRow.id != null && !atomicDone) {
       const rem = roundQty(matchedRow.pendingQty - issuedQtyApplied);
       // 2026-12-07 (data-safety C-6) — compare-and-set on the qty this screen read: a second
       // device giving against the same line gets zero rows (conflict) instead of both writing.
@@ -173,15 +214,34 @@ export function createPendingStockHandlers(shell) {
     }).filter((e) => e.canIssue > 0);
     const requested = (itemsToFulfill || []).length;
     if (clamped.length === 0) { flashStockError("No stock on hand to issue"); return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "No stock on hand to issue" }; }
-    const moves = await Promise.all(clamped.map((e) =>
+    // 116 — Supabase: one atomic save per pending row (stock + row together; a row that fails moves
+    // nothing, the others still go — the same partial result as before). The first row tells whether
+    // 116 is installed; without it the old two-step path below runs for every line.
+    let atomicIssued = null;
+    if (isSupabaseEnabled()) {
+      const groups = [];
+      for (const e of clamped) {
+        const g = groups.find((x) => rowKey(x.row) === rowKey(e.row));
+        if (g) { g.qty = roundQty(g.qty + e.canIssue); g.lines.push(e); } else groups.push({ row: e.row, qty: e.canIssue, lines: [e], bomKey: e.bomKey, category: e.category, name: e.name });
+      }
+      const run = (g) => fulfilRowAtomic({ ...g.row, category: g.row.category || g.category, name: g.name || g.row.name }, g.qty, `Fulfill: ${g.bomKey}`);
+      const first = groups.length ? await run(groups[0]) : { missing: true };
+      if (!first.missing) {
+        const rest = await Promise.all(groups.slice(1).map((g) => run(g).catch((e) => ({ success: false, error: e?.message || String(e) }))));
+        const answers = [first, ...rest];
+        atomicIssued = groups.filter((g, i) => answers[i] && answers[i].success).flatMap((g) => g.lines);
+        if (atomicIssued.length === 0) return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: answers.some((a) => a && a.conflict) ? "Already given on another device" : "Stock move failed" };
+      }
+    }
+    const moves = atomicIssued ? [] : await Promise.all(clamped.map((e) =>
       Promise.resolve(handleUpdateStock(e.category, e.code, -e.canIssue, `Fulfill: ${e.bomKey}`))
         .then((r) => ({ e, ok: !(r && r.success === false) }), () => ({ e, ok: false }))
     ));
-    let issued = moves.filter((m) => m.ok).map((m) => m.e);
+    let issued = atomicIssued || moves.filter((m) => m.ok).map((m) => m.e);
     if (issued.length === 0) return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: "Stock move failed" };
     // qty per pending row (a row can only appear once per call, but add up to be safe).
     const sumByRow = (list) => list.reduce((m, e) => { const k = rowKey(e.row); m[k] = roundQty((m[k] || 0) + e.canIssue); return m; }, {});
-    if (isSupabaseEnabled()) {
+    if (isSupabaseEnabled() && !atomicIssued) {
       // Save each affected row and WAIT. A row whose save failed gets its stock back and stays as it
       // was on screen (red "Not saved" toast) — the shortfall is still open in the database.
       const byRow = sumByRow(issued);

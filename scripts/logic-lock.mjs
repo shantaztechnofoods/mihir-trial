@@ -57,6 +57,20 @@ export const LOCK_FILES = [
   "scripts/vite-chunk-sizes.mjs",
   "tests/e2e/page-speed.mjs",
   "tests/speedGuard.test.mjs",
+  // (2026-12-21, owner rule 52) every LIVE release needs the owner's separate approval: the promote script,
+  // its test and the permanent standards may not be weakened silently
+  "docs/DEVELOPMENT-SPEED-PROTOCOL.md",
+  "docs/TESTING-AND-RELEASE-STANDARDS.md",
+  "docs/PRODUCT-MASTER-STANDARDS.md",
+  "scripts/promote-to-live.sh",
+  "tests/permanentStandards.test.mjs",
+  // (2026-12-21 19:16) the permanent skills & plugins protocol and its registry
+  "docs/SKILLS-AND-PLUGINS-PROTOCOL.md",
+  "docs/SKILLS-REGISTRY.md",
+  // (2026-12-21 review) the rest of the permanent standards and the owner decision index
+  "docs/UI-UX-DESIGN-STANDARDS.md",
+  "docs/BUSINESS-LOGIC-STANDARDS.md",
+  "docs/OWNER-DECISIONS.md",
 ];
 
 // ── paths ────────────────────────────────────────────────────────────────────

@@ -45,7 +45,15 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
     const opener = document.activeElement;
     const items = () => Array.from(el.querySelectorAll("button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex='-1'])")).filter((b) => b.getClientRects().length > 0);
     const first = el.querySelector("button.sb-item[aria-current=page]") || items()[0];
-    if (first) { try { first.focus({ preventScroll: true }); } catch { first.focus(); } }
+    // perf/lag-fix-1221: the drawer's first focus lands right after the paint that slides it in
+    // (focusing inside the commit forced a layout of the whole screen: 60–100 ms at 4x CPU).
+    let focusRaf = 0, focusTmo = 0;
+    const focusFirst = () => {
+      const a = document.activeElement;
+      if (!first || !first.isConnected || (a && a !== document.body && a !== opener && !el.contains(a))) return;
+      try { first.focus({ preventScroll: true }); } catch { first.focus(); }
+    };
+    if (first) { try { focusRaf = requestAnimationFrame(() => { focusTmo = setTimeout(focusFirst, 0); }); } catch { focusFirst(); } }
     const onKey = (e) => {
       if (e.key !== "Tab") return;
       const list = items(); if (!list.length) return;
@@ -59,9 +67,20 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
     };
     document.addEventListener("keydown", onKey);
     return () => {
+      try { cancelAnimationFrame(focusRaf); clearTimeout(focusTmo); } catch { /* ignore */ }
       document.removeEventListener("keydown", onKey);
       if (opener && opener !== document.body && document.contains(opener) && !el.contains(opener) && typeof opener.focus === "function") {
-        try { opener.focus({ preventScroll: true }); } catch { /* gone */ }
+        // perf/lag-fix-1221: give focus back right AFTER the next paint. Closing the drawer by
+        // tapping a page commits the new page in this same pass; focusing then forced Chrome to
+        // lay the new page out in the middle of the commit (75–300 ms on a phone at 4x CPU) and
+        // again for the frame. After the paint the layout is clean and focus costs nothing.
+        // Same target; skipped only if the person already put focus somewhere else meanwhile.
+        const back = () => {
+          const a = document.activeElement;
+          if (!document.contains(opener) || (a && a !== document.body && !el.contains(a))) return;
+          try { opener.focus({ preventScroll: true }); } catch { /* gone */ }
+        };
+        try { requestAnimationFrame(() => setTimeout(back, 0)); } catch { back(); }
       }
     };
   }, [isPhone, mobileOpen]);
