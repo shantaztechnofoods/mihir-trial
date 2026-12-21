@@ -63,3 +63,27 @@ export function claimStart(targets) {
   keys.forEach((k) => startingMachineIds.add(k));
   return () => keys.forEach((k) => startingMachineIds.delete(k));
 }
+
+// 2026-12-21 (owner 17:53, sweep fix 2) — the Accept sheet's "Saving…" and the
+// Take from Rack "Please wait…" always end. Before, three paths left a button
+// greyed out for good:
+//   1. Accept answered "already saving" (a save of the same hand-over still
+//      running, e.g. started before the worker left Machine Tracker and came
+//      back): the new sheet stayed on "Saving…" with Cancel and × disabled,
+//      waiting for an answer that belonged to the old, closed screen.
+//   2. Anything that threw between "Saving…" and the save itself.
+//   3. Take from Rack whose save threw: every Take button stayed disabled.
+// acceptBusyAnswer: the sheet state after an "already saving" answer — busy off,
+// the plain message shown, the worker can wait or Cancel.
+export const acceptBusyAnswer = (prev, res) => (prev ? { ...prev, busy: false, error: (res && res.error) || BUSY_RESULT.error } : prev);
+
+// Runs `fn` with setBusy(on) and ALWAYS calls setBusy(null) after — on success,
+// refusal or throw (a throw comes back as { success:false, error }).
+export async function withBusy(setBusy, on, fn, fallback = "Could not save.") {
+  setBusy(on);
+  try {
+    return await settleSave(fn, fallback);
+  } finally {
+    setBusy(null);
+  }
+}

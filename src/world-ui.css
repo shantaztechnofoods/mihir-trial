@@ -1755,6 +1755,7 @@
 .mwt-row.is-wait .mwt-n { background: var(--p-warnBg); color: var(--p-warnTx); }
 .mwt-row.is-ok .mwt-n { background: var(--p-okBg); color: var(--p-okTx); }
 .mwt-go { flex: 0 0 auto; color: var(--p-tx3); }
+.mwt-more { display: none; }   /* phone only (see the 560 px block below) */
 .mwt-zero { margin: 0; min-height: 28px; display: flex; align-items: center; padding: 0 2px; font-size: 14px; font-weight: 500; color: var(--p-tx3); }
 /* phone (owner rule: the panel never pushes the cards down): ONE line of 44 px chips per group, scrolling
    sideways inside the panel, so the panel is one 44 px line (title as a small label on its left). */
@@ -1782,5 +1783,12 @@
   .mwt-late { white-space: nowrap; }
   .mwt-sub, .mwt-go { display: none; }
   .mwt-n { height: 26px; min-width: 28px; font-size: 14px; }
+  /* 2026-12-21 (owner 17:53, sweep fix 4): "+N ›" scroll cue over the right end of the chip line, shown only while
+     chips are hidden there (MyWorkToday.jsx hiddenRight); 44 px tap target, 13 px text; a fade says the line goes on */
+  .mwt { position: relative; }
+  .mwt-more { display: inline-flex; position: absolute; right: 0; bottom: 0; height: 44px; min-width: 48px; padding: 0 8px 0 10px; gap: 2px;
+    align-items: center; justify-content: center; border-radius: var(--r-pill, 999px); border: 1px solid var(--p-hair2); background: var(--p-s1);
+    color: var(--p-tx1); font-size: 13px; font-weight: 800; box-shadow: -14px 0 14px -2px var(--p-s1), var(--p-shadow); z-index: 1; }
+  .mwt-more:focus-visible { outline: 2px solid var(--p-ring); outline-offset: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .mwt-row { transition: none; } .mwt-row:active { transform: none; } }

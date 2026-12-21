@@ -73,7 +73,7 @@ test("MachinePage wires every late counter to the one list", () => {
   assert.match(MP, /const lateNowCount = lateNow\.length;/);
   assert.match(MP, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: lateNow\.length \};/);
   assert.match(MP, /\{ key: "late",\s+tab: "production", icon: "🔴", n: lateNow\.length,\s+word: "late"/);
-  assert.match(MP, /filter === "late" \? lateList\(started, todayLate\)/, "the chip and My work today share #702's late filter");
+  assert.match(MP, /filter === "late" \? lateNow\b/, "the chip, the Late list and My work today share ONE list (2026-12-21 sweep fix 1: lateNow, same department scope)");
   assert.match(MP, /summary=\{ownSummaryOne\}/);
   assert.match(MP, /lateNow=\{lateNowCount\}/);
   assert.doesNotMatch(MP, /n: onHold\.length,\s+word: "late"/, "the late chip never counts the On HOLD list again");

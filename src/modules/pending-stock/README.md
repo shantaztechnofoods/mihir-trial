@@ -17,6 +17,7 @@ Pending Stock: the shortfalls left when a BOM was issued without enough stock �
 | `pendingAllocation.js` | 42 — pure helpers: share live stock across pending lines in screen order (`allocateStock`), line keys, whole units per serial |
 | `partsArrivedIssue.js` | pure, read-only (2026-12-16): Stores-owed part jobs whose part is in stock again (`partsArrivedForIssue`) + the `parts_arrived_issue` bell rows (`partsArrivedIssueBell`) |
 | `PartsArrivedPanel.jsx` | "Parts arrived for machines" panel on Pending Stock; Issue now calls the existing `handleIssuePendingPart` (`onIssuePendingPart` prop) behind `canDo("outward","bom")` |
+| `toastTone.js` | pure (2026-12-21, owner 17:53): `toastIsBad(type)` — the page toast draws "error", "urgent" and "warning" as the red ⚠️ error look; only a real success stays green ✅ |
 
 `index.js` is the public surface — the app shell imports only from it: `PendingPage`.
 

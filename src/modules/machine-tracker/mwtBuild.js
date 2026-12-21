@@ -15,6 +15,8 @@ import { lateMachines, lateIdSet } from "./lateMachines.js";
 export const heldList = (started) => (started || []).filter((m) => m.status !== "completed" && m.holdActive);
 // 2026-12-18 (owner 11:04): the ONE late list — lateList is lateMachines() (same rule: not finished, not ON HOLD, isLate).
 export const lateList = (started, isLate) => lateMachines({ machines: started, isLate });
+// 2026-12-21 (owner 17:53, sweep fix 1): the page passes its ONE late list (lateNow: same machines, same department
+// scope as the "late" chip), so the chip, the "late" list filter and this row can never disagree.
 
 // The rack face's ENABLED "Fill Rack" buttons: empty slot, BOM fillable, outward BOM permission, handler
 // present, and the rack is on this user's page (admin Production tab; Production Head / Assembly floor).
@@ -30,7 +32,7 @@ export function racksToFillOf(c) {
 export function buildMyWorkToday(c) {
   const racksToFill = racksToFillOf(c);
   if (!c.staffMode) {   // admin tracker: the Transfer & Accept / list filters / Pending Jobs tab lists
-    return myWorkToday({ mode: "admin", awaitingAccept: c.pendingAccept, held: heldList(c.started), late: lateList(c.started, c.todayLate), jobs: c.openJobsScoped,
+    return myWorkToday({ mode: "admin", awaitingAccept: c.pendingAccept, held: heldList(c.started), late: Array.isArray(c.lateNow) ? c.lateNow : lateList(c.started, c.todayLate), jobs: c.openJobsScoped,
                          racksToFill, canPullBack: c.isAdminUser && !!c.onPullBackHandover, scopeMine: !!c.scopeMine });
   }
   if (!c.isProdHead && !c.hasDepartments && !c.isDeptHead) return null;   // "No department assigned yet" already says it

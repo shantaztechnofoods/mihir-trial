@@ -18,6 +18,7 @@
 // and the browser scrolls the finished picture, so a swipe costs no WebGL frames.
 // Tags, chips and numbers are 12 px or more; a tap opens the same summary card.
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Timer, AlertTriangle } from "lucide-react";   // 2026-12-21 (owner 17:53, sweep fix 5): legend icons, same as the 2D legend
 import { LINE_STAGES, stageStatusLines, visibleOnLine, tagStatus } from "./productionLine.js";
 import { formatDuration } from "../../utils/handoverLogic.js";
 import { cutoutPhoto } from "./photoCutout.js";
@@ -416,7 +417,7 @@ export default function Line3DView({ line, bomDefs = {}, onOpenMachine, onFail }
         </div>
       ))}
       <div className="f3-legend" aria-hidden="true">
-        <span data-t="ok">On time</span><span data-t="near">Near limit</span><span data-t="late">Late</span><span data-t="hold">On hold</span>
+        <span data-t="ok">On time</span><span data-t="near"><Timer size={12} strokeWidth={2.5} aria-hidden="true" data-legend-icon="near" />Near limit</span><span data-t="late"><AlertTriangle size={12} strokeWidth={2.5} aria-hidden="true" data-legend-icon="late" />Late</span><span data-t="hold">On hold</span>{/* 2026-12-21 (owner 17:53, sweep fix 5): Near limit and Late share amber (owner: Late stays amber), so each has its own icon */}
       </div>
       <span className="f3-hidden-note" data-hidden-note hidden />
     </div>
