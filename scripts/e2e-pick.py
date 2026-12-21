@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pick browser suites (tests/e2e/*.mjs).
 
-  e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=7; longest-first
+  e2e-pick.py --shard K N          functional suites for CI shard K of N (CI uses N=FULL_SHARDS=14; longest-first
                                    into the shard that finishes earliest with E2E_PAR (2) suites at a time, by the
                                    CI-measured seconds in tests/e2e/timings.txt). The PERF suites are never in a shard.
   e2e-pick.py --perf [--from "a b c"]   the frame-time / INP suites (PERF) for the REPORT-ONLY CI job "e2e perf"
@@ -54,7 +54,10 @@ PERF = ["frame-budget", "inp-guard", "dashboard-3d-phone-4x", "page-speed"]
 # (GATED in scripts/e2e-ci.sh). It runs on every change to code the browser runs (see ALWAYS below).
 SPEED = ["page-speed"]
 SPEED_FILE = re.compile(r"^(docs/perf/speed-budget\.json|scripts/lib/speed-budget\.mjs)$")
-FULL_SHARDS = 7            # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
+FULL_SHARDS = 14           # functional shards on a full run (keep in step with e2e-plan "full()" in ci.yml)
+# 2026-12-21 (owner 18:41, "10 मिनट में"): 7 -> 14 shards (the repo is public: standard runners are free, 20 jobs at
+# once = 14 shards + perf + build + ci + health + the pull_request ci/health). Same suites, same gates.
+SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alone in its own shard (see shard())
 # arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
@@ -200,6 +203,9 @@ def shard(k, n, only=None):
         print("::warning title=e2e timings::no CI timing in tests/e2e/timings.txt for: " + " ".join(missing)
               + " (each counted as 30 s; shards may be unbalanced)", file=sys.stderr)
     bins = [[[0.0] * par, []] for _ in range(n)]
+    solo = []   # 2026-12-21: a suite of SOLO_SECS or more gets a shard to itself (no second browser beside it on the
+    #             2-core runner; it ran up to 421 s of its 420 s limit beside another suite), while at least half
+    #             the shards stay open for the rest. Every suite still runs exactly once.
 
     def after(b, secs):
         lanes = sorted(b[0])
@@ -207,7 +213,13 @@ def shard(k, n, only=None):
         return (max(lanes), sum(lanes))
     for s in suites:
         secs = t.get(s, 30.0)
-        b = min(bins, key=lambda x: after(x, secs))
+        if secs >= SOLO_SECS and len(solo) < n // 2:
+            b = bins[len(solo)]
+            solo.append(b)
+            b[0] = [secs] * par
+            b[1].append(s)
+            continue
+        b = min((x for x in bins if not any(x is y for y in solo)), key=lambda x: after(x, secs))
         i = b[0].index(min(b[0]))
         b[0][i] += secs
         b[1].append(s)
@@ -323,7 +335,7 @@ def changed(base):
     return picked, why
 
 
-PLAN_SHARD_SECS = 300      # suite-seconds per CI shard (a full run is ~2500 s over 8 shards)
+PLAN_SHARD_SECS = 300      # suite-seconds per CI shard (a full run is ~9000 s over 14 shards, 2 suites at a time)
 PLAN_FULL_SHARE = 0.6      # related suites >= 60% of all suite time -> just run everything
 
 

@@ -2,7 +2,7 @@
 # SHANTAZ ERP — fast, safe ship script.   Usage: scripts/ship.sh <command> [args]
 #   check                 preflight + guards + npm test + build + the browser suites RELATED TO YOUR CHANGE
 #                         (scripts/e2e-pick.py maps changed files -> suites). The FULL e2e suite runs in GitHub
-#                         Actions (check "e2e", 7 shards; frame-time/INP suites report-only) on main/batch/modules/ci pushes and "[full e2e]" commits, and is
+#                         Actions (check "e2e", 14 shards; frame-time/INP suites report-only) on main/batch/modules/ci pushes and "[full e2e]" commits, and is
 #                         part of the merge gate; other feature branches get only their related suites (check "e2e (affected)").
 #                         E2E_ONLY=<name-part> → only matching suites; SHIP_E2E=all → every suite locally (rarely needed).
 #   bump <tag>            set APP_BUILD (src/shared/buildInfo.js) and APP_BUILD_TAG (src/main.jsx) to the same tag

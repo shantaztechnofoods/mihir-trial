@@ -491,7 +491,7 @@ test("chaukidar 12: every tests/e2e/*.mjs suite is in the CI affected-suite map 
   const gone = Object.keys(E2E_FULL_ONLY).filter((s) => !suites.includes(s));
   assert.deepEqual(gone, [], "E2E_FULL_ONLY names a suite that no longer exists");
 });
-test("chaukidar 12: the full run (7 shards + perf job) covers every browser suite exactly once", (t) => {
+test("chaukidar 12: the full run (FULL_SHARDS shards + perf job) covers every browser suite exactly once", (t) => {
   const run = (...a) => spawnSync("python3", ["scripts/e2e-pick.py", ...a], { cwd: ROOT, encoding: "utf8" });
   if (run("--perf").error) { t.skip("python3 not available"); return; }
   const suites = fs.readdirSync(path.join(ROOT, "tests/e2e")).filter((n) => n.endsWith(".mjs")).map((n) => n.slice(0, -4)).sort();
