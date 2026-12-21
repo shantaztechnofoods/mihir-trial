@@ -98,6 +98,8 @@ function fromRow(r) {
     // Migration 105 — trial report template (null = today's full form) and Trial link group.
     trialTemplate:  r.trial_template && typeof r.trial_template === "object" ? r.trial_template : null,
     trialLinkGroup: typeof r.trial_link_group === "string" && r.trial_link_group ? r.trial_link_group : null,
+    // Migration 115 — "Always joins with BOM": the two paired BOMs carry the same id (written only by bom_set_join_pair).
+    joinPairGroup:  typeof r.join_pair_group === "string" && r.join_pair_group ? r.join_pair_group : null,
   };
 }
 

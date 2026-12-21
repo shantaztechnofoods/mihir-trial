@@ -11,6 +11,8 @@
     "BomChecklistSlots",
     "BomChecklistsPanel",
     "BomEditTabs",
+    "BomJoinPairSelect",
+    "BomJoinPairStep",
     "BomLineCheckPointsModal",
     "BomLinkedMachinesStep",
     "BomPhotoField",
@@ -26,6 +28,7 @@
     "buildPickList",
     "compareNatural",
     "comparePickLines",
+    "createBomJoinPairHandlers",
     "createBomTrialTemplateHandlers",
     "durationsFormFrom",
     "durationsStoreFrom",
@@ -59,6 +62,7 @@
   "stores": [
     "stores/bomsStore.js",
     "stores/checklistsStore.js",
+    "stores/machineJoinStore.js",
     "stores/machinesStore.js",
     "stores/outwardStore.js",
     "stores/pendingStore.js"
@@ -80,6 +84,7 @@
     "utils": [
       "utils/archive.js",
       "utils/bomCost.js",
+      "utils/bomJoinPair.js",
       "utils/bomPaste.js",
       "utils/checklistLogic.js",
       "utils/failMessage.js",

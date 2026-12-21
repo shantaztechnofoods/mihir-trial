@@ -19,8 +19,8 @@ import { lazyWithOfflineRetry } from "../../shared/components/OfflineRetry.jsx";
 // One loader, so importWithReload shares one in-flight / loaded state.
 // Destructured, so the folder scan (scripts/lib/module-scan.mjs) still lists the names used.
 const loadBomEditor = async () => {
-  const { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal } = await import("../bom/index.js");
-  return { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal };
+  const { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal, BomJoinPairSelect } = await import("../bom/index.js");
+  return { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal, BomJoinPairSelect };   // 2026-12-21: + "Always joins with BOM" picker (Create BOM)
 };
 let started = null;
 export function loadBomEditorModule() {
@@ -49,6 +49,7 @@ export const BOMDrawer               = lazyPart("BOMDrawer");
 export const BOMPasteLines           = lazyPart("BOMPasteLines");
 export const BomChecklistSlots       = lazyPart("BomChecklistSlots");
 export const BomLineCheckPointsModal = lazyPart("BomLineCheckPointsModal");
+export const BomJoinPairSelect       = lazyPart("BomJoinPairSelect");   // 2026-12-21 (owner 12-18 19:08), migration 115
 
 // Warm the editor as soon as the browser is idle after this module is loaded
 // (the app prefetches the Outward page chunk after sign-in), so the drawer is

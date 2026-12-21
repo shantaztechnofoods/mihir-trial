@@ -73,6 +73,7 @@ import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
+import { joinedGroupWaitMessage } from "./machineJoinRules.js";   // 2026-12-21 (owner 12-18 19:08): a joined group goes to Ready only when every machine is accepted in Trial
 import { DispatchButton, DispatchPanel, isDispatched } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
@@ -486,6 +487,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // Migration 032 — Trial → Ready uses the full Trial Certificate form instead of the normal finish modal.
     if (fromDepartment === "Trial" && toDepartment === "Ready") {
       const openJobsMsg = trialToReadyBlock({ fromDepartment, toDepartment, pendingItems: pendingHandoverItems, machineId: machine.id }); if (openJobsMsg) { showToast("Cannot move to Ready", openJobsMsg, "urgent"); return; }   // 2026-12-09 12:14 (owner): say which jobs, before the certificate is filled
+      const joinWait = joinedGroupWaitMessage(machineLog, machine, bomDefs); if (joinWait) { showToast("Joined machines go to Ready together", joinWait, "urgent"); return; }   // 2026-12-21: wait for every joined machine
       setTrialCertModal({ machine });
       return;
     }

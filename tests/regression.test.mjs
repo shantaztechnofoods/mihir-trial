@@ -351,6 +351,8 @@ const AUDIT_EVENT_TYPES = [
   "machine_pair_unjoined",      // 2026-12-14: a machine taken out of its Trial group (trialGroupHandlers.js, DB 104)
   "bom_trial_template_updated", // 2026-12-14 (owner 14:07): BOM trial report template saved (shared by linked BOMs) (bom/trialTemplateHandlers.js, DB 105)
   "bom_link_updated",           // 2026-12-14 (owner 14:07): BOMs linked for Trial / unlinked (bom/trialTemplateHandlers.js, DB 105)
+  "bom_join_pair_updated",      // 2026-12-21 (owner 12-18 19:08): BOM "Always joins with BOM" set / removed (bom/bomJoinPairHandlers.js, DB 115)
+  "machine_pair_auto_joined",   // 2026-12-21: paired-BOM machines with the same serial joined automatically (machineJoinHandlers.js, DB 115)
   // Migration 036 — a production head releases a machine off the rack.
   "handover_released",
   // Migration 045 — rack slots (brief §14).

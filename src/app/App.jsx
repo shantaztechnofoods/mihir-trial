@@ -87,6 +87,8 @@ import { partsArrivedIssueBell } from "../modules/pending-stock/index.js";   // 
 import { createTrialCertificateHandlers } from "../modules/trial-certificate/handlers.js";
 import { createDispatchHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-18 (owner 11:18 IST, item 11): Dispatch + gate pass (migration 114)
 import { createTrialGroupHandlers } from "../modules/machine-tracker/handlers.js";   // 2026-12-14 (owner 13:54 / 13:57): join Trial machines (migration 104)
+import { createMachineJoinHandlers, PairedAutoJoin } from "../modules/machine-tracker/handlers.js";   // 2026-12-21 (owner 12-18 19:08 / 12-21 11:38): paired BOMs auto-join + join any Active Build (migration 115)
+import { createBomJoinPairHandlers } from "../modules/bom/index.js";   // 2026-12-21: BOM "Always joins with BOM" (migration 115)
 import { createMachineTrackerHandlers } from "../modules/machine-tracker/handlers.js";
 import { findStuckCancelled } from "../modules/machine-tracker/handlers.js";   // 2026-12-07 guard (finding 3)
 import { useMachineTrackerHooks } from "../modules/machine-tracker/hooks.js";
@@ -1468,6 +1470,9 @@ export default function App() {
   const { handleUpdateTrialCertificate, handleSaveTrialVideo, handleSkipTrialVideo } = createTrialCertificateHandlers(shell);   // 2026-12-14: + trial video (owner 17:56)
   const { handleJoinTrialGroup, handleLeaveTrialGroup } = createTrialGroupHandlers(shell);
   const trialGroupApi = { onJoin: handleJoinTrialGroup, onLeave: handleLeaveTrialGroup, currentUser, canDo };
+  const { handleJoinMachines, handleLeaveMachineGroup, handleAutoJoinPaired } = createMachineJoinHandlers(shell, { handleJoinTrialGroup, handleLeaveTrialGroup });   // 2026-12-21 (migration 115)
+  Object.assign(trialGroupApi, { onJoinAny: handleJoinMachines, onLeaveAny: handleLeaveMachineGroup, bomDefs });
+  const { handleSetBomJoinPair } = createBomJoinPairHandlers(shell);
   const { handleDispatchMachine, handleUndoDispatch } = createDispatchHandlers(shell);
   const dispatchApi = { onDispatch: handleDispatchMachine, onUndo: handleUndoDispatch, currentUser, canDo, settings };
   const { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink } = createMachineTrackerHandlers(shell);
@@ -1493,6 +1498,7 @@ export default function App() {
     removeRackMachine: G.guard((id) => `rack-remove:${id}`, handleRemoveRackMachine),
     saveTrialTemplate: G.guard((k) => `bom-trial-template:${k}`, handleSaveBomTrialTemplate),   // 2026-12-14 (owner 14:07): migration 105
     setTrialLinks:     G.guard((k) => `bom-trial-links:${k}`, handleSetBomTrialLinks),
+    setBomJoinPair:    G.guard((k) => `bom-join-pair:${k}`, handleSetBomJoinPair),   // 2026-12-21: migration 115
     updateStage:       G.guard((id) => `stage:${id}`, handleUpdateMachineStage),
     resolvePending:    G.guard((id) => `resolve:${id}`, handleResolvePendingItem),
     raisePending:      G.guard((a) => `raise:${a?.machineId}:${a?.assignedDepartment}:${a?.itemCode || ""}:${String(a?.description || "").trim()}`, handleRaisePendingItem),
@@ -1542,6 +1548,7 @@ export default function App() {
     onDeleteChecklistTemplate: handleDeleteChecklistTemplate,
     onSaveBomChecklist: handleSaveBomChecklist,
     onSaveTrialTemplate: guarded.saveTrialTemplate, onSetTrialLinks: guarded.setTrialLinks,   // 2026-12-14 (owner 14:07): migration 105
+    onSetJoinPair: guarded.setBomJoinPair,   // 2026-12-21 (owner 12-18 19:08): "Always joins with BOM", migration 115
     onNavigate: setActivePage,
     onStockIssueFailed: (bomKey, failures) =>
       flashSaveError(`Issue ${bomKey}`,
@@ -1684,6 +1691,7 @@ export default function App() {
         <div className="nav-backdrop no-print" onClick={() => setMobileNavOpen(false)} aria-hidden="true" />
       )}
 
+      <PairedAutoJoin machineLog={machineLog} bomDefs={bomDefs} onAutoJoin={handleAutoJoinPaired} enabled={!!currentUser?.id} />{/* 2026-12-21: paired-BOM machines with the same serial join by themselves */}
       <PageErrorBoundary pageId="sidebar" buildTag={APP_BUILD}>
         <Sidebar
           activePage={activePage}
