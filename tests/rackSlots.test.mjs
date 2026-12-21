@@ -310,12 +310,13 @@ test("App: finish Assembly returns a rack machine to its rack; admin transfers f
   assert.doesNotMatch(app, /\{false && canDo\("machines", "release"\)/);
   // Two release calls, both in the Rack View: the details panel's Transfer
   // and the same transfer offered on the assembled crate's own face.
-  const releaseCalls = app.match(/await onReleaseHandover\(/g) || [];
+  // 2026-12-21 (sweep fix 2): Take from Rack runs its release through withBusy (busy always resets), so it is counted by its own pattern.
+  const releaseCalls = app.match(/await onReleaseHandover\(|await withBusy\(setRackTakeBusy, h\.id, \(\) => onReleaseHandover\(/g) || [];
   // 2026-11-03 (owner-approved) — a third, deliberate path: the receiving
   // department head takes the machine off the rack ("Take from Rack" on the
   // staff dashboard), which releases and opens Accept in one go.
   assert.equal(releaseCalls.length, 3, "release from the Rack View (panel + crate face) + department Take from Rack");
-  assert.match(app, /const r = await onReleaseHandover\(h\.id\);\s*setRackTakeBusy\(null\);/);
+  assert.match(app, /const r = await withBusy\(setRackTakeBusy, h\.id, \(\) => onReleaseHandover\(h\.id\), "Could not take\."\);/);   // 2026-12-21 sweep fix 2
   assert.match(app, /const r = await onReleaseHandover\(ho\.id\);/);
   assert.match(app, /const r = await onReleaseHandover\(faceHo\.id\);/);
   // signature, checklist and pending-work sections stay in the popup; the

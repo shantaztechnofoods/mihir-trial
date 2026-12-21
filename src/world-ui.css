@@ -1755,6 +1755,7 @@
 .mwt-row.is-wait .mwt-n { background: var(--p-warnBg); color: var(--p-warnTx); }
 .mwt-row.is-ok .mwt-n { background: var(--p-okBg); color: var(--p-okTx); }
 .mwt-go { flex: 0 0 auto; color: var(--p-tx3); }
+.mwt-more { display: none; }   /* phone only (see the 560 px block below) */
 .mwt-zero { margin: 0; min-height: 28px; display: flex; align-items: center; padding: 0 2px; font-size: 14px; font-weight: 500; color: var(--p-tx3); }
 /* phone (owner rule: the panel never pushes the cards down): ONE line of 44 px chips per group, scrolling
    sideways inside the panel, so the panel is one 44 px line (title as a small label on its left). */
@@ -1782,5 +1783,44 @@
   .mwt-late { white-space: nowrap; }
   .mwt-sub, .mwt-go { display: none; }
   .mwt-n { height: 26px; min-width: 28px; font-size: 14px; }
+  /* 2026-12-21 (owner 17:53, sweep fix 4): "+N ›" scroll cue over the right end of the chip line, shown only while
+     chips are hidden there (MyWorkToday.jsx hiddenRight); 44 px tap target, 13 px text, beside the strip */
+  /* the cue sits BESIDE the strip (its own grid column / flex item), never on top of a chip */
+  .mwt:not(.is-embedded):has(> .mwt-more) { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .mwt:not(.is-embedded) > .mwt-more { grid-row: 1; grid-column: 3; }
+  .mwt.is-embedded:has(> .mwt-more) { display: flex; align-items: center; gap: 6px; }
+  .mwt.is-embedded > .mwt-body:has(~ .mwt-more) { flex: 1 1 auto; min-width: 0; }   /* :has() on the subject (perf #725, tests/hasSelectorCost) */
+  .mwt-more { display: inline-flex; flex: 0 0 auto; height: 44px; min-width: 48px; padding: 0 8px 0 10px; gap: 2px;
+    align-items: center; justify-content: center; border-radius: var(--r-pill, 999px); border: 1px solid var(--p-hair2); background: var(--p-s1);
+    color: var(--p-tx1); font-size: 13px; font-weight: 800; box-shadow: var(--p-shadow); }
+  .mwt-more:focus-visible { outline: 2px solid var(--p-ring); outline-offset: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .mwt-row { transition: none; } .mwt-row:active { transform: none; } }
+
+/* ── Machine Tracker Active Build cards on a phone (2026-12-21, owner 18:21, sweep item 6) ──
+   "one card fills the whole phone": a compact card by default — identity (photo, model, S/N, department, timer),
+   the ON HOLD / late banner, remarks and EVERY button stay; the stepper's circles / words
+   open with the card's own "Details" toggle (MachinePage.jsx, usePhoneWidth.js). Phone only:
+   laptop cards are unchanged (owner rejected compact laptop cards and a "More" menu). Nothing is removed. */
+@media (max-width: 767px) {
+  .mt-list-card .mt-card-head { gap: 10px; }
+  .mt-list-card > .px-5.py-4 { padding: 12px 14px; }
+  /* identity and the Details toggle share the first line as flex items (never on top of each other) */
+  .mt-list-card .mt-card-id { flex: 1 1 0; min-width: 0; }
+  .mt-list-card .mt-card-head > .mt-card-stages { flex-basis: 100%; }
+  .mt-list-card .mt-pc-toggle { display: inline-flex; flex: 0 0 auto; align-self: flex-start; height: 44px; min-width: 88px; padding: 0 10px 0 12px;
+    align-items: center; justify-content: center; gap: 4px; border-radius: var(--r-pill, 999px); border: 1px solid var(--p-hair2, rgba(17,24,39,.16));
+    background: var(--p-s2, #f8fafc); color: var(--p-tx1, #0f172a); font-size: 13px; font-weight: 800; }
+  .mt-list-card .mt-pc-toggle svg { transition: transform .15s ease-out; }
+  .mt-list-card[data-pc-open] .mt-pc-toggle svg { transform: rotate(180deg); }
+  .mt-list-card .mt-pc-toggle:focus-visible { outline: 2px solid var(--p-ring, #2563eb); outline-offset: 2px; }
+  /* compact: the stepper's circles, words, lines and stage pills wait behind Details (the journey line is already in History on a phone); the
+     stepper's "N pending" BUTTON stays (owner 12-17: every card button visible on a phone) */
+  .mt-list-card:not([data-pc-open]) .mt-card-stages .mt-stage-note,
+  .mt-list-card:not([data-pc-open]) .mt-card-stages [data-step-glide] > div > div:not(.relative),
+  .mt-list-card:not([data-pc-open]) .mt-card-stages [data-step-glide] > div > .relative > :not(button) { display: none !important; }
+  .mt-list-card:not([data-pc-open]) .mt-card-stages { min-width: 0; flex: 1 1 100%; }   /* its own line, under the identity row */
+  .mt-list-card:not([data-pc-open]) .mt-card-stages:not(:has(button)) { display: none; }
+  .mt-list-card + .mt-list-card, .space-y-4 > .mt-list-card { scroll-margin-top: 180px; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) { .mt-list-card .mt-pc-toggle svg { transition: none; } }

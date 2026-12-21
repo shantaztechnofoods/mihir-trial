@@ -52,7 +52,7 @@ test("claim: the shell toast skips only a claimed machine", () => {
 test("wiring: final stage only, one card, toasts elsewhere untouched, 8 s auto-close", () => {
   const mp = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(mp, /if \(handover\.toDepartment === "Ready"\) \{ const readyAt = Date\.now\(\); whenAppreciationGone\(document, \(\) => setReadyCard\(/);
-  assert.match(mp, /if \(isBusyResult\(res\)\) return;\n    if \(\(!res \|\| res\.success === false\) && handover\.toDepartment === "Ready"\) releaseReadyCard\(handover\.machineId\);/, "a failed accept into Ready releases the claim");
+  assert.match(mp, /if \(isBusyResult\(res\)\) \{ setAcceptModal\(\(prev\) => acceptBusyAnswer\(prev, res\)\); return; \}\n    if \(\(!res \|\| res\.success === false\) && handover\.toDepartment === "Ready"\) releaseReadyCard\(handover\.machineId\);/, "a failed accept into Ready releases the claim");
   assert.match(mp, /if \(handover\.toDepartment === "Ready"\) claimReadyCard\(handover\.machineId\)/);
   assert.match(mp, /sonnerToast\.success\(`\$\{handover\.bomKey\} accepted`/, "other stages keep the accepted toast");
   assert.match(mp, /onCustomerReport=\{canOpenRep\("customer"\) \? \(\) => openReport\("customer", readyCard\.machineId\) : null\}/);

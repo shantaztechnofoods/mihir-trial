@@ -104,6 +104,7 @@
 .f3-legend [data-t="near"]::before { background: var(--wait, #d97706); }
 .f3-legend [data-t="late"]::before { background: var(--wait, #b45309); }
 .f3-legend [data-t="hold"]::before { background: var(--bad, #c8282e); }
+.f3-legend svg { flex: 0 0 auto; color: var(--wait, #b45309); margin-right: -2px; }   /* 2026-12-21 sweep fix 5: ⏱ Near limit / ⚠ Late icons (colour unchanged) */
 @container (max-width: 900px) {
   .f3-kpis { gap: 4px 12px; padding: 6px 12px 0; height: auto; flex-wrap: wrap; align-items: baseline; } .f3-kpi + .f3-kpi { padding-left: 12px; } .f3-odo { font-size: 20px; } .f3-kl { font-size: 10px; }
   /* v8: compact legend on its own line instead of hidden */

@@ -65,11 +65,11 @@ import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
 // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell
 import { PhoneCall } from "lucide-react";
 import { calledJobsForMachine, calledScopeDepartments } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
-import { ClipboardList } from "lucide-react";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
+import { ClipboardList, ChevronDown } from "lucide-react"; import { usePhoneWidth } from "./usePhoneWidth.js";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
 import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft, DRAFT_RESTORED_TEXT, shouldClearDraftOnClose } from "./mtDraft.js";
-import { settleSave, isBusyResult, showOwnToast } from "./mtReliability.js";
+import { settleSave, isBusyResult, showOwnToast, acceptBusyAnswer, withBusy } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
@@ -88,7 +88,7 @@ import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17
 import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 item 1 / 11:22 item 15): card journey line + internal History PDF, display only
 import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; import { MtCardTick } from "./MtCardTick.jsx"; import { paintOnce } from "./mtPaint.js";   // 2026-12-18 (owner 11:04): MT phone speed — board redraws only when board data changes, per-card minute tick, "Saving…" painted before the save
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
-import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList, lateList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
+import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -850,9 +850,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     } finally {
       if ((!res || res.success === false) && !isBusyResult(res)) draftOutcomeRef.current.accept.failed = true;
     }
-    // 2026-12-15 — a second tap while the first Accept is still saving: keep the
-    // sheet on "Saving…"; the first save's own answer closes or re-enables it.
-    if (isBusyResult(res)) return;
+    // 2026-12-15 — a second tap while the first Accept is still saving.
+    // 2026-12-21 (owner 17:53, sweep fix 2): the running save may belong to a sheet that is gone (page left and
+    // opened again), so its answer never reaches this one — busy goes off with "Already saving — please wait a moment."
+    if (isBusyResult(res)) { setAcceptModal((prev) => acceptBusyAnswer(prev, res)); return; }
     if ((!res || res.success === false) && handover.toDepartment === "Ready") releaseReadyCard(handover.machineId);   // failed accept: the shell Ready toast works again for this machine
     // Remember the receiving crew for the next machine into this department.
     // Only on a confirmed accept.
@@ -940,6 +941,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const [myDashOpen, setMyDashOpen] = useState(false);
   const canReleaseFromRack = canDo("machines", "release") || isAdminUser;
   const [rackTakeBusy, setRackTakeBusy] = useState(null);
+  // 2026-12-21 (owner 18:21, sweep item 6): phone only — each Active Build card is compact (identity, status,
+  // hold / late, remarks and EVERY button stay); the stepper's circles / labels open with the
+  // card's own "Details" toggle. Laptop cards are unchanged (toggle not rendered, CSS ≤ 767 px).
+  const phoneWidth = usePhoneWidth();
+  const [cardDetails, setCardDetails] = useState(() => new Set());
+  const toggleCardDetails = (id) => setCardDetails((prev) => { const n = new Set(prev); const k = String(id); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   // 2026-11-03 — ARRIVAL ALERT (client-side only, nothing stored but the
   // on/off choice). When a NEW hand-over for one of my departments appears
   // (To accept, or On the rack for you) the phone vibrates, plays a short
@@ -1444,7 +1451,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                    : filter === "pendingAccept" ? pendingAccept
                    : filter === "hold" ? onHold
                    : filter === "onRack" ? onRackMachines
-                   : filter === "held" ? heldList(started) : filter === "late" ? lateList(started, todayLate)   // 2026-12-17 (owner 16:34): "My work today" → On hold / Late (mwtBuild.js)
+                   : filter === "held" ? heldList(started) : filter === "late" ? lateNow   // 2026-12-21 (owner 17:53, sweep fix 1): the Late list IS the Late chip's list (lateNow), one source
                    : filter === "partWait" ? started.filter((m) => !!partPick && partPick.ids.includes(String(m.id)))   // 2026-12-18 (owner 11:14, item 7)
                    : started;
 
@@ -1737,7 +1744,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const boardStamp = useDeferredValue(useBoardStamp([setRaiseModal, setReportMachineId, setReportsMenu, setReportDoc, setReadyCard, setReportPick, setHoldPeriod, setPendIncludeDone, setPendDept, setAttachAsk, setJobAction, setJobsDrawer, setJobsPick, setJobsSheet, setJobsView, setPullBack, setUndoAsk, setDeleteModal, setHoldModal, setRaiseText, setRaiseDept, setRaiseErr, setRaiseBusy, setRaisePart, setToast, setStartProd, setStartSel, setStartErr, setRemoveRackConfirm, setFinishModal, setTrialCertModal, setTrialCertViewModal, setDuringWorkModal, setStartChk, setAcceptModal, setTransferBusy, setMyDashOpen, setFillSlot, setRackSendAsk, setFillErr, setBackArmed, ...(staffMode ? [] : [setNowTick])],
     [arguments[0], staffMode, online, idleReady, cardRows.shown, cardRows.more, staffMode ? "" : tabList.map((m) => m.id).join("|")]));   // eslint-disable-line prefer-rest-params
 
-  const mwtData = buildMyWorkToday({ staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
+  const mwtData = buildMyWorkToday({ lateNow, staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
   return (
     /* mt-premium (2026-10-31): cream/ivory surfaces and gold hairlines scoped
        to this page only — the rest of the ERP keeps its standard white. */
@@ -2160,9 +2167,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     disabled={!!acceptModal || rackTakeBusy === h.id}
                                     onClick={async () => {
                                       if (acceptModal || rackTakeBusy) return;
-                                      setRackTakeBusy(h.id);
-                                      const r = await onReleaseHandover(h.id);
-                                      setRackTakeBusy(null);
+                                      const r = await withBusy(setRackTakeBusy, h.id, () => onReleaseHandover(h.id), "Could not take.");   // 2026-12-21 (owner 17:53, sweep fix 2): busy always resets, even on a throw
                                       if (!r || r.success === false) { showToast("Could not take", failText(r), "urgent"); return; }
                                       openAcceptModal({ ...h, ...(r.handover || {}), releasedAt: (r.handover && r.handover.releasedAt) || new Date().toISOString() });
                                     }}>
@@ -3502,7 +3507,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             stage <select>, expand / stage-edit toggles — are passed as
             `urgent`, so changing them re-renders the list at once and the
             select never shows a stale value. */}
-        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[stageMap, expanded, stageEditFor, cardRows.shown]} render={() => (
+        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[stageMap, expanded, stageEditFor, cardRows.shown, cardDetails, phoneWidth]} render={() => (
         <div className="space-y-4">
           {tabList.slice(0, cardRows.shown).map((machine) => <MtCardTick key={machine.id} machineLog={machineLog} pageNow={nowTick} render={(nowTick, acceptLateNow) => {   /* 2026-12-18 (MT phone speed item 4): this card's own minute — same SafeBoundary inside */
             const curIdx   = stageIdx(machine.stage);
@@ -3539,7 +3544,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             const member = mergedGroupOf(tabList.slice(0, cardRows.shown), machine);   // 2026-12-21 13:42 (owner): drawn inside ONE joined card (JoinedGroupCard)
 
             return (
-              <div key={machine.id} data-mt-mid={machine.id} className={`mt-card mt-list-card overflow-hidden${isComplete ? " mt-card-ready" : ""}`}>
+              <div key={machine.id} data-mt-mid={machine.id} className={`mt-card mt-list-card overflow-hidden${isComplete ? " mt-card-ready" : ""}`} data-pc-open={cardDetails.has(String(machine.id)) ? "" : undefined}>
 
                 {/* ── Card header ── */}
                 <div className="px-5 py-4">
@@ -3606,6 +3611,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       </div>
                     </div>
 
+                    {phoneWidth && <button type="button" className="mt-pc-toggle" data-card-details={machine.id} aria-expanded={cardDetails.has(String(machine.id))}
+                            aria-label={cardDetails.has(String(machine.id)) ? "Hide details" : "Show details: stages"} onClick={() => toggleCardDetails(machine.id)}>
+                      <span>{cardDetails.has(String(machine.id)) ? "Less" : "Details"}</span><ChevronDown size={16} strokeWidth={2.4} aria-hidden="true" />
+                    </button>}{/* 2026-12-21 (owner 18:21, sweep item 6): phone-only Details toggle (usePhoneWidth; world-ui.css) */}
                     {/* Progress timeline — display only. Production stages are
                         Mechanical → Electrical → Trial → Ready (final); the
                         BOM Issued / Assembly phase is shown as the status pill

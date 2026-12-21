@@ -24,7 +24,7 @@ test("staffMode is derived from isAdminUser, and admins keep the full tracker", 
   // 2026-11-04 (fix/harden-2): each card renders inside its own SafeBoundary.
   // 2026-11-27 (perf/machine-tracker): the list is computed once (tabList, empty in staffMode) and drawn in slices.
   assert.match(mp, /const tabList = staffMode \? \[\] : listForTab\(\);/, "card list is empty for staff");
-  assert.match(mp, /\{!staffMode && <DeferredBoard stamp=\{boardStamp\} urgent=\{\[stageMap, expanded, stageEditFor, cardRows\.shown\]\} render=\{\(\) => \(\s*<div className="space-y-4">\s*\{tabList\.slice\(0, cardRows\.shown\)\.map\(\(machine\) => <MtCardTick key=\{machine\.id\} machineLog=\{machineLog\} pageNow=\{nowTick\} render=\{\(nowTick, acceptLateNow\) => \{/, "All Machines cards are admin only");
+  assert.match(mp, /\{!staffMode && <DeferredBoard stamp=\{boardStamp\} urgent=\{\[stageMap, expanded, stageEditFor, cardRows\.shown, cardDetails, phoneWidth\]\} render=\{\(\) => \(\s*<div className="space-y-4">\s*\{tabList\.slice\(0, cardRows\.shown\)\.map\(\(machine\) => <MtCardTick key=\{machine\.id\} machineLog=\{machineLog\} pageNow=\{nowTick\} render=\{\(nowTick, acceptLateNow\) => \{/, "All Machines cards are admin only");
   // 2026-12-18 (MT phone speed, owner 11:04): each card's own minute tick; the same SafeBoundary is inside MtCardTick.
   assert.match(readSrc("src/modules/machine-tracker/MtCardTick.jsx"), /<SafeBoundary name="machine-card" label="this machine card" render=/, "every admin card still has its own error boundary");
   assert.match(mp, /\{!staffMode && \(\(\) => \{\s*const view = mtTab === "transfer"/, "screen header is admin only");

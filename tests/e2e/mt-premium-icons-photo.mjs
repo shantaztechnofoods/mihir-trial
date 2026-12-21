@@ -99,6 +99,8 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
       let overl = [];
       for (let i = 0; i < n; i++) {
         const c = p.locator(sel).nth(i); await c.scrollIntoViewIfNeeded().catch(() => {}); await p.waitForTimeout(100);
+        // 2026-12-21 (owner 18:21, sweep item 6): on a phone the stepper words wait behind the card's own Details toggle
+        { const t = c.locator("[data-card-details][aria-expanded='false']"); if (await t.count()) { await t.first().click().catch(() => {}); await p.waitForTimeout(150); } }
         const r = await c.evaluate((card, src) => { const probe = eval(`(${src})`); card.setAttribute("data-probe", "1"); const out = probe("[data-probe] .mt-step-label"); card.removeAttribute("data-probe"); return out; }, iconProbe.toString());
         steps.push(...r.filter((x) => x.text !== "ON HOLD"));
         // neighbouring labels never overlap (icon + word boxes)

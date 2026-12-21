@@ -120,7 +120,7 @@ test("MachinePage wiring: panel at the top, embedded for heads, held/late list v
   assert.ok(top > 0 && top < src.indexOf("<NearLimitStrip rows={nearRows}"), "standalone panel is the first block of the page body");
   assert.match(src, /mwtData && isDeptHead && <MyWorkToday embedded/);
   assert.match(src, /filter === "held" \? heldList\(started\)/);
-  assert.match(src, /filter === "late" \? lateList\(started, todayLate\)/);
+  assert.match(src, /filter === "late" \? lateNow\b/);   // 2026-12-21 sweep fix 1: the list is the chip's own list (tests/sweep1221.test.mjs)
   const mod = fs.readFileSync(new URL("../src/modules/machine-tracker/myWorkToday.js", import.meta.url), "utf8");
   assert.doesNotMatch(mod, /stores\/|supabase|localStorage|fetch\(/, "no store call, no DB");
 });

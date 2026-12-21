@@ -77,7 +77,8 @@ test("isBusyResult recognises the in-flight guard's answer only", () => {
 });
 
 test("Accept and both Assemble buttons ignore a BUSY answer (keep the first save's screen)", () => {
-  assert.match(page, /if \(isBusyResult\(res\)\) return;\s*\/\/ Remember the receiving crew|if \(isBusyResult\(res\)\) return;[\s\S]{0,200}Remember the receiving crew/);
+  // 2026-12-21 (owner 17:53, sweep fix 2): Accept's BUSY answer no longer leaves the sheet on "Saving…" — busy goes off with the message (acceptBusyAnswer)
+  assert.match(page, /if \(isBusyResult\(res\)\) \{ setAcceptModal\(\(prev\) => acceptBusyAnswer\(prev, res\)\); return; \}[\s\S]{0,300}Remember the receiving crew/);
   const assembleGuards = page.match(/startWithChecklist\(\[?[^\n]*\(res\) => \{\n\s*if \(isBusyResult\(res\)\) return;/g) || [];
   assert.equal(assembleGuards.length, 2, "rack Assemble and the Start Production dialog both ignore BUSY");
 });
