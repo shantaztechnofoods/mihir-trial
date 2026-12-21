@@ -76,7 +76,7 @@ COMPONENT_MAP = [
     (r"^(DashboardPage|MyDashboard\w*|dashboardCounts|summaryParts|Spark)$", ["dashboard-line", "dashboard-v4-text", "dashboard-v2", "my-dashboard", "go-live-workflows", "owner-brief"]),
     (r"^(OwnerBrief|computeOwnerBrief)$", ["owner-brief"]),
     (r"^(SettingsPage|Settings\w*|Checklist\w*)$", ["settings-bom-organised", "compact-checklist", "dept-staff-create", "settings-clear-after-save"]),
-    (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),
+    (r"^(Machine\w*|MT\w*|Mt\w*|Rack\w*|Trial\w*|Srm\w*|Handover\w*|Accept\w*|Finish\w*|Hold\w*|Ready\w*|Delay\w*)$", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace"]),
     (r"^(Voice\w*|Mic\w*)$", ["voice-note", "voice-transcribe", "voice-search"]),
     (r"^(GlobalSearch|createSearchVoice|normalizeVoiceQuery)$", ["voice-search", "part-serial-search"]),
     (r"^(LoginPage|Login\w*|readBootShell|adoptBootAnimations|probeHero|heroMode)$", ["login-speed", "login-ease", "festive-layer", "login-festival"]),
@@ -143,10 +143,9 @@ PATH_MAP = [
     (r"^(src/shared/ui/(SignaturePad\.jsx|inkSmooth\.js)|src/utils/savedSignature\.js|tests/e2e/saved-signature)", ["saved-signature", "signature-touch", "pending-part-or-comment", "trial-signature-report", "srm-trial-cert", "sender-undo", "go-live-workflows"]),
     # module folders (fallback when a changed declaration matches no COMPONENT_MAP rule)
     (r"^(src/modules/machine-tracker/(boardStamp|cardClock|MtCardTick|mtPaint)|tests/e2e/mt-phone-speed)", MT + ["go-live-workflows", "role-visibility", "page-smoke", "page-speed"]),   # 2026-12-18 MT phone speed
-    (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video"]),
-    (r"^src/(utils/bomJoinPair|stores/machineJoinStore)", ["mt-bom-join"]),   # 2026-12-21: paired BOMs + join any Active Build (migration 115)
-    (r"^src/modules/bom/", ["mt-bom-join", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
-    (r"^src/modules/outward/", ["mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
+    (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace"]),
+    (r"^src/modules/bom/", ["bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
+    (r"^src/modules/outward/", ["store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "^src/(utils/bomJoinPair|stores/machineJoinStore)", "mt-bom-join", "mt-bom-join", "mt-bom-join"]),
     (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load"]),
     (r"^src/modules/inward/", ["store-audit", "part-received-completes", "inward-outward-stock", "stress-fixes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),

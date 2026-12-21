@@ -5168,6 +5168,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog}
           onClose={() => !transferBusy && setTrialCertModal(null)}
           onSubmit={trialCertModal.editOnly ? saveTrialCertificate : submitTrialCertificate} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} onSkipTrialVideo={onSkipTrialVideo}
+          canUploadVideo={canFinishTransfer(canDo)}
         />
       )}
       {trialCertViewModal && (
@@ -5175,6 +5176,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           machine={trialCertViewModal}
           company={rptCompany(settings)}
           onClose={() => setTrialCertViewModal(null)} currentUser={currentUser} onSaveTrialVideo={onSaveTrialVideo} members={trialGroupMembers(machineLog, trialCertViewModal)}
+          canUploadVideo={canFinishTransfer(canDo)}
         />
       )}
 

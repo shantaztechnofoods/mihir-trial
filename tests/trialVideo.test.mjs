@@ -316,14 +316,19 @@ test("handler: one video saved on EVERY machine of a joined trial group, audit t
   assert.ok(stored.every((m) => m.trialVideo && m.trialVideo.fileId === "F1"), "local mode store keeps the link");
 });
 
-test("handler: replace is Admin only (audit trial_video_replaced); a saved certificate gets the new link too", async () => {
-  const withCert = { ...M, trialVideo: V1, trialCertificate: { trialByName: "A", trialVideo: V1 } };
+// 2026-12-21 (owner 15:09, "wrong video → remove it and upload the correct one"): before Ready the uploader may
+// replace too; after Ready it stays Admin only (+ reason). Was "replace is Admin only" (2026-12-14).
+test("handler: after Ready replace is Admin only + reason (audit trial_video_replaced); a saved certificate gets the new link too", async () => {
+  const withCert = { ...M, stage: "Ready", currentDepartment: "Ready", trialVideo: V1, trialCertificate: { trialByName: "A", trialVideo: V1 } };
   const t = shellFor([withCert], { id: "u1", role: "Trial", name: "Ravi" });
-  const r1 = await createTrialCertificateHandlers(t.shell).handleSaveTrialVideo([11], V2, { replace: true });
-  assert.equal(r1.success, false); assert.match(r1.error, /only Admin can replace/);
+  const r1 = await createTrialCertificateHandlers(t.shell).handleSaveTrialVideo([11], V2, { replace: true, reason: "wrong clip" });
+  assert.equal(r1.success, false); assert.equal(r1.error, R.TV_REPLACE_READY_ADMIN_TEXT);
   assert.equal(t.state.log[0].trialVideo.fileId, "F1"); assert.equal(t.state.audits.length, 0);
   const a = shellFor([withCert], { id: "a1", role: "Admin", name: "Boss" }, false);
-  const r2 = await createTrialCertificateHandlers(a.shell).handleSaveTrialVideo([11], V2, { replace: true });
+  const noWhy = await createTrialCertificateHandlers(a.shell).handleSaveTrialVideo([11], V2, { replace: true });
+  assert.equal(noWhy.success, false); assert.equal(noWhy.error, R.TV_REPLACE_REASON_TEXT, "Ready: the reason is required");
+  assert.equal(a.state.log[0].trialVideo.fileId, "F1");
+  const r2 = await createTrialCertificateHandlers(a.shell).handleSaveTrialVideo([11], V2, { replace: true, reason: "wrong clip" });
   assert.equal(r2.success, true);
   assert.equal(a.state.log[0].trialVideo.fileId, "F2");
   assert.equal(a.state.log[0].trialCertificate.trialVideo.fileId, "F2");

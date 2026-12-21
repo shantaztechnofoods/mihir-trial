@@ -104,6 +104,7 @@ transfer-pending-item 20
 trial-cert-phone 22
 trial-signature-report 35
 trial-video 38
+trial-video-replace 45
 ui-p0 11
 ui-polish-phone 46
 user-lifecycle 99
