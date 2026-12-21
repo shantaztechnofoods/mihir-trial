@@ -67,6 +67,10 @@ export const LOCK_FILES = [
   // (2026-12-21 19:16) the permanent skills & plugins protocol and its registry
   "docs/SKILLS-AND-PLUGINS-PROTOCOL.md",
   "docs/SKILLS-REGISTRY.md",
+  // (2026-12-21 review) the rest of the permanent standards and the owner decision index
+  "docs/UI-UX-DESIGN-STANDARDS.md",
+  "docs/BUSINESS-LOGIC-STANDARDS.md",
+  "docs/OWNER-DECISIONS.md",
 ];
 
 // ── paths ────────────────────────────────────────────────────────────────────

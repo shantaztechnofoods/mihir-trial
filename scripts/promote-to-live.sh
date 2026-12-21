@@ -6,8 +6,10 @@
 # LIVE_APPROVAL must be the owner's REAL words, copied exactly from the owner's chat message with its date and time.
 # Never generate, paraphrase or assume it on the owner's behalf (owner 2026-12-21 19:17: "Record the owner's genuine
 # approval and the exact approved commit for traceability. Do not generate or assume approval on my behalf.").
-# The words and the full approved SHA are recorded in the Live PR body and appended to Live's LIVE-VERSION.txt.
-if ! printf '%s' "${LIVE_APPROVAL:-}" | grep -qE '^20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} ".{2,}"$'; then
+# The words and the full approved SHA are recorded permanently in the Live PR body (and git history); a line is also
+# appended to Live's LIVE-VERSION.txt, but Live's own promote-from-trial.sh may rewrite that file on a later release.
+_approval_re='^20[0-9]{2}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2} "[^"]{2,}"$'
+if [[ "${LIVE_APPROVAL:-}" == *$'\n'* || "${LIVE_APPROVAL:-}" == *$'\r'* ]] || ! [[ "${LIVE_APPROVAL:-}" =~ $_approval_re ]]; then
   echo "REFUSED: no owner approval for this Live release (set LIVE_APPROVAL='YYYY-MM-DD HH:MM \"owner words\"')"; exit 3
 fi
 # The approval is tied to ONE release: LIVE_APPROVAL_SHA must be the exact Trial main commit the owner approved.

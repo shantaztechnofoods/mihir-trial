@@ -710,7 +710,8 @@ test("No mistake may reach Live. Every change must pass the static safety check 
 test("Every LIVE deployment needs the owner's separate, explicit approval for that one release: the promote script refuses unless LIVE_APPROVAL holds the owner's dated words and LIVE_APPROVAL_SHA is the exact Trial main commit approved; the protection is permanent (2026-12-21)", () => {
   // Owner in chat 2026-12-21 19:00 + 19:11 (docs/OWNER-RULES.md rule 52). Behaviour is tested in tests/permanentStandards.test.mjs.
   const S = readSrc("scripts/promote-to-live.sh");
-  assert.match(S, /grep -qE '\^20\[0-9\]\{2\}-\[0-9\]\{2\}-\[0-9\]\{2\} \[0-9\]\{2\}:\[0-9\]\{2\} "\.\{2,\}"\$'/, "LIVE_APPROVAL must be the owner's dated words");
+  assert.match(S, /_approval_re='\^20\[0-9\]\{2\}-\[0-9\]\{2\}-\[0-9\]\{2\} \[0-9\]\{2\}:\[0-9\]\{2\} "\[\^"\]\{2,\}"\$'/, "LIVE_APPROVAL must be the owner's dated words");
+  assert.match(S, /\*\$'\\n'\*/, "a multi-line LIVE_APPROVAL must be refused");
   assert.match(S, /REFUSED: LIVE_APPROVAL_SHA \(the approved Trial commit\) is missing"; exit 3/);
   assert.match(S, /case "\$sha" in "\$LIVE_APPROVAL_SHA"\*\) ;; \*\) echo "REFUSED: Trial main is now/);
   assert.match(readSrc("docs/OWNER-RULES.md"), /\| 52 \| Every LIVE deployment needs the owner's separate, explicit approval for that one release:.*\(2026-12-21\) \| locked \|/);

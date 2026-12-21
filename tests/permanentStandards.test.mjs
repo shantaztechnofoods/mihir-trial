@@ -174,3 +174,9 @@ test("the skills & plugins protocol keeps its steps, report line and new-tool ru
     assert.match(r, new RegExp(`^\\| ${t.replace(/[/]/g, "\\/")} \\|`, "m"), `registry row ${t} missing`);
   assert.match(r, /only after the review steps/);
 });
+
+test("a multi-line LIVE_APPROVAL is refused (review 2026-12-21: a hidden valid line must not pass)", () => {
+  const s = read("scripts/promote-to-live.sh");
+  assert.match(s, /\*\$'\\n'\*/, "the approval check must reject newlines");
+  assert.doesNotMatch(s, /printf '%s' "\$\{LIVE_APPROVAL:-\}" \| grep -qE/, "line-by-line grep lets a multi-line value pass");
+});

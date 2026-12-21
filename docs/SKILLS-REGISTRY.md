@@ -15,7 +15,7 @@ security review, tested in TRIAL, no duplicate, no change to TRIAL or LIVE integ
 | Security | ateam-security-audit, owasp-security-audit | installed, approved | 2026-12-21 |
 | Debug | shantaz-erp-debug, sentry | installed, approved | 2026-12-21 |
 | MT / Pending / Trial cert | shantaz-erp-workflows | installed, approved | 2026-12-21 |
-| Ship / CI | shantaz-erp-ship, shantaz-erp-health-guard, shantaz-erp-live-release, shantaz-erp-live-verify, shantaz-erp-module-safety, shantaz-erp-post-deploy-watch, ci-optimizer, code-review, review-council, qa-my-app | installed, approved | 2026-12-21 |
+| Ship / CI | shantaz-erp-ship, shantaz-erp-health-guard, shantaz-erp-live-release, shantaz-erp-live-verify, shantaz-erp-module-safety, shantaz-erp-post-deploy-watch, ci-optimizer, code-review, review-council (plugin; not loaded in every session — say so in the report when missing), qa-my-app | installed, approved | 2026-12-21 |
 | Docs | makeDoc | installed, approved | 2026-12-21 |
 | Research | shantaz-erp-context, deep-research, design-skills, Context7 (library docs) | installed, approved | 2026-12-21 |
 
