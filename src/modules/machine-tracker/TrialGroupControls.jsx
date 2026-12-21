@@ -12,7 +12,7 @@ import { failText } from "./failText.js";
 import { canLeaveMachineGroup, isPairedMachine, machineJoinLabel } from "./machineJoinRules.js"; import { canShowJoinMachine, machineJoinCandidates } from "./machineJoinView.js";   // 2026-12-21 (owner 12-18 19:08 / 12-21 11:38): paired BOMs + join any Active Build
 import { serialEndingMatch, SERIAL_MATCH_MIN } from "./trialGroupRules.js";
 import { bomJoinPartnerKey } from "../../utils/bomJoinPair.js";
-import { jumpToMachineCard } from "./joinedJump.js";   // 2026-12-21 13:36 (owner): tap "Joined with:" → the partner card
+import { jumpToMachineCard } from "./joinedJump.js"; import { useGroupMembers } from "./groupMembersCache.js";   // 2026-12-21 13:36 (owner): tap "Joined with:" → the partner card
 import { joinedWhere } from "./machineJoinView.js";
 
 const CHIP = "text-[12px] font-bold px-3 min-h-[44px] inline-flex items-center gap-1 rounded-lg border transition-all disabled:opacity-50 disabled:cursor-not-allowed";   // 2026-12-21: 12px text, 44px tap target
@@ -24,7 +24,8 @@ const LINK = { background: "rgba(79,70,229,0.08)", border: "1px solid rgba(79,70
  *  2026-12-21 13:36 (owner): prominent on the card, with the partner's department; a tap scrolls to the partner card
  *  and highlights it (joinedJump.js); ≥ 12 px text, ≥ 44 px tap target, full card width so it fits a phone. */
 export function TrialGroupBadge({ machine, machineLog, bomDefs = null }) {
-  const partners = trialGroupPartners(machineLog, machine);
+  const log = useGroupMembers(machineLog, machine);   // + members department RLS hides (trial_group_members, migration 115)
+  const partners = trialGroupPartners(log, machine);
   if (!machine || !machine.trialGroupId || !partners.length) return null;
   const go = async (x) => {
     const found = await jumpToMachineCard(x.id);

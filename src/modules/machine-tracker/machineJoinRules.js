@@ -22,6 +22,13 @@ const deptOf = (m) => (m && (m.currentDepartment || m.stage)) || "";
 const normSerial = (s) => String(s || "").trim().toUpperCase();
 const isDone = (m) => !m || m.status === "completed" || m.stage === "Ready" || deptOf(m) === "Ready" || isDispatched(m);
 
+/** The machine's join group id when it really is joined (2+ machines of the list carry it), else "" — a group of ONE
+ *  (its partner was deleted / taken off the rack) is not joined (watcher #717; same as machine_join_eff_group). */
+export function effGroupOf(machineLog, m) {
+  const g = m && m.trialGroupId ? m.trialGroupId : "";
+  return g && (machineLog || []).filter((x) => x && sameId(x.trialGroupId, g)).length > 1 ? g : "";
+}
+
 /** Is this machine's BOM paired with another BOM ("Always joins with BOM")? */
 export const isPairedMachine = (bomDefs, m) => !!(m && bomJoinPartnerKey(bomDefs, m.bomKey));
 
@@ -49,7 +56,7 @@ export function canLeaveMachineGroup(machineLog, m, bomDefs) {
  * machine is used once. Returns [{ a, b }] with a.id < b.id. Same rule as auto_join_paired_machine().
  */
 export function pairedAutoJoinPlan(machineLog, bomDefs) {
-  const log = (machineLog || []).filter((x) => x && !x.trialGroupId && !isDone(x) && normSerial(x.serialNo));
+  const log = (machineLog || []).filter((x) => x && !effGroupOf(machineLog, x) && !isDone(x) && normSerial(x.serialNo));
   const sorted = log.slice().sort((a, b) => Number(a.id) - Number(b.id));
   const used = new Set();
   const out = [];

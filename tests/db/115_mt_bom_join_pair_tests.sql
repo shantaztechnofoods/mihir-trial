@@ -129,10 +129,76 @@ SELECT pg_temp.chk('Admin unjoins X-1 from the 3-group (only it leaves): result'
 SELECT pg_temp.chk('unjoin of a 2-group dissolves it', pg_temp.as_user(:TRL,'SELECT public.leave_machine_group(503)') = '00000');
 SELECT pg_temp.chk('unjoin of a 2-group dissolves it: result', (SELECT count(*)=0 FROM public.machine_log WHERE id IN (502,503) AND trial_group_id IS NOT NULL));
 SELECT pg_temp.chk('audit machine_pair_unjoined written twice', (SELECT count(*)=2 FROM public.audit_log WHERE type='machine_pair_unjoined'));
--- group with a member sent on to Ready cannot be unjoined: join 502 + 512 then pretend 512 went Ready.
+-- group with a member sent on to Ready cannot be unjoined: join 502 + 512, both reach Trial, then 512 goes Ready.
 SELECT pg_temp.chk('join 502 + 512', pg_temp.as_user(:ADM,'SELECT public.join_machine_group(502,512)') = '00000');
+UPDATE public.machine_log SET stage='Trial', current_department='Trial' WHERE id IN (502,512);
 UPDATE public.machine_log SET stage='Ready', status='completed', current_department='Ready' WHERE id=512;
 SELECT pg_temp.chk('unjoin refused once a member is Ready', pg_temp.as_user(:ADM,'SELECT public.leave_machine_group(502)') LIKE '55000%Ready%');
+
+-- ── 6. trial_group_members: a scoped Trial user sees the partner in Mechanical ──
+CREATE OR REPLACE FUNCTION pg_temp.as_user_val(p_uid text, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  PERFORM set_config('request.jwt.claim.sub', p_uid, true); PERFORM set_config('request.jwt.claim.role', 'authenticated', true);
+  SET LOCAL ROLE authenticated;
+  BEGIN EXECUTE p_sql INTO v; EXCEPTION WHEN OTHERS THEN v := 'ERR ' || SQLSTATE || ' ' || SQLERRM; END;
+  RESET ROLE; PERFORM set_config('request.jwt.claim.sub', '', true); PERFORM set_config('request.jwt.claim.role', '', true);
+  RETURN v;
+END $$;
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (530,'X-1','X','SZX30','Trial','active',current_date,'[]','Trial'),
+ (531,'M-10','K','SZKM31','Mechanical','active',current_date,'[]','Mechanical');
+SELECT pg_temp.chk('Admin joins Trial X-1 (530) + Mechanical M-10 (531)', pg_temp.as_user(:ADM,'SELECT public.join_machine_group(530,531)') = '00000');
+SELECT pg_temp.chk('scoped Trial user: RLS hides the Mechanical partner row', pg_temp.as_user_val(:TRL,'SELECT count(*)::text FROM public.machine_log WHERE id=531') = '0');
+SELECT pg_temp.chk('scoped Trial user: trial_group_members(530) returns both members', pg_temp.as_user_val(:TRL,'SELECT count(*)::text FROM public.trial_group_members(530)') = '2');
+SELECT pg_temp.chk('scoped Trial user: partner row says model, serial and Mechanical', pg_temp.as_user_val(:TRL,$q$SELECT bom_key || '|' || serial_no || '|' || current_department FROM public.trial_group_members(530) WHERE id=531$q$) = 'M-10|SZKM31|Mechanical');
+SELECT pg_temp.chk('scoped Trial user: a machine not in scope is refused (42501)', pg_temp.as_user_val(:TRL,'SELECT count(*)::text FROM public.trial_group_members(531)') LIKE 'ERR 42501%');
+SELECT pg_temp.chk('Assembly user: Trial machine not in scope refused', pg_temp.as_user_val(:ASM,'SELECT count(*)::text FROM public.trial_group_members(530)') LIKE 'ERR 42501%');
+SELECT pg_temp.chk('anon cannot read group members', pg_temp.as_anon('SELECT * FROM public.trial_group_members(530)') LIKE '42501%');
+SELECT pg_temp.chk('disabled user cannot read group members', pg_temp.as_user_val(:DIS,'SELECT count(*)::text FROM public.trial_group_members(530)') LIKE 'ERR 42501%');
+
+-- ── 7. Trial → Ready guard: one member can never go to Ready alone ──
+SELECT pg_temp.chk('scoped Trial user: Trial → Ready hand-over of 530 refused while 531 is in Mechanical',
+  pg_temp.as_user(:TRL,$q$INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes) VALUES (530,'X-1','SZX30','Trial','Ready','pending',auth.uid(),0,0,120)$q$) LIKE '55000%Joined machines go to Ready together%M-10 SZKM31 is still in Mechanical%');
+SELECT pg_temp.chk('Admin: Trial → Ready hand-over of 530 refused too',
+  pg_temp.as_user(:ADM,$q$INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes) VALUES (530,'X-1','SZX30','Trial','Ready','pending',auth.uid(),0,0,120)$q$) LIKE '55000%');
+SELECT pg_temp.chk('Admin: stage jump of 530 to Ready refused', pg_temp.as_user(:ADM,$q$UPDATE public.machine_log SET stage='Ready', status='completed', current_department='Ready' WHERE id=530$q$) LIKE '55000%');
+SELECT pg_temp.chk('nothing moved: no Trial → Ready hand-over for 530, still in Trial',
+  (SELECT count(*)=0 FROM public.handover_events WHERE machine_id=530 AND to_department='Ready') AND (SELECT stage='Trial' FROM public.machine_log WHERE id=530));
+SELECT pg_temp.chk('a hand-over Mechanical → Electrical of the partner is NOT blocked (only Trial → Ready)',
+  pg_temp.as_user(:ADM,$q$INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes) VALUES (531,'M-10','SZKM31','Mechanical','Electrical','pending',auth.uid(),0,0,120)$q$) = '00000');
+SELECT set_config('app.allow_hard_delete','on',false); DELETE FROM public.handover_events WHERE machine_id=531; SELECT set_config('app.allow_hard_delete','',false);
+UPDATE public.machine_log SET stage='Trial', current_department='Trial' WHERE id=531;   -- both accepted in Trial now
+SELECT pg_temp.chk('group complete in Trial: Trial → Ready of 530 allowed',
+  pg_temp.as_user(:ADM,$q$INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes) VALUES (530,'X-1','SZX30','Trial','Ready','pending',auth.uid(),0,0,120)$q$) = '00000');
+UPDATE public.machine_log SET pending_handover_id = (SELECT max(id) FROM public.handover_events WHERE machine_id=530) WHERE id=530;
+SELECT pg_temp.chk('then Trial → Ready of 531 allowed (530 already sent on)',
+  pg_temp.as_user(:ADM,$q$INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes) VALUES (531,'M-10','SZKM31','Trial','Ready','pending',auth.uid(),0,0,120)$q$) = '00000');
+UPDATE public.machine_log SET pending_handover_id = (SELECT max(id) FROM public.handover_events WHERE machine_id=531) WHERE id=531;
+SELECT pg_temp.chk('Ready accepts 530 (stage Ready) once the group is sent', pg_temp.as_user(:ADM,$q$UPDATE public.machine_log SET stage='Ready', status='completed', current_department='Ready', pending_handover_id=NULL WHERE id=530$q$) = '00000');
+SELECT pg_temp.chk('a machine that is not joined is not affected (single Trial → Ready)',
+  pg_temp.as_user(:ADM,$q$INSERT INTO public.handover_events (machine_id, bom_key, serial_no, from_department, to_department, status, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes) VALUES (504,'X-1','SZX1','Trial','Ready','pending',auth.uid(),0,0,120)$q$) = '00000');
+
+-- ── 8. a group of ONE (partner deleted) is not joined: the re-issued partner joins its survivor ──
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (540,'TM15','T','SZTM7','Assembly','active',current_date,'[]','Assembly'),
+ (541,'TR15','R','SZTM7','Assembly','active',current_date,'[]','Assembly');
+SELECT pg_temp.chk('TM15 540 + TR15 541 auto-joined', pg_temp.as_user(:ADM,'SELECT public.auto_join_paired_machine(540)') = '00000');
+SELECT pg_temp.chk('540 + 541 share a group', (SELECT count(DISTINCT trial_group_id)=1 AND count(*)=2 FROM public.machine_log WHERE id IN (540,541) AND trial_group_id IS NOT NULL));
+SELECT set_config('app.allow_hard_delete','on',false); DELETE FROM public.machine_log WHERE id=541; SELECT set_config('app.allow_hard_delete','',false);   -- the partner is deleted (as delete_machine_super_admin does; test database only)
+SELECT pg_temp.chk('survivor 540 still carries the old group id (alone)', (SELECT trial_group_id IS NOT NULL FROM public.machine_log WHERE id=540));
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (542,'TR15','R','SZTM7','Assembly','active',current_date,'[]','Assembly');
+SELECT pg_temp.chk('re-issued TR15 542 auto-joins the survivor', pg_temp.as_user(:STO,'SELECT public.auto_join_paired_machine(542)') = '00000');
+SELECT pg_temp.chk('540 + 542 now share one group', (SELECT count(DISTINCT trial_group_id)=1 AND count(*)=2 FROM public.machine_log WHERE id IN (540,542) AND trial_group_id IS NOT NULL));
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (543,'X-1','X','SZX43','Trial','active',current_date,'[]','Trial'),(544,'R-10','R','SZKR44','Trial','active',current_date,'[]','Trial');
+SELECT pg_temp.chk('Join machine: 543 + 544 joined', pg_temp.as_user(:ADM,'SELECT public.join_machine_group(543,544)') = '00000');
+SELECT set_config('app.allow_hard_delete','on',false); DELETE FROM public.machine_log WHERE id=544; SELECT set_config('app.allow_hard_delete','',false);
+INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
+ (545,'R-10','R','SZKR45','Trial','active',current_date,'[]','Trial');
+SELECT pg_temp.chk('Join machine: lone 543 joins 545 (a group of one is not joined)', pg_temp.as_user(:ADM,'SELECT public.join_machine_group(545,543)') = '00000');
+SELECT pg_temp.chk('543 + 545 share one group', (SELECT count(DISTINCT trial_group_id)=1 AND count(*)=2 FROM public.machine_log WHERE id IN (543,545) AND trial_group_id IS NOT NULL));
 
 -- ── 104 still works unchanged ──
 INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department) VALUES
@@ -149,7 +215,10 @@ SELECT pg_temp.chk('privileges: anon none, authenticated the four RPCs, internal
   AND has_function_privilege('authenticated','public.auto_join_paired_machine(bigint)','EXECUTE')
   AND has_function_privilege('authenticated','public.join_machine_group(bigint,bigint)','EXECUTE')
   AND has_function_privilege('authenticated','public.leave_machine_group(bigint)','EXECUTE')
-  AND NOT has_function_privilege('authenticated','public.bom_join_partner_key(text)','EXECUTE'));
+  AND NOT has_function_privilege('authenticated','public.bom_join_partner_key(text)','EXECUTE')
+  AND has_function_privilege('authenticated','public.trial_group_members(bigint)','EXECUTE')
+  AND NOT has_function_privilege('anon','public.trial_group_members(bigint)','EXECUTE')
+  AND NOT has_function_privilege('authenticated','public.joined_group_ready_block(bigint)','EXECUTE'));
 
 SELECT 'FAILED: ' || count(*) FROM t_results WHERE NOT ok;
 SELECT 'PASSED: ' || count(*) FROM t_results WHERE ok;

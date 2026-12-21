@@ -13,7 +13,7 @@ import { isSupabaseEnabled } from "../../config/env.js";
 import { sameId } from "../../utils/sameId.js";
 import { joinMachineGroup, leaveMachineGroup, autoJoinPairedMachine } from "../../stores/machineJoinStore.js";
 import { inTrialAccepted, trialGroupMembers, canJoinTrialGroup, canLeaveTrialGroup, canLeavePartlySentTrialGroup, TRIAL_GROUP_MAX, trialGroupUnscoped } from "./trialGroupRules.js";
-import { isActiveBuildForJoin, isPairedMachine, canLeaveMachineGroup, pairedAutoJoinPlan, machineJoinLabel } from "./machineJoinRules.js";
+import { isActiveBuildForJoin, isPairedMachine, canLeaveMachineGroup, pairedAutoJoinPlan, machineJoinLabel, effGroupOf } from "./machineJoinRules.js";
 
 const newLocalGroupId = () => `tg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -39,12 +39,13 @@ export function createMachineJoinHandlers(shell, trial = {}) {
       if (isPairedMachine(bomDefs, m)) return { success: false, error: `${label(m)} joins its paired BOM automatically — it cannot be joined by hand.` };
       if (!isActiveBuildForJoin(m)) return { success: false, error: `${label(m)} is not in Active Builds any more — refresh the page.` };
     }
-    if (a.trialGroupId && b.trialGroupId) return { success: false, error: sameId(a.trialGroupId, b.trialGroupId) ? "These machines are already joined." : "Both machines are already joined with other machines — unjoin one first." };
-    const gid0 = a.trialGroupId || b.trialGroupId;
+    const ga = effGroupOf(machineLog, a), gb = effGroupOf(machineLog, b);   // a group of one is not joined
+    if (ga && gb) return { success: false, error: sameId(ga, gb) ? "These machines are already joined." : "Both machines are already joined with other machines — unjoin one first." };
+    const gid0 = ga || gb;
     const group0 = gid0 ? (machineLog || []).filter((x) => x && sameId(x.trialGroupId, gid0)) : [];
     if ((gid0 ? group0.length + 1 : 2) > TRIAL_GROUP_MAX) return { success: false, error: `At most ${TRIAL_GROUP_MAX} machines can be joined.` };
     // All in Trial: the existing Trial join, unchanged.
-    if (trial.join && [a, b, ...group0].every(inTrialAccepted)) return trial.join({ machineId, partnerId });
+    if (trial.join && !(a.trialGroupId && !ga) && !(b.trialGroupId && !gb) && [a, b, ...group0].every(inTrialAccepted)) return trial.join({ machineId, partnerId });   // a lone old group id goes through join_machine_group
 
     let gid = gid0 || newLocalGroupId();
     const undo = setGroup([a.id, b.id], gid);   // local write first
@@ -53,7 +54,7 @@ export function createMachineJoinHandlers(shell, trial = {}) {
       if (!r.success) { undo(); return { success: false, error: r.error || "Could not join the machines", code: r.code }; }
       if (r.trialGroupId && !sameId(r.trialGroupId, gid)) { setGroup([a.id, b.id], r.trialGroupId); gid = r.trialGroupId; }
     } else {
-      const members = [...group0, ...[a, b].filter((x) => !x.trialGroupId)];
+      const members = [...group0, ...[a, b].filter((x) => !sameId(x.trialGroupId, gid0))];
       logAudit({
         type: "machine_pair_joined", module: "Machine",
         action: `Machines joined: ${members.map(label).join(" + ")}`,
@@ -70,9 +71,9 @@ export function createMachineJoinHandlers(shell, trial = {}) {
     const m = find(machineId);
     if (!m) return { success: false, error: "Machine not found" };
     if (!m.trialGroupId) return { success: false, error: "This machine is not joined." };
+    if (isPairedMachine(bomDefs, m)) return { success: false, error: "This machine joins its paired BOM automatically. Remove “Always joins with BOM” in BOM edit first." };
     // The Trial rules (all in Trial, or a half-finished group send): the existing Unjoin, unchanged.
     if (trial.leave && (canLeaveTrialGroup(machineLog, m) || canLeavePartlySentTrialGroup(machineLog, m, currentUser))) return trial.leave({ machineId });
-    if (isPairedMachine(bomDefs, m)) return { success: false, error: "This machine joins its paired BOM automatically. Remove “Always joins with BOM” in BOM edit first." };
     if (!canLeaveMachineGroup(machineLog, m, bomDefs)) return { success: false, error: "Already sent on to Ready — the join can no longer be removed." };
     const gid = m.trialGroupId;
     const members = trialGroupMembers(machineLog, m);
@@ -103,6 +104,9 @@ export function createMachineJoinHandlers(shell, trial = {}) {
     if (isSupabaseEnabled()) {
       const r = await autoJoinPairedMachine(a.id);
       if (!r.success || !r.trialGroupId) { undo(); return { success: false, error: (r && r.error) || "The database did not join the machines", code: r && r.code }; }
+      // The database answered with a's OWN existing group: a is already joined (its partner is hidden from this
+      // user by department RLS) and nothing was joined — put the screen back.
+      if (a.trialGroupId && sameId(r.trialGroupId, a.trialGroupId)) { undo(); return { success: false, error: "Already joined.", alreadyJoined: true }; }
       if (!sameId(r.trialGroupId, gid)) { setGroup([a.id, b.id], r.trialGroupId); gid = r.trialGroupId; }
     } else {
       logAudit({

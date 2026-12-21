@@ -97,6 +97,7 @@ test("paired auto-join plan: same serial + paired BOM, rack machines included, e
     M(6, "M-10", "SZTM6000625", "Trial"),                 // same serial but unpaired BOM
     M(7, "TM15", "SZTM6000888", "Trial", { trialGroupId: "g" }),
     M(8, "TR15", "SZTM6000888", "Trial"),                 // partner already joined elsewhere
+    M(9, "X-1", "SZX9", "Trial", { trialGroupId: "g" }),  // 7's real group partner
   ];
   const plan = J.pairedAutoJoinPlan(log, d).map((p) => [p.a.id, p.b.id]);
   assert.deepEqual(plan, [[1, 2]]);
@@ -241,6 +242,44 @@ test("local mode: BOM pairing handler writes both BOMs (mirrored), dissolves the
   assert.equal(P.bomJoinPartnerKey(bd, "TM15"), "");
 });
 
+test("watcher #717: a group of ONE (partner deleted) is not joined — the re-issued partner joins its survivor", async () => {
+  const d = defs();
+  const survivor = M(1, "TM15", "SZTM7", "Assembly", { trialGroupId: "old" });
+  const reissued = M(3, "TR15", "SZTM7", "Assembly");
+  assert.equal(J.effGroupOf([survivor, reissued], survivor), "", "alone in its group = not joined");
+  assert.equal(J.effGroupOf([survivor, M(2, "TR15", "x", "Assembly", { trialGroupId: "old" })], survivor), "old");
+  assert.deepEqual(J.pairedAutoJoinPlan([survivor, reissued], d).map((p) => [p.a.id, p.b.id]), [[1, 3]]);
+  const s = shellFor([survivor, reissued]);
+  const r = await createMachineJoinHandlers(s.shell, {}).handleAutoJoinPaired({ machineId: 1, partnerId: 3 });
+  assert.equal(r.success, true);
+  assert.ok(s.get()[0].trialGroupId && s.get()[0].trialGroupId !== "old" && s.get()[0].trialGroupId === s.get()[1].trialGroupId);
+  // Join machine: a lone machine joins like an unjoined one
+  const s2 = shellFor([M(5, "X-1", "a", "Trial", { trialGroupId: "lone" }), M(6, "R-10", "b", "Trial")]);
+  let used = 0;
+  const h2 = createMachineJoinHandlers(s2.shell, { join: () => { used++; return { success: true }; }, leave: () => ({ success: true }) });
+  assert.equal((await h2.handleJoinMachines({ machineId: 6, partnerId: 5 })).success, true);
+  assert.equal(used, 0, "a lone old group id goes through join_machine_group, not the Trial join");
+  assert.ok(s2.get()[0].trialGroupId && s2.get()[0].trialGroupId === s2.get()[1].trialGroupId && s2.get()[0].trialGroupId !== "lone");
+  assert.equal(J.machineJoinCandidates([M(7, "M-10", "c", "Trial"), M(5, "X-1", "a", "Assembly", { trialGroupId: "lone" })], M(7, "M-10", "c", "Trial"), d).map((x) => x.machine.id).join(), "5", "a lone machine is listed in Join machine");
+});
+
+test("watcher #717: Unjoin checks the pairing BEFORE the Trial unjoin; missing migration says 'needs a database update'", async () => {
+  const s = shellFor([M(1, "TM15", "S", "Trial", { trialGroupId: "g" }), M(2, "TR15", "S", "Trial", { trialGroupId: "g" })]);
+  let left = 0;
+  const h = createMachineJoinHandlers(s.shell, { join: () => ({ success: true }), leave: () => { left++; return { success: true }; } });
+  const r = await h.handleLeaveMachineGroup({ machineId: 1 });
+  assert.equal(r.success, false); assert.match(r.error, /Always joins with BOM/); assert.equal(left, 0);
+  const st = await import("../src/stores/machineJoinStore.js");
+  assert.equal(st.needsDbUpdate({ code: "PGRST202", message: "Could not find the function public.join_machine_group(p_machine_id, p_partner_id) in the schema cache" }), true);
+  assert.equal(st.needsDbUpdate({ code: "55000", message: "These machines are already joined" }), false);
+  assert.equal(st.DB_UPDATE_TEXT, "This needs a database update. Ask the admin.");
+  assert.deepEqual(await st.fetchTrialGroupMembers(1), { success: true, local: true, rows: [] }, "local mode: nothing to read");
+  const C = await import("../src/modules/machine-tracker/groupMembersCache.js");
+  const log = [M(1, "X-1", "a", "Trial", { trialGroupId: "g" })];
+  assert.equal(C.withGroupMembers(log, log[0]), log, "local mode: the list is complete");
+  assert.equal(C.hasFreshGroup(log[0]), true);
+});
+
 test("wiring: App, BOM edit + create, MachinePage wait, controls, store, migration 115", () => {
   const app = readSrc("src/app/App.jsx");
   assert.match(app, /createMachineJoinHandlers\(shell, \{ join: handleJoinTrialGroup, leave: handleLeaveTrialGroup \}\)/);
@@ -252,7 +291,6 @@ test("wiring: App, BOM edit + create, MachinePage wait, controls, store, migrati
   const ow = readSrc("src/modules/outward/OutwardPage.jsx");
   assert.match(ow, /<BomJoinPairSelect bomKey=/); assert.match(ow, /onSetJoinPair\(bomKey, createJoinPair, \{ afterCreate: true \}\)/);
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
-  assert.match(mp, /joinedGroupWaitMessage\(machineLog, machine, bomDefs\)/);
   assert.ok(mp.split("\n").length <= 5800, "MachinePage.jsx stays under its 5800-line cap");
   const tgc = readSrc("src/modules/machine-tracker/TrialGroupControls.jsx");
   assert.match(tgc, /if \(paired\) return badge;/, "paired machine: no Join / Unjoin");
@@ -274,7 +312,15 @@ test("wiring: App, BOM edit + create, MachinePage wait, controls, store, migrati
     assert.match(sql, new RegExp(`REVOKE ALL ON FUNCTION public\\.${sig} FROM PUBLIC, anon;`));
     assert.match(sql, new RegExp(`GRANT EXECUTE ON FUNCTION public\\.${sig} TO authenticated;`));
   }
-  assert.equal((sql.match(/SECURITY DEFINER SET search_path = public, pg_temp/g) || []).length, 5);
+  assert.equal((sql.match(/SECURITY DEFINER SET search_path = public, pg_temp/g) || []).length, 9);
   assert.doesNotMatch(sql, /\bDELETE FROM\b|\bTRUNCATE\b|DROP TABLE|DROP COLUMN|CREATE POLICY|ALTER POLICY|DROP POLICY/i);
   assert.doesNotMatch(sql, /FUNCTION public\.(join_trial_group|leave_trial_group)\(/, "104 / 109 functions not replaced");
+  // watcher #717: the DB refuses Trial → Ready of one member while a partner is not in Trial; scoped users read the group
+  assert.match(sql, /CREATE TRIGGER joined_group_ready_guard BEFORE INSERT ON public\.handover_events/);
+  assert.match(sql, /CREATE TRIGGER joined_group_ready_guard BEFORE UPDATE OF stage, status ON public\.machine_log/);
+  assert.match(sql, /FUNCTION public\.trial_group_members\(p_machine_id bigint\)[\s\S]*SECURITY DEFINER SET search_path = public, pg_temp[\s\S]*machine_in_scope\(p_machine_id\)/);
+  assert.match(sql, /GRANT EXECUTE ON FUNCTION public\.trial_group_members\(bigint\) TO authenticated;/);
+  assert.match(mp, /if \(!hasFreshGroup\(machine\)\) \{ ensureGroupMembers\(machine\)\.then\(\(\) => openFinishModal\(machine\)\); return; \}/);
+  assert.match(mp, /joinedGroupWaitMessage\(withGroupMembers\(machineLog, machine\), machine, bomDefs\)/);
+  assert.match(tgc, /const log = useGroupMembers\(machineLog, machine\);/);
 });

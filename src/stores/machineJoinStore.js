@@ -7,6 +7,13 @@
 import { isSupabaseEnabled } from "../config/env.js";
 import { getSupabase } from "../supabase/client.js";
 
+export const DB_UPDATE_TEXT = "This needs a database update. Ask the admin.";
+/** A "function not found" answer: the database does not have migration 115 yet. */
+export function needsDbUpdate(error) {
+  const msg = `${(error && error.message) || ""} ${(error && error.details) || ""} ${(error && error.hint) || ""}`.toLowerCase();
+  return (error && (error.code === "PGRST202" || error.code === "42883")) || msg.includes("schema cache") || msg.includes("could not find the function");
+}
+
 async function rpc(tag, fn, args) {
   if (!isSupabaseEnabled()) return { success: true, local: true };
   const c = getSupabase(); if (!c) return { success: false, error: "no client" };
@@ -14,6 +21,8 @@ async function rpc(tag, fn, args) {
   try { ({ data, error } = await c.rpc(fn, args)); } catch (e) { error = e; }
   if (error) {
     console.warn(`[machine-join:${tag}] failed`, error);
+    // Migration 115 not applied yet: PostgREST says "Could not find the function … in the schema cache" (PGRST202).
+    if (needsDbUpdate(error)) return { success: false, error: DB_UPDATE_TEXT, code: error.code || "PGRST202", needsDbUpdate: true };
     return { success: false, error: error.message || String(error), code: error.code || "" };
   }
   return { success: true, data: data ?? null };
@@ -41,4 +50,10 @@ export async function leaveMachineGroup(machineId) {
 export async function autoJoinPairedMachine(machineId) {
   const r = await rpc("auto", "auto_join_paired_machine", { p_machine_id: machineId });
   return r.success ? { success: true, local: !!r.local, trialGroupId: r.data || null } : r;
+}
+
+/** Members of machineId's join group, also the ones department RLS hides (trial_group_members, read only). */
+export async function fetchTrialGroupMembers(machineId) {
+  const r = await rpc("members", "trial_group_members", { p_machine_id: machineId });
+  return r.success ? { success: true, local: !!r.local, rows: Array.isArray(r.data) ? r.data : [] } : r;
 }

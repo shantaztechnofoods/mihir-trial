@@ -6,13 +6,13 @@
 import { sameId } from "../../utils/sameId.js";
 import { inTrialAccepted, trialGroupMembers, trialGroupSentToReady, TRIAL_GROUP_MAX } from "./trialGroupRules.js";
 import { isDispatched } from "./dispatch.js";
-import { isActiveBuildForJoin, isPairedMachine, machineJoinLabel } from "./machineJoinRules.js";
+import { isActiveBuildForJoin, isPairedMachine, machineJoinLabel, effGroupOf } from "./machineJoinRules.js";
 
 const deptOf = (m) => (m && (m.currentDepartment || m.stage)) || "";
 const isDone = (m) => !m || m.status === "completed" || m.stage === "Ready" || deptOf(m) === "Ready" || isDispatched(m);
 /** Every OTHER Active Builds machine of an unpaired BOM that is not joined (the raw Join list). */
 const joinPool = (machineLog, m, bomDefs) => (machineLog || [])
-  .filter((x) => x && !sameId(x.id, m.id) && !x.trialGroupId && isActiveBuildForJoin(x) && !isPairedMachine(bomDefs, x));
+  .filter((x) => x && !sameId(x.id, m.id) && !effGroupOf(machineLog, x) && isActiveBuildForJoin(x) && !isPairedMachine(bomDefs, x));
 /** Machines in m's group (m included). */
 const groupSizeOf = (log, m) => (m && m.trialGroupId ? (log || []).filter((x) => x && sameId(x.trialGroupId, m.trialGroupId)).length : 1);
 

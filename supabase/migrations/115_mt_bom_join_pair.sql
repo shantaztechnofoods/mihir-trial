@@ -28,12 +28,24 @@
 --    machine of the group is sent on to Ready / Ready / completed; never for a paired-BOM machine
 --    (remove the BOM pairing first). A group left with one machine is dissolved. Same caller as 4.
 --    Audit: machine_pair_unjoined.
+-- 6. trial_group_members(p_machine_id)  READ for scoped users: the members of the machine's join group (id, model,
+--    serial, stage, department, hand-over, hold) when the caller may see that machine (machine_in_scope). Department
+--    RLS hides a partner that is in another department; the screen needs it for "Joined with … — now in Mechanical",
+--    the wait message and the group send.
+-- 7. GUARD joined_group_ready_guard (BEFORE INSERT on handover_events Trial → Ready, and BEFORE UPDATE on machine_log to
+--    stage Ready / status completed): refused (55000) while ANY other member of the machine's join group is neither
+--    accepted in Trial nor already sent on to Ready / Ready. So no screen — whatever it can see — can send one member
+--    to Ready alone while its partner is still in Mechanical / Electrical. The group send (finishTrialWithGroup) then
+--    sends every member with the one certificate. The service role is not checked (repairs).
+-- 8. A join group with ONE machine left (its partner was deleted / removed from the rack) counts as NOT joined:
+--    auto-join and Join machine join it again (a re-issued partner joins its survivor).
 -- join_trial_group / leave_trial_group (104 / 109) are NOT changed: the screen still uses them when every
 -- machine is accepted in Trial. A joined group still gets ONE Trial Certificate and goes to Ready together:
 -- the app refuses Trial → Ready of a group until every machine is accepted in Trial (joinedGroupWaitMessage).
 -- All functions: SECURITY DEFINER, search_path pinned, rows locked in id / key order, audit row in the
 -- same transaction, trial_group_id written through the 104 guard flag erp.trial_group_rpc. Additive only:
--- one nullable column, one trigger, four functions; no existing row, policy, stage, hand-over, stock or
+-- one nullable column, three triggers (one guard on bom_definitions, the Trial → Ready guard on handover_events and
+-- machine_log), five RPCs; no existing row, policy, stage, hand-over, stock or
 -- certificate is changed by applying this file.
 -- Rollback (documentation only, never run): 115_mt_bom_join_pair_rollback.sql
 -- Tests: tests/db/115_mt_bom_join_pair_tests.sql, tests/mtBomJoin115.test.mjs, tests/e2e/mt-bom-join.mjs
@@ -123,6 +135,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION public.bom_join_partner_key(text) FROM PUBLIC, anon, authenticated;
 
+-- Internal: the machine's join group id, or NULL when it is alone in it (a group of one is not joined).
+CREATE OR REPLACE FUNCTION public.machine_join_eff_group(p_group uuid) RETURNS uuid
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT CASE WHEN p_group IS NOT NULL AND (SELECT count(*) FROM public.machine_log WHERE trial_group_id = p_group) > 1 THEN p_group END
+$$;
+REVOKE ALL ON FUNCTION public.machine_join_eff_group(uuid) FROM PUBLIC, anon, authenticated;
+
 -- Internal: a machine that is done for joining (Ready, completed).
 CREATE OR REPLACE FUNCTION public.machine_join_done(v_m public.machine_log) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = public, pg_temp AS $$
@@ -157,11 +176,11 @@ BEGIN
 
   SELECT * INTO v_m FROM public.machine_log WHERE id = p_machine_id;
   IF v_m.id IS NULL THEN RAISE EXCEPTION 'Machine not found' USING ERRCODE = 'P0002'; END IF;
-  IF v_m.trial_group_id IS NOT NULL THEN RETURN v_m.trial_group_id; END IF;
+  IF public.machine_join_eff_group(v_m.trial_group_id) IS NOT NULL THEN RETURN v_m.trial_group_id; END IF;
   v_pkey := public.bom_join_partner_key(v_m.bom_key);
   IF v_pkey IS NULL OR nullif(btrim(coalesce(v_m.serial_no, '')), '') IS NULL OR public.machine_join_done(v_m) THEN RETURN NULL; END IF;
   SELECT id INTO v_pid FROM public.machine_log x
-   WHERE x.bom_key = v_pkey AND x.id <> v_m.id AND x.trial_group_id IS NULL
+   WHERE x.bom_key = v_pkey AND x.id <> v_m.id AND public.machine_join_eff_group(x.trial_group_id) IS NULL
      AND upper(btrim(coalesce(x.serial_no, ''))) = upper(btrim(v_m.serial_no))
      AND NOT public.machine_join_done(x)
    ORDER BY x.id LIMIT 1;
@@ -170,12 +189,12 @@ BEGIN
   PERFORM 1 FROM public.machine_log WHERE id IN (v_m.id, v_pid) ORDER BY id FOR UPDATE;
   SELECT * INTO v_m FROM public.machine_log WHERE id = p_machine_id;
   SELECT * INTO v_p FROM public.machine_log WHERE id = v_pid;
-  IF v_m.trial_group_id IS NOT NULL THEN RETURN v_m.trial_group_id; END IF;   -- joined by someone else meanwhile
-  IF v_p.trial_group_id IS NOT NULL OR public.machine_join_done(v_m) OR public.machine_join_done(v_p) THEN RETURN NULL; END IF;
+  IF public.machine_join_eff_group(v_m.trial_group_id) IS NOT NULL THEN RETURN v_m.trial_group_id; END IF;   -- joined by someone else meanwhile
+  IF public.machine_join_eff_group(v_p.trial_group_id) IS NOT NULL OR public.machine_join_done(v_m) OR public.machine_join_done(v_p) THEN RETURN NULL; END IF;
 
   v_group := gen_random_uuid();
   PERFORM set_config('erp.trial_group_rpc', 'on', true);
-  UPDATE public.machine_log SET trial_group_id = v_group WHERE id IN (v_m.id, v_p.id) AND trial_group_id IS NULL;
+  UPDATE public.machine_log SET trial_group_id = v_group WHERE id IN (v_m.id, v_p.id);   -- a lone old group id is replaced
   PERFORM set_config('erp.trial_group_rpc', '', true);
 
   INSERT INTO public.audit_log (user_id, user_name, user_role, type, module, action, ref, serial_no, new_value, details)
@@ -241,6 +260,8 @@ BEGIN
   SELECT * INTO v_b FROM public.machine_log WHERE id = p_partner_id;
   PERFORM public.machine_join_check(v_a);
   PERFORM public.machine_join_check(v_b);
+  v_a.trial_group_id := public.machine_join_eff_group(v_a.trial_group_id);   -- a group of one is not joined
+  v_b.trial_group_id := public.machine_join_eff_group(v_b.trial_group_id);
   IF v_a.trial_group_id IS NOT NULL AND v_b.trial_group_id IS NOT NULL THEN
     IF v_a.trial_group_id = v_b.trial_group_id THEN
       RAISE EXCEPTION 'These machines are already joined' USING ERRCODE = '55000';
@@ -261,7 +282,7 @@ BEGIN
   END IF;
 
   PERFORM set_config('erp.trial_group_rpc', 'on', true);
-  UPDATE public.machine_log SET trial_group_id = v_group WHERE id IN (v_a.id, v_b.id) AND trial_group_id IS NULL;
+  UPDATE public.machine_log SET trial_group_id = v_group WHERE id IN (v_a.id, v_b.id) AND trial_group_id IS DISTINCT FROM v_group;
   PERFORM set_config('erp.trial_group_rpc', '', true);
 
   FOR v_m IN SELECT * FROM public.machine_log WHERE trial_group_id = v_group ORDER BY id LOOP
@@ -334,5 +355,86 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.leave_machine_group(bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.leave_machine_group(bigint) TO authenticated;
+
+-- ── 6. trial_group_members (read for scoped users) ───────────────────────────
+CREATE OR REPLACE FUNCTION public.trial_group_members(p_machine_id bigint)
+RETURNS TABLE (id bigint, bom_key text, bom_label text, serial_no text, stage text, status text,
+               current_department text, pending_handover_id bigint, hold_active boolean, trial_group_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_group uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Not signed in' USING ERRCODE = '42501'; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = auth.uid() AND u.status = 'active') THEN
+    RAISE EXCEPTION 'Your account is not active' USING ERRCODE = '42501';
+  END IF;
+  IF NOT public.machine_in_scope(p_machine_id) THEN
+    RAISE EXCEPTION 'This machine is not in your departments' USING ERRCODE = '42501';
+  END IF;
+  SELECT m.trial_group_id INTO v_group FROM public.machine_log m WHERE m.id = p_machine_id;
+  RETURN QUERY
+    SELECT m.id, m.bom_key, m.bom_label, m.serial_no, m.stage, m.status, m.current_department,
+           m.pending_handover_id, coalesce(m.hold_active, false), m.trial_group_id
+      FROM public.machine_log m
+     WHERE m.id = p_machine_id OR (v_group IS NOT NULL AND m.trial_group_id = v_group)
+     ORDER BY m.id;
+END $$;
+REVOKE ALL ON FUNCTION public.trial_group_members(bigint) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.trial_group_members(bigint) TO authenticated;
+
+-- ── 7. Trial → Ready guard for joined groups ─────────────────────────────────
+-- Internal: the first OTHER member of p_machine_id's group that is neither accepted in Trial nor sent on to Ready
+-- / Ready, as "<model> <serial> is still in <dept>", or NULL when the group may go.
+CREATE OR REPLACE FUNCTION public.joined_group_ready_block(p_machine_id bigint) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_group uuid;
+  v_m     public.machine_log;
+  v_dept  text;
+BEGIN
+  SELECT trial_group_id INTO v_group FROM public.machine_log WHERE id = p_machine_id;
+  IF v_group IS NULL THEN RETURN NULL; END IF;
+  FOR v_m IN SELECT * FROM public.machine_log WHERE trial_group_id = v_group AND id <> p_machine_id ORDER BY id LOOP
+    v_dept := coalesce(v_m.current_department, v_m.stage);
+    CONTINUE WHEN public.machine_join_sent_on(v_m);                                     -- sent on to Ready / Ready
+    CONTINUE WHEN v_dept = 'Trial' AND v_m.pending_handover_id IS NULL;                 -- accepted in Trial
+    RETURN v_m.bom_key || ' ' || coalesce(nullif(v_m.serial_no, ''), '#' || v_m.id) || ' is still in '
+           || coalesce(v_dept, 'another department')
+           || CASE WHEN v_m.pending_handover_id IS NOT NULL THEN ' (hand-over not accepted yet)' ELSE '' END;
+  END LOOP;
+  RETURN NULL;
+END $$;
+REVOKE ALL ON FUNCTION public.joined_group_ready_block(bigint) FROM PUBLIC, anon, authenticated;
+
+-- SECURITY DEFINER: it must see every member of the group, also the ones department RLS hides from the caller.
+CREATE OR REPLACE FUNCTION public.joined_group_ready_guard() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp AS $$
+DECLARE
+  v_block text;
+  v_mid   bigint;
+BEGIN
+  IF public.is_service_caller() THEN RETURN NEW; END IF;
+  IF TG_TABLE_NAME = 'handover_events' THEN
+    IF NOT (NEW.from_department = 'Trial' AND NEW.to_department = 'Ready') THEN RETURN NEW; END IF;
+    v_mid := NEW.machine_id;
+  ELSE
+    IF NOT ((NEW.stage = 'Ready' AND OLD.stage IS DISTINCT FROM 'Ready')
+         OR (NEW.status = 'completed' AND OLD.status IS DISTINCT FROM 'completed')) THEN RETURN NEW; END IF;
+    IF NEW.trial_group_id IS NULL THEN RETURN NEW; END IF;
+    v_mid := NEW.id;
+  END IF;
+  v_block := public.joined_group_ready_block(v_mid);
+  IF v_block IS NOT NULL THEN
+    RAISE EXCEPTION 'Joined machines go to Ready together: %. Finish it and accept it in Trial first.', v_block USING ERRCODE = '55000';
+  END IF;
+  RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION public.joined_group_ready_guard() FROM PUBLIC;
+DROP TRIGGER IF EXISTS joined_group_ready_guard ON public.handover_events;
+CREATE TRIGGER joined_group_ready_guard BEFORE INSERT ON public.handover_events
+  FOR EACH ROW EXECUTE FUNCTION public.joined_group_ready_guard();
+DROP TRIGGER IF EXISTS joined_group_ready_guard ON public.machine_log;
+CREATE TRIGGER joined_group_ready_guard BEFORE UPDATE OF stage, status ON public.machine_log
+  FOR EACH ROW EXECUTE FUNCTION public.joined_group_ready_guard();
 
 COMMIT;
