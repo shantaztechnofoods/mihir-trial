@@ -23,7 +23,7 @@ import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickLi
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
-  outwardLog = [], bomDefs = {}, onSaveTrialTemplate = null, onSetTrialLinks = null,   // 2026-12-14 (owner 14:07): + BOM edit → Trial report / Linked machines (migration 105)
+  outwardLog = [], bomDefs = {}, onSaveTrialTemplate = null, onSetTrialLinks = null, onSetJoinPair = null,   // 2026-12-14 (owner 14:07): + BOM edit → Trial report / Linked machines (migration 105)
   // 2026-10-22 — navigate to another page (e.g. Inventory from the Critical
   // Items review). Optional; falls back to a no-op so BOMDrawer still works
   // when the host page doesn't wire it in.
@@ -1192,7 +1192,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             {/* Migration 061 — machine photo shown on machine cards. */}
             <BomPhotoField value={editPhoto} onChange={setEditPhoto} />
             </OrgStep>
-            {/* ── 6 Trial report + 7 Linked machines (2026-12-14, owner 14:07; BomTrialReport.jsx) — the Standard / SRM form dropdown moved here from Details ── */}<BomTrialSteps bomKey={bomKey} bom={bom} bomDefs={bomDefs} isSrm={editCertForm === "srm"} canEdit={canEditBOM} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks} formField={<TrialCertFormField value={editCertForm} onChange={setEditCertForm} />} />
+            {/* ── 6 Trial report + 7 Linked machines (2026-12-14, owner 14:07; BomTrialReport.jsx) — the Standard / SRM form dropdown moved here from Details ── */}<BomTrialSteps bomKey={bomKey} bom={bom} bomDefs={bomDefs} isSrm={editCertForm === "srm"} canEdit={canEditBOM} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks} onSetJoinPair={onSetJoinPair} formField={<TrialCertFormField value={editCertForm} onChange={setEditCertForm} />} />
             {[["details", renameErr], ["time", editDurErr]].map(([t, m]) => (m && editTab !== t ? <BomTabError key={t} tab={t} msg={m} onGo={setEditTab} /> : null))}{editValidationErr && (
               <div className="text-[11px] font-semibold rounded-xl px-4 py-2.5" style={{ background: "rgba(185,28,28,0.08)", color: "#b91c1c", border: "1px solid rgba(185,28,28,0.25)" }}><LeadIcon e="⚠" />{editValidationErr}</div>
             )}

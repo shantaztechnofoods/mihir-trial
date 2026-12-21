@@ -15,6 +15,7 @@
 import { sameId } from "../../utils/sameId.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { OrgStep } from "../../shared/ui/OrgLayout.jsx";
+import { BomJoinPairStep } from "./BomJoinPairField.jsx";   // 2026-12-21: "Always joins with BOM" (migration 115)
 import { trialPreviewModel, trialSectionCount } from "./trialPreviewModel.js";
 import {
   TT_CUSTOM_TYPES, TT_MAX_LINK, isDefaultTrialTemplate, normalizeTrialTemplate, defaultTrialTemplate, trialTemplateOfBom,
@@ -436,7 +437,7 @@ export function BomLinkedMachinesStep({ bomKey, bomDefs = {}, canEdit = false, o
 
 /** BOM edit steps 6 + 7 (kept out of BOMDrawer.jsx, which is at its size cap). `formField` = the
  *  Standard / SRM certificate form dropdown (moved here from Details; still saved with Save BOM). */
-export function BomTrialSteps({ bomKey, bom, bomDefs = {}, isSrm = false, canEdit = false, onSaveTrialTemplate = null, onSetTrialLinks = null, formField = null }) {
+export function BomTrialSteps({ bomKey, bom, bomDefs = {}, isSrm = false, canEdit = false, onSaveTrialTemplate = null, onSetTrialLinks = null, formField = null, onSetJoinPair = null }) {   // 2026-12-21: + onSetJoinPair (migration 115)
   return (<>
     <OrgStep n={6} id="trial" title="Trial report" hint="What Trial fills on the certificate for this model: switch fields on or off, rename them, add your own.">
       <div className="space-y-3">
@@ -446,6 +447,7 @@ export function BomTrialSteps({ bomKey, bom, bomDefs = {}, isSrm = false, canEdi
     </OrgStep>
     <OrgStep n={7} id="links" title="Linked machines" hint="Models trialled together (M-10 with R-10). Linked models share one trial report.">
       <BomLinkedMachinesStep bomKey={bomKey} bomDefs={bomDefs} canEdit={canEdit && !!onSetTrialLinks} onSave={onSetTrialLinks} />
+      {onSetJoinPair && <BomJoinPairStep bomKey={bomKey} bomDefs={bomDefs} canEdit={canEdit} onSave={onSetJoinPair} />}{/* 2026-12-21 (owner 12-18 19:08): "Always joins with BOM" */}
     </OrgStep>
   </>);
 }

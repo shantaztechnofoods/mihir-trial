@@ -95,6 +95,7 @@
     "stores/dispatchStore.js",
     "stores/handoverStore.js",
     "stores/localDate.js",
+    "stores/machineJoinStore.js",
     "stores/machinesStore.js",
     "stores/outwardStore.js",
     "stores/pendingItemsStore.js",
@@ -142,6 +143,7 @@
       "supabase/client.js"
     ],
     "utils": [
+      "utils/bomJoinPair.js",
       "utils/checklistLogic.js",
       "utils/delayReasons.js",
       "utils/departmentHeads.js",

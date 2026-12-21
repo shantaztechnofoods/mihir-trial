@@ -9,6 +9,7 @@ import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms }
 import { BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm, bomDroppedMessage, bomDroppedToastMs } from "../bom/index.js";
 // 2026-12-11 (perf WP8, audit 04-5) — the BOM editor parts load after the page draws (same components, same props).
 import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal } from "./lazyBom.jsx";
+import { BomJoinPairSelect } from "./lazyBom.jsx";   // 2026-12-21 (owner 12-18 19:08): "Always joins with BOM" on Create BOM (migration 115), loaded with the BOM editor
 // 2026-12-11 (audit 07-6) — a half-filled Manual Outward survives a refresh, like Inward.
 import { readOutwardDraft, writeOutwardDraft, clearOutwardDraft, OUTWARD_DRAFT_RESTORED_TEXT } from "./outwardDraft.js";
 import { fmtDate, parseStoreQty, roundQty, countOf } from "../../shared/format.js";
@@ -43,7 +44,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // component — same BOM data, serial check, popups and issue logic. The
   // Outward page itself renders with embedded=false and is unchanged.
   embedded = false,
-  checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, onSaveTrialTemplate = null, onSetTrialLinks = null,
+  checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, onSaveTrialTemplate = null, onSetTrialLinks = null, onSetJoinPair = null,
   // 2026-10-22 — navigate out of Outward (used by BOM Edit → Critical Items
   // "→ Open Inventory" button). Optional; falls back to no-op.
   onNavigate = () => {},
@@ -109,6 +110,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // Migration 041 — durations for the new model, pre-filled from settings.
   const [createDurations, setCreateDurations] = useState(() => durationsFormFrom(null, settings));
   const [createPhoto,     setCreatePhoto]     = useState("");
+  const [createJoinPair,  setCreateJoinPair]  = useState("");   // 2026-12-21: "Always joins with BOM" (optional)
   const [createItems,   setCreateItems]   = useState([]); // [{ code, qty, checkPoints }]
   // Which create-BOM line has its per-BOM check points open (migration 037).
   const [cpEditCode,    setCpEditCode]    = useState(null);
@@ -348,6 +350,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     setCreateForm({ key: "", label: "", rackCapacity: "0" });
     setCreateDurations(durationsFormFrom(null, settings));
     setCreatePhoto("");
+    setCreateJoinPair("");
     setCreateItems([]);
     setCreateAddCode("");
     setCreateAddQty("1");
@@ -414,6 +417,13 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       photoUrl: createPhoto || null,
     });
     if (res?.success === false) { setCreateErr(res.error); return; }
+    // 2026-12-21 (owner 12-18 19:08): pair with the picked BOM (both BOMs, migration 115). Non-fatal: the BOM is saved;
+    // a failed pairing is said in the toast and can be set again in BOM edit → Linked machines.
+    let pairNote = "";
+    if (createJoinPair && onSetJoinPair) {
+      const pr = await onSetJoinPair(bomKey, createJoinPair, { afterCreate: true });
+      pairNote = pr && pr.success !== false ? ` · Always joins with ${createJoinPair}` : ` · Pairing with ${createJoinPair} not saved — set it in BOM edit → Linked machines`;
+    }
     // Migration 028 — flush buffered checklists after BOM row exists. Each
     // slot gets the real bomKey set. We fire sequentially so an unexpected
     // failure stops at the first and surfaces the error inline. Non-fatal
@@ -429,6 +439,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       }
     }
     showToast(`BOM Created: ${bomKey}`, droppedMsg || createForm.label, bomDroppedToastMs(droppedMsg));
+    if (pairNote && !pairNote.startsWith(" · Always")) showToast(`BOM Created: ${bomKey} · pairing not saved`, pairNote.replace(/^ · /, ""), 8000);   // only a failed pairing replaces the toast
     setShowCreate(false);
   };
 
@@ -703,7 +714,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           onUpdateChecklistTemplate={onUpdateChecklistTemplate}
           onDeleteChecklistTemplate={onDeleteChecklistTemplate}
           onSaveBomChecklist={onSaveBomChecklist}
-          bomDefs={bomDefs} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks}
+          bomDefs={bomDefs} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks} onSetJoinPair={onSetJoinPair}
           canConfigChecklist={canConfigChecklist}
           outwardLog={outwardLog}
           onNavigate={onNavigate}
@@ -855,6 +866,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                     style={{ background: "#2640B0", color: "#ffffff" }}>+ Add</button>
                 </div>
               </div>
+
+              {onSetJoinPair && (
+                <div className="rounded-xl p-4" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+                  <BomJoinPairSelect bomKey={createForm.key.trim().toUpperCase().replace(/\s+/g, "-")} bomDefs={bomDefs} value={createJoinPair} onChange={setCreateJoinPair} id="create-bom-join-pair" />
+                </div>
+              )}
 
               {/* Migration 028 — Department Checklists section (optional).
                   Buffered into `createChecklists` and flushed by submitCreateBOM

@@ -65,7 +65,7 @@ export function NearLimitStrip({ rows, onDismiss, onOpen }) {
 const TONE_WORD = { bad: "is-bad", wait: "is-wait", hold: "is-bad", ok: "is-ok" };
 
 // rows: [{ key, m, title, sub, status, tone, step, run, photoUrl }]
-export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts, onToggle, showToggle, phoneOnly, maxCards = 6, today = null, workListed = false, topActs = null }) {
+export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts, onToggle, showToggle, phoneOnly, maxCards = 6, today = null, workListed = false, topActs = null, renderJoined = null }) {   // 2026-12-21 13:36: + renderJoined (owner: show which machine it is joined with)
   const list = rows || [];
   if (!isHead && !list.length) return null;
   const shown = list.slice(0, maxCards);
@@ -103,6 +103,7 @@ export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts,
                     <span className={`mtx-status ${TONE_WORD[r.tone] || ""}`} data-mywork-status>{r.status}</span>
                   </div>
                 </div>
+                {renderJoined && renderJoined(r.m)}{/* 2026-12-21 13:36 (owner): "Joined with: … — now in …" on every joined card */}
                 {r.step && <NextStepButton step={r.step} onClick={r.run} data-mywork-next={r.m.id} />}
                 {topActs && <MtTopActions m={r.m} step={r.step} toAccept={!!r.toAccept} ctx={topActs} />}
               </article>
