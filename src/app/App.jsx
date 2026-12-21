@@ -1470,7 +1470,7 @@ export default function App() {
   const { handleUpdateTrialCertificate, handleSaveTrialVideo, handleSkipTrialVideo } = createTrialCertificateHandlers(shell);   // 2026-12-14: + trial video (owner 17:56)
   const { handleJoinTrialGroup, handleLeaveTrialGroup } = createTrialGroupHandlers(shell);
   const trialGroupApi = { onJoin: handleJoinTrialGroup, onLeave: handleLeaveTrialGroup, currentUser, canDo };
-  const { handleJoinMachines, handleLeaveMachineGroup, handleAutoJoinPaired } = createMachineJoinHandlers(shell, { handleJoinTrialGroup, handleLeaveTrialGroup });   // 2026-12-21 (migration 115)
+  const { handleJoinMachines, handleLeaveMachineGroup, handleAutoJoinPaired } = createMachineJoinHandlers(shell, { join: handleJoinTrialGroup, leave: handleLeaveTrialGroup });   // 2026-12-21 (migration 115)
   Object.assign(trialGroupApi, { onJoinAny: handleJoinMachines, onLeaveAny: handleLeaveMachineGroup, bomDefs });
   const { handleSetBomJoinPair } = createBomJoinPairHandlers(shell);
   const { handleDispatchMachine, handleUndoDispatch } = createDispatchHandlers(shell);

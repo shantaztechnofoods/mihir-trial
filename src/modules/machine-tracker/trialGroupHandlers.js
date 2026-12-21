@@ -126,3 +126,5 @@ export async function finishTrialWithGroup(onFinishTransfer, machineLog, machine
   }
   return { ...(first || { success: true }), group: sent.length, sent };
 }
+
+export { createMachineJoinHandlers, PairedAutoJoin } from "./machineJoinHandlers.js";   // 2026-12-21 (owner 12-18 19:08 / 12-21 11:38): re-exported for handlers.js (at its line cap)

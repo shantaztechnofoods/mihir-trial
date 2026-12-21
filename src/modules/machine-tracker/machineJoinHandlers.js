@@ -1,9 +1,9 @@
 // src/modules/machine-tracker/machineJoinHandlers.js — 2026-12-21 (owner 2026-12-18 19:08 + 2026-12-21 11:38 IST).
 // handleJoinMachines — "Join machine" for Active Builds machines of UNPAIRED BOMs in any department.
 //   When both machines (and the group) are accepted in Trial it is exactly the existing Trial join
-//   (handleJoinTrialGroup / join_trial_group, migration 104 — works before migration 115 is applied).
+//   (the Trial join passed in as trial.join / join_trial_group, migration 104 — works before migration 115 is applied).
 //   Otherwise: local write first, then the Supabase mirror join_machine_group (migration 115).
-// handleLeaveMachineGroup — "Unjoin". The Trial rules first (handleLeaveTrialGroup, unchanged);
+// handleLeaveMachineGroup — "Unjoin". The Trial rules first (the Trial unjoin, trial.leave, unchanged);
 //   a group not all in Trial uses leave_machine_group (nothing sent to Ready yet).
 // handleAutoJoinPaired — a machine of a PAIRED BOM joins the partner BOM's machine with the same serial
 //   (pairedAutoJoinPlan). Local write first, then auto_join_paired_machine (the DB re-checks the rule).
@@ -44,7 +44,7 @@ export function createMachineJoinHandlers(shell, trial = {}) {
     const group0 = gid0 ? (machineLog || []).filter((x) => x && sameId(x.trialGroupId, gid0)) : [];
     if ((gid0 ? group0.length + 1 : 2) > TRIAL_GROUP_MAX) return { success: false, error: `At most ${TRIAL_GROUP_MAX} machines can be joined.` };
     // All in Trial: the existing Trial join, unchanged.
-    if (trial.handleJoinTrialGroup && [a, b, ...group0].every(inTrialAccepted)) return trial.handleJoinTrialGroup({ machineId, partnerId });
+    if (trial.join && [a, b, ...group0].every(inTrialAccepted)) return trial.join({ machineId, partnerId });
 
     let gid = gid0 || newLocalGroupId();
     const undo = setGroup([a.id, b.id], gid);   // local write first
@@ -71,7 +71,7 @@ export function createMachineJoinHandlers(shell, trial = {}) {
     if (!m) return { success: false, error: "Machine not found" };
     if (!m.trialGroupId) return { success: false, error: "This machine is not joined." };
     // The Trial rules (all in Trial, or a half-finished group send): the existing Unjoin, unchanged.
-    if (trial.handleLeaveTrialGroup && (canLeaveTrialGroup(machineLog, m) || canLeavePartlySentTrialGroup(machineLog, m, currentUser))) return trial.handleLeaveTrialGroup({ machineId });
+    if (trial.leave && (canLeaveTrialGroup(machineLog, m) || canLeavePartlySentTrialGroup(machineLog, m, currentUser))) return trial.leave({ machineId });
     if (isPairedMachine(bomDefs, m)) return { success: false, error: "This machine joins its paired BOM automatically. Remove “Always joins with BOM” in BOM edit first." };
     if (!canLeaveMachineGroup(machineLog, m, bomDefs)) return { success: false, error: "Already sent on to Ready — the join can no longer be removed." };
     const gid = m.trialGroupId;

@@ -181,7 +181,7 @@ function shellFor(log0, bomDefs = defs(), user = { id: "u1", role: "Admin", role
 
 test("local mode: Join machine across departments (local write + audit), max 3, paired refused, Unjoin", async () => {
   const s = shellFor([M(1, "M-10", "a", "Mechanical"), M(2, "R-10", "b", "Electrical"), M(3, "X-1", "c", "Assembly"), M(4, "X-1", "d", "Assembly"), M(5, "TR15", "e", "Assembly")]);
-  const trial = createTrialGroupHandlers(s.shell);
+  const t0 = createTrialGroupHandlers(s.shell); const trial = { join: t0.handleJoinTrialGroup, leave: t0.handleLeaveTrialGroup };
   let h = createMachineJoinHandlers(s.shell, trial);
   const r = await h.handleJoinMachines({ machineId: 1, partnerId: 2 });
   assert.equal(r.success, true);
@@ -206,7 +206,7 @@ test("local mode: both in Trial → the existing Trial join is used (unchanged p
   const s = shellFor([M(1, "M-10", "a", "Trial"), M(2, "R-10", "b", "Trial")]);
   const trial = createTrialGroupHandlers(s.shell);
   let used = 0;
-  const h = createMachineJoinHandlers(s.shell, { ...trial, handleJoinTrialGroup: (a) => { used++; return trial.handleJoinTrialGroup(a); } });
+  const h = createMachineJoinHandlers(s.shell, { join: (a) => { used++; return trial.handleJoinTrialGroup(a); }, leave: trial.handleLeaveTrialGroup });
   assert.equal((await h.handleJoinMachines({ machineId: 1, partnerId: 2 })).success, true);
   assert.equal(used, 1);
   assert.match(s.audits.at(-1).action, /^Trial machines joined/);
@@ -243,7 +243,7 @@ test("local mode: BOM pairing handler writes both BOMs (mirrored), dissolves the
 
 test("wiring: App, BOM edit + create, MachinePage wait, controls, store, migration 115", () => {
   const app = readSrc("src/app/App.jsx");
-  assert.match(app, /createMachineJoinHandlers\(shell, \{ handleJoinTrialGroup, handleLeaveTrialGroup \}\)/);
+  assert.match(app, /createMachineJoinHandlers\(shell, \{ join: handleJoinTrialGroup, leave: handleLeaveTrialGroup \}\)/);
   assert.match(app, /onJoinAny: handleJoinMachines, onLeaveAny: handleLeaveMachineGroup, bomDefs/);
   assert.match(app, /<PairedAutoJoin machineLog=\{machineLog\} bomDefs=\{bomDefs\} onAutoJoin=\{handleAutoJoinPaired\}/);
   assert.match(app, /onSetJoinPair: guarded\.setBomJoinPair/);
