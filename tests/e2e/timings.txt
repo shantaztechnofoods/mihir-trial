@@ -1,4 +1,4 @@
-# seconds per suite on a GitHub CI runner (2 cores, 2 suites at a time; median of the last ~30 full 7-shard runs up to 2026-12-21, from the shard logs, refreshed by ci/faster-shards-1221; PERF suites keep their 2026-12-05 values, they are never sharded) - balances the CI shards; a suite missing here counts as 30 s (scripts/e2e-pick.py warns)
+# seconds per suite on a GitHub CI runner (2 cores, 2 suites at a time; median of the last ~30 full 7-shard runs up to 2026-12-21, from the shard logs, refreshed by ci/faster-shards-1221; PERF suites keep their 2026-12-05 values, they are never sharded) - balances the CI shards; a suite missing here counts as 30 s (scripts/e2e-pick.py warns); 2026-12-21 estimates until the next refresh: dashboard-3d-phone(-dark) 110 (open3d no longer waits 90 s per first open), mt-my-work-today / -2 160 / 175 (the 334 s suite split in two by the local ratio)
 a11y-floor 171
 arrival-alert 80
 assembly-head-assemble 28
@@ -13,9 +13,9 @@ bom-pick-list 18
 bom-trial-phone 41
 bom-unselected 64
 compact-checklist 26
-dashboard-3d-phone 356
+dashboard-3d-phone 110
 dashboard-3d-phone-4x 18
-dashboard-3d-phone-dark 366
+dashboard-3d-phone-dark 110
 dashboard-line 98
 dashboard-v2 61
 dashboard-v4-text 16
@@ -57,7 +57,8 @@ mt-finish-photo 70
 mt-journey-pdf 72
 mt-late-parts-checklist 125
 mt-layout-batch3 120
-mt-my-work-today 334
+mt-my-work-today 160
+mt-my-work-today-2 175
 mt-pending-hold-keyboard 52
 mt-pending-sheet 39
 mt-phone-speed 64
