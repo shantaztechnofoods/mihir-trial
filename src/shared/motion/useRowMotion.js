@@ -12,7 +12,8 @@
 //   ease-in), floating over the list (position:absolute, pointer-events:none,
 //   aria-hidden, inert) — the real list re-flows at once, nothing waits and no
 //   click is ever blocked. Capped at 12 (6 on a phone). The positions come from
-//   a read done right after the previous paint (no forced layout on input).
+//   a read done in idle time after the previous paint, only when the rows changed
+//   (no forced layout on input; perf/lag-fix-1221).
 // * React never sees any of this: classes go on its rows for one animation and
 //   come off again; the copies are not React nodes.
 // * Reduced motion: nothing.
@@ -28,6 +29,12 @@ function hostOf(el) {
   return host;
 }
 
+// true when the browser skips this row's content (content-visibility: auto, off screen).
+function skipped(r) {
+  const c = r.firstElementChild;
+  try { return !!c && typeof c.checkVisibility === "function" && !c.checkVisibility({ contentVisibilityAuto: true }); } catch { return false; }
+}
+
 // Positions of the first rows, read after a paint (layout is clean then).
 function measure(s, el) {
   const host = hostOf(el);
@@ -39,7 +46,10 @@ function measure(s, el) {
     if (!r.isConnected || r.offsetParent !== host) continue;
     geo.set(r, {
       top: r.offsetTop, left: r.offsetLeft, width: r.offsetWidth, height: r.offsetHeight,
-      cells: r.tagName === "TR" ? Array.from(r.children, (c) => c.offsetWidth) : null,
+      // perf/lag-fix-1221: a row whose content the browser is skipping (content-visibility: auto,
+      // off screen) keeps no column widths — reading them laid every skipped row out (≈230 ms on a
+      // phone). Its fade-out copy is off screen as well.
+      cells: r.tagName === "TR" && !skipped(r) ? Array.from(r.children, (c) => c.offsetWidth) : null,
     });
   }
   s.geo = geo;
@@ -60,8 +70,21 @@ function ghostOut(el, node, g) {
   setTimeout(done, 400);   // safety: never leave a copy behind
 }
 
+// perf/lag-fix-1221: window resizes are counted (no layout read needed to notice one).
+let resizeGen = 0;
+try { if (typeof window !== "undefined") window.addEventListener("resize", () => { resizeGen++; }, { passive: true }); } catch { /* ignore */ }
+const whenIdle = (fn) => (typeof requestIdleCallback === "function" ? { i: requestIdleCallback(fn, { timeout: 600 }) } : { t: setTimeout(fn, 0) });
+const cancelIdle = (h) => { if (!h) return; if (h.i != null && typeof cancelIdleCallback === "function") cancelIdleCallback(h.i); if (h.t != null) clearTimeout(h.t); };
+
+// Same row elements in the same order (pure).
+export function sameRows(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
 export function useRowMotion(ref, filterKey) {
-  const st = useRef({ key: filterKey, prev: null, geo: new Map(), raf: 0 });
+  const st = useRef({ key: filterKey, prev: null, geo: new Map(), raf: 0, timer: null, measured: null, width: -1 });
   useLayoutEffect(() => {
     const el = ref.current;
     const s = st.current;
@@ -92,12 +115,19 @@ export function useRowMotion(ref, filterKey) {
     }
     s.key = filterKey;
     s.prev = kids;
-    if (typeof requestAnimationFrame === "function") {
-      cancelAnimationFrame(s.raf);
-      // after the next paint: rAF → setTimeout 0 lands once layout is clean
-      s.raf = requestAnimationFrame(() => setTimeout(() => { if (ref.current === el) measure(s, el); }, 0));
+    // perf/lag-fix-1221: read the positions again only when the rows themselves changed (or the
+    // window width did). The page re-renders for many other reasons — a tick, a realtime row, or
+    // the NEXT page being drawn while this one is still mounted (page switch) — and each read then
+    // forced a layout of the whole screen (≈150–350 ms on a phone at 4x CPU, measured 21 Dec).
+    // The width is a resize counter, not the window width (reading that inside a commit can force a layout).
+    // The read waits for an idle moment after the next paint (the page has stopped drawing, so layout
+    // is clean and the read is cheap); a filter change before then simply has no fade-out copies.
+    const width = resizeGen;
+    if (typeof requestAnimationFrame === "function" && !(sameRows(s.measured, kids) && s.width === width)) {
+      cancelAnimationFrame(s.raf); cancelIdle(s.timer);
+      s.raf = requestAnimationFrame(() => { s.timer = whenIdle(() => { if (ref.current === el) { measure(s, el); s.measured = kids; s.width = width; } }); });
     }
     return undefined;
   });
-  useLayoutEffect(() => () => cancelAnimationFrame(st.current.raf), []);
+  useLayoutEffect(() => () => { cancelAnimationFrame(st.current.raf); cancelIdle(st.current.timer); }, []);
 }

@@ -161,7 +161,8 @@
   .erp-btn-done { font-weight: 600; }
   /* A button whose own label already reads "Saved ✓" does not also need the motion3 green ✓ layer
      (SuccessTick) on top of it: that layer covered the words for its ~1 s. Same meaning, words win. */
-  button:has(> .erp-btn-label[data-btn-state="done"]) > .wu-savetick { display: none; }
+  /* perf/lag-fix-1221: same elements, same specificity, written without a selector part AFTER :has() (Chrome then restyled ~270 elements on every DOM insert). Was: button:has(> .erp-btn-label[data-btn-state="done"]) > .wu-savetick */
+  button > .erp-btn-label[data-btn-state="done"] ~ .wu-savetick, button > .wu-savetick:has(~ .erp-btn-label[data-btn-state="done"]), button > .wu-savetick.erp-btn-label[data-btn-state="done"] { display: none; }
   @media (prefers-reduced-motion: no-preference) {
     .erp-btn-spin { animation: erp-btn-spin .7s linear infinite; }
     .erp-btn-swap { animation: erp-btn-swap .16s ease-out both; }

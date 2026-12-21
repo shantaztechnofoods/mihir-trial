@@ -6,8 +6,11 @@
   --crate: #dc2626 !important;
   box-shadow: 0 0 0 2px #dc2626, 0 6px 14px rgba(220, 38, 38, .25) !important;
 }
-.rack-crate:has([data-rack-empty-overdue]) > div.bg-white { background: #fef2f2 !important; }
-html[data-theme="dark"] body .app-shell .rack-crate:has([data-rack-empty-overdue]) > div.bg-white:first-of-type { background: #3b1518 !important; }
+/* perf/lag-fix-1221 (owner 2026-12-21 17:53, speed): was `.rack-crate:has([data-rack-empty-overdue]) > div.bg-white` — the crate's white face
+   when the red "Not filled" marker is in it (RackEmptyAge is only ever rendered inside the face). Same colour, same specificity,
+   no selector part after :has() (that made Chrome restyle ~270 elements on every DOM insert). */
+.rack-crate > div.bg-white:has([data-rack-empty-overdue]) { background: #fef2f2 !important; }
+html[data-theme="dark"] body .app-shell .rack-crate > div.bg-white:first-of-type:has([data-rack-empty-overdue]) { background: #3b1518 !important; }
 @media (prefers-reduced-motion: no-preference) {
   .rack-empty-red { animation: rack-empty-pulse 2.4s ease-in-out 2; }
 }

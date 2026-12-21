@@ -117,7 +117,7 @@ function headerBottom() {
 export function installToastLane() {
   if (typeof window === "undefined" || typeof document === "undefined") return () => {};
   const root = document.documentElement;
-  let raf = 0; let mo = null; let ro = null; let seenHeader = null;
+  let raf = 0; let tmo = 0; let mo = null; let ro = null; let seenHeader = null; let lastTop = null; let lastNext = null;
   // 2026-12-17 (MT layout batch 3, item 3): the first toast of a page (e.g. "2 machines need attention" on a
   // phone) was placed before the page header existed, so it sat over the title until the first tap. Now the
   // lane re-measures when a header, a dialog or a toast is added or removed (no user event needed) and when
@@ -135,7 +135,7 @@ export function installToastLane() {
     ? new MutationObserver((recs) => { for (const r of recs) { for (const n of r.addedNodes) if (touches(n)) return queue(); for (const n of r.removedNodes) if (touches(n)) return queue(); } })
     : null;
   const sync = () => {
-    raf = 0;
+    raf = 0; tmo = 0;
     const vh = window.innerHeight;
     const dialogs = openDialogs();
     let top = laneTopWithDialog(headerBottom(), vh, dialogs.length > 0);
@@ -143,14 +143,22 @@ export function installToastLane() {
     watchHeader();
     const bottoms = [...document.querySelectorAll("[data-sonner-toast]:not([data-removed='true'])")]
       .map((t) => t.getBoundingClientRect()).filter((r) => r.height > 0).map((r) => r.bottom);
-    root.style.setProperty("--toast-lane-top", `${top}px`);
-    root.style.setProperty("--toast-lane-next", `${laneNext(top, bottoms)}px`);
+    // perf/lag-fix-1221: write the two variables only when a value changed. A write to <html>'s
+    // style restyles the whole page (custom properties inherit), and this runs on every tap,
+    // key and scroll frame — almost always with the same numbers.
+    const nextTop = `${top}px`, nextNext = `${laneNext(top, bottoms)}px`;
+    if (nextTop !== lastTop) { lastTop = nextTop; root.style.setProperty("--toast-lane-top", nextTop); }
+    if (nextNext !== lastNext) { lastNext = nextNext; root.style.setProperty("--toast-lane-next", nextNext); }
     if (!mo) {   // watch the sonner region once it exists
       const box = document.querySelector("section[aria-label^='Notifications']");
       if (box && typeof MutationObserver !== "undefined") { mo = new MutationObserver(queue); mo.observe(box, { childList: true, subtree: true }); }
     }
   };
-  const queue = () => { if (!raf) raf = window.requestAnimationFrame(sync); };
+  // perf/lag-fix-1221: measure right AFTER the next paint (rAF → setTimeout 0), not inside it. In the
+  // frame the page has just changed (a typed letter, a tap), so the reads below forced Chrome to lay
+  // the page out early (≈50 ms a key on a phone at 4x CPU, then again when React's deferred render
+  // landed); after the paint the layout is clean and the same reads are cheap. One frame later, same values.
+  const queue = () => { if (raf || tmo) return; raf = window.requestAnimationFrame(() => { raf = 0; tmo = setTimeout(sync, 0); }); };
   const opts = { passive: true, capture: true };
   window.addEventListener("scroll", queue, opts);
   window.addEventListener("resize", queue);
@@ -167,6 +175,7 @@ export function installToastLane() {
     window.removeEventListener("keydown", queue, opts);
     window.removeEventListener("click", queue, opts);
     if (raf) window.cancelAnimationFrame(raf);
+    if (tmo) clearTimeout(tmo);
     if (mo) mo.disconnect();
     if (bodyMo) bodyMo.disconnect();
     if (ro) ro.disconnect();
