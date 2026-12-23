@@ -49,6 +49,7 @@
   ],
   "shared": [
     "shared/components/ArchivedSection.jsx",
+    "shared/components/BackGuard.jsx",
     "shared/components/ItemSearchSelect.jsx",
     "shared/components/LeadIcon.jsx",
     "shared/components/MoreRowsNote.jsx",

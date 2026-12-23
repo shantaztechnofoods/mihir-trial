@@ -31,7 +31,8 @@ import { historyQtyLabel } from "./historyQty.js";
 import { displayDay } from "../../shared/displayDay.js";
 import { toastDurationMs } from "./toastDuration.js";
 import { cleanRows, isRow } from "../../utils/safeList.js";
-import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
+import { PageToastLive } from "../../shared/ui/PageToast.jsx";
+import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";   // 2026-12-23 (MT audit M1): the serial sheet answers phone Back   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -146,6 +147,28 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
   // Current rack occupancy for a model = machines still waiting at the "BOM Issued" stage.
   const rackReadyCount = (key) => machineLog.filter((m) => m.bomKey === key && m.stage === "BOM Issued").length;
+  // 2026-12-23 (MT audit M1) — the "Enter serial" sheet closes like every other
+  // sheet: Cancel, Esc, a tap on the dimmed backdrop, and the phone's Back
+  // (before: Esc and the backdrop did nothing and Back left the ERP).
+  // Esc / backdrop close it only while nothing is typed (a typed serial is never
+  // lost by a stray tap); Back with a typed serial asks "Discard this entry?".
+  const serialOpen = !!(serialModal && bomDefs?.[serialModal]);
+  const closeSerialSheet = () => { setSerialModal(null); setPendingSerial(""); setSerialErr(""); setFillTarget(null); };
+  const serialBackGuard = useBackGuard({ active: serialOpen, dirty: !!pendingSerial.trim(), onLeave: closeSerialSheet });
+  const serialEscRef = useRef(null);
+  serialEscRef.current = () => { if (!pendingSerial.trim()) closeSerialSheet(); };
+  useEffect(() => {
+    if (!serialOpen) return undefined;
+    // Capture phase + stop: Esc closes only this sheet, never the Machine
+    // Tracker popup underneath it (MachinePage listens on window, bubble).
+    const onKey = (e) => {
+      if (e.key !== "Escape" || serialBackGuard.asking) return;
+      e.stopPropagation();
+      serialEscRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [serialOpen, serialBackGuard.asking]);
 
   const confirmSerial = () => {
     const sn = pendingSerial.trim();
@@ -469,8 +492,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
       {/* Serial Number Modal */}
       {serialModal && bomDefs?.[serialModal] && (
-        <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center" style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
+        <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center" data-serial-sheet="" style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
+             onClick={(e) => { if (e.target === e.currentTarget && !pendingSerial.trim()) closeSerialSheet(); }}>
+          <div role="dialog" aria-modal="true" aria-label={`Enter serial for ${serialModal}`} className="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
             <div className="px-6 py-5" style={{ borderBottom: "1px solid rgba(17,24,39,0.08)", background: "rgba(17,24,39,0.03)" }}>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
@@ -514,7 +538,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                 <div className="text-[10px] text-slate-600 mt-1.5">This serial number will track the machine through all production stages.</div>
               </div>
               <div className="flex gap-3 pt-1">
-                <button onClick={() => { setSerialModal(null); setPendingSerial(""); setSerialErr(""); setFillTarget(null); }}
+                <button onClick={closeSerialSheet}
                         className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-400 border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">
                   Cancel
                 </button>
@@ -528,6 +552,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           </div>
         </div>
       )}
+
+      {serialOpen && <DiscardEntryConfirm guard={serialBackGuard} what="serial number" />}
 
       {/* 2026-06-02d — BOM action toast (Duplicate / Delete result) */}
       {bomActionToast && (

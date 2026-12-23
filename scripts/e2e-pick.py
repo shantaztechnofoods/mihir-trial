@@ -72,7 +72,7 @@ COMPONENT_MAP = [
     (r"^(BomPhoto\w*)$", ["bom-photo", "bom-create-dialog", "settings-bom-organised"]),
     (r"^(TimeRing\w*)$", MT + ["time-ring", "mobile-sweep"]),
     (r"^(ReceiveGoods\w*|\w*Receive(PO|Goods)\w*|receivePo\w*)$", ["po-receive-local", "po-full-cycle", "po-reverse-receive", "part-received-completes", "store-audit"]),
-    (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["mt-bom-join", "bom-trial-phone", "bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "keyboard-rows-cards"]),
+    (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["bom-serial-sheet", "mt-bom-join", "bom-trial-phone", "bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "keyboard-rows-cards"]),
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference", "po-zero-rate", "low-stock-drafts", "import-fresh-dedupe"]),
@@ -149,7 +149,7 @@ PATH_MAP = [
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace", "trial-report-taps"]),
     (r"^src/(utils/bomJoinPair|stores/machineJoinStore)", ["mt-bom-join"]),   # 2026-12-21: paired BOMs + join any Active Build (migration 115)
     (r"^src/modules/bom/", ["mt-bom-join", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
-    (r"^src/modules/outward/", ["mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
+    (r"^src/modules/outward/", ["bom-serial-sheet", "mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
     (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load"]),
     (r"^src/modules/inward/", ["store-audit", "part-received-completes", "inward-outward-stock", "stress-fixes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),
