@@ -1943,7 +1943,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               <span className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Issue a BOM</span>
               <span className="text-[11px] font-semibold" style={{ color: "var(--text-dim)" }}>{bomOpen ? "Hide ▲" : "Show ▼"}</span>
             </button>
-            {bomOpen && <div className="px-4 pb-4">{bomSection}</div>}
+            {/* 2026-12-23 (MT audit M10): bomSection is the lazy Outward page. Its first draw suspended to the
+                page-level boundary, which hid the WHOLE Machine Tracker (display:none), re-showed it and replayed
+                every layout effect (card entrance, header measure): ~300 ms per tap at 4x CPU. A local boundary
+                keeps the wait inside this card. Same component, same props. */}
+            {bomOpen && <div className="px-4 pb-4"><React.Suspense fallback={<div data-bom-loading role="status" className="text-[13px] py-3" style={{ color: "var(--text-dim)" }}>Loading BOMs…</div>}>{bomSection}</React.Suspense></div>}
           </div>
         )}
 

@@ -162,7 +162,7 @@ for (const [W, H] of [[390, 844], [1366, 768]]) {
   ok(`${W} top-aligned dialog + toast: the toast covers no title, close ✕ or primary button`, !ht.err && ht.hit.length === 0, JSON.stringify(ht));
   await p.evaluate(() => { document.getElementById("e2e-top-dialog")?.remove(); document.getElementById("e2e-probe-toast")?.remove(); });
   await p.waitForTimeout(200);
-  const lane = await p.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--toast-lane-top")));
+  const lane = await p.evaluate(() => parseFloat(document.querySelector("style[data-toast-lane]").sheet.cssRules[0].style.getPropertyValue("--toast-lane-top")));   // 2026-12-23 (MT audit M10): the lane hosts' rule, not <html>
   const hb = await p.evaluate(() => { const h = [...document.querySelectorAll(".page-header")].map((x) => x.getBoundingClientRect()).find((r) => r.height > 0); return h ? h.bottom : 0; });
   ok(`${W} dialog closed without a tap: the lane goes back below the page header`, lane >= Math.min(hb, H * 0.4), `${lane} vs header ${hb}`);
   ok(`${W} dialogs: no page errors`, errs.length === 0, errs.join(" | "));
