@@ -4,7 +4,8 @@
      1. ONE main action (Finish → / Accept into / Release hold / hold + rack status), a little bigger;
      2. the work buttons (checklist, Report Issue, Put on hold, Jobs …);
      3. a grey "Records" row: History, PDFs, reports, serials, certificate — and Delete at the far right.
-   Text ≥ 12 px, taps ≥ 44 px on touch, theme tokens so light and dark both work. Tested by tests/mtRows1223.test.mjs. */
+   Text ≥ 12 px, taps ≥ 44 px on touch, theme tokens so light and dark both work. Lives in the first-download CSS (src/main.jsx) so the Machine Tracker CSS chunk stays inside its size budget.
+   Tested by tests/mtActiveGroups.test.mjs. */
 
 /* rows: the group breaks become full-width line breaks on a laptop too */
 html body .mt-premium .mt-list-card .mt-card-actions > .mt-act-sep[data-sep="1"],
@@ -28,13 +29,13 @@ html body .mt-premium .mt-card-actions > .mt-records-label {
   order: 28; flex: 0 0 auto; align-self: center; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
   color: var(--p-tx3, #64748b); padding: 0 2px; margin: 0 !important;
 }
-html body .mt-premium .mt-card-actions > [data-act="records"],
-html body .mt-premium .mt-card-actions > .rcs-card-btn {
+html body .mt-premium .mt-list-card .mt-card-actions > [data-act="records"],
+html body .mt-premium .mt-list-card .mt-card-actions > .rcs-card-btn {
   background: var(--p-muted2, #f1f5f9) !important; border-color: var(--border-rim, rgba(17, 24, 39, .12)) !important;
   color: var(--text-strong, #334155) !important;
 }
-html body .mt-premium .mt-card-actions > [data-act="records"] svg,
-html body .mt-premium .mt-card-actions > .rcs-card-btn svg { color: var(--p-tx3, #64748b); }
+html body .mt-premium .mt-list-card .mt-card-actions > [data-act="records"] svg,
+html body .mt-premium .mt-list-card .mt-card-actions > .rcs-card-btn svg { color: var(--p-tx3, #64748b); }
 
 /* phone: the label sits on its own short line above the record buttons */
 @media (max-width: 767.98px) {

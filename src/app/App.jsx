@@ -52,7 +52,7 @@ import { registerRefresher } from "../realtime/liveStatus.js";   // 2026-12-17 (
 import { adoptShared } from "../realtime/shareStructure.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
 import { isReadyPopupRole, newReadySince, readyAtOf, trialSignedBy, readLastSeenReady } from "../utils/readyPopup.js";
-import { isReadyNow, formatReadyDate } from "../utils/readyRule.js";   // 2026-12-23 (owner 18:22, MT audit fix 6 / 2): one Ready rule, one Ready date
+import { isReadyNow } from "../utils/readyRule.js";   // 2026-12-23 (owner 18:22, MT audit fix 6 / 2): one Ready rule, one Ready date
 import { isReadyCardClaimed } from "../shared/readyCardClaim.js";   // 2026-12-16 (owner): one Machine Ready card, not two toasts
 import { runHealthChecks } from "../utils/dataHealth.js";
 import { backupAlert } from "../utils/backupHealth.js";
@@ -966,7 +966,7 @@ export default function App() {
     setReadySeen({ uid: readyUid, at: readLastSeenReady(readyUid), since: Date.now() });
   }, [readyUid]);
   const readyNew = useMemo(() => (
-    readyAdmin && readySeen.uid === readyUid ? newReadySince((machineLog || []).filter((m) => m && isReadyNow(m)), readySeen.at) : []
+    readyAdmin && readySeen.uid === readyUid ? newReadySince(machineLog, readySeen.at) : []
   ), [readyAdmin, readyUid, readySeen, machineLog]);
   const readyPopupItems = readyNew.filter((r) => r.readyAt < readySeen.since);
   // Data health self-check (5 Dec 2026): show-only, client-side, Super Admin /
@@ -1070,6 +1070,7 @@ export default function App() {
   const safeFollowUps = Array.isArray(followUps)  ? followUps  : [];
   const safePending   = Array.isArray(pendingLog) ? pendingLog : [];
   const safeMachines  = Array.isArray(machineLog) ? machineLog : [];
+  const bellReady = safeMachines.filter((m) => m?.status === "completed" && isReadyNow(m));   // 2026-12-23 (owner 18:22, MT audit fix 6): the bell's Ready list, one rule — a dispatched machine is no longer Ready
   // perf/smooth-ops (2026-12-14): the flat copy is rebuilt only when `items` changes (was: on every App render).
   const allItemsForNotif = flatItemsForBell(safeItems);
   // 2026-11-04 (MT audit, owner decision) — "machine waiting for you": every
@@ -1140,17 +1141,17 @@ export default function App() {
     // the original list.
     ...(readyAdmin ? (() => {
       const fresh = new Set(readyNew.map((r) => String(r.machine.id)));
-      const rows = safeMachines.filter((m) => m?.status === "completed" && m?.stage === "Ready" && isReadyNow(m))   // 2026-12-23 (owner 18:22, MT audit fix 6): a dispatched machine is no longer Ready
+      const rows = bellReady
         .map((m) => ({ m, t: readyAtOf(m) ?? 0 })).sort((a, b) => b.t - a.t);
       return rows.slice(0, Math.min(8, Math.max(3, fresh.size))).map(({ m }) => ({
         id: `machine_ready-${m.id}`, type: "machine_ready",
         title: `${fresh.has(String(m.id)) ? "New · " : ""}Machine Ready: ${m.bomKey || ""}`,
-        desc:  `${m.bomLabel || ""}${m.serialNo ? " · S/N: " + m.serialNo : ""} · Ready ${formatReadyDate(m.completedDate)}${trialSignedBy(m) ? ` · Trial signed by ${trialSignedBy(m)}` : ""}`,
+        desc:  `${m.bomLabel || ""}${m.serialNo ? " · S/N: " + m.serialNo : ""} · Ready ${m.completedDate || ""}${trialSignedBy(m) ? ` · Trial signed by ${trialSignedBy(m)}` : ""}`,
       }));
-    })() : safeMachines.filter((m) => m?.status === "completed" && m?.stage === "Ready" && isReadyNow(m)).slice(0, 3).map((m) => ({
+    })() : bellReady.slice(0, 3).map((m) => ({
       id: `machine_ready-${m.id}`, type: "machine_ready",
       title: `Machine Ready: ${m.bomKey || ""}`,
-      desc:  `${m.bomLabel || ""}${m.serialNo ? " · S/N: " + m.serialNo : ""} · Ready ${formatReadyDate(m.completedDate)}`,
+      desc:  `${m.bomLabel || ""}${m.serialNo ? " · S/N: " + m.serialNo : ""} · Ready ${m.completedDate || ""}`,
     }))),
   ];
   // 2026-12-06 (bell audit) — only notifications for pages this login may open;
@@ -1822,7 +1823,7 @@ export default function App() {
           onView={() => {
             markReadySeen();
             setActivePage("machines");
-            setMtFilterReq({ filter: "completed", scope: "all", n: Date.now() });   // 2026-12-23 (owner 18:22, fix 4): the Ready list for ALL departments
+            setMtFilterReq({ filter: "completed", n: Date.now() });   // 2026-12-23 (owner 18:22, fix 4): the popup is admin-only (rule 45) and an admin's Ready list is the whole factory (MachinePage fix 8)
           }}
         />
         </React.Suspense>

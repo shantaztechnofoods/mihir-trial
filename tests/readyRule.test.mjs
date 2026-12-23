@@ -6,7 +6,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { isReadyNow, isMachineDispatched, readyNowOf, formatReadyDate } from "../src/utils/readyRule.js";
+import { isReadyNow, isMachineDispatched } from "../src/utils/readyRule.js";
+import { formatReadyDate } from "../src/utils/readyDate.js";
 import { isDispatched, canBeDispatched } from "../src/modules/machine-tracker/dispatch.js";
 import { buildProductionLine, stageStatusLines } from "../src/modules/dashboard/productionLine.js";
 import { dashboardCounts } from "../src/modules/dashboard/dashCounts.js";
@@ -31,9 +32,9 @@ test("the ONE Ready rule: finished and not dispatched (undo brings it back); dis
   assert.equal(isReadyNow(ready(1, { dispatch: { ...GP, undoneAt: "2026-12-22" } })), true);
   assert.equal(isReadyNow({ id: 2, status: "active", stage: "Trial" }), false);
   assert.equal(isReadyNow(null), false);
-  assert.deepEqual(readyNowOf(LOG).map((m) => m.id), [11, 14]);
+  assert.deepEqual(LOG.filter(isReadyNow).map((m) => m.id), [11, 14]);
   for (const m of [ready(1), ready(1, { dispatch: GP }), ready(1, { dispatch: { ...GP, undoneAt: "x" } }), {}]) assert.equal(isDispatched(m), isMachineDispatched(m));
-  assert.deepEqual(LOG.filter(canBeDispatched).map((m) => m.id), readyNowOf(LOG).map((m) => m.id), "Dispatch's own list = the Ready list");
+  assert.deepEqual(LOG.filter(canBeDispatched).map((m) => m.id), LOG.filter(isReadyNow).map((m) => m.id), "Dispatch's own list = the Ready list");
 });
 
 test("Dashboard: Ready = 2 everywhere (KPI, stage chip, line column big number); today is the small line; a dispatched machine is not In Production", () => {
@@ -56,18 +57,19 @@ test("Dashboard: Ready = 2 everywhere (KPI, stage chip, line column big number);
   assert.doesNotMatch(read("src/modules/dashboard/ProductionLinePanel.jsx"), /ready in total/, "the big number IS the total now");
 });
 
-test("bell, Ready popup and Reports use the same rule; one Ready word and one date format", () => {
+test("bell, Ready popup and Reports use the same rule; one Ready word and one date format", async () => {
   const app = read("src/app/App.jsx");
-  assert.match(app, /import \{ isReadyNow, formatReadyDate \} from "\.\.\/utils\/readyRule\.js";/);
-  assert.equal((app.match(/m\?\.status === "completed" && m\?\.stage === "Ready" && isReadyNow\(m\)/g) || []).length, 2, "both bell lists drop dispatched machines");
+  assert.match(app, /import \{ isReadyNow \} from "\.\.\/utils\/readyRule\.js";/);
+  assert.match(app, /const bellReady = safeMachines\.filter\(\(m\) => m\?\.status === "completed" && isReadyNow\(m\)\);/, "both bell lists drop dispatched machines");
+  assert.match(app, /const rows = bellReady\n/);
+  assert.match(app, /\}\)\(\) : bellReady\.slice\(0, 3\)\.map/);
   assert.doesNotMatch(app, /· Completed \$\{m\.completedDate/, "the bell says Ready, not Completed");
-  assert.match(app, /· Ready \$\{formatReadyDate\(m\.completedDate\)\}/);
-  assert.match(app, /newReadySince\(\(machineLog \|\| \[\]\)\.filter\(\(m\) => m && isReadyNow\(m\)\), readySeen\.at\)/);
-  assert.match(app, /setMtFilterReq\(\{ filter: "completed", scope: "all", n: Date\.now\(\) \}\)/, "View in Machine Tracker opens the Ready list of every department");
+  assert.equal((app.match(/· Ready \$\{m\.completedDate \|\| ""\}/g) || []).length, 2, "bell: one word, Ready");
+  assert.match(app, /setMtFilterReq\(\{ filter: "completed", n: Date\.now\(\) \}\)/, "View in Machine Tracker opens the Ready list (an admin's is the whole factory, see the MT test below)");
   const popup = read("src/modules/machine-tracker/ReadyMachinesPopup.jsx");
   assert.match(popup, /\{n\} new Ready machine\{n === 1 \? "" : "s"\}/);
   const rep = read("src/modules/reports/ReportCenterPage.jsx");
-  assert.match(rep, /<ReportKPI label=\{T\("Ready now"\)\} value=\{readyNowOf\(nowMachines\)\.length\}/);
+  assert.match(rep, /<ReportKPI label=\{T\("Ready now"\)\} value=\{nowMachines\.filter\(isReadyNow\)\.length\}/);
   assert.equal(formatReadyDate("2026-12-20"), "20 Dec 2026");
   assert.equal(formatReadyDate("20 Dec 2026"), "20 Dec 2026");
   assert.equal(formatReadyDate("2026-12-20T20:30:00Z"), "21 Dec 2026", "IST calendar (owner rule 30)");

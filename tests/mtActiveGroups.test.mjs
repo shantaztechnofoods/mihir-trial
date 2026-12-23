@@ -10,7 +10,7 @@ import { assemblyStepState, CARD_STEP_COUNT } from "../src/modules/machine-track
 
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
 const MP = read("src/modules/machine-tracker/MachinePage.jsx");
-const CSS = read("src/modules/machine-tracker/mtRows1223.css");
+const CSS = read("src/mt-rows.css");
 // The audit's storage order: rack machine, Assembly, Assembly, LATE Mechanical, held Mechanical, Electrical, Trial …
 const m = (id, d) => ({ id, currentDepartment: d, stage: d });
 const LIST = [m(13, "Assembly"), m(2, "Assembly"), m(4, "Mechanical"), m(7, "Mechanical"), m(10, "Trial"), m(6, "Electrical"), m(3, "Assembly"), m(12, "Electrical"), m(5, "Mechanical"), m(9, "Trial")];

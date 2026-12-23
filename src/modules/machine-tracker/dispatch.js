@@ -5,7 +5,7 @@
 // (machine.dispatch, migration 114). Undo (Admin / Super Admin, reason) clears it; the gate pass number is never reused.
 
 import { isAdminUser } from "../../utils/stockEntryUndo.js";
-import { isMachineDispatched } from "../../utils/readyRule.js";
+import { isMachineDispatched as isDispatched } from "../../utils/readyRule.js";
 
 export const MACHINE_DISPATCHED = "machine_dispatched";
 export const MACHINE_DISPATCH_UNDONE = "machine_dispatch_undone";
@@ -17,7 +17,7 @@ export const DISPATCH_PHOTO_MAX_EDGE = 1280;
 export const DISPATCH_PHOTO_MAX_CHARS = 1_400_000;   // ≈ 1 MB of JPEG as a data URL (DB CHECK matches)
 
 /** A machine counts as dispatched when it carries an active dispatch record. */
-export const isDispatched = (m) => isMachineDispatched(m);   // 2026-12-23 (owner 18:22, MT audit fix 6): the ONE rule lives in utils/readyRule.js
+export { isMachineDispatched as isDispatched } from "../../utils/readyRule.js";   // 2026-12-23 (owner 18:22, MT audit fix 6): the ONE rule (utils/readyRule.js)
 
 /** Ready (Trial Certificate accepted) and not yet dispatched. */
 export const canBeDispatched = (m) => !!(m && m.status === "completed" && !isDispatched(m));

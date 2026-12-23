@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import './index.css'
 import './shared/ui/rack-dark.css'
 import './world-ui.css'
+import './mt-rows.css'   // 2026-12-23 (owner 18:22, MT audit fixes 12 + 13 + 5): Active Builds card rows, department groups (UI only)
 import './shared/ui/glass.css'
 import './shared/ui/touch.css'
 import { installTheme } from './shared/theme.js'
