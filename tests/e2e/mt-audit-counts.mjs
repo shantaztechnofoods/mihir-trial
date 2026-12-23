@@ -119,7 +119,9 @@ for (const [W, H] of SIZES) {
     const chipOver = await attrN(p, '[data-mwt-row="accept"]', "data-overdue");
     const lates = [...sumLate, ...todayLate, chipLate].filter((x) => x != null);
     ok(t + `one late number everywhere (${JSON.stringify({ sumLate, todayLate, chipLate })}) = 1`, lates.length >= 2 && lates.every((x) => x === 1));
-    ok(t + `accept overdue apart: Today "+1 accept overdue" (${todayOver}), accept chip (${chipOver})`, todayOver.length > 0 && todayOver.every((x) => x === 1) && chipOver === 1);
+    // phone: the Today line sits inside "Your machines", whose header already says late / accept overdue (both omitted there)
+    const overSeen = [...todayOver, ...sums.map((s) => num((/\+(\d+) accept overdue/.exec(s) || [])[1])).filter((x) => x != null)];
+    ok(t + `accept overdue apart (Today line / header ${JSON.stringify(overSeen)}, accept chip ${chipOver}) = 1`, overSeen.length > 0 && overSeen.every((x) => x === 1) && chipOver === 1);
     ok(t + "the chip says \"+1 accept overdue\"", (await p.locator("[data-mwt-overdue]").first().innerText().catch(() => "")).trim() === "+1 accept overdue");
     if (W < 768) ok(t + "phone header: \"1 late · +1 accept overdue\"", sums.some((s) => /1 late · \+1 accept overdue/.test(s)), JSON.stringify(sums));
     ok(t + "the To accept card says \"Accept overdue — accept deadline passed\"", /Accept overdue — accept deadline passed/.test(await p.locator("[data-staff-section='To accept'] [data-mt-mid='3']").innerText().catch(() => "")));
