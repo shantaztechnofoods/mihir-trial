@@ -22,7 +22,7 @@ export function MtTopActions({ m, step, toAccept, ctx }) {
           <button key={a.key} type="button" data-needs-net={a.key === "finish" || a.key === "hold" ? "" : undefined}
                   data-top-act={a.key} data-top-mid={m.id}
                   className={`mtx-sec mtx-top-act disabled:opacity-50 disabled:cursor-not-allowed${a.bad ? " mtx-sec-bad" : ""}`}
-                  disabled={!!a.blocked} title={a.blocked || undefined} data-hold-blocked={a.blocked ? a.key : undefined}
+                  disabled={!!a.blocked} title={a.blocked || undefined} data-hold-blocked={a.blocked && a.key !== "finish" ? a.key : undefined} data-ready-blocked={a.blocked && a.key === "finish" ? "1" : undefined}
                   onClick={() => { const fn = ctx.run && ctx.run[a.key]; if (fn) fn(m); }}>
             <Icon size={16} strokeWidth={2.2} aria-hidden="true" /><span>{a.label}</span>
           </button>

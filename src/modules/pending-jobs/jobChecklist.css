@@ -15,7 +15,7 @@
 .pjc-head-title { font-size: 17px; font-weight: 900; line-height: 1.25; text-wrap: balance; }
 .pjc-head-sub { margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--p-tx3, #56696E); overflow-wrap: anywhere; }
 .pjc-head-sub .pjc-serial { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 800; color: var(--p-tx2, #34484C); }
-.pjc-head-counts { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 11.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.pjc-head-counts { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
 .pjc-head-counts span { padding: 2px 8px; border-radius: 999px; background: var(--p-s2, #F2F5F6); color: var(--p-tx2, #34484C); }
 .pjc-head-counts .is-warn { background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); }
 .pjc-head-counts .is-ok { background: var(--p-okBg, #E6F4EA); color: var(--p-okTx, #146C2E); }
@@ -29,7 +29,7 @@
 
 /* ── the list ─────────────────────────────────────────────────────────────── */
 .pjc-list { display: flex; flex-direction: column; gap: 8px; }
-.pjc-after-ready { align-self: flex-start; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
+.pjc-after-ready { align-self: flex-start; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
   background: var(--p-warnBg, #FFF0D9); color: var(--p-warnTx, #8C4B00); box-shadow: inset 0 0 0 1px var(--p-warnLine, rgba(140, 75, 0, .35)); }
 .pjc-row {
   border-radius: 14px; padding: 10px 12px; background: var(--p-s1, #FFFFFF);
@@ -51,7 +51,7 @@
 
 .pjc-text { min-width: 0; flex: 1; }
 .pjc-title { font-size: 14px; font-weight: 800; line-height: 1.3; color: var(--p-tx1, #0C1B1E); overflow-wrap: anywhere; text-wrap: pretty; }
-.pjc-crit { margin-left: 6px; vertical-align: 1px; font-size: 10px; font-weight: 900; padding: 1px 6px; border-radius: 999px;
+.pjc-crit { margin-left: 6px; vertical-align: 1px; font-size: 12px; font-weight: 900; padding: 1px 6px; border-radius: 999px;
   background: var(--p-badBg, #FDECEC); color: var(--p-badTx, #B42318); box-shadow: inset 0 0 0 1px var(--p-badLine, rgba(180, 35, 24, .4)); }
 .pjc-meta { margin-top: 2px; font-size: 12px; font-weight: 600; color: var(--p-tx3, #56696E); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 
@@ -86,7 +86,7 @@
 .pjc-bar-main[aria-busy] { opacity: .85; cursor: progress; }
 .pjc-bar-link { min-height: 44px; padding: 0 12px; border-radius: 12px; font-size: 13px; font-weight: 800; cursor: pointer;
   background: transparent; color: var(--p-tx2, #34484C); border: 1px solid var(--p-line, #D9E2E4); transition: transform .12s ease-out; }
-.pjc-bar-hint { width: 100%; text-align: center; font-size: 11.5px; font-weight: 600; color: var(--p-tx3, #56696E); }
+.pjc-bar-hint { width: 100%; text-align: center; font-size: 12px; font-weight: 600; color: var(--p-tx3, #56696E); }
 .pjc-bar-confirm { width: 100%; display: flex; flex-direction: column; gap: 6px; }
 .pjc-bar-label { font-size: 13px; font-weight: 800; color: var(--p-tx1, #0C1B1E); }
 .pjc-bar-input { width: 100%; border-radius: 12px; padding: 8px 10px; font-size: 15px; resize: vertical; outline: none;

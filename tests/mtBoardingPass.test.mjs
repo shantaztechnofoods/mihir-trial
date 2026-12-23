@@ -49,7 +49,7 @@ test("Accept: the boarding pass uses the board's accept clock; every field, hook
   assert.match(acceptSheet, /timing=\{acceptTiming\(handover, nowTick, undefined, machineOfHandover\(handover\)\)\}/);
   assert.match(acceptSheet, /late=\{acceptLateNow\(handover\)\} signed=\{!!sigSvg\}/);
   const ap = slice(BP, "export function AcceptPass", "\n}\n");
-  for (const k of ['<BoardingPass kind="accept"', 'k: "Window"', 'k: "Waiting"', '"On hold" : "On time"', "data-bp-signed"]) assert.ok(ap.includes(k), k);
+  for (const k of ['<BoardingPass kind="accept"', 'k: "Window"', 'k: "Waiting"', '"Accept overdue" : "On time"',   /* 2026-12-23 (owner 11:26, MT audit M12): an overdue hand-over is "Accept overdue", never "On hold" */ "data-bp-signed"]) assert.ok(ap.includes(k), k);
   for (const hook of ["Accept into {handover.toDepartment}", "data-wu-progress", "data-late-reasons", "Reason for late acceptance",
     "data-accept-as", "data-accept-people", "data-accept-main", "data-accept-add", "data-accept-signature", "<SignaturePad",
     "Signature saved", "Re-sign", "<AcceptStillPending", "data-accept-checklist", "acceptMayRaisePending(handover.toDepartment) && (",

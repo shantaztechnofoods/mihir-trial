@@ -89,7 +89,7 @@ export function FinishPass({ machine, name, fromDepartment, toLabel, to, expecte
   );
 }
 
-/** Accept: acceptance Window / Waiting / Status (On time | On hold) + checklist, pending and signature chips. */
+/** Accept: acceptance Window / Waiting / Status (On time | Accept overdue — 2026-12-23 MT audit M12, never "On hold") + checklist, pending and signature chips. */
 export function AcceptPass({ handover, machine, bomDefs, timing, late, signed, openN = 0, ckTotal = 0, ckLeft = 0 }) {
   const hm = machine || null;
   return (
@@ -98,7 +98,7 @@ export function AcceptPass({ handover, machine, bomDefs, timing, late, signed, o
       stats={[
         { k: "Window", v: formatDuration(timing?.timeoutMinutes) },
         { k: "Waiting", v: formatDuration(timing?.minutes), tone: late ? "bad" : undefined },
-        { k: "Status", bare: true, v: <PassChip tone={late ? "bad" : "ok"} data-bp-time>{late ? "On hold" : "On time"}</PassChip> },
+        { k: "Status", bare: true, v: <PassChip tone={late ? "bad" : "ok"} data-bp-time>{late ? "Accept overdue" : "On time"}</PassChip> },
       ]}
       chips={<>
         <ChecklistChip ckTotal={ckTotal} ckLeft={ckLeft} />

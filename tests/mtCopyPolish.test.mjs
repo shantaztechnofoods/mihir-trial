@@ -46,7 +46,9 @@ test("toast fallbacks never show 'Unknown error' or an empty body", () => {
 test("the file-open alert has no developer words (migration / bucket)", () => {
   const s = src("modules/machine-tracker/parts.jsx");
   assert.ok(!/migration 024|machine-attachments' bucket/.test(s));
-  assert.match(s, /alert\("Could not open the file\. Try again, or tell your admin\."\)/);
+  // 2026-12-23 (owner 11:26, MT audit M8): the same words, shown in the page — never alert()
+  assert.match(s, /Could not open the file\. Try again, or tell your admin\./);
+  assert.doesNotMatch(s, /\balert\(/);
 });
 
 test("'Not saved' is no longer shouted in capitals", () => {

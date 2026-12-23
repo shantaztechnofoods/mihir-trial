@@ -383,7 +383,7 @@ test("App: Accept Machine on the card reuses the accept modal and refuses duplic
   // 2026-12-17 10:56 (owner, review item 1): the admin card says "Accept into <Dept>" like the staff card
   // (was "✓ Accept Machine" / "✓ Accept · release from hold"); an overdue hand-over still shows its ON HOLD pill.
   assert.match(app, /\{h\.toDepartment \? `Accept into \$\{h\.toDepartment\}` : "Accept"\}/);
-  assert.match(app, /<LeadIcon e="🚦" \/>ON HOLD\{h \? ` · waiting for \$\{h\.toDepartment\} to accept` : ""\}/);
+  assert.match(app, /<LeadIcon e="🚦" \/>Accept overdue\{h \? ` · waiting for \$\{h\.toDepartment\} to accept` : ""\}/);   // 2026-12-23 (owner 11:26, MT audit C1): "Accept overdue", not ON HOLD
   assert.doesNotMatch(app, /"✓ Accept Machine"/);
   assert.match(app, /data-card-accept=\{h\.id\}\n\s+onClick=\{\(\) => \{ if \(!acceptModal\) openAcceptModal\(h\); \}\}/);
   // 2026-12-06 (weak-wifi) — still refused unless it is a half-saved accept this user may finish (canResumeAccept;

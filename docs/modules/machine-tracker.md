@@ -58,6 +58,7 @@ From MODULE.json: `src/stores/attachmentsStore.js`, `src/stores/checklistsStore.
 - Rack: one machine per slot, a slot belongs to one model family, R units in pairs (migrations 045, 047–049).
 - Department staff see only their departments (migration 058).
 - One time format everywhere (`formatDuration`).
+- 2026-12-23 (owner 11:26, MT audit batch A): "On hold" = a manual ON HOLD only (On HOLD tile, "hold"/"held" lists, My work, Today line); a hand-over past its accept deadline is "Accept overdue" and counted in Late. Department logins: late = over target inside the department, "+N accept overdue" apart (header, Today line, My work chip agree; `splitAcceptOverdue`). A Settings department head with no department of his own: Late / Waiting to accept / On hold per headed department (`headWatch.js`, section "Departments you head"). Trial → Ready blocked by an open job: Finish → Ready disabled + reason + "Show job" (`readyBlockView.js`).
 
 ## Permissions
 `canDo` keys checked in the folder or at its App.jsx wiring: `inward.submit`, `machines.accept`, `machines.dispatch`, `machines.finishTransfer`, `machines.release`, `machines.updateStage`, `outward.bom`, `outward.delete`.
@@ -78,6 +79,7 @@ From MODULE.json: `src/stores/attachmentsStore.js`, `src/stores/checklistsStore.
 - Run only what changed: `python3 scripts/e2e-pick.py --changed origin/main`.
 
 ## Known edge cases and past bugs
+- MT audit 2026-12-23 batch A (C1 three "on hold" numbers, C2 two late numbers, C3 head "0 machines", C4 green Finish → Ready that only toasted): `tests/mtAuditBatchA.test.mjs`, `tests/e2e/mt-audit-counts.mjs`.
 - Joined groups: a group of one counts as not joined; never auto-join a machine already sent on to Ready (d6df17f, 339557e).
 - Local pending-job ids must never collide (a5f1aff); one save per tap burst (3d76869).
 - Scoped RLS hides partner rows from department users (protocol §5).

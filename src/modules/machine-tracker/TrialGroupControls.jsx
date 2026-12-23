@@ -63,6 +63,32 @@ export function PairedJoinHint({ machine, bomDefs }) {
   );
 }
 
+// 2026-12-23 (owner 11:26, MT audit M8): "Unjoin …? — Keep joined / Unjoin", the in-page confirm used across Machine
+// Tracker (Send from rack, Take back): portal + FocusDialog, backdrop tap / Keep joined closes, nothing is saved until Unjoin.
+function UnjoinAsk({ ask, busy, onNo, onYes }) {
+  return createPortal(
+    <div className="modal-backdrop fixed inset-0 z-[80] flex items-end sm:items-center justify-center p-3 sm:p-4" data-unjoin-ask
+         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)", zIndex: 80 }}
+         onClick={(e) => e.target === e.currentTarget && !busy && onNo()}>
+      <FocusDialog role="dialog" aria-modal="true" aria-label="Confirm unjoin" onKeyDown={(e) => { if (e.key === "Escape" && !busy) { e.stopPropagation(); onNo(); } }} className="w-full max-w-md rounded-2xl p-5"
+                   style={{ background: "var(--surface-raised)", border: "1px solid rgba(148,163,184,0.6)", boxShadow: "0 24px 70px rgba(17,24,39,0.2)", paddingBottom: "max(20px, env(safe-area-inset-bottom))" }}>
+        <h3 className="text-[17px] font-black" style={{ color: "var(--text-strong)", overflowWrap: "anywhere" }}>Unjoin {ask.name}{ask.partners ? ` from ${ask.partners}` : ""}?</h3>
+        <p className="text-[15px] font-semibold mt-1" style={{ color: "var(--text-strong)" }}>Are you sure?</p>
+        <p className="text-[13px] mt-1" style={{ color: "var(--text-dim)" }}>Each machine will then need its own Trial Certificate.</p>
+        <div className="flex gap-2 mt-4">
+          <button type="button" data-unjoin-no onClick={onNo} disabled={busy}
+                  className="flex-1 min-h-[48px] rounded-xl text-[15px] font-bold border transition-all active:scale-[0.97] disabled:opacity-40"
+                  style={{ borderColor: "rgba(17,24,39,0.15)", color: "#334155" }}>Keep joined</button>
+          <button type="button" data-needs-net data-unjoin-yes onClick={onYes} disabled={busy}
+                  className="flex-[2] min-h-[48px] rounded-xl text-[15px] font-black text-white transition-all active:scale-[0.97] disabled:opacity-80"
+                  style={{ background: "#475569" }}>{busy ? "⏳ Please wait…" : "Unjoin"}</button>
+        </div>
+      </FocusDialog>
+    </div>,
+    document.body,
+  );
+}
+
 function JoinSheet({ machine, machineLog, onClose, onPick, busy, anyDept = false, bomDefs = null }) {
   const rows = anyDept ? machineJoinCandidates(machineLog, machine, bomDefs, { endingMatch: serialEndingMatch, suggestMin: SERIAL_MATCH_MIN }) : trialJoinCandidates(machineLog, machine);
   return createPortal(
@@ -118,6 +144,7 @@ function JoinSheet({ machine, machineLog, onClose, onPick, busy, anyDept = false
 export function TrialGroupControls({ machine, machineLog, api }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [ask, setAsk] = useState(null);   // 2026-12-23 (MT audit M8): { name, partners } while "Unjoin …?" is open
   if (!machine) return null;
   const bomDefs = (api && api.bomDefs) || null;
   const anyDept = !!(api && api.onJoinAny);   // 2026-12-21: join any Active Build of an unpaired BOM (migration 115)
@@ -145,11 +172,12 @@ export function TrialGroupControls({ machine, machineLog, api }) {
       toast.success("Machines joined", { description: anyDept ? `${machineJoinLabel(machine, bomDefs)} + ${machineJoinLabel(partner, bomDefs)} · one Trial Certificate, Ready together` : `${machineShortLabel(machine)} + ${machineShortLabel(partner)} · one Trial Certificate covers both` });
     } finally { setBusy(false); }
   };
+  // 2026-12-23 (owner 11:26, MT audit M8): the Unjoin question is asked inside the page (UnjoinAsk), never window.confirm.
+  const lbl = anyDept ? (x) => machineJoinLabel(x, bomDefs) : machineShortLabel;   // 2026-12-21: names, not only the serial
+  const askLeave = () => { if (!busy) setAsk({ name: lbl(machine), partners: trialGroupPartners(machineLog, machine).map(lbl).join(", ") }); };
   const leave = async () => {
     if (busy) return;
-    const lbl = anyDept ? (x) => machineJoinLabel(x, bomDefs) : machineShortLabel;   // 2026-12-21: names, not only the serial
-    const names = trialGroupPartners(machineLog, machine).map(lbl).join(", ");
-    if (typeof window !== "undefined" && window.confirm && !window.confirm(`Unjoin ${lbl(machine)} from ${names}? Each machine will then need its own Trial Certificate.`)) return;
+    setAsk(null);
     setBusy(true);
     try {
       const r = await onLeave({ machineId: machine.id });
@@ -168,13 +196,14 @@ export function TrialGroupControls({ machine, machineLog, api }) {
         </button>
       )}
       {machine.trialGroupId && leaveOk && (
-        <button type="button" data-needs-net data-trial-unjoin={machine.id} disabled={busy} onClick={leave} className={CHIP}
+        <button type="button" data-needs-net data-trial-unjoin={machine.id} disabled={busy} onClick={askLeave} className={CHIP}
                 style={{ background: "rgba(148,163,184,0.10)", border: "1px solid rgba(148,163,184,0.45)", color: "#475569", minHeight: 44 }}
                 title="Remove this machine from the joined trial">
           Unjoin
         </button>
       )}
       {open && <JoinSheet machine={machine} machineLog={machineLog} busy={busy} onClose={() => setOpen(false)} onPick={pick} anyDept={anyDept} bomDefs={bomDefs} />}
+      {ask && <UnjoinAsk ask={ask} busy={busy} onNo={() => setAsk(null)} onYes={leave} />}
     </>
   );
 }

@@ -14,7 +14,8 @@ const hdr = await p.locator("[data-view-header]").innerText();
 ok("typing shows a Search header with a count", /Search:/.test(hdr) && /found/.test(hdr), hdr.replace(/\n/g, " "));
 await box.fill("zzz-nothing"); await p.waitForTimeout(300);
 ok("no match shows 0 found", /0 found/.test(await p.locator("[data-view-header]").innerText()));
-await p.getByRole("button", { name: "Clear search" }).click(); await p.waitForTimeout(300);
+// 2026-12-23 (MT audit M2): the no-match card has its own "Clear search" button too — this checks the ✕ in the box
+await p.locator("[data-mt-search] button[aria-label='Clear search']").click(); await p.waitForTimeout(300);
 ok("clear button empties the search", (await box.inputValue()) === "" && !/Search:/.test(await p.locator("[data-view-header]").innerText()));
 ok("small helper lines removed", await p.locator("text=Tap a rack to see its BOM").count() === 0);
 ok("no page errors", errs.length === 0, errs.join(" | "));

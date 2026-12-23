@@ -32,9 +32,11 @@ export function SenderUndoButton({ handover, user, onUndo, heldMsg = "" }) {
 // public URL. This component resolves a 1h signed URL on demand (click).
 export function AttachmentLink({ attachment }) {
   const [resolving, setResolving] = useState(false);
+  const [failed, setFailed] = useState(false);   // 2026-12-23 (owner 11:26, MT audit M8): the "could not open" line in the page, never a browser pop-up
   const open = async (e) => {
     e.preventDefault();
     if (!attachment) return;
+    setFailed(false);
     // Local-mode data: URLs can open directly.
     // 2026-12-11 (owner-approved item 10) — window.open gets only an http(s) or
     // blob: URL (safeOpenUrl). An offline data: file is turned into a blob of a
@@ -48,19 +50,22 @@ export function AttachmentLink({ attachment }) {
         if (viewType) window.open(href, "_blank", "noopener");
         else { const a = document.createElement("a"); a.href = href; a.download = attachment.fileName || "file"; document.body.appendChild(a); a.click(); a.remove(); }
         setTimeout(() => { try { URL.revokeObjectURL(href); } catch { /* ignore */ } }, 60000);
-      } catch { alert("Could not open the file. Try again, or tell your admin."); }
+      } catch { setFailed(true); }
       return;
     }
     setResolving(true);
     const url = safeOpenUrl(await signedUrlFor(attachment));
     setResolving(false);
     if (url) window.open(url, "_blank", "noopener");
-    else alert("Could not open the file. Try again, or tell your admin.");
+    else setFailed(true);
   };
   return (
+    <>
     <a href="#" onClick={open} className="text-blue-300 hover:text-blue-200 underline">
       {attachment.fileName || "(unnamed)"}{resolving ? "…" : ""}
     </a>
+    {failed && <span role="alert" data-attach-open-failed className="ml-2 text-[12px] font-semibold text-red-700">Could not open the file. Try again, or tell your admin.</span>}
+    </>
   );
 }
 

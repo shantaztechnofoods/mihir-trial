@@ -79,9 +79,17 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
         delay: delay ? Number(((delay.textContent || "").match(/Late right now:\s*(\d+)/) || [])[1]) : null,
         holdChip: !!document.querySelector('[data-mt-today-chip="hold"]') };
     });
-    const want = user === "admin" ? 3 : 2;
+    // 2026-12-23 (owner 11:26, MT audit C2): a department login's late = over target inside Mechanical (1, LT-001);
+    // the accept-overdue hand-over (LT-003) is shown apart as "+1 accept overdue". The admin's Late still has both (3).
+    const want = user === "admin" ? 3 : 1;
     const seen = [counts.chip, ...counts.parts, counts.sumLate, counts.delay].filter((x) => x != null);
     ok(tag + `every visible late count is ${want} (${JSON.stringify(counts)})`, seen.length > 0 && seen.every((x) => x === want));
+    if (user !== "admin") {
+      // the Today line, or (a head / phone: the Today line sits inside My work) the My work summary
+      const over = await p.evaluate(() => [...[...document.querySelectorAll('[data-today-part="acceptOverdue"]')].map((e) => Number(e.getAttribute("data-n"))),
+        ...[...document.querySelectorAll("[data-mywork-summary]")].map((e) => (/\+(\d+) accept overdue/.exec(e.textContent || "") || [])[1]).filter(Boolean).map(Number)]);
+      ok(tag + `"+1 accept overdue" apart from late (${JSON.stringify(over)})`, over.length > 0 && over.every((x) => x === 1));
+    }
     if (user === "admin") {
       ok(tag + "the late chip counts late machines, not the On HOLD list", counts.chip === 3 && !counts.holdChip);
       ok(tag + "'Late right now' (delay card) agrees", counts.delay === 3 || counts.delay === null);
@@ -91,7 +99,7 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
       const chipH = await p.locator('[data-mt-today-chip="late"]').evaluate((e) => e.getBoundingClientRect().height);
       ok(tag + "late chip >= 44 px", chipH >= 44, String(chipH));
     } else {
-      ok(tag + "My work says 2 late (hold not counted)", counts.sumLate === 2 || counts.sumLate === null, String(counts.sumLate));
+      ok(tag + "My work says 1 late (hold and accept overdue not counted as late)", counts.sumLate === 1 || counts.sumLate === null, String(counts.sumLate));
     }
 
     // ── 2. parts machines are waiting for ──

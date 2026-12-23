@@ -179,6 +179,7 @@ export function myWorkSummary(rows) {
 export function summaryText(s) {
   const parts = [`${s.total} machine${s.total === 1 ? "" : "s"}`];
   if (s.late) parts.push(`${s.late} late`);
+  if (s.acceptOverdue) parts.push(`+${s.acceptOverdue} accept overdue`);   // 2026-12-23 (owner 11:26, MT audit C2): never inside "late"
   if (s.toAccept) parts.push(`${s.toAccept} to accept`);
   return parts.join(" · ");
 }
@@ -231,9 +232,11 @@ export function todayParts(c, omit = []) {
     { key: "accepted", n: c.accepted || 0, word: "accepted", tone: "ok" },
     { key: "sent", n: c.sent || 0, word: "sent forward", tone: "ok" },
     { key: "late", n: c.late || 0, word: "late", tone: "bad" },
+    // 2026-12-23 (owner 11:26, MT audit C2): a department login's accept-overdue hand-overs, apart from "late"; only when there are some
+    ...(c.acceptOverdue > 0 ? [{ key: "acceptOverdue", n: c.acceptOverdue, word: "accept overdue", tone: "bad", plus: true }] : []),
     { key: "held", n: c.held || 0, word: "on hold", tone: "wait" },
   ].filter((p) => !skip.has(p.key));
 }
 export function todayText(c, omit) {
-  return ["Today", ...todayParts(c, omit).map((p) => `${p.n} ${p.word}`)].join(" · ");
+  return ["Today", ...todayParts(c, omit).map((p) => `${p.plus ? "+" : ""}${p.n} ${p.word}`)].join(" · ");
 }

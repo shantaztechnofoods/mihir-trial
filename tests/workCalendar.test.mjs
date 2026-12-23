@@ -78,7 +78,7 @@ test("admin pull back: admin-only handler, cancelled hand-over kept, history + a
   assert.match(app, /Pulled back by admin — /);
 });
 test("on-hold acceptance needs a reason that goes into history and audit", () => {
-  assert.match(app, /This machine is ON HOLD — write why it is being accepted late/);
+  assert.match(app, /Accept overdue — write why it is being accepted late/);   // 2026-12-23 (owner 11:26, MT audit C1/M12): the overdue case is named "Accept overdue"
   assert.match(app, /ON HOLD — accepted late/);
   assert.match(app, /holdReason: holdReason \|\| undefined/);
 });

@@ -64,7 +64,8 @@ test("3D sheet keeps Tab inside and restores focus once", () => {
 
 test("card list: count chip has no prohibited aria-label and reads in dark; zero step is AA in light", () => {
   assert.doesNotMatch(page, /wu-count[^>]*aria-label=/);
-  assert.match(page, /<span className="sr-only">\{count\} machines<\/span>/);
+  // 2026-12-23 (owner 11:26, MT audit m10): "1 machine", never "1 machines"
+  assert.match(page, /<span className="sr-only">\{count\} machine\{count === 1 \? "" : "s"\}<\/span>/);
   const css = read("src/world-ui.css");
   assert.match(css, /html\[data-theme="dark"\] \.wu-count\.is-on \{ color: #0B1220; \}/);
   assert.match(css, /\.wu-step:not\(\.has\):not\(\.is-now\) \.wu-step-n \{ color: #5B6475; \}/);

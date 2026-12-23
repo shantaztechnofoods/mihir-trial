@@ -71,7 +71,10 @@ test("every counter equals lateMachines().length on the seed", () => {
 test("MachinePage wires every late counter to the one list", () => {
   assert.match(MP, /const lateNow = lateMachines\(\{ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease \}\);/);
   assert.match(MP, /const lateNowCount = lateNow\.length;/);
-  assert.match(MP, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: lateNow\.length \};/);
+  // 2026-12-23 (owner 11:26, MT audit C2): the admin's late is lateNow; a department login's is lateNow minus its
+  // accept-overdue hand-overs, which are shown apart as "+N accept overdue" (same list, split — splitAcceptOverdue).
+  assert.match(MP, /const lateSplit = splitAcceptOverdue\(lateNow, machineHandover, isAwaitingRelease\);/);
+  assert.match(MP, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: deptSplit \? lateSplit\.late\.length : lateNow\.length, \.\.\.\(deptSplit \? \{ acceptOverdue: lateSplit\.acceptOverdue\.length \} : \{\}\) \};/);
   assert.match(MP, /\{ key: "late",\s+tab: "production", icon: "🔴", n: lateNow\.length,\s+word: "late"/);
   assert.match(MP, /filter === "late" \? lateNow\b/, "the chip, the Late list and My work today share ONE list (2026-12-21 sweep fix 1: lateNow, same department scope)");
   assert.match(MP, /summary=\{ownSummaryOne\}/);

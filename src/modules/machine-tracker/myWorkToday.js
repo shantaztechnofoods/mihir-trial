@@ -8,6 +8,8 @@ import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
 const arr = (x) => (Array.isArray(x) ? x : []);
 const esc = (v) => String(v ?? "").replace(/["\\]/g, "\\$&");
 const cardIn = (section, mid) => `[data-staff-section='${section}'] [data-mt-mid="${esc(mid)}"]`;
+// 2026-12-23 (MT audit C3): the head's own section (HeadWatchSection.jsx) — the cards his Late / accept / hold rows land on.
+export const HEAD_SECTION = "Departments you head";
 
 // Department order: the line order first, then anything else (Stores, …) A → Z.
 export function deptOrder(depts) {
@@ -40,7 +42,9 @@ function staffRows(L, dept, { offLine = false } = {}) {
   const onRack = pick(L.onRack);
   if (onRack.length) rows.push({ key: "rack", label: "On the rack for you", n: onRack.length, tone: "wait", target: cardIn("On the rack for you", onRack[0].mid) });
   const toAccept = pick(L.toAccept);
-  if (toAccept.length) rows.push({ key: "accept", label: "Waiting for you to accept", n: toAccept.length, tone: "wait", target: cardIn("To accept", toAccept[0].mid) });
+  // 2026-12-23 (owner 11:26, MT audit C2): the accept-overdue ones are named on this chip ("+N accept overdue"), never in "late"
+  const acceptOverdue = toAccept.filter((x) => x.overdue).length;
+  if (toAccept.length) rows.push({ key: "accept", label: "Waiting for you to accept", n: toAccept.length, tone: acceptOverdue ? "bad" : "wait", target: cardIn("To accept", toAccept[0].mid), ...(acceptOverdue ? { overdue: acceptOverdue } : {}) });
   const working = pick(L.working);
   if (working.length) {
     const late = working.filter((w) => w.late);
@@ -49,6 +53,15 @@ function staffRows(L, dept, { offLine = false } = {}) {
   }
   const checks = pick(L.checklists);
   if (checks.length) rows.push({ key: "checklists", label: "Checklists to fill", n: checks.length, tone: "wait", target: cardIn("In your department", checks[0].mid) });
+  // 2026-12-23 (owner 11:26, MT audit C3): a head (Settings → Department heads) without a department of his own —
+  // Late / Waiting to accept / On hold for each department he heads; each lands on its card in HEAD_SECTION.
+  const hLate = pick(L.headLate);
+  if (hLate.length) rows.push({ key: "headLate", label: "Late", n: hLate.length, tone: "bad", target: cardIn(HEAD_SECTION, hLate[0].mid) });
+  const hAcc = pick(L.headAccept);
+  const hOver = hAcc.filter((x) => x.overdue);
+  if (hAcc.length) rows.push({ key: "headAccept", label: "Waiting to accept", n: hAcc.length, tone: hOver.length ? "bad" : "wait", target: cardIn(HEAD_SECTION, (hOver[0] || hAcc[0]).mid), ...(hOver.length ? { overdue: hOver.length } : {}) });
+  const hHeld = pick(L.headHeld);
+  if (hHeld.length) rows.push({ key: "headHeld", label: "On hold", n: hHeld.length, tone: "bad", target: cardIn(HEAD_SECTION, hHeld[0].mid) });
   const jobs = pick(L.jobs);
   const parts = offLine ? jobs.filter((j) => j.part) : [];
   const other = offLine ? jobs.filter((j) => !j.part) : jobs;
@@ -82,7 +95,7 @@ export function myWorkToday(input = {}) {
     groups = [{ dept: null, rows: adminRows(input) }];
   } else {
     const depts = deptOrder([...arr(input.departments),
-      ...["toRelease", "onRack", "toAccept", "working", "checklists", "jobs"].flatMap((k) => arr(input[k]).map((x) => x.dept))]);
+      ...["toRelease", "onRack", "toAccept", "working", "checklists", "jobs", "headLate", "headAccept", "headHeld"].flatMap((k) => arr(input[k]).map((x) => x.dept))]);
     const offLine = isOffLine(input.departments);
     const used = depts.filter((d) => staffRows(input, d, { offLine }).length);
     if (used.length > 1) groups = used.map((d) => ({ dept: d, rows: staffRows(input, d, { offLine }) }));
@@ -98,7 +111,7 @@ export function myWorkToday(input = {}) {
 
 // "Waiting for you to accept: 1" / "In your department now: 3, 1 late" — the row's spoken name.
 export function rowAria(row, dept = null) {
-  const late = row.late ? `, ${row.late} late` : "";
+  const late = `${row.late ? `, ${row.late} late` : ""}${row.overdue ? `, ${row.overdue} accept overdue` : ""}`;   // 2026-12-23 (MT audit C2)
   const sub = row.sub ? ` — ${row.sub}` : "";
   return `${dept ? `${dept}: ` : ""}${row.label}: ${row.n}${late}${sub} — go to ${row.n === 1 ? "it" : "the first one"}`;
 }

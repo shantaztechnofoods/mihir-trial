@@ -13,13 +13,25 @@ import React, { useState } from "react";
 import { Check, ClipboardList, ArrowRight, Play, Timer, X, Wrench, ChevronDown, CircleCheck, Send, Clock, CirclePause } from "lucide-react";
 import { BomPhotoThumb } from "../bom/index.js";
 import { nearLimitText, summaryText, todayParts, todayText } from "./mtUx.js";
-import { MtTopActions } from "./MtTopActions.jsx";   // 2026-12-18 (owner 11:04): staff top-card actions
+import { MtTopActions } from "./MtTopActions.jsx"; import { ReadyBlockedNote } from "./ReadyBlocked.jsx";   // 2026-12-23 (MT audit C4)   // 2026-12-18 (owner 11:04): staff top-card actions
 
 const STEP_ICON = { accept: Check, checklist: ClipboardList, finish: ArrowRight, resume: Play };
 
 export function NextStepButton({ step, onClick, disabled = false, className = "", ...rest }) {
   if (!step) return null;
   const Icon = STEP_ICON[step.kind] || ArrowRight;
+  // 2026-12-23 (owner 11:26, MT audit C4): Trial → Ready blocked by an open job — the same button, disabled, with
+  // the reason and "Show job" under it (MachinePage withReadyBlock). Never a green button that only answers with a toast.
+  if (step.blocked) return (
+    <>
+      <button data-needs-net type="button" data-next-step={step.kind} data-ready-blocked="1" disabled title={step.blocked.text}
+              className={`mtx-next mtx-next-${step.kind} ${className}`} {...rest}>
+        <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
+        <span>{step.label}</span>
+      </button>
+      <ReadyBlockedNote note={step.blocked} mid={step.mid} onOpen={step.openJobs} />
+    </>
+  );
   return (
     <button data-needs-net type="button" data-next-step={step.kind} disabled={disabled} onClick={onClick}
             className={`mtx-next mtx-next-${step.kind} ${className}`} {...rest}>
@@ -126,7 +138,7 @@ export function MyWorkPanel({ rows, isHead, depts, summary, sentToday, allDepts,
 // 2026-11-06 (worker-ease) — "Today · 3 accepted · 2 sent forward · 1 late ·
 // 1 on hold". Calm, one line on desktop; on a phone it wraps between items,
 // never inside a word. Each count = icon + number + word (never colour alone).
-const TODAY_ICON = { accepted: CircleCheck, sent: Send, late: Clock, held: CirclePause };
+const TODAY_ICON = { accepted: CircleCheck, sent: Send, late: Clock, held: CirclePause, acceptOverdue: Clock };
 export function TodayLine({ counts, omit, merged = false, className = "" }) {
   if (!counts) return null;
   const parts = todayParts(counts, omit);
@@ -138,7 +150,7 @@ export function TodayLine({ counts, omit, merged = false, className = "" }) {
         const Icon = TODAY_ICON[p.key];
         return (
           <span key={p.key} className={`mtx-today-item is-${p.tone}${p.n ? "" : " is-zero"}`} data-today-part={p.key} data-n={p.n} aria-hidden="true">
-            <Icon size={14} strokeWidth={2.2} aria-hidden="true" /><b>{p.n}</b> {p.word}
+            <Icon size={14} strokeWidth={2.2} aria-hidden="true" /><b>{p.plus ? "+" : ""}{p.n}</b> {p.word}
           </span>
         );
       })}
