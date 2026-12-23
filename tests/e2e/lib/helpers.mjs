@@ -33,6 +33,18 @@ export async function launch(seedFn, viewport = { width: 1200, height: 1000 }) {
   await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
   return { b, p, errs };
 }
+// 2026-12-23 — launch() with the browser clock pinned to `now` BEFORE the seed runs, so every
+// Date.now()-relative seed ("30 h ago") is relative to that fixed instant. For suites whose
+// "late" expectation must not depend on the real weekday (Tuesday weekly off pauses timers).
+export async function launchAt(seedFn, viewport = { width: 1200, height: 1000 }, now) {
+  const b = track(await pw.chromium.launch({ args: ["--no-sandbox", "--disable-dev-shm-usage"] }));
+  const ctx = await b.newContext({ viewport }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(String(e).slice(0, 200)));
+  await p.clock.install({ time: now });
+  await p.goto(BASE, { waitUntil: "networkidle" }); await p.evaluate(seedFn || seedBase); await p.reload({ waitUntil: "networkidle" });
+  await p.locator("#login-username, nav, main").first().waitFor({ timeout: 15000 }).catch(() => {}); await settle(p, 600);
+  await p.addStyleTag({ content: ".fixed.bottom-0.inset-x-0.z-\\[200\\]{display:none!important}" });
+  return { b, p, errs };
+}
 // After "Sign In": wait for the real outcome — the login form is gone (signed in)
 // or the error box shows — then for the app to finish rendering. Was a fixed 1.5 s.
 export const waitSignedIn = async (p) => {
