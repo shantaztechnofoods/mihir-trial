@@ -24,7 +24,7 @@ export function topActionsFor({ m, step, toAccept = false, ctx }) {
   const block = ctx.blockMsg ? ctx.blockMsg(m) : null;
   const next = ctx.next ? ctx.next(m) : null;
   const out = [];
-  if (next && ctx.canFinish && !held && kind !== "finish") out.push({ key: "finish", label: `Finish → ${next}` });
+  if (next && ctx.canFinish && !held && kind !== "finish") out.push({ key: "finish", label: `Finish → ${next}`, ...(ctx.readyBlock && ctx.readyBlock(m) ? { blocked: ctx.readyBlock(m) } : {}) });   // 2026-12-23 (MT audit C4): disabled while an open job blocks Trial → Ready
   if (ctx.during && ctx.during(m) && kind !== "checklist") out.push({ key: "checklist", label: ctx.checklistLabel ? ctx.checklistLabel(m) : "Checklist", blocked: block });
   if (ctx.canReport) out.push({ key: "issue", label: "Report Issue", blocked: block, bad: true });
   const jobs = ctx.jobsOf ? ctx.jobsOf(m).length : 0;

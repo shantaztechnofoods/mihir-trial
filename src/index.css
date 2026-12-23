@@ -3100,7 +3100,7 @@ input:focus, select:focus, textarea:focus { box-shadow: 0 0 0 3px rgba(46,80,214
 .ck-label{font-size:15px;line-height:1.35;color:#111827;font-weight:400;min-width:0;overflow-wrap:anywhere}
 .ck-row[data-check-state="ok"] .ck-label{color:#1f2937}
 .ck-must{display:inline-block;margin-left:6px;padding:0 7px;border-radius:999px;font-size:11px;font-weight:700;line-height:16px;color:#92400e;background:rgba(180,83,9,.09);white-space:nowrap;vertical-align:1px}
-.ck-no{flex-shrink:0;width:44px;height:44px;min-height:44px!important;margin-right:4px;border-radius:8px;border:1px solid rgba(17,24,39,.12);background:#fff;color:#94a3b8;font-size:13px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
+.ck-no{flex-shrink:0;width:44px;height:44px;min-height:44px!important;margin-right:4px;border-radius:8px;border:1px solid rgba(17,24,39,.12);background:#fff;color:#64748b;font-size:13px;font-weight:800;line-height:1;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:background-color .15s,color .15s,border-color .15s}
 .ck-no:hover{color:#dc2626;border-color:rgba(220,38,38,.35)}
 .ck-no[aria-pressed="true"]{background:#fee2e2;color:#dc2626;border-color:rgba(220,38,38,.5)}
 .ck-reason{padding:0 6px 6px 42px;animation:ckOpen .16s ease-out}

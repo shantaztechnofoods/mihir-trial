@@ -174,7 +174,7 @@ test("J3: Accept screen, Accept handler, cards, bell and dashboard use the hold-
   assert.match(page, /acceptClockFor\(machineLog, nowTick\)/);
   assert.doesNotMatch(page, /isHoldOverdue\(handoverClockStart\(/, "no raw accept clock left on the tracker page");
   // the late reason itself stays required when the counted time is late
-  assert.match(page, /This machine is ON HOLD — write why it is being accepted late\./);
+  assert.match(page, /Accept overdue — write why it is being accepted late\./);   // 2026-12-23 (owner 11:26, MT audit C1/M12): the overdue case is "Accept overdue"
   const hd = readSrc("src/modules/machine-tracker/handlers.js");
   assert.match(hd, /const lateNow = isAcceptOverdue\(handover, machine, Date\.now\(\)\);/);
   assert.match(hd, /const acceptClock = acceptTiming\(accRes\.handover, Date\.now\(\), undefined, machine\);/);

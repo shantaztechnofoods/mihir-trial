@@ -46,11 +46,14 @@ export function buildMyWorkToday(c) {
   if (c.isProdHead) {   // "Awaiting release from rack" (+ its Send button needs the release permission)
     const toRelease = (c.startedAll || []).filter((m) => { const h = c.machineHandover(m); return !!(h && c.isAwaitingRelease(h)); })
       .map((m) => ({ mid: m.id, dept: c.machineHandover(m).toDepartment }));
-    return myWorkToday({ mode: "prodHead", departments: c.headDepartments, toRelease: c.canReleaseFromRack && c.onReleaseHandover ? toRelease : [], jobs, racksToFill });
+    const hw = c.headWatch || null;   // 2026-12-23 (owner 11:26, MT audit C3): Late / Waiting to accept / On hold per department he heads (headWatch.js)
+    const rowOf = (x) => ({ mid: x.mid, dept: x.dept, ...(x.overdue ? { overdue: true } : {}) });
+    return myWorkToday({ mode: "prodHead", departments: c.headDepartments, toRelease: c.canReleaseFromRack && c.onReleaseHandover ? toRelease : [], jobs, racksToFill,
+      headLate: hw ? hw.late.map(rowOf) : [], headAccept: hw ? hw.toAccept.map(rowOf) : [], headHeld: hw ? hw.held.map(rowOf) : [] });
   }
   const mine = (h) => c.myDepartments.includes(h.toDepartment);
   return myWorkToday({ mode: "staff", departments: c.myDepartments, racksToFill, jobs,
-    toAccept: (c.askableHandovers || []).filter(mine).map((h) => ({ mid: mid(h), dept: h.toDepartment })),                                   // "To accept"
+    toAccept: (c.askableHandovers || []).filter(mine).map((h) => ({ mid: mid(h), dept: h.toDepartment, ...(c.acceptOverdueIds && c.acceptOverdueIds.has(String(mid(h))) ? { overdue: true } : {}) })),   // "To accept" (2026-12-23 MT audit C2: + accept overdue, the page's own list)
     onRack: (c.handovers || []).filter((h) => h.status === "pending" && c.isAwaitingRelease(h) && mine(h)).map((h) => ({ mid: mid(h), dept: h.toDepartment })),   // "On the rack for you"
     working: (() => { const lateIds = lateIdSet(lateMachines({ machines: c.myWorking, isLate: (m) => { const t = c.deptTimerOf(m).t; return !!(t && t.isOverrun); } }));   // 2026-12-18 (owner 11:04): the one late list (ON HOLD is not late); no hand-over here, so = todayLate
       return (c.myWorking || []).map((m) => ({ mid: m.id, dept: m.currentDepartment || m.stage, late: lateIds.has(String(m.id)) })); })(),   // "In your department"

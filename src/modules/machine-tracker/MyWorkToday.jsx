@@ -52,12 +52,13 @@ export function MyWorkToday({ data, onGo, embedded = false, role = "staff" }) {
           {g.rows.map((r) => (
             <li key={r.key}>
               <button type="button" className={`mwt-row is-${r.tone}`} data-mwt-row={r.key} data-mwt-dept={g.dept || undefined}
-                      data-n={r.n} data-late={r.late != null ? r.late : undefined} aria-label={rowAria(r, g.dept)}
+                      data-n={r.n} data-late={r.late != null ? r.late : undefined} data-overdue={r.overdue != null ? r.overdue : undefined} aria-label={rowAria(r, g.dept)}
                       onClick={() => onGo && onGo(r)}>
                 <span className="mwt-text">
                   {g.dept && <span className="mwt-chipdept" aria-hidden="true">{g.dept}</span>}
                   <span className="mwt-label">{r.label}</span>
                   {r.late > 0 && <span className="mwt-late" data-mwt-late>{r.late} late</span>}
+                  {r.overdue > 0 && <span className="mwt-late" data-mwt-overdue={r.overdue}>+{r.overdue} accept overdue</span>}{/* 2026-12-23 (owner 11:26, MT audit C2) */}
                   {r.sub && <span className="mwt-sub">{r.sub}</span>}
                 </span>
                 <span className="mwt-n tabular-nums" aria-hidden="true">{r.n}</span>

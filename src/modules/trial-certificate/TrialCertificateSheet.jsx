@@ -485,11 +485,29 @@ export function TrialCertificateSheet({ machine, cert, remarks = "", embedded = 
 
 // Opens a clean print window containing only the A4 certificate. Nothing is
 // saved; the user chooses Print or "Save as PDF" in the browser dialog.
+export const TC_POPUP_BLOCKED = "Pop-up blocked. Allow pop-ups for this site to print or save the certificate.";
+// 2026-12-23 (owner 11:26, MT audit M8): an in-page toast for the print path (top-centre, role="alert", ✕ 44 px, gone
+// after 7 s) instead of the browser's alert(). Plain DOM on purpose: importing the app toast here moved the
+// shared chunks around (size budget), and this file also prints from Reports.
+export function showPageToast(text, doc = typeof document !== "undefined" ? document : null) {
+  if (!doc || !doc.body) return null;
+  const el = doc.createElement("div");
+  el.setAttribute("role", "alert"); el.setAttribute("data-page-toast", "");
+  el.style.cssText = "position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9999;max-width:min(92vw,420px);display:flex;align-items:center;gap:8px;padding:10px 6px 10px 14px;border-radius:14px;background:#fff;color:#7f1d1d;border:2px solid rgba(239,68,68,.6);box-shadow:0 20px 60px rgba(17,24,39,.18);font:600 14px/1.35 system-ui,sans-serif";
+  const msg = doc.createElement("span"); msg.textContent = text; el.appendChild(msg);
+  const x = doc.createElement("button"); x.type = "button"; x.textContent = "✕"; x.setAttribute("aria-label", "Dismiss");
+  x.style.cssText = "flex-shrink:0;width:44px;height:44px;border:0;background:transparent;color:#475569;font-size:16px;cursor:pointer";
+  const close = () => { try { el.remove(); } catch { /* ignore */ } };
+  x.onclick = close; el.appendChild(x);
+  doc.body.appendChild(el); setTimeout(close, 7000);
+  return el;
+}
 export function printTrialCertificate(machine, cert, remarks = "", company = null) {
   const w = window.open("", "_blank", "width=960,height=1000");
   if (!w) {
-    alert("Pop-up blocked. Allow pop-ups for this site to print or save the certificate.");
-    return;
+    // 2026-12-23 (owner 11:26, MT audit M8): never alert() — a toast inside the page (showPageToast below).
+    showPageToast(TC_POPUP_BLOCKED);
+    return false;
   }
   const sheetHtml = renderToStaticMarkup(
     <TrialCertificateSheet machine={machine} cert={cert} remarks={remarks} company={company} />

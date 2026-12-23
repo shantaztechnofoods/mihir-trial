@@ -69,10 +69,11 @@ test("App: manual ON HOLD / Release on the machine card, permission-gated, audit
   assert.match(app, /This machine is ON HOLD — release the hold before transferring it/);
   assert.match(app, /This machine is ON HOLD — release the hold before accepting it/);
   assert.match(app, /!machine\.pendingHandoverId && !machine\.holdActive && canFinishTransfer\(canDo\)/);
-  // the automatic overdue logic still feeds On HOLD (2026-12-11, owner J3: its clock leaves out manual ON HOLD time)
-  assert.match(app, /return h && !isAwaitingRelease\(h\) && acceptLateNow\(h\);/);
+  // the automatic overdue logic (2026-12-11, owner J3: its clock leaves out manual ON HOLD time) now feeds Late as
+  // "Accept overdue"; On HOLD counts the manual holds only (2026-12-23, owner 11:26, MT audit C1: one on-hold rule)
+  assert.match(app, /if \(h\) return !isAwaitingRelease\(h\) && acceptLateNow\(h\);/);
   assert.match(app, /acceptClockFor\(machineLog, nowTick\)/);
-  assert.match(app, /if \(m\.holdActive\) return true;/);
+  assert.match(app, /const onHold {10}= heldList\(started\);/);
 });
 
 test("App: Part received is department-aware, not Stores-only; Admin unrestricted", () => {

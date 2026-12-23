@@ -36,3 +36,17 @@ export function lateMachines({ machines = [], depts = null, isLate = () => false
 export function lateIdSet(list) {
   return new Set((list || []).map((m) => String(m && m.id)));
 }
+
+// 2026-12-23 (owner 11:26, MT audit C1/C2) — split a late list into the two kinds the screens name
+// separately: `late` = over the department target inside the department (no active hand-over), and
+// `acceptOverdue` = a hand-over waiting to be accepted past its accept deadline ("Accept overdue").
+// A department login shows "N late · +N accept overdue" (header, Today line and My work chip agree);
+// the admin keeps both in "Late" and never counts accept overdue as "on hold". Pure.
+export function splitAcceptOverdue(list, handoverOf = () => null, isParked = () => false) {
+  const late = [], acceptOverdue = [];
+  for (const m of Array.isArray(list) ? list : []) {
+    const h = m ? handoverOf(m) : null;
+    (h && !isParked(h) ? acceptOverdue : late).push(m);
+  }
+  return { late, acceptOverdue };
+}

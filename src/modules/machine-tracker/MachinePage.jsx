@@ -54,6 +54,7 @@ import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
+import { splitAcceptOverdue, lateIdSet } from "./lateMachines.js"; import { headWatch, headWatchSummary } from "./headWatch.js"; import { HEAD_SECTION } from "./myWorkToday.js"; import { readyBlockNote } from "./readyBlockView.js"; import { ReadyBlockedNote } from "./ReadyBlocked.jsx"; import { stageChipText } from "./stageChipText.js";   // 2026-12-23 (owner 11:26, MT audit C1-C4, m3)
 import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
 import { canSeePartsBlocking } from "./partsBlockingGate.js";
 import { checklistProgressFor } from "./checklistProgress.js";
@@ -138,7 +139,7 @@ function StaffSection({ title, count, hint, children }) {
     <div className="wu-section" data-staff-section={title}>
       <div className="wu-section-head">
         <h2 className="wu-section-title">{title}</h2>
-        <span className={`wu-count${count ? " is-on" : ""}`}><span className="sr-only">{count} machines</span><Count value={count} aria-hidden="true" /></span>
+        <span className={`wu-count${count ? " is-on" : ""}`}><span className="sr-only">{count} machine{count === 1 ? "" : "s"}</span><Count value={count} aria-hidden="true" /></span>
         {hint && <span className="wu-section-hint">{hint}</span>}
       </div>
       {children}
@@ -796,7 +797,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // permanent history and the audit trail.
     const acceptingLate = acceptLateNow(handover);
     if (acceptingLate && !holdReason.trim()) {
-      setAcceptModal((prev) => prev ? { ...prev, error: "This machine is ON HOLD — write why it is being accepted late.", errorField: "This machine is ON HOLD — write why it is being accepted late." } : prev); flagField("[data-late-reasons]");
+      setAcceptModal((prev) => prev ? { ...prev, error: "Accept overdue — write why it is being accepted late.", errorField: "Accept overdue — write why it is being accepted late." } : prev); flagField("[data-late-reasons]");
       return;
     }
     // 2026-10-30 — the receiving employees must be named when the department
@@ -1123,12 +1124,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   });
   // ON HOLD = a hand-over nobody accepted in time (automatic) OR a machine
   // somebody put on hold by hand from its card (2026-11-02, migration 055).
-  const onHold          = started.filter((m) => {
-    if (m.status === "completed") return false;
-    if (m.holdActive) return true;
-    const h = machineHandover(m);
-    return h && !isAwaitingRelease(h) && acceptLateNow(h);
-  });
+  // 2026-12-23 (owner 11:26, MT audit C1): ONE "on hold" rule everywhere — a machine put ON HOLD by hand
+  // (the My work chip, the Today line and the "held" list already counted only these). A hand-over past its
+  // accept deadline is "Accept overdue": it is in the Late count and list (lateNow), never counted twice.
+  const onHold          = heldList(started);
   const onRackMachines  = started.filter((m) => {
     const h = machineHandover(m);
     return h && isAwaitingRelease(h);
@@ -1201,11 +1200,15 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const heldMsgById = (id) => holdBlockMsg((machineLog || []).find((x) => sameId(x.id, id)));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
-  const stepForWorking = (m) => nextStepFor({
+  // 2026-12-23 (owner 11:26, MT audit C4): Trial → Ready blocked by an open job → the finish step is shown disabled with
+  // the reason and "Show job" (the machine's Pending jobs sheet). The Ready rule itself is readyRules.js, unchanged.
+  const readyBlockOf = (m) => readyBlockNote({ machine: m, nextDept: nextDepartment(m.currentDepartment || m.stage), pendingItems: pendingHandoverItems });
+  const withReadyBlock = (step, m) => { if (!step || step.kind !== "finish") return step; const b = readyBlockOf(m); return b ? { ...step, blocked: b, mid: m.id, openJobs: () => setJobsSheet(m.id) } : step; };
+  const stepForWorking = (m) => withReadyBlock(nextStepFor({
     held: !!m.holdActive, canResume: canReleaseMachine(m),
     checklistLeft: checklistLeftOf(m),
     nextDept: nextDepartment(m.currentDepartment || m.stage), canFinish: canFinishTransfer(canDo) && !!onFinishTransfer,
-  });
+  }), m);
   const stepForAccept = (m, h) => nextStepFor({
     held: !!(m && m.holdActive), canResume: canReleaseMachine(m),
     toAccept: true, canAccept: canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover, acceptDept: h.toDepartment,
@@ -1248,14 +1251,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       run: () => runStep(r.step, r.m, r.h) }));
   })();
   // 2026-12-18 (owner 11:04) — staff top card: the full card's own gates + openers (MtTopActions; mtTopActions.js says which show).
-  const topActs = staffMode ? { canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, canReport: !!onRaisePendingItem && canDo("machines", "accept"), canCert: !!onUpdateTrialCertificate, canHold: (m) => canHoldAny && canHoldMachine(m), blockMsg: holdBlockMsg, next: (m) => nextDepartment(m.currentDepartment || m.stage), during: (m) => !!duringTemplateOf(m), checklistLabel: (m) => checklistLabel(checklistLeftOf(m)), jobsOf: (m) => (pendingHandoverItems || []).filter((p) => sameId(p.machineId, m.id) && pendingItemIsOpen(p)),
+  const topActs = staffMode ? { canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, canReport: !!onRaisePendingItem && canDo("machines", "accept"), canCert: !!onUpdateTrialCertificate, canHold: (m) => canHoldAny && canHoldMachine(m), blockMsg: holdBlockMsg, next: (m) => nextDepartment(m.currentDepartment || m.stage), during: (m) => !!duringTemplateOf(m), checklistLabel: (m) => checklistLabel(checklistLeftOf(m)), jobsOf: (m) => (pendingHandoverItems || []).filter((p) => sameId(p.machineId, m.id) && pendingItemIsOpen(p)), readyBlock: (m) => { const b = readyBlockOf(m); return b ? b.text : null; },   // 2026-12-23 (MT audit C4)
     run: { finish: openFinishModal, checklist: openDuringWorkModal, hold: (m) => setHoldModal({ machine: m, release: false, reason: "", chip: "", busy: false, error: "" }), issue: (m) => { setRaiseModal({ machine: m }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); }, jobs: (m) => setJobsDrawer(m.id), cert: (m) => setTrialCertModal({ machine: m, editOnly: true }) } } : null;
   const ownSummary = myWorkSummary(ownRows);
   const sentToday = isDeptHead ? sentTodayCount(handovers, myDepartments, new Date(nowTick)) : 0;
   // 2026-11-06 (worker-ease) — "Today · N accepted · N sent forward · N late ·
   // N on hold". Department users: their departments; admins: everything.
   // Late = acceptance window passed, or over the department target.
-  const todayScope = isAdminUser ? null : hasDepartments ? myDepartments : isFloorLogin ? [] : null;
+  const todayScope = isAdminUser ? null : hasDepartments ? myDepartments : (isProdHead && isDeptHead) ? headDepartments : isFloorLogin ? [] : null;   // 2026-12-23 (MT audit C3): a head with no department of his own counts the departments he heads
   const todayLate = (m) => {
     const h = machineHandover(m);
     if (h) return !isAwaitingRelease(h) && acceptLateNow(h);
@@ -1270,13 +1273,23 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // as "on hold" (On HOLD box, "held" filter), not late.
   const lateNow = lateMachines({ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease });
   const lateNowCount = lateNow.length;
-  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
-  const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
+  // 2026-12-23 (owner 11:26, MT audit C2): a department login sees ONE late number (over the department target,
+  // inside the department) in the header, the Today line and the My work chip; its accept-overdue hand-overs are
+  // shown apart as "+N accept overdue". The admin's Late keeps both (C1: accept overdue is late, not on hold).
+  const deptSplit = Array.isArray(todayScope);
+  const lateSplit = splitAcceptOverdue(lateNow, machineHandover, isAwaitingRelease);
+  const acceptOverdueIds = lateIdSet(lateSplit.acceptOverdue);
+  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: deptSplit ? lateSplit.late.length : lateNow.length, ...(deptSplit ? { acceptOverdue: lateSplit.acceptOverdue.length } : {}) };
+  const ownLate = splitAcceptOverdue(lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }), machineHandover, isAwaitingRelease);
+  // 2026-12-23 (owner 11:26, MT audit C3): a head picked in Settings → Department heads with no department of his own
+  // (Production Head) — Late / Waiting to accept / On hold of the departments he heads (headWatch.js), never "0 machines".
+  const headW = isProdHead && isDeptHead ? headWatch({ machines: startedAll, depts: headDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }) : null;
+  const ownSummaryOne = headW ? headWatchSummary(headW) : ownRows.length ? { ...ownSummary, late: ownLate.late.length, acceptOverdue: ownLate.acceptOverdue.length } : ownSummary;
   const [partPick, setPartPick] = useState(null);   // item 7: { code, ids } of the part tapped in "Parts machines are waiting for"
   const showPartsBlocking = canSeePartsBlocking({ isAdmin: isAdminUser, isHead: isDeptHead || isProdHead, canReceiveParts: !!canDo("inward", "submit") });
   // Merged into "My work today" when that panel shows (never two lines):
   // the panel's summary already says "late", a head's footer says "sent forward".
-  const todayOmit = isDeptHead ? ["late", "sent"] : ["late"];
+  const todayOmit = isDeptHead ? ["late", "sent", "acceptOverdue"] : ["late", "acceptOverdue"];   // 2026-12-23 (MT audit C2): the summary above names accept overdue too
   const myWorkShown = isDeptHead || ownRows.length > 0;
   // Near-limit strip (heads only): no sound, no modal; dismissed once per
   // machine per stage, remembered per user in this browser.
@@ -1744,7 +1757,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const boardStamp = useDeferredValue(useBoardStamp([setRaiseModal, setReportMachineId, setReportsMenu, setReportDoc, setReadyCard, setReportPick, setHoldPeriod, setPendIncludeDone, setPendDept, setAttachAsk, setJobAction, setJobsDrawer, setJobsPick, setJobsSheet, setJobsView, setPullBack, setUndoAsk, setDeleteModal, setHoldModal, setRaiseText, setRaiseDept, setRaiseErr, setRaiseBusy, setRaisePart, setToast, setStartProd, setStartSel, setStartErr, setRemoveRackConfirm, setFinishModal, setTrialCertModal, setTrialCertViewModal, setDuringWorkModal, setStartChk, setAcceptModal, setTransferBusy, setMyDashOpen, setFillSlot, setRackSendAsk, setFillErr, setBackArmed, ...(staffMode ? [] : [setNowTick])],
     [arguments[0], staffMode, online, idleReady, cardRows.shown, cardRows.more, staffMode ? "" : tabList.map((m) => m.id).join("|")]));   // eslint-disable-line prefer-rest-params
 
-  const mwtData = buildMyWorkToday({ lateNow, staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
+  const mwtData = buildMyWorkToday({ lateNow, staffMode, scopeMine, isProdHead, isAssemblyFloor, hasDepartments, isDeptHead, isAdminUser, canDo, onFillRack, onPullBackHandover, onReleaseHandover, canReleaseFromRack, physicalFamilies, bomDefs, itemByCode, pendingAccept, started, todayLate, openJobsScoped, machineLog, handovers, askableHandovers, myDepartments, headDepartments, pendingHandoverItems, calledJobsFor, currentUser, startedAll, machineHandover, isAwaitingRelease, myWorking, deptTimerOf, stepForWorking, acceptOverdueIds, headWatch: headW }), goMyWork = goMyWorkRow({ setSearchQ, setMtTab, setFilter });   // 2026-12-17 (owner 16:34): "My work today" — display + navigation only (mwtBuild.js)
   return (
     /* mt-premium (2026-10-31): cream/ivory surfaces and gold hairlines scoped
        to this page only — the rest of the ERP keeps its standard white. */
@@ -1857,7 +1870,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
           <MyWorkPanel renderJoined={(jm) => <TrialGroupBadge machine={jm} machineLog={machineLog} bomDefs={bomDefs} />} today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
-                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
+                       rows={ownRows} isHead={isDeptHead} depts={headW ? headDepartments : myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
@@ -2147,6 +2160,35 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </Section>
               )}
 
+              {/* 2026-12-23 (owner 11:26, MT audit C3) — a head (Settings → Department heads) with no department of his own:
+                  the late, waiting-to-accept and held machines of the departments he heads, each card read-only. His
+                  "My work today" Late / Waiting to accept / On hold rows land here (headWatch.js; display + navigation). */}
+              {isProdHead && headW && (headW.late.length + headW.toAccept.length + headW.held.length) > 0 && (() => {
+                const list = [...headW.late.map((x) => ({ ...x, kind: "late" })), ...headW.toAccept.map((x) => ({ ...x, kind: "accept" })), ...headW.held.map((x) => ({ ...x, kind: "held" }))];
+                return (
+                  <Section title={HEAD_SECTION} count={list.length} hint="late, waiting to accept or on hold">
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                      {list.map((x) => {
+                        const t = x.kind === "late" ? deptTimerOf(x.m).t : null;
+                        return (
+                          <Card key={`${x.kind}-${x.mid}`} mid={x.mid} tone={x.kind === "accept" && !x.overdue ? "wait" : "bad"}>
+                            {withPhoto(x.m, null, <div data-head-watch={x.kind}>
+                              <div className="wu-title">{titleOf(x.m)}</div>
+                              <div className="wu-meta">{x.m.bomLabel ? `${x.m.bomLabel} · ` : ""}{x.kind === "accept" ? "to " : "in "}<span className="whitespace-nowrap"><StageIcon stage={x.dept} />{x.dept}</span></div>
+                              {x.kind === "late" && <div className="wu-note wu-note-bad"><LeadIcon e="⏰" />Late in {x.dept}{t ? ` · by ${formatDuration(t.overrunMinutes)}` : ""}</div>}
+                              {x.kind === "accept" && (x.overdue
+                                ? <div className="wu-note wu-note-bad"><LeadIcon e="🚦" />Accept overdue — waiting for {x.dept} to accept</div>
+                                : <div className="wu-meta">Waiting for {x.dept} to accept</div>)}
+                              {holdBadge(x.m)}
+                            </div>)}
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </Section>
+                );
+              })()}
+
               {/* On the rack for my department: take it myself */}
               {!isProdHead && rackForMe.length > 0 && (
                 <Section title="On the rack for you" count={rackForMe.length}>
@@ -2201,7 +2243,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               {m?.bomLabel ? `${m.bomLabel} · ` : ""}from <span className="whitespace-nowrap"><StageIcon stage={h.fromDepartment} />{h.fromDepartment}</span>{waited ? ` · waiting ${waited}` : ""}
                             </div>
                             {stageLine(h.toDepartment)}
-                            {late && <div className="wu-note wu-note-bad"><LeadIcon e="🚦" />ON HOLD — accept deadline passed</div>}
+                            {late && <div className="wu-note wu-note-bad"><LeadIcon e="🚦" />Accept overdue — accept deadline passed</div>}
                             {holdBadge(m)}
                             <RemarksNote remarks={remarksOf(m)} mid={m && m.id} onMore={m ? () => setJobsSheet(m.id) : null} />
                             {voiceBadge(m) && <div className="mt-2">{voiceBadge(m)}</div>}
@@ -2276,7 +2318,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             )}
                             <div className="mtx-sec-row">
                               {next && canFinish && !m.holdActive && (!step || step.kind !== "finish") && (
-                                <button data-needs-net type="button" data-staff-finish={m.id} className="mtx-sec" onClick={() => openFinishModal(m)}>
+                                <button data-needs-net type="button" data-staff-finish={m.id} className="mtx-sec disabled:opacity-50 disabled:cursor-not-allowed" onClick={() => openFinishModal(m)}
+                                        disabled={!!readyBlockOf(m)} title={readyBlockOf(m) ? readyBlockOf(m).text : undefined} data-ready-blocked={readyBlockOf(m) ? "1" : undefined}>
                                   Finish → {next}
                                 </button>
                               )}
@@ -2300,6 +2343,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               )}
                               {!m.holdActive && holdBtn(m)}<TrialGroupControls machine={m} machineLog={machineLog} api={trialGroupApi} />
                             </div>
+                            {next && canFinish && !m.holdActive && (!step || step.kind !== "finish") && <ReadyBlockedNote note={readyBlockOf(m)} mid={m.id} onOpen={() => setJobsSheet(m.id)} />}{/* 2026-12-23 (MT audit C4): secondary Finish → Ready disabled — say why */}
                           </div>
                         </Card>
                       );
@@ -2439,7 +2483,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               {overdueHandovers.length > 0 && (
                 <span className="text-[11px] font-black px-3 py-1 rounded-full"
                       style={{ background: "rgba(239,68,68,0.2)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.5)" }}>
-                  <LeadIcon e="🚦" />{overdueHandovers.length} ON HOLD
+                  <LeadIcon e="🚦" />{overdueHandovers.length} accept overdue
                 </span>
               )}
             </div>
@@ -2452,7 +2496,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 const minsLeft  = (h.acceptTimeoutMinutes || 0) - sentMin;
                 const approaching = !overdue && minsLeft >= 0 && minsLeft <= 15;   // within 15 min of deadline
                 const canAccept = canAcceptHandover(canDo, h.toDepartment);
-                const statusLabel = overdue    ? { text: "🚦 ON HOLD",        color: "#dc2626", bg: "rgba(239,68,68,0.18)",  bd: "rgba(239,68,68,0.5)"  }
+                const statusLabel = overdue    ? { text: "🚦 Accept overdue", color: "#dc2626", bg: "rgba(239,68,68,0.18)",  bd: "rgba(239,68,68,0.5)"  }
                                    : approaching ? { text: "⚠ Deadline Soon",  color: "#b45309", bg: "rgba(234,179,8,0.18)",  bd: "rgba(234,179,8,0.5)"  }
                                    :              { text: "⏳ Awaiting Accept", color: "#B45309", bg: "rgba(217, 119, 6,0.14)", bd: "rgba(217, 119, 6,0.4)" };
                 return (
@@ -2846,7 +2890,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {!staffMode && (() => {
           const cards = [
             { key: "pendingAccept", tab: "transfer",   label: "Pending Acceptance", value: pendingAccept.length,   sub: "waiting for next dept",   color: "#b45309", strip: "status-strip-yellow" },
-            { key: "hold",          tab: "transfer",   label: "On HOLD",            value: onHold.length,          sub: "overdue or put on hold",    color: "#dc2626", strip: "status-strip-red" },
+            { key: "hold",          tab: "transfer",   label: "On HOLD",            value: onHold.length,          sub: "put on hold",    color: "#dc2626", strip: "status-strip-red" },
             { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple", stage: "Rack" },
             { key: "active",        tab: "production", label: "Active Builds",      value: active.length,          sub: "in production",           color: "#b45309", strip: "status-strip-blue" },
             { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green", stage: "Ready" },
@@ -3456,7 +3500,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             it is showing and how to get back to everything. */}
         {!staffMode && (() => {
           const view = mtTab === "transfer"
-            ? { title: "Transfer & Accept", sub: filter === "hold" ? "past the accept deadline" : filter === "pendingAccept" ? "waiting for the next department" : "every machine still moving through the line" }
+            ? { title: "Transfer & Accept", sub: filter === "hold" ? "put on hold — release the hold to continue" : filter === "pendingAccept" ? "waiting for the next department" : "every machine still moving through the line" }
             : mtTab === "pending"
             ? { title: "Pending Jobs", sub: "parts and work still open, by machine" }
             : { title: MT_FILTER_LABELS[filter] || "All Machines",
@@ -3480,7 +3524,19 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         })()}
 
         {/* ── Empty state ── */}
-        {!staffMode && mtTab !== "pending" && tabList.length === 0 && (
+        {/* 2026-12-23 (owner 11:26, MT audit M2): a search with no match says so, with Clear search — never "No machines yet / Go to Outward". */}
+        {!staffMode && mtTab !== "pending" && tabList.length === 0 && searchText && (
+          <div className="bg-white border border-slate-200 rounded-xl py-12 px-4 text-center" data-mt-search-empty>
+            <div className="text-[16px] font-bold text-slate-900 mb-1" style={{ overflowWrap: "anywhere" }}>{`No machines match '${searchQ.trim()}'`}</div>
+            <div className="text-[13px] text-slate-600 mb-4">Check the serial number or model name.</div>
+            <button type="button" data-mt-search-clear onClick={() => setSearchQ("")}
+                    className="min-h-[44px] px-5 rounded-xl text-[14px] font-bold border"
+                    style={{ borderColor: "rgba(46,80,214,0.45)", color: "#2640B0", background: "rgba(46,80,214,0.08)" }}>
+              Clear search
+            </button>
+          </div>
+        )}
+        {!staffMode && mtTab !== "pending" && tabList.length === 0 && !searchText && (
           <div className="bg-white border border-slate-200 rounded-xl py-20 text-center">
             <div className="text-5xl mb-4">🔧</div>
             <div className="text-sm font-bold text-slate-900 mb-2">{filter !== "all" && filter !== "active" ? "No machines here" : "No machines yet"}</div>
@@ -3569,7 +3625,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <span className="mt-card-sn text-[11px] font-mono font-black" style={{ color: "var(--text-strong)" }}
                                 title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${machine.completedDate}` : ""}`}>S/N: {machine.serialNo || "—"}</span>
                           <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                                style={{ background: stageColor + "18", color: stageColor, border: `1px solid ${stageColor}35` }}>
+                                style={{ background: stageColor + "18", color: stageChipText(dispStage, stageColor), border: `1px solid ${stageColor}35` }}>{/* 2026-12-23 (MT audit m3): AA text, same colour family */}
                             {dispStage}
                           </span>
                           {/* 2026-11-01 — the "Stage X of 4" chip and the % bar
@@ -3657,12 +3713,16 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       )}
                       {!isComplete && nextDepartment(machine.currentDepartment || machine.stage) && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer && !memberHidesReadyFinish(member, nextDepartment(machine.currentDepartment || machine.stage)) && (
                         <button data-needs-net onClick={() => openFinishModal(machine)} data-act="main"
-                                className={`font-black text-white rounded-lg transition-all ${isFloorLogin ? "text-[14px] px-5 py-2.5" : "text-[11px] px-3 py-1.5"}`}
+                                className={`font-black text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${isFloorLogin ? "text-[14px] px-5 py-2.5" : "text-[11px] px-3 py-1.5"}`}
                                 style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
-                                title={`Finish ${machine.currentDepartment || machine.stage} → ${nextDepartment(machine.currentDepartment || machine.stage)}`}>
+                                disabled={!!readyBlockOf(machine)} data-ready-blocked={readyBlockOf(machine) ? "1" : undefined}
+                                title={readyBlockOf(machine) ? readyBlockOf(machine).text : `Finish ${machine.currentDepartment || machine.stage} → ${nextDepartment(machine.currentDepartment || machine.stage)}`}>
                           {nextDepartment(machine.currentDepartment || machine.stage) ? `Finish → ${nextDepartment(machine.currentDepartment || machine.stage)}` : "Finish & Transfer →"}{/* 2026-12-17 10:56 (owner, item 1): one name for every role */}
                         </button>
                       )}
+                      {!isComplete && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer && !memberHidesReadyFinish(member, nextDepartment(machine.currentDepartment || machine.stage)) && (
+                        <ReadyBlockedNote note={readyBlockOf(machine)} mid={machine.id} onOpen={() => setJobsSheet(machine.id)} />
+                      )}{/* 2026-12-23 (owner 11:26, MT audit C4): Trial → Ready blocked by an open job — why, and the way to the job */}
                       {machine.pendingHandoverId && (() => {
                         const h = (handovers || []).find((x) => sameId(x.id, machine.pendingHandoverId) && x.status === "pending");
                         // Migration 036 — parked on the rack. Nobody has been
@@ -3705,7 +3765,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             {machineOverdue ? (
                               <span className="text-[10px] font-black px-2 py-1 rounded-lg"
                                     style={{ background: "rgba(239,68,68,0.15)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.45)" }}>
-                                <LeadIcon e="🚦" />ON HOLD{h ? ` · waiting for ${h.toDepartment} to accept` : ""}
+                                <LeadIcon e="🚦" />Accept overdue{h ? ` · waiting for ${h.toDepartment} to accept` : ""}
                               </span>
                             ) : (
                               <span className="mt-await-pill text-[10px] font-black px-2 py-1 rounded-lg"
@@ -3730,7 +3790,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                       disabled={!!acceptModal}
                                       className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50"
                                       style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
-                                      title={machineOverdue ? `ON HOLD — accept this machine into ${h.toDepartment} to release it (a reason is required)` : `Accept this machine into ${h.toDepartment}`}>
+                                      title={machineOverdue ? `Accept overdue — accept this machine into ${h.toDepartment} (a reason is required)` : `Accept this machine into ${h.toDepartment}`}>
                                 {h.toDepartment ? `Accept into ${h.toDepartment}` : "Accept"}{/* 2026-12-17 10:56 (owner, item 1): one name for every role; overdue still says ON HOLD on the pill beside it */}
                                 {machineOverdue && <span className="mt-accept-sub" data-accept-releases-hold={h.id}>· releases hold · reason needed</span>}{/* 2026-12-17 14:04 (owner, batch 3 A): visible on phones too, not only in the tooltip */}
                               </button>
@@ -5268,7 +5328,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 {acceptLateNow(handover) && (
                   <div className="rounded-lg px-3 py-2.5" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.35)" }}>
                     <div className="text-[10px] font-bold uppercase tracking-wide mb-1" style={{ color: "#b91c1c" }}>
-                      <LeadIcon e="🚦" />On hold · {formatDuration(acceptHeldNow(handover))} past the acceptance window
+                      <LeadIcon e="🚦" />Accept overdue · {formatDuration(acceptHeldNow(handover))} past the acceptance window
                     </div>
                     <label className="text-[11px] font-bold text-slate-700 block mb-1">Reason for late acceptance <span className="text-red-500">*</span></label>
                     <div className="grid grid-cols-2 gap-2 mb-2" data-late-reasons>

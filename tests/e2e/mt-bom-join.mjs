@@ -164,9 +164,17 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   ok(tag + "no sideways scroll with merged cards", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 
   // ── Unjoin splits the merged card back into two cards ──
-  p.once("dialog", (d) => d.accept().catch(() => {}));
+  // 2026-12-23 (owner 11:26, MT audit M8): Unjoin asks inside the page ("Keep joined" / "Unjoin"), never window.confirm
+  let nativeDialog = false; const onDialog = (d) => { nativeDialog = true; d.dismiss().catch(() => {}); }; p.on("dialog", onDialog);
   await ctl(p, '[data-trial-unjoin="24"]').scrollIntoViewIfNeeded().catch(() => {});
-  await tap(p, ctl(p, '[data-trial-unjoin="24"]')); await settle(p, 800); await showAll(p);
+  await tap(p, ctl(p, '[data-trial-unjoin="24"]')); await settle(p, 600);
+  ok(tag + "Unjoin asks inside the page (Keep joined / Unjoin), no browser pop-up", await visible(p.locator("[data-unjoin-ask]")) && !nativeDialog);
+  await tap(p, p.locator("[data-unjoin-no]")); await settle(p, 500);
+  ok(tag + "Keep joined closes the question and changes nothing", !(await visible(p.locator("[data-unjoin-ask]"))) && await inGroup(24));
+  await tap(p, ctl(p, '[data-trial-unjoin="24"]')); await settle(p, 600);
+  await tap(p, p.locator("[data-unjoin-yes]")); await settle(p, 800); await showAll(p);
+  p.off("dialog", onDialog);
+  ok(tag + "no native dialog during Unjoin", !nativeDialog);
   ok(tag + "Unjoin splits it: 24 and 25 are two separate cards again", (await group([24, 25]).count()) === 0 && !(await inGroup(24)) && !(await inGroup(25)) && await p.locator('[data-mt-mid="24"]').count() === 1 && await p.locator('[data-mt-mid="25"]').count() === 1);
 
   // ── unpaired machine accepted in Trial: Join list from every department ──
