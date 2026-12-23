@@ -19,7 +19,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const RARE = new Set(["page-header-actions", "mt-jobs-label", "rcs-sn-text", "rcs-n"]);
+const RARE = new Set(["page-header-actions", "mt-jobs-label", "rcs-sn-text", "rcs-n", "arrival-banner"]);   // arrival-banner: one element per page (MT audit 2026-12-23 m9)
 // The Machine Tracker card's "5 row actions" rule: its tail names only the card's records / danger
 // buttons (a few per card). Counting siblings has no form without :has() on the parent.
 const ALLOW = new Set(['html body .mt-premium .mt-card-actions:has(> :nth-child(5 of [data-act="records"], .rcs-card-btn, [data-act="danger"])):not(:has(> :nth-child(6 of [data-act="records"], .rcs-card-btn, [data-act="danger"]))) > :is([data-act="records"], .rcs-card-btn, [data-act="danger"])']);

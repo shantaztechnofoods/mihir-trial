@@ -8,6 +8,7 @@
 //   - Finish from the top card completes (hand-over created)
 //   - held machine: no Finish / Put on hold in the top card (full card has none either)
 //   - >=48px primary, >=44px secondaries, no text < 12px, jump chip not covered, no sideways scroll, no page errors
+// 2026-12-23 (MT audit M3): the phone shows each machine ONCE (the full card); see run() below.
 // LOCAL TEST DATA ONLY (localStorage-mode build).
 import fs from "fs";
 import { launch, login, gotoMachineTracker, makeOk, ls, settle } from "./lib/helpers.mjs";
@@ -46,75 +47,57 @@ const fullState = (p, key, mid) => p.evaluate(([attr, mid]) => {
   return el ? { on: true, disabled: !!el.disabled } : { on: false };
 }, [FULL[key], String(mid)]);
 
+// MT audit 2026-12-23 (M3, owner 11:26 "aapke hisab se best decision le lo"): the phone listed every machine twice
+// (slim top card + full card). Now each machine shows ONCE on a phone — the full card, which always had every
+// action the slim card mirrored (mtTopActions.js). This run keeps the 2026-12-18 guarantees on that one card:
+// every action there and tappable, >= 44 px, no text < 12 px, no clipped label, Finish completes, the card
+// starts inside the first screen, and nothing is listed twice.
 async function run(user, pass, width, mid, { held = false, finish = true } = {}) {
   const tag = `${user} ${width}${held ? " held" : ""}`;
   const { b, p, errs } = await launch(seedWith(held));
   await login(p, user, pass); await gotoMachineTracker(p);
   await p.setViewportSize({ width, height: 844 }); await settle(p, 800);
-  const card = p.locator(`[data-mywork-card="${mid}"]`);
-  await card.waitFor({ timeout: 10000 }).catch(() => {}); await p.locator(`[data-staff-dashboard] [data-mt-mid="${mid}"]`).first().waitFor({ timeout: 10000 }).catch(() => {}); await settle(p, 400);   // panel waits for idleReady, board renders one beat later
-  ok(`${tag}: machine ${mid} is in the top "Your machines" card`, await card.count() === 1);
-  const row = card.locator(`[data-top-acts="${mid}"]`);
-  const keys = await row.locator("[data-top-act]").evaluateAll((els) => els.map((e) => ({ key: e.getAttribute("data-top-act"), disabled: e.disabled })));
-  const primary = await card.locator("[data-mywork-next]").getAttribute("data-next-step").catch(() => null);
-  ok(`${tag}: top card shows more than one action (was one)`, keys.length >= 1, JSON.stringify({ keys, primary }));
-  // parity with the full card, key by key
-  for (const key of Object.keys(FULL)) {
-    const f = await fullState(p, key, mid);
-    const t = keys.find((k) => k.key === key);
-    const inTop = !!t || primary === key;
-    ok(`${tag}: ${key} — in top card ⇔ on full card (${f.on ? "shown" : "hidden"})`, inTop === f.on, JSON.stringify({ t, f, primary }));
-    if (t && f.on) ok(`${tag}: ${key} — same enabled/disabled state`, t.disabled === f.disabled);
+  const full = p.locator(`[data-staff-dashboard] .wu-card[data-mt-mid="${mid}"]`).first();
+  await full.waitFor({ timeout: 10000 }).catch(() => {}); await p.locator("[data-mywork]").first().waitFor({ timeout: 10000 }).catch(() => {}); await settle(p, 400);
+  const seen = await p.evaluate((mid) => [...document.querySelectorAll(`[data-mywork-card="${mid}"], [data-staff-dashboard] .wu-card[data-mt-mid="${mid}"]`)]
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }).length, String(mid));
+  ok(`${tag}: machine ${mid} is listed once (was twice: slim top card + full card)`, seen === 1, String(seen));
+  ok(`${tag}: the "Your machines" header stays (summary, Today, Machines chip)`, await p.locator("[data-mywork] [data-mywork-summary]").isVisible().catch(() => false));
+  const acts = await p.evaluate(([mid, FULL]) => {
+    const c = document.querySelector(`[data-staff-dashboard] .wu-card[data-mt-mid="${mid}"]`); if (!c) return null;
+    const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const on = {}; for (const [k, attr] of Object.entries(FULL)) { const e = c.querySelector(`[${attr}="${mid}"]`); on[k] = e && vis(e) ? { disabled: !!e.disabled, h: Math.round(e.getBoundingClientRect().height) } : null; }
+    const btns = [...c.querySelectorAll("button")].filter(vis);
+    const small = [...c.querySelectorAll("*")].filter((e) => vis(e) && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim().slice(0, 30));
+    const tiny = btns.filter((e) => e.closest("[data-staff-actions]") && e.getBoundingClientRect().height < 44).map((e) => e.innerText.trim().slice(0, 30));
+    const outside = btns.some((e) => { const r = e.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; });
+    const clipped = btns.filter((e) => e.closest("[data-staff-actions]") && e.scrollWidth > e.clientWidth + 1).map((e) => e.innerText.trim().slice(0, 30));
+    return { on, small, tiny, outside, clipped, top: Math.round(c.getBoundingClientRect().top), sx: document.documentElement.scrollWidth <= innerWidth + 1 };
+  }, [String(mid), FULL]);
+  ok(`${tag}: the card shows its actions`, !!acts && Object.values(acts.on).some(Boolean), JSON.stringify(acts && acts.on));
+  if (acts) {
+    ok(`${tag}: Report Issue is on the card`, !!acts.on.issue, JSON.stringify(acts.on));
+    if (held) ok(`${tag}: held — no Finish and no Put on hold on the card`, !acts.on.finish && !acts.on.hold, JSON.stringify(acts.on));
+    else ok(`${tag}: Finish and Put on hold are on the card`, !!acts.on.finish && !!acts.on.hold, JSON.stringify(acts.on));
+    ok(`${tag}: action buttons >= 44px, inside the screen`, acts.tiny.length === 0 && !acts.outside, JSON.stringify(acts));
+    ok(`${tag}: no clipped button label`, acts.clipped.length === 0, JSON.stringify(acts.clipped));
+    ok(`${tag}: no text under 12px on the card`, acts.small.length === 0, JSON.stringify(acts.small));
+    ok(`${tag}: no sideways scroll`, acts.sx);
   }
-  if (held) ok(`${tag}: held — no Finish and no Put on hold in the top card`, !keys.some((k) => k.key === "finish" || k.key === "hold"));
-  // sizes, text, overlap, sideways scroll
-  const geo = await p.evaluate((mid) => {
-    const c = document.querySelector(`[data-mywork-card="${mid}"]`);
-    const prim = c.querySelector("[data-mywork-next]");
-    const acts = [...c.querySelectorAll("[data-top-act]")];
-    const small = [...c.querySelectorAll("[data-top-acts] *, [data-mywork-next] *, [data-top-act], [data-mywork-next]")].filter((e) => e.childNodes && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12);
-    const chips = [...document.querySelectorAll("[data-mt-jump]")].map((e) => e.getBoundingClientRect());
-    const over = acts.some((a) => { const r = a.getBoundingClientRect(); return chips.some((q) => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top); });
-    const outside = acts.some((a) => { const r = a.getBoundingClientRect(); return r.left < 0 || r.right > innerWidth + 1; });
-    // 2 per row on a phone: count distinct rows (by top edge) and the action area height
-    const tops = [...new Set(acts.map((a) => Math.round(a.getBoundingClientRect().top)))];
-    const perRow = tops.map((t) => acts.filter((a) => Math.round(a.getBoundingClientRect().top) === t).length);
-    const area = acts.length ? Math.max(...acts.map((a) => a.getBoundingClientRect().bottom)) - Math.min(...acts.map((a) => a.getBoundingClientRect().top)) : 0;
-    const clipped = acts.some((a) => { const s = a.querySelector("span"); return s && (s.scrollWidth > s.clientWidth + 1 || a.scrollWidth > a.clientWidth + 1); });
-    return { n: acts.length, rows: tops.length, perRow, area: Math.round(area), clipped, prim: prim ? prim.getBoundingClientRect().height : null, minAct: acts.length ? Math.min(...acts.map((a) => a.getBoundingClientRect().height)) : null, small: small.length, over, outside, sx: document.documentElement.scrollWidth <= innerWidth + 2 };
-  }, mid);
-  ok(`${tag}: primary button >= 48px`, geo.prim == null || geo.prim >= 48, JSON.stringify(geo));
-  ok(`${tag}: action buttons >= 44px, inside the screen`, (geo.minAct == null || geo.minAct >= 44) && !geo.outside, JSON.stringify(geo));
-  // owner watcher 2026-12-18: one-per-line pushed "Put on hold" below the fold at 360 — 2 per row, 3 buttons ≤ ~100 px
-  ok(`${tag}: actions sit 2 per row (no row of 1 except the last)`, geo.n < 2 || geo.perRow.slice(0, -1).every((k) => k === 2) && geo.perRow[geo.perRow.length - 1] <= 2, JSON.stringify(geo));
-  if (geo.n === 3) ok(`${tag}: 3 actions take ≤ 100 px (2 rows)`, geo.rows === 2 && geo.area <= 100, JSON.stringify(geo));
-  ok(`${tag}: no clipped button label`, !geo.clipped, JSON.stringify(geo));
-  ok(`${tag}: no text under 12px in the top card actions`, geo.small === 0, JSON.stringify(geo));
-  ok(`${tag}: jump chip not covered`, !geo.over);
-  ok(`${tag}: no sideways scroll`, geo.sx);
-  if (process.env.SHOT_DIR) await card.screenshot({ path: `${process.env.SHOT_DIR}/top-acts-${user}-${width}${held ? "-held" : ""}.png` }).catch(() => {});
-  // each top button opens the same sheet as the full card's button
-  for (const k of keys.filter((x) => !x.disabled)) {
-    await closeSheets(p);
-    await row.locator(`[data-top-act="${k.key}"]`).click(); await settle(p, 600);
-    const top = await sheetSig(p);
-    await closeSheets(p);
-    const full = p.locator(`[data-staff-dashboard] [${FULL[k.key]}="${mid}"]`).first();
-    await full.scrollIntoViewIfNeeded().catch(() => {}); await full.click(); await settle(p, 600);
-    const viaFull = await sheetSig(p);
-    await closeSheets(p);
-    ok(`${tag}: ${k.key} from the top card opens the same sheet as the full card`, !!top && top === viaFull, `${top} | ${viaFull}`);
-  }
-  // Finish from the top card completes
+  // the first machine card starts inside the first screen (the reason the 2026-12-18 top card existed)
+  await p.evaluate(() => { window.scrollTo(0, 0); const r = document.querySelector(".mt-premium"); if (r) r.scrollTop = 0; }); await settle(p, 300);
+  const first = await p.evaluate(() => { const c = document.querySelector("[data-staff-dashboard] .wu-card"); return c ? Math.round(c.getBoundingClientRect().top) : null; });
+  ok(`${tag}: the first machine card starts inside the first screen`, first != null && first < 844, String(first));
+  if (process.env.SHOT_DIR) await full.screenshot({ path: `${process.env.SHOT_DIR}/top-acts-${user}-${width}${held ? "-held" : ""}.png` }).catch(() => {});
+  // Finish from the (one) card completes
   if (finish && !held) {
-    await p.evaluate(() => window.scrollTo(0, 0)); await settle(p, 300);
-    const fin = primary === "finish" ? card.locator("[data-mywork-next]") : row.locator('[data-top-act="finish"]');
-    ok(`${tag}: a Finish button is in the top card`, await fin.count() === 1);
-    await fin.click(); await settle(p, 800);
+    const fin = p.locator(`[data-staff-dashboard] [data-staff-finish="${mid}"]`).first();
+    ok(`${tag}: a Finish button is on the card`, await fin.count() === 1);
+    await fin.scrollIntoViewIfNeeded().catch(() => {}); await fin.click(); await settle(p, 800);
     await p.locator("button", { hasText: /^Finish & Transfer → / }).last().click(); await settle(p, 1400);
     const hs = await ls(p, "erp_handovers"); const ms = await ls(p, "erp_machines");
     const hNew = (hs || []).find((h) => h.machineId === mid && h.status === "pending");
-    ok(`${tag}: Finish from the top card completes (hand-over created, machine linked)`, !!hNew && ms.find((m) => m.id === mid)?.pendingHandoverId === hNew.id, JSON.stringify(hNew || null));
+    ok(`${tag}: Finish completes (hand-over created, machine linked)`, !!hNew && ms.find((m) => m.id === mid)?.pendingHandoverId === hNew.id, JSON.stringify(hNew || null));
   }
   ok(`${tag}: no page errors`, errs.length === 0, errs.join(" | "));
   allErrs.push(...errs);
