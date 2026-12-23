@@ -84,7 +84,7 @@ for (const [W, H] of SIZES) {
   const { b, p, errs } = await launch(seed, { width: W, height: H });
   await login(p, "mech", "mech123"); await gotoMT(p); await p.waitForTimeout(600);
   if (W < 768) {
-    const own = await topOf(p, "[data-mywork-card]");
+    const own = await topOf(p, "[data-staff-dashboard] .wu-card");   // 2026-12-23 (MT audit M3): each machine once — the full card
     ok(`${W} staff: the worker's own machine card is inside the first screen`, own && own.top < H && own.top >= own.headBottom - 2, JSON.stringify(own));
     const chip = await onScreen(p, "[data-mywork] [data-mt-jump-machines]");
     ok(`${W} staff: "Machines (N) ↓" chip visible on first load`, chip.ok || (chip.top >= 0 && chip.top < H), JSON.stringify(chip));

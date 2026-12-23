@@ -195,7 +195,8 @@ if (PART === 1) for (const [W, H] of SIZES) {
   }
   if (W < 768) {
     await toTop(p); await p.waitForTimeout(300);
-    const own = await p.evaluate(() => { const e = document.querySelector("[data-mywork-card]"); return e ? Math.round(e.getBoundingClientRect().top) : null; });
+    // 2026-12-23 (MT audit M3): each machine once on a phone — the full card is the own machine card
+    const own = await p.evaluate(() => { const e = document.querySelector("[data-staff-dashboard] .wu-card"); return e ? Math.round(e.getBoundingClientRect().top) : null; });
     ok(t + "phone: the worker's own machine card is still inside the first screen", own != null && own < 844, String(own));
   }
   ok(t + "no sideways scroll", await noSideScroll(p));
