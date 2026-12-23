@@ -11,6 +11,7 @@
 import { readDeptWorkflowSettings, isHoldOverdue, isAcceptOverdue, handoverClockStart, machineDeptTimer } from "../../utils/handoverLogic.js";
 import { roundQty } from "../../shared/format.js";
 import { isReadyMachine } from "../../utils/readyPopup.js";
+import { isReadyNow } from "../../utils/readyRule.js";
 
 // 2026-12-11 (owner 11:47, numbers audit #5) — the two PO tiles counted one number twice:
 // "Pending POs" (pending/review/draft, captioned "awaiting approval") and "Pending Approvals"
@@ -36,8 +37,9 @@ export function dashboardPOCounts(pos = []) {
 // while the overview line counted it, and "Machines Ready" left stage-Ready machines out.
 export function machineCounts(machineLog = []) {
   const list = (Array.isArray(machineLog) ? machineLog : []).filter(Boolean);
-  const ready = list.filter(isReadyMachine).length;
-  return { ready, inProgress: list.length - ready };
+  const finished = list.filter(isReadyMachine).length;
+  const ready = list.filter(isReadyNow).length;   // 2026-12-23 (owner 18:22, MT audit fix 6): Ready = finished and not dispatched
+  return { ready, inProgress: list.length - finished };
 }
 
 // isOpenJob: pendingItemIsOpen from stores/pendingItemsStore.js (passed in so this file stays store-free).

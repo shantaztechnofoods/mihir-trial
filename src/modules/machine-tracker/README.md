@@ -43,7 +43,10 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `Machine3DSheet.jsx` | 144 |
 | `MyWork.jsx` | 144 |
 | `TimeRing.jsx` | 27 |
-| `CardStepper.jsx` (2026-12-16: the Active Builds card stepper Mechanical → Electrical → Trial → Ready + the Assembly line, moved out of `MachinePage.jsx` unchanged; display only) | 54 |
+| `CardStepper.jsx` (2026-12-16: the Active Builds card stepper, moved out of `MachinePage.jsx`; 2026-12-23 owner 18:22, fix 10: Assembly is step 1 — the same five steps Assembly → Mechanical → Electrical → Trial → Ready as the header and staff cards; display only) | 90 |
+| `cardSteps.js` (2026-12-23 owner 18:22, fix 10: the card stepper's Assembly step state and the 5-step count; pure, tested by `tests/mtActiveGroups.test.mjs`) | 12 |
+| `activeGroups.js` (2026-12-23 owner 18:22, fix 13: Active Builds under department headings in line order — stable, not a late-first reorder — and the department buttons All / Assembly / Mechanical / Electrical / Trial; display only, tested by `tests/mtActiveGroups.test.mjs`) | 60 |
+| `mtRows1223.css` (2026-12-23 owner 18:22, fixes 12 + 13 + 5: the card's three rows — one main action, the work buttons, the grey Records row with History / PDFs / reports / serials / Delete — the department buttons and headings, the grey "Waiting for admin to accept" row; layout only, nothing hidden) | 70 |
 | `RaiseIssueModal.jsx` (2026-12-17: the "Report an issue" popup — raises a pending item against the department that must fix it; moved out of `MachinePage.jsx` unchanged, pure move for the size cap; MachinePage passes its state and `onRaisePendingItem`) | 131 |
 | `StartProductionModals.jsx` (2026-12-17: the Production Rack "Fill <slot>" popup and the "Start Production" popup; moved out of `MachinePage.jsx` unchanged, pure move for the size cap; MachinePage passes its state and handlers) | 206 |
 | `cardTimerText.js` (2026-12-17 owner 11:15: the Active Builds card timer chip words — late reads "Took · Target · late"; pure, copy only) | 11 |

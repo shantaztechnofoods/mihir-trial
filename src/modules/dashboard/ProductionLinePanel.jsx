@@ -260,7 +260,7 @@ const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise
     <div ref={stripRef} className={`dash-line-strip dash-line-cols${rise ? " wu-line-in" : ""}`} data-line-cols>
       {line.stages.map((st) => {
         const lines = stageStatusLines(st);
-        const label = `${st.label}${st.head ? `, head ${st.head}` : ""}: ${st.count}${st.key === "Ready" ? " ready today" : ""}. ${lines.map((l) => l.text).join(". ")}. Open Machine Tracker`;
+        const label = `${st.label}${st.head ? `, head ${st.head}` : ""}: ${st.count}${st.key === "Ready" ? " ready, not dispatched" : ""}. ${lines.map((l) => l.text).join(". ")}. Open Machine Tracker`;
         const list = cards.by[st.key] || [];
         // Stage accent (display only): the worst state already in its words — On hold red, Late / Near amber.
         const accent = stageAccent(st, lines);
@@ -275,7 +275,7 @@ const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise
               <RollNumber value={st.count} />
             </span>
             {/* v4: the Ready total sits with the status words (one block under the head, so all six heads line up). */}
-            <span className="dash-line-flags">{lines.map((l, i) => <StatusLine key={i} line={l} />)}{st.key === "Ready" && <span className="dash-line-sub">{st.readyTotal} ready in total</span>}</span>
+            <span className="dash-line-flags">{lines.map((l, i) => <StatusLine key={i} line={l} />)}{st.key === "Ready" && st.dispatched > 0 && <span className="dash-line-sub" data-ready-dispatched={st.dispatched}>{st.dispatched} dispatched (not counted)</span>}</span>
           </button>
           {list.length > 0 && (
             <ul className="dash-line-cards" aria-label={`${st.label} machines`}>

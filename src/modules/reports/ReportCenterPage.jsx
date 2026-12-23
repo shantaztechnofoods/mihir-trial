@@ -9,6 +9,7 @@ import { AtoZMachineReport } from "./AtoZMachineReport.jsx";
 import { REPORT_LANGS, rt } from "./i18n.js";
 import { RPT_STAGE_DEPTS, customerStagesDone, isTestRecord, machineReportRef, printWithTitle, rptCellText, rptColLabel, rptCompany, rptIsComment, rptJobType, rptUserName } from "./reportFormat.js";
 import { RptLetterhead, RptPageStyle, RptTitleBlock } from "./reportParts.jsx";
+import { readyNowOf } from "../../utils/readyRule.js";
 import { acceptedLate, canOpenReportTab, reportExportFileName, reportNowCounts, compareMachinesForPicker, handoverVisibleTo, inDateRange, isOpenPendingItem, machineInDateRange, machineVisibleTo, parseReportDate, pendingVisibleTo, ratingVisibleTo, reportScoreboard, viewerDepartments } from "./reportCenterLogic.js";
 import { loadXLSX } from "../../shared/loadXlsx.js";
 import { sameId } from "../../utils/sameId.js";
@@ -555,6 +556,7 @@ export function ReportCenterPage({
               <ReportKPI label={T("Total machines")} value={summary.total} color="#2E50D6" />
               <ReportKPI label={T("Active")} value={summary.active} color="#D97706" />
               <ReportKPI label={T("Completed")} value={summary.completed} color="#22c55e" />
+              <ReportKPI label={T("Ready now")} value={readyNowOf(nowMachines).length} color="#15803d" />{/* 2026-12-23 (owner 18:22, MT audit fix 6): the ONE Ready rule (finished, not dispatched) — same number as Dashboard / bell / Machine Tracker */}
               <ReportKPI label={T("Avg rating")} value={summary.avgRating ?? "—"} color="#eab308" suffix={summary.avgRating ? " / 5" : ""} />
               <ReportKPI label={T("Delayed handovers")} value={summary.delayedHandovers} color="#ef4444" />
               <ReportKPI label={T("Held handovers")} value={summary.heldHandovers} color="#ef4444" />

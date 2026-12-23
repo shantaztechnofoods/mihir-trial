@@ -159,6 +159,7 @@
       "utils/rackSlots.js",
       "utils/ratingLogic.js",
       "utils/readyPopup.js",
+      "utils/readyRule.js",
       "utils/safeUrl.js",
       "utils/sameId.js",
       "utils/stockEntryUndo.js",

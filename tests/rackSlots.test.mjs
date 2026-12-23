@@ -250,7 +250,7 @@ test("App: independent M/R units, BOM Outward rack picker, remove, release scope
   // 2026-11-01 — the crate face states the same fact in fewer words; the
   // count still rides on data-bom-ready and the long form is the tooltip.
   assert.match(app, /data-bom-ready=\{niN\}/);
-  assert.match(app, /BOM Ready · \$\{niN\} Pending — parts still owed on this machine/);
+  assert.match(app, /BOM issued · \$\{niN\} pending — parts still owed on this machine/);   // 2026-12-23 (owner 18:22, MT audit fix 3): "Ready" only for the final stage
   assert.match(app, /\$\{niN\} part\$\{niN === 1 \? "" : "s"\} missing/);
   assert.match(app, /const mv = await handleUpdateStock\(cat, p\.itemCode, -qty, ref\);/);
   assert.match(app, /data-pending-action="issue"/);
@@ -578,7 +578,10 @@ test("App: Machine Tracker — Ready is the final stage, filters clear, cards ar
 
   // 3 — On Hold (and every other card filter) toggles and can be cleared
   assert.match(app, /\{ key: "hold",\s+tab: "transfer",\s+label: "On HOLD",\s+value: onHold\.length,/);
-  assert.match(app, /if \(isOn\) \{ setMtTab\("production"\); setFilter\("all"\); return; \}/);
+  // 2026-12-23 (owner 18:22, MT audit fix 1 / N3): tapping the tile you are on KEEPS its list (it used to jump to All
+  // Machines silently: Active Builds 12 on the tile, 14 cards in the list); All Machines (data-view-clear) is the way back.
+  assert.doesNotMatch(app, /if \(isOn\) \{ setMtTab\("production"\); setFilter\("all"\); return; \}/);
+  assert.match(app, /if \(isOn\) \{ jumpToList\(\); return; \}/);
   assert.match(app, /data-view-clear onClick=\{\(\) => \{ setMtTab\("production"\); setFilter\("all"\); \}\}/);
   assert.match(app, /const MT_FILTER_LABELS = \{[\s\S]*?hold: "On HOLD"/);
 

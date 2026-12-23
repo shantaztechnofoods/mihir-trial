@@ -41,6 +41,9 @@ function staffRows(L, dept, { offLine = false } = {}) {
   if (onRack.length) rows.push({ key: "rack", label: "On the rack for you", n: onRack.length, tone: "wait", target: cardIn("On the rack for you", onRack[0].mid) });
   const toAccept = pick(L.toAccept);
   if (toAccept.length) rows.push({ key: "accept", label: "Waiting for you to accept", n: toAccept.length, tone: "wait", target: cardIn("To accept", toAccept[0].mid) });
+  // 2026-12-23 (owner 18:22, MT audit fix 5): only an admin may accept these (Accept into Ready) — grey, not "for you".
+  const adminAccept = pick(L.adminAccept);
+  if (adminAccept.length) rows.push({ key: "adminAccept", label: "Waiting for admin to accept", n: adminAccept.length, tone: "muted", info: true, target: cardIn("To accept", adminAccept[0].mid) });
   const working = pick(L.working);
   if (working.length) {
     const late = working.filter((w) => w.late);
@@ -92,7 +95,7 @@ export function myWorkToday(input = {}) {
     }
   }
   groups = groups.filter((g) => g.rows.length);
-  const total = groups.reduce((s, g) => s + g.rows.reduce((t, r) => t + r.n, 0), 0);
+  const total = groups.reduce((s, g) => s + g.rows.reduce((t, r) => t + (r.info ? 0 : r.n), 0), 0);
   return { groups, total, empty: groups.length === 0 };
 }
 
