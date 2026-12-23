@@ -3716,7 +3716,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 className={`font-black text-white rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed ${isFloorLogin ? "text-[14px] px-5 py-2.5" : "text-[11px] px-3 py-1.5"}`}
                                 style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
                                 disabled={!!readyBlockOf(machine)} data-ready-blocked={readyBlockOf(machine) ? "1" : undefined}
-                                title={readyBlockOf(machine) ? readyBlockOf(machine).text : `Finish ${machine.currentDepartment || machine.stage} → ${nextDepartment(machine.currentDepartment || machine.stage)}`}>
+                                title={`Finish ${machine.currentDepartment || machine.stage} → ${nextDepartment(machine.currentDepartment || machine.stage)}`}>
                           {nextDepartment(machine.currentDepartment || machine.stage) ? `Finish → ${nextDepartment(machine.currentDepartment || machine.stage)}` : "Finish & Transfer →"}{/* 2026-12-17 10:56 (owner, item 1): one name for every role */}
                         </button>
                       )}

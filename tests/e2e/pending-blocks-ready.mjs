@@ -37,9 +37,15 @@ const CERT_TITLE = "Machine Trial Certificate";
 const trialBtn = p.locator('button[title="Finish Trial → Ready"]').first();
 await trialBtn.waitFor({ timeout: 15000 }).catch(() => {});   // 2026-12-18: the board draws after the page (deferred board, first 8 cards) — on a slow CI runner the count ran before the card
 ok("the Finish Trial → Ready button is shown (not hidden)", await trialBtn.count() === 1);
-await trialBtn.click(); await settle(p, 700);
-const body1 = await p.locator("body").innerText();
-ok("refused with a clear English message naming the open job", /Cannot move to Ready/.test(body1) && /1 pending job still open: Cover plate × 2 \(Stores\)/.test(body1), body1.match(/Cannot move to Ready[^\n]*/)?.[0] || "");
+// 2026-12-23 (owner 11:26, MT audit C4): the button is shown DISABLED with the reason on the card and "Show job" —
+// no green button that only answers with a toast. Same rule: refused, named, nothing sent.
+ok("…and disabled while the job is open", await trialBtn.isDisabled().catch(() => false) && await trialBtn.getAttribute("data-ready-blocked") === "1");
+await trialBtn.click({ force: true, timeout: 1500 }).catch(() => {}); await settle(p, 700);
+const note1 = (await p.locator("[data-ready-block='7']").first().innerText().catch(() => "")).replace(/\s+/g, " ");
+ok("refused with a clear English reason naming the open job", /Waiting for Stores: Cover plate × 2/.test(note1) && /Ready needs every job closed/.test(note1), note1);
+await p.locator("[data-ready-block-open='7']").first().click().catch(() => {}); await settle(p, 900);
+ok("Show job opens the machine's Pending jobs sheet", await p.locator("[data-machine-jobs-sheet='7']").count() === 1);
+await p.keyboard.press("Escape"); await settle(p, 400);
 ok("the Trial Certificate does not open", await p.getByText(CERT_TITLE).count() === 0);
 ok("no hand-over is sent", ((await ls(p, "erp_handovers")) || []).length === 0);
 ok("the machine stays in Trial", ((await ls(p, "erp_machines")) || []).find((m) => m.id === 7)?.currentDepartment === "Trial");

@@ -6,7 +6,7 @@
 // jobs sheet). It never closes a job. Pure: no React, no DOM, no store call.
 import { trialToReadyBlock, openJobsBlockingReady } from "./readyRules.js";
 
-const what = (p) => String(p.itemName || p.itemCode || p.description || "Pending job").trim();
+const what = (p) => `${String(p.itemName || p.itemCode || p.description || "Pending job").trim()}${p.qty != null && p.qty !== "" ? ` × ${p.qty}` : ""}`;
 
 // null when the machine's next move is not Trial → Ready, or nothing blocks it; else
 // { text: "Waiting for Mechanical: Belt guard rattles", n } — the first open job, "+N more" for the rest.

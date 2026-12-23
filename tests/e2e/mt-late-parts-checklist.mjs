@@ -85,7 +85,9 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
     const seen = [counts.chip, ...counts.parts, counts.sumLate, counts.delay].filter((x) => x != null);
     ok(tag + `every visible late count is ${want} (${JSON.stringify(counts)})`, seen.length > 0 && seen.every((x) => x === want));
     if (user !== "admin") {
-      const over = await p.evaluate(() => [...document.querySelectorAll('[data-today-part="acceptOverdue"]')].map((e) => Number(e.getAttribute("data-n"))));
+      // the Today line, or (a head / phone: the Today line sits inside My work) the My work summary
+      const over = await p.evaluate(() => [...[...document.querySelectorAll('[data-today-part="acceptOverdue"]')].map((e) => Number(e.getAttribute("data-n"))),
+        ...[...document.querySelectorAll("[data-mywork-summary]")].map((e) => (/\+(\d+) accept overdue/.exec(e.textContent || "") || [])[1]).filter(Boolean).map(Number)]);
       ok(tag + `"+1 accept overdue" apart from late (${JSON.stringify(over)})`, over.length > 0 && over.every((x) => x === 1));
     }
     if (user === "admin") {
