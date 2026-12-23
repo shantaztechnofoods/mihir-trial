@@ -14,3 +14,4 @@ export { createBomTrialTemplateHandlers } from "./trialTemplateHandlers.js";
 export { BomTrialReportStep, BomLinkedMachinesStep, BomEditTabs, BomTrialSteps } from "./BomTrialReport.jsx";
 export { createBomJoinPairHandlers } from "./bomJoinPairLazy.js";
 export { BomJoinPairSelect, BomJoinPairStep } from "./BomJoinPairField.jsx";
+export { SerialBackGuard } from "./SerialBackGuard.jsx";

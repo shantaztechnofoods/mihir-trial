@@ -23,6 +23,7 @@
     "BomTrialSteps",
     "DeptDurationFields",
     "RackStatusNote",
+    "SerialBackGuard",
     "bomDroppedMessage",
     "bomDroppedToastMs",
     "buildPickList",

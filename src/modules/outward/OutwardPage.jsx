@@ -9,7 +9,7 @@ import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms }
 import { BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm, bomDroppedMessage, bomDroppedToastMs } from "../bom/index.js";
 // 2026-12-11 (perf WP8, audit 04-5) — the BOM editor parts load after the page draws (same components, same props).
 import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal } from "./lazyBom.jsx";
-import { BomJoinPairSelect } from "./lazyBom.jsx";   // 2026-12-21 (owner 12-18 19:08): "Always joins with BOM" on Create BOM (migration 115), loaded with the BOM editor
+import { BomJoinPairSelect, SerialBackGuard } from "./lazyBom.jsx";   // 2026-12-21 (owner 12-18 19:08): "Always joins with BOM" on Create BOM (migration 115), loaded with the BOM editor
 // 2026-12-11 (audit 07-6) — a half-filled Manual Outward survives a refresh, like Inward.
 import { readOutwardDraft, writeOutwardDraft, clearOutwardDraft, OUTWARD_DRAFT_RESTORED_TEXT } from "./outwardDraft.js";
 import { fmtDate, parseStoreQty, roundQty, countOf } from "../../shared/format.js";
@@ -150,6 +150,27 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
   // Current rack occupancy for a model = machines still waiting at the "BOM Issued" stage.
   const rackReadyCount = (key) => machineLog.filter((m) => m.bomKey === key && m.stage === "BOM Issued").length;
+  // 2026-12-23 (MT audit M1) — the "Enter serial" sheet closes like every other
+  // sheet: Cancel, Esc, a tap on the dimmed backdrop, and the phone's Back
+  // (before: Esc and the backdrop did nothing and Back left the ERP).
+  // Esc / backdrop close it only while nothing is typed (a typed serial is never
+  // lost by a stray tap); Back with a typed serial asks "Discard this entry?".
+  const serialOpen = !!(serialModal && bomDefs?.[serialModal]);
+  const closeSerialSheet = () => { setSerialModal(null); setPendingSerial(""); setSerialErr(""); setFillTarget(null); };
+  const serialEscRef = useRef(null);
+  serialEscRef.current = () => { if (!pendingSerial.trim()) closeSerialSheet(); };
+  useEffect(() => {
+    if (!serialOpen) return undefined;
+    // Capture phase + stop: Esc closes only this sheet, never the Machine
+    // Tracker popup underneath it (MachinePage listens on window, bubble).
+    const onKey = (e) => {
+      if (e.key !== "Escape" || document.querySelector("[data-discard-confirm]")) return;   // "Discard this entry?" answers its own Esc
+      e.stopPropagation();
+      serialEscRef.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [serialOpen]);
 
   const confirmSerial = () => {
     const sn = pendingSerial.trim();
@@ -473,8 +494,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
       {/* Serial Number Modal */}
       {serialModal && bomDefs?.[serialModal] && (
-        <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center" style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}>
-          <div className="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
+        <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center" data-serial-sheet="" style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
+             onClick={(e) => { if (e.target === e.currentTarget && !pendingSerial.trim()) closeSerialSheet(); }}>
+          <div role="dialog" aria-modal="true" aria-label={`Enter serial for ${serialModal}`} className="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
             <div className="px-6 py-5" style={{ borderBottom: "1px solid rgba(17,24,39,0.08)", background: "rgba(17,24,39,0.03)" }}>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
@@ -518,7 +540,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                 <div className="text-[10px] text-slate-600 mt-1.5">This serial number will track the machine through all production stages.</div>
               </div>
               <div className="flex gap-3 pt-1">
-                <button onClick={() => { setSerialModal(null); setPendingSerial(""); setSerialErr(""); setFillTarget(null); }}
+                <button onClick={closeSerialSheet}
                         className="flex-1 py-2.5 rounded-xl text-sm font-bold text-slate-400 border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">
                   Cancel
                 </button>
@@ -532,6 +554,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           </div>
         </div>
       )}
+
+      {serialOpen && <SerialBackGuard dirty={!!pendingSerial.trim()} onLeave={closeSerialSheet} />}{/* phone Back: shared BackGuard, loaded with the BOM editor */}
 
       {/* 2026-06-02d — BOM action toast (Duplicate / Delete result) */}
       {bomActionToast && (

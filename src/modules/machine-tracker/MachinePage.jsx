@@ -37,6 +37,7 @@ import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveRe
 import { TrialCertificateModal, TrialCertificatePrintModal } from "./lazyTrialCert.jsx";   // 2026-12-18: loads on demand (MT size budget) — same names, same props
 import { waAlertTime, waDispatch } from "../whatsapp/index.js";
 import { fmtDate, svgDataUri } from "../../shared/format.js";
+import { displayDay } from "../../shared/displayDay.js";   // 2026-12-23 (MT audit M7): Ready day on the Ready login list (ISO or "20 Dec 2026")
 import { DISPLAY_STAGES, DISPLAY_STAGE_COLORS, MACHINE_STAGES, STAGE_COLORS, displayStageOf } from "../../shared/machineStages.js";
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
@@ -1949,7 +1950,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               <span className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Issue a BOM</span>
               <span className="text-[11px] font-semibold" style={{ color: "var(--text-dim)" }}>{bomOpen ? "Hide ▲" : "Show ▼"}</span>
             </button>
-            {bomOpen && <div className="px-4 pb-4">{bomSection}</div>}
+            {/* 2026-12-23 (MT audit M10): bomSection is the lazy Outward page. Its first draw suspended to the
+                page-level boundary, which hid the WHOLE Machine Tracker (display:none), re-showed it and replayed
+                every layout effect (card entrance, header measure): ~300 ms per tap at 4x CPU. A local boundary
+                keeps the wait inside this card. Same component, same props. */}
+            {bomOpen && <div className="px-4 pb-4"><React.Suspense fallback={<div data-bom-loading role="status" className="text-[13px] py-3" style={{ color: "var(--text-dim)" }}>Loading BOMs…</div>}>{bomSection}</React.Suspense></div>}
           </div>
         )}
 
@@ -2119,6 +2124,36 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </button>
                 )}
               </div>
+
+              {/* 2026-12-23 (MT audit M7) — a Ready department login landed on an
+                  empty page: Ready machines are "completed", so they are never in
+                  "In your department". It now lists the machines waiting in Ready
+                  (only machines in Ready, only for a login of the Ready department —
+                  the rows the database already lets it read), each with the existing
+                  Dispatch button (shown only with machines.dispatch). A login that may
+                  dispatch already gets "Ready to dispatch" below, so it is not listed twice. */}
+              {!isProdHead && myDepartments.includes("Ready") && !(dispatchApi && dispatchApi.onDispatch && canDo("machines", "dispatch")) && (() => {
+                const inReady = (machineLog || []).filter((m) => m && m.status === "completed" && !isDispatched(m) && (m.currentDepartment || m.stage) === "Ready");
+                return (
+                  <div data-staff-ready-list>
+                    <Section title="Ready machines" count={inReady.length} hint="finished — waiting to be dispatched">
+                      {inReady.length === 0 && <Empty text="No machine is waiting in Ready." />}
+                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                        {inReady.map((m) => (
+                          <Card key={m.id} mid={m.id}>
+                            {withPhoto(m, null, <div data-staff-ready-row={m.id}>
+                              <div className="wu-title">{titleOf(m, null)}</div>
+                              <div className="wu-meta">{m.bomLabel || ""}{m.completedDate ? ` · Ready ${displayDay(m.completedDate)}` : ""}</div>
+                              {stageLine("Ready")}
+                            </div>)}
+                            <DispatchButton machine={m} api={dispatchApi} />
+                          </Card>
+                        ))}
+                      </div>
+                    </Section>
+                  </div>
+                );
+              })()}
 
               {/* Production Head: machines assembled on the rack, waiting to be sent on */}
               {isProdHead && (

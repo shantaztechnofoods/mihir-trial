@@ -61,7 +61,7 @@ SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alo
 # arrival-alert, bom-photo, offline-draft run on the Machine Tracker page too (added 2026-12-06: affected-only
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
-MT = ["go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
+MT = ["mt-ready-login", "mt-tap-restyle", "go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
       "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
       "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-my-work-today-2", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist", "mt-phone-speed", "mt-journey-pdf", "mt-dispatch", "mt-bom-join", "mt-phone-cards"]   # mt-bom-join: owner 2026-12-18 19:08 / 12-21 11:38 paired BOMs + join any Active Build; mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
@@ -72,7 +72,7 @@ COMPONENT_MAP = [
     (r"^(BomPhoto\w*)$", ["bom-photo", "bom-create-dialog", "settings-bom-organised"]),
     (r"^(TimeRing\w*)$", MT + ["time-ring", "mobile-sweep"]),
     (r"^(ReceiveGoods\w*|\w*Receive(PO|Goods)\w*|receivePo\w*)$", ["po-receive-local", "po-full-cycle", "po-reverse-receive", "part-received-completes", "store-audit"]),
-    (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["mt-bom-join", "bom-trial-phone", "bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "keyboard-rows-cards"]),
+    (r"^(OutwardPage|BOM\w*|Bom\w*|RackFill\w*)$", ["bom-serial-sheet", "mt-bom-join", "bom-trial-phone", "bom-create-dialog", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "store-audit", "no-delete", "inward-outward-stock", "machine-journey-ready", "stress-fixes", "keyboard-rows-cards"]),
     (r"^(PendingPage|Pending\w*)$", ["bom-unselected", "part-received-completes", "store-audit"]),
     (r"^(HistoryPage|HR\w*|ReportCenterPage|Report\w*|fmtTs|inDateRange)$", ["reports-v2", "reports-pdf", "perf-budget"]),
     (r"^(VendorsPage|Vendor\w*|OrderPipelinePage|POSearchCenter|PurchasePage|PO\w*|ApprovalsPage|AnalyticsPage)$", ["ui-polish-phone", "perf-budget", "store-audit", "no-delete", "po-receive-local", "po-full-cycle", "po-reverse-receive", "stress-fixes", "item-media", "keyboard-rows-cards", "vendor-preference", "po-zero-rate", "low-stock-drafts", "import-fresh-dedupe"]),
@@ -93,7 +93,7 @@ PATH_MAP = [
     # 2026-12-17 (owner 16:40) a11y floor: the shared floor stylesheet + the page toast live region
     (r"^(src/shared/ui/(a11y-floor\.css|PageToast\.jsx)|tests/e2e/a11y-floor)", ["a11y-floor", "mobile-sweep", "big-ui", "overlap-guard", "visible-ui-guard", "shell-guards", "role-visibility"]),
     # 2026-12-17 (owner 14:04, MT layout batch 3): the one toast lane (header re-measure, dialogs, arrival banner)
-    (r"^(src/shared/ui/(toastLane|AppToaster)|tests/e2e/mt-layout-batch3)", ["mt-layout-batch3", "pending-part-or-comment", "arrival-alert", "mobile-sweep", "role-visibility"]),
+    (r"^(src/shared/ui/(toastLane|AppToaster)|tests/e2e/mt-layout-batch3)", ["mt-tap-restyle", "mt-layout-batch3", "pending-part-or-comment", "arrival-alert", "mobile-sweep", "role-visibility"]),
     # 2026-12-10 big-ui: Btn heights / Saving… Saved ✓ / text floor / phone header wrap (shared primitives + consistency.css)
     (r"^(src/shared/ui/(primitives\.jsx|consistency\.css)|tests/e2e/big-ui)", ["big-ui", "ui-polish-phone", "role-visibility", "store-audit", "stress-fixes", "inward-outward-stock"]),
     # 2026-12-07 one-submit lock, qty rules, phone-Back guard, issue serial re-check, inward draft → stress-fixes
@@ -149,7 +149,7 @@ PATH_MAP = [
     (r"^src/modules/(machine-tracker|trial-certificate|pending-jobs)/", MT + ["ready-popup", "delay-reasons", "trial-signature-report", "srm-trial-cert", "trial-cert-phone", "fill-rack-shortage", "trial-video", "trial-video-replace", "trial-report-taps"]),
     (r"^src/(utils/bomJoinPair|stores/machineJoinStore)", ["mt-bom-join"]),   # 2026-12-21: paired BOMs + join any Active Build (migration 115)
     (r"^src/modules/bom/", ["mt-bom-join", "bom-unselected", "fill-rack-pending-item", "fill-rack-shortage", "direct-production-rack-full", "bom-photo", "settings-bom-organised", "stress-fixes", "bom-trial-phone"]),
-    (r"^src/modules/outward/", ["mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
+    (r"^src/modules/outward/", ["bom-serial-sheet", "mt-bom-join", "store-audit", "bom-unselected", "perf-budget", "bom-create-dialog", "fill-rack-pending-item", "fill-rack-shortage", "inward-outward-stock", "machine-journey-ready", "stress-fixes"]),
     (r"^src/modules/item-master/", ["store-audit", "perf-budget", "no-delete", "inward-outward-stock", "item-media", "im-rows-load"]),
     (r"^src/modules/inward/", ["store-audit", "part-received-completes", "inward-outward-stock", "stress-fixes"]),
     (r"^src/modules/pending-stock/", ["bom-unselected", "part-received-completes", "store-audit"]),

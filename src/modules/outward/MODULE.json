@@ -18,6 +18,7 @@
       "BomPhotoField",
       "DeptDurationFields",
       "RackStatusNote",
+      "SerialBackGuard",
       "bomDroppedMessage",
       "bomDroppedToastMs",
       "durationsFormFrom",

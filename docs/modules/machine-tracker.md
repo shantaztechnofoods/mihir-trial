@@ -83,6 +83,12 @@ From MODULE.json: `src/stores/attachmentsStore.js`, `src/stores/checklistsStore.
 - Scoped RLS hides partner rows from department users (protocol §5).
 - Idempotent Accept move, one acceptance clock (ef5ea9a); ids compared with `sameId` (48bd3f7).
 
+- A Ready department login: Ready machines are `completed`, so never in `myWorking`; the staff board lists them in
+  "Ready machines" (`data-staff-ready-list`, MT audit M7, 2026-12-23) unless the login may dispatch ("Ready to dispatch").
+- "Part received" on a Stores part is shown to the department HOLDING the machine too — that is the server rule
+  `pending_can_act` (058) and the owner's 2026-12-07 restore; pinned by `tests/mtPartReceivedOwner.test.mjs` (audit m11).
+- The BOM "Enter serial" sheet (Outward, embedded here) closes on Esc / backdrop / phone Back (`tests/e2e/bom-serial-sheet.mjs`, audit M1).
+
 ## Common mistakes
 - Editing any line without the owner's quoted yes.
 - Adding code to `MachinePage.jsx` (5,500+ lines) without lazy-loading — App/MT chunk budgets.

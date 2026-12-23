@@ -52,10 +52,11 @@ test("phone drawer: focus goes back to the opener after the next paint, not insi
   assert.match(SB, /if \(!document\.contains\(opener\) \|\| \(a && a !== document\.body && !el\.contains\(a\)\)\) return;/);
 });
 
-test("toast lane: <html> CSS variables are written only when the value changed", () => {
-  assert.match(LANE, /if \(nextTop !== lastTop\) \{ lastTop = nextTop; root\.style\.setProperty\("--toast-lane-top", nextTop\); \}/);
-  assert.match(LANE, /if \(nextNext !== lastNext\) \{ lastNext = nextNext; root\.style\.setProperty\("--toast-lane-next", nextNext\); \}/);
-  assert.doesNotMatch(LANE, /root\.style\.setProperty\("--toast-lane-top", `\$\{top\}px`\)/);
+test("toast lane: the CSS variables are written only when the value changed", () => {
+  // 2026-12-23 (MT audit M10): written on the lane hosts' own rule (lane), no longer on <html>.
+  assert.match(LANE, /if \(nextTop !== lastTop\) \{ lastTop = nextTop; lane\.setProperty\("--toast-lane-top", nextTop\); \}/);
+  assert.match(LANE, /if \(nextNext !== lastNext\) \{ lastNext = nextNext; lane\.setProperty\("--toast-lane-next", nextNext\); \}/);
+  assert.doesNotMatch(LANE, /(root\.style|lane)\.setProperty\("--toast-lane-top", `\$\{top\}px`\)/);
   // the lane is measured after the paint (layout clean), not inside the frame of the tap / key
   assert.match(LANE, /raf = window\.requestAnimationFrame\(\(\) => \{ raf = 0; tmo = setTimeout\(sync, 0\); \}\);/);
   assert.match(LANE, /if \(tmo\) clearTimeout\(tmo\);/);

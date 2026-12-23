@@ -6,7 +6,7 @@
 // Now they share ONE lane: top-right on a laptop, full width on a phone, always just BELOW the
 // page header, so a toast never covers the title, the journey line or the header buttons.
 //
-// This keeps two CSS variables on <html> up to date (read by toastLane.css and AppToaster):
+// This keeps two CSS variables up to date (on the lane hosts, see installToastLane; was <html>) (read by toastLane.css and AppToaster):
 //   --toast-lane-top   the header's bottom edge + 8 px (16 px when the page has no header)
 //   --toast-lane-next  below the sonner toasts that are showing (so an App / tracker toast
 //                      stacks under a sonner one instead of on top of it)
@@ -117,6 +117,14 @@ function headerBottom() {
 export function installToastLane() {
   if (typeof window === "undefined" || typeof document === "undefined") return () => {};
   const root = document.documentElement;
+  // 2026-12-23 (MT audit M10, phone taps over 200 ms): the two variables were written on <html>. Custom
+  // properties inherit, so each write restyled the WHOLE page (~880 elements, ~100 ms at 4x CPU) — and
+  // every sheet / dialog moves the lane (Accept, Mark jobs done, Called, Trial Certificate). They now live
+  // on ONE rule (<style id="toast-lane">) that matches only the hosts that read them (toastLane.css,
+  // AppToaster's sonner offset, the arrival banner, the self-heal notes). Same values, same moments.
+  // Kept small: the App chunk is at its size budget. No stylesheet access → <html>, as before.
+  let lane = root.style;
+  try { const el = document.head.appendChild(document.createElement("style")); el.id = "toast-lane"; el.textContent = ":is(.toast-container,[data-mt-toast-live],.arrival-banner,[data-sonner-toaster],[data-erp-heal-note]){}"; lane = el.sheet.cssRules[0].style; } catch { /* <html> */ }
   let raf = 0; let tmo = 0; let mo = null; let ro = null; let seenHeader = null; let lastTop = null; let lastNext = null;
   // 2026-12-17 (MT layout batch 3, item 3): the first toast of a page (e.g. "2 machines need attention" on a
   // phone) was placed before the page header existed, so it sat over the title until the first tap. Now the
@@ -147,8 +155,8 @@ export function installToastLane() {
     // style restyles the whole page (custom properties inherit), and this runs on every tap,
     // key and scroll frame — almost always with the same numbers.
     const nextTop = `${top}px`, nextNext = `${laneNext(top, bottoms)}px`;
-    if (nextTop !== lastTop) { lastTop = nextTop; root.style.setProperty("--toast-lane-top", nextTop); }
-    if (nextNext !== lastNext) { lastNext = nextNext; root.style.setProperty("--toast-lane-next", nextNext); }
+    if (nextTop !== lastTop) { lastTop = nextTop; lane.setProperty("--toast-lane-top", nextTop); }
+    if (nextNext !== lastNext) { lastNext = nextNext; lane.setProperty("--toast-lane-next", nextNext); }
     if (!mo) {   // watch the sonner region once it exists
       const box = document.querySelector("section[aria-label^='Notifications']");
       if (box && typeof MutationObserver !== "undefined") { mo = new MutationObserver(queue); mo.observe(box, { childList: true, subtree: true }); }
