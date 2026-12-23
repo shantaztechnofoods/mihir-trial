@@ -54,6 +54,7 @@ From MODULE.json: `src/stores/pendingItemsStore.js`, `src/stores/pendingStore.js
 - Run only what changed: `python3 scripts/e2e-pick.py --changed origin/main`.
 
 ## Known edge cases and past bugs
+- Give material / Give All atomic save (116): one retry key per pending row + qty (`stores/stockSaveAttempt.js`); pressed again after a lost answer → "Already saved", no second stock out; a changed qty is a new key (fix/atomic-retry-key, 2026-12-23; `tests/atomicRetryKey.test.mjs`).
 - Esc must close View BOM and confirmation popups (b8128e8).
 - One date format with Outward History (5b2ba57).
 - Cross-device guard on pending give (1df8e3a); awaited saves and shared pending stock (c5999ea).

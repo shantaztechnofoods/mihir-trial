@@ -41,7 +41,8 @@ export function createOutwardHandlers(shell) {
     try { atomic = await loadAtomicStock(); } catch { return { handled: false }; }   // not loaded: nothing was sent
     let r;
     try {
-      r = await atomic.bomIssueAtomic(atomic.newStockSaveKey("bom"), { moves: (moves || []).map((m) => ({ code: m.code, qty: Number(m.qty) })), outward: outwardToRow(entry), pending: rows.map(pendingToRow) });
+      // 2026-12-23 (fix/atomic-retry-key): one key per logical save (stockSaveAttempt.js).
+      r = await atomic.bomIssueOnce({ moves: (moves || []).map((m) => ({ code: m.code, qty: Number(m.qty) })), outward: outwardToRow(entry), pending: rows.map(pendingToRow) });
     } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
     if (r && r.missing) return { handled: false };
     if (!r || !r.success) {
@@ -52,6 +53,8 @@ export function createOutwardHandlers(shell) {
       return { handled: true, success: false, error: err, unknown: !!(r && r.unknown) };
     }
     const after = new Map((Array.isArray(r.moves) ? r.moves : []).map((m) => [m.code, m.after_stock]));
+    // duplicate (2026-12-23): saved by an earlier press whose answer was lost — nothing moved now;
+    // r.moves[].after_stock is then the stock read fresh from the database (stockSaveAttempt.js saveOnce).
     for (const m of (moves || [])) {
       if (typeof applyServerStock === "function") applyServerStock(m.category, m.code, -Number(m.qty), `BOM: ${entry.ref}`, after.has(m.code) ? after.get(m.code) : undefined);
     }

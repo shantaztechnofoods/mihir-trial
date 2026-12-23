@@ -33,7 +33,7 @@ export function createPendingStockHandlers(shell) {
     try { atomic = await loadAtomicStock(); } catch { return { missing: true }; }   // not loaded: nothing was sent
     let r;
     try {
-      r = await atomic.pendingFulfilAtomic(atomic.newStockSaveKey("fulfil"), { pendingId: row.id, qty, expectedPendingQty: Number(row.pendingQty), label });
+      r = await atomic.pendingFulfilOnce({ pendingId: row.id, qty, expectedPendingQty: Number(row.pendingQty), label });
     } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
     if (r && r.missing) return { missing: true };
     if (!r || !r.success) {
@@ -47,8 +47,10 @@ export function createPendingStockHandlers(shell) {
       if (typeof reconcileItems === "function") reconcileItems();   // show the database stock
       return { success: false, error: err };
     }
+    // duplicate (2026-12-23): given by an earlier press whose answer was lost — nothing moved now;
+    // r.after_stock is then the stock read fresh from the database (stockSaveAttempt.js saveOnce).
     if (typeof applyServerStock === "function") applyServerStock(row.category, row.code, -qty, label, r.after_stock);
-    return { success: true, remaining: Number(r.remaining) || 0 };
+    return { success: true, remaining: Number(r.remaining) || 0, duplicate: r.duplicate };
   };
 
   // Hardening B #9: the permission is checked here as well as on the button, one clear at a time,
@@ -130,7 +132,7 @@ export function createPendingStockHandlers(shell) {
       const ar = await fulfilRowAtomic({ ...matchedRow, category: matchedRow.category || entry.category, name: entry.name || matchedRow.name }, qty, `Fulfill: ${entry.bomKey}`);
       if (!ar.missing) {
         if (!ar.success) return { success: false, issuedQty: 0, ...(ar.conflict ? { conflict: true } : {}), error: ar.error };
-        atomicDone = true;
+        atomicDone = ar;   // 2026-12-23: the answer (truthy), so .duplicate reaches the page
       }
     }
     const moveRes = atomicDone ? null : await handleUpdateStock(entry.category, entry.code, -qty, `Fulfill: ${entry.bomKey}`);
@@ -182,7 +184,7 @@ export function createPendingStockHandlers(shell) {
         criticalInput: criticalInput || undefined,
       },
     });
-    return { success: true, issuedQty: issuedQtyApplied, remaining: matchedRow ? Math.max(0, roundQty(matchedRow.pendingQty - issuedQtyApplied)) : undefined };
+    return { success: true, issuedQty: issuedQtyApplied, remaining: matchedRow ? Math.max(0, roundQty(matchedRow.pendingQty - issuedQtyApplied)) : undefined, duplicate: atomicDone.duplicate };
   };
 
   // Atomic batch fulfillment for "Give All" — avoids stale-closure issues.
@@ -217,7 +219,7 @@ export function createPendingStockHandlers(shell) {
     // 116 — Supabase: one atomic save per pending row (stock + row together; a row that fails moves
     // nothing, the others still go — the same partial result as before). The first row tells whether
     // 116 is installed; without it the old two-step path below runs for every line.
-    let atomicIssued = null;
+    let atomicIssued = null, duplicate;
     if (isSupabaseEnabled()) {
       const groups = [];
       for (const e of clamped) {
@@ -230,6 +232,7 @@ export function createPendingStockHandlers(shell) {
         const rest = await Promise.all(groups.slice(1).map((g) => run(g).catch((e) => ({ success: false, error: e?.message || String(e) }))));
         const answers = [first, ...rest];
         atomicIssued = groups.filter((g, i) => answers[i] && answers[i].success).flatMap((g) => g.lines);
+        duplicate = answers.some((a) => a.duplicate);   // 2026-12-23: a row an earlier press already gave
         if (atomicIssued.length === 0) return { success: false, issuedLines: 0, failedLines: requested, issuedQty: 0, error: answers.some((a) => a && a.conflict) ? "Already given on another device" : "Stock move failed" };
       }
     }
@@ -298,6 +301,7 @@ export function createPendingStockHandlers(shell) {
       issuedLines: itemsToFulfill.length,
       failedLines: requested - itemsToFulfill.length,
       issuedQty: roundQty(itemsToFulfill.reduce((s, e) => s + e.canIssue, 0)),
+      duplicate,
     };
   };
 

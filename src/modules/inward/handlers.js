@@ -57,7 +57,9 @@ export function createInwardHandlers(shell) {
     try { atomic = await loadAtomicStock(); } catch { return oldPath(); }   // not loaded: nothing was sent
     let r;
     try {
-      r = await atomic.inwardSaveAtomic(atomic.newStockSaveKey("inward"), { itemCode: code, qty: Number(qty), row: inwardToRow({ ...(entry || {}), code, qty }) });
+      // 2026-12-23 (fix/atomic-retry-key): one key per logical save (stockSaveAttempt.js), reused on
+      // every retry / repeated Save press / reload until the save is confirmed.
+      r = await atomic.inwardSaveOnce({ itemCode: code, qty: Number(qty), row: inwardToRow({ ...(entry || {}), code, qty }) });
     } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
     if (r && r.missing) return oldPath();
     if (!r || !r.success) {
@@ -67,6 +69,8 @@ export function createInwardHandlers(shell) {
       reconcileItems();   // show the database stock (after a lost answer it may already include this inward)
       return { success: false, error: err };
     }
+    // duplicate (2026-12-23): the first press already saved it (its answer was lost) and nothing moved
+    // now — r.after_stock is then the stock read fresh from the database (stockSaveAttempt.js saveOnce).
     applyServerStock(category, code, Number(qty), "Inward", r.after_stock);
     return { success: true, saved: r.row ? inwardFromRow(r.row) : null, duplicate: !!r.duplicate };
   };
