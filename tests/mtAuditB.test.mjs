@@ -56,6 +56,11 @@ test("M5: wholeChipClip hides only chips cut at an edge; the strip is clipped to
   assert.deepEqual(fn(strip([chip(100, 260), chip(266, 480), chip(486, 600)])), { l: 0, r: 134 });
   // scrolled: one cut on the left (40-150 → hide 50 px), the rest whole
   assert.deepEqual(fn(strip([chip(40, 150), chip(156, 300), chip(306, 400)])), { l: 50, r: 0 });
+  // a head's chip wider than the strip (343 px in a 297 px strip) is never hidden — hiding it blanked the whole strip
+  // and made "Electrical: Pending jobs" untappable (mt-my-work-today-2, [390 prodHead])
+  const narrow = (chips) => ({ getBoundingClientRect: () => ({ left: 16, right: 313, width: 297 }), querySelectorAll: () => chips });
+  assert.deepEqual(fn(narrow([chip(16, 359), chip(365, 736), chip(742, 1104)])), { l: 0, r: 0 });
+  assert.deepEqual(fn(narrow([chip(-710, -367), chip(-361, 10), chip(16, 378)])), { l: 0, r: 0 });
   assert.deepEqual(fn(null), { l: 0, r: 0 });
 });
 

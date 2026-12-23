@@ -1840,9 +1840,8 @@
     position: relative !important; top: auto !important; left: auto !important; right: auto !important; z-index: auto;
     transform: none !important; width: auto !important; margin: 12px 16px 0; animation: mtb-in 200ms ease-out both !important;
   }
-  /* M5 · My work today: only WHOLE chips show (MyWorkToday.jsx sets --mwt-clip-l / -r); swipes land on a chip */
-  .mwt-body { clip-path: inset(0 var(--mwt-clip-r, 0px) 0 var(--mwt-clip-l, 0px)); scroll-snap-type: x proximity; }
-  .mwt-body .mwt-row { scroll-snap-align: start; }
+  /* M5 · My work today: only WHOLE chips show (MyWorkToday.jsx sets --mwt-clip-l / -r; a chip wider than the strip is never hidden) */
+  .mwt-body { clip-path: inset(0 var(--mwt-clip-r, 0px) 0 var(--mwt-clip-l, 0px)); }
   /* m5 · admin first screen: the Today line drops the "late" / "on hold" words (the same numbers are the My work
      today chips and the On HOLD box right above / below); accepted + sent forward stay. */
   .mt-today .mt-today-stats [data-today-part="late"], .mt-today .mt-today-stats [data-today-part="held"] { display: none; }
