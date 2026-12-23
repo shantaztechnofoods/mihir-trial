@@ -14,4 +14,4 @@ export { createBomTrialTemplateHandlers } from "./trialTemplateHandlers.js";
 export { BomTrialReportStep, BomLinkedMachinesStep, BomEditTabs, BomTrialSteps } from "./BomTrialReport.jsx";
 export { createBomJoinPairHandlers } from "./bomJoinPairLazy.js";
 export { BomJoinPairSelect, BomJoinPairStep } from "./BomJoinPairField.jsx";
-export { SerialBackGuard } from "./SerialBackGuard.jsx";   // 2026-12-23 (MT audit M1): phone Back on the BOM serial sheet
+export { SerialBackGuard } from "./SerialBackGuard.jsx";
