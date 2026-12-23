@@ -266,6 +266,27 @@ test("[BUG] BOM issue: pressed again after a lost answer → same key → every 
   assert.equal(db.moved.length, 2, "a changed quantity is a new issue with a new key");
 });
 
+// Watcher (2026-12-23): BOMDrawer's issued lines carry the live item snapshot (`inv` with its stock,
+// `available`, `status`). After a lost answer the handler calls reconcileItems(), so the drawer's next
+// press is built from the NEW stock — that snapshot must not make a new key, or the stock moves twice.
+test("[BUG] BOM issue: the stock snapshot on each line (inv / available / status) changing after a lost answer keeps the SAME key", async () => {
+  fresh();
+  const h = harness();
+  const press = (stock) => {
+    tick += 1;
+    const entry = { id: 1766400000000 + tick, type: "bom", date: "23 Dec 2026", ref: "M-1", label: "Kettle", units: 1, note: "—", serialNo: "",
+      items: [{ code: "B1", name: "Bolt", issueQty: 3, required: 3, available: stock, status: stock >= 3 ? "green" : "orange", inv: { code: "B1", stock, category: "Mech" } }] };
+    return createOutwardHandlers(h.shell).handleAddOutwardAtomic(entry, [], [{ category: "Mech", code: "B1", qty: 3, name: "Bolt" }]);
+  };
+  db.loseAnswers = 3;
+  const a = await press(50);
+  assert.equal(a.unknown, true);
+  const b = await press(47);   // the first save landed: the reloaded stock is 3 lower
+  assert.equal(new Set(keysOf("bom_issue_atomic")).size, 1, "the reloaded stock snapshot does not make a new key");
+  assert.deepEqual(db.moved, [["B1", -3]], "moved once");
+  assert.equal(b.duplicate, true);
+});
+
 // ══════════════════════════════════ store helpers ══════════════════════════════════
 test("stockSaveAttempt: fingerprint ignores the per-press id / date / key, keeps everything else; old records expire", () => {
   const f = attempt.stockSaveFingerprint;

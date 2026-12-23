@@ -34,7 +34,11 @@ export const stockSaveScope = (kind, userKey, sub = "") =>
 
 // Stable text of what is saved. Keys sorted; the per-press fields (the key itself, the temporary
 // issue id, the date) left out, so pressing Save again builds the same fingerprint.
-const VOLATILE = new Set(["p_client_ref", "issue_id", "event_date"]);
+// Also left out: the live stock snapshot BOMDrawer puts on each issued line (`inv` = the whole item
+// with its stock, `available`, `status` = green/orange/red from that stock). After a lost answer the
+// handler reloads the stock, so the next press carries a NEW snapshot of the SAME issue; keeping it in
+// would make a new key and move the stock twice. What moves (p_moves, issueQty, pendingQty) stays in.
+const VOLATILE = new Set(["p_client_ref", "issue_id", "event_date", "inv", "available", "status"]);
 export function stockSaveFingerprint(v) {
   if (Array.isArray(v)) return `[${v.map(stockSaveFingerprint).join(",")}]`;
   if (v && typeof v === "object") {
