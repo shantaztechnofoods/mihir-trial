@@ -1846,11 +1846,11 @@
   /* m5 · admin first screen: the Today line drops the "late" / "on hold" words (the same numbers are the My work
      today chips and the On HOLD box right above / below); accepted + sent forward stay. */
   .mt-today .mt-today-stats [data-today-part="late"], .mt-today .mt-today-stats [data-today-part="held"] { display: none; }
-  /* m4 · tap targets ≥ 44 px; check boxes ≥ 24 px inside their 46 px row */
+  /* m4 · tap targets ≥ 44 px; check boxes ≥ 24 px inside their 46 px row (the 28 px stepper jobs pill already has a
+     44 px ::before hit area — mtCards3.css / mt-card-guards-3 keep its look) */
   html body .ck-row input.ck-box { width: 24px !important; height: 24px !important; }
   html body [data-show-all-rows] { min-height: 44px !important; display: inline-flex; align-items: center; }
   html body .page-header .theme-switch:not(.theme-switch-full) button[aria-checked="true"] { width: 44px !important; height: 44px !important; }
-  html body .mt-card-stages .mt-tl-jobs { min-height: 44px; display: inline-flex; align-items: center; }
 }
 @keyframes mtb-in { from { opacity: 0; } to { opacity: 1; } }
 /* m9 · under an open sheet the banner dims and cannot be tapped (a phone: the sheet's backdrop covers the in-flow

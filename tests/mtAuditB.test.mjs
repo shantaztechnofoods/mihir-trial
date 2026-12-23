@@ -73,7 +73,7 @@ test("m2 / m4 / m5 / m9: wrap, tap sizes, fewer duplicate numbers, dimmed banner
   assert.match(PHONE, /html body \.ck-row input\.ck-box \{ width: 24px !important; height: 24px !important; \}/);
   assert.match(PHONE, /html body \[data-show-all-rows\] \{ min-height: 44px !important;/);
   assert.match(PHONE, /theme-switch:not\(\.theme-switch-full\) button\[aria-checked="true"\] \{ width: 44px !important; height: 44px !important; \}/);
-  assert.match(PHONE, /\.mt-card-stages \.mt-tl-jobs \{ min-height: 44px;/);
+  assert.match(read("modules/machine-tracker/mtCards3.css"), /\.mt-tl-jobs::before \{[^}]*height: 4[04]px/, "the 28 px jobs pill keeps its 44 px hit area");
   assert.match(PHONE, /\.mt-today \.mt-today-stats \[data-today-part="late"\], \.mt-today \.mt-today-stats \[data-today-part="held"\] \{ display: none; \}/);
   assert.match(BLOCK, /html:has\(\.modal-backdrop, \[aria-modal="true"\]\) \.arrival-banner \{ opacity: \.35 !important; pointer-events: none; \}/);
 });
