@@ -14,7 +14,13 @@
 //  At 390 / 1366 / 1920: no overlap inside the panel, targets ≥ 44 px, no text under 12px (owner rule; 11px phone
 //  title failed mt-speed-phone-text at 12e9a8a), no sideways scroll, no page error.
 // SHOT_DIR=<dir> also saves one screenshot per role and size.
-import { launch, login, makeOk, settle } from "./lib/helpers.mjs";
+import { launchAt, login, makeOk, settle } from "./lib/helpers.mjs";
+import { FIXED_WORKING_NOW } from "./lib/clock.mjs";
+// 2026-12-23 (CI red on main 3a4a1ca, Wed 23 Dec): machine 5 is seeded "30 h in Mechanical, 24 h target" = late. Timers
+// pause on the Tuesday weekly off, so on a Wednesday those 30 h held only ~6-10 working hours and the "late (2)" check
+// read 1 (row and cards still agreed). Every section now runs on the pinned Thursday working clock (FIXED_WORKING_NOW),
+// so the seed is relative to a fixed instant and the assertions stay exactly as strict.
+const launch = (seedFn, viewport) => launchAt(seedFn, viewport, FIXED_WORKING_NOW);
 
 const { ok, done } = makeOk();
 const SHOT = process.env.SHOT_DIR || "";
