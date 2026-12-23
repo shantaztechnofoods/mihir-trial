@@ -724,7 +724,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   are grouped under department headings in line order with **All / Assembly / Mechanical / Electrical / Trial** buttons
   (`activeGroups.js`, `data-dept-filter`, `data-dept-head`; stable order inside a department); each card has three rows —
   one main action, the work buttons, a grey **Records** row (History, reports, serials, Certificate, Delete; `src/mt-rows.css`)
-  — and Fill checklist is outlined when Finish is the main button; the card stepper shows **Assembly** as step 1
+  — Fill checklist keeps the owner's one green style (batch 3); the card stepper shows **Assembly** as step 1
   (`CardStepper.jsx`, `cardSteps.js`); the Production Rack View is untouched (owner 18:59); the Ready
   worker's "My work today" shows a grey **Waiting for admin to accept** row instead of "Waiting for you to accept"
   (`mwtBuild.js`, `myWorkToday.js`); the Ready popup reads "N new Ready machine(s)".

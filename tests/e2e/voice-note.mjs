@@ -175,7 +175,9 @@ await p.evaluate(() => { localStorage.removeItem("erp_session"); sessionStorage.
 await p.setViewportSize({ width: 1280, height: 800 });
 await p.reload({ waitUntil: "networkidle" }); await p.waitForTimeout(500); await hideBanner();
 await login(p, "admin", "admin123"); await gotoMT();
-await p.evaluate(() => { const card = [...document.querySelectorAll("button")].filter((x) => x.innerText.trim() === "History").find((x) => { let n = x; for (let i = 0; i < 8 && n; i++) { n = n.parentElement; if (n && n.innerText.includes("SN-101")) return true; } return false; }); card && card.click(); });
+// 2026-12-23 (owner 18:22, fix 13): cards are grouped by department, so SN-101 is no longer the first (on-screen) card —
+// open SN-101's own History (data-card-history, textContent: an off-screen card's innerText can be empty).
+await p.evaluate(() => { const card = document.querySelector('[data-mt-mid="1"] [data-card-history="1"]'); if (card) { card.scrollIntoView({ block: "center" }); card.click(); } });
 await p.waitForTimeout(700);
 const cardNotes = p.locator("[data-card-voice-note]");
 ok("machine card still lists the old voice note", await cardNotes.count() === 1 && /🎤 Voice note · Report Issue/.test(await cardNotes.first().innerText()));

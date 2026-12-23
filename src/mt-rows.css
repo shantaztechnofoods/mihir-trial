@@ -17,13 +17,6 @@ html body .mt-premium .mt-list-card .mt-card-actions > [data-act="main"] > butto
   min-height: 44px; font-size: 14px !important; padding: 0 22px !important;
 }
 
-/* 2 — Fill checklist is a work button when Finish is the main one: green outline, not a second solid green */
-html body .mt-premium:not(#_) .mt-card-actions > button.mt-checklist-btn[data-ck-second]:not(:disabled) {
-  background: var(--p-okBg, rgba(21, 128, 61, .08)) !important; color: var(--p-okTx, #15803d) !important;
-  border: 1px solid var(--p-okLine, rgba(21, 128, 61, .45)) !important; box-shadow: none !important;
-}
-html body .mt-premium:not(#_) .mt-card-actions > button.mt-checklist-btn[data-ck-second]:not(:disabled) svg { color: currentColor; }
-
 /* 3 — the grey Records row with its label */
 html body .mt-premium .mt-card-actions > .mt-records-label {
   order: 28; flex: 0 0 auto; align-self: center; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
@@ -37,9 +30,10 @@ html body .mt-premium .mt-list-card .mt-card-actions > .rcs-card-btn {
 html body .mt-premium .mt-list-card .mt-card-actions > [data-act="records"] svg,
 html body .mt-premium .mt-list-card .mt-card-actions > .rcs-card-btn svg { color: var(--p-tx3, #64748b); }
 
-/* phone: the label sits on its own short line above the record buttons */
+/* phone: the label starts the record row (no extra line, so the card is not taller); the record buttons share the rest */
 @media (max-width: 767.98px) {
-  html body .mt-premium .mt-list-card .mt-card-actions > .mt-records-label { flex: 0 0 100%; margin-top: 8px !important; }
+  html body .mt-premium .mt-list-card .mt-card-actions > .mt-records-label { flex: 0 0 auto; align-self: center; padding: 0; }
+  html body .mt-premium .mt-list-card .mt-card-actions:not(#_) > :is([data-act="records"], .rcs-card-btn, [data-act="danger"]) { min-width: 0 !important; }
 }
 
 /* 13 — department buttons and headings over Active Builds */

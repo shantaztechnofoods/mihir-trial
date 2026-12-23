@@ -50,9 +50,8 @@ test("fix 13 wiring: department buttons over Active Builds, default All, every c
 
 test("fix 12: card rows — ONE main action, work buttons, grey Records row; nothing hidden or behind a menu", () => {
   assert.match(MP, /<span className="mt-records-label" data-records-label aria-hidden="true">Records<\/span>/);
-  assert.match(MP, /data-card-checklist=\{machine\.id\} data-ck-second=\{ckSecond\}/);
+  assert.doesNotMatch(MP, /data-ck-second/, "Fill checklist keeps the owner's one green style (batch 3, 2026-12-17 14:04)");
   assert.match(CSS, /\.mt-act-sep\[data-sep="1"\],\s*html body \.mt-premium \.mt-list-card \.mt-card-actions > \.mt-act-sep\[data-sep="2"\] \{ flex: 0 0 100%; height: 0; \}/);
-  assert.match(CSS, /button\.mt-checklist-btn\[data-ck-second\]:not\(:disabled\) \{[^}]*background: var\(--p-okBg/);
   assert.match(CSS, /\[data-act="main"\][\s\S]{0,200}min-height: 44px; font-size: 14px/);
   assert.doesNotMatch(CSS, /display:\s*none|visibility:\s*hidden|opacity:\s*0[;\s]/, "nothing on the card is hidden");
   assert.doesNotMatch(MP, />⋯ More<|aria-label="More actions/, "no More menu (owner rejected)");

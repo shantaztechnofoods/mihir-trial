@@ -3605,7 +3605,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             );
             const cardHold = holdInfo(machine, allUsers); const tl = timelineFlags({ machine, hold: cardHold, handover: machineHandover(machine), nowMs: nowTick });   // 2026-12-14 13:37 (owner): stuck-stage pills, display only
             const cardRemarks = isComplete ? [] : machineRemarks({ machine, items: pendingHandoverItems, checklistResponses });
-            const ckSecond = (!isComplete && nextDepartment(machine.currentDepartment || machine.stage) && !machine.pendingHandoverId && !machine.holdActive && canFinishTransfer(canDo) && onFinishTransfer) ? "" : undefined;   // 2026-12-23 (owner 18:22, fix 12): Finish is the ONE main button, Fill checklist is outlined
             const member = mergedGroupOf(tabList.slice(0, cardRows.shown), machine);   // 2026-12-21 13:42 (owner): drawn inside ONE joined card (JoinedGroupCard)
 
             return (
@@ -3853,7 +3852,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           Finish & Transfer. */}
                       {!isComplete && !machine.pendingHandoverId && onSubmitDuringWorkChecklist
                         && pickTemplate(checklistTemplates, machine.bomKey, machine.currentDepartment || machine.stage, "during_work") && (
-                        <button onClick={() => openDuringWorkModal(machine)} data-card-checklist={machine.id} data-ck-second={ckSecond}
+                        <button onClick={() => openDuringWorkModal(machine)} data-card-checklist={machine.id}
                                 className="mt-checklist-btn text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                 style={{ background: "var(--mtx-go, #12804A)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}
                                 disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "checklist" : undefined} title={holdBlockMsg(machine) || "During-Work Checks"}>
