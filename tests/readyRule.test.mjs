@@ -37,7 +37,7 @@ test("the ONE Ready rule: finished and not dispatched (undo brings it back); dis
   assert.deepEqual(LOG.filter(canBeDispatched).map((m) => m.id), LOG.filter(isReadyNow).map((m) => m.id), "Dispatch's own list = the Ready list");
 });
 
-test("Dashboard: Ready = 2 everywhere (KPI, stage chip, line column big number); today is the small line; a dispatched machine is not In Production", () => {
+test("Dashboard: Ready = 2 everywhere (KPI, stage chip, line column big number); today is the small line; In Production unchanged (dispatched stays out)", () => {
   const L = buildProductionLine({ machines: LOG, handovers: [], settings: {}, now: NOW });
   const col = L.stages.find((s) => s.key === "Ready");
   assert.equal(L.readyTotal, 2, "dispatched SN-15 is not Ready (main said 3)");
@@ -83,7 +83,7 @@ test("Machine Tracker: Ready tile / list = the same rule, and an admin who is a 
   const mp = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(mp, /const completed = \(\(scopeMine && !isAdminUser\) \? started : startedAll\)\.filter\(\(m\) => m\.status === "completed" && isReadyNow\(m\)\);/);
   assert.doesNotMatch(mp, /const completed = started\.filter\(\(m\) => m\.status === "completed"\);/, "main: scope 'mine' left an admin head with Ready 0");
-  assert.match(mp, /if \(filterRequest\.scope === "all"\) \{ scopeTouchedRef\.current = true; setScope\("all"\); \}/);
+  assert.doesNotMatch(mp, /filterRequest\.scope/, "no dead scope branch: an admin's Ready list is already the whole factory");
 });
 
 test("Ready worker: a Trial → Ready hand-over only an admin may accept is NOT 'Waiting for you to accept'", () => {

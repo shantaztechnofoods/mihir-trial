@@ -43,15 +43,21 @@ export function activeViewList(list, dept = ALL_DEPTS) {
  * makeHead(dept, n) returns the heading element. Pure over its inputs.
  */
 export function withDeptHeadings(els, list, makeHead) {
-  const byId = new Map((Array.isArray(list) ? list : []).filter(Boolean).map((m) => [String(m.id), activeDeptOf(m)]));
+  const arr = (Array.isArray(list) ? list : []).filter(Boolean);
+  const byId = new Map(arr.map((m) => [String(m.id), activeDeptOf(m)]));
+  const pos = new Map(arr.map((m, i) => [String(m.id), i]));
   const counts = new Map(deptCounts(list).map((c) => [c.dept, c.n]));
   const out = [];
+  const printed = new Set();   // a department heading is drawn once only (no repeated React key)
   let last = null;
   for (const el of Array.isArray(els) ? els : []) {
     if (!el) continue;
     const members = el.props && Array.isArray(el.props.members) ? el.props.members : null;
-    const d = members && members[0] ? activeDeptOf(members[0]) : byId.get(String(el.key)) || last;
-    if (d && d !== last) { out.push(makeHead(d, counts.get(d) || 0)); last = d; }
+    // A joined card sits where its FIRST member in the list sits, so it takes that member's department.
+    const lead = members ? members.filter((m) => m && pos.has(String(m.id))).sort((a, b) => pos.get(String(a.id)) - pos.get(String(b.id)))[0] || members[0] : null;
+    const d = lead ? activeDeptOf(lead) : byId.get(String(el.key)) || last;
+    if (d && d !== last && !printed.has(d)) { out.push(makeHead(d, counts.get(d) || 0)); printed.add(d); }
+    if (d) last = d;
     out.push(el);
   }
   return out;

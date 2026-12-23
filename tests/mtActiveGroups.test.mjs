@@ -34,6 +34,15 @@ test("fix 13: one heading before the first card of each department (joined group
   const grp = React.createElement("section", { key: "g-1", members: [m(9, "Trial"), m(10, "Trial")] });
   const out2 = withDeptHeadings([React.createElement("div", { key: 4 }), grp], [m(4, "Mechanical"), m(9, "Trial"), m(10, "Trial")], (d) => React.createElement("h3", { key: `dh-${d}` }, d));
   assert.deepEqual(out2.map((e) => e.key), ["dh-Mechanical", "4", "dh-Trial", "g-1"]);
+  // A joined group that spans two departments sits at its FIRST listed member (Mechanical here, although members[0]
+  // is the Trial one): it gets that member's heading, and no department heading is ever drawn twice (React keys).
+  const list3 = groupByDept([m(4, "Mechanical"), m(5, "Mechanical"), m(9, "Trial"), m(10, "Trial")]);
+  const mixed = React.createElement("section", { key: "g-2", members: [m(9, "Trial"), m(5, "Mechanical")] });
+  const els3 = [React.createElement("div", { key: 4 }), mixed, React.createElement("div", { key: 10 })];
+  const out3 = withDeptHeadings(els3, list3, (d) => React.createElement("h3", { key: `dh-${d}` }, d));
+  assert.deepEqual(out3.map((e) => e.key), ["dh-Mechanical", "4", "g-2", "dh-Trial", "10"]);
+  const keys = out3.filter((e) => e.type === "h3").map((e) => e.key);
+  assert.equal(new Set(keys).size, keys.length, "no duplicate heading key");
 });
 
 test("fix 13 wiring: department buttons over Active Builds, default All, every card reachable", () => {

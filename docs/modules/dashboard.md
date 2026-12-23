@@ -50,7 +50,7 @@ From MODULE.json: `src/stores/pendingItemsStore.js`, `src/stores/stockMovementsS
 
 ## Known edge cases and past bugs
 
-- 2026-12-23 (owner 18:22, MT end-to-end audit N1): Ready = finished and NOT dispatched (`utils/readyRule.js` `isReadyNow`) for the KPI, the stage chip and the line's Ready column; the column's big number is all Ready (it used to be Ready today, while its tap opened the full list); "N ready today" / "N dispatched" are small lines; a dispatched machine is not "In Production" (`dashCounts.js` uses the line's `finishedTotal`). Test `tests/readyRule.test.mjs`.
+- 2026-12-23 (owner 18:22, MT end-to-end audit N1): Ready = finished and NOT dispatched (`utils/readyRule.js` `isReadyNow`) for the KPI, the stage chip and the line's Ready column; the column's big number is all Ready (it used to be Ready today, while its tap opened the full list); "N ready today" / "N dispatched" are small lines; the 3D poster's (`LinePoster.jsx`) Ready plate shows the same all-Ready number; "In Production" is unchanged (it already left dispatched machines out; `dashCounts.js` keeps that with the line's `finishedTotal`). Test `tests/readyRule.test.mjs`.
 - 3D "took too long" clock starts only once the 3D area is on screen (62568f9); device check, 8 s fallback, context-lost guard (a97f528).
 - 12 px text floor at 390/1366/1920 (c371b7a).
 - Role-aware links and correct counts (0bf46b2); hardened against empty / partial / huge data (d8b8b89).

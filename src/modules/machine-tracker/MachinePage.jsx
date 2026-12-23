@@ -219,7 +219,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   useEffect(() => {
     if (!filterRequest || !filterRequest.filter) return;
     setMtTab("production"); setSearchQ(""); setFilter(filterRequest.filter);
-    if (filterRequest.scope === "all") { scopeTouchedRef.current = true; setScope("all"); }   // 2026-12-23 (owner 18:22, fix 4): Ready popup → Ready list of every department
   }, [filterRequest?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [showCalled,  setShowCalled]  = useState(false);
   // Open by default on a wide screen; on a phone the six BOM cards would push

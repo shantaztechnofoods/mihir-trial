@@ -52,7 +52,7 @@ export function ReadyMachinesPopup({ items = [], bomDefs = {}, onOk, onView }) {
           })}
         </ul>
         <div className="rp-foot">
-          <button type="button" className="rp-btn rp-btn-ghost" data-ready-view onClick={onView}>View in Machine Tracker</button>{/* 2026-12-23 (owner 18:22, fix 4): opens the Ready list for all departments (App.jsx scope "all") */}
+          <button type="button" className="rp-btn rp-btn-ghost" data-ready-view onClick={onView}>View in Machine Tracker</button>{/* 2026-12-23 (owner 18:22, fix 4): opens the Ready list; an admin's Ready list is the whole factory (MachinePage fix 8) */}
           <button type="button" ref={okRef} className="rp-btn rp-btn-primary" data-ready-ok onClick={onOk}>Close</button>
         </div>
       </div>

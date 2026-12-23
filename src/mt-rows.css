@@ -19,7 +19,7 @@ html body .mt-premium .mt-list-card .mt-card-actions > [data-act="main"] > butto
 
 /* 3 — the grey Records row with its label */
 html body .mt-premium .mt-card-actions > .mt-records-label {
-  order: 28; flex: 0 0 auto; align-self: center; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase;
+  order: 28; flex: 0 0 auto; align-self: center; font-size: 12px; font-weight: 800;
   color: var(--p-tx3, #64748b); padding: 0 2px; margin: 0 !important;
 }
 html body .mt-premium .mt-list-card .mt-card-actions > [data-act="records"],

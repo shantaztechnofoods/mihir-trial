@@ -285,8 +285,8 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   hand-over). Not checked on purpose: inward rows with unknown item codes (archived items load later, so it would false-alarm).
 * **Ready = one number** (owner 2026-12-23 18:22, §22 #123): the "Machines Ready" KPI, the Ready stage chip and the Production line
   Ready column all count finished machines that are NOT dispatched (`utils/readyRule.js` `isReadyNow`); the Ready column's big number
-  is that total (the list its tap opens in Machine Tracker), with "N ready today" and "N dispatched" as small lines; "In Production"
-  no longer counts a dispatched machine.
+  is that total (the list its tap opens in Machine Tracker), with "N ready today" and "N dispatched" as small lines; the 3D view's poster (`LinePoster.jsx`) Ready plate shows the same
+  all-Ready number. "In Production" is unchanged (it already left dispatched machines out; `dashCounts.js` keeps that via `finishedTotal`).
 * **Production line today** (`ProductionLinePanel.jsx:141`, only for logins that may open Machine Tracker): Rack → Assembly → Mechanical →
   Electrical → Trial → Ready with counts, On time / Near limit / Late / On hold in words + icons, "Ready today: N",
   department head name under each stage, Hide/Show, "See all in Machine Tracker" (meta row, `data-line-see-all`).
