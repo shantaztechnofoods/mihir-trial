@@ -80,7 +80,8 @@ test("earlier 4-step stepper Mechanical → Electrical → Trial → Ready, with
   assert.match(MP, /\{!isFloorLogin && \(\s*<CardStepper dispIdx=\{dispIdx\} held=\{!!cardHold\} flags=\{tl\} mid=\{machine\.id\} jobs=\{machineOpenAll\.length\} onJobs=\{\(\) => setJobsSheet\(machine\.id\)\} machineStage=\{machine\.stage\} \/>/);
   assert.match(STEP, /\{DISPLAY_STAGES\.map\(\(stage, idx\) => \{/);
   assert.match(STEP, /data-step-glide=\{dispIdx\}/);
-  assert.match(STEP, /done && !current \? "✓" : idx \+ 1\}/);
+  assert.match(STEP, /done && !current \? "✓" : idx \+ 2\}/);   // 2026-12-23 (owner 18:22, MT audit fix 10): Assembly is step 1, so Mechanical is 2
+  assert.match(STEP, /data-card-step="Assembly"/);
   assert.match(STEP, /Assembly in progress — production stages start at Mechanical\./);
   assert.match(STEP, /BOM issued — production starts at Mechanical\./);
   assert.match(STEP, /<OffTimelineHoldPill flags=\{flags\} mid=\{mid\} \/>/);

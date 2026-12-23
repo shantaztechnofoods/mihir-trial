@@ -11,6 +11,9 @@ export const READY_SEEN_KEY_PREFIX = "erp_ready_seen_";
 export const isReadyPopupRole = (user) => !!user && (user.role === "super_admin" || user.role === "Admin");
 
 export const isReadyMachine = (m) => !!m && (m.status === "completed" || m.stage === "Ready");
+/** A machine counts as dispatched when it carries an active dispatch record (gate pass, not undone). 2026-12-23 (owner
+ *  18:22): defined here, next to isReadyMachine, and re-exported by utils/readyRule.js (the ONE Ready rule). */
+export const isMachineDispatched = (m) => !!(m && m.dispatch && typeof m.dispatch === "object" && m.dispatch.gatePassNo && !m.dispatch.undoneAt);
 
 // When the machine became Ready (ms), or null when unknown. The accept-into-
 // Ready history row carries an exact ISO `at`; older rows only have the

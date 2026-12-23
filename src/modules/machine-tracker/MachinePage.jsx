@@ -83,7 +83,7 @@ import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/ho
 import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
-import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
+import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx"; import { ALL_DEPTS, activeViewList, deptCounts, withDeptHeadings } from "./activeGroups.js"; import { isReadyNow } from "../../utils/readyRule.js"; import { formatReadyDate } from "../../utils/readyDate.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
 import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 item 1 / 11:22 item 15): card journey line + internal History PDF, display only
@@ -215,6 +215,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // per-browser preference.
   const [mtTab,       setMtTab]       = useState("production");
   const [searchQ,     setSearchQ]     = useState("");
+  const [deptPick,    setDeptPick]    = useState("all");   // 2026-12-23 (owner 18:22, fix 13): Active Builds department button (activeGroups.js ALL_DEPTS)
   useEffect(() => {
     if (!filterRequest || !filterRequest.filter) return;
     setMtTab("production"); setSearchQ(""); setFilter(filterRequest.filter);
@@ -1104,7 +1105,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const myMachineIds = new Set([...myTakeIn, ...myWorking, ...myToFix, ...myOwed].map((m) => m.id));
   const started   = scopeMine ? startedAll.filter((m) => myMachineIds.has(m.id)) : startedAll;
   const active    = started.filter((m) => m.status !== "completed");
-  const completed = started.filter((m) => m.status === "completed");
+  // 2026-12-23 (owner 18:22, MT audit fixes 6 + 8): Ready = utils/readyRule.js isReadyNow (finished, not dispatched),
+  // the same rule as the Dashboard, the bell and Reports. Ready is never "in a department", so an admin who is also a
+  // department head (scope "mine") still sees the whole factory's Ready list; a floor login keeps its own scope.
+  const completed = ((scopeMine && !isAdminUser) ? started : startedAll).filter((m) => m.status === "completed" && isReadyNow(m));
   // Phase A/B status filters. Distinct categories per the 2026-10-19 UX pass:
   //   Pending Acceptance = pending AND still within accept deadline
   //   Overdue            = pending AND past accept deadline (deadline
@@ -1451,7 +1455,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const openJobsScoped = (pendingHandoverItems || [])
     .filter(pendingItemIsOpen)
     .filter((p) => !scopeMine || myDepartments.includes(p.assignedDepartment));
-  const filtered  = filter === "active" ? active
+  // 2026-12-23 (owner 18:22, MT audit fix 13): Active Builds sit under department headings (line order, stable inside a
+  // department — not a late-first reorder) with department buttons that filter; default All. activeGroups.js.
+  const deptGroupOn = !staffMode && mtTab === "production" && filter === "active" && !searchText;
+  const deptChips = deptGroupOn ? deptCounts(active) : [];
+  const deptPickOn = deptGroupOn && deptPick !== ALL_DEPTS && deptChips.some((c) => c.dept === deptPick) ? deptPick : ALL_DEPTS;
+  const filtered  = filter === "active" ? (deptGroupOn ? activeViewList(active, deptPickOn) : active)
                    : filter === "completed" ? completed
                    : filter === "pendingAccept" ? pendingAccept
                    : filter === "hold" ? onHold
@@ -2879,8 +2888,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               Pending Acceptance / On HOLD → Transfer & Accept
               On Rack / Active Builds / Ready → Production
               Pending Jobs → Pending Jobs
-            Clicking the box you are already on goes back to all machines, so
-            there is never a filtered list with no way out. Every count comes
+            Clicking the box you are already on keeps that list (2026-12-23, owner
+            18:22); the All Machines chip is the way back to everything. Every count comes
             from the same list its click opens — and from the SCOPED lists, so
             a floor login sees its own work and an admin sees the factory.
             Shown to every role: with the tabs gone this is how the floor
@@ -2901,7 +2910,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 return (
                   <button key={c.key} data-summary-card={c.key} aria-current={isOn ? "page" : undefined}
                           onClick={() => {
-                            if (isOn) { setMtTab("production"); setFilter("all"); return; }
+                            if (isOn) { jumpToList(); return; }   // 2026-12-23 (owner 18:22, MT audit fix 1): tapping the tile you are on keeps its list (was: silent jump to All Machines); the "All Machines" chip is the way back
                             setMtTab(c.tab); jumpToList();   // 2026-12-15 (MT-01): the list comes into view
                             if (c.tab !== "pending") setFilter(c.key);
                           }}
@@ -3543,6 +3552,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           </div>
         )}
 
+        {/* 2026-12-23 (owner 18:22, MT audit fix 13): department buttons over Active Builds — All (default) or one
+            department. Display only (activeGroups.js); every card stays reachable through All. */}
+        {deptGroupOn && deptChips.length > 0 && (
+          <div className="mt-dept-filter" role="group" aria-label="Show Active Builds of one department" data-dept-filter>
+            {[{ dept: ALL_DEPTS, n: active.length }, ...deptChips].map((c) => (
+              <button key={c.dept} type="button" className="mt-dept-chip" data-dept-chip={c.dept} aria-pressed={deptPickOn === c.dept}
+                      onClick={() => setDeptPick(c.dept)}>
+                {c.dept !== ALL_DEPTS && <StageIcon stage={c.dept} size={16} />}{c.dept === ALL_DEPTS ? "All" : c.dept}<span className="mt-dept-chip-n tabular-nums">{c.n}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {/* ── Machine cards ── */}
         {/* fast tap: the admin card list renders one beat after a tap, like the
             department board (see DeferredBoard). Card-local controls — the
@@ -3609,7 +3630,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <div className="mt-card-name text-sm font-bold text-slate-900">{machine.bomLabel}</div>
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="mt-card-sn text-[11px] font-mono font-black" style={{ color: "var(--text-strong)" }}
-                                title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${machine.completedDate}` : ""}`}>S/N: {machine.serialNo || "—"}</span>
+                                title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${formatReadyDate(machine.completedDate)}` : ""}`}>S/N: {machine.serialNo || "—"}</span>
                           <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
                                 style={{ background: stageColor + "18", color: stageColor, border: `1px solid ${stageColor}35` }}>
                             {dispStage}
@@ -3626,7 +3647,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           )}
                         </div>
                         {isComplete && machine.completedDate && (
-                          <div className="text-[10px] font-bold mt-0.5" style={{ color: "#15803d" }}>Ready {machine.completedDate}</div>
+                          <div className="text-[12px] font-bold mt-0.5" style={{ color: "#15803d" }} data-ready-date>Ready · {formatReadyDate(machine.completedDate)}</div>
                         )}
                         {/* 2026-10-30 — live department timer: working time only
                             (Tuesdays and holidays pause it), the BOM target, the
@@ -3953,6 +3974,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </button>
       )}
                       {/* 2026-12-16 00:12 (owner: every button visible, tidy groups main · work · records · danger, mtPolish.css) */}<i className="mt-act-sep" data-sep="1" aria-hidden="true" /><i className="mt-act-sep" data-sep="2" aria-hidden="true" /><i className="mt-act-sep" data-sep="3" aria-hidden="true" />
+                      {/* 2026-12-23 (owner 18:22, MT audit fix 12): the three rows are named — main action, work, then a grey "Records" row (History, PDFs, reports, serials, Delete). Every button stays on the card (mtRows1223.css). */}<span className="mt-records-label" data-records-label aria-hidden="true">Records</span>
                     </div>
                   </div>
                 </div>
@@ -4314,7 +4336,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 })()}
               </div>
             );
-          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal }))}{/* 2026-12-21 13:42 (owner): one card per join group */}
+          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal })).reduce((acc, el, _i, all) => (_i === all.length - 1 ? (deptGroupOn ? withDeptHeadings(all, tabList.slice(0, cardRows.shown), (d) => <h3 key={`dh-${d}`} className="mt-dept-head" data-dept-head={d}><StageIcon stage={d} size={16} />{d}<span className="mt-dept-head-n tabular-nums">{(deptChips.find((c) => c.dept === d) || {}).n || 0}</span></h3>) : all) : acc), [])}{/* 2026-12-23 (owner 18:22, fix 13): department headings */}{/* 2026-12-21 13:42 (owner): one card per join group */}
           {cardRows.more > 0 && (
             <div ref={cardRows.sentinelRef} data-more-rows={cardRows.more} className="text-center text-[12px] py-3" style={{ color: "var(--text-dim)" }}>
               <MoreRowsNote rows={cardRows} />

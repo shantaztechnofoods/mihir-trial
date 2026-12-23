@@ -4,6 +4,7 @@
 // never of something the user cannot see on this page. Kept out of MachinePage.jsx (chaukidar 16 size cap).
 // calledJobsFor comes in from the page (pending-jobs/index.js, the module's one door), so this stays testable in node.
 import { sameId } from "../../utils/sameId.js";
+import { canAcceptIntoReady } from "../../utils/handoverLogic.js";
 import { bomFillCheck } from "../../utils/rackSlots.js";
 import { pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { myWorkToday } from "./myWorkToday.js";
@@ -49,8 +50,12 @@ export function buildMyWorkToday(c) {
     return myWorkToday({ mode: "prodHead", departments: c.headDepartments, toRelease: c.canReleaseFromRack && c.onReleaseHandover ? toRelease : [], jobs, racksToFill });
   }
   const mine = (h) => c.myDepartments.includes(h.toDepartment);
+  const adminOnly = (h) => h.toDepartment === "Ready" && !canAcceptIntoReady(c.canDo);   // owner rule 15: Accept into Ready is admin-only
   return myWorkToday({ mode: "staff", departments: c.myDepartments, racksToFill, jobs,
-    toAccept: (c.askableHandovers || []).filter(mine).map((h) => ({ mid: mid(h), dept: h.toDepartment })),                                   // "To accept"
+    // 2026-12-23 (owner 18:22, MT audit fix 5): a hand-over this login may not accept (Accept into Ready is admin-only,
+    // owner rule 15) is not "Waiting for you to accept": it shows as the grey "Waiting for admin to accept" row.
+    toAccept: (c.askableHandovers || []).filter(mine).filter((h) => !adminOnly(h)).map((h) => ({ mid: mid(h), dept: h.toDepartment })),
+    adminAccept: (c.askableHandovers || []).filter(mine).filter(adminOnly).map((h) => ({ mid: mid(h), dept: h.toDepartment })),                                   // "To accept"
     onRack: (c.handovers || []).filter((h) => h.status === "pending" && c.isAwaitingRelease(h) && mine(h)).map((h) => ({ mid: mid(h), dept: h.toDepartment })),   // "On the rack for you"
     working: (() => { const lateIds = lateIdSet(lateMachines({ machines: c.myWorking, isLate: (m) => { const t = c.deptTimerOf(m).t; return !!(t && t.isOverrun); } }));   // 2026-12-18 (owner 11:04): the one late list (ON HOLD is not late); no hand-over here, so = todayLate
       return (c.myWorking || []).map((m) => ({ mid: m.id, dept: m.currentDepartment || m.stage, late: lateIds.has(String(m.id)) })); })(),   // "In your department"

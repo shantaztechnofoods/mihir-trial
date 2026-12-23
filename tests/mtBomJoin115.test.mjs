@@ -306,7 +306,7 @@ test("wiring: App, BOM edit + create, MachinePage wait, controls, store, migrati
   assert.match(tgc, /<span className="font-black">Joined with: <\/span><span className="font-bold">\{machineJoinLabel\(x, bomDefs\)\}<\/span>/);
   assert.match(tgc, /— now \{joinedWhere\(x\)\}/);
   assert.match(tgc, /data-trial-joined-partner=\{x\.id\} onClick=\{\(\) => go\(x\)\}/);
-  assert.match(mp, /\}\} \/>\)\.reduce\(joinedCardReducer\(tabList\.slice\(0, cardRows\.shown\)\), \[\]\)\.map\(joinedCardElement\(\{ bomDefs, canFinish: canFinishTransfer\(canDo\) && !!onFinishTransfer, onFinishReady: openFinishModal \}\)\)\}/);
+  assert.match(mp, /\}\} \/>\)\.reduce\(joinedCardReducer\(tabList\.slice\(0, cardRows\.shown\)\), \[\]\)\.map\(joinedCardElement\(\{ bomDefs, canFinish: canFinishTransfer\(canDo\) && !!onFinishTransfer, onFinishReady: openFinishModal \}\)\)(\}|\.reduce\(\(acc, el, _i, all\) => \(_i === all\.length - 1 \? \(deptGroupOn \? withDeptHeadings\(all, tabList\.slice\(0, cardRows\.shown\))/);   // 2026-12-23 (owner 18:22, MT audit fix 13): the joined cards may be followed only by the department headings pass
   assert.match(mp, /const member = mergedGroupOf\(tabList\.slice\(0, cardRows\.shown\), machine\);/);
   assert.match(mp, /!memberHidesReadyFinish\(member, nextDepartment\(machine\.currentDepartment \|\| machine\.stage\)\)/);
   assert.match(mp, /<MyWorkPanel renderJoined=\{\(jm\) => <TrialGroupBadge machine=\{jm\}/);

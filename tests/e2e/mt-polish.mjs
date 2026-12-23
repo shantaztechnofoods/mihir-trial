@@ -74,7 +74,9 @@ ok("delay card says it counts recorded reasons", /Reasons recorded this month/.t
 ok("no 'No delays … 🎉' while a machine is late", !(await p.locator("[data-delay-card]").innerText()).includes("🎉"));
 
 // ── 7. History: empty stage history, one Customer report, Update Stage behind a toggle ──
-const histBtn = await revealInMore(p, p.locator("button", { hasText: /^History$/ }).first());
+// 2026-12-23 (owner 18:22, MT audit fix 13): Active Builds are grouped by department, so SN-101 (Mechanical) is no
+// longer the first card — the check opens SN-101's own History (same machine as before).
+const histBtn = await revealInMore(p, p.locator('[data-mt-mid="1"] button', { hasText: /^History$/ }).first());
 await histBtn.scrollIntoViewIfNeeded(); await histBtn.click(); await p.waitForTimeout(400);
 ok("empty stage history says 'No stage moves yet'", await p.locator("[data-stage-history-empty]").first().innerText().then((t) => t.trim() === "No stage moves yet").catch(() => false));
 ok("History panel has no second Customer report button", await p.locator("[data-history-customer-report]").count() === 0 && await p.locator("[data-card-customer-report]").count() > 0);

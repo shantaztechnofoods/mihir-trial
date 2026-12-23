@@ -1077,7 +1077,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               {/* Machine Production */}
               <div className="rounded-xl p-4" style={CARD_STYLE}>
                 <div className="text-xs font-bold text-slate-900 mb-1">Machine Production Report</div>
-                <div className="text-[10px] text-slate-500 mb-3">{machineLog.filter(m=>m.status==="completed").length} completed · {machineLog.filter(m=>m.status!=="completed").length} active</div>
+                <div className="text-[10px] text-slate-500 mb-3">{machineLog.filter(m=>m.status==="completed").length} Ready (incl. dispatched) · {machineLog.filter(m=>m.status!=="completed").length} active</div>
                 {machineLog.length === 0 ? <div className="text-center text-slate-600 py-8 text-xs">No machines tracked yet</div> : (
                   <div className="space-y-2">
                     {machineStatus.map((s) => (

@@ -17,6 +17,7 @@
 //     department workflow, else 1 day.
 import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, heldMinutes, isAcceptOverdue, acceptOverdueMinutes, handoverClockStart, machineDeptTimer, formatDuration, localDateKey } from "../../utils/handoverLogic.js";
 import { readyAtOf } from "../../utils/readyPopup.js";
+import { isReadyNow } from "../../utils/readyRule.js";   // 2026-12-23 (owner 18:22): the ONE Ready rule
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 
 export const DEFAULT_LINE_TARGET_MINUTES = 24 * 60; // owner: every department = 1 day
@@ -112,7 +113,7 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
   // Machines on the rack (counted in stages.Rack.count above, one entry each). Display only.
   const rackList = [];
   const todayKey = localDateKey(now);
-  let readyToday = 0, readyTotal = 0, inProduction = 0;
+  let readyToday = 0, readyTotal = 0, inProduction = 0, dispatchedTotal = 0;   // 2026-12-23 (owner 18:22, MT audit fix 6): readyTotal = isReadyNow (finished, not dispatched)
   // 2026-12-07 (hardening) — only pending hand-overs can match, so search those (same
   // order, same first match). Scanning every hand-over for every machine was
   // machines × hand-overs per minute tick (3,000 × 9,000 ≈ 0.65 s; 10,000 × 30,000 ≈ 2 s).
@@ -121,7 +122,7 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
   for (const m of Array.isArray(machines) ? machines : []) {
     if (!m) continue;
     if (m.status === "completed" || m.stage === "Ready") {
-      readyTotal += 1;
+      if (isReadyNow(m)) readyTotal += 1; else dispatchedTotal += 1;
       const at = readyAtOf(m);
       if (at != null && localDateKey(at) === todayKey) { readyToday += 1; readyList.push({ id: m.id, serial: m.serialNo || "", name: m.bomLabel || m.label || m.bomKey || "Machine", bomKey: m.bomKey || "" }); }
       continue;
@@ -194,15 +195,19 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
     }
   }
 
-  stages.Ready.count = readyToday;
+  // 2026-12-23 (owner 18:22, MT audit fix 7): the Ready column's big number is the full Ready count (the same
+  // list its tap opens in Machine Tracker); "n ready today" is the small line under it.
+  stages.Ready.count = readyTotal;
+  stages.Ready.readyToday = readyToday;
   stages.Ready.readyTotal = readyTotal;
+  stages.Ready.dispatched = dispatchedTotal;
   const heads = readDepartmentHeads(settings);
   const list = LINE_STAGES.map((s) => ({ ...stages[s.key], tone: stageTone(stages[s.key]), head: heads[s.key] ? heads[s.key].name : "" }));
   // Holds first (a person must act), then the longest overtime.
   attention.sort((a, b) => (a.kind === b.kind ? (b.overMinutes || 0) - (a.overMinutes || 0) : a.kind === "hold" ? -1 : 1));
   const targets = {};
   for (const d of WORK_DEPTS) targets[d] = targetMinutesFor(null, d, wf);
-  return { stages: list, attention, onLine, readyList, rackList, readyToday, readyTotal, inProduction, targets, legend: lineLegend(targets) };
+  return { stages: list, attention, onLine, readyList, rackList, readyToday, readyTotal, dispatchedTotal, finishedTotal: readyTotal + dispatchedTotal, inProduction, targets, legend: lineLegend(targets) };
 }
 
 function attnRow(m, department, kind, minutesInDept, targetMinutes, reason, filter, overMinutes = null) {
@@ -230,7 +235,9 @@ export function stageStatusLines(stage) {
     out.push({ tone: "ok", icon: "ok", text: "On time" });
   }
   if (stage.key === "Ready") {
-    out.push(stage.count > 0 ? { tone: "ok", icon: "ok", text: `${stage.count} ready today` } : { tone: "idle", icon: null, text: "None today" });
+    // 2026-12-23 (owner 18:22, fix 7): the big number is all Ready (not dispatched); "today" is this small line.
+    const today = stage.readyToday != null ? stage.readyToday : stage.count;
+    out.push(today > 0 ? { tone: "ok", icon: "ok", text: `${today} ready today` } : { tone: "idle", icon: null, text: "None today" });
   } else if (stage.key === "Rack" && stage.count > 0 && stage.hold === 0) {
     out.push({ tone: "idle", icon: null, text: "Waiting to start" });
   }

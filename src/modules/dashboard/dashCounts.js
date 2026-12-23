@@ -54,7 +54,8 @@ export function dashboardCounts({ items = {}, pos = [], machineLog = [], handove
 
   // ── Machines ──
   const readyTotal = L.readyTotal;
-  const inProgress = machines.length - readyTotal;          // = Rack + in production ("In Production" tile)
+  const inProgress = machines.length - (L.finishedTotal != null ? L.finishedTotal : readyTotal);   // = Rack + in production ("In Production" tile); a dispatched machine is neither (2026-12-23, owner 18:22)
+  const dispatchedTotal = L.dispatchedTotal || 0;
   const byStage = { Rack: st.Rack.count };
   for (const k of WORK_STAGES) byStage[k] = st[k].count;
   byStage.Ready = readyTotal;
@@ -93,7 +94,7 @@ export function dashboardCounts({ items = {}, pos = [], machineLog = [], handove
 
   return {
     // machines
-    total: machines.length, readyTotal, readyToday: L.readyToday, readyTodayList, inProgress, inProduction: L.inProduction,
+    total: machines.length, readyTotal, dispatchedTotal, readyToday: L.readyToday, readyTodayList, inProgress, inProduction: L.inProduction,
     rack: st.Rack.count, onRackParked: ov.onRack, byStage, toReady,
     late, lateCount: late.length, worstDept: worst ? worst.dept : null, worstCount: worst ? worst.count : 0,
     holdCount, awaiting, openJobs: ov.openJobs, activeMachines,

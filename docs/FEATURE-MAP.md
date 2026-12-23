@@ -283,6 +283,10 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
   same BOM + serial; a waiting hand-over for a machine that does not exist; a Ready machine with an open pending job; a machine in one
   department for over 3× its target (working time, `handoverLogic.computeElapsedMinutes`; skips On Hold and machines waiting on a
   hand-over). Not checked on purpose: inward rows with unknown item codes (archived items load later, so it would false-alarm).
+* **Ready = one number** (owner 2026-12-23 18:22, §22 #123): the "Machines Ready" KPI, the Ready stage chip and the Production line
+  Ready column all count finished machines that are NOT dispatched (`utils/readyRule.js` `isReadyNow`); the Ready column's big number
+  is that total (the list its tap opens in Machine Tracker), with "N ready today" and "N dispatched" as small lines; the 3D view's poster (`LinePoster.jsx`) Ready plate shows the same
+  all-Ready number. "In Production" is unchanged (it already left dispatched machines out; `dashCounts.js` keeps that via `finishedTotal`).
 * **Production line today** (`ProductionLinePanel.jsx:141`, only for logins that may open Machine Tracker): Rack → Assembly → Mechanical →
   Electrical → Trial → Ready with counts, On time / Near limit / Late / On hold in words + icons, "Ready today: N",
   department head name under each stage, Hide/Show, "See all in Machine Tracker" (meta row, `data-line-see-all`).
@@ -713,6 +717,17 @@ stock ≤ 0 → **critical**; stock ≤ min and below 15 % of min → **critical
 
 **Purpose:** follow every machine from BOM issue through Rack, Assembly, Mechanical, Electrical, Trial to Ready.
 Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7`.
+
+* **One Ready count + organised Active Builds** (owner 2026-12-23 18:22, MT end-to-end audit, §22 #123): the Ready tile / list
+  counts `isReadyNow` (finished, not dispatched — `utils/readyRule.js`, the same rule as the Dashboard, bell and Reports) and an
+  admin who heads a department still sees the whole factory's Ready; tapping the tile you are on keeps its list; Active Builds
+  are grouped under department headings in line order with **All / Assembly / Mechanical / Electrical / Trial** buttons
+  (`activeGroups.js`, `data-dept-filter`, `data-dept-head`; stable order inside a department); each card has three rows —
+  one main action, the work buttons, a grey **Records** row (History, reports, serials, Certificate, Delete; `src/mt-rows.css`)
+  — Fill checklist keeps the owner's one green style (batch 3); the card stepper shows **Assembly** as step 1
+  (`CardStepper.jsx`, `cardSteps.js`); the Production Rack View is untouched (owner 18:59); the Ready
+  worker's "My work today" shows a grey **Waiting for admin to accept** row instead of "Waiting for you to accept"
+  (`mwtBuild.js`, `myWorkToday.js`); the Ready popup reads "N new Ready machine(s)".
 
 **Screens and buttons** (`MachinePage`, `MachinePage.jsx`):
 
@@ -1651,6 +1666,7 @@ handler that must stay in `src/` (`tests/featureInventory.test.mjs`). Removing o
 120. Daily-sweep fixes (2026-12-21, owner 17:53; display / state only, no DB change): Machine Tracker Late list filter and the admin "My work today" Late row show `lateNow`, the exact list the Late chip counts; the Accept sheet's "already saving" answer and Take from Rack always clear their busy state (`mtReliability.js` `acceptBusyAnswer` / `withBusy`); Pending Stock failure toasts ("urgent" / "warning" / "error", e.g. "Could not issue") are red (`pending-stock/toastTone.js`); phone "My work today" strip shows a "+N ›" scroll cue (`MyWorkToday.jsx` `hiddenRight`); Dashboard 3D legend has Timer / AlertTriangle icons on Near limit / Late (colours unchanged). Guard: `tests/sweep1221.test.mjs`.
 121. Phone Active Build cards (2026-12-21, owner 18:21; ≤ 767 px only, laptop unchanged): each admin Machine Tracker card is compact by default — identity, status, the ON HOLD banner, remarks and EVERY card button stay visible (owner 12-17); the stepper's circles / words open with the card's own Details toggle, rendered on phones only (`MachinePage` `cardDetails` / `toggleCardDetails`, `usePhoneWidth.js`, styles at the end of `src/world-ui.css`); the stepper's "N pending" button stays. No "More" menu. Guard: `tests/e2e/mt-phone-cards.mjs` (390 / 360 / 1366: no overlap, ≥ 2 cards in the first screen, 44 px toggle, no card button hidden, no toggle on a laptop).
 122. Easy Trial Report on a phone + faster trial video + QR top-right (2026-12-21, owner 18:15 / 18:18; §11; layout, flow and upload size only — no rule, field, permission or saved shape changed; results never auto-filled): keyboard Next walks boxes and steps, login name offered as main signer, phone draft, progress bar, review list, inline errors (`TcPhoneEasy.jsx`); big clips made smaller on the phone before the Drive upload (`trialVideoShrink.jsx`); the certificate QR moved to the top-right of the details (`TcHeadQr`).
+123. One Ready count everywhere + organised Active Builds (2026-12-23, owner 18:22 "14 इम्प्लीमेंट में से आपको सब जो सबसे जरूरी लगे उन्हें इम्प्लीमेंट करके लाइन में डाल दो"; MT end-to-end audit fixes 1–8, 10, 12, 13): Ready = finished and not dispatched (`utils/readyRule.js` `isReadyNow`) on the Dashboard KPI / stage chip / Production line Ready column (big number = all Ready, "N ready today" and "N dispatched" small lines), the bell, Reports ("Ready now" KPI) and the Machine Tracker Ready tile / list; an admin who is also a department head sees the factory's Ready; one Ready date "20 Dec 2026" on the admin card (`utils/readyDate.js`); Ready popup "N new Ready machine(s)"; re-tapping the selected tile keeps its list; item 3 (rack wording) dropped — owner 18:59 "do not touch the Rack View", Rack View unchanged; Ready worker sees a grey "Waiting for admin to accept" (not "for you"); card stepper starts at Assembly (5 steps, `cardSteps.js`); Active Builds card rows: one main action, work buttons, grey "Records" row (`src/mt-rows.css`) — nothing hidden; Active Builds under department headings with All / department buttons (`activeGroups.js`, stable, not a late-first reorder). Tests `tests/readyRule.test.mjs`, `tests/mtActiveGroups.test.mjs`.
 
 **No placeholder buttons remain on pages in the menu** (2026-12-06): AI "Auto-create all POs", "WA alert to vendors", "Email daily report",
 "Generate analytics PDF", "Reset", "Generate Report", Analytics "All time" / "Email Report" / "Download PDF" and the Dashboard

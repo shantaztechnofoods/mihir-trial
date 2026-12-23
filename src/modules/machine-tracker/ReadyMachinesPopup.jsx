@@ -28,8 +28,8 @@ export function ReadyMachinesPopup({ items = [], bomDefs = {}, onOk, onView }) {
         <div className="rp-head">
           <div className="rp-seal" aria-hidden="true"><CircleCheckBig size={26} strokeWidth={2.2} /></div>
           <div className="min-w-0">
-            <h2 id="rp-title" className="rp-title" data-ready-title><LeadIcon e="🎉" />{n} machine{n === 1 ? " is" : "s are"} Ready</h2>
-            <p className="rp-sub">Finished since you last looked</p>
+            <h2 id="rp-title" className="rp-title" data-ready-title><LeadIcon e="🎉" />{n} new Ready machine{n === 1 ? "" : "s"}</h2>
+            <p className="rp-sub">Finished since you last looked · {n} machine{n === 1 ? " is" : "s are"} Ready</p>
           </div>
         </div>
         <ul className="rp-list">
@@ -52,7 +52,7 @@ export function ReadyMachinesPopup({ items = [], bomDefs = {}, onOk, onView }) {
           })}
         </ul>
         <div className="rp-foot">
-          <button type="button" className="rp-btn rp-btn-ghost" data-ready-view onClick={onView}>View in Machine Tracker</button>
+          <button type="button" className="rp-btn rp-btn-ghost" data-ready-view onClick={onView}>View in Machine Tracker</button>{/* 2026-12-23 (owner 18:22, fix 4): opens the Ready list; an admin's Ready list is the whole factory (MachinePage fix 8) */}
           <button type="button" ref={okRef} className="rp-btn rp-btn-primary" data-ready-ok onClick={onOk}>Close</button>
         </div>
       </div>

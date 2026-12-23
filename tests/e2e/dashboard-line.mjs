@@ -104,8 +104,10 @@ const makeKeptChecks = (p, ok) => async (tag) => {
   const stages = await p.locator("[data-production-line] [data-stage]").evaluateAll((els) => els.map((e) => e.getAttribute("data-stage")));
   ok("six stages in line order", stages.join(",") === "Rack,Assembly,Mechanical,Electrical,Trial,Ready", stages.join(","));
   const count = (k) => p.locator(`[data-stage="${k}"] [data-count]`).getAttribute("data-count");
-  ok("counts: rack 2, assembly 1, mechanical 1, electrical 1, trial 2, ready today 1",
-    [await count("Rack"), await count("Assembly"), await count("Mechanical"), await count("Electrical"), await count("Trial"), await count("Ready")].join(",") === "2,1,1,1,2,1");
+  // 2026-12-23 (owner 18:22, MT audit fix 7): the Ready column's big number is all Ready (2, the list its tap opens); today (1) is its small line.
+  ok("counts: rack 2, assembly 1, mechanical 1, electrical 1, trial 2, ready 2",
+    [await count("Rack"), await count("Assembly"), await count("Mechanical"), await count("Electrical"), await count("Trial"), await count("Ready")].join(",") === "2,1,1,1,2,2");
+  ok("ready column: 1 ready today as the small line", /1 ready today/.test(await p.locator('[data-stage="Ready"]').innerText()));
   ok("ready today line", /Ready today:\s*1/.test(await p.locator("[data-ready-today]").innerText()));
   const tone = (k) => p.locator(`[data-stage="${k}"]`).getAttribute("data-tone");
   ok("mechanical red (late) with words", await tone("Mechanical") === "late" && /Late by \d/.test(await p.locator('[data-stage="Mechanical"]').innerText()));
