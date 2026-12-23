@@ -615,6 +615,11 @@
    "kind": "page",
    "raw": 3438,
    "gz": 2270
+  },
+  "src/stores/stockSaveAttempt.js": {
+   "kind": "page",
+   "raw": 3532,
+   "gz": 2341
   }
  }
 }

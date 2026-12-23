@@ -278,6 +278,9 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
       const r = await run(() => onFulfillPending(e, e.canIssue, buildCriticalInput(e)));
       if (!r.success) {
         showToast(`Could not issue ${e.name}`, r.error || "Stock was not moved. The line is still pending.", "error");
+      } else if (r.duplicate) {
+        // 2026-12-23 (fix/atomic-retry-key): an earlier press already gave it (its answer was lost).
+        showToast(`Already saved — ${e.name}`, "No stock moved again");
       } else {
         const rem = roundQty((Number(r.remaining ?? (e.pendingQty - r.issuedQty))) || 0);
         showToast(
@@ -298,16 +301,16 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
             });
             return Object.values(byIssue);
           })();
-      let okLines = 0, failedLines = 0, qty = 0;
+      let okLines = 0, failedLines = 0, qty = 0, dup = false;
       for (const g of list) {
         if (onFulfillGroup && g.issueId) {
           const r = await run(() => onFulfillGroup(g.issueId, g.items));
           const n = r.issuedLines ?? (r.success ? g.items.length : 0);
-          okLines += n; failedLines += g.items.length - n; qty += Number(r.issuedQty) || 0;
+          okLines += n; failedLines += g.items.length - n; qty += Number(r.issuedQty) || 0; dup = dup || !!r.duplicate;
         } else {
           for (const e of g.items) {
             const r = await run(() => onFulfillPending(e, e.canIssue, e.criticalInput));
-            if (r.success) { okLines += 1; qty += Number(r.issuedQty) || 0; } else failedLines += 1;
+            if (r.success) { okLines += 1; qty += Number(r.issuedQty) || 0; if (r.duplicate) dup = true; } else failedLines += 1;
           }
         }
       }
@@ -319,7 +322,8 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
       } else {
         showToast(
           `Issued ${okLines} line${okLines !== 1 ? "s" : ""} (${roundQty(qty)}${unitOf(entries)}) — ${where}`,
-          failedLines > 0 ? `${failedLines} line${failedLines !== 1 ? "s" : ""} failed — still pending` : "All selected lines issued",
+          (failedLines > 0 ? `${failedLines} line${failedLines !== 1 ? "s" : ""} failed — still pending` : "All selected lines issued")
+            + (dup ? " · Some lines were already saved — no stock moved again" : ""),
           failedLines > 0 ? "error" : "success"
         );
       }

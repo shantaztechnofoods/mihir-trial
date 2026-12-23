@@ -163,6 +163,15 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
 // Checked as a product cause first (PR #627): moving the tap's scene restyle to after the paint did not clear
 // the gap (tap 144-216 ms vs control 104-200 ms) and broke 'a tap / key ends the flight at once' while the 3D
 // logo keeps the main thread busy, so the product stays as it is: no long task, keystrokes at control speed.
+// Measurement fix (fix/atomic-retry-key polish, 2026-12-23): Trial main went red on 3a4a1ca with
+// "festival alone 390 … slowest 256 ms ≤ 200 … control 0 ms" on BOTH tries (CI shard 5, 21 Dec). A
+// control of 0 ms is not a fast runner (the same runner measured 160 ms at 1366; locally 390 measures
+// ~200 ms): it is an EMPTY read. Event Timing entries reach a PerformanceObserver asynchronously — only
+// after the next paint, in a low-priority observer task — and the control was read the moment the
+// typing ended, so on a busy runner none of its entries had arrived yet and the bar fell to the 200 ms
+// floor, while the festival read (taken after waiting for "settled") had all of its entries. Both reads
+// now flush first (two frames, then takeRecords() on every observer), so the control and the festival
+// are measured the same way. The limit is unchanged: ≤ max(200, control × 1.5 + 50), long tasks < 200 ms.
 const isInput = /^key|input|pointer|click/;
 async function festivalAlone(w, h) {
   const ctx = await b.newContext({ viewport: { width: w, height: h } });
@@ -170,9 +179,16 @@ async function festivalAlone(w, h) {
   await q.addInitScript(() => {
     try { Object.defineProperty(Navigator.prototype, "deviceMemory", { get: () => 2, configurable: true }); } catch { /* ignore */ }
     window.__fx = { long: [], ev: [] };
-    const obs = (type, fn, extra = {}) => { try { new PerformanceObserver((l) => l.getEntries().forEach(fn)).observe({ type, buffered: true, ...extra }); } catch { /* not supported */ } };
+    const all = [];
+    const obs = (type, fn, extra = {}) => { try { const o = new PerformanceObserver((l) => l.getEntries().forEach(fn)); o.observe({ type, buffered: true, ...extra }); all.push([o, fn]); } catch { /* not supported */ } };
     obs("longtask", (e) => window.__fx.long.push([Math.round(e.startTime), Math.round(e.duration)]));
     obs("event", (e) => window.__fx.ev.push([e.name, Math.round(e.startTime), Math.round(e.duration)]), { durationThreshold: 16 });
+    // every entry up to now, delivered: wait for the paint that queues the last events' timing, then
+    // take what the observers hold but have not handed over yet
+    window.__fxFlush = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(() => {
+      for (const [o, fn] of all) { try { o.takeRecords().forEach(fn); } catch { /* ignore */ } }
+      res();
+    }, 50))));
   });
   // control: the same login with no festival, same typing → the runner's own input-to-paint time
   await q.goto(BASE, { waitUntil: "load" });
@@ -180,6 +196,7 @@ async function festivalAlone(w, h) {
   const c0 = await q.evaluate(() => performance.now());
   await q.locator("#login-username").click();
   await q.keyboard.type("admin", { delay: 60 });
+  await q.evaluate(() => window.__fxFlush());
   const control = await q.evaluate(([c0, src]) => Math.max(0, ...window.__fx.ev.filter(([n, s]) => new RegExp(src).test(n) && s >= c0).map(([, , d]) => d)), [c0, isInput.source]);
   await q.goto(URL, { waitUntil: "load" });
   await q.locator(".fx--login[data-fx-phase=flight]").waitFor({ state: "attached", timeout: 15000 });
@@ -189,6 +206,7 @@ async function festivalAlone(w, h) {
   await q.locator("#login-username").click();
   await q.keyboard.type("admin", { delay: 60 });
   await q.locator(".fx--login[data-fx-phase=settled]").waitFor({ state: "attached", timeout: 15000 });
+  await q.evaluate(() => window.__fxFlush());
   const perf = await q.evaluate(([t0, src]) => {
     const fx = window.__fx, re = new RegExp(src);
     const longs = fx.long.filter(([s, d]) => s + d > t0);

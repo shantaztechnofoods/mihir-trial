@@ -266,7 +266,10 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     const r = await onAddOutwardAtomic(bomEntryOf(data, id), data.pending, moves);
     if (!r || !r.handled) return { handled: false };
     if (!r.success) return r;
-    return { handled: true, success: true, saved: handleBOMIssue({ ...data, issueId: id }, r.saved) };
+    const saved = handleBOMIssue({ ...data, issueId: id }, r.saved);
+    // 2026-12-23 (fix/atomic-retry-key): an earlier press already issued it (its answer was lost).
+    if (r.duplicate) showToast(`Already saved · ${data.bomKey}`, "No stock moved again");
+    return { handled: true, success: true, saved };
   };
 
   const handleManualSubmit = async () => {

@@ -56,6 +56,7 @@ From MODULE.json: `src/stores/machinesStore.js`, `src/stores/outwardStore.js`, `
 - Run only what changed: `python3 scripts/e2e-pick.py --changed origin/main`.
 
 ## Known edge cases and past bugs
+- BOM issue atomic save (116): one retry key per BOM + same lines/qty/serial (`stores/stockSaveAttempt.js`); a repeated Issue after a lost answer replays "Already saved" and moves nothing (fix/atomic-retry-key, 2026-12-23; `tests/atomicRetryKey.test.mjs`).
 - showToast's 3rd arg used only when a finite positive number (99bed00).
 - displayDay must check the day with `localIsoDate` (ba82076).
 - Permission gates on manual / BOM issue, safe archive (ce54936); Admin Remove From Rack aligned with DB (7869d09).

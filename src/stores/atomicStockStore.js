@@ -24,7 +24,8 @@ export const ATOMIC_RETRY_DELAYS_MS = [400, 1200];
 // SQLSTATE PT409 (HTTP 409) — another device already gave against the line.
 export const ATOMIC_CONFLICT_CODE = "PT409";
 
-// One key per user action (one Inward submit, one BOM issue, one Give Material).
+// A fresh key. The screens do not call this per press: the *Once calls below keep one key per logical
+// save (stockSaveAttempt.js) and makes a new one only for a new save.
 export function newStockSaveKey(kind = "save") {
   const k = String(kind || "save").replace(/[^a-z0-9-]/gi, "").slice(0, 12) || "save";
   try { if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") return `${k}-${globalThis.crypto.randomUUID()}`; } catch { /* fall through */ }
@@ -76,29 +77,48 @@ async function callAtomic(fn, args, { sleep = (ms) => new Promise((r) => setTime
   return last;
 }
 
+// The arguments of each database function, without the key (shared by the plain call and the
+// "once" call below).
+const inwardArgs = ({ itemCode, qty, row }) => ({ p_item_code: itemCode, p_qty: Number(qty), p_row: row || {} });
+const bomArgs = ({ moves, outward, pending = [] }) => ({
+  p_moves: (moves || []).map((m) => ({ code: m.code, qty: Number(m.qty) })),
+  p_outward: outward || {},
+  p_pending: pending || [],
+});
+const fulfilArgs = ({ pendingId, qty, expectedPendingQty = null, label = null }) => ({
+  p_pending_id: Number(pendingId), p_qty: Number(qty),
+  p_expected_pending_qty: expectedPendingQty == null ? null : Number(expectedPendingQty),
+  p_label: label || null,
+});
+
 // Inward page: +qty to stock AND the inward_log row. row = inwardStore toRow(entry).
-export function inwardSaveAtomic(clientRef, { itemCode, qty, row }, opts) {
-  return callAtomic("inward_save_atomic", { p_client_ref: clientRef, p_item_code: itemCode, p_qty: Number(qty), p_row: row || {} }, opts);
+export function inwardSaveAtomic(clientRef, payload, opts) {
+  return callAtomic("inward_save_atomic", { p_client_ref: clientRef, ...inwardArgs(payload) }, opts);
 }
 
 // BOM issue: every line out of stock AND the outward_log row AND the Pending Stock
 // shortfall rows. moves = [{ code, qty > 0 }]; outward = outwardStore toRow(entry);
 // pending = pendingStore toRow(row)[].
-export function bomIssueAtomic(clientRef, { moves, outward, pending = [] }, opts) {
-  return callAtomic("bom_issue_atomic", {
-    p_client_ref: clientRef,
-    p_moves: (moves || []).map((m) => ({ code: m.code, qty: Number(m.qty) })),
-    p_outward: outward || {},
-    p_pending: pending || [],
-  }, opts);
+export function bomIssueAtomic(clientRef, payload, opts) {
+  return callAtomic("bom_issue_atomic", { p_client_ref: clientRef, ...bomArgs(payload) }, opts);
 }
 
 // Give Material on one Pending Stock line: stock out AND the pending row reduced /
 // removed. expectedPendingQty = the qty this screen read (compare-and-set).
-export function pendingFulfilAtomic(clientRef, { pendingId, qty, expectedPendingQty = null, label = null }, opts) {
-  return callAtomic("pending_fulfil_atomic", {
-    p_client_ref: clientRef, p_pending_id: Number(pendingId), p_qty: Number(qty),
-    p_expected_pending_qty: expectedPendingQty == null ? null : Number(expectedPendingQty),
-    p_label: label || null,
-  }, opts);
+export function pendingFulfilAtomic(clientRef, payload, opts) {
+  return callAtomic("pending_fulfil_atomic", { p_client_ref: clientRef, ...fulfilArgs(payload) }, opts);
 }
+
+// ── One key per LOGICAL save (fix/atomic-retry-key, 2026-12-23) ─────────────────────────────
+// The screens call these. The key is NOT made per press any more: stockSaveAttempt.js keeps one
+// key per form and fingerprint of what is saved, in localStorage, so a Save pressed again after a
+// lost answer — or after a page reload — sends the SAME key and the database replays the first
+// answer ({ duplicate: true }) instead of moving the stock a second time. A changed qty / item is a
+// new fingerprint → a new key; a confirmed answer drops the record, so the next save is new.
+// stockSaveAttempt.js is loaded on first use (its own small chunk; the Inward page's Clear loads it
+// too), so neither the App chunk nor this one grows (speed guard, owner 2026-12-17 16:32).
+const once = (fn, kind, sub, args, opts) => import("./stockSaveAttempt.js")
+  .then((m) => m.saveOnce({ call: callAtomic, newKey: newStockSaveKey, fn, kind, sub, args, opts }));
+export const inwardSaveOnce = (payload, opts) => once("inward_save_atomic", "inward", "", inwardArgs(payload), opts);
+export const bomIssueOnce = (payload, opts) => once("bom_issue_atomic", "bom", (payload && payload.outward && payload.outward.ref) || "", bomArgs(payload), opts);
+export const pendingFulfilOnce = (payload, opts) => once("pending_fulfil_atomic", "fulfil", (payload && payload.pendingId) ?? "", fulfilArgs(payload), opts);

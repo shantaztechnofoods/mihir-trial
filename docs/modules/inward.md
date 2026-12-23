@@ -58,6 +58,7 @@ From MODULE.json: `src/stores/inwardStore.js`, `src/stores/localDate.js`, `src/s
 - Run only what changed: `python3 scripts/e2e-pick.py --changed origin/main`.
 
 ## Known edge cases and past bugs
+- The atomic save (116) sends ONE retry key per logical save, kept in localStorage per user (`stores/stockSaveAttempt.js`): Save pressed again after a lost answer, or after a reload, re-sends the same key and the database replays "Already saved" (no second stock move). New key after a confirmed save, Clear, or a changed item / qty / vendor / notes (fix/atomic-retry-key, 2026-12-23; `tests/atomicRetryKey.test.mjs`).
 - Undo matches the marker by DB id first, natural key only for older events (b2a2775); undone on another device → "Already undone by X" (1df8e3a).
 - Enter key must respect `inward.submit` (19f0ecf).
 - Vendor preference compare must use `sameId` (adc4b7b); preference was once lost and restored (4fdc055).

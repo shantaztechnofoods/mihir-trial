@@ -24,6 +24,9 @@ import { flagField } from "../pending-jobs/index.js";
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
+// 2026-12-23 (fix/atomic-retry-key): Clear = a new save, so the next Submit gets a new retry key
+// (stores/stockSaveAttempt.js, loaded on first use; a failed load leaves nothing to clear in memory).
+const clearInwardSaveKey = () => import("../../stores/stockSaveAttempt.js").then((m) => m.clearInwardSaveKey()).catch(() => {});
 
 // ─── INWARD PAGE ──────────────────────────────────────────────────────────────
 
@@ -103,7 +106,9 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
         ...entryDraft,
       };
       if (onAddInward) onAddInward(entry, (res && res.saved) || null);
-      setToast(entry);
+      // 2026-12-23 (fix/atomic-retry-key): the database answered "already saved" (an earlier press
+      // saved it and its answer was lost) — no stock moved now; the toast says so.
+      setToast(res && res.duplicate ? { ...entry, alreadySaved: true } : entry);
       setTimeout(() => setToast(null), 3500);
       // 2026-12-05 — keep the vendor for the next line (fewer repeated taps);
       // only the item, qty and notes clear. The Clear button still clears all.
@@ -122,8 +127,8 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
              style={{ background: "var(--surface-raised)", border: "1px solid rgba(34,197,94,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg"><Glyph e="📥" size={18} /></span>
           <div>
-            <div className="text-xs font-black text-slate-900">+{toast.qty} {toast.unit} — {toast.item}</div>
-            <div className="text-xs text-slate-500 mt-0.5">From: {toast.vendor}</div>
+            <div className="text-xs font-black text-slate-900">{toast.alreadySaved ? <span data-inward-already-saved="">Already saved · </span> : null}+{toast.qty} {toast.unit} — {toast.item}</div>
+            <div className="text-xs text-slate-500 mt-0.5">{toast.alreadySaved ? "No stock added again · " : ""}From: {toast.vendor}</div>
           </div>
           <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
         </div>
@@ -279,7 +284,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
           })()}
 
           <div className="mt-5 flex justify-end gap-2">
-            <Btn variant="ghost" size="sm" onClick={() => { setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setVendorTyped(""); setErrors({}); setDraftNote(""); clearInwardDraft(draftStorage(), userKey); }}>Clear</Btn>
+            <Btn variant="ghost" size="sm" onClick={() => { setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setVendorTyped(""); setErrors({}); setDraftNote(""); clearInwardDraft(draftStorage(), userKey); clearInwardSaveKey(); }}>Clear</Btn>
             {canDo("inward","submit") && (
               <button onClick={handleSubmit} disabled={submitting}
                       className="relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-slate-900 border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
