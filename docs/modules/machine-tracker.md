@@ -78,6 +78,8 @@ From MODULE.json: `src/stores/attachmentsStore.js`, `src/stores/checklistsStore.
 - Run only what changed: `python3 scripts/e2e-pick.py --changed origin/main`.
 
 ## Known edge cases and past bugs
+
+- 2026-12-23 (owner 18:22, MT end-to-end audit): Ready is ONE rule — `utils/readyRule.js` `isReadyNow` (finished, not dispatched) — on the Dashboard, bell, Reports and this tile; an admin who heads a department still sees the factory's Ready (Ready is never "in a department"). Active Builds: department headings + All / department buttons (`activeGroups.js`, stable order — the owner rejected a late-first reorder); card rows main · work · grey Records (`src/mt-rows.css`, first-download CSS because this module's CSS chunk is at its budget); Assembly is step 1 on the card stepper (`cardSteps.js`). Tests `tests/readyRule.test.mjs`, `tests/mtActiveGroups.test.mjs`.
 - Joined groups: a group of one counts as not joined; never auto-join a machine already sent on to Ready (d6df17f, 339557e).
 - Local pending-job ids must never collide (a5f1aff); one save per tap burst (3d76869).
 - Scoped RLS hides partner rows from department users (protocol §5).

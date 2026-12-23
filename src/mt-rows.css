@@ -1,7 +1,7 @@
 /* 2026-12-23 (owner 18:22, MT audit fixes 12 + 13 + 5) — Active Builds card rows + department groups.
    Layout only: no button is hidden, removed, renamed or re-gated (role-visibility snapshot unchanged).
    Card rows, in this order (the groups of mtPolish.css, now each on its own row at every width):
-     1. ONE main action (Finish → / Accept into / Release hold / hold + rack status), a little bigger;
+     1. ONE main action (Finish → / Accept into / Release hold / hold status), a little bigger;
      2. the work buttons (checklist, Report Issue, Put on hold, Jobs …);
      3. a grey "Records" row: History, PDFs, reports, serials, certificate — and Delete at the far right.
    Text ≥ 12 px, taps ≥ 44 px on touch, theme tokens so light and dark both work. Lives in the first-download CSS (src/main.jsx) so the Machine Tracker CSS chunk stays inside its size budget.

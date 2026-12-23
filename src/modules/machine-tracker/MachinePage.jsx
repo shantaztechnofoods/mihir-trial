@@ -737,7 +737,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       afterPaint(() => {   // fast tap: seal + toast right after the sheet-close frame
         focusMachineCard(machine.id);   // a11y: keyboard focus returns to the machine card, not <body>
         appreciate(res, { kind: backToRack ? "rack" : "transfer", user: currentUser, toDepartment, onTime: expectedDurationMinutes > 0 && !isOverrun });   // appreciation moment: only after a successful save (visual only)
-        sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · waiting on the rack` : `${machine.bomKey} sent to ${toDepartment}`,
+        sonnerToast.success(backToRack ? `${machine.bomKey}${machine.serialNo ? ` — ${machine.serialNo}` : ""} · Assembled · Ready` : `${machine.bomKey} sent to ${toDepartment}`,
           { description: backToRack ? `Back on ${slotLabel(machine.rackSlot)} — an admin sends it to ${toDepartment} from the Rack View`
             : `${machine.serialNo ? `S/N ${machine.serialNo} · ` : ""}${overrunMinutes > 0 ? `Awaiting accept · Overrun ${formatDuration(overrunMinutes)}` : "Awaiting accept"}` });
       });
@@ -3028,7 +3028,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const niN = niList.length;
                       return (
                         <button key={sl.id} type="button" data-slot={sl.id} data-serial={m ? (m.serialNo || "") : ""} data-slot-state={sl.status}
-                                aria-label={`${slotLabel(sl.id)}: ${st.label}${m ? ` · BOM issued · ${niN} pending · ${m.serialNo || m.bomKey}` : ""}`}
+                                aria-label={`${slotLabel(sl.id)}: ${st.label}${m ? ` · BOM Ready · ${niN} Pending · ${m.serialNo || m.bomKey}` : ""}`}
                                 onClick={() => setRackPanel(sl.id)}
                                 className="rack-crate text-left rounded-xl p-2 pt-3.5 relative focus-visible:ring-2"
                                 style={{ "--crate": color, outline: rackPanel === sl.id ? `3px solid ${color}` : "none", outlineOffset: 2 }}>
@@ -3081,7 +3081,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                 {(sl.status === "set" || sl.status === "assembling") && (
                                   <div data-bom-ready={niN} className="text-[9px] font-bold mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full"
                                        style={niN ? { background: "rgba(217,119,6,0.12)", color: "#b45309" } : { background: "rgba(21,128,61,0.10)", color: "#15803d" }}
-                                       title={niN ? `BOM issued · ${niN} pending — parts still owed on this machine` : "Every BOM part was issued"}>
+                                       title={niN ? `BOM Ready · ${niN} Pending — parts still owed on this machine` : "Every BOM part was issued"}>
                                     {niN ? `⏳ ${niN} part${niN === 1 ? "" : "s"} missing` : "✓ All parts issued"}
                                   </div>
                                 )}
@@ -3228,7 +3228,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <Row k="Current machine" v={m ? `${m.bomLabel || m.bomKey}${m.bomKey !== rack.bom.primary ? ` (${m.bomKey})` : ""}` : "—"} />
                         <Row k="Serial no." v={m ? (m.serialNo || "—") : "—"} />
                         {m && <Row k="Stage" v={`${m.stage}${m.createdDate ? ` · since ${m.createdDate}` : ""}`} />}
-                        {notIssued.length > 0 && <Row k="BOM" v={`BOM issued · ${notIssued.length} pending`} />}
+                        {notIssued.length > 0 && <Row k="BOM" v={`BOM Ready · ${notIssued.length} Pending`} />}
                       </div>
                     </div>
                     {notIssued.length > 0 && (
@@ -3470,15 +3470,15 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
                     <div className="grid grid-cols-3 gap-2 mb-2.5">
                       <div>
-                        <div className="mt-rack-lbl text-[12px] text-slate-600 uppercase tracking-wide">On rack</div>{/* 2026-12-23 (owner 18:22, fix 3): "Ready" is only the final stage */}
+                        <div className="text-[9px] text-slate-600 uppercase tracking-wide">Ready</div>
                         <div className="text-lg font-black" style={{ color: STATE.color }}>{r.ready}</div>
                       </div>
                       <div>
-                        <div className="mt-rack-lbl text-[12px] text-slate-600 uppercase tracking-wide">Capacity</div>
+                        <div className="text-[9px] text-slate-600 uppercase tracking-wide">Capacity</div>
                         <div className="text-lg font-black text-slate-500">{r.configured ? r.capacity : "—"}</div>
                       </div>
                       <div>
-                        <div className="mt-rack-lbl text-[12px] text-slate-600 uppercase tracking-wide">Empty</div>
+                        <div className="text-[9px] text-slate-600 uppercase tracking-wide">Empty</div>
                         <div className="text-lg font-black text-slate-400">{r.configured ? r.empty : "—"}</div>
                       </div>
                     </div>
@@ -3492,7 +3492,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       <div className="text-[9px] text-slate-600 italic">Capacity not set — edit BOM to assign</div>
                     )}
                     {r.ready > 0 && (
-                      <div className="mt-2 text-[12px] font-bold text-blue-400">▶ Click to start production</div>
+                      <div className="mt-2 text-[10px] font-bold text-blue-400">▶ Click to start production</div>
                     )}
                   </div>
                 );
@@ -3740,7 +3740,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                                     style={{ background: "rgba(99,102,241,0.12)", color: "#4f46e5", border: "1px solid rgba(99,102,241,0.4)" }}>
                                 On rack · assembled
                               </span>
-                              <span className="text-[10px] text-slate-500">Assembled · waiting on {machine.rackSlot ? slotLabel(machine.rackSlot) : "the rack"} — {canDo("machines", "release") || isAdminUser ? "transfer it from the Rack View" : "an admin transfers it from the Rack View"}</span>
+                              <span className="text-[10px] text-slate-500">Assembled · Ready on {machine.rackSlot ? slotLabel(machine.rackSlot) : "the rack"} — {canDo("machines", "release") || isAdminUser ? "transfer it from the Rack View" : "an admin transfers it from the Rack View"}</span>
                               {isAdminUser && onPullBackHandover && (
                                 <button type="button" onClick={() => setPullBack({ handover: h, reason: "", busy: false, error: "" })}
                                         disabled={!!holdBlockMsg(machine)} data-hold-blocked={holdBlockMsg(machine) ? "pullback" : undefined}

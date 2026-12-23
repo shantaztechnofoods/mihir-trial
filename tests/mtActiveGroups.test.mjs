@@ -70,12 +70,11 @@ test("fix 10: the card stepper starts at Assembly — the same 5 steps as the he
   assert.match(st, /: idx \+ 2\}/);
 });
 
-test("fixes 3 + 1: 'Ready' only for the final stage on the rack; tapping the tile you are on keeps its list", () => {
-  assert.doesNotMatch(MP, /uppercase tracking-wide">Ready<\/div>/, "rack card count is 'On rack'");
-  assert.match(MP, /uppercase tracking-wide">On rack<\/div>/);
-  assert.doesNotMatch(MP, /Assembled · Ready on \{/);
-  assert.match(MP, /Assembled · waiting on \{machine\.rackSlot/);
-  assert.doesNotMatch(MP, /`BOM Ready · \$\{notIssued\.length\} Pending`/);
-  assert.doesNotMatch(MP, /text-\[9px\] text-slate-600 uppercase tracking-wide">(On rack|Capacity|Empty)/, "rack labels ≥ 12 px");
+test("fix 1: tapping the tile you are on keeps its list; item 3 dropped (owner 18:59): the Rack View is untouched", () => {
   assert.match(MP, /if \(isOn\) \{ jumpToList\(\); return; \}/);
+  // Owner 2026-12-23 18:59 "बस ट्रैक व्यू को नहीं छेड़ने का": the Production Rack View keeps its wording exactly.
+  assert.match(MP, /<div className="text-\[9px\] text-slate-600 uppercase tracking-wide">Ready<\/div>/);
+  assert.match(MP, /Assembled · Ready on \{machine\.rackSlot/);
+  assert.match(MP, /`BOM Ready · \$\{notIssued\.length\} Pending`/);
+  assert.doesNotMatch(read("src/mt-rows.css"), /\brack|\.rack-|\[data-rack/i, "no rack rule in the new CSS");
 });

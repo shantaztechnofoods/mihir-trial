@@ -250,7 +250,7 @@ test("App: independent M/R units, BOM Outward rack picker, remove, release scope
   // 2026-11-01 — the crate face states the same fact in fewer words; the
   // count still rides on data-bom-ready and the long form is the tooltip.
   assert.match(app, /data-bom-ready=\{niN\}/);
-  assert.match(app, /BOM issued · \$\{niN\} pending — parts still owed on this machine/);   // 2026-12-23 (owner 18:22, MT audit fix 3): "Ready" only for the final stage
+  assert.match(app, /BOM Ready · \$\{niN\} Pending — parts still owed on this machine/);
   assert.match(app, /\$\{niN\} part\$\{niN === 1 \? "" : "s"\} missing/);
   assert.match(app, /const mv = await handleUpdateStock\(cat, p\.itemCode, -qty, ref\);/);
   assert.match(app, /data-pending-action="issue"/);
