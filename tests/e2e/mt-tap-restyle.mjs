@@ -64,12 +64,12 @@ await p.waitForTimeout(600);   // the lane re-measures after the next paint
 const r2 = await stop();
 ok("Accept sheet opens", await p.locator("[data-accept-confirm]").count() === 1);
 ok("Accept: no style write on <html> (the toast lane no longer restyles the whole page)", r2.htmlStyle === 0, JSON.stringify(r2));
-const lane = await p.evaluate(() => { const st = document.querySelector("style[data-toast-lane]"); return st ? st.sheet.cssRules[0].style.getPropertyValue("--toast-lane-top") : ""; });
+const lane = await p.evaluate(() => { const st = document.querySelector("#toast-lane"); return st ? st.sheet.cssRules[0].style.getPropertyValue("--toast-lane-top") : ""; });
 ok("…the lane variables are kept on the lane hosts' rule", /\d+px/.test(lane), lane);
 // The lane still places a toast host: a .toast-container takes the lane top.
 const placed = await p.evaluate(() => {
   const c = document.createElement("div"); c.className = "toast-container"; c.style.cssText = "position:fixed;z-index:9999"; document.body.appendChild(c);
-  const top = getComputedStyle(c).top; const want = document.querySelector("style[data-toast-lane]").sheet.cssRules[0].style.getPropertyValue("--toast-lane-next").trim();
+  const top = getComputedStyle(c).top; const want = document.querySelector("#toast-lane").sheet.cssRules[0].style.getPropertyValue("--toast-lane-next").trim();
   c.remove(); return { top, want };
 });
 ok("…and a toast host still sits on the lane (top = --toast-lane-next)", placed.want !== "" && placed.top === placed.want, JSON.stringify(placed));

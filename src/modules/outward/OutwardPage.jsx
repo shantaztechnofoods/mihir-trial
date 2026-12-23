@@ -9,7 +9,7 @@ import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms }
 import { BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm, bomDroppedMessage, bomDroppedToastMs } from "../bom/index.js";
 // 2026-12-11 (perf WP8, audit 04-5) — the BOM editor parts load after the page draws (same components, same props).
 import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal } from "./lazyBom.jsx";
-import { BomJoinPairSelect } from "./lazyBom.jsx";   // 2026-12-21 (owner 12-18 19:08): "Always joins with BOM" on Create BOM (migration 115), loaded with the BOM editor
+import { BomJoinPairSelect, SerialBackGuard } from "./lazyBom.jsx";   // 2026-12-21 (owner 12-18 19:08): "Always joins with BOM" on Create BOM (migration 115), loaded with the BOM editor
 // 2026-12-11 (audit 07-6) — a half-filled Manual Outward survives a refresh, like Inward.
 import { readOutwardDraft, writeOutwardDraft, clearOutwardDraft, OUTWARD_DRAFT_RESTORED_TEXT } from "./outwardDraft.js";
 import { fmtDate, parseStoreQty, roundQty, countOf } from "../../shared/format.js";
@@ -31,8 +31,7 @@ import { historyQtyLabel } from "./historyQty.js";
 import { displayDay } from "../../shared/displayDay.js";
 import { toastDurationMs } from "./toastDuration.js";
 import { cleanRows, isRow } from "../../utils/safeList.js";
-import { PageToastLive } from "../../shared/ui/PageToast.jsx";
-import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";   // 2026-12-23 (MT audit M1): the serial sheet answers phone Back   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
+import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 
@@ -158,7 +157,6 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // lost by a stray tap); Back with a typed serial asks "Discard this entry?".
   const serialOpen = !!(serialModal && bomDefs?.[serialModal]);
   const closeSerialSheet = () => { setSerialModal(null); setPendingSerial(""); setSerialErr(""); setFillTarget(null); };
-  const serialBackGuard = useBackGuard({ active: serialOpen, dirty: !!pendingSerial.trim(), onLeave: closeSerialSheet });
   const serialEscRef = useRef(null);
   serialEscRef.current = () => { if (!pendingSerial.trim()) closeSerialSheet(); };
   useEffect(() => {
@@ -166,13 +164,13 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
     // Capture phase + stop: Esc closes only this sheet, never the Machine
     // Tracker popup underneath it (MachinePage listens on window, bubble).
     const onKey = (e) => {
-      if (e.key !== "Escape" || serialBackGuard.asking) return;
+      if (e.key !== "Escape" || document.querySelector("[data-discard-confirm]")) return;   // "Discard this entry?" answers its own Esc
       e.stopPropagation();
       serialEscRef.current();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [serialOpen, serialBackGuard.asking]);
+  }, [serialOpen]);
 
   const confirmSerial = () => {
     const sn = pendingSerial.trim();
@@ -557,7 +555,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
         </div>
       )}
 
-      {serialOpen && <DiscardEntryConfirm guard={serialBackGuard} what="serial number" />}
+      {serialOpen && <SerialBackGuard dirty={!!pendingSerial.trim()} onLeave={closeSerialSheet} />}{/* phone Back: shared BackGuard, loaded with the BOM editor */}
 
       {/* 2026-06-02d — BOM action toast (Duplicate / Delete result) */}
       {bomActionToast && (

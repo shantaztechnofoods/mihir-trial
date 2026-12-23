@@ -6,7 +6,7 @@
 // Now they share ONE lane: top-right on a laptop, full width on a phone, always just BELOW the
 // page header, so a toast never covers the title, the journey line or the header buttons.
 //
-// This keeps two CSS variables up to date (on the lane hosts — see laneStyle below; was <html>) (read by toastLane.css and AppToaster):
+// This keeps two CSS variables up to date (on the lane hosts, see installToastLane; was <html>) (read by toastLane.css and AppToaster):
 //   --toast-lane-top   the header's bottom edge + 8 px (16 px when the page has no header)
 //   --toast-lane-next  below the sonner toasts that are showing (so an App / tracker toast
 //                      stacks under a sonner one instead of on top of it)
@@ -114,26 +114,17 @@ function headerBottom() {
   return 0;
 }
 
-// 2026-12-23 (MT audit M10, phone taps over 200 ms): the two variables used to be written on <html>.
-// Custom properties inherit, so every write restyled the WHOLE page (~880 elements, ~100 ms at 4x CPU) —
-// and opening any sheet / dialog moves the lane, so every Accept / Mark jobs / Called / Trial
-// Certificate tap paid it. They now live on ONE CSS rule that matches only the hosts that read them
-// (toastLane.css, AppToaster's sonner offset, the arrival banner, the self-heal notes): a write restyles
-// those few elements. Same values, same moments, same hosts.
-export const LANE_HOSTS = ".toast-container, [data-mt-toast-live], .arrival-banner, [data-sonner-toaster], [data-erp-heal-note]";
-export function laneStyle(doc = document) {
-  try {
-    let el = doc.querySelector("style[data-toast-lane]");
-    if (!el) { el = doc.createElement("style"); el.setAttribute("data-toast-lane", ""); el.textContent = `:is(${LANE_HOSTS}) {}`; doc.head.appendChild(el); }
-    const rule = el.sheet && el.sheet.cssRules && el.sheet.cssRules[0];
-    return rule && rule.style ? rule.style : null;
-  } catch { return null; }
-}
-
 export function installToastLane() {
   if (typeof window === "undefined" || typeof document === "undefined") return () => {};
   const root = document.documentElement;
-  const lane = laneStyle(document) || root.style;   // no stylesheet access (very old browser): <html>, as before
+  // 2026-12-23 (MT audit M10, phone taps over 200 ms): the two variables were written on <html>. Custom
+  // properties inherit, so each write restyled the WHOLE page (~880 elements, ~100 ms at 4x CPU) — and
+  // every sheet / dialog moves the lane (Accept, Mark jobs done, Called, Trial Certificate). They now live
+  // on ONE rule (<style id="toast-lane">) that matches only the hosts that read them (toastLane.css,
+  // AppToaster's sonner offset, the arrival banner, the self-heal notes). Same values, same moments.
+  // Kept small: the App chunk is at its size budget. No stylesheet access → <html>, as before.
+  let lane = root.style;
+  try { const el = document.head.appendChild(document.createElement("style")); el.id = "toast-lane"; el.textContent = ":is(.toast-container,[data-mt-toast-live],.arrival-banner,[data-sonner-toaster],[data-erp-heal-note]){}"; lane = el.sheet.cssRules[0].style; } catch { /* <html> */ }
   let raf = 0; let tmo = 0; let mo = null; let ro = null; let seenHeader = null; let lastTop = null; let lastNext = null;
   // 2026-12-17 (MT layout batch 3, item 3): the first toast of a page (e.g. "2 machines need attention" on a
   // phone) was placed before the page header existed, so it sat over the title until the first tap. Now the
