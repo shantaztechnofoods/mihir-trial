@@ -32,7 +32,7 @@ await logout();
 await login(p, "admin", "admin123"); await p.waitForTimeout(800);
 ok("admin sees the Ready popup on the Dashboard", await pop.count() === 1);
 const title = (await p.locator("[data-ready-title]").innerText()).trim();
-ok("popup headline says 1 machine is Ready", /1 machine is Ready/.test(title), title);
+ok("popup headline says 1 new Ready machine", /1 new Ready machine/.test(title), title);   // 2026-12-23 (owner 18:22, MT audit fix 4)
 const row = (await p.locator('[data-ready-row="901"]').innerText()).replace(/\n/g, " ");
 ok("row shows model, serial, when and Trial signer", /Kneading Machine 10kg/.test(row) && /SN-901/.test(row) && /Ready Today/.test(row) && /Suresh Patel/.test(row), row);
 ok("older Ready machine (31 Oct) is not listed on first open", await p.locator('[data-ready-row="5"]').count() === 0);

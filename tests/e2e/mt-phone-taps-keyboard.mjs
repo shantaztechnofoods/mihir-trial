@@ -146,10 +146,12 @@ for (const [w, h] of [[360, 780], [390, 844], [430, 932]]) {
     const sb = await tapBox(sum);
     ok(`#9 ${w}: "Completed jobs" is at least 44px tall and tappable`, sb.h >= 44 && sb.hit, JSON.stringify(sb));
   } else ok(`#9 ${w}: Pending Jobs board shows its Completed jobs disclosure`, false);
-  // Back to the machine cards: tapping the summary box you are on returns to all machines.
+  // 2026-12-23 (owner 18:22, MT audit fix 1): tapping the box you are on KEEPS its list; Active Builds goes back to the cards.
   // The Pending Jobs tab lists no machine cards, so the card ON HOLD button is not there.
   await p.locator('[data-summary-card="jobs"]').first().click(); await settle(p, 700);
-  ok(`${w}: tapping Pending Jobs again returns to the machine cards`, await p.locator("[data-jobs-board]").count() === 0);
+  ok(`${w}: tapping Pending Jobs again keeps the Pending Jobs list`, await p.locator("[data-jobs-board]").count() > 0);
+  await p.locator('[data-summary-card="active"]').first().click(); await settle(p, 700);
+  ok(`${w}: tapping Active Builds returns to the machine cards`, await p.locator("[data-jobs-board]").count() === 0);
 
   // #11 ON HOLD sheet ✕
   const holdBtn = await revealInMore(p, p.locator('[data-card-hold="1"]').first());
