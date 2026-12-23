@@ -35,6 +35,10 @@ import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: 
 
 const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 
+// MT audit 2026-12-23 (M11, owner 11:26): a finger-driven phone / tablet (no hover, coarse pointer) gets no autofocus
+// on open, so the on-screen keyboard does not cover the quick-pick chips / the sheet button. A laptop keeps it.
+const fingerFirst = () => { try { return !!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches); } catch { return false; } };
+
 // Last "Fill Rack" request the embedded Outward section has acted on.
 export let __lastFillRequestN = 0;
 
@@ -502,7 +506,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
               <div>
                 <div className="text-[11px] font-medium text-blue-300 mb-2">Serial no. <span className="text-red-600">*</span></div>
                 <input
-                  autoFocus
+                  autoFocus={!fingerFirst()}   // MT audit 2026-12-23 (M11): no phone keyboard over the sheet on open
                   value={pendingSerial}
                   onChange={(e) => { setPendingSerial(e.target.value); setSerialErr(""); }}
                   onKeyDown={(e) => e.key === "Enter" && confirmSerial()}

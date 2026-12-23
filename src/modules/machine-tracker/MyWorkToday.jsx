@@ -19,6 +19,25 @@ export function hiddenRight(strip, cue = 0) {   // cue: px of the strip covered 
   return [...strip.querySelectorAll("[data-mwt-row]")].filter((c) => c.getBoundingClientRect().right > edge + 1).length;
 }
 
+// MT audit 2026-12-23 (M5, owner 11:26): a chip that is only partly inside the strip was cut mid-word ("On h…").
+// wholeChipClip() says how many px to hide on each side so only WHOLE chips show; the page clips the strip to
+// that (CSS var --mwt-clip-l / --mwt-clip-r, world-ui.css "MT audit batch B"), and the "+N ›" cue beside it
+// says how many are hidden. Swiping still scrolls the line. A chip wider than the strip is never hidden. Display only.
+export function wholeChipClip(strip) {
+  if (!strip) return { l: 0, r: 0 };
+  const box = strip.getBoundingClientRect();
+  if (!box.width) return { l: 0, r: 0 };
+  let l = 0, r = 0;
+  for (const c of strip.querySelectorAll("[data-mwt-row]")) {
+    const b = c.getBoundingClientRect();
+    if (b.right <= box.left + 1 || b.left >= box.right - 1) continue;            // fully outside: not drawn anyway
+    if (b.right - b.left > box.width + 1) continue;                               // wider than the strip (a head's long chip): can never be whole — never hide it
+    if (b.left < box.left - 1) l = Math.max(l, Math.ceil(b.right - box.left));    // cut on the left: hide it
+    if (b.right > box.right + 1) r = Math.max(r, Math.ceil(box.right - b.left));  // cut on the right: hide it
+  }
+  return { l: Math.min(l, box.width), r: Math.min(r, box.width) };
+}
+
 export function MyWorkToday({ data, onGo, embedded = false, role = "staff" }) {
   const stripRef = useRef(null);
   const [more, setMore] = useState(0);
@@ -26,7 +45,11 @@ export function MyWorkToday({ data, onGo, embedded = false, role = "staff" }) {
   useEffect(() => {
     const el = stripRef.current;
     if (!el) { setMore(0); return undefined; }
-    const check = () => setMore(hiddenRight(el));
+    const check = () => {
+      setMore(hiddenRight(el));
+      const { l, r } = wholeChipClip(el);   // M5: whole chips only, never a cut word
+      el.style.setProperty("--mwt-clip-l", `${l}px`); el.style.setProperty("--mwt-clip-r", `${r}px`);
+    };
     check();
     el.addEventListener("scroll", check, { passive: true });
     window.addEventListener("resize", check);

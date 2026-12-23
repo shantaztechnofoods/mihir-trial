@@ -159,6 +159,10 @@ function LeftToDo({ text, ...rest }) {
   );
 }
 
+// MT audit 2026-12-23 (M11, owner 11:26): a finger-driven phone / tablet (no hover, coarse pointer) gets no autofocus
+// on open, so the on-screen keyboard does not cover the quick-pick chips / the sheet button. A laptop keeps it.
+const fingerFirst = () => { try { return !!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches); } catch { return false; } };
+
 export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, onSaveTrialVideo = null, onSkipTrialVideo = null, trialGroupApi = null, dispatchApi = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
   // 2026-10-30 — the BOM Outward section (an embedded OutwardPage), or null
   // when this role may not issue a BOM.
@@ -1758,16 +1762,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           CPU) on every sheet open / close and every toast. Report viewers stay
           direct children (the print CSS keys on that). */}
       <div className="mt-sheet-host" style={{ display: "contents" }}>
-      {/* Arrival alert banner (staff only) — tap to go to that machine's card. */}
-      {staffMode && arrival && (
-        <div className="arrival-banner" role="alert" data-arrival-banner
-             data-arrival-tone={arrival.deadline ? (String(arrival.text).startsWith("⏰") ? "bad" : "wait") : "ok"}>
-          <button type="button" className="arrival-banner-main" onClick={openArrival} data-arrival-open>
-            <LeadLabel text={arrival.text} />
-          </button>
-          <button type="button" className="arrival-banner-close" aria-label="Close" onClick={() => setArrival(null)}>✕</button>
-        </div>
-      )}
+      {/* Arrival alert banner: drawn just below the page header (MT audit 2026-12-23 M4), see after <Topbar>. */}
 
       {/* 2026-12-06 (MT phone a11y) — the region stays mounted so screen readers announce each toast. */}
       <div role="status" aria-live="polite" aria-atomic="true" data-mt-toast-live>
@@ -1838,6 +1833,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           </button>
         )}
       </Topbar>
+      {/* Arrival alert banner (staff only) — tap to go to that machine's card. MT audit 2026-12-23 (M4, owner 11:26):
+          it sits here, below the page header, so on a phone it is in the page flow and never covers the
+          My work today chips (world-ui.css "MT audit batch B"); a laptop keeps it top-right (fixed). */}
+      {staffMode && arrival && (
+        <div className="arrival-banner" role="alert" data-arrival-banner
+             data-arrival-tone={arrival.deadline ? (String(arrival.text).startsWith("⏰") ? "bad" : "wait") : "ok"}>
+          <button type="button" className="arrival-banner-main" onClick={openArrival} data-arrival-open>
+            <LeadLabel text={arrival.text} />
+          </button>
+          <button type="button" className="arrival-banner-close" aria-label="Close" onClick={() => setArrival(null)}>✕</button>
+        </div>
+      )}
 
       <div className="p-4 sm:p-6 space-y-5">
 
@@ -5091,7 +5098,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           onChange={(e) => setFinishModal((prev) => prev ? { ...prev, narration: e.target.value } : prev)}
                           placeholder="Reason"
                           rows={3}
-                          autoFocus
+                          autoFocus={!fingerFirst()}   // MT audit 2026-12-23 (M11): no phone keyboard over the reason chips on open
                           className="w-full bg-white border border-red-300 rounded-lg px-3 py-2 text-[12px] text-slate-900 placeholder-slate-400 outline-none focus:border-red-400 focus:ring-2 focus:ring-red-100 transition-colors"
                         />
                       );

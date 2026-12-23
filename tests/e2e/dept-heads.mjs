@@ -222,7 +222,9 @@ const headSeed = `(${seed})(); (() => {
   ok("department user at 1440: own-machines strip hidden (phone only)", await r.p.locator("[data-mywork]").evaluate((e) => getComputedStyle(e).display) === "none");
   ok("department user: no near-limit strip (heads only)", await r.p.locator("[data-near-limit]").count() === 0);
   await r.p.setViewportSize({ width: 390, height: 844 }); await r.p.waitForTimeout(500);
-  ok("department user at 390: 'Your machines' cards at the top", await r.p.locator("[data-mywork]").isVisible() && await r.p.locator("[data-mywork-card]").count() === 3 && await r.p.locator("[data-mywork-sent]").count() === 0);
+  // 2026-12-23 (MT audit M3, owner 11:26): each machine once on a phone — the "Your machines" header stays at the top, the
+  // slim cards no longer repeat the full cards below (which carry every button).
+  ok("department user at 390: 'Your machines' header at the top, each machine listed once", await r.p.locator("[data-mywork]").isVisible() && await r.p.locator("[data-mywork-card]:visible").count() === 0 && await r.p.locator("[data-staff-dashboard] .wu-card:visible").count() >= 3 && await r.p.locator("[data-mywork-sent]").count() === 0);
   ok("no page errors (plain)", errs.length === 0 && r.errs.length === 0, [...errs, ...r.errs].join(" | "));
   await done(r.b);
 }
