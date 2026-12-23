@@ -275,7 +275,7 @@ const LineColumns = memo(function LineColumns({ line, cards, bomDefs, open, rise
               <RollNumber value={st.count} />
             </span>
             {/* v4: the Ready total sits with the status words (one block under the head, so all six heads line up). */}
-            <span className="dash-line-flags">{lines.map((l, i) => <StatusLine key={i} line={l} />)}{st.key === "Ready" && st.dispatched > 0 && <span className="dash-line-sub" data-ready-dispatched={st.dispatched}>{st.dispatched} dispatched (not counted)</span>}</span>
+            <span className="dash-line-flags">{lines.map((l, i) => <StatusLine key={i} line={l} />)}{st.key === "Ready" && st.dispatched > 0 && <span className="dash-line-sub" data-ready-dispatched={st.dispatched}>{st.dispatched} dispatched</span>}</span>
           </button>
           {list.length > 0 && (
             <ul className="dash-line-cards" aria-label={`${st.label} machines`}>

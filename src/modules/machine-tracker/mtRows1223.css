@@ -65,3 +65,7 @@ html body .mt-premium .mt-card-actions > .rcs-card-btn svg { color: var(--p-tx3,
 /* 5 — "Waiting for admin to accept" (Ready login): grey, information only */
 .mwt-row.is-muted .mwt-label { color: var(--p-tx3, #64748b); }
 .mwt-row.is-muted .mwt-n { background: var(--p-muted2, #f1f5f9); color: var(--p-tx3, #64748b); }
+@media (max-width: 767.98px) {
+  .mt-dept-filter { gap: 6px; }
+  .mt-dept-chip { padding: 0 10px; font-size: 13px; gap: 4px; }
+}
