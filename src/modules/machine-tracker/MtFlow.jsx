@@ -22,10 +22,9 @@ export function jumpToListHeader() {
   }, 90);
 }
 
-/* ui-states: while the first data load may still be on its way (no machine at all yet), show a skeleton for up to
-   8 s instead of a false "0 / Nothing needs action" (mt-25 speed.md #1). A factory that really is empty shows its
-   true zeros after that. */
-export function useFirstLoad(noData, waitMs = 8000) {
+/* ui-states: until App's first data load has finished (dataReady, MT bugs B), show a skeleton instead of a false
+   "0 / Nothing needs action" (mt-25 speed.md #1); a safety cap of 20 s shows the real numbers if the flag never flips. */
+export function useFirstLoad(noData, waitMs = 20000) {
   const [waited, setWaited] = useState(!noData);
   useEffect(() => {
     if (!noData) { setWaited(true); return undefined; }

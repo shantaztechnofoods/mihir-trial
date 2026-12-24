@@ -286,6 +286,12 @@
   .modal-backdrop .text-\[10px\], .modal-backdrop .text-\[11px\], .modal-backdrop .text-\[12px\] { font-size: 13px !important; line-height: 1.4; }
   .modal-backdrop select,
   .modal-backdrop input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]) { height: 44px !important; min-height: 44px !important; font-size: 16px; }
+  /* 2026-12-24 (owner 15:40, MT bugs B fix 7): every text box in a sheet is 16 px on a phone — iPhone Safari zooms the
+     page into any box under 16 px and the sheet slides off screen. Textareas (Finish / Hold / late reason) were 12–14 px,
+     and the 12 px class bump above (13 px !important) also beat the select / input 16 px. Doubled class = wins over it. */
+  .modal-backdrop.modal-backdrop textarea,
+  .modal-backdrop.modal-backdrop select,
+  .modal-backdrop.modal-backdrop input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]) { font-size: 16px !important; }
   [data-my-dashboard] > div { animation: wu-sheet var(--dur-sheet) var(--ease-drawer) backwards; }
   .toast-container { top: max(10px, env(safe-area-inset-top)) !important; bottom: auto !important; left: 12px !important; right: 12px !important; }
 }
@@ -1834,11 +1840,13 @@
      card), so on a phone only the full card shows — every button stays on it. Heads (.mtx-mywork without
      .mtx-phone-only) are unchanged. */
   .mtx-mywork.mtx-phone-only > .mtx-cards, .mtx-mywork.mtx-phone-only > .mtx-more { display: none !important; }
-  /* M4 · the late / near-limit banner is in the page flow under the page header (MachinePage.jsx moves it there),
-     so it pushes the My work today chips down instead of covering them. */
+  /* M4 · the late / near-limit banner never covers the My work today chips or the page header.
+     2026-12-24 (owner 15:40, MT bugs B fix 6): it no longer sits in the page flow (showing / hiding it made the whole
+     page jump ~70 px under the worker's thumb). It is docked just above the bottom tab bar instead: fixed, so
+     nothing on the page moves, and far from the chips at the top. Below sheets (z 50), above the tab bar's content. */
   html body .mt-premium > .arrival-banner {
-    position: relative !important; top: auto !important; left: auto !important; right: auto !important; z-index: auto;
-    transform: none !important; width: auto !important; margin: 12px 16px 0; animation: mtb-in 200ms ease-out both !important;
+    position: fixed !important; top: auto !important; bottom: calc(66px + env(safe-area-inset-bottom, 0px)) !important; left: 12px !important; right: 12px !important; z-index: 45;
+    transform: none !important; width: auto !important; margin: 0; animation: mtb-in 200ms ease-out both !important;
   }
   /* M5 · My work today: only WHOLE chips show (MyWorkToday.jsx sets --mwt-clip-l / -r; a chip wider than the strip is never hidden) */
   .mwt-body { clip-path: inset(0 var(--mwt-clip-r, 0px) 0 var(--mwt-clip-l, 0px)); }

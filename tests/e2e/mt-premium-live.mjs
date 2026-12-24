@@ -172,7 +172,7 @@ for (const w of [360, 390]) {
   await p.locator('[data-summary-card="jobs"]').first().click(); await p.waitForTimeout(1400);
   const j = await p.evaluate(() => {
     const hb = document.querySelector(".mt-premium > .page-header").getBoundingClientRect().bottom;
-    const board = (document.querySelector("[data-view-header]") || document.querySelector("[data-jobs-board]")).getBoundingClientRect();   // the jump's own target (mtPolish.js jumpToList)
+    const board = (document.querySelector("[data-pending-view]") || document.querySelector("[data-view-header]") || document.querySelector("[data-jobs-board]")).getBoundingClientRect();   // the jump's own target (mtPolish.js jumpToList; MT bugs B fix 3: the board first)
     const s = document.querySelector("[data-jobs-board] > details > summary");
     s.scrollIntoView({ block: "nearest" });
     const r = s.getBoundingClientRect(); const h2 = document.querySelector(".mt-premium > .page-header").getBoundingClientRect().bottom;
