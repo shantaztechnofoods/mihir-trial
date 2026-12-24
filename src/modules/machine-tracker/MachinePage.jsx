@@ -1895,13 +1895,14 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
       <div className="p-4 sm:p-6 space-y-5">
       <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (src/mt-flow.css) */}
-        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => <FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
+        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText}
-                                    jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} noData={!dataReady} />} />}{/* 2026-12-17 (owner 14:04) jump chips: now in the Factory line head; DeferredBoard: a sheet tap never re-renders it */}
-        {!staffMode && <DeferredBoard stamp={boardStamp} render={() => <NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!dataReady} acts={{
+                                    jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} noData={!dataReady} />
+        )} />}
+        {!staffMode && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!dataReady} acts={{
           release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
           canRelease: (m) => canReleaseMachine(m),
-          accept: (h) => { if (!acceptModal) openAcceptModal(h); },
+          accept: (h) => openAcceptModal(h),   // the open Accept sheet's backdrop covers this row, so no double open
           canAccept: (h, m) => !!h && h.status === "pending" && !m.holdActive && canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover,
           finish: (m) => openFinishModal(m),
           canFinish: (m) => { const nx = nextDepartment(m.currentDepartment || m.stage); return !!nx && !m.pendingHandoverId && !m.holdActive && canFinishTransfer(canDo) && !!onFinishTransfer && !(m.trialGroupId && nx === "Ready"); },
@@ -1917,7 +1918,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(m.currentDepartment || m.stage); }
             setTimeout(go, 160);
           },
-        }} />} />}
+        }} />
+        )} />}
 
         {/* 2026-11-06 MT UX pack — heads: calm near-limit strip, then "My work
             today" (all widths). Everyone with a department: own machines first
