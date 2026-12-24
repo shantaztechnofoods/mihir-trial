@@ -53,7 +53,6 @@ import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
-import { FactoryLine, NeedsAction, CardBand } from "./MtFlow.jsx"; import { comingInto } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts, readyLoginSummary, machinesInReady } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
 import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
@@ -91,6 +90,7 @@ import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 ite
 import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; import { MtCardTick } from "./MtCardTick.jsx"; import { paintOnce } from "./mtPaint.js";   // 2026-12-18 (owner 11:04): MT phone speed — board redraws only when board data changes, per-card minute tick, "Saving…" painted before the save
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
+import { FactoryLine, NeedsAction, CardBand } from "./MtFlow.jsx"; import { comingInto } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
