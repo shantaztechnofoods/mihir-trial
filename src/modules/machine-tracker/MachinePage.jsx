@@ -53,7 +53,7 @@ import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
-import "./mtFlow.css"; import { FactoryLine, NeedsAction, CardBand } from "./MtFlow.jsx"; import { comingInto } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only)
+import { FactoryLine, NeedsAction, CardBand } from "./MtFlow.jsx"; import { comingInto } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts, readyLoginSummary, machinesInReady } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
 import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
@@ -1866,7 +1866,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       )}
 
       <div className="p-4 sm:p-6 space-y-5">
-      <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (mtFlow.css) */}
+      <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (src/mt-flow.css) */}
         {!staffMode && <FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText}
                                     jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} noData={!(machineLog || []).length} />}{/* 2026-12-17 (owner 14:04) jump chips: now in the Factory line head */}

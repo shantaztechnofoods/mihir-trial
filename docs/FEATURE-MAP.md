@@ -743,7 +743,7 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   (`NeedsAction`, `needsActionRows`, `data-mtf-needs`): one row per machine (on hold, late, blocked from Ready, waiting to
   accept, ready to dispatch) with ONE button running the card's own opener behind the same gate (a greyed one shows its
   reason). One page order for every role (Factory line → Needs action → machines → Production Rack View, unchanged and only
-  lower → Issue a BOM → parts → Today / delay reasons; `mtFlow.css` CSS order, nothing removed). Each card has one status band
+  lower → Issue a BOM → parts → Today / delay reasons; `src/mt-flow.css` CSS order, nothing removed). Each card has one status band
   (`CardBand`, `data-mtf-band`: green moving · amber waiting · red late / ON HOLD); department headings say "+N coming";
   greyed card buttons show their reason in 12 px; worker phone: the route counter is the one summary, To accept and In your
   department come first (first main button inside the first screen), My work today and "Your machines" sit lower; no glide

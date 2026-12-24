@@ -7,7 +7,7 @@
 //                  opener (Release hold sheet, Accept sheet, Finish sheet, Pending jobs sheet, Dispatch) behind the
 //                  SAME gate the card uses; when the gate says no, the button stays visible, greyed, with its reason.
 //   <CardBand>     the one status band on a card: green moving · amber waiting · red late / ON HOLD.
-// Motion: transform / opacity only, ≤ 200 ms, prefers-reduced-motion respected (mtFlow.css).
+// Motion: transform / opacity only, ≤ 200 ms, prefers-reduced-motion respected (src/mt-flow.css).
 import React, { useEffect, useId, useRef, useState } from "react";
 import Count from "../../shared/ui/Count.jsx";
 import { tapHaptic } from "../../utils/haptics.js";

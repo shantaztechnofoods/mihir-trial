@@ -26,6 +26,7 @@ import './shared/ui/polish.css'
 import './shared/ui/phone-fit.css'
 import './shared/ui/a11y-floor.css'   // 2026-12-17: 12 px text floor, phone 44 px targets, page toasts above the bottom bar (tests/e2e/a11y-floor.mjs)
 import './shared/ui/mt-grade.css'   // 2026-12-15: Machine Tracker colour grade + type scale (load last)
+import './mt-flow.css'   // 2026-12-24 16:30 (owner, MT world-class P1): Factory line, Needs action, card band, one page order (UI only; entry CSS like mt-rows.css — the MT page CSS chunk is at its size budget)
 
 // ── Boot build marker ──────────────────────────────────────────────────────────
 // Page-independent proof of which bundle is live. Shows a small green badge in the

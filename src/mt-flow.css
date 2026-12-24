@@ -1,4 +1,4 @@
-/* src/modules/machine-tracker/mtFlow.css — Machine Tracker world-class P1 (owner 2026-12-24 16:30: build the whole
+/* src/mt-flow.css — Machine Tracker world-class P1 (owner 2026-12-24 16:30: build the whole
    Machine Tracker A to Z, smooth operation and everything). ONE new file, no !important stacking on old layers.
    Tokens alias the app's --p-* palette (mt-25/visual-design.md): one meaning per colour —
    green = moving / the main move · amber = waiting · red = late / ON HOLD · blue = selected / focus.

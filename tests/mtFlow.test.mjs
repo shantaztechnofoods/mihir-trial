@@ -69,8 +69,8 @@ test("Dates read 24 Dec 2026; durations use the house formatDuration", () => {
   assert.equal(ago(H(2), Date.UTC(2026, 11, 24, 12)), "2h");
 });
 
-test("Rack View untouched: mtFlow.css never styles the rack, and the page only moves it (CSS order)", () => {
-  const css = readFileSync(new URL("../src/modules/machine-tracker/mtFlow.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+test("Rack View untouched: mt-flow.css never styles the rack, and the page only moves it (CSS order)", () => {
+  const css = readFileSync(new URL("../src/mt-flow.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   for (const sel of css.match(/[^{}]+(?=\{)/g) || []) {
     if (/rack/i.test(sel.replace(/\[data-staff-section="On the rack for you"\]/g, ""))) assert.match(sel.trim(), /^\.mtf-flow\.mtf-admin > (\.mt-idle-rack|\[data-mt-rack-section\])(, \.mtf-flow\.mtf-admin > (\.mt-idle-rack|\[data-mt-rack-section\]))*$/, sel);
   }
