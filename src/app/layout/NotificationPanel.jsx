@@ -69,7 +69,7 @@ export function NotificationPanel({ notifications, dismissed, onClose, onNavigat
                            onMouseLeave={(e) => e.currentTarget.style.background = ""}>
                         <button className="flex-1 text-left" onClick={() => { if (typeof n.onOpen === "function") { onClose(); n.onOpen(); return; } onNavigate(cfg.nav); onClose(); }}>
                           <div className="text-[11px] font-semibold leading-snug" style={{ color: "#111827" }}>{n.title}</div>
-                          <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">{bellDesc(n)}</div>
+                          <div className="text-[12px] text-slate-500 mt-0.5 leading-snug">{bellDesc(n)}</div>
                         </button>
                         {/* Shown on hover with a mouse; always shown on touch screens, which have no hover. */}
                         <button onClick={() => onDismiss(n.id)} aria-label={`Dismiss: ${n.title}`} title="Dismiss"

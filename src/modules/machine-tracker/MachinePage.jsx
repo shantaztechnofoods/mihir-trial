@@ -2937,7 +2937,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
               return (
                 <div data-active-breakdown={b.total} className="font-semibold tabular-nums" style={{ gridColumn: "1 / -1", fontSize: 13, color: "var(--text-dim)" }}>
-                  <span className="font-extrabold" style={{ color: "var(--text-strong)" }}>Active Builds</span> {b.text}
+                  <span className="font-extrabold" style={{ color: "var(--text-strong)" }}>Active Builds</span> {b.text} <span data-active-once>(each machine once — a held machine waiting release counts as on hold)</span>
                 </div>
               );
             })()}
@@ -3648,7 +3648,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <span className="mt-card-sn text-[11px] font-mono font-black" style={{ color: "var(--text-strong)" }}
                                 title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${formatReadyDate(machine.completedDate)}` : ""}`}>S/N: {machine.serialNo || "—"}</span>
                           {!(isComplete && machine.completedDate) && (   /* 2026-12-24 (owner 10:07, leftover F / N11): a Ready card says Ready once — the green "Ready · 20 Dec 2026" line below */
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
+                          <span className="text-[12px] font-bold px-2 py-0.5 rounded-full"
                                 style={{ background: stageColor + "18", color: stageColor, border: `1px solid ${stageColor}35` }}>
                             {dispStage}
                           </span>)}

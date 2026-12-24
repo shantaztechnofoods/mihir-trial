@@ -49,7 +49,9 @@ test("C — bell: Ready date written '20 Dec 2026'; the bell panel is lazy so th
   const app = read("src/app/App.jsx");
   assert.doesNotMatch(app, /import \{ NotificationPanel \} from "\.\/layout\/NotificationPanel\.jsx"/, "no static import (it sat in the App chunk)");
   assert.match(app, /NotificationPanel, prefetchPage, prefetchPagesWhenIdle, saveDataConnection \} from "\.\/lazyPages\.js"/);
-  assert.match(app, /<React\.Suspense fallback=\{null\}>\s*<NotificationPanel/);
+  assert.match(app, /<React\.Suspense fallback=\{bellFallback\}>\s*<NotificationPanel fallback=\{bellFallback\}/, "loading or offline: the same alerts as a plain list (BellFallback), never nothing");
+  assert.match(app, /function BellFallback\(\{ notifications, dismissed, onClose \}\)/);
+  assert.match(read("src/shared/components/OfflineRetry.jsx"), /if \(quiet\) return props\.fallback \|\| null;/);
   const pages = read("src/app/lazyPages.js");
   assert.match(pages, /import\("\.\/layout\/NotificationPanel\.jsx"\)/);
   assert.match(pages, /loadBell\(\)\.catch/, "warmed when the app is idle, so the bell opens at once");

@@ -142,6 +142,29 @@ export const saveFailed = (where, err) => {
 
 // ─── ROOT APP ─────────────────────────────────────────────────────────────────
 
+// 2026-12-24 (watcher, PR #734): the alerts as plain text — the bell panel's stand-in while its chunk loads or offline.
+function BellFallback({ notifications, dismissed, onClose }) {
+  const list = (notifications || []).filter((n) => !dismissed.has(n.id));
+  return (
+    <div className="fixed inset-0 z-[90]" onClick={onClose}>
+      <div role="dialog" aria-label="Notifications" data-bell-fallback onClick={(e) => e.stopPropagation()}
+           className="absolute right-4 top-16 w-[360px] max-w-[calc(100vw-2rem)] max-h-[70vh] overflow-auto p-3"
+           style={{ background: "#fff", border: "1px solid rgba(17,24,39,0.10)", borderRadius: 14, boxShadow: "0 24px 64px rgba(17,24,39,0.18)" }}>
+        <div className="flex items-center justify-between">
+          <b className="text-[15px]" style={{ color: "#111827" }}>Notifications ({list.length})</b>
+          <button type="button" onClick={onClose} className="px-3 text-[13px] font-bold" style={{ minHeight: 44 }}>Close</button>
+        </div>
+        {list.map((n) => (
+          <div key={n.id} data-bell-fallback-row className="py-2" style={{ borderTop: "1px solid rgba(17,24,39,0.08)" }}>
+            <div className="text-[13px] font-semibold" style={{ color: "#111827" }}>{n.title}</div>
+            {n.desc && <div className="text-[12px] text-slate-600">{n.desc}</div>}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
   const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode } = useAuth();
 
@@ -1165,6 +1188,9 @@ export default function App() {
   };
   const dismissNotif    = (id) => { dismissWorkDays([id]); setDismissedIds((prev) => { const next = new Set([...prev, id]); saveDismissed(bellUserId, next); return next; }); };
   const dismissAllNotifs = ()  => { const ids = visibleNotifs.map((n) => n.id); dismissWorkDays(ids); setDismissedIds((prev) => { const next = new Set([...prev, ...ids]); saveDismissed(bellUserId, next); return next; }); };
+  // 2026-12-24 (watcher, PR #734): the bell panel loads on demand; while it loads, or if it cannot load (offline), this
+  // plain list of the SAME alerts shows, so a tap on the badge never opens nothing.
+  const bellFallback = <BellFallback notifications={visibleNotifs} dismissed={dismissedIds} onClose={() => setShowNotifs(false)} />;
   // Role-aware jump for the bell and search: never lands on a page the role can't open.
   const openPageIfAllowed = (id) => { if (canOpenPage(id)) setActivePage(id); };
 
@@ -1791,8 +1817,8 @@ export default function App() {
       )}
       {showNotifs && (
         <SafeBoundary name="notifications" label="notifications" overlay onClose={() => setShowNotifs(false)}>
-        <React.Suspense fallback={null}>
-        <NotificationPanel
+        <React.Suspense fallback={bellFallback}>
+        <NotificationPanel fallback={bellFallback}
           notifications={visibleNotifs}
           dismissed={dismissedIds}
           onClose={() => setShowNotifs(false)}
