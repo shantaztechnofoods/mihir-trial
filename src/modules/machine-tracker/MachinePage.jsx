@@ -1869,8 +1869,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (mtFlow.css) */}
         {!staffMode && <FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText}
-                                    jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} />}{/* 2026-12-17 (owner 14:04) jump chips: now in the Factory line head */}
-        {!staffMode && <NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} acts={{
+                                    jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} noData={!(machineLog || []).length} />}{/* 2026-12-17 (owner 14:04) jump chips: now in the Factory line head */}
+        {!staffMode && <NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!(machineLog || []).length} acts={{
           release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
           canRelease: (m) => canReleaseMachine(m),
           accept: (h) => { if (!acceptModal) openAcceptModal(h); },

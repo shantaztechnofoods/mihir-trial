@@ -10,6 +10,7 @@
 // Motion: transform / opacity only, ≤ 200 ms, prefers-reduced-motion respected (mtFlow.css).
 import React, { useEffect, useId, useRef, useState } from "react";
 import Count from "../../shared/ui/Count.jsx";
+import { tapHaptic } from "../../utils/haptics.js";
 import { StageIcon } from "./mtPremium.jsx";
 import { factoryStages, stageTone, needsActionRows, bandOf, ago } from "./mtFlow.js";
 
@@ -19,6 +20,19 @@ export function jumpToListHeader() {
   setTimeout(() => {
     try { document.querySelector("[data-view-header]")?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" }); } catch { /* ignore */ }
   }, 90);
+}
+
+/* ui-states: while the first data load may still be on its way (no machine at all yet), show a skeleton for up to
+   8 s instead of a false "0 / Nothing needs action" (mt-25 speed.md #1). A factory that really is empty shows its
+   true zeros after that. */
+export function useFirstLoad(noData, waitMs = 8000) {
+  const [waited, setWaited] = useState(!noData);
+  useEffect(() => {
+    if (!noData) { setWaited(true); return undefined; }
+    const t = setTimeout(() => setWaited(true), waitMs);
+    return () => clearTimeout(t);
+  }, [noData, waitMs]);
+  return noData && !waited;
 }
 
 /* A box glows once when its number goes UP after the first draw (a machine arrived). */
@@ -48,7 +62,7 @@ function useTabVisible() {
   return vis;
 }
 
-function StageBox({ b, on, onTap }) {
+function StageBox({ b, on, onTap, i = 0 }) {
   const glow = useArrivalGlow(b.n);
   const tone = stageTone(b);
   const empty = b.n === 0;
@@ -56,7 +70,7 @@ function StageBox({ b, on, onTap }) {
     <button type="button" className={`mtf-stage${on ? " is-on" : ""}${tone ? ` t-${tone}` : ""}${glow ? " is-arrive" : ""}`}
             data-mtf-stage={b.key} data-mtf-n={b.n} aria-pressed={on} aria-disabled={empty || undefined}
             aria-label={`${b.label}: ${b.n} machine${b.n === 1 ? "" : "s"}${b.late ? `, ${b.late} late` : ""}${b.hold ? `, ${b.hold} on hold` : ""}${b.coming ? `, ${b.coming} coming` : ""}${empty ? "" : on ? ". Tap to show all machines" : ". Tap to show them in the list"}`}
-            onClick={() => { if (!empty) onTap(b); }}>
+            style={{ "--mtf-i": i }} onClick={() => { if (!empty) { tapHaptic(); onTap(b); } }}>
       <span className="mtf-stage-l"><StageIcon stage={b.stage} size={16} />{b.label}</span>
       <span className="mtf-stage-n"><Count value={b.n} /></span>
       <span className="mtf-stage-sub">
@@ -69,7 +83,8 @@ function StageBox({ b, on, onTap }) {
   );
 }
 
-export function FactoryLine({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching, jump = null }) {
+export function FactoryLine({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching, jump = null, noData = false }) {
+  const loading = useFirstLoad(noData);
   const boxes = factoryStages({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease });
   const visible = useTabVisible();
   const isOn = (b) => !searching && mtTab === "production" && (b.dept ? (filter === "active" && deptPick === b.dept) : filter === b.filter);
@@ -88,9 +103,9 @@ export function FactoryLine({ active, completed, onRackMachines, lateNow, handov
         <span className="mtf-hint">Tap a stage — the list below shows exactly these machines</span>
         {jump && <span className="mtf-jump">{jump}</span>}
       </div>
-      <div className={`mtf-line-row${moving && visible ? " is-moving" : ""}`}>
+      <div className={`mtf-line-row${moving && visible ? " is-moving" : ""}${loading ? " is-loading" : ""}`} aria-busy={loading || undefined}>
         <span className="mtf-conveyor" aria-hidden="true" />
-        {boxes.map((b) => <StageBox key={b.key} b={b} on={isOn(b)} onTap={tap} />)}
+        {boxes.map((b, i) => <StageBox key={b.key} b={b} i={i} on={isOn(b)} onTap={tap} />)}
       </div>
     </section>
   );
@@ -102,7 +117,8 @@ const BTN_TONE = { hold: "go", late: "go", block: "tool", accept: "go", ready: "
  * acts: { release(m), canRelease(m), accept(h), canAccept(h, m), finish(m), canFinish(m), jobs(m), dispatch(m) → opened?,
  *         canDispatch(m), openCard(m) } — every one is the page's own opener / gate (the same the machine card uses).
  */
-export function NeedsAction({ rowsInput, acts, limit = 6 }) {
+export function NeedsAction({ rowsInput, acts, limit = 6, noData = false }) {
+  const loading = useFirstLoad(noData);
   const rows = needsActionRows(rowsInput);
   const [all, setAll] = useState(false);
   const shown = all ? rows : rows.slice(0, limit);
@@ -124,7 +140,9 @@ export function NeedsAction({ rowsInput, acts, limit = 6 }) {
         <h2 className="mtf-h2">Needs action <span className={`mtf-count${rows.length ? "" : " is-zero"}`}><Count value={rows.length} /></span></h2>
         <span className="mtf-hint">Oldest first · one button each</span>
       </div>
-      {rows.length === 0 ? (
+      {loading ? (
+        <ul className="mtf-rows" aria-busy="true" aria-label="Loading machines">{[0, 1, 2].map((k) => <li key={k} className="mtf-row mtf-sk" aria-hidden="true"><span className="mtf-sk-bar" /></li>)}</ul>
+      ) : rows.length === 0 ? (
         <p className="mtf-clear" data-mtf-clear>Nothing needs action — every machine is moving on time.</p>
       ) : (
         <ul className="mtf-rows">
@@ -156,7 +174,7 @@ export function ActBtn({ tone = "go", label, disabled = false, why = "", onClick
   const whyId = useId();
   return (
     <span className="mtf-act">
-      <button type="button" className={`mtf-btn is-${tone}`} disabled={disabled} onClick={disabled ? undefined : onClick}
+      <button type="button" className={`mtf-btn is-${tone}`} disabled={disabled} onClick={disabled ? undefined : (e) => { tapHaptic(); if (onClick) onClick(e); }}
               aria-describedby={disabled && why ? whyId : undefined} {...rest}>{label}</button>
       {disabled && why && <span className="mtf-why" id={whyId}>{why}</span>}
     </span>

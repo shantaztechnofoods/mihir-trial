@@ -13,7 +13,10 @@
   --mtf-info: var(--p-ring, #2e50d6);
   --mtf-ink: var(--p-tx1, #0f172a); --mtf-ink-2: var(--p-tx2, #475569);
   --mtf-surface: var(--p-s1, #ffffff); --mtf-surface-2: var(--p-s2, #f8fafc); --mtf-line: var(--p-line, #e2e8f0);
-  --mtf-dur: 180ms; --mtf-ease: cubic-bezier(.2, .8, .2, 1);
+  /* motion tokens (ui-motion-kit motion-system, capped at the owner's 200 ms): instant 90 · fast 160 · base 180;
+     snappy press = scale .98 in 100 ms; entrance = rise 12 px + fade, 40 ms stagger, once on page open */
+  --mtf-dur-instant: 90ms; --mtf-dur-fast: 160ms; --mtf-dur: 180ms; --mtf-stagger: 40ms; --mtf-press: .98;
+  --mtf-ease: cubic-bezier(.2, .8, .2, 1);
 }
 
 /* ── one fixed page order (every role): Factory line → Needs action → machines → Production Rack → BOM → parts → records ── */
@@ -62,7 +65,7 @@
 .mtf-stage[aria-disabled] { cursor: default; }
 .mtf-stage[aria-disabled] .mtf-stage-n { color: var(--mtf-ink-2); opacity: .6; }
 .mtf-stage:not([aria-disabled]):hover { background: var(--mtf-surface-2); }
-.mtf-stage:not([aria-disabled]):active { transform: scale(.98); }
+.mtf-stage:not([aria-disabled]):active { transform: scale(var(--mtf-press)); }
 .mtf-stage:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: -2px; }
 .mtf-stage.is-on { background: color-mix(in srgb, var(--mtf-info) 9%, transparent); box-shadow: inset 0 -3px 0 var(--mtf-info); }
 .mtf-stage-l { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--mtf-ink-2); }
@@ -94,6 +97,18 @@
   .mtf-stage:nth-child(n+5) { border-top: 1px solid var(--mtf-line); }
 }
 
+/* entrance preset "rise": the Factory line builds itself once when the page opens (.mt-enter is on the page root for
+   its first 800 ms, mtMotion.js); transform / opacity only, 160 ms, 40 ms stagger; never on re-render */
+.mt-enter .mtf-stage, .mt-enter .mtf-row { animation: mtf-rise var(--mtf-dur-fast) var(--mtf-ease) both; animation-delay: calc(var(--mtf-i, 0) * var(--mtf-stagger)); }
+.mt-enter .mtf-row { animation-delay: 200ms; }
+@keyframes mtf-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+/* first-load skeleton (ui-states): numbers wait as soft bars, a calm opacity pulse; no layout shift when data lands */
+.mtf-line-row.is-loading .mtf-stage-n, .mtf-line-row.is-loading .mtf-stage-sub { color: transparent; background: var(--mtf-surface-2); border-radius: 6px; }
+.mtf-sk { min-height: 60px; }
+.mtf-sk-bar { grid-column: 1 / -1; height: 16px; border-radius: 6px; background: var(--mtf-line); animation: mtf-shimmer 1.2s ease-in-out infinite alternate; }
+@keyframes mtf-shimmer { from { opacity: .45; } to { opacity: 1; } }   /* opacity only */
+
 /* ── Needs action ── */
 .mtf-rows { list-style: none; margin: 0; padding: 0; background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 12px; overflow: hidden; }
 .mtf-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 280px) 200px; align-items: center; gap: 16px; padding: 8px 12px 8px 16px; min-height: 60px;
@@ -124,7 +139,7 @@
 .mtf-btn.is-go { background: var(--mtf-go-btn); color: #fff; border: 1px solid var(--mtf-go-btn); }
 .mtf-btn.is-go:hover:not(:disabled) { filter: brightness(.94); }
 .mtf-btn.is-tool { background: var(--mtf-surface); color: var(--mtf-ink); border: 1px solid var(--mtf-line); }
-.mtf-btn:not(:disabled):active { transform: scale(.98); }
+.mtf-btn:not(:disabled):active { transform: scale(var(--mtf-press)); }
 .mtf-btn:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: 2px; }
 .mtf-btn:disabled { background: var(--mtf-surface-2); color: var(--mtf-ink-2); border: 1px solid var(--mtf-line); cursor: not-allowed; }
 .mtf-why { font-size: 12px; line-height: 1.3; color: var(--mtf-ink-2); white-space: normal; }
@@ -168,9 +183,11 @@
   .mtf-row-m { grid-column: 2; }
   .mtf-row-act { grid-column: 1 / -1; }
   .mtf-btn { min-height: 52px; font-size: 16px; }
-  /* phone: the band is one slim line — colour + icon + word; the detail is already on the card (timer, ON HOLD banner) */
-  .mtf-band { padding: 4px 12px; min-height: 24px; font-size: 12px; line-height: 16px; }
-  .mtf-band-t { display: none; }
+  /* phone: the band is a 4 px colour strip on top of the card (the owner's "25 % shorter" phone card stays inside its
+     budget); its word is read by screen readers, and the card already says it in words (ON HOLD badge, Awaiting accept pill, timer) */
+  .mtf-band { min-height: 0; height: 4px; padding: 0; border-bottom: 0; overflow: hidden; position: relative; }
+  .mtf-band.t-go { background: var(--mtf-go); } .mtf-band.t-wait { background: var(--mtf-wait); } .mtf-band.t-stop { background: var(--mtf-stop); }
+  .mtf-band > * { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* worker phone: the route counter is the ONE summary; their first job + big button come first; My work / Today move lower (not removed) */
   .mtf-flow.mtf-staff { display: flex; flex-direction: column; gap: 12px; }
@@ -178,19 +195,24 @@
   .mtf-flow.mtf-staff > * { order: 40; }
   .mtf-flow.mtf-staff > [data-my-work-today], .mtf-flow.mtf-staff > :has(> [data-my-work-today]), .mtf-flow.mtf-staff > [data-today-line],
   .mtf-flow.mtf-staff > [data-mywork], .mtf-flow.mtf-staff > [data-near-limit] { order: 90; }
-  /* the worker's own sections keep their DOM order (Rack → To accept → In your department → …), so focus order = what you see */
+  /* the worker's own sections keep their DOM order (Rack → To accept → In your department → …); only "My Dashboard"
+     (a read-only scorecard) sits after them, so the first job and its big button come up into the first screen */
+  .mtf-staff .wu-staff { display: flex; flex-direction: column; gap: 12px; }
+  .mtf-staff .wu-staff > * { order: 30; margin-top: 0; }
+  .mtf-staff .wu-staff-hero { display: contents; }
+  .mtf-staff .wu-staff-hero > * { order: 1; margin: 0; }
+  .mtf-staff .wu-staff-hero > .wu-mydash { order: 95; }
+  /* an empty section on a phone is just its heading with 0 (phone-worker #12) — the heading and count stay */
+  .mtf-staff .wu-section > .wu-empty { display: none; }
   .mtf-staff .wu-hero-k, .mtf-staff .wu-hero-name { font-size: 13px; }
   .mtf-staff .wu-hero-dept { font-size: 22px; }
-  /* an empty section is one quiet line (its text stays; only the decorative drawing goes), so real work moves up */
-  .mtf-staff .wu-empty { padding: 8px 12px; min-height: 0; gap: 8px; }
-  .mtf-staff .wu-empty svg { display: none; }
   .mtf-staff .wu-card [data-next-step], .mtf-staff .wu-card .wu-btn-main { min-height: 56px; font-size: 16px; }
 }
 
 /* ── reduced motion: no glide, no glow, no conveyor, no press scale ── */
 @media (prefers-reduced-motion: reduce) {
   .mtf-stage, .mtf-btn, .mtf-band, .mtf-stage::before { transition: none; }
-  .mtf-stage.is-arrive { animation: none; }
+  .mtf-stage.is-arrive, .mt-enter .mtf-stage, .mt-enter .mtf-row, .mtf-sk-bar { animation: none; }
   .mtf-line-row.is-moving .mtf-conveyor { animation: none; opacity: 0; }
   .mtf-stage:not([aria-disabled]):active, .mtf-btn:not(:disabled):active { transform: none; }
 }
