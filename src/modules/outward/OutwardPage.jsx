@@ -746,7 +746,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           handleUpdateStock={handleUpdateStock}
           onClose={() => { setOpenBOM(null); setActiveSerial(""); setFillTarget(null); }}
           onIssue={handleBOMIssue}
-          onIssueAtomic={onAddOutwardAtomic ? handleBOMIssueAtomic : null}
+          onIssueAtomic={onAddOutwardAtomic ? handleBOMIssueAtomic : null} userKey={userKey}
           onCreateMachineFirst={handleCreateMachineFirst}
           onAbortMachine={onAbortMachine}
           onUpdateBOM={onUpdateBOM}

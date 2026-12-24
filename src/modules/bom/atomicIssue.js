@@ -22,10 +22,30 @@ export function atomicIssueFailMessage(ar) {
 // ticked, skipped, the qty the user TYPED). The issue / pending qty the drawer works out from live
 // stock is left out: after a lost answer the stock is reloaded, and a stock-derived qty would make a
 // NEW key on the next press and issue the stock twice (when stock < 2 × requirement).
-// The drawer's attempt id (ref = BOMDrawer issueAttemptRef): made on the first press, kept for every
-// retry of that attempt; the drawer sets the ref back to null after a confirmed save, and a drawer
-// opened again starts with a new ref.
-export const bomAttemptId = (ref) => ref.current || (ref.current = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+// The drawer's attempt id (ref = BOMDrawer issueAttemptRef): made on the first press and kept for
+// every retry of that attempt. Watcher 2026-12-24: it is ALSO kept in localStorage per user + BOM +
+// serial + destination (target), because the lost-answer hint (ATOMIC_UNKNOWN_HINT) tells the user to
+// reload — after a reload / reopen the SAME unsaved attempt must send the SAME key. A day-old record is
+// ignored (same as the Inward attempt). Another target = another attempt. clearBomAttempt (a confirmed
+// save, also "Already saved") drops it, so the next issue is a new attempt.
+export const BOM_ATTEMPT_PREFIX = "erp_bom_attempt:";
+export const BOM_ATTEMPT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const localStore = () => { try { return globalThis.localStorage || null; } catch { return null; } };
+export const bomAttemptKey = ({ userKey = "", bomKey = "", serialNo = "", destination = "" } = {}) => `${BOM_ATTEMPT_PREFIX}${userKey}:${bomKey}:${serialNo}:${destination}`;
+export function bomAttemptId(ref, target = null, { storage = localStore(), now = Date.now() } = {}) {
+  const scope = target ? bomAttemptKey(target) : "";
+  if (ref.current && (ref.scope || "") === scope) return ref.current;
+  let id = "";
+  if (scope) { try { const d = JSON.parse(storage.getItem(scope)); if (now - d.at <= BOM_ATTEMPT_MAX_AGE_MS && typeof d.attempt === "string") id = d.attempt; } catch { id = ""; } }
+  if (!id) id = `${now.toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  ref.current = id; ref.scope = scope;
+  if (scope) { try { storage.setItem(scope, JSON.stringify({ attempt: id, at: now })); } catch { /* memory keeps it */ } }
+  return id;
+}
+export function clearBomAttempt(ref, { storage = localStore() } = {}) {
+  if (ref.scope) { try { storage.removeItem(ref.scope); } catch { /* ignore */ } }
+  ref.current = null; ref.scope = "";
+}
 
 export function bomSaveAttempt({ attemptId, bomKey, units, serialNo = "", destination = "", rackSlot = null, lines = [], issueQtys = {}, isChecked = () => true, skipped = new Set() }) {
   return {
@@ -46,7 +66,7 @@ export async function tryAtomicIssue({ onIssueAtomic, moves, payload, attempt = 
   try { ar = await onIssueAtomic(moves, payload, attempt); }
   catch (err) { ar = { handled: true, success: false, error: err?.message || String(err) }; }
   if (!ar || !ar.handled) return false;
-  if (ar.success) { if (attemptRef) attemptRef.current = null; onSaved(ar.saved); return true; }
+  if (ar.success) { if (attemptRef) clearBomAttempt(attemptRef); onSaved(ar.saved); return true; }
   if (createdMachine && onAbortMachine && !ar.unknown) {
     try { await onAbortMachine(createdMachine.id, `stock movement refused: ${ar.error || "rejected"}`, createdMachine); } catch (err) { console.error("[BOMDrawer] abort machine failed", err); }
   }

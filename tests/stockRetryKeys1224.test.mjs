@@ -51,7 +51,7 @@ const store = await import("../src/stores/atomicStockStore.js");
 const attemptStore = await import("../src/stores/stockSaveAttempt.js");
 const { createInwardHandlers } = await import("../src/modules/inward/handlers.js");
 const { createOutwardHandlers } = await import("../src/modules/outward/handlers.js");
-const { bomSaveAttempt, bomAttemptId } = await import("../src/modules/bom/atomicIssue.js");
+const { bomSaveAttempt, bomAttemptId, bomAttemptKey, clearBomAttempt, BOM_ATTEMPT_MAX_AGE_MS } = await import("../src/modules/bom/atomicIssue.js");
 const ia = await import("../src/modules/inward/inwardAttempt.js");
 const { makeInFlight } = await import("../src/utils/inFlight.js");
 store.ATOMIC_RETRY_DELAYS_MS.splice(0, store.ATOMIC_RETRY_DELAYS_MS.length, 0, 0);
@@ -99,6 +99,39 @@ test("[BUG] BOM issue: same attempt, stock changes between taps (5 → 2 after t
   assert.equal(b.success, true); assert.equal(b.duplicate, true);
 });
 
+// Watcher 2026-12-24 (MEDIUM): the lost-answer hint tells the user to RELOAD; the attempt id lived only in
+// memory, so after a reload / reopen the same unsaved issue got a new key and could be issued twice.
+test("[BUG] BOM issue: lost answer → page reload / drawer reopened → same target → SAME key → issued ONCE", async () => {
+  fresh();
+  const target = { userKey: "u1", bomKey: "M-1", serialNo: "SN-9", destination: "direct" };
+  db.loseAnswers = 3;
+  const a = await bomPress(9, bomAttemptId({ current: null }, target));   // first drawer: saved, answer lost
+  assert.equal(a.unknown, true);
+  attemptStore.__resetStockSaveAttemptMemoryForTest(); store.__resetAtomicMissingForTest();   // reload: memory gone, localStorage kept
+  const b = await bomPress(6, bomAttemptId({ current: null }, target));   // a NEW drawer (new ref) for the same machine
+  assert.equal(new Set(keysOf("bom_issue_atomic")).size, 1, "the same unsaved attempt keeps its key across a reload");
+  assert.deepEqual(db.moved, [["B1", -3]], "issued once");
+  assert.equal(b.duplicate, true);
+});
+
+test("bomAttemptId: kept per user + BOM + serial + destination; cleared by a confirmed save; a day-old record is not reused", () => {
+  const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  const t = { userKey: "u1", bomKey: "M-1", serialNo: "S1", destination: "rack" };
+  const r1 = { current: null };
+  const id = bomAttemptId(r1, t, { storage: st, now: 1000 });
+  assert.equal(bomAttemptId({ current: null }, t, { storage: st, now: 2000 }), id, "reopen / reload → same id");
+  assert.notEqual(bomAttemptId({ current: null }, { ...t, serialNo: "S2" }, { storage: st, now: 2000 }), id, "another serial → another attempt");
+  assert.notEqual(bomAttemptId({ current: null }, { ...t, destination: "direct" }, { storage: st, now: 2000 }), id, "another destination → another attempt");
+  assert.notEqual(bomAttemptId({ current: null }, { ...t, userKey: "u2" }, { storage: st, now: 2000 }), id, "another user never gets it");
+  assert.notEqual(bomAttemptId(r1, { ...t, serialNo: "S3" }, { storage: st, now: 2000 }), id, "the same drawer changing its target starts a new attempt");
+  const r2 = { current: null }; bomAttemptId(r2, t, { storage: st, now: 2000 });
+  clearBomAttempt(r2, { storage: st });
+  assert.equal(mem.has(bomAttemptKey(t)), false, "confirmed save drops the stored attempt");
+  assert.notEqual(bomAttemptId({ current: null }, t, { storage: st, now: 3000 }), id, "after a confirmed save the next issue is new");
+  const fresh1 = bomAttemptId({ current: null }, { ...t, bomKey: "M-2" }, { storage: st, now: 1000 });
+  assert.notEqual(bomAttemptId({ current: null }, { ...t, bomKey: "M-2" }, { storage: st, now: 1000 + BOM_ATTEMPT_MAX_AGE_MS + 1 }), fresh1, "a day old → new");
+});
+
 test("[LOCK] BOM issue: a new attempt (drawer opened again / after a confirmed save) gets a new key", async () => {
   fresh();
   await bomPress(9, "att-1");
@@ -141,10 +174,12 @@ test("bomSaveAttempt: stock-derived qty / snapshot left out; the user's own choi
 test("[LOCK] BOMDrawer wiring: one attempt id per issue attempt, passed to the atomic save, dropped after a confirmed save", () => {
   const D = read("src/modules/bom/BOMDrawer.jsx");
   assert.match(D, /const issueAttemptRef = useRef\(null\);/);
-  assert.match(D, /bomSaveAttempt\(\{ attemptId: bomAttemptId\(issueAttemptRef\), bomKey, units, serialNo, destination: finalDest, rackSlot: issueRackSlot, lines: enriched, issueQtys, isChecked: isItemChecked, skipped: skippedCodes \}\)/);
-  assert.match(D, /attempt: bomSaveAttempt\(\{ attemptId: bomAttemptId\(issueAttemptRef\)[^\n]*\}\), createdMachine, onAbortMachine, attemptRef: issueAttemptRef/);
+  assert.match(D, /bomSaveAttempt\(\{ attemptId: bomAttemptId\(issueAttemptRef, \{ userKey, bomKey, serialNo, destination: finalDest \}\), bomKey, units, serialNo, destination: finalDest, rackSlot: issueRackSlot, lines: enriched, issueQtys, isChecked: isItemChecked, skipped: skippedCodes \}\)/);
+  assert.match(D, /attempt: bomSaveAttempt\(\{ attemptId: bomAttemptId\(issueAttemptRef, [^\n]*\}\), createdMachine, onAbortMachine, attemptRef: issueAttemptRef/);
   assert.match(D, /attemptRef: issueAttemptRef, onSaved: \(saved\) => outwardSave\.track\(saved\)/);
   assert.match(read("src/modules/outward/OutwardPage.jsx"), /onAddOutwardAtomic\(bomEntryOf\(data, id\), data\.pending, moves, attempt\)/);
+  assert.match(read("src/modules/outward/OutwardPage.jsx"), /onIssueAtomic=\{onAddOutwardAtomic \? handleBOMIssueAtomic : null\} userKey=\{userKey\}/);
+  assert.match(D, /onIssueAtomic = null, userKey = "", onCreateMachineFirst/);
   assert.match(read("src/modules/outward/handlers.js"), /pending: rows\.map\(pendingToRow\), attempt \}\)/);
 });
 
