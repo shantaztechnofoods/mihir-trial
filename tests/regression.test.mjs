@@ -390,6 +390,8 @@ const AUDIT_EVENT_TYPES = [
   "signature_saved", "signature_used_saved",
   // 2026-12-18 (owner 11:18) — Dispatch + gate pass after Ready (machine-tracker/dispatch.js MACHINE_DISPATCHED, DB 114).
   "machine_dispatched", "machine_dispatch_undone",
+  // 2026-12-24 (owner ~15:40) — pull-back / Undo closes the jobs the cancelled hand-over created (machine-tracker/handlers.js).
+  "pending_item_closed_by_pullback",
 ];
 
 for (const type of AUDIT_EVENT_TYPES) {
