@@ -183,6 +183,9 @@
   .mtf-row-m { grid-column: 2; }
   .mtf-row-act { grid-column: 1 / -1; }
   .mtf-btn { min-height: 52px; font-size: 16px; }
+  /* a button greyed only because the machine is ON HOLD: the card's red ON HOLD banner already says why, in words */
+  .mtf-flow .mt-list-card button:disabled[data-hold-blocked][title]:not([title=""])::after, .mtf-flow .wu-card button:disabled[data-hold-blocked][title]:not([title=""])::after,
+  .mtf-flow .mt-list-card button:disabled[title^="Machine is on hold"]:not([title=""])::after, .mtf-flow .wu-card button:disabled[title^="Machine is on hold"]:not([title=""])::after { content: none; }
   /* phone: the band is a 4 px colour strip on top of the card (the owner's "25 % shorter" phone card stays inside its
      budget); its word is read by screen readers, and the card already says it in words (ON HOLD badge, Awaiting accept pill, timer) */
   .mtf-band { min-height: 0; height: 4px; padding: 0; border-bottom: 0; overflow: hidden; position: relative; }
