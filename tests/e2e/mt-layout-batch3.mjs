@@ -60,9 +60,10 @@ for (const [W, H] of SIZES) {
   await p.locator("[data-mt-jump-rack]").click({ timeout: 4000 }).catch(() => {}); await p.waitForTimeout(1200);
   const rack = await topOf(p, "[data-mt-rack-section]");
   ok(`${W} admin: tapping Rack puts the Production Rack View in the viewport, under the header`, inView(rack), JSON.stringify(rack));
-  // sections keep their order (owner rule: never reorder)
-  const order = await p.evaluate(() => ["[data-mt-search]", "[data-mt-today]", "#mt-bom-section", "[data-mt-nav]", "[data-delay-card]", "[data-mt-rack-section]", "[data-view-header]"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
-  ok(`${W} admin: section order unchanged (search, Today, Issue a BOM, tiles, delay, rack, list)`, order.every((y) => y != null) && order.every((y, i) => i === 0 || y > order[i - 1]), JSON.stringify(order));
+  // sections keep ONE fixed order. 2026-12-24 16:30 (owner: "पूरा मशीन ट्रैकर मुझे ए टू जेड बना के दो … ऑपरेशन स्मूथ से लेके सब कुछ",
+  // MT world-class P1): Factory line → Needs action → search → tiles → list → Production Rack View → Issue a BOM → Today → delay reasons.
+  const order = await p.evaluate(() => ["[data-mtf-line]", "[data-mtf-needs]", "[data-mt-search]", "[data-mt-nav]", "[data-view-header]", "[data-mt-rack-section]", "#mt-bom-section", "[data-mt-today]", "[data-delay-card]"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
+  ok(`${W} admin: one section order (Factory line, Needs action, search, tiles, list, rack, Issue a BOM, Today, delay)`, order.every((y) => y != null) && order.every((y, i) => i === 0 || y > order[i - 1]), JSON.stringify(order));
   // 4. rack reason once per rack model
   const rk = await p.evaluate(() => {
     const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden"; };

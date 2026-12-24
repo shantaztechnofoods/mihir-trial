@@ -1,5 +1,5 @@
-// src/modules/machine-tracker/MtFlow.jsx — Machine Tracker world-class P1 (owner 2026-12-24 16:30: "पूरा मशीन ट्रैकर
-// मुझे ए टू जेड बना के दो … ऑपरेशन स्मूथ से लेके सब कुछ"). DISPLAY ONLY — no store, no write, no rule:
+// src/modules/machine-tracker/MtFlow.jsx — Machine Tracker world-class P1 (owner 2026-12-24 16:30: build the whole
+// Machine Tracker A to Z, smooth operation and everything). DISPLAY ONLY — no store, no write, no rule:
 //   <FactoryLine>  one box per stage (On rack · Assembly · Mechanical · Electrical · Trial · Ready). A tap sets the
 //                  SAME filter / department button the page already has and scrolls to the list; the box number is
 //                  the length of that list (mtFlow.js factoryStages).

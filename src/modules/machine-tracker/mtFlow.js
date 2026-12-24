@@ -1,5 +1,5 @@
-// src/modules/machine-tracker/mtFlow.js — Machine Tracker "world-class P1" (owner 2026-12-24 16:30: "पूरा मशीन ट्रैकर
-// मुझे ए टू जेड बना के दो … ऑपरेशन स्मूथ से लेके सब कुछ"). DISPLAY ONLY: no store, no write, no rule.
+// src/modules/machine-tracker/mtFlow.js — Machine Tracker "world-class P1" (owner 2026-12-24 16:30: build the whole
+// Machine Tracker A to Z, improve it a lot, smooth operation and everything). DISPLAY ONLY: no store, no write, no rule.
 //   * factoryStages — the "Factory line" strip: one box per stage. Every number is the LENGTH of the list the page
 //     already draws when that box is tapped (the same `active` / `completed` / `onRackMachines` lists, the same
 //     activeDeptOf grouping as the department buttons), so a box can never say 4 and open 3.
@@ -10,6 +10,7 @@
 // Tested by tests/mtFlow.test.mjs.
 import { activeDeptOf, ACTIVE_DEPTS } from "./activeGroups.js";
 import { openJobsBlockingReady } from "./readyRules.js";
+import { formatDuration } from "../../utils/handoverLogic.js";
 
 export const FLOW_DEPTS = ACTIVE_DEPTS;   // Assembly · Mechanical · Electrical · Trial
 const NEXT = { Assembly: "Mechanical", Mechanical: "Electrical", Electrical: "Trial", Trial: "Ready" };
@@ -30,16 +31,12 @@ export function fmtDayTime(x) {
   const t = new Date(x).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: IST }).toLowerCase();
   return `${day}, ${t}`;
 }
-/** "35 min" · "5 h" · "3 days" since x. Empty for no / bad date. */
+/** Time since x in the house format (formatDuration: "35m" · "5h 10m" · "3 days 2 h"). Empty for no / bad date. */
 export function ago(x, now = Date.now()) {
   if (!x) return "";
   const t = new Date(x).getTime();
   if (Number.isNaN(t)) return "";
-  const min = Math.max(0, Math.round((now - t) / 60000));
-  if (min < 60) return `${min} min`;
-  const h = Math.round(min / 60);
-  if (h < 48) return `${h} h`;
-  return `${Math.round(h / 24)} days`;
+  return formatDuration(Math.max(0, (now - t) / 60000));
 }
 
 /** Hand-overs that are coming INTO a department (sent, released, not yet accepted). */

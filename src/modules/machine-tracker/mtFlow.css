@@ -1,5 +1,5 @@
-/* src/modules/machine-tracker/mtFlow.css — Machine Tracker world-class P1 (owner 2026-12-24 16:30: "पूरा मशीन ट्रैकर
-   मुझे ए टू जेड बना के दो … ऑपरेशन स्मूथ से लेके सब कुछ"). ONE new file, no !important stacking on old layers.
+/* src/modules/machine-tracker/mtFlow.css — Machine Tracker world-class P1 (owner 2026-12-24 16:30: build the whole
+   Machine Tracker A to Z, smooth operation and everything). ONE new file, no !important stacking on old layers.
    Tokens alias the app's --p-* palette (mt-25/visual-design.md): one meaning per colour —
    green = moving / the main move · amber = waiting · red = late / ON HOLD · blue = selected / focus.
    Type: 12 meta · 14 body · 16 card title · 20 section · 32 big numbers. Weights 400 / 600 / 700.
@@ -169,8 +169,8 @@
   .mtf-staff .wu-staff { display: flex; flex-direction: column; gap: 12px; }
   .mtf-staff .wu-staff > * { order: 30; margin-top: 0; }
   .mtf-staff .wu-staff-hero { display: contents; }
-  /* the route line in the page header repeats the route counter below it: on a worker phone it is left out */
-  .mt-premium:has(.mtf-staff) .page-header p { display: none; }
+
+
   .mtf-staff .wu-hero-row { order: 1; }
   .mtf-staff .wu-hero-k, .mtf-staff .wu-hero-name { font-size: 13px; }
   .mtf-staff .wu-hero-dept { font-size: 22px; }

@@ -1807,7 +1807,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       </div>
       </div>
 
-      <Topbar title="Machine Tracker" subtitle={staffMode ? "Rack → Assembly → Mechanical → Electrical → Trial → Ready" : `${active.length} in production · ${lateNow.filter((m) => !onHold.some((x) => String(x.id) === String(m.id))).length} late · ${onHold.length} on hold · ${completed.length} ready`}>{/* 2026-12-24 16:30 (owner, MT P1): the admin header says the factory state in one line */}
+      <Topbar title="Machine Tracker" subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready">
         {/* 2026-10-31 — the Report Center opens from here (no sidebar entry). */}
         {/* 2026-11-03 — one Reports menu: the four PDF reports, plus the full
             Report Center link inside it. */}
@@ -1865,7 +1865,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </div>
       )}
 
-      <div className={`p-4 sm:p-6 space-y-5 mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (mtFlow.css) */}
+      <div className="p-4 sm:p-6 space-y-5">
+      <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (mtFlow.css) */}
         {!staffMode && <FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} />}
         {!staffMode && <NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} acts={{
@@ -4392,6 +4393,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         )} />}
         {!staffMode && mtTab === "production" && <DispatchPanel machineLog={machineLog} api={dispatchApi} />}{/* 2026-12-18 (owner 11:18): Dispatched section, collapsed */}
 
+      </div>{/* data-mtf-flow */}
       </div>
 
       <div className="mt-sheet-host" style={{ display: "contents" }}>
