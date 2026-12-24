@@ -68,6 +68,7 @@ Production flow after the BOM is issued: Active Builds, the Production Rack View
 | `failText.js` (2026-12-16 copy polish #671: the body text of a failure toast — a permission / sign-in refusal from the server says "This action is not available. Tell your admin.", a real handler message is shown as it is, no message says "Check your internet and try again."; pure) | 21 |
 | `mtGuards.js` (2026-12-07 guards, hunt findings 3/5/8: cancelled-link repair, Ready needs the certificate, second acceptor; pure, DB injected) | 91 |
 | `readyRules.js` (2026-12-09 owner: an open pending job refuses Trial → Ready only — card button, Finish & Transfer, Accept into Ready; pure. 2026-12-09 14:08: no new pending job at Accept into Ready) | 49 |
+| `mtBugsA1224.js` + `pullBackJobs.js` + `pullBackRule.js` (2026-12-24, owner ~15:40 "fix the mistakes as you go"): `certModalSeed` — Finish → Ready opens the saved certificate; `cardTimerAt` / `cardTimerLate` — card timer frozen at the send, red only by the Late list rule; `pullBackJobsToClose` + `closePullBackJobs` — pull-back / Undo closes (never deletes) the jobs the cancelled send created. Test `tests/mtBugsA1224.test.mjs` | 62 + 46 |
 | `useIdleReady.js` (moved verbatim from MachinePage.jsx, 2026-12-07) | 29 |
 | `ReadyCard.jsx` + `readyCard.css` (2026-12-16, owner: one Machine Ready card after THIS user accepts into Ready) | 52 |
 | `readyCardFacts.js` (read-only facts for the Ready card; opens it after the appreciation overlay) | 53 |

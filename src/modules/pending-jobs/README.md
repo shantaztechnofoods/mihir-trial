@@ -21,6 +21,7 @@ Shared pieces for pending jobs / issues (kinds fault and owed): the editable row
 | `calledJobs.js` (2026-12-14 owner 11:57: who sees a called department — MT bell / panel, staff list, main bell "Department called") | 63 |
 | `calledForMachine.js` (2026-12-18 owner 10:59: one selector for the Called button and the card's View pending sheet — `calledScopeDepartments`, `calledJobsForMachine`) | 28 |
 | `partArrived.js` (2026-12-14 owner 17:58: main bell "Part arrived for <BOM> <serial>: <item> × qty — collect from Store" — an owed part / BOM-short line now covered by stock, shared out oldest first; holding department + Admin) | 94 |
+| `partFromStore.js` (2026-12-24, owner ~15:40: Part received on a part already in stock → Issue now, not a second inward; `partReceiveRoute`, `stockOfCode`, `partInStoreText`; pure) | 34 |
 | `jobChecklist.js` (2026-12-15 owner item 5: pure helpers of the checklist drawer — short title, one muted line, which rows may be ticked, run the existing done handler once per ticked row) | 85 |
 | `JobChecklist.jsx` (2026-12-15 owner item 5: the Mark jobs done drawer as a checklist — header with machine + serial once, rows, sticky bar wiring) | 120 |
 | `JobDetailLines.jsx` (2026-12-15 owner item 5: one job's detail lines — part × qty, critical option, Outward check points, history; moved unchanged from MachinePage.jsx) | 40 |

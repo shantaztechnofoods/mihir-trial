@@ -22,6 +22,7 @@
     "BomTrialReportStep",
     "BomTrialSteps",
     "DeptDurationFields",
+    "ONE_SERIAL_ONE_MACHINE",
     "RackStatusNote",
     "SerialBackGuard",
     "bomDroppedMessage",
@@ -34,6 +35,7 @@
     "durationsFormFrom",
     "durationsStoreFrom",
     "groupByRack",
+    "issueUnits",
     "splitLocation",
     "validateDurationsForm"
   ],

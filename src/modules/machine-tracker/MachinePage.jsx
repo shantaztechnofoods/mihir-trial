@@ -74,6 +74,7 @@ import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft
 import { settleSave, isBusyResult, showOwnToast, acceptBusyAnswer, withBusy } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
+import { certModalSeed, cardTimerAt, cardTimerLate } from "./mtBugsA1224.js"; import { partReceiveRoute, stockOfCode, partInStoreText } from "../pending-jobs/index.js";   // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"): MT bug fixes A
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
 import { joinedGroupWaitMessage } from "./machineJoinView.js"; import { hasFreshGroup, ensureGroupMembers, withGroupMembers } from "./groupMembersCache.js";   // 2026-12-21 (owner 12-18 19:08): a joined group goes to Ready only when every machine is accepted in Trial
 import { TrialGroupBadge } from "./TrialGroupControls.jsx";   // 2026-12-21 13:36 (owner): the joined line on the My work cards too
@@ -1369,6 +1370,19 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </button>
       )}
   </>);
+  // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"; MT-25 pending-jobs finding 1): Part received on a part that is
+  // already in the store issues it from stock with the existing Issue now handler (stock −qty once, outward row, job
+  // completed) instead of booking it into stock a second time; a user who cannot issue stock is told to ask Stores
+  // (partFromStore.js). "Came straight from the supplier" keeps the old Part received for a genuine new delivery.
+  const recvRouteOf = (p, fromSupplier) => partReceiveRoute({ job: p, stock: stockOfCode(items, p.itemCode), canIssue: !!onIssuePendingPart && canDo("outward", "bom"), fromSupplier: !!fromSupplier });
+  const issueFromStore = async (p, m, partName, route) => {
+    if (route === "stores") { setJobAction((prev) => prev ? { ...prev, error: partInStoreText(p.qty, stockOfCode(items, p.itemCode), partName) } : prev); return; }
+    setJobAction((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
+    const ri = await settleSave(() => onIssuePendingPart(p.id), "Could not issue.");
+    if (!ri || ri.success === false) { setJobAction((prev) => prev ? { ...prev, busy: false, error: failText(ri) } : prev); return; }
+    setJobAction(null);
+    showToast(`${partName} × ${p.qty} issued from store`, ri.partial ? ri.error : `${m?.serialNo || m?.bomKey || ""} — stock deducted once, job completed`);
+  };
   // 2026-12-15 (owner item 5) — drawer checklist (JobChecklist.jsx); a tick only where the per-row done button shows (same canCompleteJob gate).
   const pickFor = (st) => (sameId(st.mid, jobsDrawer) ? st : { mid: jobsDrawer, ids: [], open: [] });
   const setPick = (fn) => setJobsPick((prev) => ({ ...fn(pickFor(prev)), mid: jobsDrawer }));
@@ -3737,15 +3751,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           const dept = machine.currentDepartment || machine.stage;
                           const cfg = (machine.deptDurations && machine.deptDurations[dept]) || workflow.dept_durations[dept];
                           const target = (cfg && cfg.minutes) || 0;
-                          const t = machineDeptTimer(machine, target, nowTick);
+                          const cardH = machineHandover(machine);   // 2026-12-24 (owner ~15:40): sent / on the rack → the sending department's time is frozen at the send
+                          const tDept = machineDeptTimer(machine, target, cardTimerAt(cardH, nowTick));
+                          const cardLate = cardTimerLate({ handover: cardH, awaitingRelease: isAwaitingRelease(cardH), acceptLate: !!cardH && acceptLateNow(cardH), isOverrun: tDept.isOverrun });   // = todayLate, the Late list's rule
+                          const t = { ...tDept, isOverrun: cardLate && tDept.isOverrun };   // red "late" only when the Late list counts it
                           const closedToday = isClosedDay(nowTick);
                           const due = t.deadlineMs ? new Date(t.deadlineMs) : null;
                           const dueTxt = due ? `${fmtDate(due)} ${due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
                           return (
                             <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
-                              <span className={`mt-card-timer font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun ? ` · due ${dueTxt}` : ""}`}
-                                    style={t.isOverrun ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
-                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(target), over: formatDuration(t.overrunMinutes), late: !!t.isOverrun, paused: !!closedToday })}{/* 2026-12-17 11:15 (owner): plain-English late chip, same numbers */}
+                              <span className={`mt-card-timer font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} data-card-timer-late={cardLate ? "" : undefined} data-card-timer-sent={cardH ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}${cardH ? (isAwaitingRelease(cardH) ? "Finished · waiting release from the rack · " : `Sent to ${cardH.toDepartment || "the next department"} · `) : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun && !cardH ? ` · due ${dueTxt}` : ""}`}
+                                    style={cardLate ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
+                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(target), over: formatDuration(t.overrunMinutes), late: !!t.isOverrun, paused: !!closedToday })}{cardLate && !t.isOverrun ? " · accept late" : ""}{/* 2026-12-17 11:15 (owner): plain-English late chip, same numbers */}
                               </span>
                               {/* 2026-11-03 — said once, next to the Today line; kept here (hidden) as the per-card hook. */}
                               {closedToday && <span data-card-closed-day className="mt-closed-chip font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}>⏸ paused — closed day</span>}
@@ -4885,6 +4902,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         // can be less than what is pending; the rest stays pending). Only that
         // quantity goes into stock, and every receipt is kept as its own record.
         const remaining = pendingItemRemaining(p);
+        const recvRoute = isReceive && !p.receivedAt ? recvRouteOf(p, jobAction.fromSupplier) : "receive";   // 2026-12-24 (owner ~15:40): part already in the store → Issue now
         const qtyText = jobAction.qtyText ?? (remaining != null ? String(remaining) : "");
         const recvQty = Number(qtyText);
         const qtyProblem = !isReceive ? "" : (qtyText === "" || !Number.isFinite(recvQty) || recvQty <= 0) ? "Enter the quantity that was actually received."
@@ -4904,6 +4922,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ...(outwardLog || []).flatMap((e) => (e.items || []).flatMap((it) => (it.criticalInput?.serials) || [])),
         ].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean));
         const serialProblem = (() => {
+          if (recvRoute !== "receive") return "";   // 2026-12-24: issued from store — no receipt form
           const filled = serials.slice(0, serialCount).filter(Boolean);
           const lower = filled.map((x) => x.toLowerCase());
           if (new Set(lower).size !== lower.length) return "Each unit needs a different serial number.";
@@ -4916,7 +4935,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           }
           return "";
         })();
-        const recvMissing = !isReceive || p.receivedAt ? "" : receiveMissing({ req, qtyOk: !qtyProblem, serialsFilled: serialProblem ? 0 : serialCount, serialsNeeded: serialCount, okTicked: !!jobAction.verified, receiverName, signatureSvg: sigSvg });
+        const recvMissing = !isReceive || p.receivedAt || recvRoute !== "receive" ? "" : receiveMissing({ req, qtyOk: !qtyProblem, serialsFilled: serialProblem ? 0 : serialCount, serialsNeeded: serialCount, okTicked: !!jobAction.verified, receiverName, signatureSvg: sigSvg });
         const receiveReady = !isReceive || p.receivedAt || (!qtyProblem && !serialProblem && !recvMissing);
         const receiveWhy = !isReceive || receiveReady ? "" : (qtyProblem || serialProblem || RECEIVE_MISSING_TEXT[recvMissing] || "");
         // 2026-11-03 — Work completed (work / comment jobs) needs a remark; a
@@ -4932,6 +4951,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         };
         const submit = async () => {
           if (jobAction.busy) return;
+          if (recvRoute !== "receive") { await issueFromStore(p, m, partName, recvRoute); return; }
           if (isReceive && !receiveReady) { setJobAction((prev) => prev ? { ...prev, error: receiveWhy } : prev); flagMissing(); return; }
           if (partNotReceived) { setJobAction((prev) => prev ? { ...prev, error: "A part job is completed by receiving the part — use Part received." } : prev); return; }
           if (remarkMissing) { flagMissing(); return; }
@@ -4974,10 +4994,25 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 {p.itemCode && <div className="text-[10.5px] text-slate-500 mt-0.5">Part <span className="font-mono font-bold text-slate-700">{p.itemCode}</span>{p.itemName ? ` · ${p.itemName}` : ""}{p.qty != null ? ` · qty ${p.qty}` : ""}</div>}
                 <JobHistory item={p} users={allUsers} compact />
               </div>
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <p className="text-[11px] text-slate-600 mb-2">Records the part arriving for this machine. When the full quantity has arrived, the job is completed.</p>
               )}
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRouteOf(p, false) !== "receive" && (() => { const storeStock = stockOfCode(items, p.itemCode); return (   /* 2026-12-24 (owner ~15:40): already in the store — issued from stock, not received again */
+                <div data-receive-in-store={recvRoute} className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(180,83,9,0.06)", border: "1px solid rgba(180,83,9,0.35)" }}>
+                  <div className="text-[12px] font-bold" style={{ color: "#92400e" }}>
+                    {jobAction.fromSupplier ? "Recorded as a new delivery from the supplier with Part received below (the received quantity is added to stock)."
+                      : recvRoute === "issue" ? `Already in the store (${storeStock} in stock) — stock goes down once, it is not added again.`
+                      : `Already in the store (${storeStock} in stock): ask Stores to press "Issue now" for this machine.`}
+                  </div>
+                  {recvRoute === "issue" && <div data-receive-issue-line className="mt-1.5 text-[14px] font-black text-slate-900">Issues {p.qty} from stock</div>}
+                  <label className="mt-2 flex items-center gap-2 text-[12px] font-semibold text-slate-700" style={{ minHeight: 44 }}>
+                    <input type="checkbox" data-receive-from-supplier checked={!!jobAction.fromSupplier} disabled={jobAction.busy}
+                           onChange={(e) => setJobAction((prev) => prev ? { ...prev, fromSupplier: e.target.checked, error: "" } : prev)} style={{ width: 20, height: 20 }} />
+                    Came straight from the supplier (a new delivery, not from the store)
+                  </label>
+                </div>
+              ); })()}
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <div data-receive-qty-box className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(37,99,235,0.05)", border: "1px solid rgba(37,99,235,0.3)" }}>
                   <div className="text-[11px] text-slate-600 mb-1.5">
                     {p.qty != null
@@ -5000,7 +5035,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {qtyProblem && jobAction.tried && <div data-receive-qty-error className="text-[10.5px] font-semibold mt-1" style={{ color: "#dc2626" }}>{qtyProblem}</div>}
                 </div>
               )}
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <div data-receive-verify={critical ? inputType : "normal"} className="rounded-lg px-3 py-2.5 mb-3 space-y-2" style={{ background: critical ? "rgba(239,68,68,0.05)" : "rgba(21,128,61,0.05)", border: `1px solid ${critical ? "rgba(239,68,68,0.3)" : "rgba(21,128,61,0.3)"}` }}>
                   <div className="text-[11px] font-black" style={{ color: critical ? "#b91c1c" : "#15803d" }}>
                     {critical ? `CRITICAL ITEM · ${inputType === "serial" ? "serial number per unit" : "physical verification"}` : "Physical receipt check"}
@@ -5059,7 +5094,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </div>
               )}
               {/* 2026-12-14 (owner 11:57) — who received the part, and their signature. */}
-              {isReceive && !p.receivedAt && <ReceiveSignBlock receiverName={receiverName} sigSvg={sigSvg} busy={!!jobAction.busy} onName={(v) => setJobAction((prev) => prev ? { ...prev, receiver: v, error: "" } : prev)} onSig={(v) => setJobAction((prev) => prev ? { ...prev, sigSvg: v, error: "" } : prev)} />}
+              {isReceive && !p.receivedAt && recvRoute === "receive" && <ReceiveSignBlock receiverName={receiverName} sigSvg={sigSvg} busy={!!jobAction.busy} onName={(v) => setJobAction((prev) => prev ? { ...prev, receiver: v, error: "" } : prev)} onSig={(v) => setJobAction((prev) => prev ? { ...prev, sigSvg: v, error: "" } : prev)} />}
               {!isReceive && (p.itemCode || p.itemName) && !p.receivedAt && (
                 <p className="text-[11px] font-bold mb-2" style={{ color: "#b45309" }}>This part has not been recorded as received. Mark it completed only if the work is actually done.</p>
               )}
@@ -5319,7 +5354,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           nowTick={nowTick}
           workflow={workflow}
           busy={transferBusy}
-          initialCert={trialCertModal.editOnly ? (trialCertModal.machine.trialCertificate || null) : null}
+          initialCert={certModalSeed(trialCertModal, trialGroupMembers(machineLog, trialCertModal.machine))}   /* 2026-12-24 (owner ~15:40): Finish → Ready opens the saved certificate (mtBugsA1224.js) */
           editOnly={!!trialCertModal.editOnly}
           company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog}
           onClose={() => !transferBusy && setTrialCertModal(null)}
