@@ -53,7 +53,7 @@ import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
-import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
+import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts, readyLoginSummary, machinesInReady } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
 import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
 import { canSeePartsBlocking } from "./partsBlockingGate.js";
@@ -1284,6 +1284,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const lateNowCount = lateNow.length;
   const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
   const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
+  // 2026-12-24 (owner 10:07, leftovers 2 / MT audit N5): a Ready department login's header counts the machines in Ready
+  // with the ONE Ready rule (isReadyNow), like its "Ready machines" list; admin-only Trial → Ready hand-overs = "N coming".
+  const readyLoginHead = !isProdHead && myDepartments.includes("Ready");
+  const ownSummaryHead = readyLoginHead ? readyLoginSummary(ownSummaryOne, ownRows, machinesInReady(machineLog).length) : ownSummaryOne;
   const [partPick, setPartPick] = useState(null);   // item 7: { code, ids } of the part tapped in "Parts machines are waiting for"
   const showPartsBlocking = canSeePartsBlocking({ isAdmin: isAdminUser, isHead: isDeptHead || isProdHead, canReceiveParts: !!canDo("inward", "submit") });
   // Merged into "My work today" when that panel shows (never two lines):
@@ -1877,7 +1881,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
           <MyWorkPanel renderJoined={(jm) => <TrialGroupBadge machine={jm} machineLog={machineLog} bomDefs={bomDefs} />} today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
-                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
+                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryHead} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
@@ -3704,7 +3708,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     {!isFloorLogin && (
                     <CardStepper dispIdx={dispIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} machineStage={machine.stage} finished={!!isComplete} />
                     )}
-                    <JourneyRow machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 (owner 11:13 / 11:22): time in each department + History PDF (admin / heads) */}
+                    <JourneyRow noPdf={!!isComplete} machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 (owner 11:13 / 11:22): time in each department + History PDF (admin / heads) */}{/* 2026-12-24 (owner 10:07, leftovers 1): on a Ready card the History PDF button moves to the grey "Documents" row below */}
 
                     {/* 2026-12-14 (owner 11:54 / 11:57) — a full-width red ON HOLD banner (department, reason, who, since) and the checklist remarks travelling with the machine. */}
                     {!isComplete && cardHold && <HoldBanner hold={cardHold} mid={machine.id} />}
@@ -3976,6 +3980,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <LeadIcon e="📄" />Customer report
                         </button>
                       )}
+                      {isComplete && <JourneyRow placement="docs" machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />}{/* 2026-12-24 (owner 10:07, leftovers 1): Ready card — History PDF in the grey "Documents" row (same button, same gate) */}
                       <MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
                       <button onClick={() => setExpanded(isExpanded ? null : machine.id)} data-card-history={machine.id} data-act="records"
                               className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">

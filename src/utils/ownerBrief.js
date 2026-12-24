@@ -26,6 +26,7 @@
 // are handed in by the Dashboard: `productionOverview` (dashboard/dashboardStats.js) and
 // `isCountedPO` + `poAmount` (analytics/poAnalytics.js). Without them their lines show "—".
 import { readyAtOf, isReadyMachine } from "./readyPopup.js";
+import { isReadyNow } from "./readyRule.js";   // 2026-12-24 (leftovers 3): the ONE Ready rule
 import { readDeptWorkflowSettings, machineDeptTimer, localDateKey } from "./handoverLogic.js";
 import { toIstIsoDate } from "./vendorOnTime.js";
 
@@ -59,6 +60,19 @@ export function readyOnDay(machineLog, dayKey) {
   let n = 0;
   for (const m of machineLog) {
     if (!isReadyMachine(m)) continue;
+    const at = readyAtOf(m);
+    if (at != null && localDateKey(at) === dayKey) n += 1;
+  }
+  return n;
+}
+
+// 1b. 2026-12-24 (owner 10:07, leftovers 3): the Owner Brief's "machines made Ready today" uses the Dashboard's
+// "ready today" rule — became Ready that day AND still Ready (utils/readyRule.js isReadyNow: not dispatched), so a
+// machine dispatched today is no longer counted. readyOnDay above is kept unchanged for the 7-day history line.
+export function readyNowOnDay(machineLog, dayKey) {
+  let n = 0;
+  for (const m of machineLog) {
+    if (!isReadyNow(m)) continue;
     const at = readyAtOf(m);
     if (at != null && localDateKey(at) === dayKey) n += 1;
   }
@@ -155,8 +169,8 @@ export function computeOwnerBrief({ items, pos, machineLog, handovers, pendingHa
   const machines = list(machineLog), poList = list(pos);
   const snap = yesterday && typeof yesterday === "object" ? yesterday : {};
 
-  const readyToday = machines ? readyOnDay(machines, today) : null;
-  const readyYesterday = machines ? readyOnDay(machines, yKey) : null;
+  const readyToday = machines ? readyNowOnDay(machines, today) : null;   // 2026-12-24 (leftovers 3): Dashboard "ready today" rule
+  const readyYesterday = machines ? readyNowOnDay(machines, yKey) : null;
 
   const late = machines && typeof productionOverview === "function"
     ? lateNow({ machineLog: machines, handovers: list(handovers) || [], pendingHandoverItems: list(pendingHandoverItems) || [], settings, now, isOpenJob, productionOverview }) : null;
