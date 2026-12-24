@@ -1,6 +1,6 @@
 // src/modules/bom/BOMDrawer.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import ItemSearchSelect from "../../shared/components/ItemSearchSelect.jsx";
 import { receivedPoRates, bomCostLines, bomCostSummary, validateBomLines, formatINR } from "../../utils/bomCost.js";
@@ -19,7 +19,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
-import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
+import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
@@ -84,7 +84,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   const [showCriticalPanel,  setShowCriticalPanel]  = useState(false);
   const [renameErr,    setRenameErr]    = useState(""); const [editTab, setEditTab] = useState("details");   // editTab = BOM edit tab, kept while the drawer is open (owner 2026-12-14 17:47)
   const [issuing,      setIssuing]      = useState(false); const outwardSave = useOutwardSaveGuard(onClose);   // stays open "Not saved — retry"
-  const issueLock = useInFlightLock(); const [issueQtyErr, setIssueQtyErr] = useState({});   // 2026-12-07 F2 one-commit lock · F5/F6 issue-box errors
+  const issueLock = useInFlightLock(); const [issueQtyErr, setIssueQtyErr] = useState({}); const issueAttemptRef = useRef(null);   // issueAttemptRef: fix/stock-retry-keys-1224, one id per issue attempt (bomAttemptId)   // 2026-12-07 F2 one-commit lock · F5/F6 issue-box errors
   const backGuard = useBackGuard({ active: canIssueStock, dirty: true, busy: issuing, onLeave: onClose });   // F1 phone Back asks "Discard this entry?"
   const [addCode,      setAddCode]      = useState("");
   const [addBaseQty,   setAddBaseQty]   = useState("1");
@@ -642,7 +642,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       createdMachine = mr.machine || null;
     }
     const issuePayload = { bomKey, label: bom.label, units, issued, pending, note: issueNote, date: fmtDate(new Date()), serialNo, destination: finalDest, deptDurations, rackSet: rackSet || null, rackSlot: finalDest === "rack" ? (rackSet ? rackSet.slotId : slot) : null, extraPending: extraJobs, issueId, machineId: createdMachine ? createdMachine.id : null };
-    if (await tryAtomicIssue({ onIssueAtomic, moves, payload: issuePayload, createdMachine, onAbortMachine, onSaved: (saved) => outwardSave.track(saved), onFailed: (msg, err) => { setIssuing(false); issueLock.releaseAfterRender(); onStockIssueFailed?.(bomKey, [err]); setCriticalErr(msg); setShowCPBrief(true); } })) return;   // 2026-12-21 (116, weak point 1): one atomic save (atomicIssue.js); false = local / no 116 → the old moves below
+    if (await tryAtomicIssue({ onIssueAtomic, moves, payload: issuePayload, attempt: bomSaveAttempt({ attemptId: bomAttemptId(issueAttemptRef), bomKey, units, serialNo, destination: finalDest, rackSlot: issueRackSlot, lines: enriched, issueQtys, isChecked: isItemChecked, skipped: skippedCodes }), createdMachine, onAbortMachine, attemptRef: issueAttemptRef, onSaved: (saved) => outwardSave.track(saved), onFailed: (msg, err) => { setIssuing(false); issueLock.releaseAfterRender(); onStockIssueFailed?.(bomKey, [err]); setCriticalErr(msg); setShowCPBrief(true); } })) return;   // 2026-12-21 (116, weak point 1): one atomic save (atomicIssue.js); false = local / no 116 → the old moves below
     // Run the deductions and wait for every answer.
     const results = await Promise.all(moves.map((m) =>
       Promise.resolve(handleUpdateStock(m.category, m.code, -m.qty, `BOM: ${bomKey}`))

@@ -91,10 +91,16 @@ export async function sessionUserId(client = getSupabase) {
 // callAtomic. A confirmed answer (saved or duplicate) drops the record; a refusal keeps it (nothing
 // was saved and the database rolled the key back too); local mode / no 116 ({ missing }) leaves
 // nothing behind.
-export async function saveOnce({ call, newKey, client = getSupabase, fn, kind, sub, args, opts = {} }) {
+// stable (fix/stock-retry-keys-1224, 2026-12-24): when the screen passes it, the fingerprint is built
+// from it instead of from args. The BOM drawer passes its attempt (attempt id + BOM, serial, target and
+// the user's chosen lines — never the issue / pending qty worked out from live stock), so a stock
+// reload between two presses of the SAME attempt keeps the SAME key. The Inward page passes its
+// form-fill attempt id with the args, so a new entry with the same values is a new key even when an
+// older attempt's answer was lost. Without stable: exactly the old fingerprint of args.
+export async function saveOnce({ call, newKey, client = getSupabase, fn, kind, sub, args, opts = {}, stable = null }) {
   const scope = stockSaveScope(kind, await sessionUserId(client), sub);
   const store = opts.storage === undefined ? {} : { storage: opts.storage };
-  const key = stockSaveKeyFor(scope, stockSaveFingerprint(args), () => newKey(kind), store);
+  const key = stockSaveKeyFor(scope, stockSaveFingerprint(stable == null ? args : stable), () => newKey(kind), store);
   const r = await call(fn, { p_client_ref: key, ...args }, opts);
   if (r.missing) clearStockSaveAttempt(scope, store);
   else if (r.success) confirmStockSave(scope, key, store);
