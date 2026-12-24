@@ -19,9 +19,9 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
-import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId, closeBomAttempt } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
+import { issueUnits } from "./issueUnits.js"; import { BomUnitsFixed } from "./BomUnitsFixed.jsx"; import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId, closeBomAttempt } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 
-export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, userKey = "", onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
+export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, userKey = "", onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
   outwardLog = [], bomDefs = {}, onSaveTrialTemplate = null, onSetTrialLinks = null, onSetJoinPair = null,   // 2026-12-14 (owner 14:07): + BOM edit → Trial report / Linked machines (migration 105)
   // 2026-10-22 — navigate to another page (e.g. Inventory from the Critical
@@ -51,7 +51,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   // outward.editBOM; Issue Stock needs outward.bom AND a serial number
   // (the "Open BOM" serial/confirm path). A drawer opened without a serial
   // (e.g. from "Edit BOM") can never issue stock.
-  canDo = () => false }) {
+  canDo = () => false }) { const units = issueUnits({ units: unitsIn, serialNo, rackSet }); const serialUnitsFixed = !rackSet && !!String(serialNo || "").trim();   // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"): 1 serial = 1 machine — never several machines' stock on one (issueUnits.js)
   const canEditBOM    = canDo("outward", "editBOM");
   const canIssueStock = canDo("outward", "bom") && !!(serialNo && String(serialNo).trim());
   const [editSaving,    setEditSaving]    = useState(false);
@@ -799,7 +799,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             </span>
           )}
           {/* Units stepper — a machine set is always one machine. */}
-          {!rackSet && (
+          {serialUnitsFixed && <BomUnitsFixed />}{!rackSet && !serialUnitsFixed && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.10)" }}>
             <span className="text-[10px] text-slate-400 mr-1">Units</span>
             <button onClick={() => onUnitsChange(Math.max(1, units - 1))} className="w-6 h-6 rounded text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-white/10 transition-all">−</button>

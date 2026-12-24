@@ -41,7 +41,8 @@ const seed = () => {
     { id: 70, machineId: 3, handoverId: 31, department: "Mechanical", stage: "before_dispatch", bomKey: "M-10", submittedAt: h(0.5), templateName: "Before Transfer",
       answers: [{ label: "Paint touch-up", checked: false, remark: "paint short, do in Electrical" }, { label: "Oil level", checked: true }] },
   ]));
-  localStorage.setItem("erp_items", JSON.stringify({ Mechanical: [{ id: 1, code: "GBX", name: "Gearbox", unit: "Nos", stock: 10, min: 1, status: "safe", trend: [10, 10, 10, 10, 10], history: [], isCritical: false }] }));
+  // 2026-12-24 (fix/mt-bugs-a-1224): stock 0 — the Gearbox is a real new arrival. With the store already holding it, Part received now issues it from stock (Issue now) instead of booking it in twice (tests/mtBugsA1224.test.mjs).
+  localStorage.setItem("erp_items", JSON.stringify({ Mechanical: [{ id: 1, code: "GBX", name: "Gearbox", unit: "Nos", stock: 0, min: 1, status: "critical", trend: [0, 0, 0, 0, 0], history: [], isCritical: false }] }));
   localStorage.setItem("erp_dept_ratings", "[]"); localStorage.setItem("erp_attachments", "[]");
   const s = JSON.parse(localStorage.getItem("erp_settings") || "{}");
   s.employeeMembers = [{ id: "r1", name: "Ramesh Patel", active: true, departments: ["Mechanical", "Electrical"] }];

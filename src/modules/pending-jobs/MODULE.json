@@ -37,6 +37,8 @@
     "normalizePendingJob",
     "owedPartLines",
     "partArrivedBellNotifications",
+    "partInStoreText",
+    "partReceiveRoute",
     "pendingItemsProblem",
     "pendingJobActorDepartment",
     "pendingJobNeedsClose",
@@ -44,6 +46,7 @@
     "planFitOnReceipt",
     "runMarkSelectedDone",
     "sameId",
+    "stockOfCode",
     "togglePick"
   ],
   "dependsOn": {

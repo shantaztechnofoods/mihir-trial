@@ -511,6 +511,11 @@
    "raw": 6840,
    "gz": 3276
   },
+  "src/modules/machine-tracker/pullBackJobs.js": {
+   "kind": "page",
+   "raw": 2719,
+   "gz": 1983
+  },
   "src/modules/order-pipeline/POModal.jsx": {
    "kind": "page",
    "raw": 35027,

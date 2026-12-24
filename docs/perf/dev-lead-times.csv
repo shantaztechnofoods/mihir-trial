@@ -8,3 +8,4 @@ date,task,mode,dev_min,test_min,ci_min,review_fix_min,wait_min,trial_ready_at,ow
 2026-12-24,fix/stock-retry-keys-1224 (BOM key per attempt + Inward key per form-fill),FAST,~45(E),,pending,0,0,,,,,,,,client only; no migration
 2026-12-24,fix/leftovers-1224b (Ready card History PDF in Documents; Ready login header; Owner Brief ready today; BOM attempt 30 min; Live CI guards),FAST,~40(E),,pending,0,0,,,,,,,,client + tests only; no migration
 2026-12-24,fix/mt-bugs-b-1224 (MT loading cards; one-shot Dashboard filter; Pending Jobs jump; Active Builds empty texts; banner queue; phone banner dock; sheet 16px),STANDARD,~55(E),,pending,0,0,,,,,,,,client + tests only; no migration
+2026-12-24,fix/mt-bugs-a-1224 (Finish->Ready saved cert; Part received on in-stock part issues from stock; 1 serial = 1 unit; card timer = Late list rule; pull-back closes cancelled send jobs),STANDARD,~55(E),,pending,0,0,,,,,,,,client only; no migration; owner-approved-logic

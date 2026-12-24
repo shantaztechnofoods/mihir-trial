@@ -37,7 +37,8 @@ const seed = () => {
     { id: 51, machineId: 1, description: "Missing part: Washer", itemName: "Washer", itemCode: "", qty: 0, assignedDepartment: "Mechanical", raisedInDepartment: "Stores", kind: "owed", status: "open", raisedAt: ago(90), receivedQty: 0, receipts: [] },
     { id: 52, machineId: 1, description: "Gearbox", itemCode: "GBX", itemName: "Gearbox", qty: 5, assignedDepartment: "Mechanical", raisedInDepartment: "Stores", kind: "owed", status: "open", raisedAt: ago(90), receivedQty: 0, receipts: [] },
   ]));
-  localStorage.setItem("erp_items", JSON.stringify({ Mechanical: [{ id: 1, code: "GBX", name: "Gearbox", unit: "Nos", stock: 10, min: 1, status: "safe", trend: [10, 10, 10, 10, 10], history: [], isCritical: false }] }));
+  // 2026-12-24 (fix/mt-bugs-a-1224): stock 0 — the Gearbox is a real new arrival. With the store already holding it, Part received now issues it from stock (Issue now) instead of booking it in twice (tests/mtBugsA1224.test.mjs).
+  localStorage.setItem("erp_items", JSON.stringify({ Mechanical: [{ id: 1, code: "GBX", name: "Gearbox", unit: "Nos", stock: 0, min: 1, status: "critical", trend: [0, 0, 0, 0, 0], history: [], isCritical: false }] }));
   for (const k of ["erp_checklist_templates", "erp_checklist_responses", "erp_dept_ratings", "erp_attachments", "erp_outward", "erp_pending"]) localStorage.setItem(k, "[]");
 };
 
