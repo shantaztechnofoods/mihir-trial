@@ -3,7 +3,7 @@
 //   1  cold load: loading cards, never "No machines yet" / "No machine is in your department" before data has loaded
 //   2  a Dashboard / Ready-popup filter is one-shot (not replayed on a later sidebar visit)
 //   3  the Pending Jobs tile scrolls to the job board itself, not to the empty view header below the tiles
-//   4  empty Active Builds: "No machines in production right now · N Ready" and "No machine matches 'x' · Clear search"
+//   4  empty Active Builds: "No machines in production right now · N Ready" and "No machine matches 'x' · Clear the search"
 //   5  two arrivals at once → a banner each (queued), one voice line; a deadline banner no longer wipes an arrival
 //   6  the phone banner is fixed above the tab bar (showing / hiding it moves nothing on the page)
 //   7  sheet textareas / selects / inputs are 16 px on a phone (no iPhone zoom)
@@ -64,11 +64,13 @@ test("fix 3: the Pending Jobs jump lands on the job board (data-pending-view) be
   assert.match(MP, /data-pending-view style=\{\{ scrollMarginTop: "max\(140px, calc\(var\(--mtl-head-h, 124px\) \+ 16px\)\)" \}\}/, "lands below the sticky header");
 });
 
-test("fix 4: empty Active Builds names Ready and a search miss offers Clear search (text ≥ 12 px)", () => {
+test("fix 4: empty Active Builds names Ready and a search miss offers Clear the search (text ≥ 12 px)", () => {
   assert.match(MP, /No machines in production right now\{completed\.length > 0 \? ` · \$\{completed\.length\} Ready` : ""\}/);
   assert.match(MP, /onClick=\{\(\) => setFilter\("completed"\)\} className="mt-chip text-\[13px\]" data-mt-empty-ready>Show Ready/);
   assert.match(MP, /No machine matches &lsquo;\{searchQ\.trim\(\)\}&rsquo;/);
-  assert.match(MP, /onClick=\{\(\) => setSearchQ\(""\)\} className="mt-chip text-\[13px\]" data-mt-empty-clear>Clear search/);
+  assert.match(MP, /onClick=\{\(\) => setSearchQ\(""\)\} className="mt-chip text-\[13px\]" data-mt-empty-clear>Clear the search/);
+  // Not the same name as the search box's ✕ (aria-label "Clear search"): one button per accessible name (tests/e2e/mt-search.mjs).
+  assert.doesNotMatch(MP, /data-mt-empty-clear>Clear search</);
   // The old Outward hint stays for a factory with no machines at all.
   assert.match(MP, /Issue a BOM in Outward to add a machine\./);
 });

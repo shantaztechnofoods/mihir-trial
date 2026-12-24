@@ -3567,13 +3567,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
         {/* ── Empty state ── */}
         {/* 2026-12-24 (owner 15:40, MT bugs B fixes 1 + 4): loading cards until the first load has finished; then a
-            search with no match says so (Clear search), and an empty Active Builds while Ready / other machines exist
+            search with no match says so (Clear the search), and an empty Active Builds while Ready / other machines exist
             says "No machines in production right now" instead of "No machines yet". Display only. */}
         {!staffMode && mtTab !== "pending" && tabList.length === 0 && !dataReady && <MtLoadingCards n={3} />}
         {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && searchText && (
           <div className="bg-white border border-slate-200 rounded-xl py-12 text-center" data-mt-empty="search">
             <div className="text-sm font-bold text-slate-900 mb-2">No machine matches &lsquo;{searchQ.trim()}&rsquo;</div>
-            <button type="button" onClick={() => setSearchQ("")} className="mt-chip text-[13px]" data-mt-empty-clear>Clear search</button>
+            <button type="button" onClick={() => setSearchQ("")} className="mt-chip text-[13px]" data-mt-empty-clear>Clear the search</button>
           </div>
         )}
         {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && !searchText && filter === "active" && started.length > 0 && (
