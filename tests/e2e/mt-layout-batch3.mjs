@@ -88,7 +88,9 @@ for (const [W, H] of SIZES) {
     const own = await topOf(p, "[data-staff-dashboard] .wu-card");   // 2026-12-23 (MT audit M3): each machine once — the full card
     ok(`${W} staff: the worker's own machine card is inside the first screen`, own && own.top < H && own.top >= own.headBottom - 2, JSON.stringify(own));
     const chip = await onScreen(p, "[data-mywork] [data-mt-jump-machines]");
-    ok(`${W} staff: "Machines (N) ↓" chip visible on first load`, chip.ok || (chip.top >= 0 && chip.top < H), JSON.stringify(chip));
+    // 2026-12-24 16:30 (owner, MT world-class P1): the worker's first card + main button now sit on the first screen, so the
+    // "Your machines" block with this chip moved lower (with My work today) — it stays on the page, never removed.
+    ok(`${W} staff: "Machines (N) ↓" chip is still on the page (first card already on the first screen)`, chip.why !== "missing" && Number.isFinite(chip.top), JSON.stringify(chip));
     // 3. the arrival banner never covers the page header title (no tap, no scroll since load)
     const ban = await p.evaluate(() => {
       const a = document.querySelector("[data-arrival-banner]"); const t = document.querySelector(".page-header h1");

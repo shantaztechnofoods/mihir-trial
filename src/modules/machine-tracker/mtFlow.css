@@ -9,6 +9,7 @@
   --mtf-go: var(--p-okSolid, #15803d);   --mtf-go-tx: var(--p-okTx, #166534);   --mtf-go-bg: var(--p-okBg, #ecfdf3);
   --mtf-wait: var(--p-warnSolid, #b45309); --mtf-wait-tx: var(--p-warnTx, #92400e); --mtf-wait-bg: var(--p-warnBg, #fef3c7);
   --mtf-stop: var(--p-badSolid, #b91c1c); --mtf-stop-tx: var(--p-badTx, #991b1b); --mtf-stop-bg: var(--p-badBg, #fee2e2);
+  --mtf-go-btn: #15803d;   /* the solid main-move button: same green as the card's Finish / Accept, white text 5:1 in light AND dark */
   --mtf-info: var(--p-ring, #2e50d6);
   --mtf-ink: var(--p-tx1, #0f172a); --mtf-ink-2: var(--p-tx2, #475569);
   --mtf-surface: var(--p-s1, #ffffff); --mtf-surface-2: var(--p-s2, #f8fafc); --mtf-line: var(--p-line, #e2e8f0);
@@ -38,6 +39,7 @@
 .mtf-sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .mtf-h2 { font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; color: var(--mtf-ink); margin: 0; display: inline-flex; align-items: center; gap: 8px; }
 .mtf-hint { font-size: 13px; color: var(--mtf-ink-2); }
+.mtf-jump { margin-left: auto; display: inline-flex; }
 .mtf-count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); font-size: 13px; font-weight: 700;
   display: inline-flex; align-items: center; justify-content: center; }
 .mtf-count.is-zero { background: var(--mtf-go-bg); color: var(--mtf-go-tx); }
@@ -84,6 +86,14 @@
 .mtf-line-row.is-moving .mtf-conveyor { opacity: 1; animation: mtf-conveyor 4.8s linear infinite; }
 @keyframes mtf-conveyor { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
 
+/* narrow laptops / tablets: two rows of three, so a stage name never runs into the next box */
+@media (min-width: 768px) and (max-width: 1179px) {
+  .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mtf-stage::after { display: none; }
+  .mtf-stage:nth-child(5) { border-left: 0; }
+  .mtf-stage:nth-child(n+5) { border-top: 1px solid var(--mtf-line); }
+}
+
 /* ── Needs action ── */
 .mtf-rows { list-style: none; margin: 0; padding: 0; background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 12px; overflow: hidden; }
 .mtf-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 280px) 200px; align-items: center; gap: 16px; padding: 8px 12px 8px 16px; min-height: 60px;
@@ -94,7 +104,7 @@
 .mtf-row.is-hold .mtf-row-dot { border-radius: 2px; }
 .mtf-row.is-block .mtf-row-dot, .mtf-row.is-accept .mtf-row-dot { background: var(--mtf-wait); }
 .mtf-row.is-ready .mtf-row-dot { background: var(--mtf-go); }
-.mtf-row-text { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtf-row-text { font-weight: 600; white-space: normal; }
 .mtf-row.is-hold .mtf-row-text, .mtf-row.is-late .mtf-row-text { color: var(--mtf-stop-tx); }
 .mtf-row-m { background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-align: left; font-size: 14px; color: var(--mtf-ink-2); font-variant-numeric: tabular-nums;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-decoration-color: var(--mtf-line); text-underline-offset: 3px; }
@@ -111,7 +121,7 @@
 .mtf-act { display: flex; flex-direction: column; gap: 4px; }
 .mtf-btn { min-height: 44px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform 100ms var(--mtf-ease), filter var(--mtf-dur) var(--mtf-ease); }
-.mtf-btn.is-go { background: var(--mtf-go); color: #fff; border: 1px solid var(--mtf-go); }
+.mtf-btn.is-go { background: var(--mtf-go-btn); color: #fff; border: 1px solid var(--mtf-go-btn); }
 .mtf-btn.is-go:hover:not(:disabled) { filter: brightness(.94); }
 .mtf-btn.is-tool { background: var(--mtf-surface); color: var(--mtf-ink); border: 1px solid var(--mtf-line); }
 .mtf-btn:not(:disabled):active { transform: scale(.98); }
@@ -129,7 +139,7 @@
 .mtf-band.t-stop .mtf-band-ic { border-radius: 2px; }
 .mtf-band.t-wait .mtf-band-ic { background: transparent; border: 2px solid currentColor; }
 .mtf-band-w { font-weight: 700; white-space: nowrap; }
-.mtf-band-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtf-band-t { flex: 1; min-width: 0; white-space: normal; }
 .mtf-coming { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--mtf-wait-tx); background: var(--mtf-wait-bg); padding: 2px 8px; border-radius: 999px; }
 
 /* ── visible reason under a greyed card button (touch has no hover): the button's own title, 12 px ── */
@@ -158,7 +168,9 @@
   .mtf-row-m { grid-column: 2; }
   .mtf-row-act { grid-column: 1 / -1; }
   .mtf-btn { min-height: 52px; font-size: 16px; }
-  .mtf-band { padding: 8px 12px; }
+  /* phone: the band is one slim line — colour + icon + word; the detail is already on the card (timer, ON HOLD banner) */
+  .mtf-band { padding: 4px 12px; min-height: 24px; font-size: 12px; line-height: 16px; }
+  .mtf-band-t { display: none; }
 
   /* worker phone: the route counter is the ONE summary; their first job + big button come first; My work / Today move lower (not removed) */
   .mtf-flow.mtf-staff { display: flex; flex-direction: column; gap: 12px; }
@@ -166,21 +178,9 @@
   .mtf-flow.mtf-staff > * { order: 40; }
   .mtf-flow.mtf-staff > [data-my-work-today], .mtf-flow.mtf-staff > :has(> [data-my-work-today]), .mtf-flow.mtf-staff > [data-today-line],
   .mtf-flow.mtf-staff > [data-mywork], .mtf-flow.mtf-staff > [data-near-limit] { order: 90; }
-  .mtf-staff .wu-staff { display: flex; flex-direction: column; gap: 12px; }
-  .mtf-staff .wu-staff > * { order: 30; margin-top: 0; }
-  .mtf-staff .wu-staff-hero { display: contents; }
-
-
-  .mtf-staff .wu-hero-row { order: 1; }
+  /* the worker's own sections keep their DOM order (Rack → To accept → In your department → …), so focus order = what you see */
   .mtf-staff .wu-hero-k, .mtf-staff .wu-hero-name { font-size: 13px; }
   .mtf-staff .wu-hero-dept { font-size: 22px; }
-  .mtf-staff [data-staff-route] { order: 2; margin: 0; }
-  .mtf-staff .wu-mydash { order: 95; }
-  .mtf-staff .wu-staff > [data-staff-section="To accept"] { order: 10; }
-  .mtf-staff .wu-staff > [data-staff-section^="In your department"] { order: 11; }
-  .mtf-staff .wu-staff > [data-staff-section="On the rack for you"] { order: 20; }
-  .mtf-staff .wu-staff > [data-staff-section^="Pending jobs"] { order: 40; }
-  .mtf-staff .wu-staff > [data-staff-section="Sent on"] { order: 41; }
   /* an empty section is one quiet line (its text stays; only the decorative drawing goes), so real work moves up */
   .mtf-staff .wu-empty { padding: 8px 12px; min-height: 0; gap: 8px; }
   .mtf-staff .wu-empty svg { display: none; }

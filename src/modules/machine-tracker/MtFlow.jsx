@@ -69,7 +69,7 @@ function StageBox({ b, on, onTap }) {
   );
 }
 
-export function FactoryLine({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching }) {
+export function FactoryLine({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching, jump = null }) {
   const boxes = factoryStages({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease });
   const visible = useTabVisible();
   const isOn = (b) => !searching && mtTab === "production" && (b.dept ? (filter === "active" && deptPick === b.dept) : filter === b.filter);
@@ -86,6 +86,7 @@ export function FactoryLine({ active, completed, onRackMachines, lateNow, handov
       <div className="mtf-sec-head">
         <h2 className="mtf-h2">Factory line</h2>
         <span className="mtf-hint">Tap a stage — the list below shows exactly these machines</span>
+        {jump && <span className="mtf-jump">{jump}</span>}
       </div>
       <div className={`mtf-line-row${moving && visible ? " is-moving" : ""}`}>
         <span className="mtf-conveyor" aria-hidden="true" />
@@ -98,8 +99,8 @@ export function FactoryLine({ active, completed, onRackMachines, lateNow, handov
 const BTN_TONE = { hold: "go", late: "go", block: "tool", accept: "go", ready: "go" };
 
 /**
- * acts: { release(m), canRelease(m), accept(h), canAccept(h, m), finish(m), canFinish(m), jobs(m), dispatch(m) → element|null,
- *         openCard(m) } — every one is the page's own opener / gate (the same the machine card uses).
+ * acts: { release(m), canRelease(m), accept(h), canAccept(h, m), finish(m), canFinish(m), jobs(m), dispatch(m) → opened?,
+ *         canDispatch(m), openCard(m) } — every one is the page's own opener / gate (the same the machine card uses).
  */
 export function NeedsAction({ rowsInput, acts, limit = 6 }) {
   const rows = needsActionRows(rowsInput);
@@ -107,10 +108,7 @@ export function NeedsAction({ rowsInput, acts, limit = 6 }) {
   const shown = all ? rows : rows.slice(0, limit);
   const button = (r) => {
     const tone = BTN_TONE[r.kind] || "go";
-    if (r.act === "dispatch") {
-      const el = acts.dispatch(r.m);
-      return el || <ActBtn tone="tool" disabled why="Only a login with Dispatch can send it out" label="Dispatch" />;
-    }
+    if (r.act === "dispatch") return <ActBtn tone={tone} label="Dispatch" disabled={!acts.canDispatch(r.m)} why="Only a login with Dispatch can send it out" onClick={() => { if (!acts.dispatch(r.m)) acts.openCard(r.m); }} data-mtf-act="dispatch" />;
     if (r.act === "release") return <ActBtn tone={tone} label="Release hold" disabled={!acts.canRelease(r.m)} why="Only the department head or an admin can release" onClick={() => acts.release(r.m)} data-mtf-act="release" />;
     if (r.act === "accept") {
       const okAcc = !!r.handover && acts.canAccept(r.handover, r.m);

@@ -78,7 +78,7 @@ import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): 
 import { joinedGroupWaitMessage } from "./machineJoinView.js"; import { hasFreshGroup, ensureGroupMembers, withGroupMembers } from "./groupMembersCache.js";   // 2026-12-21 (owner 12-18 19:08): a joined group goes to Ready only when every machine is accepted in Trial
 import { TrialGroupBadge } from "./TrialGroupControls.jsx";   // 2026-12-21 13:36 (owner): the joined line on the My work cards too
 import { joinedCardReducer, joinedCardElement } from "./JoinedGroupCard.jsx"; import { memberHidesReadyFinish, mergedGroupOf } from "./machineJoinView.js";   // 2026-12-21 13:42 (owner): one card per join group in Active Builds
-import { DispatchButton, DispatchPanel, isDispatched } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
+import { DispatchButton, DispatchPanel, isDispatched, mayDispatch, openDispatchSheet } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
@@ -1868,7 +1868,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       <div className="p-4 sm:p-6 space-y-5">
       <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (mtFlow.css) */}
         {!staffMode && <FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
-                                    filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} />}
+                                    filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText}
+                                    jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} />}{/* 2026-12-17 (owner 14:04) jump chips: now in the Factory line head */}
         {!staffMode && <NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} acts={{
           release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
           canRelease: (m) => canReleaseMachine(m),
@@ -1877,7 +1878,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           finish: (m) => openFinishModal(m),
           canFinish: (m) => { const nx = nextDepartment(m.currentDepartment || m.stage); return !!nx && !m.pendingHandoverId && !m.holdActive && canFinishTransfer(canDo) && !!onFinishTransfer && !(m.trialGroupId && nx === "Ready"); },
           jobs: (m) => setJobsSheet(m.id),
-          dispatch: (m) => (dispatchApi && dispatchApi.onDispatch && canDo("machines", "dispatch") ? <DispatchButton machine={m} api={dispatchApi} /> : null),
+          canDispatch: (m) => mayDispatch(m, dispatchApi),
+          dispatch: (m) => openDispatchSheet(m),
           openCard: (m) => {
             const go = () => { const el = document.querySelector(`.mt-list-card[data-mt-mid="${m.id}"], [data-mt-group] [data-mt-mid="${m.id}"]`) || document.querySelector(`[data-mt-mid="${m.id}"]`);
               if (!el) return false; el.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
@@ -1967,7 +1969,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </button>
                 );
               })}
-              <MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />{/* 2026-12-17 (owner 14:04): jump to the list / rack — the sections keep their order */}
+              {/* 2026-12-24 16:30 (owner, MT P1): the "Machines (N) ↓" / "Rack ↓" chips moved up into the Factory line head (always on the first screen) */}
             </div>
           );
         })()}
