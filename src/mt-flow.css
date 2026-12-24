@@ -200,8 +200,6 @@
   .mtf-staff .wu-staff-hero { display: contents; }
   .mtf-staff .wu-staff-hero > * { order: 1; margin: 0; }
   .mtf-staff .wu-staff-hero > .wu-mydash { order: 95; }
-  /* an empty section on a phone is just its heading with 0 (phone-worker #12) — the heading and count stay */
-  .mtf-staff .wu-section > .wu-empty { display: none; }
   .mtf-staff .wu-hero-k, .mtf-staff .wu-hero-name { font-size: 13px; }
   .mtf-staff .wu-hero-dept { font-size: 22px; }
   .mtf-staff .wu-card [data-next-step], .mtf-staff .wu-card .wu-btn-main { min-height: 56px; font-size: 16px; }
