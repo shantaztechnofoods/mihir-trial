@@ -102,6 +102,7 @@ import { Topbar } from "../shared/ui/Topbar.jsx";
 import { LazyAppToaster } from "../shared/ui/lazyUi.js";
 import { setSentryPage } from "../shared/sentry.js";
 import { onSignerChange, setSavedSignatureAuditor } from "../utils/savedSignature.js";
+import { keepMtFilterRequest } from "../utils/mtFilterRequest.js";   // 2026-12-24 (owner 15:40, MT bugs B fix 2)
 // One flat copy of the items map per items object (the bell list); WeakMap so an old map is freed.
 const bellFlatCache = new WeakMap();
 function flatItemsForBell(safeItems) {
@@ -287,6 +288,9 @@ export default function App() {
     };
   });
 
+  // 2026-12-24 (owner 15:40, MT bugs B fix 1): false until the first Supabase load has finished, so
+  // Machine Tracker shows loading cards instead of "All clear" / "No machines yet" on a cold load.
+  const [dataReady, setDataReady] = useState(() => !SUPA);
   const [items, setItems] = useState(() => {
     // Supabase mode → start empty; the on-mount hydration is the source of truth (no demo flash).
     if (SUPA) return {};
@@ -865,7 +869,7 @@ export default function App() {
         inward: inw?.length, outward: out?.length, pending: pend?.length,
         followups: fu?.length, machines: mac?.length,
       });
-    })();
+    })().finally(() => { if (!cancelled) setDataReady(true); });   // MT bugs B fix 1: also on a failed load (no endless skeleton)
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentUser?.id]);
@@ -998,6 +1002,9 @@ export default function App() {
   ), [readyAdmin, items, pos, machineLog, handovers, pendingHandoverItems, settings]);
   const { markReadySeen } = useMachineTrackerHooks({ readyUid, setReadySeen });
   const [mtFilterReq, setMtFilterReq] = useState(null);
+  // 2026-12-24 (owner 15:40, MT bugs B fix 2): a Dashboard / Ready-popup filter is one-shot — dropped once the
+  // user leaves Machine Tracker, so a later sidebar visit does not replay the old list.
+  useEffect(() => { setMtFilterReq((r) => keepMtFilterRequest(activePage, r)); }, [activePage]);
   const readyToasted = useRef(new Set());
   useEffect(() => {
     for (const r of readyNew) {
@@ -1654,7 +1661,7 @@ export default function App() {
                               onReverseReceive={handleReverseReceive}
                               onSetItemDefaultRate={canDo("inventory", "edit") ? handleSetItemDefaultRate : undefined}
                               onLowStockDraftsDone={handleLowStockDraftsDone} />,
-    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} onSaveTrialVideo={handleSaveTrialVideo} onSkipTrialVideo={handleSkipTrialVideo} trialGroupApi={trialGroupApi} dispatchApi={dispatchApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
+    machines:  <MachinePage   machineLog={machineLog} checklistResponses={checklistResponses} filterRequest={mtFilterReq} dataReady={dataReady} outwardLog={outwardLog} onUpdateTrialCertificate={handleUpdateTrialCertificate} onSaveTrialVideo={handleSaveTrialVideo} onSkipTrialVideo={handleSkipTrialVideo} trialGroupApi={trialGroupApi} dispatchApi={dispatchApi} canView={canView} onUpdateStage={guarded.updateStage} onNavigate={goToPage} canDo={canDo}
                               items={items}
                               /* 2026-10-30 — BOM Outward, embedded at the top. Shown
                                  only to roles that may issue a BOM, same as Outward. */

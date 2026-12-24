@@ -31,6 +31,7 @@ import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhoto } from "./lazyFinishPhoto.jsx";   // 2026-12-18 (owner item 4, 11:13): optional photo at Finish & Transfer (loads on demand)
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
+import { MtLoadingCards } from "./MtLoadingCards.jsx"; import { pushBanner, shiftBanner } from "./bannerQueue.js";   // 2026-12-24 (owner 15:40, MT bugs B fixes 1 + 5)
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
 import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone, owedPartLines } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
@@ -205,7 +206,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   auditLog = [],
   // 2026-11-03 — { filter, n }: the admin Ready popup's "View in Machine
   // Tracker" opens this page on a given filter (n changes per request).
-  filterRequest = null }) {
+  filterRequest = null,
+  // 2026-12-24 (owner 15:40, MT bugs B fix 1): false until App's first data load has finished —
+  // loading cards show instead of an empty state ("No machines yet", "No machine is in your department").
+  dataReady = true }) {
   beginBoardTrack();   // 2026-12-18 (MT phone speed): before the first useState — see boardStamp.js
   // motion3 (visual only): hand-over glide on the card stepper + Ready sparkle
   useEffect(() => { installBigMoments(); }, []);
@@ -961,7 +965,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // same `handovers` state the realtime / refresh path already updates.
   const [arrivalOn, setArrivalOn] = useState(() => { try { return localStorage.getItem("erp_arrival_alert") !== "0"; } catch { return true; } });
   const toggleArrival = () => setArrivalOn((v) => { try { localStorage.setItem("erp_arrival_alert", v ? "0" : "1"); } catch {} return !v; });
-  const [arrival, setArrival] = useState(null); // { id, rack, text }
+  // 2026-12-24 (owner 15:40, MT bugs B fix 5): banners wait their turn (bannerQueue.js) — a second arrival or a
+  // deadline alert no longer overwrites the banner on screen. setArrival(b) queues b; setArrival(null) shows the next.
+  const [bannerQ, setBannerQ] = useState([]);
+  const arrival = bannerQ[0] || null; // { id, rack, text } | { machineId, deadline, text }
+  const setArrival = (b) => setBannerQ((q) => (b ? pushBanner(q, b) : shiftBanner(q)));
   const arrivalSeenRef = useRef(null);
   const arrivalMountRef = useRef(Date.now());
   const arrivalWatch = (staffMode && !isProdHead && hasDepartments)
@@ -1028,14 +1036,20 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     arrivalSeenRef.current = new Set(ids);
     const fresh = ids.filter((id) => !prev.has(id));
     if (!fresh.length) return;
-    const h = arrivalWatch.find((x) => String(x.id) === fresh[fresh.length - 1]);
-    if (!h) return;
-    const m = (machineLog || []).find((x) => sameId(x.id, h.machineId)) || null;
-    const name = (m && m.bomKey) || h.bomKey || "Machine";
-    const serial = (m && m.serialNo) || h.serialNo || "";
-    const rack = isAwaitingRelease(h);
-    setArrival({ id: h.id, rack, text: `📥 ${name}${serial ? ` · ${serial}` : ""} has come to ${h.toDepartment} — ${rack ? "Take from Rack" : "Accept"}` });
+    // MT bugs B fix 5: every machine that arrived in this update gets its own banner (queued, one at a time);
+    // the voice speaks once per update — the machine's name for one, a count for several (no sound spam).
+    const came = fresh.map((fid) => arrivalWatch.find((x) => String(x.id) === fid)).filter(Boolean);
+    if (!came.length) return;
+    let name = "Machine", serial = "";
+    for (const h of came) {
+      const m = (machineLog || []).find((x) => sameId(x.id, h.machineId)) || null;
+      name = (m && m.bomKey) || h.bomKey || "Machine";
+      serial = (m && m.serialNo) || h.serialNo || "";
+      const rack = isAwaitingRelease(h);
+      setArrival({ id: h.id, rack, text: `📥 ${name}${serial ? ` · ${serial}` : ""} has come to ${h.toDepartment} — ${rack ? "Take from Rack" : "Accept"}` });
+    }
     if (!arrivalOn) return;
+    if (came.length > 1) { ringAlert(`${came.length} मशीनें आ गई हैं`, `${came.length} machines have arrived`); return; }
     ringAlert(`आपकी मशीन आ गई है — ${name}${serial ? `, सीरियल ${serial}` : ""}`,
               `Your machine has arrived — ${name}${serial ? `, serial ${serial}` : ""}`);
   }, [arrivalKey, handoversLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -2023,7 +2037,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const awaitingRelease = startedAll.filter((m) => { const h = machineHandover(m); return !!(h && isAwaitingRelease(h)); });
           // Section / Empty / Card: module-level (StaffSection, StaffEmpty, StaffCard above).
           const Section = StaffSection;
-          const Empty = StaffEmpty;
+          const Empty = dataReady ? StaffEmpty : MtLoadingCards;   // MT bugs B fix 1: no "nothing here" before the data has loaded
           const Card  = StaffCard;
           // Where the machine is on the line (display only — read from its stage).
           const LINE = ["Assembly", "Mechanical", "Electrical", "Trial", "Ready"];
@@ -2468,7 +2482,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const workOpenN  = openJobsScoped.length - partsOpenN;
           const doneN      = allJobsScoped.filter(pendingItemIsDone).length;
           return (
-            <div className="section-card p-4 sm:p-5">
+            <div className="section-card p-4 sm:p-5" data-pending-view style={{ scrollMarginTop: "max(140px, calc(var(--mtl-head-h, 124px) + 16px))" }}>{/* MT bugs B fix 3: the Pending Jobs tile scrolls here (mtPolish.js jumpToList) */}
               <div className="flex items-center gap-2.5 flex-wrap mb-4">
                 <div className="sec-icon" style={{ background: "rgba(220,38,38,0.08)", color: "#dc2626" }}><AlertOctagon size={16} /></div>
                 <span className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Pending Jobs</span>
@@ -2483,7 +2497,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         })()}
 
         {/* Nothing to accept — said, rather than an empty tab top. */}
-        {!staffMode && mtTab === "transfer" && askableHandovers.length === 0 && (
+        {!dataReady && !staffMode && mtTab === "transfer" && askableHandovers.length === 0 && <MtLoadingCards />}{/* MT bugs B fix 1 */}
+        {dataReady && !staffMode && mtTab === "transfer" && askableHandovers.length === 0 && (
           <div className="text-[12px] px-4 py-3 rounded-xl" style={{ background: "var(--surface-raised)", color: "var(--text-dim)", border: "1px solid var(--border-subtle)" }}>
             No machine is waiting to be accepted right now. Machines in production are listed below — finish & transfer from each card.
           </div>
@@ -3565,7 +3580,25 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         })()}
 
         {/* ── Empty state ── */}
-        {!staffMode && mtTab !== "pending" && tabList.length === 0 && (
+        {/* 2026-12-24 (owner 15:40, MT bugs B fixes 1 + 4): loading cards until the first load has finished; then a
+            search with no match says so (Clear the search), and an empty Active Builds while Ready / other machines exist
+            says "No machines in production right now" instead of "No machines yet". Display only. */}
+        {!staffMode && mtTab !== "pending" && tabList.length === 0 && !dataReady && <MtLoadingCards n={3} />}
+        {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && searchText && (
+          <div className="bg-white border border-slate-200 rounded-xl py-12 text-center" data-mt-empty="search">
+            <div className="text-sm font-bold text-slate-900 mb-2">No machine matches &lsquo;{searchQ.trim()}&rsquo;</div>
+            <button type="button" onClick={() => setSearchQ("")} className="mt-chip text-[13px]" data-mt-empty-clear>Clear the search</button>
+          </div>
+        )}
+        {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && !searchText && filter === "active" && started.length > 0 && (
+          <div className="bg-white border border-slate-200 rounded-xl py-12 text-center" data-mt-empty="no-active">
+            <div className="text-sm font-bold text-slate-900 mb-2">No machines in production right now{completed.length > 0 ? ` · ${completed.length} Ready` : ""}</div>
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              {completed.length > 0 && <button type="button" onClick={() => setFilter("completed")} className="mt-chip text-[13px]" data-mt-empty-ready>Show Ready ({completed.length})</button>}
+            </div>
+          </div>
+        )}
+        {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && !searchText && !(filter === "active" && started.length > 0) && (
           <div className="bg-white border border-slate-200 rounded-xl py-20 text-center">
             <div className="text-5xl mb-4">🔧</div>
             <div className="text-sm font-bold text-slate-900 mb-2">{filter !== "all" && filter !== "active" ? "No machines here" : "No machines yet"}</div>

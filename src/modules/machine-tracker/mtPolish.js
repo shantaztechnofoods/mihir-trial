@@ -36,7 +36,9 @@ export function jumpToList(doc = typeof document !== "undefined" ? document : nu
   if (!doc) return;
   setTimeout(() => {
     try {
-      const h = doc.querySelector("[data-view-header]") || doc.querySelector("[data-jobs-board]");
+      // 2026-12-24 (owner 15:40, MT bugs B fix 3): on the Pending Jobs tab the job board itself is the target —
+      // it is drawn above the tiles, so the view header further down was an empty heading.
+      const h = doc.querySelector("[data-pending-view]") || doc.querySelector("[data-view-header]") || doc.querySelector("[data-jobs-board]");
       if (!h) return;
       h.scrollIntoView({ behavior: reduced() ? "auto" : "smooth", block: "start" });
       h.classList.remove("mt-flash"); void h.offsetWidth; h.classList.add("mt-flash");
