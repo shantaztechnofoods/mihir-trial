@@ -34,7 +34,10 @@ export function createOutwardHandlers(shell) {
   //   { handled:true, success:false, error }  NOTHING moved (the drawer aborts the machine as before)
   //   { handled:true, success:true, saved }   saved; `saved` goes to handleAddOutward as preSaved
   // moves: [{ category, code, qty, name }] — the same list the drawer moved one by one.
-  const handleAddOutwardAtomic = async (entry, pending, moves) => {
+  // attempt (fix/stock-retry-keys-1224, 2026-12-24): the drawer's save attempt (bomSaveAttempt in
+  // bom/atomicIssue.js). It — not the issue / pending qty worked out from live stock — builds the retry
+  // key, so a press after a lost answer and a stock reload sends the SAME key (stock never issued twice).
+  const handleAddOutwardAtomic = async (entry, pending, moves, attempt = null) => {
     if (!isSupabaseEnabled() || !entry) return { handled: false };
     const rows = (pending || []).map((p) => ({ ...p, bomKey: entry.ref, bomLabel: entry.label, date: entry.date, issueId: entry.id, serialNo: entry.serialNo || "" }));
     let atomic;
@@ -42,7 +45,7 @@ export function createOutwardHandlers(shell) {
     let r;
     try {
       // 2026-12-23 (fix/atomic-retry-key): one key per logical save (stockSaveAttempt.js).
-      r = await atomic.bomIssueOnce({ moves: (moves || []).map((m) => ({ code: m.code, qty: Number(m.qty) })), outward: outwardToRow(entry), pending: rows.map(pendingToRow) });
+      r = await atomic.bomIssueOnce({ moves: (moves || []).map((m) => ({ code: m.code, qty: Number(m.qty) })), outward: outwardToRow(entry), pending: rows.map(pendingToRow), attempt });
     } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
     if (r && r.missing) return { handled: false };
     if (!r || !r.success) {

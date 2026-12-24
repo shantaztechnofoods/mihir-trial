@@ -1,6 +1,6 @@
 // src/modules/inventory/InwardPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useRef } from "react";
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import ItemSearchSelect from "../../shared/components/ItemSearchSelect.jsx";
 import VendorSearchSelect from "../../shared/components/VendorSearchSelect.jsx";
@@ -18,6 +18,7 @@ import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryC
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 import { inwardDisplayDate, inwardExportRows, sortInwardNewestFirst } from "./inwardLog.js";
 import { readInwardDraft, writeInwardDraft, clearInwardDraft, INWARD_DRAFT_RESTORED_TEXT } from "./inwardDraft.js";
+import { initialInwardAttempt, newInwardAttemptId, writeInwardAttempt } from "./inwardAttempt.js";   // fix/stock-retry-keys-1224
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { qtyProblem } from "../../shared/qtyRules.js";
 import { flagField } from "../pending-jobs/index.js";
@@ -47,6 +48,14 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
   // 2026-12-07 (F7) — vendor text typed but not picked from the list.
   const [vendorTyped,  setVendorTyped]  = useState("");
   useEffect(() => { writeInwardDraft(draftStorage(), userKey, { vendor, selectedCode, qty, notes }); }, [userKey, vendor, selectedCode, qty, notes]);
+  // 2026-12-24 (fix/stock-retry-keys-1224) — one form-fill attempt = one retry key (inwardAttempt.js):
+  // the same id for every retry of this unsaved entry (kept across a reload with the draft); a new id
+  // after a confirmed save, Clear, or when the entry is emptied to start a new one.
+  const [saveAttempt, setSaveAttempt] = useState(() => initialInwardAttempt(draftStorage(), userKey, !!restored));
+  const attemptSentRef = useRef(false);
+  const newSaveAttempt = () => { attemptSentRef.current = false; setSaveAttempt(newInwardAttemptId()); };
+  useEffect(() => { writeInwardAttempt(draftStorage(), userKey, saveAttempt); }, [userKey, saveAttempt]);
+  useEffect(() => { if (attemptSentRef.current && !selectedCode && !qty && !notes) newSaveAttempt(); }, [selectedCode, qty, notes]);
 
   // 2026-11-04 (fix/perf-1) — flatten once per items change, not on every keystroke.
   const allFlatItems = useMemo(() => Object.entries(items).flatMap(([cat, list]) =>
@@ -95,8 +104,9 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
         vendor: vendor || "—", item: selectedItem.name,
         code: selectedItem.code, unit: selectedItem.unit, qty: n, notes: notes || "—",
       };
+      attemptSentRef.current = true;   // this attempt's key may now exist: emptying the form starts a new one
       const res = onInwardSave
-        ? await onInwardSave({ category: selectedItem.category, code: selectedItem.code, qty: n, entry: entryDraft })
+        ? await onInwardSave({ category: selectedItem.category, code: selectedItem.code, qty: n, entry: entryDraft, attempt: saveAttempt })
         : await handleUpdateStock(selectedItem.category, selectedItem.code, n, "Inward");
       if (res && res.success === false) return;   // movement rejected — error toast already shown, don't log a phantom inward
       if (onInwardComplete) onInwardComplete(selectedItem.code, selectedItem.category, n);
@@ -114,6 +124,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
       // only the item, qty and notes clear. The Clear button still clears all.
       setSelectedCode(""); setQty(""); setNotes(""); setErrors({}); setDraftNote("");
       clearInwardDraft(draftStorage(), userKey);
+      newSaveAttempt();   // confirmed (saved or "Already saved"): the next entry is a new attempt
     } finally {
       setSubmitting(false);
       submitLock.releaseAfterRender();
@@ -284,7 +295,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
           })()}
 
           <div className="mt-5 flex justify-end gap-2">
-            <Btn variant="ghost" size="sm" onClick={() => { setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setVendorTyped(""); setErrors({}); setDraftNote(""); clearInwardDraft(draftStorage(), userKey); clearInwardSaveKey(); }}>Clear</Btn>
+            <Btn variant="ghost" size="sm" onClick={() => { setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setVendorTyped(""); setErrors({}); setDraftNote(""); newSaveAttempt(); clearInwardDraft(draftStorage(), userKey); clearInwardSaveKey(); }}>Clear</Btn>
             {canDo("inward","submit") && (
               <button onClick={handleSubmit} disabled={submitting}
                       className="relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-slate-900 border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"

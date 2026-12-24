@@ -330,9 +330,11 @@ test("[LOCK] wiring: pages ask the atomic save first and keep the old path as th
   const O = read("src/modules/outward/OutwardPage.jsx");
   assert.match(O, /onIssueAtomic=\{onAddOutwardAtomic \? handleBOMIssueAtomic : null\}/);
   assert.match(O, /const entry = bomEntryOf\(data, id\);/);
-  assert.match(O, /onAddOutwardAtomic\(bomEntryOf\(data, id\), data\.pending, moves\)/, "the atomic save stores the very same entry");
+  // fix/stock-retry-keys-1224 (2026-12-24): the drawer's save attempt rides along (the retry key), same entry.
+  assert.match(O, /onAddOutwardAtomic\(bomEntryOf\(data, id\), data\.pending, moves, attempt\)/, "the atomic save stores the very same entry");
   const I = read("src/modules/inward/InwardPage.jsx");
-  assert.match(I, /onInwardSave\s*\n?\s*\? await onInwardSave\(\{ category: selectedItem\.category, code: selectedItem\.code, qty: n, entry: entryDraft \}\)\s*\n\s*: await handleUpdateStock\(selectedItem\.category, selectedItem\.code, n, "Inward"\);/);
+  // fix/stock-retry-keys-1224 (2026-12-24): the form-fill attempt id rides along (the retry key), same entry.
+  assert.match(I, /onInwardSave\s*\n?\s*\? await onInwardSave\(\{ category: selectedItem\.category, code: selectedItem\.code, qty: n, entry: entryDraft, attempt: saveAttempt \}\)\s*\n\s*: await handleUpdateStock\(selectedItem\.category, selectedItem\.code, n, "Inward"\);/);
   assert.match(I, /onAddInward\(entry, \(res && res\.saved\) \|\| null\)/);
   const A = read("src/app/App.jsx");
   assert.match(A, /onInwardSave=\{handleInwardSave\}/);

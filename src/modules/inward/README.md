@@ -17,6 +17,7 @@ Inward: receive stock into the store (manual inward), with automatic fulfilment 
 | `inwardLog.js` | 62 — pure Inward Log display + Excel export helpers (one date format, ISO in export, Status column for undone rows; PO-receive rows get a createdAt so they sort newest first) |
 | `inwardVendor.js` | 15 — pure vendor pre-fill (`inwardPrefillVendor`): by preference: 1st (Preferred) → 2nd (Approved) → 3rd (Backup) link, else the item vendorId / legacy name (2026-12-07) |
 | `inwardDraft.js` | 56 — pure Inward form draft (2026-12-07): kept per user for a day, restored after a refresh, cleared on Submit / Clear |
+| `inwardAttempt.js` | 30 — pure Inward form-fill attempt id (2026-12-24, fix/stock-retry-keys-1224): one retry key per unsaved entry, kept next to the draft; new after a confirmed save, Clear or an emptied form |
 
 `index.js` is the public surface — the app shell imports only from it: `InwardPage`.
 
