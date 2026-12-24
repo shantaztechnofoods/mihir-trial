@@ -51,7 +51,7 @@ const store = await import("../src/stores/atomicStockStore.js");
 const attemptStore = await import("../src/stores/stockSaveAttempt.js");
 const { createInwardHandlers } = await import("../src/modules/inward/handlers.js");
 const { createOutwardHandlers } = await import("../src/modules/outward/handlers.js");
-const { bomSaveAttempt, bomAttemptId, bomAttemptKey, clearBomAttempt, BOM_ATTEMPT_MAX_AGE_MS } = await import("../src/modules/bom/atomicIssue.js");
+const { bomSaveAttempt, bomAttemptId, bomAttemptKey, clearBomAttempt, BOM_ATTEMPT_MAX_AGE_MS, closeBomAttempt } = await import("../src/modules/bom/atomicIssue.js");
 const ia = await import("../src/modules/inward/inwardAttempt.js");
 const { makeInFlight } = await import("../src/utils/inFlight.js");
 store.ATOMIC_RETRY_DELAYS_MS.splice(0, store.ATOMIC_RETRY_DELAYS_MS.length, 0, 0);
@@ -236,4 +236,50 @@ test("[LOCK] InwardPage wiring: attempt sent with the save; new attempt after su
   assert.match(I, /setDraftNote\(""\); newSaveAttempt\(\); clearInwardDraft\(draftStorage\(\), userKey\); clearInwardSaveKey\(\); \}\}>Clear<\/Btn>/, "Clear = new attempt");
   assert.match(I, /if \(attemptSentRef\.current && !selectedCode && !qty && !notes\) newSaveAttempt\(\);/, "emptied form = new attempt");
   assert.match(read("src/modules/inward/handlers.js"), /row: inwardToRow\(\{ \.\.\.\(entry \|\| \{\}\), code, qty \}\), attempt \}\)/);
+});
+
+// ════════════════ leftovers 1224b (owner 2026-12-24 10:07, item 4): narrower BOM attempt window ════════════════
+// Risk: no serial + a lost answer that really saved + the user gives up → a genuine identical issue within 24 h was
+// sent with the same key and treated as "Already saved" (stock not issued). Now: 30 minutes, and a normal drawer
+// close with no serial drops the stored attempt. Reload-retry protection stays. Each [BUG] fails on main 4e6349a.
+test("[BUG] BOM attempt kept 30 minutes, not 24 h: 31 min later the same target is a NEW attempt; 29 min later the same", () => {
+  assert.equal(BOM_ATTEMPT_MAX_AGE_MS, 30 * 60 * 1000);
+  const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  const t = { userKey: "u1", bomKey: "M-9", serialNo: "", destination: "direct" };
+  const id = bomAttemptId({ current: null }, t, { storage: st, now: 0 });
+  assert.equal(bomAttemptId({ current: null }, t, { storage: st, now: 29 * 60 * 1000 }), id, "reload within 30 min → same key (retry protection kept)");
+  const id2 = bomAttemptId({ current: null }, { ...t, bomKey: "M-8" }, { storage: st, now: 0 });
+  assert.notEqual(bomAttemptId({ current: null }, { ...t, bomKey: "M-8" }, { storage: st, now: 31 * 60 * 1000 }), id2, "31 min later → new key");
+});
+
+test("[BUG] BOM drawer closed normally with NO serial → stored attempt dropped → the next identical issue is new", () => {
+  const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  const t = { userKey: "u1", bomKey: "M-7", serialNo: "", destination: "rack" };
+  const ref = { current: null };
+  const id = bomAttemptId(ref, t, { storage: st, now: 1000 });   // pressed, answer lost (saved on the server)
+  assert.equal(typeof closeBomAttempt, "function");
+  assert.equal(closeBomAttempt(ref, "", { storage: st }), true, "no serial → dropped");
+  assert.equal(mem.has(bomAttemptKey(t)), false);
+  assert.notEqual(bomAttemptId({ current: null }, t, { storage: st, now: 2000 }), id, "reopened later → a new attempt, not 'Already saved'");
+});
+
+test("[LOCK] BOM drawer close WITH a serial keeps the attempt; a reload (no close) keeps it too", () => {
+  const mem = new Map(); const st = { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, v), removeItem: (k) => mem.delete(k) };
+  const t = { userKey: "u1", bomKey: "M-6", serialNo: "SN-6", destination: "rack" };
+  const ref = { current: null };
+  const id = bomAttemptId(ref, t, { storage: st, now: 1000 });
+  assert.equal(closeBomAttempt(ref, "SN-6", { storage: st }), false);
+  assert.equal(bomAttemptId({ current: null }, t, { storage: st, now: 2000 }), id, "serial set → kept");
+  const t2 = { ...t, serialNo: "", bomKey: "M-5" };
+  const id5 = bomAttemptId({ current: null }, t2, { storage: st, now: 1000 });
+  assert.equal(bomAttemptId({ current: null }, t2, { storage: st, now: 5000 }), id5, "reload = new ref, nothing closed → same key");
+});
+
+test("[BUG] BOMDrawer wiring: ✕ Close, Cancel and phone Back go through closeDrawer (closeBomAttempt with the serial)", () => {
+  const D = read("src/modules/bom/BOMDrawer.jsx");
+  assert.match(D, /const closeDrawer = \(\) => \{ closeBomAttempt\(issueAttemptRef, serialNo\); if \(onClose\) onClose\(\); \};/);
+  assert.match(D, /useBackGuard\(\{ active: canIssueStock, dirty: true, busy: issuing, onLeave: closeDrawer \}\)/);
+  assert.match(D, /onClick=\{closeDrawer\}[^\n]*✕ Close<\/button>/);
+  assert.match(D, /onClick=\{closeDrawer\}[^\n]*>Cancel<\/button>/);
+  assert.doesNotMatch(D, /<button onClick=\{onClose\}/, "no close button skips it");
 });

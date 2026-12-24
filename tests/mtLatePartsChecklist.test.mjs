@@ -74,7 +74,9 @@ test("MachinePage wires every late counter to the one list", () => {
   assert.match(MP, /const todayStats = \{ \.\.\.todayCounts\([^\n]*\), late: lateNow\.length \};/);
   assert.match(MP, /\{ key: "late",\s+tab: "production", icon: "🔴", n: lateNow\.length,\s+word: "late"/);
   assert.match(MP, /filter === "late" \? lateNow\b/, "the chip, the Late list and My work today share ONE list (2026-12-21 sweep fix 1: lateNow, same department scope)");
-  assert.match(MP, /summary=\{ownSummaryOne\}/);
+  // 2026-12-24 (leftovers 1224b, item 2): the header summary is ownSummaryOne (same late number), with a Ready login's machine count on top.
+  assert.match(MP, /summary=\{ownSummaryHead\}/);
+  assert.match(MP, /const ownSummaryHead = readyLoginHead \? readyLoginSummary\(ownSummaryOne, ownRows, machinesInReady\(machineLog\)\.length\) : ownSummaryOne;/);
   assert.match(MP, /lateNow=\{lateNowCount\}/);
   assert.doesNotMatch(MP, /n: onHold\.length,\s+word: "late"/, "the late chip never counts the On HOLD list again");
   assert.doesNotMatch(MP, /const lateList = /, "no second list named lateList (mwtBuild owns that name)");

@@ -18,6 +18,7 @@
 import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
 import { localIsoDate } from "../../stores/localDate.js";
 import { formatDuration } from "../../utils/handoverLogic.js";
+import { isReadyNow } from "../../utils/readyRule.js";   // 2026-12-24 (leftovers 2): the ONE Ready rule for the Ready login header
 
 // ── 1. Next step ──────────────────────────────────────────────────────────
 // state: { held, canResume, toAccept, canAccept, acceptDept, checklistLeft,
@@ -184,7 +185,19 @@ export function summaryText(s) {
   const parts = [`${s.total} machine${s.total === 1 ? "" : "s"}`];
   if (s.late) parts.push(`${s.late} late`);
   if (s.toAccept) parts.push(`${s.toAccept} to accept`);
+  if (s.coming) parts.push(`${s.coming} coming`);   // 2026-12-24 (owner 10:07, leftovers 2 / audit N5): Ready login — sent to Ready, an admin accepts
   return parts.join(" · ");
+}
+// 2026-12-24 (owner 10:07, leftovers 2 / MT audit N5 second part): a Ready department login's header said
+// "Ready · 1 machine" (the one Trial → Ready hand-over) while its "Ready machines" list showed 2. The header now
+// counts the machines standing in Ready with the ONE Ready rule (utils/readyRule.js isReadyNow: finished, not
+// dispatched), plus its own non-admin-only rows; a hand-over only an admin may accept is written "N coming".
+// Display only: no store, no write, no gate.
+export const machinesInReady = (machineLog) => (machineLog || []).filter((m) => m && m.status === "completed" && isReadyNow(m) && (m.currentDepartment || m.stage) === "Ready");
+export function readyLoginSummary(summary, rows, readyN) {
+  const list = rows || [];
+  const coming = list.filter((r) => r && r.adminOnly).length;
+  return { ...(summary || {}), total: (Number(readyN) || 0) + list.filter((r) => r && !r.adminOnly).length, coming };
 }
 // Hand-overs my departments sent on today (not pulled back).
 export function sentTodayCount(handovers, depts, now = new Date()) {
