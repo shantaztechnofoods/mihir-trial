@@ -256,6 +256,11 @@
    "raw": 229310,
    "gz": 73038
   },
+  "chunk:readyDate": {
+   "kind": "shared",
+   "raw": 1684,
+   "gz": 1479
+  },
   "chunk:reportMaster": {
    "kind": "shared",
    "raw": 4376,
@@ -350,6 +355,11 @@
    "kind": "entry-css",
    "raw": 470617,
    "gz": 83604
+  },
+  "src/app/layout/NotificationPanel.jsx": {
+   "kind": "page",
+   "raw": 5387,
+   "gz": 2916
   },
   "src/app/layout/partSerialIndex.js": {
    "kind": "page",

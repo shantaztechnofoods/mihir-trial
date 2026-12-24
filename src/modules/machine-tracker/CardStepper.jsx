@@ -13,14 +13,17 @@ import { CARD_STEP_COUNT, assemblyStepState } from "./cardSteps.js";   // 2026-1
 // dispIdx are unchanged (the production steps keep their indexes and are numbered from 2).
 const ASSEMBLY = "Assembly";
 const ASSEMBLY_COLOR = "#8b5cf6";   // STAGE_COLORS.Assembly (shared/machineStages.js)
+// 2026-12-24 (owner 10:07, leftover F / MT audit N11): on a Ready (finished) card every done step is ONE green, so
+// "done" looks done (was: each step in its own stage colour). Active cards keep their stage colours.
+export const DONE_GREEN = "#15803d";
 
-export function CardStepper({ dispIdx, held = false, flags = null, mid = null, jobs = 0, onJobs = null, machineStage = "" }) {
+export function CardStepper({ dispIdx, held = false, flags = null, mid = null, jobs = 0, onJobs = null, machineStage = "", finished = false }) {
   const asm = assemblyStepState(dispIdx, machineStage);
   const asmHeld = asm.current && held;
-  const asmColor = asmHeld ? "#C8282E" : ASSEMBLY_COLOR;
+  const asmColor = asmHeld ? "#C8282E" : finished ? DONE_GREEN : ASSEMBLY_COLOR;
   const asmOn = asm.done || asm.current;
   return (
-  <div className="mt-card-stages flex-1 min-w-[260px]" data-card-steps={CARD_STEP_COUNT}>
+  <div className="mt-card-stages flex-1 min-w-[260px]" data-card-steps={CARD_STEP_COUNT} data-steps-finished={finished ? "" : undefined}>
     <div className="flex items-center" data-step-glide={dispIdx}>
       <div className="flex items-center flex-1" data-card-step="Assembly" data-step-current={asm.current ? "" : undefined}>
         <div className="relative flex flex-col items-center gap-1 flex-shrink-0">
@@ -40,13 +43,13 @@ export function CardStepper({ dispIdx, held = false, flags = null, mid = null, j
           {asm.current && jobs > 0 && <button type="button" data-stage-jobs={mid} onClick={onJobs} className="mt-tl-jobs" title="Pending jobs on this machine — tap to see them">{jobs} pending</button>}
         </div>
         <div className="flex-1 h-0.5 mx-1 rounded-full transition-all"
-             style={{ background: asm.done ? (DISPLAY_STAGE_COLORS[DISPLAY_STAGES[0]] + "55") : "rgba(17,24,39,0.06)" }} />
+             style={{ background: asm.done ? ((finished ? DONE_GREEN : DISPLAY_STAGE_COLORS[DISPLAY_STAGES[0]]) + "55") : "rgba(17,24,39,0.06)" }} />
       </div>
       {DISPLAY_STAGES.map((stage, idx) => {
         const done    = idx <= dispIdx;
         const current = idx === dispIdx;
         const heldHere = current && held;   // 2026-12-14 (owner): ON HOLD shows on the timeline itself
-        const sc      = heldHere ? "#C8282E" : DISPLAY_STAGE_COLORS[stage];
+        const sc      = heldHere ? "#C8282E" : finished && done ? DONE_GREEN : DISPLAY_STAGE_COLORS[stage];
         return (
           <div key={stage} className="flex items-center flex-1 last:flex-none">
             <div className="relative flex flex-col items-center gap-1 flex-shrink-0"><StagePills stage={stage} idx={idx} count={DISPLAY_STAGES.length} flags={flags} mid={mid} />
@@ -67,7 +70,7 @@ export function CardStepper({ dispIdx, held = false, flags = null, mid = null, j
             </div>
             {idx < DISPLAY_STAGES.length - 1 && (
               <div className="flex-1 h-0.5 mx-1 rounded-full transition-all"
-                   style={{ background: idx < dispIdx ? (DISPLAY_STAGE_COLORS[DISPLAY_STAGES[idx + 1]] + "55") : "rgba(17,24,39,0.06)" }} />
+                   style={{ background: idx < dispIdx ? ((finished ? DONE_GREEN : DISPLAY_STAGE_COLORS[DISPLAY_STAGES[idx + 1]]) + "55") : "rgba(17,24,39,0.06)" }} />
             )}
           </div>
         );

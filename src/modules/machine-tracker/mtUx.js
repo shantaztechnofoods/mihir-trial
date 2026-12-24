@@ -171,10 +171,14 @@ export function sortByUrgency(rows) {
     .sort((a, b) => a.u.rank - b.u.rank || b.u.share - a.u.share)
     .map((x) => x.r);
 }
+// 2026-12-24 (owner 10:07, leftover D / MT audit N5): a hand-over into Ready that only an admin may accept (owner rule
+// 15, "Accept into Ready") is not "to accept" for a login without that right — it shows grey "Waiting for admin to accept".
+export const isAdminOnlyAccept = (h, canAcceptReady) => !!h && h.toDepartment === "Ready" && !canAcceptReady;
 export function myWorkSummary(rows) {
   const list = rows || [];
   // 2026-12-06 — a machine ON HOLD is not counted as late (its timer is paused).
-  return { total: list.length, late: list.filter((r) => r.late && !r.held).length, toAccept: list.filter((r) => r.toAccept).length };
+  // 2026-12-24 (leftover D): a row only an admin may accept (adminOnly) is not counted in "to accept".
+  return { total: list.length, late: list.filter((r) => r.late && !r.held).length, toAccept: list.filter((r) => r.toAccept && !r.adminOnly).length };
 }
 export function summaryText(s) {
   const parts = [`${s.total} machine${s.total === 1 ? "" : "s"}`];

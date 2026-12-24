@@ -58,7 +58,8 @@ test("fix 13 wiring: department buttons over Active Builds, default All, every c
 });
 
 test("fix 12: card rows — ONE main action, work buttons, grey Records row; nothing hidden or behind a menu", () => {
-  assert.match(MP, /<span className="mt-records-label" data-records-label aria-hidden="true">Records<\/span>/);
+  // 2026-12-24 (owner 10:07, leftover F): a Ready card names the same grey row "Documents"; every other card keeps "Records".
+  assert.match(MP, /<span className="mt-records-label" data-records-label aria-hidden="true">\{isComplete \? "Documents" : "Records"\}<\/span>/);
   assert.doesNotMatch(MP, /data-ck-second/, "Fill checklist keeps the owner's one green style (batch 3, 2026-12-17 14:04)");
   assert.match(CSS, /\.mt-act-sep\[data-sep="1"\],\s*html body \.mt-premium \.mt-list-card \.mt-card-actions > \.mt-act-sep\[data-sep="2"\] \{ flex: 0 0 100%; height: 0; \}/);
   assert.match(CSS, /\[data-act="main"\][\s\S]{0,200}min-height: 44px; font-size: 14px/);

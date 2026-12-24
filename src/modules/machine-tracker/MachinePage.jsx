@@ -9,7 +9,7 @@ import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming, acceptClockMinutes, acceptClockFor } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canAcceptIntoReady, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming, acceptClockMinutes, acceptClockFor } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, hasChecklistResponse } from "../../utils/checklistLogic.js";
@@ -53,7 +53,7 @@ import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
-import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
+import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
 import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
 import { canSeePartsBlocking } from "./partsBlockingGate.js";
@@ -83,7 +83,7 @@ import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/ho
 import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
-import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx"; import { ALL_DEPTS, activeViewList, deptCounts, withDeptHeadings } from "./activeGroups.js"; import { isReadyNow } from "../../utils/readyRule.js"; import { formatReadyDate } from "../../utils/readyDate.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
+import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx"; import { ALL_DEPTS, activeViewList, deptCounts, withDeptHeadings, activeBreakdown } from "./activeGroups.js"; import { isReadyNow } from "../../utils/readyRule.js"; import { formatReadyDate } from "../../utils/readyDate.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
 import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 item 1 / 11:22 item 15): card journey line + internal History PDF, display only
@@ -1226,6 +1226,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     else if (step.kind === "checklist") openDuringWorkModal(m);
     else if (step.kind === "finish") openFinishModal(m);
   };
+  // 2026-12-24 (owner 10:07, leftover D): Trial → Ready that only an admin may accept — not counted as "to accept" here.
+  const adminOnlyAccept = (h) => isAdminOnlyAccept(h, canAcceptIntoReady(canDo));
   // Own machines: in my department(s), or handed to them and released.
   const ownRows = (() => {
     if (isProdHead || !hasDepartments) return [];
@@ -1237,8 +1239,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       if (!m || m.status === "completed" || seen.has(String(m.id))) continue;
       seen.add(String(m.id));
       const late = acceptLateNow(h);
-      rows.push({ key: `a${h.id}`, m, h, dept: h.toDepartment, toAccept: true, late, held: !!m.holdActive,
-        status: m.holdActive ? "On hold" : late ? `Accept overdue · from ${h.fromDepartment}` : `To accept · from ${h.fromDepartment}`,
+      const adminOnly = adminOnlyAccept(h);
+      rows.push({ key: `a${h.id}`, m, h, dept: h.toDepartment, toAccept: true, adminOnly, late, held: !!m.holdActive,
+        status: m.holdActive ? "On hold" : adminOnly ? `Waiting for admin to accept · from ${h.fromDepartment}` : late ? `Accept overdue · from ${h.fromDepartment}` : `To accept · from ${h.fromDepartment}`,
         tone: m.holdActive || late ? "bad" : "wait", step: stepForAccept(m, h) });
     }
     for (const m of myWorking) {
@@ -2068,7 +2071,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // Route: Rack → Accept → Work → Send, with counts. Tap a step to jump to it.
           const route = [
             { key: "rack",   label: "Rack",   n: rackForMe.length,  sec: "On the rack for you" },
-            { key: "accept", label: "Accept", n: toAccept.length,   sec: "To accept" },
+            { key: "accept", label: "Accept", n: toAccept.filter((h) => !adminOnlyAccept(h)).length, sec: "To accept" },   // 2026-12-24 (leftover D): not a hand-over only an admin may accept
             { key: "work",   label: "Work",   n: myWorking.length,  sec: "In your department" },
             { key: "send",   label: "Send",   n: sentOn.length,     sec: "Sent on" },
           ];
@@ -2903,7 +2906,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green", stage: "Ready" },
             { key: "jobs",          tab: "pending",    label: "Pending Jobs",       value: openJobsScoped.length,  sub: "parts & work still open", color: "#b91c1c", strip: "status-strip-red" },
           ];
-          return (
+          return (<>
             <div className="mt-kpis grid grid-cols-3 xl:grid-cols-6 gap-3" data-mt-nav>
               {cards.map((c) => {
                 const isOn = mtTab === c.tab && (c.tab === "pending" || filter === c.key);
@@ -2926,7 +2929,19 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 );
               })}
             </div>
-          );
+            {/* 2026-12-24 (owner 10:07, leftover E / MT audit N4): what is inside Active Builds, so the tiles add up.
+                One line at every width (the tile sub-line is hidden on a phone); the same lists as the tiles. */}
+            {(() => {
+              const ids = (l) => new Set(l.map((m) => String(m.id)));
+              const hs = ids(onHold), rs = ids(onRackMachines), as = ids(pendingAccept);
+              const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
+              return (
+                <div data-active-breakdown={b.total} className="mt-2 font-semibold tabular-nums" style={{ fontSize: 13, color: "var(--text-dim)" }}>
+                  <span className="font-extrabold" style={{ color: "var(--text-strong)" }}>Active Builds</span> {b.text}
+                </div>
+              );
+            })()}
+          </>);
         })()}
 
         {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8: space kept until it joins */}
@@ -3631,10 +3646,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="mt-card-sn text-[11px] font-mono font-black" style={{ color: "var(--text-strong)" }}
                                 title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${formatReadyDate(machine.completedDate)}` : ""}`}>S/N: {machine.serialNo || "—"}</span>
+                          {!(isComplete && machine.completedDate) && (   /* 2026-12-24 (owner 10:07, leftover F / N11): a Ready card says Ready once — the green "Ready · 20 Dec 2026" line below */
                           <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
                                 style={{ background: stageColor + "18", color: stageColor, border: `1px solid ${stageColor}35` }}>
                             {dispStage}
-                          </span>
+                          </span>)}
                           {/* 2026-11-01 — the "Stage X of 4" chip and the % bar
                               both repeated the stepper beside them; the stepper
                               alone says where the machine is. */}
@@ -3683,9 +3699,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         BOM Issued / Assembly phase is shown as the status pill
                         above, not as a stage. MACHINE_STAGES and every handler
                         are unchanged. Hidden for a floor login, who only acts on
-                        their own stage. */}
+                        their own stage. 2026-12-24 (leftover F): finished = a Ready card, its done steps are one green. */}
                     {!isFloorLogin && (
-                    <CardStepper dispIdx={dispIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} machineStage={machine.stage} />
+                    <CardStepper dispIdx={dispIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} machineStage={machine.stage} finished={!!isComplete} />
                     )}
                     <JourneyRow machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 (owner 11:13 / 11:22): time in each department + History PDF (admin / heads) */}
 
@@ -3974,7 +3990,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </button>
       )}
                       {/* 2026-12-16 00:12 (owner: every button visible, tidy groups main · work · records · danger, mtPolish.css) */}<i className="mt-act-sep" data-sep="1" aria-hidden="true" /><i className="mt-act-sep" data-sep="2" aria-hidden="true" /><i className="mt-act-sep" data-sep="3" aria-hidden="true" />
-                      {/* 2026-12-23 (owner 18:22, MT audit fix 12): the three rows are named — main action, work, then a grey "Records" row (History, PDFs, reports, serials, Delete). Every button stays on the card (mtRows1223.css). */}<span className="mt-records-label" data-records-label aria-hidden="true">Records</span>
+                      {/* 2026-12-23 (owner 18:22, MT audit fix 12): the three rows are named — main action, work, then a grey "Records" row (History, PDFs, reports, serials, Delete). Every button stays on the card (mtRows1223.css). */}<span className="mt-records-label" data-records-label aria-hidden="true">{isComplete ? "Documents" : "Records"}</span>{/* 2026-12-24 (leftover F / N11): on a Ready card the grey row holds its documents together (Certificate, reports, serials, History) */}
                     </div>
                   </div>
                 </div>
