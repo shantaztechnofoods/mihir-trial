@@ -36,11 +36,12 @@ test("M3: on a phone the staff slim cards hide; heads keep theirs; the full card
   for (const a of ["data-staff-accept", "data-staff-finish", "data-staff-issue", "data-staff-hold", "data-staff-jobs", "data-staff-during"]) assert.ok(MP.includes(a), a);
 });
 
-test("M4: the arrival banner renders after the page header, in the flow on a phone", () => {
+test("M4: the arrival banner renders after the page header and, on a phone, never over the chips (docked above the tab bar since MT bugs B fix 6)", () => {
   const top = MP.indexOf("</Topbar>"), ban = MP.indexOf('<div className="arrival-banner" role="alert" data-arrival-banner');
   assert.ok(top > 0 && ban > top, "banner markup comes after </Topbar>");
   assert.ok(ban < MP.indexOf('<div className="p-4 sm:p-6 space-y-5">'), "and before the page content");
-  assert.match(PHONE, /html body \.mt-premium > \.arrival-banner \{\s*position: relative !important; top: auto !important;/);
+  // 2026-12-24 (owner 15:40, MT bugs B fix 6): fixed at the bottom (top: auto) — off the chips AND no page jump.
+  assert.match(PHONE, /html body \.mt-premium > \.arrival-banner \{\s*position: fixed !important; top: auto !important; bottom: calc\(66px \+ env\(safe-area-inset-bottom, 0px\)\) !important;/);
 });
 
 test("M5: wholeChipClip hides only chips cut at an edge; the strip is clipped to it", async () => {
