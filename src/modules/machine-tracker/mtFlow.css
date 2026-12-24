@@ -1,0 +1,196 @@
+/* src/modules/machine-tracker/mtFlow.css — Machine Tracker world-class P1 (owner 2026-12-24 16:30: "पूरा मशीन ट्रैकर
+   मुझे ए टू जेड बना के दो … ऑपरेशन स्मूथ से लेके सब कुछ"). ONE new file, no !important stacking on old layers.
+   Tokens alias the app's --p-* palette (mt-25/visual-design.md): one meaning per colour —
+   green = moving / the main move · amber = waiting · red = late / ON HOLD · blue = selected / focus.
+   Type: 12 meta · 14 body · 16 card title · 20 section · 32 big numbers. Weights 400 / 600 / 700.
+   Motion: transform / opacity (and one colour fade on the band) ≤ 200 ms; prefers-reduced-motion = none.
+   The Production Rack View is NOT styled here — it only sits lower in the page order. */
+.mt-premium {
+  --mtf-go: var(--p-okSolid, #15803d);   --mtf-go-tx: var(--p-okTx, #166534);   --mtf-go-bg: var(--p-okBg, #ecfdf3);
+  --mtf-wait: var(--p-warnSolid, #b45309); --mtf-wait-tx: var(--p-warnTx, #92400e); --mtf-wait-bg: var(--p-warnBg, #fef3c7);
+  --mtf-stop: var(--p-badSolid, #b91c1c); --mtf-stop-tx: var(--p-badTx, #991b1b); --mtf-stop-bg: var(--p-badBg, #fee2e2);
+  --mtf-info: var(--p-ring, #2e50d6);
+  --mtf-ink: var(--p-tx1, #0f172a); --mtf-ink-2: var(--p-tx2, #475569);
+  --mtf-surface: var(--p-s1, #ffffff); --mtf-surface-2: var(--p-s2, #f8fafc); --mtf-line: var(--p-line, #e2e8f0);
+  --mtf-dur: 180ms; --mtf-ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* ── one fixed page order (every role): Factory line → Needs action → machines → Production Rack → BOM → parts → records ── */
+.mtf-flow.mtf-admin { display: flex; flex-direction: column; }
+.mtf-flow.mtf-admin > * { order: 40; }
+.mtf-flow.mtf-admin > [data-mtf-line] { order: 1; }
+.mtf-flow.mtf-admin > [data-mtf-needs] { order: 2; }
+.mtf-flow.mtf-admin > [data-mt-search] { order: 4; }
+.mtf-flow.mtf-admin > [data-mt-nav], .mtf-flow.mtf-admin > :has(> [data-mt-nav]) { order: 6; }
+/* the list (view header, department buttons, cards, Dispatched) keeps order 40, in its own DOM order */
+.mtf-flow.mtf-admin > .mt-idle-rack, .mtf-flow.mtf-admin > [data-mt-rack-section] { order: 70; }
+.mtf-flow.mtf-admin > #mt-bom-section { order: 80; }
+.mtf-flow.mtf-admin > [data-parts-blocking], .mtf-flow.mtf-admin > :has([data-parts-blocking]) { order: 85; }
+.mtf-flow.mtf-admin > [data-my-work-today], .mtf-flow.mtf-admin > :has(> [data-my-work-today]) { order: 87; }
+.mtf-flow.mtf-admin > [data-mt-today] { order: 88; }
+.mtf-flow.mtf-admin > .mt-idle-delay, .mtf-flow.mtf-admin > [data-delay-card], .mtf-flow.mtf-admin > :has(> [data-delay-card]) { order: 90; }
+/* space-y-5 uses margin-top on siblings; with flex order the visual neighbour differs, so use gap instead */
+.mtf-flow.mtf-admin > * + * { margin-top: 0; }
+.mtf-flow.mtf-admin { gap: 20px; }
+.mtf-flow.mtf-admin > :empty { display: none; }
+
+/* ── section heads ── */
+.mtf-sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+.mtf-h2 { font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; color: var(--mtf-ink); margin: 0; display: inline-flex; align-items: center; gap: 8px; }
+.mtf-hint { font-size: 13px; color: var(--mtf-ink-2); }
+.mtf-count { min-width: 28px; height: 24px; padding: 0 8px; border-radius: 999px; background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); font-size: 13px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; }
+.mtf-count.is-zero { background: var(--mtf-go-bg); color: var(--mtf-go-tx); }
+
+/* ── Factory line ── */
+.mtf-line-row { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--mtf-surface); border: 1px solid var(--mtf-line);
+  border-radius: 12px; overflow: hidden; }
+.mtf-stage { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 16px 12px 20px; text-align: left; min-height: 112px;
+  background: transparent; border: 0; border-left: 1px solid var(--mtf-line); cursor: pointer; color: var(--mtf-ink);
+  transition: background-color var(--mtf-dur) var(--mtf-ease), transform 120ms var(--mtf-ease); }
+.mtf-stage:first-of-type { border-left: 0; padding-left: 16px; }
+.mtf-stage::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--mtf-line); transition: background-color var(--mtf-dur) var(--mtf-ease); }
+.mtf-stage.t-go::before { background: var(--mtf-go); }
+.mtf-stage.t-wait::before { background: var(--mtf-wait); }
+.mtf-stage.t-stop::before { background: var(--mtf-stop); }
+/* the arrow between stages */
+.mtf-stage::after { content: ""; position: absolute; right: -7px; top: 56%; width: 12px; height: 12px; transform: translateY(-50%) rotate(45deg);
+  background: var(--mtf-surface); border-top: 1px solid var(--mtf-line); border-right: 1px solid var(--mtf-line); z-index: 1; }
+.mtf-stage:last-child::after { display: none; }
+.mtf-stage[aria-disabled] { cursor: default; }
+.mtf-stage[aria-disabled] .mtf-stage-n { color: var(--mtf-ink-2); opacity: .6; }
+.mtf-stage:not([aria-disabled]):hover { background: var(--mtf-surface-2); }
+.mtf-stage:not([aria-disabled]):active { transform: scale(.98); }
+.mtf-stage:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: -2px; }
+.mtf-stage.is-on { background: color-mix(in srgb, var(--mtf-info) 9%, transparent); box-shadow: inset 0 -3px 0 var(--mtf-info); }
+.mtf-stage-l { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--mtf-ink-2); }
+.mtf-stage-n { font-size: 32px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
+.mtf-stage.t-go:last-child .mtf-stage-n { color: var(--mtf-go); }
+.mtf-stage-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: var(--mtf-ink-2); }
+.mtf-stage-note { font-size: 13px; }
+.mtf-dot { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.mtf-dot::before { content: ""; width: 8px; height: 8px; border-radius: 999px; }
+.mtf-dot.is-late, .mtf-dot.is-hold { color: var(--mtf-stop-tx); }
+.mtf-dot.is-late::before { background: var(--mtf-stop); }
+.mtf-dot.is-hold::before { background: var(--mtf-stop); border-radius: 2px; }
+.mtf-dot.is-coming { color: var(--mtf-wait-tx); }
+.mtf-dot.is-coming::before { background: var(--mtf-wait); }
+/* stage glow when a machine arrives (opacity-only ring) */
+.mtf-stage.is-arrive { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mtf-go) 55%, transparent); animation: mtf-glow 1.2s var(--mtf-ease) 1; }
+@keyframes mtf-glow { 0% { opacity: .72; } 30% { opacity: 1; } 100% { opacity: 1; } }
+/* the slim conveyor: a light dash that runs along the top edge while machines are in production (CSS only) */
+.mtf-conveyor { position: absolute; left: 0; top: 0; height: 4px; width: 18%; z-index: 2; pointer-events: none; opacity: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); }
+.mtf-line-row.is-moving .mtf-conveyor { opacity: 1; animation: mtf-conveyor 4.8s linear infinite; }
+@keyframes mtf-conveyor { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
+
+/* ── Needs action ── */
+.mtf-rows { list-style: none; margin: 0; padding: 0; background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 12px; overflow: hidden; }
+.mtf-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 280px) 200px; align-items: center; gap: 16px; padding: 8px 12px 8px 16px; min-height: 60px;
+  border-top: 1px solid var(--mtf-line); font-size: 14px; color: var(--mtf-ink); }
+.mtf-row:first-child { border-top: 0; }
+.mtf-row-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--mtf-ink-2); }
+.mtf-row.is-hold .mtf-row-dot, .mtf-row.is-late .mtf-row-dot { background: var(--mtf-stop); }
+.mtf-row.is-hold .mtf-row-dot { border-radius: 2px; }
+.mtf-row.is-block .mtf-row-dot, .mtf-row.is-accept .mtf-row-dot { background: var(--mtf-wait); }
+.mtf-row.is-ready .mtf-row-dot { background: var(--mtf-go); }
+.mtf-row-text { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtf-row.is-hold .mtf-row-text, .mtf-row.is-late .mtf-row-text { color: var(--mtf-stop-tx); }
+.mtf-row-m { background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-align: left; font-size: 14px; color: var(--mtf-ink-2); font-variant-numeric: tabular-nums;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-decoration-color: var(--mtf-line); text-underline-offset: 3px; }
+.mtf-row-m:hover { text-decoration-color: currentColor; }
+.mtf-row-m b { color: var(--mtf-ink); font-weight: 600; }
+.mtf-row-act { display: flex; justify-content: flex-end; }
+.mtf-row-act > * { width: 100%; }
+.mtf-row-act button { width: 100%; justify-content: center; }
+.mtf-row-more { padding: 8px 16px; border-top: 1px solid var(--mtf-line); }
+.mtf-more { background: none; border: 0; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--mtf-info); cursor: pointer; }
+.mtf-clear { margin: 0; padding: 16px; font-size: 14px; color: var(--mtf-go-tx); background: var(--mtf-go-bg); border-radius: 12px; }
+
+/* ── one button kind system: go (solid green: the main move) · tool (outline). 44 px laptop / 52 px phone ── */
+.mtf-act { display: flex; flex-direction: column; gap: 4px; }
+.mtf-btn { min-height: 44px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform 100ms var(--mtf-ease), filter var(--mtf-dur) var(--mtf-ease); }
+.mtf-btn.is-go { background: var(--mtf-go); color: #fff; border: 1px solid var(--mtf-go); }
+.mtf-btn.is-go:hover:not(:disabled) { filter: brightness(.94); }
+.mtf-btn.is-tool { background: var(--mtf-surface); color: var(--mtf-ink); border: 1px solid var(--mtf-line); }
+.mtf-btn:not(:disabled):active { transform: scale(.98); }
+.mtf-btn:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: 2px; }
+.mtf-btn:disabled { background: var(--mtf-surface-2); color: var(--mtf-ink-2); border: 1px solid var(--mtf-line); cursor: not-allowed; }
+.mtf-why { font-size: 12px; line-height: 1.3; color: var(--mtf-ink-2); white-space: normal; }
+
+/* ── the card band: one line, one colour, one word ── */
+.mtf-band { display: flex; align-items: center; gap: 8px; padding: 8px 20px; min-height: 36px; font-size: 13px; border-bottom: 1px solid var(--mtf-line);
+  transition: background-color var(--mtf-dur) var(--mtf-ease), color var(--mtf-dur) var(--mtf-ease), box-shadow var(--mtf-dur) var(--mtf-ease); }
+.mtf-band.t-go { background: var(--mtf-go-bg); color: var(--mtf-go-tx); box-shadow: inset 4px 0 0 var(--mtf-go); }
+.mtf-band.t-wait { background: var(--mtf-wait-bg); color: var(--mtf-wait-tx); box-shadow: inset 4px 0 0 var(--mtf-wait); }
+.mtf-band.t-stop { background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); box-shadow: inset 4px 0 0 var(--mtf-stop); }
+.mtf-band-ic { width: 10px; height: 10px; border-radius: 999px; background: currentColor; flex: 0 0 auto; }
+.mtf-band.t-stop .mtf-band-ic { border-radius: 2px; }
+.mtf-band.t-wait .mtf-band-ic { background: transparent; border: 2px solid currentColor; }
+.mtf-band-w { font-weight: 700; white-space: nowrap; }
+.mtf-band-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtf-coming { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--mtf-wait-tx); background: var(--mtf-wait-bg); padding: 2px 8px; border-radius: 999px; }
+
+/* ── visible reason under a greyed card button (touch has no hover): the button's own title, 12 px ── */
+.mtf-flow .mt-list-card button:disabled[title]:not([title=""]),
+.mtf-flow .wu-card button:disabled[title]:not([title=""]) { flex-wrap: wrap; height: auto; }
+.mtf-flow .mt-list-card button:disabled[title]:not([title=""])::after,
+.mtf-flow .wu-card button:disabled[title]:not([title=""])::after {
+  content: attr(title); flex-basis: 100%; display: block; font-size: 12px; font-weight: 500; line-height: 1.3; margin-top: 2px; color: var(--mtf-ink-2); white-space: normal; text-align: left; }
+
+/* ── list heading = the machines zone heading ── */
+.mtf-admin [data-view-header] h2 { font-size: 20px; font-weight: 700; }
+.mtf-admin [data-view-header] > span { font-size: 13px; }
+
+/* ── phone ── */
+@media (max-width: 767px) {
+  .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mtf-stage { min-height: 92px; padding: 12px; }
+  .mtf-stage:first-of-type { padding-left: 12px; }
+  .mtf-stage::after { display: none; }
+  .mtf-stage:nth-child(5) { border-left: 0; }              /* child 1 is the conveyor */
+  .mtf-stage:nth-child(n+5) { border-top: 1px solid var(--mtf-line); }
+  .mtf-stage-n { font-size: 28px; }
+  .mtf-hint { display: none; }
+  .mtf-row { grid-template-columns: 10px minmax(0, 1fr); gap: 4px 10px; padding: 12px; }
+  .mtf-row-text { white-space: normal; }
+  .mtf-row-m { grid-column: 2; }
+  .mtf-row-act { grid-column: 1 / -1; }
+  .mtf-btn { min-height: 52px; font-size: 16px; }
+  .mtf-band { padding: 8px 12px; }
+
+  /* worker phone: the route counter is the ONE summary; their first job + big button come first; My work / Today move lower (not removed) */
+  .mtf-flow.mtf-staff { display: flex; flex-direction: column; gap: 12px; }
+  .mtf-flow.mtf-staff > * + * { margin-top: 0; }
+  .mtf-flow.mtf-staff > * { order: 40; }
+  .mtf-flow.mtf-staff > [data-my-work-today], .mtf-flow.mtf-staff > :has(> [data-my-work-today]), .mtf-flow.mtf-staff > [data-today-line],
+  .mtf-flow.mtf-staff > [data-mywork], .mtf-flow.mtf-staff > [data-near-limit] { order: 90; }
+  .mtf-staff .wu-staff { display: flex; flex-direction: column; gap: 12px; }
+  .mtf-staff .wu-staff > * { order: 30; margin-top: 0; }
+  .mtf-staff .wu-staff-hero { display: contents; }
+  /* the route line in the page header repeats the route counter below it: on a worker phone it is left out */
+  .mt-premium:has(.mtf-staff) .page-header p { display: none; }
+  .mtf-staff .wu-hero-row { order: 1; }
+  .mtf-staff .wu-hero-k, .mtf-staff .wu-hero-name { font-size: 13px; }
+  .mtf-staff .wu-hero-dept { font-size: 22px; }
+  .mtf-staff [data-staff-route] { order: 2; margin: 0; }
+  .mtf-staff .wu-mydash { order: 95; }
+  .mtf-staff .wu-staff > [data-staff-section="To accept"] { order: 10; }
+  .mtf-staff .wu-staff > [data-staff-section^="In your department"] { order: 11; }
+  .mtf-staff .wu-staff > [data-staff-section="On the rack for you"] { order: 20; }
+  .mtf-staff .wu-staff > [data-staff-section^="Pending jobs"] { order: 40; }
+  .mtf-staff .wu-staff > [data-staff-section="Sent on"] { order: 41; }
+  /* an empty section is one quiet line (its text stays; only the decorative drawing goes), so real work moves up */
+  .mtf-staff .wu-empty { padding: 8px 12px; min-height: 0; gap: 8px; }
+  .mtf-staff .wu-empty svg { display: none; }
+  .mtf-staff .wu-card [data-next-step], .mtf-staff .wu-card .wu-btn-main { min-height: 56px; font-size: 16px; }
+}
+
+/* ── reduced motion: no glide, no glow, no conveyor, no press scale ── */
+@media (prefers-reduced-motion: reduce) {
+  .mtf-stage, .mtf-btn, .mtf-band, .mtf-stage::before { transition: none; }
+  .mtf-stage.is-arrive { animation: none; }
+  .mtf-line-row.is-moving .mtf-conveyor { animation: none; opacity: 0; }
+  .mtf-stage:not([aria-disabled]):active, .mtf-btn:not(:disabled):active { transform: none; }
+}
