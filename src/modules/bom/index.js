@@ -15,4 +15,4 @@ export { BomTrialReportStep, BomLinkedMachinesStep, BomEditTabs, BomTrialSteps }
 export { createBomJoinPairHandlers } from "./bomJoinPairLazy.js";
 export { BomJoinPairSelect, BomJoinPairStep } from "./BomJoinPairField.jsx";
 export { SerialBackGuard } from "./SerialBackGuard.jsx";
-export { issueUnits, ONE_SERIAL_ONE_MACHINE } from "./issueUnits.js";   // 2026-12-24 (owner ~15:40): 1 serial = 1 machine
+export { issueUnits, ONE_SERIAL_ONE_MACHINE } from "./issueUnits.js";

@@ -10,7 +10,7 @@
 import { isSupabaseEnabled } from "../../config/env.js";
 import { resolvePendingItem, fetchPendingItemsForHandover } from "../../stores/pendingItemsStore.js";
 import { sameId } from "../../utils/sameId.js";
-import { pullBackJobsToClose, PULLBACK_JOB_NOTE } from "./mtBugsA1224.js";
+import { pullBackJobsToClose, PULLBACK_JOB_NOTE } from "./pullBackRule.js";
 
 /** Close the jobs the cancelled hand-over created. → ids of the jobs closed. */
 export async function closePullBackJobs({ handoverId, h, machine, shell }) {

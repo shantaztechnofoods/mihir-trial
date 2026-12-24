@@ -10,7 +10,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { finishCertSeed, certModalSeed, cardTimerAt, cardTimerLate, pullBackJobsToClose, PULLBACK_JOB_NOTE } from "../src/modules/machine-tracker/mtBugsA1224.js";
+import { finishCertSeed, certModalSeed, cardTimerAt, cardTimerLate } from "../src/modules/machine-tracker/mtBugsA1224.js";
+import { pullBackJobsToClose, PULLBACK_JOB_NOTE } from "../src/modules/machine-tracker/pullBackRule.js";
 import { partReceiveRoute, stockOfCode, partInStoreText } from "../src/modules/pending-jobs/partFromStore.js";
 import { issueUnits, ONE_SERIAL_ONE_MACHINE } from "../src/modules/bom/issueUnits.js";
 
@@ -129,7 +130,7 @@ test("5 — pull-back / Undo closes (never deletes) the untouched jobs the cance
 
 test("5 — handlePullBackHandover closes them with resolvePendingItem + audit, after the cancel succeeded", () => {
   const body = MH.slice(MH.indexOf("const handlePullBackHandover"), MH.indexOf("const repairCancelledHandoverLink"));
-  assert.match(body, /const res = await adminCancelHandover\(handoverId, why\);\n\s*if \(!res\.success\) return res; const closedJobs = await closePullBackJobs\(\{ handoverId, h, machine, shell \}\);/);
+  assert.match(body, /const res = await adminCancelHandover\(handoverId, why\);\n\s*if \(!res\.success\) return res; const closedJobs = await import\("\.\/pullBackJobs\.js"\)\.then\(\(x\) => x\.closePullBackJobs\(\{ handoverId, h, machine, shell \}\)\)/);
   const pj = read("src/modules/machine-tracker/pullBackJobs.js");
   assert.match(pj, /for \(const job of pullBackJobsToClose\(list, handoverId\)\)/);
   assert.match(pj, /resolvePendingItem\(job\.id, \{ resolvedBy: currentUser\.id, resolvedInDepartment, notes: PULLBACK_JOB_NOTE \}\)/);

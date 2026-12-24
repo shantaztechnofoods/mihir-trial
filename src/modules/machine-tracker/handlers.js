@@ -18,7 +18,7 @@ import { createRating, overrideRating } from "../../stores/ratingsStore.js";
 import { computeDepartmentRating } from "../../utils/ratingLogic.js";
 import { incompleteChecklistJobs, snapshotResponse } from "../../utils/checklistLogic.js";
 import { rackOfBom, firstFreeSlot, canAssignSlot, slotLabel, rackViewLog, bomFillCheck, tierOfSlot } from "../../utils/rackSlots.js";
-import { cleanPendingJobs } from "../pending-jobs/index.js"; import { closePullBackJobs } from "./pullBackJobs.js";   // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"): pull-back / Undo closes (never deletes) the jobs the cancelled send created
+import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
 import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb } from "./mtSafety.js";
 import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js"; import { readyAcceptNewJobsError } from "./readyRules.js";
@@ -1226,7 +1226,7 @@ export function createMachineTrackerHandlers(shell) {
     if (h.status !== "pending") return { success: false, error: "This hand-over is no longer pending." };
     const machine = machineLog.find((m) => sameId(m.id, h.machineId)); const heldPull = refuseIfHeld(machine); if (heldPull) return heldPull;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
     const res = await adminCancelHandover(handoverId, why);
-    if (!res.success) return res; const closedJobs = await closePullBackJobs({ handoverId, h, machine, shell });   // 2026-12-24 (owner ~15:40): MT-25 handover-flow finding 2 (pullBackJobs.js)
+    if (!res.success) return res; const closedJobs = await import("./pullBackJobs.js").then((x) => x.closePullBackJobs({ handoverId, h, machine, shell })).catch((e) => { saveFailed("Pull back — close jobs", e?.message || String(e)); return []; });   // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"): MT-25 handover-flow finding 2 — close (never delete) the jobs the cancelled send created (pullBackJobs.js, loaded on demand)
     const dateStr = fmtDate(new Date());
     const note = senderUndo && !isAdmin
       ? `Taken back by sender — ${h.fromDepartment} → ${h.toDepartment} cancelled (sent by mistake)`

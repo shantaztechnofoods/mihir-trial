@@ -2,7 +2,7 @@
 // (owner chat ~15:40: "fix the mistakes as you go"). Pure rules, no screen of their own.
 //   1. certModalSeed       — Finish → Ready opens the certificate already saved on the machine.
 //   4. cardTimerAt / cardTimerLate — the card timer uses the page's Late-list rule (todayLate).
-//   5. pullBackJobsToClose — jobs created by a cancelled hand-over are closed on pull-back / Undo.
+//   5. see pullBackRule.js — jobs created by a cancelled hand-over are closed on pull-back / Undo.
 import { sameId } from "../../utils/sameId.js";
 
 // ── 1 · Trial certificate seed ──────────────────────────────────────────────────────────────
@@ -44,20 +44,4 @@ export function cardTimerLate({ handover = null, awaitingRelease = false, accept
   if (handover) return !awaitingRelease && !!acceptLate;
   return !!isOverrun;
 }
-
-// ── 5 · Pull-back / Undo closes the cancelled send's jobs ───────────────────────────────────
-export const PULLBACK_JOB_NOTE = "Closed: the hand-over was pulled back — the next Finish & Transfer asks again";
-
-/**
- * The jobs a cancelled hand-over created (owed items + checklist ✗ jobs, raisedInHandoverId) that
- * are still open and untouched (no part received yet). They are CLOSED (status resolved with a
- * note, kept in history) — never deleted. A job someone already acted on is left alone.
- */
-export function pullBackJobsToClose(items, handoverId) {
-  if (handoverId == null) return [];
-  return (Array.isArray(items) ? items : []).filter((p) => p
-    && sameId(p.raisedInHandoverId, handoverId)
-    && p.status !== "resolved"
-    && !p.receivedAt
-    && !(Number(p.receivedQty) > 0));
-}
+// 5 · the pull-back rule lives in pullBackRule.js (loaded with pullBackJobs.js only when a pull-back runs).
