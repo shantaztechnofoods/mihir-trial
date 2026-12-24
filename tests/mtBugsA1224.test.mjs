@@ -137,3 +137,26 @@ test("5 — handlePullBackHandover closes them with resolvePendingItem + audit, 
   assert.match(pj, /type: "pending_item_closed_by_pullback"/);
   assert.doesNotMatch(pj, /deletePendingItem|\.delete\(\)/, "never a hard delete");
 });
+
+// ── watcher follow-ups (PR #737) ──────────────────────────────────────────────────────────────
+test("2b — issuing from store hides the receipt form (qty box, verification, signature) and shows 'Issues N from stock'", () => {
+  for (const sel of ["<div data-receive-qty-box ", "<div data-receive-verify="]) {
+    const i = MP.indexOf(sel); const head = MP.lastIndexOf("{isReceive && !p.receivedAt", i);
+    assert.match(MP.slice(head, i), /^\{isReceive && !p\.receivedAt && recvRoute === "receive" && \(/, `${sel} only for a real receipt`);
+  }
+  assert.match(MP, /\{isReceive && !p\.receivedAt && recvRoute === "receive" && <ReceiveSignBlock receiverName=\{receiverName\} sigSvg=\{sigSvg\}/);
+  assert.match(MP, /\{recvRoute === "issue" && <div data-receive-issue-line[^>]*>Issues \{p\.qty\} from stock<\/div>\}/);
+  // the hidden form never blocks Confirm: no missing-field or serial problem on the store routes
+  assert.match(MP, /const recvMissing = !isReceive \|\| p\.receivedAt \|\| recvRoute !== "receive" \? "" :/);
+  assert.match(MP, /const serialProblem = \(\(\) => \{\n\s*if \(recvRoute !== "receive"\) return "";/);
+  // supplier wording: Part received only adds the received quantity to stock
+  assert.match(MP, /Recorded as a new delivery from the supplier with Part received below \(the received quantity is added to stock\)\./);
+  assert.doesNotMatch(MP, /it is added to stock and issued to this machine/);
+});
+
+test("4b — an accept-overdue machine under its target is red on the card too (same as the Late list)", () => {
+  assert.equal(cardTimerLate({ handover: { id: 1 }, acceptLate: true, isOverrun: false }), true);
+  assert.match(MP, /style=\{cardLate \? \{ background: "rgba\(239,68,68,0\.1\)"/);
+  assert.match(MP, /\{cardLate && !t\.isOverrun \? " · accept late" : ""\}/);
+  assert.match(MP, /data-card-timer-late=\{cardLate \? "" : undefined\}/);
+});

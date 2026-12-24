@@ -3733,9 +3733,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           const dueTxt = due ? `${fmtDate(due)} ${due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
                           return (
                             <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
-                              <span className={`mt-card-timer font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} data-card-timer-late={t.isOverrun ? "" : undefined} data-card-timer-sent={cardH ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}${cardH ? (isAwaitingRelease(cardH) ? "Finished · waiting release from the rack · " : `Sent to ${cardH.toDepartment || "the next department"} · `) : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun && !cardH ? ` · due ${dueTxt}` : ""}`}
-                                    style={t.isOverrun ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
-                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(target), over: formatDuration(t.overrunMinutes), late: !!t.isOverrun, paused: !!closedToday })}{/* 2026-12-17 11:15 (owner): plain-English late chip, same numbers */}
+                              <span className={`mt-card-timer font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} data-card-timer-late={cardLate ? "" : undefined} data-card-timer-sent={cardH ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}${cardH ? (isAwaitingRelease(cardH) ? "Finished · waiting release from the rack · " : `Sent to ${cardH.toDepartment || "the next department"} · `) : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun && !cardH ? ` · due ${dueTxt}` : ""}`}
+                                    style={cardLate ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
+                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(target), over: formatDuration(t.overrunMinutes), late: !!t.isOverrun, paused: !!closedToday })}{cardLate && !t.isOverrun ? " · accept late" : ""}{/* 2026-12-17 11:15 (owner): plain-English late chip, same numbers */}
                               </span>
                               {/* 2026-11-03 — said once, next to the Today line; kept here (hidden) as the per-card hook. */}
                               {closedToday && <span data-card-closed-day className="mt-closed-chip font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}>⏸ paused — closed day</span>}
@@ -4894,6 +4894,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ...(outwardLog || []).flatMap((e) => (e.items || []).flatMap((it) => (it.criticalInput?.serials) || [])),
         ].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean));
         const serialProblem = (() => {
+          if (recvRoute !== "receive") return "";   // 2026-12-24: issued from store — no receipt form
           const filled = serials.slice(0, serialCount).filter(Boolean);
           const lower = filled.map((x) => x.toLowerCase());
           if (new Set(lower).size !== lower.length) return "Each unit needs a different serial number.";
@@ -4906,7 +4907,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           }
           return "";
         })();
-        const recvMissing = !isReceive || p.receivedAt ? "" : receiveMissing({ req, qtyOk: !qtyProblem, serialsFilled: serialProblem ? 0 : serialCount, serialsNeeded: serialCount, okTicked: !!jobAction.verified, receiverName, signatureSvg: sigSvg });
+        const recvMissing = !isReceive || p.receivedAt || recvRoute !== "receive" ? "" : receiveMissing({ req, qtyOk: !qtyProblem, serialsFilled: serialProblem ? 0 : serialCount, serialsNeeded: serialCount, okTicked: !!jobAction.verified, receiverName, signatureSvg: sigSvg });
         const receiveReady = !isReceive || p.receivedAt || (!qtyProblem && !serialProblem && !recvMissing);
         const receiveWhy = !isReceive || receiveReady ? "" : (qtyProblem || serialProblem || RECEIVE_MISSING_TEXT[recvMissing] || "");
         // 2026-11-03 — Work completed (work / comment jobs) needs a remark; a
@@ -4965,16 +4966,17 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 {p.itemCode && <div className="text-[10.5px] text-slate-500 mt-0.5">Part <span className="font-mono font-bold text-slate-700">{p.itemCode}</span>{p.itemName ? ` · ${p.itemName}` : ""}{p.qty != null ? ` · qty ${p.qty}` : ""}</div>}
                 <JobHistory item={p} users={allUsers} compact />
               </div>
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <p className="text-[11px] text-slate-600 mb-2">Records the part arriving for this machine. When the full quantity has arrived, the job is completed.</p>
               )}
               {isReceive && !p.receivedAt && recvRouteOf(p, false) !== "receive" && (() => { const storeStock = stockOfCode(items, p.itemCode); return (   /* 2026-12-24 (owner ~15:40): already in the store — issued from stock, not received again */
                 <div data-receive-in-store={recvRoute} className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(180,83,9,0.06)", border: "1px solid rgba(180,83,9,0.35)" }}>
                   <div className="text-[12px] font-bold" style={{ color: "#92400e" }}>
-                    {jobAction.fromSupplier ? "Recorded as a new delivery from the supplier: it is added to stock and issued to this machine."
-                      : recvRoute === "issue" ? `Already in the store (${storeStock} in stock): Confirm issues ${p.qty} from stock to this machine — stock goes down once, it is not added again.`
+                    {jobAction.fromSupplier ? "Recorded as a new delivery from the supplier with Part received below (the received quantity is added to stock)."
+                      : recvRoute === "issue" ? `Already in the store (${storeStock} in stock) — stock goes down once, it is not added again.`
                       : `Already in the store (${storeStock} in stock): ask Stores to press "Issue now" for this machine.`}
                   </div>
+                  {recvRoute === "issue" && <div data-receive-issue-line className="mt-1.5 text-[14px] font-black text-slate-900">Issues {p.qty} from stock</div>}
                   <label className="mt-2 flex items-center gap-2 text-[12px] font-semibold text-slate-700" style={{ minHeight: 44 }}>
                     <input type="checkbox" data-receive-from-supplier checked={!!jobAction.fromSupplier} disabled={jobAction.busy}
                            onChange={(e) => setJobAction((prev) => prev ? { ...prev, fromSupplier: e.target.checked, error: "" } : prev)} style={{ width: 20, height: 20 }} />
@@ -4982,7 +4984,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </label>
                 </div>
               ); })()}
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <div data-receive-qty-box className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(37,99,235,0.05)", border: "1px solid rgba(37,99,235,0.3)" }}>
                   <div className="text-[11px] text-slate-600 mb-1.5">
                     {p.qty != null
@@ -5005,7 +5007,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {qtyProblem && jobAction.tried && <div data-receive-qty-error className="text-[10.5px] font-semibold mt-1" style={{ color: "#dc2626" }}>{qtyProblem}</div>}
                 </div>
               )}
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <div data-receive-verify={critical ? inputType : "normal"} className="rounded-lg px-3 py-2.5 mb-3 space-y-2" style={{ background: critical ? "rgba(239,68,68,0.05)" : "rgba(21,128,61,0.05)", border: `1px solid ${critical ? "rgba(239,68,68,0.3)" : "rgba(21,128,61,0.3)"}` }}>
                   <div className="text-[11px] font-black" style={{ color: critical ? "#b91c1c" : "#15803d" }}>
                     {critical ? `CRITICAL ITEM · ${inputType === "serial" ? "serial number per unit" : "physical verification"}` : "Physical receipt check"}
@@ -5064,7 +5066,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </div>
               )}
               {/* 2026-12-14 (owner 11:57) — who received the part, and their signature. */}
-              {isReceive && !p.receivedAt && <ReceiveSignBlock receiverName={receiverName} sigSvg={sigSvg} busy={!!jobAction.busy} onName={(v) => setJobAction((prev) => prev ? { ...prev, receiver: v, error: "" } : prev)} onSig={(v) => setJobAction((prev) => prev ? { ...prev, sigSvg: v, error: "" } : prev)} />}
+              {isReceive && !p.receivedAt && recvRoute === "receive" && <ReceiveSignBlock receiverName={receiverName} sigSvg={sigSvg} busy={!!jobAction.busy} onName={(v) => setJobAction((prev) => prev ? { ...prev, receiver: v, error: "" } : prev)} onSig={(v) => setJobAction((prev) => prev ? { ...prev, sigSvg: v, error: "" } : prev)} />}
               {!isReceive && (p.itemCode || p.itemName) && !p.receivedAt && (
                 <p className="text-[11px] font-bold mb-2" style={{ color: "#b45309" }}>This part has not been recorded as received. Mark it completed only if the work is actually done.</p>
               )}
