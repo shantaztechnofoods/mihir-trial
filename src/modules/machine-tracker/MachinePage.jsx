@@ -2906,7 +2906,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green", stage: "Ready" },
             { key: "jobs",          tab: "pending",    label: "Pending Jobs",       value: openJobsScoped.length,  sub: "parts & work still open", color: "#b91c1c", strip: "status-strip-red" },
           ];
-          return (<>
+          return (
             <div className="mt-kpis grid grid-cols-3 xl:grid-cols-6 gap-3" data-mt-nav>
               {cards.map((c) => {
                 const isOn = mtTab === c.tab && (c.tab === "pending" || filter === c.key);
@@ -2928,20 +2928,21 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </button>
                 );
               })}
-            </div>
             {/* 2026-12-24 (owner 10:07, leftover E / MT audit N4): what is inside Active Builds, so the tiles add up.
-                One line at every width (the tile sub-line is hidden on a phone); the same lists as the tiles. */}
+                One full-width line at every width (the tile sub-line is hidden on a phone); the same lists as the tiles.
+                Inside the tile grid, so the delay card still sits right under the count boxes. */}
             {(() => {
               const ids = (l) => new Set(l.map((m) => String(m.id)));
               const hs = ids(onHold), rs = ids(onRackMachines), as = ids(pendingAccept);
               const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
               return (
-                <div data-active-breakdown={b.total} className="mt-2 font-semibold tabular-nums" style={{ fontSize: 13, color: "var(--text-dim)" }}>
+                <div data-active-breakdown={b.total} className="font-semibold tabular-nums" style={{ gridColumn: "1 / -1", fontSize: 13, color: "var(--text-dim)" }}>
                   <span className="font-extrabold" style={{ color: "var(--text-strong)" }}>Active Builds</span> {b.text}
                 </div>
               );
             })()}
-          </>);
+            </div>
+          );
         })()}
 
         {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8: space kept until it joins */}

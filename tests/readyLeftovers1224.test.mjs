@@ -81,7 +81,7 @@ test("E — Active Builds says what is inside it and the parts add up", () => {
   const mp = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(mp, /data-active-breakdown=\{b\.total\}/);
   assert.match(mp, /activeBreakdown\(active, \{ held: \(m\) => hs\.has/);
-  assert.match(mp, /fontSize: 13/, "text ≥ 12 px");
+  assert.match(mp, /gridColumn: "1 \/ -1", fontSize: 13/, "full-width row inside the tile grid (delay card stays right under it), text ≥ 12 px");
 });
 
 test("F — Ready card: one Ready line, done steps one green, documents grouped; no button removed", () => {
