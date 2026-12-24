@@ -58,3 +58,8 @@ export function DispatchPanel(props) {
 }
 
 export { isDispatched };
+
+// 2026-12-24 16:30 (owner, MT world-class P1): the Needs action row's "Dispatch" opens the SAME sheet as the Ready card's
+// button, behind the SAME gate. false when no DispatchPanel is mounted (the row then shows the card instead).
+export const mayDispatch = (machine, api) => !!(api && api.onDispatch && machine && canBeDispatched(machine) && canDispatch(api.canDo));
+export function openDispatchSheet(machine) { if (sheet.hosts > 0 && machine) { setSheet({ machine }); return true; } return false; }

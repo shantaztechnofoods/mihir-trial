@@ -19,9 +19,11 @@ test("item 1: jump math lands the target just under the sticky header, never abo
   assert.equal(machinesChipLabel(undefined), "Machines (0)");
 });
 
-test("item 1: the admin Today row carries the Machines / Rack chips; sections keep their order", () => {
-  const today = MP.indexOf("data-mt-today>"); const chip = MP.indexOf("<MtJumpChips machines={mtTab !== \"pending\" ? tabList.length : null}");
-  assert.ok(today > 0 && chip > today && chip < MP.indexOf("── BOM Outward (2026-10-30) ──"), "chip inside the Today row, above Issue a BOM");
+test("item 1: the admin Machines / Rack chips sit at the top (Factory line head); the source keeps its section order", () => {
+  // 2026-12-24 16:30 (owner, MT world-class P1): the chips moved from the Today row into the Factory line head, the first
+  // block on the page, so they stay on the first screen while the visual page order changed (src/mt-flow.css).
+  const line = MP.indexOf("<FactoryLine "); const chip = MP.indexOf("jump={<MtJumpChips machines={mtTab !== \"pending\" ? tabList.length : null}");
+  assert.ok(line > 0 && chip > line && chip < MP.indexOf("data-mt-today>"), "chip passed to the Factory line, above the Today row");
   assert.match(MP, /<div data-mt-rack-section>/, "the rack section is the Rack chip's target");
   // order unchanged: search → Today → Issue a BOM → tiles → delay card → rack → list header
   const at = ["data-mt-search>", "data-mt-today>", "id=\"mt-bom-section\"", "data-mt-nav>", "<DelayReasonsCard", "<div data-mt-rack-section>", "data-view-header>"].map((k) => MP.indexOf(k));
