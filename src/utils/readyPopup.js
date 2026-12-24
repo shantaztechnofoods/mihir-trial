@@ -44,7 +44,8 @@ export function trialSignedBy(m) {
 // Machines that became Ready after `lastSeenMs`, newest first. With no
 // last-seen (first ever open) only the last 24 hours are shown, so a factory
 // with years of history never gets a huge list. Future-dated rows (clock skew)
-// still count — they are new.
+// still count — they are new. 2026-12-24 (owner 10:07, leftover B): a machine made Ready and then dispatched
+// before the admin looked is no longer Ready (utils/readyRule.js isReadyNow), so it is left out.
 export function newReadySince(machines, lastSeenMs, nowMs = Date.now()) {
   const list = Array.isArray(machines) ? machines : [];
   const seen = Number(lastSeenMs);
@@ -52,7 +53,7 @@ export function newReadySince(machines, lastSeenMs, nowMs = Date.now()) {
   const out = [];
   for (const m of list) {
     const r = readyInfoOf(m);
-    if (r && r.at > cutoff) out.push({ machine: m, readyAt: r.at, exact: r.exact });
+    if (r && r.at > cutoff && !isMachineDispatched(m)) out.push({ machine: m, readyAt: r.at, exact: r.exact });
   }
   return out.sort((a, b) => b.readyAt - a.readyAt);
 }

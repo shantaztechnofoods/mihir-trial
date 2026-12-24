@@ -64,6 +64,13 @@ export const SettingsPage      = page("settings", "SettingsPage");
 // Offline: render nothing (it is an overlay) and load when the connection is back.
 export const ReadyMachinesPopup = lazyWithOfflineRetry(() => importWithReload(loaders.machines).then((m) => m.ReadyMachinesPopup), { quiet: true });
 
+// 2026-12-24 (owner 10:07, leftover C): the bell panel is its own small chunk (it opens only on a tap), so the App
+// chunk has room for the Ready rule in the popup and the bell can format its Ready dates ("20 Dec 2026") itself.
+// Warmed once the app is idle (prefetchPagesWhenIdle), so the bell normally opens at once. Offline: nothing renders.
+let bellStarted = null;
+const loadBell = () => bellStarted || (bellStarted = importWithReload(() => import("./layout/NotificationPanel.jsx")).catch((e) => { bellStarted = null; throw e; }));
+export const NotificationPanel = lazyWithOfflineRetry(() => loadBell().then((m) => m.NotificationPanel), { quiet: true });
+
 /** Start downloading a page's code (no-op if unknown or already started). Never throws. */
 export function prefetchPage(id) {
   if (!loaders[id]) return;
@@ -87,4 +94,5 @@ export function prefetchPagesWhenIdle(order, canOpen) {
   // Paused while offline, resumed after "online" (utils/lazyImport.js runPrefetchQueue).
   const next = runPrefetchQueue(queue, { load: roleAwareLoad(load, canOpen), idle: (cb) => idle(cb, { timeout: 1000 }) });
   setTimeout(() => idle(next, { timeout: 1000 }), 300);
+  setTimeout(() => idle(() => { if (!browserSaysOffline()) loadBell().catch(() => {}); }, { timeout: 1000 }), 300);
 }

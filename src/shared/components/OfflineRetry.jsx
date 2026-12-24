@@ -45,7 +45,8 @@ export function OfflinePageCard({ onRetry, retrying, stillOffline }) {
 /**
  * React.lazy that survives a dropped connection.
  * @param {() => Promise<Function>} loadComponent resolves to the component (goes through importWithReload)
- * @param {{ quiet?: boolean }} [opts] quiet = render nothing while offline (overlays), retry when back online
+ * @param {{ quiet?: boolean }} [opts] quiet = render nothing while offline (overlays), retry when back online;
+ *   a quiet overlay given a `fallback` prop (a React element) renders that instead of nothing (2026-12-24: the bell).
  */
 export function lazyWithOfflineRetry(loadComponent, opts = {}) {
   let loaded = null;   // the real component once a retry worked (shared by every mount)
@@ -73,6 +74,8 @@ export function lazyWithOfflineRetry(loadComponent, opts = {}) {
       }).finally(() => { busy.current = false; if (live.current) setRetrying(false); });
     }, []);
 
+    // A quiet overlay opened again while online tries again at once (2026-12-24: the bell after an offline open).
+    useEffect(() => { if (quiet && !loaded && typeof navigator !== "undefined" && navigator.onLine) retry(); }, [retry]);
     // Back online: try by itself (the worker may never see the card).
     useEffect(() => {
       if (Comp) return undefined;
@@ -81,7 +84,7 @@ export function lazyWithOfflineRetry(loadComponent, opts = {}) {
     }, [Comp, retry]);
 
     if (Comp) return <Comp {...props} />;
-    if (quiet) return null;
+    if (quiet) return props.fallback || null;
     return <OfflinePageCard onRetry={retry} retrying={retrying} stillOffline={tries > 0} />;
   }
 

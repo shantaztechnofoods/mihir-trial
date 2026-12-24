@@ -90,6 +90,8 @@ PATH_MAP = [
     (r"^src/shared/festive/", ["festive-layer", "login-festival", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
     # 2026-12-10 part-serial search in the global search (admin only; read-only over reports rptCriticalItems)
     (r"^(src/app/layout/(partSerialIndex|GlobalSearch)|tests/e2e/part-serial-search)", ["part-serial-search", "voice-search", "role-visibility"]),
+    # 2026-12-24 (PR #734) the bell panel loads on demand; its stand-in list (App.jsx BellFallback) when it cannot load
+    (r"^(src/app/layout/(NotificationPanel|bellReadyDate)|src/app/lazyPages|src/app/App\.jsx|src/shared/components/OfflineRetry|tests/e2e/bell-offline)", ["bell-offline", "bell-machine-waiting"]),
     # 2026-12-17 (owner 16:40) a11y floor: the shared floor stylesheet + the page toast live region
     (r"^(src/shared/ui/(a11y-floor\.css|PageToast\.jsx)|tests/e2e/a11y-floor)", ["a11y-floor", "mobile-sweep", "big-ui", "overlap-guard", "visible-ui-guard", "shell-guards", "role-visibility"]),
     # 2026-12-17 (owner 14:04, MT layout batch 3): the one toast lane (header re-measure, dialogs, arrival banner)

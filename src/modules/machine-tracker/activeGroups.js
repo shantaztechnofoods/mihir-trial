@@ -62,3 +62,22 @@ export function withDeptHeadings(els, list, makeHead) {
   }
   return out;
 }
+
+/**
+ * 2026-12-24 (owner 10:07, leftover E / MT audit N4): what is INSIDE the Active Builds number, so the tiles add up:
+ * "12 = 9 working · 2 to accept · 1 on hold · 0 waiting release". Each machine is counted once, in this order:
+ * on hold (manual or accept overdue) → waiting release (assembled on the rack) → to accept → working (the rest).
+ * The predicates are the SAME lists the On HOLD / Waiting release / Pending Acceptance tiles count. Display only.
+ */
+export function activeBreakdown(active, { held = () => false, release = () => false, accept = () => false } = {}) {
+  const list = Array.isArray(active) ? active.filter(Boolean) : [];
+  const n = { working: 0, accept: 0, hold: 0, release: 0 };
+  for (const m of list) {
+    if (held(m)) n.hold += 1;
+    else if (release(m)) n.release += 1;
+    else if (accept(m)) n.accept += 1;
+    else n.working += 1;
+  }
+  return { total: list.length, ...n,
+    text: `${list.length} = ${n.working} working · ${n.accept} to accept · ${n.hold} on hold · ${n.release} waiting release` };
+}

@@ -122,9 +122,12 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
   for (const m of Array.isArray(machines) ? machines : []) {
     if (!m) continue;
     if (m.status === "completed" || m.stage === "Ready") {
-      if (isReadyNow(m)) readyTotal += 1; else dispatchedTotal += 1;
+      const readyNow = isReadyNow(m);
+      if (readyNow) readyTotal += 1; else dispatchedTotal += 1;
       const at = readyAtOf(m);
-      if (at != null && localDateKey(at) === todayKey) { readyToday += 1; readyList.push({ id: m.id, serial: m.serialNo || "", name: m.bomLabel || m.label || m.bomKey || "Machine", bomKey: m.bomKey || "" }); }
+      // 2026-12-24 (owner 10:07, review A): "ready today" = became Ready today AND still Ready (not dispatched), so it is
+      // never bigger than the big Ready number; a machine dispatched today is in the "N dispatched" line instead.
+      if (readyNow && at != null && localDateKey(at) === todayKey) { readyToday += 1; readyList.push({ id: m.id, serial: m.serialNo || "", name: m.bomLabel || m.label || m.bomKey || "Machine", bomKey: m.bomKey || "" }); }
       continue;
     }
     const h = pendingHandoverOf(m, pendingHos);
