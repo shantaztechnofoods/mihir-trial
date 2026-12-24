@@ -285,10 +285,10 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   // (App → handleAddOutwardAtomic). { handled:false } (local mode, no 116 yet) → the drawer runs its
   // old one-by-one moves. Saved → the normal handleBOMIssue runs with the stored rows (same toast,
   // same machine / R-crate / pending-job steps, same audit), and its answer goes back to the drawer.
-  const handleBOMIssueAtomic = async (moves, data) => {
+  const handleBOMIssueAtomic = async (moves, data, attempt = null) => {   // attempt: fix/stock-retry-keys-1224
     if (!onAddOutwardAtomic) return { handled: false };
     const id = data.issueId || Date.now();
-    const r = await onAddOutwardAtomic(bomEntryOf(data, id), data.pending, moves);
+    const r = await onAddOutwardAtomic(bomEntryOf(data, id), data.pending, moves, attempt);
     if (!r || !r.handled) return { handled: false };
     if (!r.success) return r;
     const saved = handleBOMIssue({ ...data, issueId: id }, r.saved);
@@ -746,7 +746,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           handleUpdateStock={handleUpdateStock}
           onClose={() => { setOpenBOM(null); setActiveSerial(""); setFillTarget(null); }}
           onIssue={handleBOMIssue}
-          onIssueAtomic={onAddOutwardAtomic ? handleBOMIssueAtomic : null}
+          onIssueAtomic={onAddOutwardAtomic ? handleBOMIssueAtomic : null} userKey={userKey}
           onCreateMachineFirst={handleCreateMachineFirst}
           onAbortMachine={onAbortMachine}
           onUpdateBOM={onUpdateBOM}

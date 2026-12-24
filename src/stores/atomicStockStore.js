@@ -117,8 +117,13 @@ export function pendingFulfilAtomic(clientRef, payload, opts) {
 // new fingerprint → a new key; a confirmed answer drops the record, so the next save is new.
 // stockSaveAttempt.js is loaded on first use (its own small chunk; the Inward page's Clear loads it
 // too), so neither the App chunk nor this one grows (speed guard, owner 2026-12-17 16:32).
-const once = (fn, kind, sub, args, opts) => import("./stockSaveAttempt.js")
-  .then((m) => m.saveOnce({ call: callAtomic, newKey: newStockSaveKey, fn, kind, sub, args, opts }));
-export const inwardSaveOnce = (payload, opts) => once("inward_save_atomic", "inward", "", inwardArgs(payload), opts);
-export const bomIssueOnce = (payload, opts) => once("bom_issue_atomic", "bom", (payload && payload.outward && payload.outward.ref) || "", bomArgs(payload), opts);
+const once = (fn, kind, sub, args, opts, stable = null) => import("./stockSaveAttempt.js")
+  .then((m) => m.saveOnce({ call: callAtomic, newKey: newStockSaveKey, fn, kind, sub, args, opts, stable }));
+// fix/stock-retry-keys-1224 (2026-12-24): payload.attempt (optional) ties the key to ONE attempt —
+// Inward: the form-fill attempt id (+ what is saved); BOM issue: the drawer's attempt, which replaces
+// the stock-derived qty in the fingerprint. No attempt → the old fingerprint (unchanged).
+const inwardStable = (payload, args) => (payload && payload.attempt ? { attempt: payload.attempt, args } : null);
+const bomStable = (payload) => (payload && payload.attempt ? { attempt: payload.attempt } : null);
+export const inwardSaveOnce = (payload, opts) => { const args = inwardArgs(payload); return once("inward_save_atomic", "inward", "", args, opts, inwardStable(payload, args)); };
+export const bomIssueOnce = (payload, opts) => once("bom_issue_atomic", "bom", (payload && payload.outward && payload.outward.ref) || "", bomArgs(payload), opts, bomStable(payload));
 export const pendingFulfilOnce = (payload, opts) => once("pending_fulfil_atomic", "fulfil", (payload && payload.pendingId) ?? "", fulfilArgs(payload), opts);

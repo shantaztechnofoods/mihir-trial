@@ -5,3 +5,4 @@ date,task,mode,dev_min,test_min,ci_min,review_fix_min,wait_min,trial_ready_at,ow
 2026-12-21,module knowledge files + preflight.sh,FAST,~45(E),3(M) preflight,pending,0,0,,,,,,,,docs/scripts only; based on PR #721
 2026-12-23,fix/atomic-retry-key (one key per logical stock save) + login-festival control flush,DEEP,~150(E),~25(M) unit+preflight+5 e2e,pending,0,0,,,,,,,,App chunk at its gz budget: key logic kept in lazy chunks
 2026-12-23,fix/mt-late-scope-1223 mt-my-work-today date-fragile seed (main CI red),FAST,~15(E),12(M) preflight+3 e2e suites,pending,0,0,,,,,,,,tests only; no src change
+2026-12-24,fix/stock-retry-keys-1224 (BOM key per attempt + Inward key per form-fill),FAST,~45(E),,pending,0,0,,,,,,,,client only; no migration

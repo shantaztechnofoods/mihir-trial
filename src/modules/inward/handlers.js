@@ -49,7 +49,10 @@ export function createInwardHandlers(shell) {
   // ({ success:false } = nothing saved, the red toast is already shown) plus `saved`, the stored
   // row, which the page hands to handleAddInward so the row is not inserted a second time.
   // Local mode, or a database without 116: exactly the old handleUpdateStock call.
-  const handleInwardSave = async ({ category, code, qty, entry }) => {
+  // attempt (fix/stock-retry-keys-1224, 2026-12-24): the Inward page's form-fill attempt id. The key is
+  // reused only for retries of that unsaved attempt; a new entry (new attempt) gets a new key, so a
+  // genuine second identical inward is never skipped as "Already saved".
+  const handleInwardSave = async ({ category, code, qty, entry, attempt = null }) => {
     const oldPath = () => handleUpdateStock(category, code, qty, "Inward");
     if (!isSupabaseEnabled()) return oldPath();
     const name = entry?.item || code;
@@ -59,7 +62,7 @@ export function createInwardHandlers(shell) {
     try {
       // 2026-12-23 (fix/atomic-retry-key): one key per logical save (stockSaveAttempt.js), reused on
       // every retry / repeated Save press / reload until the save is confirmed.
-      r = await atomic.inwardSaveOnce({ itemCode: code, qty: Number(qty), row: inwardToRow({ ...(entry || {}), code, qty }) });
+      r = await atomic.inwardSaveOnce({ itemCode: code, qty: Number(qty), row: inwardToRow({ ...(entry || {}), code, qty }), attempt });
     } catch (e) { r = { success: false, error: e?.message || String(e), unknown: true }; }
     if (r && r.missing) return oldPath();
     if (!r || !r.success) {
