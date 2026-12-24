@@ -103,7 +103,6 @@ export function FactoryLine({ active, completed, onRackMachines, lateNow, handov
         {jump && <span className="mtf-jump">{jump}</span>}
       </div>
       <div className={`mtf-line-row${moving && visible ? " is-moving" : ""}${loading ? " is-loading" : ""}`} aria-busy={loading || undefined}>
-        <span className="mtf-conveyor" aria-hidden="true" />
         {boxes.map((b, i) => <StageBox key={b.key} b={b} i={i} on={isOn(b)} onTap={tap} />)}
       </div>
     </section>
@@ -158,7 +157,7 @@ export function NeedsAction({ rowsInput, acts, limit = 6, noData = false }) {
           {rows.length > limit && (
             <li className="mtf-row-more">
               <button type="button" className="mtf-more" onClick={() => setAll((v) => !v)} aria-expanded={all}>
-                {all ? "Show fewer" : `Show all ${rows.length}`}
+                {all ? "Show fewer" : `+${rows.length - limit} more`}
               </button>
             </li>
           )}

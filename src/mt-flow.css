@@ -53,7 +53,7 @@
 .mtf-stage { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 16px 12px 20px; text-align: left; min-height: 112px;
   background: transparent; border: 0; border-left: 1px solid var(--mtf-line); cursor: pointer; color: var(--mtf-ink);
   transition: background-color var(--mtf-dur) var(--mtf-ease), transform 120ms var(--mtf-ease); }
-.mtf-stage:first-of-type { border-left: 0; padding-left: 16px; }
+.mtf-stage:first-child { border-left: 0; padding-left: 16px; }
 .mtf-stage::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--mtf-line); transition: background-color var(--mtf-dur) var(--mtf-ease); }
 .mtf-stage.t-go::before { background: var(--mtf-go); }
 .mtf-stage.t-wait::before { background: var(--mtf-wait); }
@@ -83,18 +83,13 @@
 /* stage glow when a machine arrives (opacity-only ring) */
 .mtf-stage.is-arrive { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mtf-go) 55%, transparent); animation: mtf-glow 1.2s var(--mtf-ease) 1; }
 @keyframes mtf-glow { 0% { opacity: .72; } 30% { opacity: 1; } 100% { opacity: 1; } }
-/* the slim conveyor: a light dash that runs along the top edge while machines are in production (CSS only) */
-.mtf-conveyor { position: absolute; left: 0; top: 0; height: 4px; width: 18%; z-index: 2; pointer-events: none; opacity: 0;
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,.75), transparent); }
-.mtf-line-row.is-moving .mtf-conveyor { opacity: 1; animation: mtf-conveyor 4.8s linear infinite; }
-@keyframes mtf-conveyor { from { transform: translateX(-100%); } to { transform: translateX(560%); } }
 
 /* narrow laptops / tablets: two rows of three, so a stage name never runs into the next box */
 @media (min-width: 768px) and (max-width: 1179px) {
   .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mtf-stage::after { display: none; }
-  .mtf-stage:nth-child(5) { border-left: 0; }
-  .mtf-stage:nth-child(n+5) { border-top: 1px solid var(--mtf-line); }
+  .mtf-stage:nth-child(4) { border-left: 0; }
+  .mtf-stage:nth-child(n+4) { border-top: 1px solid var(--mtf-line); }
 }
 
 /* entrance preset "rise": the Factory line builds itself once when the page opens (.mt-enter is on the page root for
@@ -172,10 +167,10 @@
 @media (max-width: 767px) {
   .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .mtf-stage { min-height: 92px; padding: 12px; }
-  .mtf-stage:first-of-type { padding-left: 12px; }
+  .mtf-stage:first-child { padding-left: 12px; }
   .mtf-stage::after { display: none; }
-  .mtf-stage:nth-child(5) { border-left: 0; }              /* child 1 is the conveyor */
-  .mtf-stage:nth-child(n+5) { border-top: 1px solid var(--mtf-line); }
+  .mtf-stage:nth-child(4) { border-left: 0; }
+  .mtf-stage:nth-child(n+4) { border-top: 1px solid var(--mtf-line); }
   .mtf-stage-n { font-size: 28px; }
   .mtf-hint { display: none; }
   .mtf-row { grid-template-columns: 10px minmax(0, 1fr); gap: 4px 10px; padding: 12px; }
@@ -197,7 +192,7 @@
   .mtf-flow.mtf-staff > * + * { margin-top: 0; }
   .mtf-flow.mtf-staff > * { order: 40; }
   .mtf-flow.mtf-staff > [data-my-work-today], .mtf-flow.mtf-staff > :has(> [data-my-work-today]), .mtf-flow.mtf-staff > [data-today-line],
-  .mtf-flow.mtf-staff > [data-mywork], .mtf-flow.mtf-staff > [data-near-limit] { order: 90; }
+  .mtf-flow.mtf-staff > [data-mywork]:not([data-mywork-head]), .mtf-flow.mtf-staff > [data-near-limit] { order: 90; }   /* a head's own "My work today" panel stays first */
   /* the worker's own sections keep their DOM order (Rack → To accept → In your department → …); only "My Dashboard"
      (a read-only scorecard) sits after them, so the first job and its big button come up into the first screen */
   .mtf-staff .wu-staff { display: flex; flex-direction: column; gap: 12px; }
@@ -212,10 +207,14 @@
   .mtf-staff .wu-card [data-next-step], .mtf-staff .wu-card .wu-btn-main { min-height: 56px; font-size: 16px; }
 }
 
+/* phone: while the docked arrival banner shows, the page gets room at the bottom, so it never covers the last card's main button */
+@media (max-width: 767px) {
+  .mt-premium:has(> .arrival-banner) { padding-bottom: 120px; }
+}
+
 /* ── reduced motion: no glide, no glow, no conveyor, no press scale ── */
 @media (prefers-reduced-motion: reduce) {
   .mtf-stage, .mtf-btn, .mtf-band, .mtf-stage::before { transition: none; }
   .mtf-stage.is-arrive, .mt-enter .mtf-stage, .mt-enter .mtf-row, .mtf-sk-bar { animation: none; }
-  .mtf-line-row.is-moving .mtf-conveyor { animation: none; opacity: 0; }
   .mtf-stage:not([aria-disabled]):active, .mtf-btn:not(:disabled):active { transform: none; }
 }
