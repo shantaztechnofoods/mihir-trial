@@ -201,7 +201,7 @@
   .mtf-staff .wu-staff-hero > * { order: 1; margin: 0; }
   .mtf-staff .wu-staff-hero > .wu-mydash { order: 95; }
   /* an empty section on a phone keeps its hint, as one compact line (nothing may disappear; watcher b) */
-  .mtf-staff .wu-section > .wu-empty { padding: 2px 0 !important; margin: 0 !important; min-height: 0 !important; font-size: 12px; line-height: 1.3; }
+  .mt-premium .mtf-staff .wu-section > .wu-empty.wu-empty { padding: 2px 0; margin: 0; min-height: 0; font-size: 12px; line-height: 1.3; }
   .mtf-staff .wu-section > .wu-empty svg { display: none; }
   .mtf-staff .wu-hero-k, .mtf-staff .wu-hero-name { font-size: 13px; }
   .mtf-staff .wu-hero-dept { font-size: 22px; }
