@@ -486,6 +486,11 @@
    "raw": 6575,
    "gz": 3365
   },
+  "src/modules/machine-tracker/MtFlow.jsx": {
+   "kind": "page",
+   "raw": 8900,
+   "gz": 3916
+  },
   "src/modules/machine-tracker/PartsBlockingPanel.jsx": {
    "kind": "page",
    "raw": 5906,

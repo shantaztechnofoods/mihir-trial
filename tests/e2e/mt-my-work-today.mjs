@@ -125,10 +125,9 @@ if (PART === 1) for (const [W, H] of SIZES) {
   await p.waitForSelector("[data-mt-rack-section]", { timeout: 6000 }).catch(() => {});
   await shot(p, `${W}-admin`);
   ok(t + "the panel shows, for the admin", await p.locator('[data-my-work-today="admin"]').count() === 1);
-  // 2026-12-24 16:30 (owner, MT world-class P1: "पूरा मशीन ट्रैकर मुझे ए टू जेड बना के दो … ऑपरेशन स्मूथ से लेके सब कुछ"): the admin
-  // page now opens with the Factory line and Needs action (the same counts, with one button each); the panel stays, lower, never removed.
-  const order = await p.evaluate(() => ["[data-mtf-line]", "[data-mtf-needs]", "[data-mt-search]", "[data-my-work-today]"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
-  ok(t + "Factory line and Needs action come first; search, then the panel (kept, lower)", order.every((y) => y != null) && order[0] < order[1] && order[1] < order[2] && order[2] < order[3], JSON.stringify(order));
+  // 2026-12-25 10:37 (owner): the original order is back — the panel is the first block again.
+  const order = await p.evaluate(() => ["[data-my-work-today]", "[data-mt-search]", "[data-mt-today]"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
+  ok(t + "the panel is the first block: above search and the Today row (which keep their order)", order.every((y) => y != null) && order[0] < order[1] && order[1] < order[2], JSON.stringify(order));
   ok(t + "Awaiting accept says it can be pulled back (in its name; never the words \"Pull back\" on this jump button)",
      /can be pulled back/.test(await p.locator('[data-mwt-row="awaiting"]').getAttribute("aria-label", { timeout: 2000 }).catch(() => ""))
      && await p.locator("[data-my-work-today] button", { hasText: /Pull back/ }).count() === 0);
