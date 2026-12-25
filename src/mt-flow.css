@@ -19,24 +19,22 @@
   --mtf-ease: cubic-bezier(.2, .8, .2, 1);
 }
 
-/* ── one fixed page order (every role): Factory line → Needs action → machines → Production Rack → BOM → parts → records ── */
-.mtf-flow.mtf-admin { display: flex; flex-direction: column; }
-.mtf-flow.mtf-admin > * { order: 40; }
-.mtf-flow.mtf-admin > [data-mtf-line] { order: 1; }
-.mtf-flow.mtf-admin > [data-mtf-needs] { order: 2; }
-.mtf-flow.mtf-admin > [data-mt-search] { order: 4; }
-.mtf-flow.mtf-admin > [data-mt-nav], .mtf-flow.mtf-admin > :has(> [data-mt-nav]) { order: 6; }
-/* the list (view header, department buttons, cards, Dispatched) keeps order 40, in its own DOM order */
-.mtf-flow.mtf-admin > .mt-idle-rack, .mtf-flow.mtf-admin > [data-mt-rack-section] { order: 70; }
-.mtf-flow.mtf-admin > #mt-bom-section { order: 80; }
-.mtf-flow.mtf-admin > [data-parts-blocking], .mtf-flow.mtf-admin > :has([data-parts-blocking]) { order: 85; }
-.mtf-flow.mtf-admin > [data-my-work-today], .mtf-flow.mtf-admin > :has(> [data-my-work-today]) { order: 87; }
-.mtf-flow.mtf-admin > [data-mt-today] { order: 88; }
-.mtf-flow.mtf-admin > .mt-idle-delay, .mtf-flow.mtf-admin > [data-delay-card], .mtf-flow.mtf-admin > :has(> [data-delay-card]) { order: 90; }
-/* space-y-5 uses margin-top on siblings; with flex order the visual neighbour differs, so use gap instead */
-.mtf-flow.mtf-admin > * + * { margin-top: 0; }
-.mtf-flow.mtf-admin { gap: 20px; }
-.mtf-flow.mtf-admin > :empty { display: none; }
+/* 2026-12-25 10:37 (owner: "BOM मुझे ऊपर से ही बनाना है, रैक मुझे इसके नीचे ही देखना है, वैसे ही करना है"): NO CSS re-ordering — the
+   page keeps its original order (Issue a BOM → Production Rack View → …). The Factory line + Needs action are ONE compact
+   block (.mtf-deck) placed in the source directly above the machine list. */
+.mtf-flow > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem; }   /* = the page's space-y-5, for the sections inside the wrapper */
+.mtf-deck > * + * { margin-top: 16px; }
+/* wide laptop: Needs action is the compact right-hand panel; the machine list flows beside it (cards are their own
+   formatting context, so they narrow next to the panel and go full width under it — the prototype's board + panel) */
+@media (min-width: 1180px) {
+  .mtf-flow.mtf-admin .mtf-deck > [data-mtf-needs] { float: right; width: 360px; margin: 16px 0 16px 20px; }
+  .mtf-flow.mtf-admin [data-mt-empty] { display: flow-root; }
+  .mt-premium .mtf-flow.mtf-admin .mt-list-card { container-type: inline-size; }   /* already layout / paint contained by content-visibility */
+}
+/* beside the panel (card narrower than 900 px) the stepper takes its own line under the name, never clipped */
+@container (max-width: 900px) {
+  .mt-premium .mtf-flow.mtf-admin .mt-list-card .mt-card-head { grid-template-columns: minmax(0, 1fr); }
+}
 
 /* ── section heads ── */
 .mtf-sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -47,50 +45,48 @@
   display: inline-flex; align-items: center; justify-content: center; }
 .mtf-count.is-zero { background: var(--mtf-go-bg); color: var(--mtf-go-tx); }
 
-/* ── Factory line ── */
-.mtf-line-row { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); background: var(--mtf-surface); border: 1px solid var(--mtf-line);
-  border-radius: 12px; overflow: hidden; }
-.mtf-stage { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 16px 12px 20px; text-align: left; min-height: 112px;
-  background: transparent; border: 0; border-left: 1px solid var(--mtf-line); cursor: pointer; color: var(--mtf-ink);
-  transition: background-color var(--mtf-dur) var(--mtf-ease), transform 120ms var(--mtf-ease); }
-.mtf-stage:first-child { border-left: 0; padding-left: 16px; }
-.mtf-stage::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--mtf-line); transition: background-color var(--mtf-dur) var(--mtf-ease); }
-.mtf-stage.t-go::before { background: var(--mtf-go); }
-.mtf-stage.t-wait::before { background: var(--mtf-wait); }
-.mtf-stage.t-stop::before { background: var(--mtf-stop); }
-/* the arrow between stages */
-.mtf-stage::after { content: ""; position: absolute; right: -7px; top: 56%; width: 12px; height: 12px; transform: translateY(-50%) rotate(45deg);
-  background: var(--mtf-surface); border-top: 1px solid var(--mtf-line); border-right: 1px solid var(--mtf-line); z-index: 1; }
-.mtf-stage:last-child::after { display: none; }
+/* ── Factory line: connected station circles, count inside, coloured dot, caption, moving dashed conveyor ── */
+.mtf-line { background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 16px; padding: 16px 20px 12px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.mtf-line .mtf-sec-head { margin-bottom: 4px; }
+.mtf-line .mtf-h2 { font-size: 16px; }
+.mtf-line .mtf-hint { margin-left: auto; }
+.mtf-sum { flex-basis: 100%; order: 3; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 16px; color: var(--mtf-ink-2); }
+.mtf-sum-p b { font-size: 17px; font-weight: 700; color: var(--mtf-ink); margin-right: 2px; }
+.mtf-sum-p.t-stop b { color: var(--mtf-stop); } .mtf-sum-p.t-go b { color: var(--mtf-go); }
+.mtf-sum-sep { color: var(--mtf-line); font-weight: 700; }
+.mtf-sum-live { width: 8px; height: 8px; border-radius: 999px; background: var(--mtf-go); }
+.mtf-line-row { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 8px 0 4px; }
+.mtf-belt { position: absolute; left: calc(100% / 12); right: calc(100% / 12); top: 41px; height: 4px; overflow: hidden; border-radius: 2px; pointer-events: none;
+  background: color-mix(in srgb, var(--mtf-line) 70%, transparent); }
+.mtf-belt-dash { position: absolute; inset: 0 -24px 0 -24px;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--mtf-go) 55%, #0f766e) 0 14px, transparent 14px 24px); opacity: .55; }
+.mtf-line-row.is-moving .mtf-belt-dash { animation: mtf-belt 1.6s linear infinite; will-change: transform; }
+@keyframes mtf-belt { from { transform: translateX(0); } to { transform: translateX(24px); } }
+.mtf-stage { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 4px 8px; text-align: center; min-height: 112px;
+  background: transparent; border: 0; cursor: pointer; color: var(--mtf-ink); border-radius: 12px; transition: background-color var(--mtf-dur) var(--mtf-ease); }
+.mtf-stage-c { position: relative; width: 68px; height: 68px; border-radius: 999px; background: var(--mtf-surface); border: 2px solid color-mix(in srgb, var(--mtf-ink-2) 30%, transparent);
+  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+  transition: transform 120ms var(--mtf-ease), border-color var(--mtf-dur) var(--mtf-ease), box-shadow var(--mtf-dur) var(--mtf-ease); }
+.mtf-stage.is-ready:not([aria-disabled]) .mtf-stage-c { border-color: var(--mtf-go); }
+.mtf-stage.is-ready:not([aria-disabled]) .mtf-stage-n { color: var(--mtf-go); }
+.mtf-stage-dot { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 999px; border: 2px solid var(--mtf-surface); }
+.mtf-stage-dot.is-stop { background: var(--mtf-stop); } .mtf-stage-dot.is-wait { background: var(--mtf-wait); }
 .mtf-stage[aria-disabled] { cursor: default; }
-.mtf-stage[aria-disabled] .mtf-stage-n { color: var(--mtf-ink-2); opacity: .6; }
-.mtf-stage:not([aria-disabled]):hover { background: var(--mtf-surface-2); }
-.mtf-stage:not([aria-disabled]):active { transform: scale(var(--mtf-press)); }
-.mtf-stage:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: -2px; }
-.mtf-stage.is-on { background: color-mix(in srgb, var(--mtf-info) 9%, transparent); box-shadow: inset 0 -3px 0 var(--mtf-info); }
-.mtf-stage-l { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--mtf-ink-2); }
-.mtf-stage-n { font-size: 32px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
-.mtf-stage.t-go:last-child .mtf-stage-n { color: var(--mtf-go); }
-.mtf-stage-sub { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; color: var(--mtf-ink-2); }
-.mtf-stage-note { font-size: 13px; }
-.mtf-dot { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
-.mtf-dot::before { content: ""; width: 8px; height: 8px; border-radius: 999px; }
-.mtf-dot.is-late, .mtf-dot.is-hold { color: var(--mtf-stop-tx); }
-.mtf-dot.is-late::before { background: var(--mtf-stop); }
-.mtf-dot.is-hold::before { background: var(--mtf-stop); border-radius: 2px; }
-.mtf-dot.is-coming { color: var(--mtf-wait-tx); }
-.mtf-dot.is-coming::before { background: var(--mtf-wait); }
+.mtf-stage[aria-disabled] .mtf-stage-n { color: var(--mtf-ink-2); opacity: .55; }
+.mtf-stage:not([aria-disabled]):hover .mtf-stage-c { box-shadow: 0 4px 12px rgba(15, 23, 42, .10); }
+.mtf-stage:not([aria-disabled]):active .mtf-stage-c { transform: scale(.97); }
+.mtf-stage:focus-visible { outline: none; }
+.mtf-stage:focus-visible .mtf-stage-c { outline: 2px solid var(--mtf-info); outline-offset: 3px; }
+.mtf-stage.is-on .mtf-stage-c { border-color: var(--mtf-info); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mtf-info) 18%, transparent); }
+.mtf-stage.is-on .mtf-stage-l { color: var(--mtf-info); }
+.mtf-stage-l { font-size: 14px; font-weight: 700; color: var(--mtf-ink); }
+.mtf-stage-n { font-size: 26px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
+.mtf-stage-sub { font-size: 12px; color: var(--mtf-ink-2); }
+.mtf-stage.t-stop .mtf-stage-sub { color: var(--mtf-stop-tx); font-weight: 600; }
+.mtf-stage.t-wait .mtf-stage-sub { color: var(--mtf-wait-tx); font-weight: 600; }
 /* stage glow when a machine arrives (opacity-only ring) */
-.mtf-stage.is-arrive { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--mtf-go) 55%, transparent); animation: mtf-glow 1.2s var(--mtf-ease) 1; }
+.mtf-stage.is-arrive .mtf-stage-c { box-shadow: 0 0 0 4px color-mix(in srgb, var(--mtf-go) 35%, transparent); animation: mtf-glow 1.2s var(--mtf-ease) 1; }
 @keyframes mtf-glow { 0% { opacity: .72; } 30% { opacity: 1; } 100% { opacity: 1; } }
-
-/* narrow laptops / tablets: two rows of three, so a stage name never runs into the next box */
-@media (min-width: 768px) and (max-width: 1179px) {
-  .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .mtf-stage::after { display: none; }
-  .mtf-stage:nth-child(4) { border-left: 0; }
-  .mtf-stage:nth-child(n+4) { border-top: 1px solid var(--mtf-line); }
-}
 
 /* entrance preset "rise": the Factory line builds itself once when the page opens (.mt-enter is on the page root for
    its first 800 ms, mtMotion.js); transform / opacity only, 160 ms, 40 ms stagger; never on re-render */
@@ -104,52 +100,65 @@
 .mtf-sk-bar { grid-column: 1 / -1; height: 16px; border-radius: 6px; background: var(--mtf-line); animation: mtf-shimmer 1.2s ease-in-out infinite alternate; }
 @keyframes mtf-shimmer { from { opacity: .45; } to { opacity: 1; } }   /* opacity only */
 
-/* ── Needs action ── */
-.mtf-rows { list-style: none; margin: 0; padding: 0; background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 12px; overflow: hidden; }
-.mtf-row { display: grid; grid-template-columns: 10px minmax(0, 1fr) minmax(0, 280px) 200px; align-items: center; gap: 16px; padding: 8px 12px 8px 16px; min-height: 60px;
-  border-top: 1px solid var(--mtf-line); font-size: 14px; color: var(--mtf-ink); }
-.mtf-row:first-child { border-top: 0; }
-.mtf-row-dot { width: 10px; height: 10px; border-radius: 999px; background: var(--mtf-ink-2); }
+/* ── Needs action: compact right-hand panel, rows "Model · Serial / reason · age" + ONE coloured button ── */
+.mtf-needs { background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
+.mtf-needs .mtf-sec-head { flex-direction: column; align-items: flex-start; gap: 2px; margin-bottom: 10px; }
+.mtf-needs .mtf-h2 { font-size: 16px; }
+.mtf-needs .mtf-count { min-width: 24px; height: 22px; font-size: 12px; background: var(--mtf-surface-2); color: var(--mtf-ink); border: 1px solid var(--mtf-line); }
+.mtf-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mtf-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; min-height: 60px;
+  background: var(--mtf-surface-2); border-radius: 12px; font-size: 14px; color: var(--mtf-ink); }
+.mtf-row-dot { width: 8px; height: 8px; border-radius: 999px; background: var(--mtf-ink-2); }
 .mtf-row.is-hold .mtf-row-dot, .mtf-row.is-late .mtf-row-dot { background: var(--mtf-stop); }
-.mtf-row.is-hold .mtf-row-dot { border-radius: 2px; }
 .mtf-row.is-block .mtf-row-dot, .mtf-row.is-accept .mtf-row-dot { background: var(--mtf-wait); }
 .mtf-row.is-ready .mtf-row-dot { background: var(--mtf-go); }
-.mtf-row-text { font-weight: 600; white-space: normal; }
-.mtf-row.is-hold .mtf-row-text, .mtf-row.is-late .mtf-row-text { color: var(--mtf-stop-tx); }
-.mtf-row-m { background: none; border: 0; padding: 0; min-height: 44px; cursor: pointer; text-align: left; font-size: 14px; color: var(--mtf-ink-2); font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-decoration: underline; text-decoration-color: var(--mtf-line); text-underline-offset: 3px; }
-.mtf-row-m:hover { text-decoration-color: currentColor; }
-.mtf-row-m b { color: var(--mtf-ink); font-weight: 600; }
+.mtf-row-m { display: flex; flex-direction: column; gap: 2px; min-width: 0; background: none; border: 0; padding: 0; min-height: 44px; justify-content: center; cursor: pointer; text-align: left; }
+.mtf-row-id { font-size: 14px; font-weight: 700; color: var(--mtf-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.mtf-row-m:hover .mtf-row-id { text-decoration: underline; text-underline-offset: 3px; }
+.mtf-row-text { font-size: 12px; line-height: 1.35; color: var(--mtf-ink-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .mtf-row-act { display: flex; justify-content: flex-end; }
-.mtf-row-act > * { width: 100%; }
-.mtf-row-act button { width: 100%; justify-content: center; }
-.mtf-row-more { padding: 8px 16px; border-top: 1px solid var(--mtf-line); }
+.mtf-row-more { display: flex; justify-content: center; }
 .mtf-more { background: none; border: 0; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--mtf-info); cursor: pointer; }
-.mtf-clear { margin: 0; padding: 16px; font-size: 14px; color: var(--mtf-go-tx); background: var(--mtf-go-bg); border-radius: 12px; }
+.mtf-clear { margin: 0; padding: 14px; font-size: 14px; color: var(--mtf-go-tx); background: var(--mtf-go-bg); border-radius: 12px; }
 
-/* ── one button kind system: go (solid green: the main move) · tool (outline). 44 px laptop / 52 px phone ── */
-.mtf-act { display: flex; flex-direction: column; gap: 4px; }
-.mtf-btn { min-height: 44px; padding: 0 16px; border-radius: 8px; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: transform 100ms var(--mtf-ease), filter var(--mtf-dur) var(--mtf-ease); }
-.mtf-btn.is-go { background: var(--mtf-go-btn); color: #fff; border: 1px solid var(--mtf-go-btn); }
-.mtf-btn.is-go:hover:not(:disabled) { filter: brightness(.94); }
+/* ── buttons: one solid colour per action (prototype), quiet outline for tools; 44 px laptop / 52 px phone ── */
+.mtf-act { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 170px; }
+.mtf-btn { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 1px solid transparent;
+  transition: transform 100ms var(--mtf-ease), filter var(--mtf-dur) var(--mtf-ease); }
+.mtf-btn.is-go { background: var(--mtf-go-btn); border-color: var(--mtf-go-btn); }
+.mtf-btn.is-stop { background: #b91c1c; border-color: #b91c1c; }
+.mtf-btn.is-wait { background: #b45309; border-color: #b45309; }
+.mtf-btn.is-teal { background: #0f766e; border-color: #0f766e; }
+.mtf-btn:hover:not(:disabled) { filter: brightness(.94); }
 .mtf-btn.is-tool { background: var(--mtf-surface); color: var(--mtf-ink); border: 1px solid var(--mtf-line); }
-.mtf-btn:not(:disabled):active { transform: scale(var(--mtf-press)); }
+.mtf-btn:not(:disabled):active { transform: scale(.97); }
 .mtf-btn:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: 2px; }
-.mtf-btn:disabled { background: var(--mtf-surface-2); color: var(--mtf-ink-2); border: 1px solid var(--mtf-line); cursor: not-allowed; }
-.mtf-why { font-size: 12px; line-height: 1.3; color: var(--mtf-ink-2); white-space: normal; }
+.mtf-btn:disabled { background: var(--mtf-surface); color: var(--mtf-ink-2); border: 1px solid var(--mtf-line); cursor: not-allowed; }
+.mtf-why { font-size: 12px; line-height: 1.3; color: var(--mtf-ink-2); white-space: normal; text-align: right; }
 
-/* ── the card band: one line, one colour, one word ── */
-.mtf-band { display: flex; align-items: center; gap: 8px; padding: 8px 20px; min-height: 36px; font-size: 13px; border-bottom: 1px solid var(--mtf-line);
-  transition: background-color var(--mtf-dur) var(--mtf-ease), color var(--mtf-dur) var(--mtf-ease), box-shadow var(--mtf-dur) var(--mtf-ease); }
-.mtf-band.t-go { background: var(--mtf-go-bg); color: var(--mtf-go-tx); box-shadow: inset 4px 0 0 var(--mtf-go); }
-.mtf-band.t-wait { background: var(--mtf-wait-bg); color: var(--mtf-wait-tx); box-shadow: inset 4px 0 0 var(--mtf-wait); }
-.mtf-band.t-stop { background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); box-shadow: inset 4px 0 0 var(--mtf-stop); }
-.mtf-band-ic { width: 10px; height: 10px; border-radius: 999px; background: currentColor; flex: 0 0 auto; }
-.mtf-band.t-stop .mtf-band-ic { border-radius: 2px; }
-.mtf-band.t-wait .mtf-band-ic { background: transparent; border: 2px solid currentColor; }
-.mtf-band-w { font-weight: 700; white-space: nowrap; }
+/* ── the card: white, LEFT colour band, status pill + time ring on top (prototype) ── */
+.mt-premium .mt-list-card:has(> .mtf-band) { position: relative; }
+.mt-premium .mt-list-card > .mtf-band::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--mtf-go); transition: background-color var(--mtf-dur) var(--mtf-ease); }
+.mt-premium .mt-list-card > .mtf-band.t-wait::before { background: var(--mtf-wait); }
+.mt-premium .mt-list-card > .mtf-band.t-stop::before { background: var(--mtf-stop); }
+.mtf-band { display: flex; align-items: center; gap: 10px; padding: 12px 20px 0 24px; min-height: 40px; font-size: 13px; color: var(--mtf-ink-2); }
+.mtf-band-w { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 13px; font-weight: 700; white-space: nowrap;
+  transition: background-color var(--mtf-dur) var(--mtf-ease), color var(--mtf-dur) var(--mtf-ease); }
+.mtf-band.t-go .mtf-band-w { background: var(--mtf-go-bg); color: var(--mtf-go-tx); }
+.mtf-band.t-wait .mtf-band-w { background: var(--mtf-wait-bg); color: var(--mtf-wait-tx); }
+.mtf-band.t-stop .mtf-band-w { background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); }
+.mtf-band-ic { width: 7px; height: 7px; border-radius: 999px; background: currentColor; flex: 0 0 auto; }
 .mtf-band-t { flex: 1; min-width: 0; white-space: normal; }
+.mtf-ring { position: relative; flex: 0 0 auto; width: 48px; height: 48px; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
+.mtf-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.mtf-ring-bg { fill: none; stroke: var(--mtf-line); stroke-width: 3.5; }
+.mtf-ring-fg { fill: none; stroke: var(--mtf-go); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 200ms var(--mtf-ease); }
+.mtf-ring.t-wait .mtf-ring-fg { stroke: var(--mtf-wait); } .mtf-ring.t-stop .mtf-ring-fg { stroke: var(--mtf-stop); }
+.mtf-ring-t { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+.mtf-ring-t b { font-size: 12px; font-weight: 700; color: var(--mtf-ink); }
+.mtf-ring-t small { font-size: 9px; color: var(--mtf-ink-2); margin-top: 1px; }
+.mtf-dept-head-who { font-size: 13px; font-weight: 500; color: var(--mtf-ink-2); margin-left: 4px; }
 .mtf-coming { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--mtf-wait-tx); background: var(--mtf-wait-bg); padding: 2px 8px; border-radius: 999px; }
 
 /* ── visible reason under a greyed card button (touch has no hover): the button's own title, 12 px ── */
@@ -165,31 +174,31 @@
 
 /* ── phone ── */
 @media (max-width: 767px) {
-  .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .mtf-stage { min-height: 92px; padding: 12px; }
-  .mtf-stage:first-child { padding-left: 12px; }
-  .mtf-stage::after { display: none; }
-  .mtf-stage:nth-child(4) { border-left: 0; }
-  .mtf-stage:nth-child(n+4) { border-top: 1px solid var(--mtf-line); }
-  .mtf-stage-n { font-size: 28px; }
+  .mtf-line { padding: 14px 12px 8px; }
+  .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 4px; }
+  .mtf-belt { display: none; }
+  .mtf-stage { min-height: 96px; }
+  .mtf-stage-c { width: 54px; height: 54px; }
+  .mtf-stage-n { font-size: 22px; }
+  .mtf-sum { font-size: 14px; } .mtf-sum-p b { font-size: 15px; }
   .mtf-hint { display: none; }
-  .mtf-row { grid-template-columns: 10px minmax(0, 1fr); gap: 4px 10px; padding: 12px; }
-  .mtf-row-text { white-space: normal; }
-  .mtf-row-m { grid-column: 2; }
+  .mtf-row { grid-template-columns: 8px minmax(0, 1fr); gap: 6px 10px; padding: 12px; }
   .mtf-row-act { grid-column: 1 / -1; }
+  .mtf-row-act .mtf-act, .mtf-row-act .mtf-btn { width: 100%; max-width: none; }
+  .mtf-why { text-align: left; }
   .mtf-btn { min-height: 52px; font-size: 16px; }
   /* a button greyed only because the machine is ON HOLD: the card's red ON HOLD banner already says why, in words */
   .mtf-flow .mt-list-card button:disabled[data-hold-blocked][title]:not([title=""])::after, .mtf-flow .wu-card button:disabled[data-hold-blocked][title]:not([title=""])::after,
   .mtf-flow .mt-list-card button:disabled[title^="Machine is on hold"]:not([title=""])::after, .mtf-flow .wu-card button:disabled[title^="Machine is on hold"]:not([title=""])::after { content: none; }
   /* phone: the band is a 4 px colour strip on top of the card (the owner's "25 % shorter" phone card stays inside its
      budget); its word is read by screen readers, and the card already says it in words (ON HOLD badge, Awaiting accept pill, timer) */
-  .mtf-band { min-height: 0; height: 4px; padding: 0; border-bottom: 0; overflow: hidden; position: relative; }
-  .mtf-band.t-go { background: var(--mtf-go); } .mtf-band.t-wait { background: var(--mtf-wait); } .mtf-band.t-stop { background: var(--mtf-stop); }
+  .mtf-band { min-height: 0; height: 0; padding: 0; overflow: hidden; position: static; }   /* static: the left colour band (::before) belongs to the card */
   .mtf-band > * { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mtf-flow.mtf-staff > [data-mtf-deck] { order: 92; }   /* a head's Factory line / Needs action sit under their own work on a phone */
 
   /* worker phone: the route counter is the ONE summary; their first job + big button come first; My work / Today move lower (not removed) */
   .mtf-flow.mtf-staff { display: flex; flex-direction: column; gap: 12px; }
-  .mtf-flow.mtf-staff > * + * { margin-top: 0; }
+  .mtf-flow.mtf-staff > * + *, .mtf-flow.mtf-staff > :not([hidden]) ~ :not([hidden]) { margin-top: 0; }
   .mtf-flow.mtf-staff > * { order: 40; }
   .mtf-flow.mtf-staff > [data-my-work-today], .mtf-flow.mtf-staff > :has(> [data-my-work-today]), .mtf-flow.mtf-staff > [data-today-line],
   .mtf-flow.mtf-staff > [data-mywork]:not([data-mywork-head]), .mtf-flow.mtf-staff > [data-near-limit] { order: 90; }   /* a head's own "My work today" panel stays first */
@@ -215,7 +224,8 @@
 
 /* ── reduced motion: no glide, no glow, no conveyor, no press scale ── */
 @media (prefers-reduced-motion: reduce) {
-  .mtf-stage, .mtf-btn, .mtf-band, .mtf-stage::before { transition: none; }
+  .mtf-stage, .mtf-stage-c, .mtf-btn, .mtf-band-w, .mtf-ring-fg { transition: none; }
+  .mtf-line-row.is-moving .mtf-belt-dash { animation: none; }
   .mtf-stage.is-arrive, .mt-enter .mtf-stage, .mt-enter .mtf-row, .mtf-sk-bar { animation: none; }
-  .mtf-stage:not([aria-disabled]):active, .mtf-btn:not(:disabled):active { transform: none; }
+  .mtf-stage:not([aria-disabled]):active .mtf-stage-c, .mtf-btn:not(:disabled):active { transform: none; }
 }

@@ -124,12 +124,16 @@ export function needsActionRows({ active = [], completed = [], lateNow = [], onH
 }
 
 /** The card's one status band. tone: go (moving) · wait (waiting) · stop (late / ON HOLD) · done. */
-export function bandOf({ machine: m, handover: h = null, late = false, onRack = false, now = Date.now() } = {}) {
+export function bandOf({ machine: m, handover: h = null, late = false, onRack = false, dispatched = false, now = Date.now() } = {}) {
   if (!m) return { tone: "go", word: "Moving", text: "" };
   const dept = activeDeptOf(m);
+  // 2026-12-25 (owner 10:37 fix pass): a dispatched machine never says "waiting to dispatch"
+  if (m.status === "completed" && dispatched) return { tone: "go", word: "Dispatched", text: "sent to the customer" };
   if (m.status === "completed") return { tone: "go", word: "Ready", text: m.completedDate ? `since ${fmtDay(m.completedDate)} · waiting to dispatch` : "waiting to dispatch" };
   if (m.holdActive) return { tone: "stop", word: "ON HOLD", text: `${m.holdReason || "reason not given"}${m.holdAt ? ` · since ${fmtDay(m.holdAt)}` : ""}` };
   if (h && onRack) return { tone: "wait", word: "Waiting", text: `assembled, on the rack · release to ${h.toDepartment}` };
+  // 2026-12-25: a rack machine with no hand-over matches the amber "On rack" station (never green "Moving")
+  if (onRack || dept === "Rack") return { tone: "wait", word: "On rack", text: "waiting release" };
   if (h && late) return { tone: "stop", word: "ON HOLD", text: `not accepted in time by ${h.toDepartment}${h.sentAt ? ` · sent ${ago(h.sentAt, now)} ago` : ""}` };
   if (late) return { tone: "stop", word: "Late", text: `over the ${dept} time${m.departmentEnteredAt ? ` · in ${dept} ${ago(m.departmentEnteredAt, now)}` : ""}` };
   if (h) return { tone: "wait", word: "Waiting", text: `for ${h.toDepartment} to accept${h.sentAt ? ` · sent ${ago(h.sentAt, now)} ago` : ""}` };

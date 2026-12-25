@@ -1299,6 +1299,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const lateNow = lateMachines({ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease });
   const lateNowCount = lateNow.length;
   const lateIdSet = new Set(lateNow.map((m) => String(m.id)));   // 2026-12-24 (owner 16:30, MT P1): the card band reads the SAME late list
+  const onHoldIds = new Set(onHold.map((m) => String(m.id)));   // 2026-12-25 (owner 10:37): header sentence "N late · N on hold" counts each machine once
+  const onRackIds = new Set(onRackMachines.map((m) => String(m.id)));
+  const deckOn = !staffMode || isDeptHead;   // 2026-12-25 (coordinator fix 2): Factory line + Needs action for department heads too
   const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
   const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
   // 2026-12-24 (owner 10:07, leftovers 2 / MT audit N5): a Ready department login's header counts the machines in Ready
@@ -1895,32 +1898,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
       <div className="p-4 sm:p-6 space-y-5">
       <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (src/mt-flow.css) */}
-        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
-                                    filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText}
-                                    jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} noData={!dataReady} />
-        )} />}
-        {!staffMode && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!dataReady} acts={{
-          release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
-          canRelease: (m) => canReleaseMachine(m),
-          accept: (h) => openAcceptModal(h),   // the open Accept sheet's backdrop covers this row, so no double open
-          canAccept: (h, m) => !!h && h.status === "pending" && !m.holdActive && canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover,
-          finish: (m) => openFinishModal(m),
-          canFinish: (m) => { const nx = nextDepartment(m.currentDepartment || m.stage); return !!nx && !m.pendingHandoverId && !m.holdActive && canFinishTransfer(canDo) && !!onFinishTransfer && !(m.trialGroupId && nx === "Ready"); },
-          jobs: (m) => setJobsSheet(m.id),
-          canDispatch: (m) => mayDispatch(m, dispatchApi),
-          dispatch: (m) => openDispatchSheet(m),
-          openCard: (m) => {
-            const go = () => { const el = document.querySelector(`.mt-list-card[data-mt-mid="${m.id}"], [data-mt-group] [data-mt-mid="${m.id}"]`) || document.querySelector(`[data-mt-mid="${m.id}"]`);
-              if (!el) return false; el.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
-              el.classList.add("mt-arrive"); setTimeout(() => el.classList.remove("mt-arrive"), 1400); return true; };
-            if (go()) return;
-            setSearchQ(""); setMtTab("production");
-            if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(m.currentDepartment || m.stage); }
-            setTimeout(go, 160);
-          },
-        }} />
-        )} />}
-
         {/* 2026-11-06 MT UX pack — heads: calm near-limit strip, then "My work
             today" (all widths). Everyone with a department: own machines first
             on a phone. Display + the same modals as the existing buttons. */}
@@ -1999,7 +1976,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </button>
                 );
               })}
-              {/* 2026-12-24 16:30 (owner, MT P1): the "Machines (N) ↓" / "Rack ↓" chips moved up into the Factory line head (always on the first screen) */}
+              <MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />{/* 2026-12-17 (owner 14:04): jump to the list / rack — the sections keep their order */}
             </div>
           );
         })()}
@@ -3579,6 +3556,36 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </div>
         )}
 
+        {/* 2026-12-25 10:37 (owner: "BOM मुझे ऊपर से ही बनाना है, रैक मुझे इसके नीचे ही देखना है, वैसे ही करना है"): the page keeps its
+            ORIGINAL order (Issue a BOM on top, Production Rack View below it, then the rest); the Factory line + Needs action
+            are ONE compact block directly above the machine list. Department heads see it too (their own scoped lists). */}
+        {deckOn && <div className="mtf-deck" data-mtf-deck>
+        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
+                                    filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} noData={!dataReady} />
+        )} />}
+        {deckOn && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!dataReady} acts={{
+          release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
+          canRelease: (m) => canReleaseMachine(m),
+          accept: (h) => openAcceptModal(h),   // the open Accept sheet's backdrop covers this row, so no double open
+          canAccept: (h, m) => !!h && h.status === "pending" && !m.holdActive && canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover,
+          finish: (m) => openFinishModal(m),
+          canFinish: (m) => { const nx = nextDepartment(m.currentDepartment || m.stage); return !!nx && !m.pendingHandoverId && !m.holdActive && canFinishTransfer(canDo) && !!onFinishTransfer && !(m.trialGroupId && nx === "Ready"); },
+          jobs: (m) => setJobsSheet(m.id),
+          canDispatch: (m) => mayDispatch(m, dispatchApi),
+          dispatch: (m) => openDispatchSheet(m),
+          openCard: (m) => {
+            const go = () => { const el = document.querySelector(`.mt-list-card[data-mt-mid="${m.id}"], [data-mt-group] [data-mt-mid="${m.id}"]`) || document.querySelector(`[data-mt-mid="${m.id}"]`);
+              if (!el) return false; el.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+              el.classList.add("mt-arrive"); setTimeout(() => el.classList.remove("mt-arrive"), 1400); return true; };
+            if (go()) return;
+            setSearchQ(""); setMtTab("production");
+            if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(m.currentDepartment || m.stage); }
+            setTimeout(go, 160);
+          },
+        }} />
+        )} />}
+        </div>}
+
         {/* ── Which screen am I on ──
             The boxes above are the navigation, so the list says plainly what
             it is showing and how to get back to everything. */}
@@ -3703,7 +3710,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
             return (
               <div key={machine.id} data-mt-mid={machine.id} className={`mt-card mt-list-card overflow-hidden${isComplete ? " mt-card-ready" : ""}`} data-pc-open={cardDetails.has(String(machine.id)) ? "" : undefined}>
-                {(() => { const bh = machineHandover(machine); return <CardBand machine={machine} handover={bh} late={lateIdSet.has(String(machine.id))} onRack={isAwaitingRelease(bh)} />; })()}{/* 2026-12-24 16:30 (owner, MT P1): one status band — green moving · amber waiting · red late / ON HOLD */}
+                {(() => { const bh = machineHandover(machine); return <CardBand machine={machine} handover={bh} late={lateIdSet.has(String(machine.id))} onRack={onRackIds.has(String(machine.id)) || isAwaitingRelease(bh)} dispatched={isComplete && isDispatched(machine)} timer={isComplete || bh ? null : deptTimerOf(machine)} />; })()}{/* 2026-12-24 16:30 (owner, MT P1): one status band — green moving · amber waiting · red late / ON HOLD */}
 
                 {/* ── Card header ── */}
                 <div className="px-5 py-4">
@@ -4437,7 +4444,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 })()}
               </div>
             );
-          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal })).reduce((acc, el, _i, all) => (_i === all.length - 1 ? (deptGroupOn ? withDeptHeadings(all, tabList.slice(0, cardRows.shown), (d) => <h3 key={`dh-${d}`} className="mt-dept-head" data-dept-head={d}><StageIcon stage={d} size={16} />{d}<span className="mt-dept-head-n tabular-nums">{(deptChips.find((c) => c.dept === d) || {}).n || 0}</span>{comingInto(handovers, d, isAwaitingRelease) > 0 && <span className="mtf-coming" data-dept-coming={d}>+{comingInto(handovers, d, isAwaitingRelease)} coming</span>}</h3>) : all) : acc), [])}{/* 2026-12-23 (owner 18:22, fix 13): department headings */}{/* 2026-12-21 13:42 (owner): one card per join group */}
+          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal })).reduce((acc, el, _i, all) => (_i === all.length - 1 ? (deptGroupOn ? withDeptHeadings(all, tabList.slice(0, cardRows.shown), (d) => <h3 key={`dh-${d}`} className="mt-dept-head" data-dept-head={d}><StageIcon stage={d} size={16} />{d}{(readDepartmentHeads(settings)[d] || {}).name ? <span className="mtf-dept-head-who" data-dept-head-who>Head: {readDepartmentHeads(settings)[d].name}</span> : null}<span className="mt-dept-head-n tabular-nums">{(deptChips.find((c) => c.dept === d) || {}).n || 0}</span>{comingInto(handovers, d, isAwaitingRelease) > 0 && <span className="mtf-coming" data-dept-coming={d}>+{comingInto(handovers, d, isAwaitingRelease)} coming</span>}</h3>) : all) : acc), [])}{/* 2026-12-23 (owner 18:22, fix 13): department headings */}{/* 2026-12-21 13:42 (owner): one card per join group */}
           {cardRows.more > 0 && (
             <div ref={cardRows.sentinelRef} data-more-rows={cardRows.more} className="text-center text-[12px] py-3" style={{ color: "var(--text-dim)" }}>
               <MoreRowsNote rows={cardRows} />
