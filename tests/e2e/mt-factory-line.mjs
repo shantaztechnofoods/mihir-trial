@@ -81,14 +81,40 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
       ok(`${W} admin: "${k}" box says ${n} and its list shows ${got}`, got === n);
       const pressed = await p.locator(`[data-mtf-stage="${k}"]`).getAttribute("aria-pressed");
       ok(`${W} admin: "${k}" box is marked selected after the tap`, pressed === "true");
+      // 2026-12-25 11:52 (owner: "whatever happens must happen well"): the filter bar above the cards says what the list shows
+      const bar = await p.evaluate(() => { const e = document.querySelector("[data-mtf-filter-bar]"); return e ? { on: e.getAttribute("data-mtf-filter-bar"), label: e.getAttribute("data-mtf-filter-label"), n: Number(e.getAttribute("data-mtf-filter-n")), clear: !!e.querySelector("[data-mtf-filter-clear]"), text: e.textContent.trim() } : null; });
+      const want = k.startsWith("dept:") ? k.slice(5) : k === "onRack" ? "On rack" : "Ready";
+      ok(`${W} admin: "${k}" filter bar reads "Showing ${want} · ${n} machines" with Show all`, !!bar && bar.on === "on" && bar.label === want && bar.n === n && bar.clear && /^Showing/.test(bar.text), JSON.stringify(bar));
+      if (k.startsWith("dept:")) {
+        const chip = await p.evaluate((d) => { const c = document.querySelector(`[data-dept-chip="${d}"]`); return c ? c.getAttribute("aria-pressed") : "none"; }, want);
+        ok(`${W} admin: "${k}" station tap selects the same Active Builds department button`, chip === "true", chip);
+      }
       tapped += 1;
     }
     ok(`${W} admin: at least 4 stages were tapped and checked`, tapped >= 4, String(tapped));
     // back to every machine: tap the selected box again
     const last = keys.filter(([, n]) => n).pop();
     if (last) { await p.locator(`[data-mtf-stage="${last[0]}"]`).click(); await settle(p, 1200); }
+    // filter bar: "Show all" clears the station; a department button selects its station (sync both ways); same bar height
+    {
+      const barH = () => p.evaluate(() => Math.round(document.querySelector("[data-mtf-filter-bar]")?.getBoundingClientRect().height || 0));
+      const off = await p.evaluate(() => document.querySelector("[data-mtf-filter-bar]")?.getAttribute("data-mtf-filter-bar"));
+      ok(`${W} admin: tapping the selected station again clears the filter bar`, off === "off", String(off));
+      const h0 = await barH();
+      await p.locator('[data-dept-chip="Mechanical"]').click(); await settle(p, 1200); await p.waitForTimeout(250);
+      const st = await p.locator('[data-mtf-stage="dept:Mechanical"]').getAttribute("aria-pressed");
+      ok(`${W} admin: the Mechanical department button selects the Mechanical station`, st === "true", String(st));
+      const h1 = await barH();
+      ok(`${W} admin: the filter bar keeps its height when a filter is on (no layout jump)`, h0 > 0 && h0 === h1, `${h0} → ${h1}`);
+      const nMech = await listCount(p);
+      const nBar = await p.evaluate(() => Number(document.querySelector("[data-mtf-filter-bar]")?.getAttribute("data-mtf-filter-n")));
+      ok(`${W} admin: filter bar count equals the cards shown`, nMech === nBar, `${nBar} vs ${nMech}`);
+      await p.locator("[data-mtf-filter-clear]").click(); await settle(p, 1200); await p.waitForTimeout(250);
+      const after = await p.evaluate(() => ({ bar: document.querySelector("[data-mtf-filter-bar]")?.getAttribute("data-mtf-filter-bar"), st: document.querySelector('[data-mtf-stage="dept:Mechanical"]')?.getAttribute("aria-pressed"), chip: document.querySelector(`[data-dept-chip="all"], [data-dept-chip="All"]`)?.getAttribute("aria-pressed") }));
+      ok(`${W} admin: "Show all" clears the station and the bar`, after.bar === "off" && after.st === "false", JSON.stringify(after));
+    }
     // 2. page order
-    await p.locator(".mt-premium").evaluate((e) => e.scrollTo({ top: 0 })); await p.waitForTimeout(200);
+    await p.locator(".mt-premium:not(#mt-ghost-host)").first().evaluate((e) => e.scrollTo({ top: 0 })); await p.waitForTimeout(200);
     // 2026-12-25 10:37 (owner: "BOM मुझे ऊपर से ही बनाना है, रैक मुझे इसके नीचे ही देखना है, वैसे ही करना है"): the ORIGINAL order —
     // Issue a BOM on top, Production Rack View below it; the Factory line + Needs action are one block directly above the list.
     const order = await p.evaluate(() => ["#mt-bom-section", "[data-mt-rack-section]", "[data-mtf-line]", "[data-mtf-needs]", "[data-view-header]"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
@@ -120,6 +146,22 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
     }
     ok(`${W} admin: no sideways scroll`, await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     ok(`${W} admin: no page errors`, errs.length === 0, errs.join(" | "));
+    await b.close();
+  }
+  // ── reduced motion: the station tap still filters, with no cross-fade and an instant (not smooth) scroll ──
+  {
+    const { b, p, errs } = await launch(seed, { width: 390, height: 844 });
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await login(p, "admin", "admin123"); await gotoMT(p);
+    await p.waitForSelector('[data-mtf-stage="dept:Mechanical"]', { timeout: 8000 }).catch(() => {});
+    await p.evaluate(() => { window.__mtfAnims = 0; const orig = Element.prototype.animate; Element.prototype.animate = function (...a) { if (this.querySelector && this.querySelector(".mt-list-card")) window.__mtfAnims += 1; return orig.apply(this, a); };
+      window.__mtfSmooth = 0; const si = Element.prototype.scrollIntoView; Element.prototype.scrollIntoView = function (o) { if (o && o.behavior === "smooth") window.__mtfSmooth += 1; return si.call(this, o); }; });
+    await p.locator('[data-mtf-stage="dept:Mechanical"]').click(); await settle(p, 1500); await p.waitForTimeout(300);
+    const r = await p.evaluate(() => ({ anims: window.__mtfAnims, smooth: window.__mtfSmooth, bar: document.querySelector("[data-mtf-filter-bar]")?.getAttribute("data-mtf-filter-label"), top: Math.round(document.querySelector("[data-view-header]")?.getBoundingClientRect().top ?? -1) }));
+    ok("390 admin reduced motion: Mechanical tap filters (bar says Mechanical)", r.bar === "Mechanical", JSON.stringify(r));
+    ok("390 admin reduced motion: no list cross-fade and no smooth scroll", r.anims === 0 && r.smooth === 0, JSON.stringify(r));
+    ok("390 admin reduced motion: the list heading is scrolled into the first screen", r.top >= 0 && r.top < 500, JSON.stringify(r));
+    ok("390 admin reduced motion: no page errors", errs.length === 0, errs.join(" | "));
     await b.close();
   }
   // ── 4: worker phone, first main button inside the first screen ──
