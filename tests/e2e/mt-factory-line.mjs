@@ -100,7 +100,7 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
     ok(`${W} admin: every card has exactly one status band`, Object.values(bands).length > 0 && Object.values(bands).every((v) => ["go", "wait", "stop"].includes(v)), JSON.stringify(bands));
     ok(`${W} admin: late machine (1) and held machine (2) have a red band; waiting machine (7) amber`, bands["1"] === "stop" && bands["2"] === "stop" && bands["7"] === "wait", JSON.stringify(bands));
     // 3. Needs action buttons open the right sheet
-    if (await p.locator(".mtf-more").count()) { await p.locator(".mtf-more").click(); await settle(p, 600); }   // "Show all N"
+    if (await p.locator(".mtf-more").count()) { await p.locator(".mtf-more").evaluate((e) => e.scrollIntoView({ block: "center" })); await p.locator(".mtf-more").click(); await settle(p, 600); }   // "+N more" (centred: the sticky page header must not cover it)
     const kinds = await p.evaluate(() => [...document.querySelectorAll("[data-mtf-row]")].map((r) => r.getAttribute("data-mtf-row")));
     ok(`${W} admin: Needs action lists hold, late, block, accept and ready rows`, ["hold", "late", "block", "accept", "ready"].every((k) => kinds.includes(k)), JSON.stringify(kinds));
     const sheets = [
@@ -112,7 +112,7 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
     for (const [act, name, re] of sheets) {
       const btn = p.locator(`[data-mtf-act="${act}"]:not([disabled])`).first();
       if (!(await btn.count())) { ok(`${W} admin: Needs action has an enabled ${name} button`, false); continue; }
-      await btn.scrollIntoViewIfNeeded(); await btn.click(); await settle(p, 1200); await p.waitForTimeout(300);
+      await btn.evaluate((e) => e.scrollIntoView({ block: "center" })); await btn.click(); await settle(p, 1200); await p.waitForTimeout(300);
       const dlg = await p.evaluate(() => { const d = [...document.querySelectorAll(".modal-backdrop, [role=dialog]")].filter((e) => !e.closest("#mt-ghost-host") && e.getBoundingClientRect().height > 0); return d.map((e) => (e.querySelector("h1,h2,h3,[id$='title']") || e).textContent.trim().slice(0, 80)); });
       ok(`${W} admin: Needs action "${name}" opens its sheet`, dlg.length > 0 && dlg.some((t) => re.test(t)), JSON.stringify(dlg));
       await p.keyboard.press("Escape"); await settle(p, 800); await p.waitForTimeout(300);

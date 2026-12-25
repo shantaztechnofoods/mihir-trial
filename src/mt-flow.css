@@ -27,7 +27,7 @@
 /* wide laptop: Needs action is the compact right-hand panel; the machine list flows beside it (cards are their own
    formatting context, so they narrow next to the panel and go full width under it — the prototype's board + panel) */
 @media (min-width: 1180px) {
-  .mtf-flow.mtf-admin .mtf-deck > [data-mtf-needs] { float: right; width: 360px; margin: 16px 0 16px 20px; }
+  .mtf-flow.mtf-admin .mtf-deck > [data-mtf-needs] { float: right; width: 360px; margin: 16px 0 16px 20px; position: relative; z-index: 2; }   /* above the list wrapper that runs under the float, so every row button takes the tap */
   .mtf-flow.mtf-admin [data-mt-empty] { display: flow-root; }
   .mt-premium .mtf-flow.mtf-admin .mt-list-card { container-type: inline-size; }   /* already layout / paint contained by content-visibility */
 }
@@ -225,12 +225,12 @@
   .mt-premium .mtf-staff .wu-staff[data-now-step="rack"] [data-staff-section="On the rack for you"] .wu-card:first-child,
   .mt-premium .mtf-staff .wu-staff[data-now-step="accept"] [data-staff-section="To accept"] .wu-card:first-child,
   .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card.wu-card:first-child {
-    --e1: 0 8px 24px rgba(15, 23, 42, .12), 0 0 0 1px rgba(15, 23, 42, .06); --r-card: 18px; }   /* world-ui.css paints the card from these tokens */
+    --e1: 0 8px 24px rgba(15, 23, 42, .12), 0 0 0 1px rgba(15, 23, 42, .06); --r-card: 18px; gap: 10px; }   /* world-ui.css paints the card from these tokens */
   .mt-premium .mtf-staff .wu-staff[data-now-step="rack"] [data-staff-section="On the rack for you"] .wu-card:first-child::before,
   .mt-premium .mtf-staff .wu-staff[data-now-step="accept"] [data-staff-section="To accept"] .wu-card:first-child::before,
   .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card:first-child::before {
-    content: "● Next job · waiting for you"; display: block; align-self: flex-start; order: -1; margin-bottom: -4px; height: 22px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
-    line-height: 22px; background: var(--mtf-wait-bg); color: var(--mtf-wait-tx); }
+    content: "● Next job · waiting for you"; display: block; align-self: flex-start; order: -1; margin: -6px 0 -4px -2px; height: 20px; padding: 0 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    line-height: 20px; background: var(--mtf-wait-bg); color: var(--mtf-wait-tx); }
   .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card:first-child::before { content: "● Next job · in your hands"; background: var(--mtf-go-bg); color: var(--mtf-go-tx); }
   .mt-premium .mtf-staff .wu-staff[data-now-step="rack"] [data-staff-section="On the rack for you"] .wu-card:first-child :is([data-next-step], .wu-btn-main),
   .mt-premium .mtf-staff .wu-staff[data-now-step="accept"] [data-staff-section="To accept"] .wu-card:first-child :is([data-next-step], .wu-btn-main),
