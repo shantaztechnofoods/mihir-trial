@@ -95,7 +95,7 @@
 .mtl-nav { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0 -8px; }
 .mtl-nav-i { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 0; background: transparent; cursor: pointer;
   color: var(--mtf-ink-2); font-size: 13px; line-height: 44px; white-space: nowrap; transition: background-color var(--mtf-dur) var(--mtf-ease); }
-.mtl-nav-l { font-weight: 600; }
+.mtl-nav-l { font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
 .mtl-nav-n { font-size: 17px; font-weight: 700; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
 .mtl-nav-i.is-zero .mtl-nav-n { color: var(--mtf-ink-2); font-weight: 600; }
 .mtl-nav-i.t-hold:not(.is-zero) .mtl-nav-n { color: var(--mtf-stop); }

@@ -7,7 +7,7 @@ import React from "react";
    On HOLD · Waiting release · Active Builds · Ready · Pending Jobs) as ONE calm tappable line in the band. Same counts,
    same tap (MachinePage mtNavTap), same hooks (data-mt-nav, data-summary-card, data-ready-count, data-active-breakdown);
    each says what it counts in its tooltip. Only On HOLD (red) and Ready (green) carry colour, when not zero. */
-export default function MtNavSummary({ nav, Count, tapHaptic }) {
+export default function MtNavSummary({ nav, Count, tapHaptic, StageIcon = null }) {
   if (!nav || !nav.cards || !nav.cards.length) return null;
   return (
     <div className="mtl-nav" data-mt-nav data-mtf-summary role="group" aria-label="Machine Tracker summary">
@@ -16,7 +16,7 @@ export default function MtNavSummary({ nav, Count, tapHaptic }) {
                 data-ready-count={c.key === "completed" ? c.value : undefined} data-active-breakdown={c.key === "active" && nav.breakdown ? nav.breakdown.total : undefined}
                 aria-current={c.on ? "page" : undefined} title={c.key === "active" && nav.breakdown ? nav.breakdown.text : `${c.label}: ${c.sub}`}
                 onClick={() => { tapHaptic(); nav.tap(c); }}>
-          <span className="mtl-nav-l">{c.label}</span> <b className="mtl-nav-n"><Count value={c.value} intro="mt" delta /></b>
+          <span className="mtl-nav-l">{c.stage && StageIcon && <StageIcon stage={c.stage} size={14} />}{c.label}</span> <b className="mtl-nav-n"><Count value={c.value} intro="mt" delta /></b>
         </button>
       ))}
     </div>
