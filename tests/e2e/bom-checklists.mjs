@@ -199,11 +199,15 @@ if (SHOT) await p.screenshot({ path: `${SHOT}/settings-switched-off-1200.png`, f
 // Settings → "Switch off" (was a permanent Delete): named confirm, row kept.
 {
   const before = await ls(p, "erp_checklist_templates");
-  let msg = "";
-  p.once("dialog", async (d) => { msg = d.message(); await d.accept(); });
+  let msg = "", nativeDialog = false;
+  p.once("dialog", async (d) => { nativeDialog = true; await d.dismiss(); });   // hunt A7: in-app confirm, never the browser box
   const row = p.locator("div").filter({ has: p.getByText("Assembly common", { exact: true }) }).filter({ has: p.locator("[data-cl-switch-off]") }).last();
   ok("Settings: no 'Delete' button for checklist templates", await p.locator("button", { hasText: /^Delete$/ }).count() === 0);
-  await row.locator("[data-cl-switch-off]").click(); await settle(p, 500);
+  await row.locator("[data-cl-switch-off]").click(); await settle(p, 300);
+  const dlg = p.locator("[data-confirm-dialog] [role=alertdialog]");
+  msg = (await dlg.innerText().catch(() => "")).replace(/\s+/g, " ");
+  ok("Settings: Switch off uses the in-app confirm (no browser dialog), Cancel focused first", !nativeDialog && await dlg.isVisible() && await p.evaluate(() => document.activeElement && document.activeElement.hasAttribute("data-confirm-cancel")));
+  await p.locator("[data-confirm-ok]").click(); await settle(p, 500);
   const after = await ls(p, "erp_checklist_templates");
   const r10 = after.find((x) => x.id === 10);
   ok("Settings: Switch off asks 'Are you sure?' with the name", msg.includes("Are you sure?") && msg.includes("Assembly common"), msg);

@@ -5,3 +5,8 @@
 @media (pointer: coarse) {
   .bom-kebab { width: 44px !important; height: 44px !important; }
 }
+/* hunt A6 (2026-12-25): the BOM card ⋮ was 28 × 28 px on a laptop. It is now w-10 h-10 (40 × 40)
+   in OutwardPage.jsx; on a phone-width screen it is 44 × 44 like the touch-screen block above. */
+@media (max-width: 767.98px) {
+  button.bom-kebab { width: 44px; height: 44px; }
+}

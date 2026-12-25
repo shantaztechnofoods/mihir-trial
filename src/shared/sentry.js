@@ -15,6 +15,8 @@
 //   passwords, tokens and Supabase keys.
 
 // Public by design (a DSN can only submit events), not a secret.
+import { isChunkLoadError } from "../utils/lazyImport.js";
+import { chunkReloadScheduledAt } from "../utils/selfHealReport.js";
 export const TRIAL_SENTRY_DSN = "https://bc776b6baaafec98ac4be9b23afc3511@o4512383903334400.ingest.us.sentry.io/4512383924436992";
 export const SENTRY_TEST_MESSAGE = "Sentry test from Trial";
 
@@ -69,8 +71,9 @@ export function sentryInitOptions(S, s, release) {
     integrations: S && S.browserTracingIntegration ? [S.browserTracingIntegration()] : [],
     ignoreErrors: IGNORE_ERRORS,
     denyUrls: DENY_URLS,
-    beforeSend: scrubEvent,
+    beforeSend: beforeSendEvent,
     beforeSendTransaction: scrubEvent,
+    beforeSendLog: scrubLog,
     beforeBreadcrumb: scrubBreadcrumb,
   };
 }
@@ -132,6 +135,56 @@ export function scrubEvent(event) {
 }
 
 export const scrubBreadcrumb = (b) => (b ? scrubValue(b) : b);
+
+// Sentry Logs (self-heal reports, hunt A4): same scrubbing for the message and attributes.
+export function scrubLog(log) {
+  if (!log || typeof log !== "object") return log;
+  try { return { ...log, message: scrubString(log.message), attributes: log.attributes ? scrubValue(log.attributes) : log.attributes }; } catch { return log; }
+}
+
+// ── Recovered chunk-load errors (hunt A5, 2026-12-25) ────────────────────────
+// A stale-build "Failed to fetch dynamically imported module" that the self-heal is
+// already fixing by reloading the page is not a bug: hold it CHUNK_RELOAD_GRACE_MS.
+// The reload ends the page first, so it is never sent. If the page is still here
+// after the grace time, the reload failed: the error is sent then, tagged
+// self_heal_reload_failed=true. Any other error, or a chunk error with no reload
+// scheduled (offline, the one-reload guard said no), is sent at once, as before.
+export const CHUNK_RELOAD_GRACE_MS = 10000;
+/** Pure: is this Sentry event a chunk-load error? */
+export function isChunkLoadEvent(event) {
+  if (!event || typeof event !== "object") return false;
+  const vals = (event.exception && Array.isArray(event.exception.values)) ? event.exception.values : [];
+  if (vals.some((v) => v && isChunkLoadError({ name: v.type, message: `${v.type || ""}: ${v.value || ""}` }))) return true;
+  const msg = typeof event.message === "string" ? event.message : event.message && event.message.formatted;
+  return !!msg && isChunkLoadError({ message: msg });
+}
+/** Pure: hold (drop for now) a chunk-load event because a self-heal reload is in progress? */
+export function isRecoveringChunkEvent(event, scheduledAt, now = Date.now(), graceMs = CHUNK_RELOAD_GRACE_MS) {
+  if (!scheduledAt || !(now >= scheduledAt) || now - scheduledAt > graceMs) return false;
+  if (event && event.tags && event.tags.self_heal_reload_failed) return false;
+  return isChunkLoadEvent(event);
+}
+const heldChunkErrors = [];
+let heldTimer = null;
+function holdChunkError(hint) {
+  if (heldChunkErrors.length < 3) heldChunkErrors.push(hint && hint.originalException != null ? hint.originalException : "Chunk load error (self-heal reload did not happen)");
+  if (heldTimer || typeof setTimeout !== "function") return;
+  heldTimer = setTimeout(() => {              // still on this page: the reload did not happen → report
+    heldTimer = null;
+    for (const err of heldChunkErrors.splice(0)) {
+      try { if (sdk) sdk.captureException(err, { tags: { self_heal_reload_failed: "true" } }); } catch {}
+    }
+  }, CHUNK_RELOAD_GRACE_MS + 500);
+  try { if (heldTimer && heldTimer.unref) heldTimer.unref(); } catch {}   // node tests: never keep the process alive
+}
+/** beforeSend: scrub, and hold a chunk error the self-heal reload is already fixing. */
+export function beforeSendEvent(event, hint) {
+  const e = scrubEvent(event);
+  try {
+    if (isRecoveringChunkEvent(e, chunkReloadScheduledAt(), Date.now())) { holdChunkError(hint); return null; }
+  } catch { /* never lose a report because of this check */ }
+  return e;
+}
 
 export const IGNORE_ERRORS = [
   "ResizeObserver loop limit exceeded",
@@ -197,7 +250,24 @@ export function selfHealWantsEvent(kind, counts = healCounts, cap = SELF_HEAL_EV
   counts.set(kind, n + 1);
   return true;
 }
-/** Report one automatic recovery (breadcrumb + info event tagged self_heal=true). */
+// 2026-12-25 (fix/erp-hunt-a-1225, hunt A4) — a heal is good news, not a bug. As an info
+// "event" each kind became an Issue (titled after a minified SDK function), 5 meaningless
+// "new, unresolved" issues a week that buried the real errors. Now each heal goes to Sentry
+// LOGS (logger.info, attributes self_heal=true + self_heal_kind) — still reported and
+// searchable, never an Issue. The breadcrumb stays, so the next real error shows what healed.
+// No logger in the SDK → breadcrumb only (never back to an Issue). Same per-kind quota.
+/** Pure: the Sentry Logs call for one self-heal report. */
+export function selfHealLog(c) {
+  return { message: c.message, attributes: { [SELF_HEAL_TAG]: "true", self_heal_kind: c.options.tags.self_heal_kind, ...c.options.extra } };
+}
+function sendSelfHeal(S, c) {
+  try {
+    const l = selfHealLog(c);
+    if (S && S.logger && typeof S.logger.info === "function") S.logger.info(l.message, l.attributes);
+    else if (S && S.addBreadcrumb) S.addBreadcrumb({ category: SELF_HEAL_TAG, message: c.message, level: "info", data: c.options.extra });
+  } catch {}
+}
+/** Report one automatic recovery (breadcrumb + a Sentry Logs line tagged self_heal=true; never an Issue). */
 export function reportSelfHeal(kind, data, { breadcrumbOnly = false } = {}) {
   if (!settings || !settings.enabled) return;
   try {
@@ -205,7 +275,7 @@ export function reportSelfHeal(kind, data, { breadcrumbOnly = false } = {}) {
     const event = selfHealWantsEvent(c.options.tags.self_heal_kind, healCounts, SELF_HEAL_EVENTS_PER_KIND, breadcrumbOnly);
     if (sdk) {
       try { if (sdk.addBreadcrumb) sdk.addBreadcrumb({ category: SELF_HEAL_TAG, message: c.message, level: "info", data: c.options.extra }); } catch {}
-      if (event) sdk.captureMessage(c.message, c.options);
+      if (event) sendSelfHeal(sdk, c);
     } else if (event) push({ kind: "selfHeal", heal: c });
   } catch {}
 }
@@ -235,7 +305,7 @@ async function load(release) {
     applyScope(S);
     try { window.removeEventListener("error", onEarlyError); window.removeEventListener("unhandledrejection", onEarlyRejection); } catch {}
     for (const q of queue.splice(0)) {
-      if (q.kind === "selfHeal") { try { S.captureMessage(q.heal.message, q.heal.options); } catch {} continue; }
+      if (q.kind === "selfHeal") { sendSelfHeal(S, q.heal); continue; }
       try { S.captureException(q.error, q.extra ? { contexts: { react: q.extra } } : undefined); } catch {}
     }
     if (wantsTestEvent()) {

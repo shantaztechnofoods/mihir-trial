@@ -46,10 +46,13 @@
    The "build …" tag hung from the top edge, over the header card. On the Machine Tracker phone view
    it now runs down the right-hand page gutter (the 16 px margin beside the cards): it never sits on
    the header, the cards or the bottom tab bar, and still hides while a dialog is open. */
+/* hunt A8 (2026-12-25): the vertical gutter tag was 8 px and sat over the right edge of the cards at 390.
+   It now sits under the bottom tab bar, centred in its bottom edge (same spot as the glass theme's phone
+   tag): off the header, off the cards, still never hidden, still hidden while a dialog is open. */
 @media screen and (max-width: 767.98px) {
   html:root body:has(.mt-premium > .page-header) #erp-build-badge {
-    top: 42% !important; bottom: auto !important; left: auto !important; right: 1px !important; transform: none !important;
-    writing-mode: vertical-rl; padding: 4px 0 !important; border-radius: 4px !important; line-height: 10px !important;
+    top: auto !important; bottom: 1px !important; left: 50% !important; right: auto !important; transform: translateX(-50%) !important;
+    writing-mode: horizontal-tb; padding: 0 4px !important; border-radius: 4px !important; line-height: 10px !important;
   }
 }
 

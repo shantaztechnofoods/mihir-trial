@@ -1019,7 +1019,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                             setActionsKey(actionsKey === bomKey ? null : bomKey);
                           }}
                           title="BOM actions" aria-label="BOM actions"
-                          className="bom-kebab w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all"
+                          className="bom-kebab w-10 h-10 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-all"
                           aria-haspopup="menu" aria-expanded={actionsKey === bomKey}>
                           ⋮
                         </button>

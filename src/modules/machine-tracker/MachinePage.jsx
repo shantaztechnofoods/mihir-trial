@@ -1950,8 +1950,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           return (
             <div className="mt-today flex items-center gap-2 flex-wrap" data-mt-today>
               <span className="text-[16px] font-black mr-1" style={{ color: "var(--text-strong)" }}>Today:</span>
+              {/* hunt A1 (2026-12-25): "late" is left out of this line while the tappable "● N late" chip below shows it (display only) */}
               {(!myWorkShown || !isDeptHead) && (
-                <TodayLine counts={todayStats} omit={["sent", "late", "held"].filter((k) => !(todayStats && todayStats[k]))} className={`mt-today-stats${myWorkShown ? " mtx-today-wide" : ""}`} />
+                <TodayLine counts={todayStats} omit={["sent", "late", "held"].filter((k) => !(todayStats && todayStats[k]) || (k === "late" && lateNow.length > 0))} className={`mt-today-stats${myWorkShown ? " mtx-today-wide" : ""}`} />
               )}
               {parts.length === 0 && (
                 <span className="text-[16px] font-black" style={{ color: "#15803d" }} data-mt-today-ok><LeadIcon e="✅" />All machines on time</span>

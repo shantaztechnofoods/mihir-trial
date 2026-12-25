@@ -17,6 +17,7 @@ import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { toast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 
 export function ReportCenterPage({
   allUsers = [],
@@ -126,7 +127,7 @@ export function ReportCenterPage({
 
   // ── Export helpers (xlsx is already a dep) ──
   const downloadWorkbook = async (rows, filename, sheetName = "Report") => {
-    if (!rows || rows.length === 0) { alert("Nothing to export for current filters."); return; }
+    if (!rows || rows.length === 0) { toast.info("Nothing to export for current filters."); return; }
     const XLSX = await loadXLSX();
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
