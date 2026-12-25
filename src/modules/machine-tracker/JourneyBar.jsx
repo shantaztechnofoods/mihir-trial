@@ -41,13 +41,38 @@ function usePhone() {
 }
 
 // Loaded on demand by journeyLazy.jsx; the tracker-chunk helpers come in as `kit` (see the note there).
-export function JourneyRow({ kit, machine, handovers, nowMs, canPdf, pdfData, placement = "card" }) {
+// 2026-12-24 (owner 10:07, leftovers 1): placement "docs" = only the History PDF button (+ its sheet), drawn as a direct
+// child of the card's actions so it sits in the grey "Documents" row of a Ready card (same handler, same gate, every
+// width; 44 px on a phone via mtPolish.css). `noPdf` keeps the card line itself without the button there (no duplicate).
+export function JourneyRow({ kit, machine, handovers, nowMs, canPdf, pdfData, placement = "card", noPdf = false }) {
   const { StageIcon, formatDuration, FileText, SafeBoundary, HistoryPdf } = kit;
   const [pdf, setPdf] = useState(false);
   const phone = usePhone();
   const segs = useMemo(() => journeySegments(machineJourney({ machine, handovers, nowMs })), [machine, handovers, nowMs]);
+  const pdfSheet = pdf && (
+    <SafeBoundary name="mt-history-pdf" label="the History PDF">
+      <Suspense fallback={null}>
+        <HistoryPdf kit={{ ...kit, machineJourney, fmtIst, journeyColor }} machine={machine} handovers={handovers} nowMs={nowMs} {...pdfData} onClose={() => setPdf(false)} />
+      </Suspense>
+    </SafeBoundary>
+  );
+  if (placement === "docs") {
+    if (!canPdf) return null;
+    return (
+      <>
+        <button type="button" data-act="records" data-card-history-pdf={machine.id} data-docs-history-pdf={machine.id} onClick={() => setPdf(true)}
+                className="text-[12px] font-bold px-2 py-1.5 rounded-lg border transition-all"
+                style={{ display: "inline-flex", alignItems: "center", gap: 5 }}
+                title="Full machine history as a PDF — internal, not for the customer">
+          <FileText size={14} aria-hidden="true" />History PDF
+        </button>
+        {pdfSheet}
+      </>
+    );
+  }
   if (placement === "history" ? !phone : phone) return null;
-  if (!segs.length && !canPdf) return null;
+  const showPdf = canPdf && !noPdf;
+  if (!segs.length && !showPdf) return null;
   const total = segs.reduce((a, s) => a + s.minutes, 0) || 1;
   return (
     <div className="mt-journey" style={placement === "history" ? { ...S.row, marginBottom: 12 } : S.row} data-journey={machine.id} data-journey-place={placement}>
@@ -74,19 +99,13 @@ export function JourneyRow({ kit, machine, handovers, nowMs, canPdf, pdfData, pl
           </ul>
         </details>
       ) : <span className="mt-journey-none" style={S.none}>No department times recorded yet</span>}
-      {canPdf && (
+      {showPdf && (
         <button type="button" className="mt-journey-pdf" style={S.pdf} data-card-history-pdf={machine.id} onClick={() => setPdf(true)}
                 title="Full machine history as a PDF — internal, not for the customer">
           <FileText size={14} aria-hidden="true" />History PDF
         </button>
       )}
-      {pdf && (
-        <SafeBoundary name="mt-history-pdf" label="the History PDF">
-          <Suspense fallback={null}>
-            <HistoryPdf kit={{ ...kit, machineJourney, fmtIst, journeyColor }} machine={machine} handovers={handovers} nowMs={nowMs} {...pdfData} onClose={() => setPdf(false)} />
-          </Suspense>
-        </SafeBoundary>
-      )}
+      {pdfSheet}
     </div>
   );
 }

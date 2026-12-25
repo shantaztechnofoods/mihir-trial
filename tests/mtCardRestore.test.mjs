@@ -77,7 +77,7 @@ test("one name per action: Put on hold, Release hold, Accept into <Dept>, Finish
 test("earlier 4-step stepper Mechanical → Electrical → Trial → Ready, with the Assembly line", () => {
   assert.doesNotMatch(MP, /JourneyPreStops|journeyIndex\(/);
   assert.ok(!existsSync(new URL("../src/modules/machine-tracker/JourneyPreStops.jsx", import.meta.url)));
-  assert.match(MP, /\{!isFloorLogin && \(\s*<CardStepper dispIdx=\{dispIdx\} held=\{!!cardHold\} flags=\{tl\} mid=\{machine\.id\} jobs=\{machineOpenAll\.length\} onJobs=\{\(\) => setJobsSheet\(machine\.id\)\} machineStage=\{machine\.stage\} \/>/);
+  assert.match(MP, /\{!isFloorLogin && \(\s*<CardStepper dispIdx=\{dispIdx\} held=\{!!cardHold\} flags=\{tl\} mid=\{machine\.id\} jobs=\{machineOpenAll\.length\} onJobs=\{\(\) => setJobsSheet\(machine\.id\)\} machineStage=\{machine\.stage\} finished=\{!!isComplete\} \/>/);   // 2026-12-24 (leftover F): Ready card = one green
   assert.match(STEP, /\{DISPLAY_STAGES\.map\(\(stage, idx\) => \{/);
   assert.match(STEP, /data-step-glide=\{dispIdx\}/);
   assert.match(STEP, /done && !current \? "✓" : idx \+ 2\}/);   // 2026-12-23 (owner 18:22, MT audit fix 10): Assembly is step 1, so Mechanical is 2

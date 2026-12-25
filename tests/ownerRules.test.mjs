@@ -716,5 +716,6 @@ test("Every LIVE deployment needs the owner's separate, explicit approval for th
   assert.match(S, /case "\$sha" in "\$LIVE_APPROVAL_SHA"\*\) ;; \*\) echo "REFUSED: Trial main is now/);
   assert.match(readSrc("docs/OWNER-RULES.md"), /\| 52 \| Every LIVE deployment needs the owner's separate, explicit approval for that one release:.*\(2026-12-21\) \| locked \|/);
   assert.match(readSrc("tests/permanentStandards.test.mjs"), /exits 3 and writes nothing/);
-  for (const f of ["scripts/promote-to-live.sh", "tests/permanentStandards.test.mjs"]) assert.match(readSrc("scripts/logic-lock.mjs"), new RegExp(`"${f.replace(/[./]/g, "\\$&")}"`));
+  // 2026-12-24 (owner 10:07, leftovers 5b): ERP LIVE has no scripts/logic-lock.mjs; this line runs wherever the file exists (always in Trial).
+  if (existsSync(new URL("../scripts/logic-lock.mjs", import.meta.url))) for (const f of ["scripts/promote-to-live.sh", "tests/permanentStandards.test.mjs"]) assert.match(readSrc("scripts/logic-lock.mjs"), new RegExp(`"${f.replace(/[./]/g, "\\$&")}"`));
 });

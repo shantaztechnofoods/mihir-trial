@@ -256,6 +256,11 @@
    "raw": 229310,
    "gz": 73038
   },
+  "chunk:readyDate": {
+   "kind": "shared",
+   "raw": 1684,
+   "gz": 1479
+  },
   "chunk:reportMaster": {
    "kind": "shared",
    "raw": 4376,
@@ -350,6 +355,11 @@
    "kind": "entry-css",
    "raw": 470617,
    "gz": 83604
+  },
+  "src/app/layout/NotificationPanel.jsx": {
+   "kind": "page",
+   "raw": 5387,
+   "gz": 2916
   },
   "src/app/layout/partSerialIndex.js": {
    "kind": "page",
@@ -500,6 +510,11 @@
    "kind": "page",
    "raw": 6840,
    "gz": 3276
+  },
+  "src/modules/machine-tracker/pullBackJobs.js": {
+   "kind": "page",
+   "raw": 2719,
+   "gz": 1983
   },
   "src/modules/order-pipeline/POModal.jsx": {
    "kind": "page",

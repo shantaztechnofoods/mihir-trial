@@ -9,7 +9,7 @@ import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
-import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming, acceptClockMinutes, acceptClockFor } from "../../utils/handoverLogic.js";
+import { DEPARTMENT_SEQUENCE, readDeptWorkflowSettings, isClosedDay, nextDepartment, computeElapsedMinutes, computeOverrun, isHoldOverdue, heldMinutes, handoverClockStart, machineDeptTimer, isRackReleaseHop, formatDuration, canAcceptHandover, canAcceptIntoReady, canFinishTransfer, canStartAssembly, canConfigureDept, workerIdsOf, canResumeAccept, partialSaveText, newSendKey, acceptTiming, acceptClockMinutes, acceptClockFor } from "../../utils/handoverLogic.js";
 import { pendingItemIsPart, pendingItemIsDone, pendingItemIsOpen, pendingItemStage, pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { formatRatingBadge, summarizeMachineRatings } from "../../utils/ratingLogic.js";
 import { startChecklistResponse, toggleAnswer, setAnswerRemark, validateChecklistAnswers, checklistProblemText, pickTemplate, setAllAnswers, hasChecklistResponse } from "../../utils/checklistLogic.js";
@@ -31,6 +31,7 @@ import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhoto } from "./lazyFinishPhoto.jsx";   // 2026-12-18 (owner item 4, 11:13): optional photo at Finish & Transfer (loads on demand)
 import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
 import { StaffEmpty } from "./StaffEmpty.jsx";
+import { MtLoadingCards } from "./MtLoadingCards.jsx"; import { pushBanner, shiftBanner } from "./bannerQueue.js";   // 2026-12-24 (owner 15:40, MT bugs B fixes 1 + 5)
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
 import { JobChecklistGroup, JobsDrawerHead, JobsDrawerDoneBar, JobDetailLines, jobCanBulkDone, owedPartLines } from "../pending-jobs/index.js";   // 2026-12-15 (owner item 5, 23:20): the drawer as a checklist + Mark selected done
 import { RPT_PERIODS, canOpenReport, machineReportRef, printWithTitle, resolveReportMaster, rptCompany } from "../reports/index.js"; import { AtoZMachineReport, CustomerMachineReport, OnHoldReport, PendingJobsReport } from "./lazyReports.jsx";   // 2026-12-11 (owner item 10): report screens load on demand
@@ -54,7 +55,7 @@ import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
 import "./flow-mt.css";   // 2026-12-24: FLOW design layer (visual only): flat paper, Archivo titles, spring motion. Loads after every older MT layer.
-import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
+import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, isAdminOnlyAccept, sentTodayCount, shortLeft, todayCounts, readyLoginSummary, machinesInReady } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
 import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)
 import { canSeePartsBlocking } from "./partsBlockingGate.js";
@@ -74,23 +75,25 @@ import { pickDraft, draftHasInput, writeDraft, readDraft, clearDraft, applyDraft
 import { settleSave, isBusyResult, showOwnToast, acceptBusyAnswer, withBusy } from "./mtReliability.js";
 import { isSupabaseEnabled } from "../../config/env.js";
 import { followUpRetryDescription, retryToastsToClear, finishVerb, holdAllowedByDb } from "./mtSafety.js"; import { trialToReadyBlock, acceptMayRaisePending } from "./readyRules.js"; import { TrialGroupControls } from "./TrialGroupControls.jsx"; import { finishTrialWithGroup } from "./trialGroupHandlers.js"; import { trialGroupMembers } from "./trialGroupRules.js";   // 2026-12-09 (owner): Trial → Ready refused while a pending job is open; |// 2026-12-14 (owner 13:54 / 13:57): join Trial machines, one certificate, Ready together (migration 104)
+import { certModalSeed, cardTimerAt, cardTimerLate } from "./mtBugsA1224.js"; import { partReceiveRoute, stockOfCode, partInStoreText } from "../pending-jobs/index.js";   // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"): MT bug fixes A
 import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): each joined Trial machine keeps its own Trial time
 import { joinedGroupWaitMessage } from "./machineJoinView.js"; import { hasFreshGroup, ensureGroupMembers, withGroupMembers } from "./groupMembersCache.js";   // 2026-12-21 (owner 12-18 19:08): a joined group goes to Ready only when every machine is accepted in Trial
 import { TrialGroupBadge } from "./TrialGroupControls.jsx";   // 2026-12-21 13:36 (owner): the joined line on the My work cards too
 import { joinedCardReducer, joinedCardElement } from "./JoinedGroupCard.jsx"; import { memberHidesReadyFinish, mergedGroupOf } from "./machineJoinView.js";   // 2026-12-21 13:42 (owner): one card per join group in Active Builds
-import { DispatchButton, DispatchPanel, isDispatched } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
+import { DispatchButton, DispatchPanel, isDispatched, mayDispatch, openDispatchSheet } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
 import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips on Release / late Finish / Work completed (+ Report Issue)
 import { failText, NO_NET_TEXT } from "./failText.js";   // 2026-12-16: toast body — permission → "not available", nothing → "check your internet"
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
-import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx"; import { ALL_DEPTS, activeViewList, deptCounts, withDeptHeadings } from "./activeGroups.js"; import { isReadyNow } from "../../utils/readyRule.js"; import { formatReadyDate } from "../../utils/readyDate.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
+import { installBigMoments } from "../../shared/motion/bigMoments.js"; import { RackSerialsChip, RackSerialsTabLabel, RackSerialsPanel, MachineSerialsButton } from "./RackCriticalSerials.jsx"; import { jumpToList } from "./mtPolish.js"; import { CardStepper } from "./CardStepper.jsx"; import { ALL_DEPTS, activeViewList, deptCounts, withDeptHeadings, activeBreakdown } from "./activeGroups.js"; import { isReadyNow } from "../../utils/readyRule.js"; import { formatReadyDate } from "../../utils/readyDate.js";   // 2026-12-15 (owner 17:48): tile jump (UI polish batch 1); 2026-12-16 00:08 (owner): the card keeps its earlier layout, no ⋯ More / 6-stop journey | 2026-12-10 (owner 11:04 IST): critical serials on the rack, read-only
 import { cardTimerText } from "./cardTimerText.js";
 import { PartArrivedHoldLine } from "./PartArrivedHoldLine.jsx";   // 2026-12-17 (owner 16:26): "Part has arrived" on a held card (UI only; the Live pill + pull-to-refresh are installed by useMtMotion → liveChrome.js)
 import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 item 1 / 11:22 item 15): card journey line + internal History PDF, display only
 import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; import { MtCardTick } from "./MtCardTick.jsx"; import { paintOnce } from "./mtPaint.js";   // 2026-12-18 (owner 11:04): MT phone speed — board redraws only when board data changes, per-card minute tick, "Saving…" painted before the save
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
+import { FactoryLine, NeedsAction, CardBand } from "./MtFlow.jsx"; import { comingInto } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -205,7 +208,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   auditLog = [],
   // 2026-11-03 — { filter, n }: the admin Ready popup's "View in Machine
   // Tracker" opens this page on a given filter (n changes per request).
-  filterRequest = null }) {
+  filterRequest = null,
+  // 2026-12-24 (owner 15:40, MT bugs B fix 1): false until App's first data load has finished —
+  // loading cards show instead of an empty state ("No machines yet", "No machine is in your department").
+  dataReady = true }) {
   beginBoardTrack();   // 2026-12-18 (MT phone speed): before the first useState — see boardStamp.js
   // motion3 (visual only): hand-over glide on the card stepper + Ready sparkle
   useEffect(() => { installBigMoments(); }, []);
@@ -961,7 +967,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // same `handovers` state the realtime / refresh path already updates.
   const [arrivalOn, setArrivalOn] = useState(() => { try { return localStorage.getItem("erp_arrival_alert") !== "0"; } catch { return true; } });
   const toggleArrival = () => setArrivalOn((v) => { try { localStorage.setItem("erp_arrival_alert", v ? "0" : "1"); } catch {} return !v; });
-  const [arrival, setArrival] = useState(null); // { id, rack, text }
+  // 2026-12-24 (owner 15:40, MT bugs B fix 5): banners wait their turn (bannerQueue.js) — a second arrival or a
+  // deadline alert no longer overwrites the banner on screen. setArrival(b) queues b; setArrival(null) shows the next.
+  const [bannerQ, setBannerQ] = useState([]);
+  const arrival = bannerQ[0] || null; // { id, rack, text } | { machineId, deadline, text }
+  const setArrival = (b) => setBannerQ((q) => (b ? pushBanner(q, b) : shiftBanner(q)));
   const arrivalSeenRef = useRef(null);
   const arrivalMountRef = useRef(Date.now());
   const arrivalWatch = (staffMode && !isProdHead && hasDepartments)
@@ -1028,14 +1038,20 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     arrivalSeenRef.current = new Set(ids);
     const fresh = ids.filter((id) => !prev.has(id));
     if (!fresh.length) return;
-    const h = arrivalWatch.find((x) => String(x.id) === fresh[fresh.length - 1]);
-    if (!h) return;
-    const m = (machineLog || []).find((x) => sameId(x.id, h.machineId)) || null;
-    const name = (m && m.bomKey) || h.bomKey || "Machine";
-    const serial = (m && m.serialNo) || h.serialNo || "";
-    const rack = isAwaitingRelease(h);
-    setArrival({ id: h.id, rack, text: `📥 ${name}${serial ? ` · ${serial}` : ""} has come to ${h.toDepartment} — ${rack ? "Take from Rack" : "Accept"}` });
+    // MT bugs B fix 5: every machine that arrived in this update gets its own banner (queued, one at a time);
+    // the voice speaks once per update — the machine's name for one, a count for several (no sound spam).
+    const came = fresh.map((fid) => arrivalWatch.find((x) => String(x.id) === fid)).filter(Boolean);
+    if (!came.length) return;
+    let name = "Machine", serial = "";
+    for (const h of came) {
+      const m = (machineLog || []).find((x) => sameId(x.id, h.machineId)) || null;
+      name = (m && m.bomKey) || h.bomKey || "Machine";
+      serial = (m && m.serialNo) || h.serialNo || "";
+      const rack = isAwaitingRelease(h);
+      setArrival({ id: h.id, rack, text: `📥 ${name}${serial ? ` · ${serial}` : ""} has come to ${h.toDepartment} — ${rack ? "Take from Rack" : "Accept"}` });
+    }
     if (!arrivalOn) return;
+    if (came.length > 1) { ringAlert(`${came.length} मशीनें आ गई हैं`, `${came.length} machines have arrived`); return; }
     ringAlert(`आपकी मशीन आ गई है — ${name}${serial ? `, सीरियल ${serial}` : ""}`,
               `Your machine has arrived — ${name}${serial ? `, serial ${serial}` : ""}`);
   }, [arrivalKey, handoversLoaded]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1227,6 +1243,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     else if (step.kind === "checklist") openDuringWorkModal(m);
     else if (step.kind === "finish") openFinishModal(m);
   };
+  // 2026-12-24 (owner 10:07, leftover D): Trial → Ready that only an admin may accept — not counted as "to accept" here.
+  const adminOnlyAccept = (h) => isAdminOnlyAccept(h, canAcceptIntoReady(canDo));
   // Own machines: in my department(s), or handed to them and released.
   const ownRows = (() => {
     if (isProdHead || !hasDepartments) return [];
@@ -1238,8 +1256,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       if (!m || m.status === "completed" || seen.has(String(m.id))) continue;
       seen.add(String(m.id));
       const late = acceptLateNow(h);
-      rows.push({ key: `a${h.id}`, m, h, dept: h.toDepartment, toAccept: true, late, held: !!m.holdActive,
-        status: m.holdActive ? "On hold" : late ? `Accept overdue · from ${h.fromDepartment}` : `To accept · from ${h.fromDepartment}`,
+      const adminOnly = adminOnlyAccept(h);
+      rows.push({ key: `a${h.id}`, m, h, dept: h.toDepartment, toAccept: true, adminOnly, late, held: !!m.holdActive,
+        status: m.holdActive ? "On hold" : adminOnly ? `Waiting for admin to accept · from ${h.fromDepartment}` : late ? `Accept overdue · from ${h.fromDepartment}` : `To accept · from ${h.fromDepartment}`,
         tone: m.holdActive || late ? "bad" : "wait", step: stepForAccept(m, h) });
     }
     for (const m of myWorking) {
@@ -1280,8 +1299,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // as "on hold" (On HOLD box, "held" filter), not late.
   const lateNow = lateMachines({ machines: started, depts: todayScope, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease });
   const lateNowCount = lateNow.length;
+  const lateIdSet = new Set(lateNow.map((m) => String(m.id)));   // 2026-12-24 (owner 16:30, MT P1): the card band reads the SAME late list
   const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
   const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
+  // 2026-12-24 (owner 10:07, leftovers 2 / MT audit N5): a Ready department login's header counts the machines in Ready
+  // with the ONE Ready rule (isReadyNow), like its "Ready machines" list; admin-only Trial → Ready hand-overs = "N coming".
+  const readyLoginHead = !isProdHead && myDepartments.includes("Ready");
+  const ownSummaryHead = readyLoginHead ? readyLoginSummary(ownSummaryOne, ownRows, machinesInReady(machineLog).length) : ownSummaryOne;
   const [partPick, setPartPick] = useState(null);   // item 7: { code, ids } of the part tapped in "Parts machines are waiting for"
   const showPartsBlocking = canSeePartsBlocking({ isAdmin: isAdminUser, isHead: isDeptHead || isProdHead, canReceiveParts: !!canDo("inward", "submit") });
   // Merged into "My work today" when that panel shows (never two lines):
@@ -1347,6 +1371,19 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </button>
       )}
   </>);
+  // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"; MT-25 pending-jobs finding 1): Part received on a part that is
+  // already in the store issues it from stock with the existing Issue now handler (stock −qty once, outward row, job
+  // completed) instead of booking it into stock a second time; a user who cannot issue stock is told to ask Stores
+  // (partFromStore.js). "Came straight from the supplier" keeps the old Part received for a genuine new delivery.
+  const recvRouteOf = (p, fromSupplier) => partReceiveRoute({ job: p, stock: stockOfCode(items, p.itemCode), canIssue: !!onIssuePendingPart && canDo("outward", "bom"), fromSupplier: !!fromSupplier });
+  const issueFromStore = async (p, m, partName, route) => {
+    if (route === "stores") { setJobAction((prev) => prev ? { ...prev, error: partInStoreText(p.qty, stockOfCode(items, p.itemCode), partName) } : prev); return; }
+    setJobAction((prev) => prev ? { ...prev, busy: true, error: "" } : prev);
+    const ri = await settleSave(() => onIssuePendingPart(p.id), "Could not issue.");
+    if (!ri || ri.success === false) { setJobAction((prev) => prev ? { ...prev, busy: false, error: failText(ri) } : prev); return; }
+    setJobAction(null);
+    showToast(`${partName} × ${p.qty} issued from store`, ri.partial ? ri.error : `${m?.serialNo || m?.bomKey || ""} — stock deducted once, job completed`);
+  };
   // 2026-12-15 (owner item 5) — drawer checklist (JobChecklist.jsx); a tick only where the per-row done button shows (same canCompleteJob gate).
   const pickFor = (st) => (sameId(st.mid, jobsDrawer) ? st : { mid: jobsDrawer, ids: [], open: [] });
   const setPick = (fn) => setJobsPick((prev) => ({ ...fn(pickFor(prev)), mid: jobsDrawer }));
@@ -1858,6 +1895,32 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
       )}
 
       <div className="p-4 sm:p-6 space-y-5">
+      <div className={`mtf-flow ${staffMode ? "mtf-staff" : "mtf-admin"}`} data-mtf-flow>{/* 2026-12-24 16:30 (owner, MT A to Z P1): one page order for every role (src/mt-flow.css) */}
+        {!staffMode && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
+                                    filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText}
+                                    jump={<MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />} noData={!dataReady} />
+        )} />}
+        {!staffMode && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!dataReady} acts={{
+          release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
+          canRelease: (m) => canReleaseMachine(m),
+          accept: (h) => openAcceptModal(h),   // the open Accept sheet's backdrop covers this row, so no double open
+          canAccept: (h, m) => !!h && h.status === "pending" && !m.holdActive && canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover,
+          finish: (m) => openFinishModal(m),
+          canFinish: (m) => { const nx = nextDepartment(m.currentDepartment || m.stage); return !!nx && !m.pendingHandoverId && !m.holdActive && canFinishTransfer(canDo) && !!onFinishTransfer && !(m.trialGroupId && nx === "Ready"); },
+          jobs: (m) => setJobsSheet(m.id),
+          canDispatch: (m) => mayDispatch(m, dispatchApi),
+          dispatch: (m) => openDispatchSheet(m),
+          openCard: (m) => {
+            const go = () => { const el = document.querySelector(`.mt-list-card[data-mt-mid="${m.id}"], [data-mt-group] [data-mt-mid="${m.id}"]`) || document.querySelector(`[data-mt-mid="${m.id}"]`);
+              if (!el) return false; el.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+              el.classList.add("mt-arrive"); setTimeout(() => el.classList.remove("mt-arrive"), 1400); return true; };
+            if (go()) return;
+            setSearchQ(""); setMtTab("production");
+            if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(m.currentDepartment || m.stage); }
+            setTimeout(go, 160);
+          },
+        }} />
+        )} />}
 
         {/* 2026-11-06 MT UX pack — heads: calm near-limit strip, then "My work
             today" (all widths). Everyone with a department: own machines first
@@ -1875,7 +1938,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
         {idleReady && (isDeptHead || ownRows.length > 0) && (
           <MyWorkPanel renderJoined={(jm) => <TrialGroupBadge machine={jm} machineLog={machineLog} bomDefs={bomDefs} />} today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
-                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryOne} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
+                       rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryHead} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}
                        allDepts={isDeptHead && !staffMode && !scopeMine} onToggle={(all) => pickScope(all ? "all" : "mine")} />
         )}
@@ -1937,7 +2000,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </button>
                 );
               })}
-              <MtJumpChips machines={mtTab !== "pending" ? tabList.length : null} rack={idleReady && mtTab === "production"} />{/* 2026-12-17 (owner 14:04): jump to the list / rack — the sections keep their order */}
+              {/* 2026-12-24 16:30 (owner, MT P1): the "Machines (N) ↓" / "Rack ↓" chips moved up into the Factory line head (always on the first screen) */}
             </div>
           );
         })()}
@@ -2003,7 +2066,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const awaitingRelease = startedAll.filter((m) => { const h = machineHandover(m); return !!(h && isAwaitingRelease(h)); });
           // Section / Empty / Card: module-level (StaffSection, StaffEmpty, StaffCard above).
           const Section = StaffSection;
-          const Empty = StaffEmpty;
+          const Empty = dataReady ? StaffEmpty : MtLoadingCards;   // MT bugs B fix 1: no "nothing here" before the data has loaded
           const Card  = StaffCard;
           // Where the machine is on the line (display only — read from its stage).
           const LINE = ["Assembly", "Mechanical", "Electrical", "Trial", "Ready"];
@@ -2069,7 +2132,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // Route: Rack → Accept → Work → Send, with counts. Tap a step to jump to it.
           const route = [
             { key: "rack",   label: "Rack",   n: rackForMe.length,  sec: "On the rack for you" },
-            { key: "accept", label: "Accept", n: toAccept.length,   sec: "To accept" },
+            { key: "accept", label: "Accept", n: toAccept.filter((h) => !adminOnlyAccept(h)).length, sec: "To accept" },   // 2026-12-24 (leftover D): not a hand-over only an admin may accept
             { key: "work",   label: "Work",   n: myWorking.length,  sec: "In your department" },
             { key: "send",   label: "Send",   n: sentOn.length,     sec: "Sent on" },
           ];
@@ -2448,7 +2511,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const workOpenN  = openJobsScoped.length - partsOpenN;
           const doneN      = allJobsScoped.filter(pendingItemIsDone).length;
           return (
-            <div className="section-card p-4 sm:p-5">
+            <div className="section-card p-4 sm:p-5" data-pending-view style={{ scrollMarginTop: "max(140px, calc(var(--mtl-head-h, 124px) + 16px))" }}>{/* MT bugs B fix 3: the Pending Jobs tile scrolls here (mtPolish.js jumpToList) */}
               <div className="flex items-center gap-2.5 flex-wrap mb-4">
                 <div className="sec-icon" style={{ background: "rgba(220,38,38,0.08)", color: "#dc2626" }}><AlertOctagon size={16} /></div>
                 <span className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>Pending Jobs</span>
@@ -2463,7 +2526,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         })()}
 
         {/* Nothing to accept — said, rather than an empty tab top. */}
-        {!staffMode && mtTab === "transfer" && askableHandovers.length === 0 && (
+        {!dataReady && !staffMode && mtTab === "transfer" && askableHandovers.length === 0 && <MtLoadingCards />}{/* MT bugs B fix 1 */}
+        {dataReady && !staffMode && mtTab === "transfer" && askableHandovers.length === 0 && (
           <div className="text-[12px] px-4 py-3 rounded-xl" style={{ background: "var(--surface-raised)", color: "var(--text-dim)", border: "1px solid var(--border-subtle)" }}>
             No machine is waiting to be accepted right now. Machines in production are listed below — finish & transfer from each card.
           </div>
@@ -2926,6 +2990,19 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </button>
                 );
               })}
+            {/* 2026-12-24 (owner 10:07, leftover E / MT audit N4): what is inside Active Builds, so the tiles add up.
+                One full-width line at every width (the tile sub-line is hidden on a phone); the same lists as the tiles.
+                Inside the tile grid, so the delay card still sits right under the count boxes. */}
+            {(() => {
+              const ids = (l) => new Set(l.map((m) => String(m.id)));
+              const hs = ids(onHold), rs = ids(onRackMachines), as = ids(pendingAccept);
+              const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
+              return (
+                <div data-active-breakdown={b.total} className="font-semibold tabular-nums" style={{ gridColumn: "1 / -1", fontSize: 13, color: "var(--text-dim)" }}>
+                  <span className="font-extrabold" style={{ color: "var(--text-strong)" }}>Active Builds</span> {b.text} <span data-active-once>(each machine once — a held machine waiting release counts as on hold)</span>
+                </div>
+              );
+            })()}
             </div>
           );
         })()}
@@ -3532,7 +3609,25 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         })()}
 
         {/* ── Empty state ── */}
-        {!staffMode && mtTab !== "pending" && tabList.length === 0 && (
+        {/* 2026-12-24 (owner 15:40, MT bugs B fixes 1 + 4): loading cards until the first load has finished; then a
+            search with no match says so (Clear the search), and an empty Active Builds while Ready / other machines exist
+            says "No machines in production right now" instead of "No machines yet". Display only. */}
+        {!staffMode && mtTab !== "pending" && tabList.length === 0 && !dataReady && <MtLoadingCards n={3} />}
+        {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && searchText && (
+          <div className="bg-white border border-slate-200 rounded-xl py-12 text-center" data-mt-empty="search">
+            <div className="text-sm font-bold text-slate-900 mb-2">No machine matches &lsquo;{searchQ.trim()}&rsquo;</div>
+            <button type="button" onClick={() => setSearchQ("")} className="mt-chip text-[13px]" data-mt-empty-clear>Clear the search</button>
+          </div>
+        )}
+        {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && !searchText && filter === "active" && started.length > 0 && (
+          <div className="bg-white border border-slate-200 rounded-xl py-12 text-center" data-mt-empty="no-active">
+            <div className="text-sm font-bold text-slate-900 mb-2">No machines in production right now{completed.length > 0 ? ` · ${completed.length} Ready` : ""}</div>
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              {completed.length > 0 && <button type="button" onClick={() => setFilter("completed")} className="mt-chip text-[13px]" data-mt-empty-ready>Show Ready ({completed.length})</button>}
+            </div>
+          </div>
+        )}
+        {dataReady && !staffMode && mtTab !== "pending" && tabList.length === 0 && !searchText && !(filter === "active" && started.length > 0) && (
           <div className="bg-white border border-slate-200 rounded-xl py-20 text-center">
             <div className="text-5xl mb-4">🔧</div>
             <div className="text-sm font-bold text-slate-900 mb-2">{filter !== "all" && filter !== "active" ? "No machines here" : "No machines yet"}</div>
@@ -3609,6 +3704,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
             return (
               <div key={machine.id} data-mt-mid={machine.id} className={`mt-card mt-list-card overflow-hidden${isComplete ? " mt-card-ready" : ""}`} data-pc-open={cardDetails.has(String(machine.id)) ? "" : undefined}>
+                {(() => { const bh = machineHandover(machine); return <CardBand machine={machine} handover={bh} late={lateIdSet.has(String(machine.id))} onRack={isAwaitingRelease(bh)} />; })()}{/* 2026-12-24 16:30 (owner, MT P1): one status band — green moving · amber waiting · red late / ON HOLD */}
 
                 {/* ── Card header ── */}
                 <div className="px-5 py-4">
@@ -3632,10 +3728,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                           <span className="mt-card-sn text-[11px] font-mono font-black" style={{ color: "var(--text-strong)" }}
                                 title={`Started ${machine.createdDate}${machine.completedDate ? ` · Ready ${formatReadyDate(machine.completedDate)}` : ""}`}>S/N: {machine.serialNo || "—"}</span>
-                          <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
+                          {!(isComplete && machine.completedDate) && (   /* 2026-12-24 (owner 10:07, leftover F / N11): a Ready card says Ready once — the green "Ready · 20 Dec 2026" line below */
+                          <span className="text-[12px] font-bold px-2 py-0.5 rounded-full"
                                 style={{ background: stageColor + "18", color: stageColor, border: `1px solid ${stageColor}35` }}>
                             {dispStage}
-                          </span>
+                          </span>)}
                           {/* 2026-11-01 — the "Stage X of 4" chip and the % bar
                               both repeated the stepper beside them; the stepper
                               alone says where the machine is. */}
@@ -3657,15 +3754,18 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           const dept = machine.currentDepartment || machine.stage;
                           const cfg = (machine.deptDurations && machine.deptDurations[dept]) || workflow.dept_durations[dept];
                           const target = (cfg && cfg.minutes) || 0;
-                          const t = machineDeptTimer(machine, target, nowTick);
+                          const cardH = machineHandover(machine);   // 2026-12-24 (owner ~15:40): sent / on the rack → the sending department's time is frozen at the send
+                          const tDept = machineDeptTimer(machine, target, cardTimerAt(cardH, nowTick));
+                          const cardLate = cardTimerLate({ handover: cardH, awaitingRelease: isAwaitingRelease(cardH), acceptLate: !!cardH && acceptLateNow(cardH), isOverrun: tDept.isOverrun });   // = todayLate, the Late list's rule
+                          const t = { ...tDept, isOverrun: cardLate && tDept.isOverrun };   // red "late" only when the Late list counts it
                           const closedToday = isClosedDay(nowTick);
                           const due = t.deadlineMs ? new Date(t.deadlineMs) : null;
                           const dueTxt = due ? `${fmtDate(due)} ${due.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "";
                           return (
                             <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[10px]">
-                              <span className={`mt-card-timer font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun ? ` · due ${dueTxt}` : ""}`}
-                                    style={t.isOverrun ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
-                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(target), over: formatDuration(t.overrunMinutes), late: !!t.isOverrun, paused: !!closedToday })}{/* 2026-12-17 11:15 (owner): plain-English late chip, same numbers */}
+                              <span className={`mt-card-timer font-bold px-2 py-0.5 rounded-full${closedToday && !t.isOverrun ? " mt-timer-paused" : ""}`} data-card-timer-paused={closedToday ? "" : undefined} data-card-timer-late={cardLate ? "" : undefined} data-card-timer-sent={cardH ? "" : undefined} title={`${closedToday ? "Paused — closed day (timers count working days only) · " : ""}${cardH ? (isAwaitingRelease(cardH) ? "Finished · waiting release from the rack · " : `Sent to ${cardH.toDepartment || "the next department"} · `) : ""}Working time in ${dept} · target ${formatDuration(target)}${due && !t.isOverrun && !cardH ? ` · due ${dueTxt}` : ""}`}
+                                    style={cardLate ? { background: "rgba(239,68,68,0.1)", color: "#b91c1c", border: "1px solid rgba(239,68,68,0.35)" } : { background: "rgba(21,128,61,0.08)", color: "#15803d", border: "1px solid rgba(21,128,61,0.3)" }}>
+                                <LeadIcon e={closedToday ? "⏸" : "⏱"} />{cardTimerText({ actual: formatDuration(t.actualMinutes), target: formatDuration(target), over: formatDuration(t.overrunMinutes), late: !!t.isOverrun, paused: !!closedToday })}{cardLate && !t.isOverrun ? " · accept late" : ""}{/* 2026-12-17 11:15 (owner): plain-English late chip, same numbers */}
                               </span>
                               {/* 2026-11-03 — said once, next to the Today line; kept here (hidden) as the per-card hook. */}
                               {closedToday && <span data-card-closed-day className="mt-closed-chip font-bold px-2 py-0.5 rounded-full" style={{ background: "rgba(99,102,241,0.1)", color: "#4338ca" }}>⏸ paused — closed day</span>}
@@ -3684,11 +3784,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         BOM Issued / Assembly phase is shown as the status pill
                         above, not as a stage. MACHINE_STAGES and every handler
                         are unchanged. Hidden for a floor login, who only acts on
-                        their own stage. */}
+                        their own stage. 2026-12-24 (leftover F): finished = a Ready card, its done steps are one green. */}
                     {!isFloorLogin && (
-                    <CardStepper dispIdx={dispIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} machineStage={machine.stage} />
+                    <CardStepper dispIdx={dispIdx} held={!!cardHold} flags={tl} mid={machine.id} jobs={machineOpenAll.length} onJobs={() => setJobsSheet(machine.id)} machineStage={machine.stage} finished={!!isComplete} />
                     )}
-                    <JourneyRow machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 (owner 11:13 / 11:22): time in each department + History PDF (admin / heads) */}
+                    <JourneyRow noPdf={!!isComplete} machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />{/* 2026-12-18 (owner 11:13 / 11:22): time in each department + History PDF (admin / heads) */}{/* 2026-12-24 (owner 10:07, leftovers 1): on a Ready card the History PDF button moves to the grey "Documents" row below */}
 
                     {/* 2026-12-14 (owner 11:54 / 11:57) — a full-width red ON HOLD banner (department, reason, who, since) and the checklist remarks travelling with the machine. */}
                     {!isComplete && cardHold && <HoldBanner hold={cardHold} mid={machine.id} />}
@@ -3960,6 +4060,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <LeadIcon e="📄" />Customer report
                         </button>
                       )}
+                      {isComplete && <JourneyRow placement="docs" machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />}{/* 2026-12-24 (owner 10:07, leftovers 1): Ready card — History PDF in the grey "Documents" row (same button, same gate) */}
                       <MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
                       <button onClick={() => setExpanded(isExpanded ? null : machine.id)} data-card-history={machine.id} data-act="records"
                               className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">
@@ -3975,7 +4076,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </button>
       )}
                       {/* 2026-12-16 00:12 (owner: every button visible, tidy groups main · work · records · danger, mtPolish.css) */}<i className="mt-act-sep" data-sep="1" aria-hidden="true" /><i className="mt-act-sep" data-sep="2" aria-hidden="true" /><i className="mt-act-sep" data-sep="3" aria-hidden="true" />
-                      {/* 2026-12-23 (owner 18:22, MT audit fix 12): the three rows are named — main action, work, then a grey "Records" row (History, PDFs, reports, serials, Delete). Every button stays on the card (mtRows1223.css). */}<span className="mt-records-label" data-records-label aria-hidden="true">Records</span>
+                      {/* 2026-12-23 (owner 18:22, MT audit fix 12): the three rows are named — main action, work, then a grey "Records" row (History, PDFs, reports, serials, Delete). Every button stays on the card (mtRows1223.css). */}<span className="mt-records-label" data-records-label aria-hidden="true">{isComplete ? "Documents" : "Records"}</span>{/* 2026-12-24 (leftover F / N11): on a Ready card the grey row holds its documents together (Certificate, reports, serials, History) */}
                     </div>
                   </div>
                 </div>
@@ -4337,7 +4438,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 })()}
               </div>
             );
-          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal })).reduce((acc, el, _i, all) => (_i === all.length - 1 ? (deptGroupOn ? withDeptHeadings(all, tabList.slice(0, cardRows.shown), (d) => <h3 key={`dh-${d}`} className="mt-dept-head" data-dept-head={d}><StageIcon stage={d} size={16} />{d}<span className="mt-dept-head-n tabular-nums">{(deptChips.find((c) => c.dept === d) || {}).n || 0}</span></h3>) : all) : acc), [])}{/* 2026-12-23 (owner 18:22, fix 13): department headings */}{/* 2026-12-21 13:42 (owner): one card per join group */}
+          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal })).reduce((acc, el, _i, all) => (_i === all.length - 1 ? (deptGroupOn ? withDeptHeadings(all, tabList.slice(0, cardRows.shown), (d) => <h3 key={`dh-${d}`} className="mt-dept-head" data-dept-head={d}><StageIcon stage={d} size={16} />{d}<span className="mt-dept-head-n tabular-nums">{(deptChips.find((c) => c.dept === d) || {}).n || 0}</span>{comingInto(handovers, d, isAwaitingRelease) > 0 && <span className="mtf-coming" data-dept-coming={d}>+{comingInto(handovers, d, isAwaitingRelease)} coming</span>}</h3>) : all) : acc), [])}{/* 2026-12-23 (owner 18:22, fix 13): department headings */}{/* 2026-12-21 13:42 (owner): one card per join group */}
           {cardRows.more > 0 && (
             <div ref={cardRows.sentinelRef} data-more-rows={cardRows.more} className="text-center text-[12px] py-3" style={{ color: "var(--text-dim)" }}>
               <MoreRowsNote rows={cardRows} />
@@ -4347,6 +4448,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         )} />}
         {!staffMode && mtTab === "production" && <DispatchPanel machineLog={machineLog} api={dispatchApi} />}{/* 2026-12-18 (owner 11:18): Dispatched section, collapsed */}
 
+      </div>{/* data-mtf-flow */}
       </div>
 
       <div className="mt-sheet-host" style={{ display: "contents" }}>
@@ -4803,6 +4905,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         // can be less than what is pending; the rest stays pending). Only that
         // quantity goes into stock, and every receipt is kept as its own record.
         const remaining = pendingItemRemaining(p);
+        const recvRoute = isReceive && !p.receivedAt ? recvRouteOf(p, jobAction.fromSupplier) : "receive";   // 2026-12-24 (owner ~15:40): part already in the store → Issue now
         const qtyText = jobAction.qtyText ?? (remaining != null ? String(remaining) : "");
         const recvQty = Number(qtyText);
         const qtyProblem = !isReceive ? "" : (qtyText === "" || !Number.isFinite(recvQty) || recvQty <= 0) ? "Enter the quantity that was actually received."
@@ -4822,6 +4925,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           ...(outwardLog || []).flatMap((e) => (e.items || []).flatMap((it) => (it.criticalInput?.serials) || [])),
         ].map((x) => String(x || "").trim().toLowerCase()).filter(Boolean));
         const serialProblem = (() => {
+          if (recvRoute !== "receive") return "";   // 2026-12-24: issued from store — no receipt form
           const filled = serials.slice(0, serialCount).filter(Boolean);
           const lower = filled.map((x) => x.toLowerCase());
           if (new Set(lower).size !== lower.length) return "Each unit needs a different serial number.";
@@ -4834,7 +4938,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           }
           return "";
         })();
-        const recvMissing = !isReceive || p.receivedAt ? "" : receiveMissing({ req, qtyOk: !qtyProblem, serialsFilled: serialProblem ? 0 : serialCount, serialsNeeded: serialCount, okTicked: !!jobAction.verified, receiverName, signatureSvg: sigSvg });
+        const recvMissing = !isReceive || p.receivedAt || recvRoute !== "receive" ? "" : receiveMissing({ req, qtyOk: !qtyProblem, serialsFilled: serialProblem ? 0 : serialCount, serialsNeeded: serialCount, okTicked: !!jobAction.verified, receiverName, signatureSvg: sigSvg });
         const receiveReady = !isReceive || p.receivedAt || (!qtyProblem && !serialProblem && !recvMissing);
         const receiveWhy = !isReceive || receiveReady ? "" : (qtyProblem || serialProblem || RECEIVE_MISSING_TEXT[recvMissing] || "");
         // 2026-11-03 — Work completed (work / comment jobs) needs a remark; a
@@ -4850,6 +4954,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         };
         const submit = async () => {
           if (jobAction.busy) return;
+          if (recvRoute !== "receive") { await issueFromStore(p, m, partName, recvRoute); return; }
           if (isReceive && !receiveReady) { setJobAction((prev) => prev ? { ...prev, error: receiveWhy } : prev); flagMissing(); return; }
           if (partNotReceived) { setJobAction((prev) => prev ? { ...prev, error: "A part job is completed by receiving the part — use Part received." } : prev); return; }
           if (remarkMissing) { flagMissing(); return; }
@@ -4892,10 +4997,25 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 {p.itemCode && <div className="text-[10.5px] text-slate-500 mt-0.5">Part <span className="font-mono font-bold text-slate-700">{p.itemCode}</span>{p.itemName ? ` · ${p.itemName}` : ""}{p.qty != null ? ` · qty ${p.qty}` : ""}</div>}
                 <JobHistory item={p} users={allUsers} compact />
               </div>
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <p className="text-[11px] text-slate-600 mb-2">Records the part arriving for this machine. When the full quantity has arrived, the job is completed.</p>
               )}
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRouteOf(p, false) !== "receive" && (() => { const storeStock = stockOfCode(items, p.itemCode); return (   /* 2026-12-24 (owner ~15:40): already in the store — issued from stock, not received again */
+                <div data-receive-in-store={recvRoute} className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(180,83,9,0.06)", border: "1px solid rgba(180,83,9,0.35)" }}>
+                  <div className="text-[12px] font-bold" style={{ color: "#92400e" }}>
+                    {jobAction.fromSupplier ? "Recorded as a new delivery from the supplier with Part received below (the received quantity is added to stock)."
+                      : recvRoute === "issue" ? `Already in the store (${storeStock} in stock) — stock goes down once, it is not added again.`
+                      : `Already in the store (${storeStock} in stock): ask Stores to press "Issue now" for this machine.`}
+                  </div>
+                  {recvRoute === "issue" && <div data-receive-issue-line className="mt-1.5 text-[14px] font-black text-slate-900">Issues {p.qty} from stock</div>}
+                  <label className="mt-2 flex items-center gap-2 text-[12px] font-semibold text-slate-700" style={{ minHeight: 44 }}>
+                    <input type="checkbox" data-receive-from-supplier checked={!!jobAction.fromSupplier} disabled={jobAction.busy}
+                           onChange={(e) => setJobAction((prev) => prev ? { ...prev, fromSupplier: e.target.checked, error: "" } : prev)} style={{ width: 20, height: 20 }} />
+                    Came straight from the supplier (a new delivery, not from the store)
+                  </label>
+                </div>
+              ); })()}
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <div data-receive-qty-box className="rounded-lg px-3 py-2.5 mb-3" style={{ background: "rgba(37,99,235,0.05)", border: "1px solid rgba(37,99,235,0.3)" }}>
                   <div className="text-[11px] text-slate-600 mb-1.5">
                     {p.qty != null
@@ -4918,7 +5038,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   {qtyProblem && jobAction.tried && <div data-receive-qty-error className="text-[10.5px] font-semibold mt-1" style={{ color: "#dc2626" }}>{qtyProblem}</div>}
                 </div>
               )}
-              {isReceive && !p.receivedAt && (
+              {isReceive && !p.receivedAt && recvRoute === "receive" && (
                 <div data-receive-verify={critical ? inputType : "normal"} className="rounded-lg px-3 py-2.5 mb-3 space-y-2" style={{ background: critical ? "rgba(239,68,68,0.05)" : "rgba(21,128,61,0.05)", border: `1px solid ${critical ? "rgba(239,68,68,0.3)" : "rgba(21,128,61,0.3)"}` }}>
                   <div className="text-[11px] font-black" style={{ color: critical ? "#b91c1c" : "#15803d" }}>
                     {critical ? `CRITICAL ITEM · ${inputType === "serial" ? "serial number per unit" : "physical verification"}` : "Physical receipt check"}
@@ -4977,7 +5097,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </div>
               )}
               {/* 2026-12-14 (owner 11:57) — who received the part, and their signature. */}
-              {isReceive && !p.receivedAt && <ReceiveSignBlock receiverName={receiverName} sigSvg={sigSvg} busy={!!jobAction.busy} onName={(v) => setJobAction((prev) => prev ? { ...prev, receiver: v, error: "" } : prev)} onSig={(v) => setJobAction((prev) => prev ? { ...prev, sigSvg: v, error: "" } : prev)} />}
+              {isReceive && !p.receivedAt && recvRoute === "receive" && <ReceiveSignBlock receiverName={receiverName} sigSvg={sigSvg} busy={!!jobAction.busy} onName={(v) => setJobAction((prev) => prev ? { ...prev, receiver: v, error: "" } : prev)} onSig={(v) => setJobAction((prev) => prev ? { ...prev, sigSvg: v, error: "" } : prev)} />}
               {!isReceive && (p.itemCode || p.itemName) && !p.receivedAt && (
                 <p className="text-[11px] font-bold mb-2" style={{ color: "#b45309" }}>This part has not been recorded as received. Mark it completed only if the work is actually done.</p>
               )}
@@ -5237,7 +5357,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           nowTick={nowTick}
           workflow={workflow}
           busy={transferBusy}
-          initialCert={trialCertModal.editOnly ? (trialCertModal.machine.trialCertificate || null) : null}
+          initialCert={certModalSeed(trialCertModal, trialGroupMembers(machineLog, trialCertModal.machine))}   /* 2026-12-24 (owner ~15:40): Finish → Ready opens the saved certificate (mtBugsA1224.js) */
           editOnly={!!trialCertModal.editOnly}
           company={rptCompany(settings)} bomDef={(bomDefs || {})[trialCertModal.machine.bomKey] || null} machineLog={machineLog}
           onClose={() => !transferBusy && setTrialCertModal(null)}

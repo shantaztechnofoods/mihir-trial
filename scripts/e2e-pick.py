@@ -62,8 +62,8 @@ SOLO_SECS = 300            # a functional suite this long (timings.txt) runs alo
 # runs missed regressions in all three that only the full batch run caught). machine-journey-ready (2026-12-07)
 # chains Fill Rack → Assemble → Take from Rack → Accept → Finish & Transfer … → Trial Certificate → Ready.
 MT = ["mt-ready-login", "mt-tap-restyle", "go-live-workflows", "pending-part-or-comment", "sender-undo", "staff-hold", "mt-polish", "back-closes-popup", "frame-budget",
-      "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet",
-      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-my-work-today-2", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist", "mt-phone-speed", "mt-journey-pdf", "mt-dispatch", "mt-bom-join", "mt-phone-cards"]   # mt-bom-join: owner 2026-12-18 19:08 / 12-21 11:38 paired BOMs + join any Active Build; mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
+      "arrival-alert", "bom-photo", "offline-draft", "machine-journey-ready", "pending-blocks-ready", "mt-pending-hold-keyboard", "mt-pending-sheet", "mt-part-from-store",
+      "mt-speed-phone-text", "mt-phone-taps-keyboard", "mt-a11y-touch", "mt-compact-header", "mt-card-guards", "mt-card-guards-3", "mt-layout-batch3", "mt-premium-icons-photo", "mt-premium-live", "mt-my-work-today", "mt-my-work-today-2", "mt-finish-photo", "mt-called-in-pending", "mt-reason-chips", "mt-staff-top-actions", "mt-late-parts-checklist", "mt-phone-speed", "mt-journey-pdf", "mt-dispatch", "mt-bom-join", "mt-phone-cards", "mt-factory-line"]   # mt-bom-join: owner 2026-12-18 19:08 / 12-21 11:38 paired BOMs + join any Active Build; mt-dispatch: owner 2026-12-18 11:18 Dispatch + gate pass; mt-finish-photo: owner 2026-12-18 11:13 item 4 (optional Finish & Transfer photo); mt-my-work-today: owner 2026-12-17 16:34; mt-card-guards: owner 2026-12-17 11:15 never-again card guards; -3: batch 3 (owner 14:04); premium icons + part photos (owner 16:26)
 TIMER = ["arrival-alert", "time-ring"]   # timer / elapsed / date-format helpers feed the arrival alert and the time ring
 
 # (regex on the App.jsx component name OR on a file path, suites). First match wins.
@@ -90,6 +90,8 @@ PATH_MAP = [
     (r"^src/shared/festive/", ["festive-layer", "login-festival", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
     # 2026-12-10 part-serial search in the global search (admin only; read-only over reports rptCriticalItems)
     (r"^(src/app/layout/(partSerialIndex|GlobalSearch)|tests/e2e/part-serial-search)", ["part-serial-search", "voice-search", "role-visibility"]),
+    # 2026-12-24 (PR #734) the bell panel loads on demand; its stand-in list (App.jsx BellFallback) when it cannot load
+    (r"^(src/app/layout/(NotificationPanel|bellReadyDate)|src/app/lazyPages|src/app/App\.jsx|src/shared/components/OfflineRetry|tests/e2e/bell-offline)", ["bell-offline", "bell-machine-waiting"]),
     # 2026-12-17 (owner 16:40) a11y floor: the shared floor stylesheet + the page toast live region
     (r"^(src/shared/ui/(a11y-floor\.css|PageToast\.jsx)|tests/e2e/a11y-floor)", ["a11y-floor", "mobile-sweep", "big-ui", "overlap-guard", "visible-ui-guard", "shell-guards", "role-visibility"]),
     # 2026-12-17 (owner 14:04, MT layout batch 3): the one toast lane (header re-measure, dialogs, arrival banner)

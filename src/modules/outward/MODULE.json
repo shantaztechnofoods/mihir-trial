@@ -23,6 +23,7 @@
       "bomDroppedToastMs",
       "durationsFormFrom",
       "durationsStoreFrom",
+      "issueUnits",
       "validateDurationsForm"
     ],
     "pending-jobs": [

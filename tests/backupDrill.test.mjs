@@ -23,11 +23,18 @@ test("[BUG] drive backup: a stop (e.g. Google Drive not connected) prints the re
   assert.match(src, /if \(!r\.ok \|\| !body\.access_token\) throw new Error\(`Drive token:/, "no token = a thrown stop, never a silent skip");
 });
 
-test("[LOCK] workflows: missing secret / URL still fail red (drive-backup + db-backup)", () => {
+// 2026-12-24 (owner 10:07, leftovers 5a): ERP LIVE has no drive-backup workflow, so a Live promotion failed here.
+// The check runs whenever the file exists — always in Trial (fully active); skipped only where the workflow is absent.
+const HAS_DRIVE_WF = fs.existsSync(new URL("../.github/workflows/drive-backup.yml", import.meta.url));
+test("[LOCK] workflows: missing secret / URL still fail red (drive-backup + db-backup)", { skip: !HAS_DRIVE_WF && "no .github/workflows/drive-backup.yml in this repo (ERP LIVE)" }, () => {
   const wf = read(".github/workflows/drive-backup.yml");
   assert.match(wf, /::error::Drive backup NOT made — missing:/);
   assert.match(wf, /exit 1/);
   assert.doesNotMatch(wf.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n"), /exit 0/, "no step exits 0 (comments may mention the old behaviour)");
+  assert.match(read(".github/workflows/db-backup.yml"), /node scripts\/db-backup\/offsite\.mjs --check/);
+});
+
+test("[LOCK] db-backup workflow keeps its offsite check (runs in every repo that has the workflow)", { skip: !fs.existsSync(new URL("../.github/workflows/db-backup.yml", import.meta.url)) && "no db-backup workflow" }, () => {
   assert.match(read(".github/workflows/db-backup.yml"), /node scripts\/db-backup\/offsite\.mjs --check/);
 });
 

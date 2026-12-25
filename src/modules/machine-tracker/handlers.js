@@ -1226,7 +1226,7 @@ export function createMachineTrackerHandlers(shell) {
     if (h.status !== "pending") return { success: false, error: "This hand-over is no longer pending." };
     const machine = machineLog.find((m) => sameId(m.id, h.machineId)); const heldPull = refuseIfHeld(machine); if (heldPull) return heldPull;   // 2026-12-09 (owner): a held machine allows only Release (utils/holdRule.js)
     const res = await adminCancelHandover(handoverId, why);
-    if (!res.success) return res;
+    if (!res.success) return res; const closedJobs = await import("./pullBackJobs.js").then((x) => x.closePullBackJobs({ handoverId, h, machine, shell })).catch((e) => { saveFailed("Pull back — close jobs", e?.message || String(e)); return []; });   // 2026-12-24 (owner ~15:40 "fix the mistakes as you go"): MT-25 handover-flow finding 2 — close (never delete) the jobs the cancelled send created (pullBackJobs.js, loaded on demand)
     const dateStr = fmtDate(new Date());
     const note = senderUndo && !isAdmin
       ? `Taken back by sender — ${h.fromDepartment} → ${h.toDepartment} cancelled (sent by mistake)`
@@ -1259,7 +1259,7 @@ export function createMachineTrackerHandlers(shell) {
       action: `${senderUndo && !isAdmin ? "Taken back by sender (Undo)" : "Pulled back by admin"}: ${machine?.bomKey || h.bomKey || ""}${(machine?.serialNo || h.serialNo) ? ` [${machine?.serialNo || h.serialNo}]` : ""} — ${h.fromDepartment} → ${h.toDepartment} cancelled`,
       ref: machine?.bomKey || h.bomKey || "", serialNo: machine?.serialNo || h.serialNo || "",
       details: { handoverId, machineId: h.machineId, from: h.fromDepartment, to: h.toDepartment, reason: why, wasOnHold: isAcceptOverdue(h, machine || null, Date.now()),
-                 ...(senderUndo ? { senderUndo: true, sentAt: h.sentAt || null } : {}) },
+                 ...(senderUndo ? { senderUndo: true, sentAt: h.sentAt || null } : {}), ...(closedJobs.length ? { jobsClosed: closedJobs } : {}) },
     });
     return res;
   };

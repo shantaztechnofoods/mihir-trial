@@ -29,7 +29,10 @@ export function atomicIssueFailMessage(ar) {
 // ignored (same as the Inward attempt). Another target = another attempt. clearBomAttempt (a confirmed
 // save, also "Already saved") drops it, so the next issue is a new attempt.
 export const BOM_ATTEMPT_PREFIX = "erp_bom_attempt:";
-export const BOM_ATTEMPT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+// 2026-12-24 (owner 10:07, leftovers 4): kept 30 minutes (was 24 h). Risk it narrows: no serial, a lost answer that
+// really saved, the user gives up → a genuine identical issue later was treated as "Already saved". 30 minutes still
+// covers "reload and press again" (the ATOMIC_UNKNOWN_HINT path); see also closeBomAttempt below.
+export const BOM_ATTEMPT_MAX_AGE_MS = 30 * 60 * 1000;
 const localStore = () => { try { return globalThis.localStorage || null; } catch { return null; } };
 export const bomAttemptKey = ({ userKey = "", bomKey = "", serialNo = "", destination = "" } = {}) => `${BOM_ATTEMPT_PREFIX}${userKey}:${bomKey}:${serialNo}:${destination}`;
 export function bomAttemptId(ref, target = null, { storage = localStore(), now = Date.now() } = {}) {
@@ -45,6 +48,16 @@ export function bomAttemptId(ref, target = null, { storage = localStore(), now =
 export function clearBomAttempt(ref, { storage = localStore() } = {}) {
   if (ref.scope) { try { storage.removeItem(ref.scope); } catch { /* ignore */ } }
   ref.current = null; ref.scope = "";
+}
+
+// 2026-12-24 (owner 10:07, leftovers 4): the user closes the drawer normally (✕ Close / Cancel / phone Back → Discard).
+// With NO serial nothing tells two machines of the same BOM apart, so the stored attempt is dropped and the next issue
+// is a new attempt. With a serial it is kept (the serial already makes a second machine another attempt). A page
+// reload never runs this, so the reload-retry protection stays.
+export function closeBomAttempt(ref, serialNo = "", opts = {}) {
+  if (!ref || String(serialNo || "").trim()) return false;
+  clearBomAttempt(ref, opts);
+  return true;
 }
 
 export function bomSaveAttempt({ attemptId, bomKey, units, serialNo = "", destination = "", rackSlot = null, lines = [], issueQtys = {}, isChecked = () => true, skipped = new Set() }) {

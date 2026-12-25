@@ -38,7 +38,7 @@ test("item 1: the boards never read a sheet-only state (except the Accept double
   const lines = MP.split("\n");
   const regions = [];
   lines.forEach((l, i) => { if (/<DeferredBoard stamp=\{boardStamp\}/.test(l)) { let j = i + 1; while (j < lines.length && !/^ {8}(\}\}|\)\}) \/>\}$/.test(lines[j])) j++; regions.push([i, j]); } });
-  assert.equal(regions.length, 2, "staff board + admin board");
+  assert.equal(regions.length, 4, "staff board + admin board + (2026-12-24 owner 16:30, MT P1) Factory line + Needs action, each a DeferredBoard so a sheet tap never re-renders them");
   for (const [a, z] of regions) {
     for (let i = a; i <= z; i++) {
       for (const n of names) {

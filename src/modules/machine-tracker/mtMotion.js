@@ -240,12 +240,32 @@ function placeRoutePill(root) {
   }
 }
 
+// 2026-12-24 (owner 16:30, MT world-class P1 / mt-25 speed.md #5): while a finger (or mouse button) is down, or a
+// sheet is open, a realtime change re-draws the cards WITHOUT the glide / ghost motion, so nothing slides under the
+// finger that is about to tap. The snapshot still refreshes, so the next change after release animates normally.
+let pointerDown = 0;
+if (typeof window !== "undefined") {
+  try {
+    window.addEventListener("pointerdown", () => { pointerDown = Date.now(); }, { capture: true, passive: true });
+    const up = () => { pointerDown = 0; };
+    window.addEventListener("pointerup", up, { capture: true, passive: true });
+    window.addEventListener("pointercancel", up, { capture: true, passive: true });
+  } catch { /* motion only */ }
+}
+export function handsBusy() {
+  try {
+    if (pointerDown && Date.now() - pointerDown < 10000) return true;   // a stuck "down" (lost pointerup) expires after 10 s
+    return typeof document !== "undefined" && [...document.querySelectorAll(".modal-backdrop")].some((n) => !n.closest("#mt-ghost-host"));   // a closing sheet's exit ghost does not count
+  } catch { return false; }
+}
+
 function playMoves(root, s) {
   const next = snapshot(root);                     // the ONE read of this frame
   const before = s.snap;
   s.snap = next;
   if (!before || before.tooMany || next.tooMany) return;
   if (listMotionQuiet()) return;                   // the list fade (motion pack) is playing this change
+  if (handsBusy()) return;                         // 2026-12-24 (owner 16:30, P1 / speed.md #5): no glide under a finger or behind an open sheet
   const gone = [], came = [];
   before.forEach((v, k) => { if (!next.has(k)) gone.push(v); });
   next.forEach((v, k) => { if (!before.has(k)) came.push(v); });

@@ -7,6 +7,7 @@ import { useProgressiveCount } from "../../shared/components/useProgressiveCount
 import MoreRowsNote from "../../shared/components/MoreRowsNote.jsx";
 import { rackOfBom, rackCapacityFor, slotLabel, setLabel, pairSlotOf, rackBoms } from "../../utils/rackSlots.js";
 import { BomPhotoField, DeptDurationFields, RackStatusNote, durationsFormFrom, durationsStoreFrom, validateDurationsForm, bomDroppedMessage, bomDroppedToastMs } from "../bom/index.js";
+import { issueUnits } from "../bom/index.js";   // 2026-12-24 (owner ~15:40): 1 serial = 1 machine
 // 2026-12-11 (perf WP8, audit 04-5) — the BOM editor parts load after the page draws (same components, same props).
 import { BOMDrawer, BOMPasteLines, BomChecklistSlots, BomLineCheckPointsModal } from "./lazyBom.jsx";
 import { BomJoinPairSelect, SerialBackGuard } from "./lazyBom.jsx";   // 2026-12-21 (owner 12-18 19:08): "Always joins with BOM" on Create BOM (migration 115), loaded with the BOM editor
@@ -741,7 +742,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           bomKey={openBOM}
           bom={drawerBom}
           rackSet={rackSet}
-          units={rackSet ? 1 : (bomUnits[openBOM] || 1)}
+          units={issueUnits({ units: bomUnits[openBOM] || 1, serialNo: activeSerial, rackSet })}
           onUnitsChange={(n) => setBomUnits((p) => ({ ...p, [openBOM]: n }))}
           items={items}
           handleUpdateStock={handleUpdateStock}
