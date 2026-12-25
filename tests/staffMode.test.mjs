@@ -19,7 +19,9 @@ test("staffMode is derived from isAdminUser, and admins keep the full tracker", 
   // 2026-11-05 (fast tap): the board is the same block, now rendered through DeferredBoard
   assert.match(mp, /\{staffMode && <DeferredBoard stamp=\{boardStamp\} render=\{\(\) => \{/);
   assert.match(mp, /data-staff-dashboard/);
-  assert.match(mp, /\{!staffMode && \(\(\) => \{\s*const cards = \[/, "summary-box nav is admin only");
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  assert.match(mp, /const mtNavCards = staffMode \? \[\] : \[/, "summary-box nav is admin only");
+  assert.match(mp, /nav=\{staffMode \? null : \{ cards: mtNavCards/, "summary-box nav is admin only");
   assert.match(mp, /\{!staffMode && mtTab === "pending" && \(\(\) => \{/, "factory Pending Jobs tab is admin only");
   // 2026-11-04 (fix/harden-2): each card renders inside its own SafeBoundary.
   // 2026-11-27 (perf/machine-tracker): the list is computed once (tabList, empty in staffMode) and drawn in slices.

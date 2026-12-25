@@ -57,7 +57,8 @@ test("item 1: the icon sits BESIDE the name on the boarding pass, stepper, staff
   assert.match(mp, /from <span className="whitespace-nowrap"><StageIcon stage=\{h\.fromDepartment\} \/>\{h\.fromDepartment\}<\/span>/);
   assert.match(mp, /<StageIcon stage="Rack" \/>\{m\?\.rackSlot \?/);
   assert.match(mp, /<StageIcon stage=\{d\} size=\{16\} \/>\{d\}<\/span>/, "staff header: each of my departments");
-  assert.match(mp, /\{c\.stage && <StageIcon stage=\{c\.stage\} size=\{14\} \/>\}\{c\.label\}/);
+  // 2026-12-25 15:04 (owner "decision aap lo"): the summary boxes are one line in the Factory line band; the icon stays beside the label.
+  assert.match(read("src/modules/machine-tracker/MtNavSummary.jsx"), /\{c\.stage && StageIcon && <StageIcon stage=\{c\.stage\} size=\{14\} \/>\}\{c\.label\}/);
   assert.match(mp, /label: "Ready",[^\n]*stage: "Ready" \}/);
   assert.match(mp, /label: "Waiting release",[^\n]*stage: "Rack" \}/);
 });

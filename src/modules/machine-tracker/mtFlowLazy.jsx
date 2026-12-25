@@ -8,8 +8,16 @@ import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import Count from "../../shared/ui/Count.jsx";
 import { tapHaptic } from "../../utils/haptics.js";
 import { factoryStages, stageTone, needsActionRows, ago } from "./mtFlow.js";
+import { StageIcon } from "./mtPremium.jsx";   // the summary line keeps the Waiting release / Ready department icons (owner 2026-12-17 premium item 1)
 
-const UI = Object.freeze({ Count, tapHaptic, factoryStages, stageTone, needsActionRows, ago });
+// 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the band's summary line (the six summary boxes) is its
+// own small chunk; a same-height quiet line holds the space while it loads (no layout shift).
+const LazyNav = lazy(() => importWithReload(() => import("./MtNavSummary.jsx")));
+function NavSummary({ nav }) {
+  if (!nav || !nav.cards || !nav.cards.length) return null;
+  return <Suspense fallback={<div className="mtl-nav mtl-nav-wait" aria-hidden="true" />}><LazyNav nav={nav} Count={Count} tapHaptic={tapHaptic} StageIcon={StageIcon} /></Suspense>;
+}
+const UI = Object.freeze({ Count, tapHaptic, factoryStages, stageTone, needsActionRows, ago, NavSummary });
 const load = () => importWithReload(() => import("./MtFlow.jsx")).then((m) => { m.setUi(UI); return m; });
 
 const LazyLine = lazy(() => load().then((m) => ({ default: m.FactoryLine })));

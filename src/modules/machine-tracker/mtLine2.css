@@ -1,0 +1,114 @@
+/* src/modules/machine-tracker/mtLine2.css — the Factory line track (owner 2026-12-25 14:48: "the factory line looks bad" +
+   "it can be next level" + "don't change the logic"; 14:49 "make it easier to use"). UI only; loaded with MtFlow.jsx.
+   One solid track of six equal stations joined edge to edge (MES / Linear-style segmented strip): name · big tabular count ·
+   one status row on one baseline · a rail with a soft moving light (2 variants compared; per-station load bars dropped). Colour meaning is the page's: red late / on hold
+   (outline), amber coming, green Ready, blue-green ring = selected. Flat (ui-ux-pro-max "Flat Design": no gradients, no
+   heavy shadows, 150–200 ms ease). Motion: transform / opacity only; the flow runs only on screen; reduced motion = still.
+   Spacing 4 / 8 · radius 8 / 14 · text ≥ 12 px. No !important. */
+.mtl-track {
+  position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 12px;
+  background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 14px; overflow: hidden; isolation: isolate;
+}
+
+/* ── a station ── */
+.mtl-st {
+  position: relative; display: grid; grid-template-rows: auto auto 1fr; align-content: start; justify-items: start; gap: 2px;
+  min-height: 112px; padding: 12px 16px 18px; text-align: left; cursor: pointer; color: var(--mtf-ink);
+  background: transparent; border: 0; border-left: 1px solid var(--mtf-line); border-radius: 0;
+  transition: background-color var(--mtf-dur) var(--mtf-ease);
+}
+.mtl-st:first-of-type { border-left: 0; }
+.mtl-st-l { font-size: 13px; font-weight: 600; line-height: 1.25; color: var(--mtf-ink-2); max-width: 100%; overflow-wrap: anywhere; }
+.mtl-st-n { font-size: 32px; line-height: 1.1; font-weight: 700; letter-spacing: -0.02em; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
+.mtl-st-nr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 36px; }
+.mtl-st-s { align-self: start; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; min-height: 22px; }
+.mtl-st-cap { font-size: 12px; line-height: 22px; color: var(--mtf-ink-2); }
+.mtl-chip { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mtl-chip.is-late { background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); }
+.mtl-chip.is-hold { background: transparent; color: var(--mtf-stop-tx); box-shadow: inset 0 0 0 1.5px var(--mtf-stop); }
+.mtl-chip.is-coming { background: var(--mtf-wait-bg); color: var(--mtf-wait-tx); }
+
+/* empty station: quiet, not tappable */
+.mtl-st[aria-disabled] { cursor: default; }
+.mtl-st[aria-disabled] .mtl-st-n { color: var(--mtf-ink-2); opacity: .5; }
+@media (hover: hover) { .mtl-st:not([aria-disabled]):hover { background: var(--mtf-surface-2); } }   /* touch: no sticky hover tint */
+.mtl-st:not([aria-disabled]):active .mtl-st-n { transform: scale(var(--mtf-press)); }
+.mtl-st-n { transform-origin: left center; transition: transform 100ms var(--mtf-ease); }
+.mtl-st:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--mtf-info); }
+
+/* Ready: the green end of the line */
+.mtl-st.is-ready { background: color-mix(in srgb, var(--mtf-go-bg) 70%, var(--mtf-surface)); }
+.mtl-st.is-ready:not([aria-disabled]) .mtl-st-n, .mtl-st.is-ready .mtl-st-l { color: var(--mtf-go-tx); }
+@media (hover: hover) { .mtl-st.is-ready:not([aria-disabled]):hover { background: var(--mtf-go-bg); } }   /* touch: no sticky hover tint */
+
+/* selected station (works with the filter bar + department buttons): tinted, ringed, a bar on top — clear without colour too */
+.mtl-st.is-on, .mtl-st.is-on:hover { background: color-mix(in srgb, var(--mtf-info) 9%, var(--mtf-surface)); box-shadow: inset 0 0 0 2px var(--mtf-info); }
+.mtl-st.is-on .mtl-st-l { color: var(--mtf-info); font-weight: 700; }
+.mtl-st::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--mtf-info); transform: scaleY(0); transform-origin: top;
+  transition: transform var(--mtf-dur) var(--mtf-ease); }
+.mtl-st.is-on::before { transform: scaleY(1); }
+
+/* chevron between stations: the line runs left to right */
+.mtl-arrow { position: absolute; z-index: 2; right: -10px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 999px; pointer-events: none;
+  display: inline-flex; align-items: center; justify-content: center; background: var(--mtf-surface); color: var(--mtf-ink-2); box-shadow: 0 0 0 1px var(--mtf-line); }
+.mtl-arrow::before { content: ""; width: 6px; height: 6px; margin-left: -2px; border: solid currentColor; border-width: 1.75px 1.75px 0 0; border-radius: 1px; transform: rotate(45deg); }
+
+/* ── the track rail along the bottom: a soft green light runs left to right while machines are in production ── */
+.mtl-rail { position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--mtf-go) 18%, var(--mtf-line)); }
+.mtl-rail-flow { position: absolute; top: 0; bottom: 0; left: 0; width: 22%; opacity: 0;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--mtf-go) 70%, transparent), transparent); }
+.mtl-track.is-moving .mtl-rail-flow { opacity: 1; animation: mtl-flow 3.6s linear infinite; will-change: transform; }
+@keyframes mtl-flow { from { transform: translateX(-100%); } to { transform: translateX(460%); } }
+
+/* arrival: one soft green wash when a station's number goes up */
+.mtl-st.is-arrive .mtl-st-n { animation: mtl-arrive 1.2s var(--mtf-ease) 1; }
+@keyframes mtl-arrive { 0% { opacity: .4; } 40% { opacity: 1; } 100% { opacity: 1; } }
+
+/* entrance once on page open (the page root has .mt-enter for its first 800 ms) */
+.mt-enter .mtl-st { animation: mtf-rise var(--mtf-dur-fast) var(--mtf-ease) both; animation-delay: calc(var(--mtf-i, 0) * var(--mtf-stagger)); }
+
+/* first-load skeleton: soft bars, no layout shift */
+.mtl-track.is-loading .mtl-st-n, .mtl-track.is-loading .mtl-st-s { color: transparent; background: var(--mtf-surface-2); border-radius: 6px; }
+.mtl-track.is-loading .mtl-chip { visibility: hidden; }
+
+/* ── phone: a 3 × 2 grid of the same stations, big taps, no arrows, no sideways scroll ── */
+@media (max-width: 767px) {
+  .mtl-track { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mtl-st { min-height: 104px; padding: 10px 10px 14px; }
+  .mtl-st:nth-of-type(3n + 1) { border-left: 0; }
+  .mtl-st:nth-of-type(n + 4) { border-top: 1px solid var(--mtf-line); }
+  .mtl-st-n { font-size: 28px; }
+  .mtl-chip { padding: 0 6px; }
+  .mtl-track.has-coming .mtl-st-nr { min-height: 62px; align-content: flex-start; }   /* "+N coming" wraps under the count: every status row still starts on one line */
+  .mtl-arrow, .mtl-rail { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mtl-st, .mtl-st::before, .mtl-st-n { transition: none; }
+  .mtl-track.is-moving .mtl-rail-flow { animation: none; opacity: 0; }
+  .mtl-st.is-arrive .mtl-st-n, .mt-enter .mtl-st { animation: none; }
+  .mtl-st:not([aria-disabled]):active .mtl-st-n { transform: none; }
+}
+
+/* ── the band's summary line (2026-12-25 15:04, owner "decision aap lo": every count in ONE place): the six summary boxes as
+   one calm row of tappable items — label + number, 44 px tall, colour only for On HOLD (red) / Ready (green) when not zero ── */
+.mtl-nav { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0 -8px; }
+.mtl-nav-i { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 0; background: transparent; cursor: pointer;
+  color: var(--mtf-ink-2); font-size: 13px; line-height: 44px; white-space: nowrap; transition: background-color var(--mtf-dur) var(--mtf-ease); }
+.mtl-nav-l { font-weight: 600; display: inline-flex; align-items: center; gap: 4px; }
+.mtl-nav-n { font-size: 17px; font-weight: 700; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
+.mtl-nav-i.is-zero .mtl-nav-n { color: var(--mtf-ink-2); font-weight: 600; }
+.mtl-nav-i.t-hold:not(.is-zero) .mtl-nav-n { color: var(--mtf-stop); }
+.mtl-nav-i.t-completed:not(.is-zero) .mtl-nav-n { color: var(--mtf-go); }
+@media (hover: hover) { .mtl-nav-i:hover { background: var(--mtf-surface-2); } }   /* touch: no sticky hover tint */
+.mtl-nav-i:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: 0; }
+.mtl-nav-i.is-on { background: color-mix(in srgb, var(--mtf-info) 9%, var(--mtf-surface)); box-shadow: inset 0 0 0 2px var(--mtf-info); color: var(--mtf-info); }
+@media (max-width: 767px) {
+  .mtl-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; gap: 4px; }
+  .mtl-nav-i { justify-content: space-between; padding: 0 10px; background: var(--mtf-surface-2); white-space: normal; line-height: 1.2; align-items: center; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .mtl-nav-i { transition: none; } }
+.mtl-nav-bd { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--mtf-ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mtl-nav-bd b { color: var(--mtf-ink); font-weight: 700; }
+.mtl-nav-wait { min-height: 66px; }   /* the summary line's own chunk is loading: same height, nothing jumps */
+@media (max-width: 767px) { .mtl-nav-wait { min-height: 196px; } }

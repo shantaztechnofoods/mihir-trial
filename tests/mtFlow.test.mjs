@@ -101,5 +101,28 @@ test("Needs action: release reason matches holdRule (anyone may release); no emp
   assert.ok(!/Only the department head or an admin can release/.test(src));
   assert.ok(!/Accept into \$\{/.test(src));
   assert.ok(!/BTN_TONE/.test(src));
-  assert.match(src, /mtf-belt/, "the conveyor is live, not dead code");
+  assert.match(src, /mtl-rail-flow/, "the moving light on the track is live, not dead code");
+});
+
+// 2026-12-25 14:48 (owner: "the factory line looks bad" + "don't change the logic"; 14:49 "make it easier to use"):
+// the old circle caption showed ONLY "1 on hold" for a station that also had a late machine. The v2 track shows every
+// non-zero problem, keeps the SAME counts / tap, and stays simple (no per-station load bars, no extra legend).
+test("Factory line v2: one solid track, every non-zero problem chip, same counts and tap, flow paused off screen", () => {
+  const src = readFileSync(new URL("../src/modules/machine-tracker/MtFlow.jsx", import.meta.url), "utf8");
+  const css = readFileSync(new URL("../src/modules/machine-tracker/mtLine2.css", import.meta.url), "utf8");
+  assert.match(src, /import "\.\/mtLine2\.css"/);
+  assert.match(src, /if \(b\.hold\) chips\.push\(\["hold"/, "on hold chip");
+  assert.match(src, /if \(b\.late\) chips\.push\(\["late"/, "late chip — shown next to on hold, not instead of it");
+  assert.match(src, /mtl-chip is-coming/, "+N coming beside the count");
+  assert.match(src, /data-mtf-stage=\{b\.key\} data-mtf-n=\{b\.n\} data-dept-chip=\{chip && b\.dept \? b\.dept : undefined\} aria-pressed=\{on\}/, "same data hooks + aria-pressed");
+  assert.match(src, /factoryStages\(\{ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease \}\)/, "counts from the same rule");
+  assert.match(src, /IntersectionObserver/, "the flow pauses off screen");
+  assert.match(src, /moving && visible && inView/);
+  assert.ok(!/mtl-st-load/.test(src + css), "no per-station load bars (simpler variant shipped)");
+  assert.ok(!/!important/.test(css.replace(/\/\*[\s\S]*?\*\//g, "")), "no !important stacking");
+  assert.match(css, /prefers-reduced-motion: reduce[\s\S]*mtl-rail-flow \{ animation: none/, "still under reduced motion");
+  const sizes = [...css.matchAll(/font-size:\s*(\d+)px/g)].map((x) => Number(x[1]));
+  assert.ok(sizes.length && sizes.every((n) => n >= 12), `text >= 12 px: ${sizes}`);
+  const anims = [...css.matchAll(/@keyframes[^{]+\{([\s\S]*?)\}\s*\}/g)].map((x) => x[1]);
+  assert.ok(anims.every((a) => !/(width|height|left|top|margin)\s*:/.test(a)), "keyframes use transform / opacity only");
 });

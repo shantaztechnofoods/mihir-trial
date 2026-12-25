@@ -55,6 +55,7 @@ export const seed = () => {
   localStorage.setItem("erp_dept_ratings", "[]"); localStorage.setItem("erp_attachments", "[]");
   for (const u of ["super_admin_001", "u_mech", "u_asm", "u_trial"]) localStorage.setItem(`erp_ready_seen_${u}`, String(Date.now() + 3600e3));   // the Ready popup was seen
 };
+const innerWidthOf = (W) => W + 1;
 const gotoMT = async (p) => { await p.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => /^Machine Tracker/.test((x.textContent || "").trim())); if (b) b.click(); }); await settle(p, 1500); };
 // machines drawn in the list: single cards + members of joined cards
 const listCount = (p) => p.evaluate(() => {
@@ -73,6 +74,44 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
     await p.waitForSelector("[data-mt-rack-section]", { timeout: 6000 }).catch(() => {});
     const keys = await p.evaluate(() => [...document.querySelectorAll("[data-mtf-stage]")].map((e) => [e.getAttribute("data-mtf-stage"), Number(e.getAttribute("data-mtf-n"))]));
     ok(`${W} admin: Factory line shows 6 stages (On rack, Assembly, Mechanical, Electrical, Trial, Ready)`, keys.length === 6, JSON.stringify(keys));
+    // 2026-12-25 14:48 (owner: "the factory line looks bad" / "next level" / "don't change the logic"; 14:49 "easier to use"):
+    // one solid track, equal stations, status rows on one line, every non-zero problem shown, 44 px taps, no overflow.
+    {
+      const g = await p.evaluate(() => {
+        const st = [...document.querySelectorAll("[data-mtf-stage]")];
+        const r = (e) => e.getBoundingClientRect();
+        const rows = {};
+        for (const e of st) { const top = Math.round(r(e).top); (rows[top] = rows[top] || []).push(Math.round(r(e.querySelector(".mtl-st-s")).top - r(e).top)); }
+        const mech = document.querySelector('[data-mtf-stage="dept:Mechanical"]');
+        const line = document.querySelector("[data-mtf-line]");
+        return {
+          track: !!document.querySelector(".mtl-track"), widths: st.map((e) => Math.round(r(e).width)), minH: Math.min(...st.map((e) => r(e).height)),
+          rows: Object.values(rows), mechChips: [...mech.querySelectorAll(".mtl-chip")].map((c) => c.textContent.trim()),
+          ready: getComputedStyle(document.querySelector('[data-mtf-stage="completed"]')).backgroundColor, other: getComputedStyle(document.querySelector('[data-mtf-stage="dept:Assembly"]')).backgroundColor,
+          small: [...line.querySelectorAll("*")].filter((e) => e.childNodes.length && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && parseFloat(getComputedStyle(e).fontSize) < 12).map((e) => e.textContent.trim()),
+          over: [...line.querySelectorAll(".mtl-st *")].filter((e) => { const a = r(e); const s = r(e.closest(".mtl-st")); return e.closest(".mtl-arrow") == null && (a.right > s.right + 1 || a.left < s.left - 1); }).length,
+        };
+      });
+      await p.locator("[data-mtf-line]").evaluate((e) => e.scrollIntoView({ block: "center" })); await p.waitForTimeout(400);
+      g.moving = await p.evaluate(() => document.querySelector(".mtl-track").classList.contains("is-moving"));
+      ok(`${W} admin: Factory line is one solid track of equal stations`, g.track && Math.max(...g.widths) - Math.min(...g.widths) <= 1, JSON.stringify(g.widths));
+      ok(`${W} admin: every station is a 44 px+ tap target`, g.minH >= 44, String(g.minH));
+      ok(`${W} admin: status rows start on one line in each row of stations`, g.rows.every((a) => Math.max(...a) - Math.min(...a) <= 1), JSON.stringify(g.rows));
+      ok(`${W} admin: Mechanical shows BOTH "1 on hold" and "1 late" (old circle showed only one) and "+2 coming"`, ["1 on hold", "1 late", "+2 coming"].every((t) => g.mechChips.includes(t)), JSON.stringify(g.mechChips));
+      ok(`${W} admin: Ready station is distinct (green)`, g.ready !== g.other, `${g.ready} vs ${g.other}`);
+      ok(`${W} admin: Factory line text is 12 px or more`, g.small.length === 0, JSON.stringify(g.small));
+      ok(`${W} admin: nothing spills out of a station`, g.over === 0, String(g.over));
+      // owner leftover E (2026-12-24 10:07): the Active Builds breakdown is a VISIBLE line in the band at every width
+      const bd = await p.evaluate(() => { const e = document.querySelector("[data-mtf-line] [data-active-breakdown]"); if (!e) return null; const r = e.getBoundingClientRect(); return { h: r.height, w: r.width, right: r.right, fs: parseFloat(getComputedStyle(e).fontSize), text: e.textContent.trim(), vis: getComputedStyle(e).visibility }; });
+      ok(`${W} admin: the Active Builds breakdown line is visible in the band (≥ 12 px, inside the screen)`, !!bd && bd.h > 0 && bd.w > 0 && bd.vis === "visible" && bd.fs >= 12 && bd.right <= innerWidthOf(W) && /^Active Builds \d+ = .*working.*to accept.*on hold.*waiting release/.test(bd.text), JSON.stringify(bd));
+      ok(`${W} admin: the track flow runs while machines are in production and the line is on screen`, g.moving);
+      // off screen → the flow pauses (IntersectionObserver)
+      await p.locator(".mt-premium:not(#mt-ghost-host)").first().evaluate((e) => e.scrollTo({ top: e.scrollHeight }));
+      await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight)); await p.waitForTimeout(400);
+      const off = await p.evaluate(() => { const t = document.querySelector(".mtl-track"); const r = t.getBoundingClientRect(); return { vis: r.bottom > 0 && r.top < innerHeight, moving: t.classList.contains("is-moving") }; });
+      ok(`${W} admin: the track flow pauses when the line is off screen`, off.vis || !off.moving, JSON.stringify(off));
+      await p.locator(".mt-premium:not(#mt-ghost-host)").first().evaluate((e) => e.scrollTo({ top: 0 })); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(200);
+    }
     let tapped = 0;
     for (const [k, n] of keys) {
       if (!n) continue;
@@ -161,6 +200,8 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
     ok("390 admin reduced motion: Mechanical tap filters (bar says Mechanical)", r.bar === "Mechanical", JSON.stringify(r));
     ok("390 admin reduced motion: no list cross-fade and no smooth scroll", r.anims === 0 && r.smooth === 0, JSON.stringify(r));
     ok("390 admin reduced motion: the list heading is scrolled into the first screen", r.top >= 0 && r.top < 500, JSON.stringify(r));
+    const still = await p.evaluate(() => { const f = document.querySelector(".mtl-rail-flow"); const s = f ? getComputedStyle(f) : null; return s ? { name: s.animationName, op: s.opacity } : null; });
+    ok("390 admin reduced motion: the Factory line track light does not move", !still || (still.name === "none" && Number(still.op) === 0), JSON.stringify(still));
     ok("390 admin reduced motion: no page errors", errs.length === 0, errs.join(" | "));
     await b.close();
   }

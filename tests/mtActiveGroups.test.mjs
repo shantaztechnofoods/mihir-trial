@@ -80,7 +80,8 @@ test("fix 10: the card stepper starts at Assembly — the same 5 steps as the he
 });
 
 test("fix 1: tapping the tile you are on keeps its list; item 3 dropped (owner 18:59): the Rack View is untouched", () => {
-  assert.match(MP, /if \(isOn\) \{ jumpToList\(\); return; \}/);
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  assert.match(MP, /if \(c\.on\) \{ jumpToList\(\); return; \}/);
   // Owner 2026-12-23 18:59 "बस ट्रैक व्यू को नहीं छेड़ने का": the Production Rack View keeps its wording exactly.
   assert.match(MP, /<div className="text-\[9px\] text-slate-600 uppercase tracking-wide">Ready<\/div>/);
   assert.match(MP, /Assembled · Ready on \{machine\.rackSlot/);

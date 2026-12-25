@@ -73,7 +73,7 @@ async function mtCardSweep(p, who, errs) {
   for (const key of tiles) {
     const before = errs.length;
     const tile = p.locator(`[data-summary-card="${key}"]`).first();
-    const value = Number((await tile.locator(".mt-kpi-value").innerText().catch(() => "0")).replace(/[^\d]/g, "")) || 0;
+    const value = Number((await tile.locator(".mt-kpi-value, .mtl-nav-n").first().innerText().catch(() => "0")).replace(/[^\d]/g, "")) || 0;
     if (await tile.getAttribute("aria-current") === "page") await tile.click();   // a second tap would clear it: reset first
     await tile.click();
     await p.waitForTimeout(900);

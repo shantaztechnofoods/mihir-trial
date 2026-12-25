@@ -37,9 +37,9 @@
 }
 
 /* lazy-chunk placeholders: the same boxes, empty, so nothing jumps when the Factory line / Needs action arrive */
-.mtf-line.mtf-wait { min-height: 196px; }
+.mtf-line.mtf-wait { min-height: 272px; }
 .mtf-needs.mtf-wait { min-height: 320px; }
-@media (max-width: 767px) { .mtf-line.mtf-wait { min-height: 290px; } .mtf-needs.mtf-wait { min-height: 200px; } }
+@media (max-width: 767px) { .mtf-line.mtf-wait { min-height: 572px; } .mtf-needs.mtf-wait { min-height: 200px; } }
 
 /* ── section heads ── */
 .mtf-sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
@@ -50,7 +50,7 @@
   display: inline-flex; align-items: center; justify-content: center; }
 .mtf-count.is-zero { background: var(--mtf-go-bg); color: var(--mtf-go-tx); }
 
-/* ── Factory line: connected station circles, count inside, coloured dot, caption, moving dashed conveyor ── */
+/* ── Factory line card (the station track: mtLine2.css) ── */
 .mtf-line { background: var(--mtf-surface); border: 1px solid var(--mtf-line); border-radius: 16px; padding: 16px 20px 12px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); }
 .mtf-line .mtf-sec-head { margin-bottom: 4px; }
 .mtf-line .mtf-h2 { font-size: 16px; }
@@ -60,47 +60,15 @@
 .mtf-sum-p.t-stop b { color: var(--mtf-stop); } .mtf-sum-p.t-go b { color: var(--mtf-go); }
 .mtf-sum-sep { color: var(--mtf-line); font-weight: 700; }
 .mtf-sum-live { width: 8px; height: 8px; border-radius: 999px; background: var(--mtf-go); }
-.mtf-line-row { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 8px 0 4px; }
-.mtf-belt { position: absolute; left: calc(100% / 12); right: calc(100% / 12); top: 41px; height: 4px; overflow: hidden; border-radius: 2px; pointer-events: none;
-  background: color-mix(in srgb, var(--mtf-line) 70%, transparent); }
-.mtf-belt-dash { position: absolute; inset: 0 -24px 0 -24px;
-  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--mtf-go) 55%, #0f766e) 0 14px, transparent 14px 24px); opacity: .55; }
-.mtf-line-row.is-moving .mtf-belt-dash { animation: mtf-belt 1.6s linear infinite; will-change: transform; }
-@keyframes mtf-belt { from { transform: translateX(0); } to { transform: translateX(24px); } }
-.mtf-stage { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 0 4px 8px; text-align: center; min-height: 112px;
-  background: transparent; border: 0; cursor: pointer; color: var(--mtf-ink); border-radius: 12px; transition: background-color var(--mtf-dur) var(--mtf-ease); }
-.mtf-stage-c { position: relative; width: 68px; height: 68px; border-radius: 999px; background: var(--mtf-surface); border: 2px solid color-mix(in srgb, var(--mtf-ink-2) 30%, transparent);
-  display: inline-flex; align-items: center; justify-content: center; margin-bottom: 6px; box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
-  transition: transform 120ms var(--mtf-ease), border-color var(--mtf-dur) var(--mtf-ease), box-shadow var(--mtf-dur) var(--mtf-ease); }
-.mtf-stage.is-ready:not([aria-disabled]) .mtf-stage-c { border-color: var(--mtf-go); }
-.mtf-stage.is-ready:not([aria-disabled]) .mtf-stage-n { color: var(--mtf-go); }
-.mtf-stage-dot { position: absolute; top: 3px; right: 3px; width: 12px; height: 12px; border-radius: 999px; border: 2px solid var(--mtf-surface); }
-.mtf-stage-dot.is-stop { background: var(--mtf-stop); } .mtf-stage-dot.is-wait { background: var(--mtf-wait); }
-.mtf-stage[aria-disabled] { cursor: default; }
-.mtf-stage[aria-disabled] .mtf-stage-n { color: var(--mtf-ink-2); opacity: .55; }
-.mtf-stage:not([aria-disabled]):hover .mtf-stage-c { box-shadow: 0 4px 12px rgba(15, 23, 42, .10); }
-.mtf-stage:not([aria-disabled]):active .mtf-stage-c { transform: scale(.97); }
-.mtf-stage:focus-visible { outline: none; }
-.mtf-stage:focus-visible .mtf-stage-c { outline: 2px solid var(--mtf-info); outline-offset: 3px; }
-.mtf-stage.is-on .mtf-stage-c { border-color: var(--mtf-info); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mtf-info) 18%, transparent); }
-.mtf-stage.is-on .mtf-stage-l { color: var(--mtf-info); }
-.mtf-stage-l { font-size: 14px; font-weight: 700; color: var(--mtf-ink); }
-.mtf-stage-n { font-size: 26px; line-height: 1; font-weight: 700; letter-spacing: -0.02em; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
-.mtf-stage-sub { font-size: 12px; color: var(--mtf-ink-2); }
-.mtf-stage.t-stop .mtf-stage-sub { color: var(--mtf-stop-tx); font-weight: 600; }
-.mtf-stage.t-wait .mtf-stage-sub { color: var(--mtf-wait-tx); font-weight: 600; }
-/* stage glow when a machine arrives (opacity-only ring) */
-.mtf-stage.is-arrive .mtf-stage-c { box-shadow: 0 0 0 4px color-mix(in srgb, var(--mtf-go) 35%, transparent); animation: mtf-glow 1.2s var(--mtf-ease) 1; }
-@keyframes mtf-glow { 0% { opacity: .72; } 30% { opacity: 1; } 100% { opacity: 1; } }
+/* the station track itself (.mtl-*) lives in src/modules/machine-tracker/mtLine2.css (2026-12-25 14:48, loaded with the Factory line chunk) */
 
 /* entrance preset "rise": the Factory line builds itself once when the page opens (.mt-enter is on the page root for
    its first 800 ms, mtMotion.js); transform / opacity only, 160 ms, 40 ms stagger; never on re-render */
-.mt-enter .mtf-stage, .mt-enter .mtf-row { animation: mtf-rise var(--mtf-dur-fast) var(--mtf-ease) both; animation-delay: calc(var(--mtf-i, 0) * var(--mtf-stagger)); }
+.mt-enter .mtf-row { animation: mtf-rise var(--mtf-dur-fast) var(--mtf-ease) both; animation-delay: calc(var(--mtf-i, 0) * var(--mtf-stagger)); }
 .mt-enter .mtf-row { animation-delay: 200ms; }
 @keyframes mtf-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 
 /* first-load skeleton (ui-states): numbers wait as soft bars, a calm opacity pulse; no layout shift when data lands */
-.mtf-line-row.is-loading .mtf-stage-n, .mtf-line-row.is-loading .mtf-stage-sub { color: transparent; background: var(--mtf-surface-2); border-radius: 6px; }
 .mtf-sk { min-height: 60px; }
 .mtf-sk-bar { grid-column: 1 / -1; height: 16px; border-radius: 6px; background: var(--mtf-line); animation: mtf-shimmer 1.2s ease-in-out infinite alternate; }
 @keyframes mtf-shimmer { from { opacity: .45; } to { opacity: 1; } }   /* opacity only */
@@ -185,11 +153,6 @@
 /* ── phone ── */
 @media (max-width: 767px) {
   .mtf-line { padding: 14px 12px 8px; }
-  .mtf-line-row { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 4px; }
-  .mtf-belt { display: none; }
-  .mtf-stage { min-height: 96px; }
-  .mtf-stage-c { width: 54px; height: 54px; }
-  .mtf-stage-n { font-size: 22px; }
   .mtf-sum { font-size: 14px; } .mtf-sum-p b { font-size: 15px; }
   .mtf-hint { display: none; }
   .mtf-row { grid-template-columns: 8px minmax(0, 1fr); gap: 6px 10px; padding: 12px; }
@@ -255,10 +218,9 @@
   .mt-premium:has(> .arrival-banner) { padding-bottom: 120px; }
 }
 
-/* ── reduced motion: no glide, no glow, no conveyor, no press scale ── */
+/* ── reduced motion: no glide, no press scale (the track: mtLine2.css) ── */
 @media (prefers-reduced-motion: reduce) {
-  .mtf-stage, .mtf-stage-c, .mtf-btn, .mtf-band-w { transition: none; }
-  .mtf-line-row.is-moving .mtf-belt-dash { animation: none; }
-  .mtf-stage.is-arrive, .mt-enter .mtf-stage, .mt-enter .mtf-row, .mtf-sk-bar { animation: none; }
-  .mtf-stage:not([aria-disabled]):active .mtf-stage-c, .mtf-btn:not(:disabled):active { transform: none; }
+  .mtf-btn, .mtf-band-w { transition: none; }
+  .mt-enter .mtf-row, .mtf-sk-bar { animation: none; }
+  .mtf-btn:not(:disabled):active { transform: none; }
 }

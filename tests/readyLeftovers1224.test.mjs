@@ -81,9 +81,17 @@ test("E — Active Builds says what is inside it and the parts add up", () => {
   assert.equal(b.text, "6 = 2 working · 1 to accept · 2 on hold · 1 waiting release");
   assert.equal(activeBreakdown([]).text, "0 = 0 working · 0 to accept · 0 on hold · 0 waiting release");
   const mp = read("src/modules/machine-tracker/MachinePage.jsx");
-  assert.match(mp, /data-active-breakdown=\{b\.total\}/);
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  const fl = read("src/modules/machine-tracker/MtNavSummary.jsx");
+  assert.match(mp, /return \{ total: b\.total, text: b\.text \};/);
   assert.match(mp, /activeBreakdown\(active, \{ held: \(m\) => hs\.has/);
-  assert.match(mp, /gridColumn: "1 \/ -1", fontSize: 13/, "full-width row inside the tile grid (delay card stays right under it), text ≥ 12 px");
+  assert.match(mp, /breakdown: mtNavBreakdown/, "the breakdown reaches the band");
+  // a VISIBLE line (not a tooltip) at every width, text ≥ 12 px, inside the band right under the summary boxes
+  assert.match(fl, /<p className="mtl-nav-bd" data-active-breakdown=\{nav\.breakdown\.total\}>\s*<b>Active Builds<\/b> \{nav\.breakdown\.text\} <span data-active-once>\(each machine once — a held machine waiting release counts as on hold\)<\/span>/);
+  assert.ok(!/title=\{[^}]*breakdown/.test(fl), "never tooltip-only");
+  const css = read("src/modules/machine-tracker/mtLine2.css");
+  assert.match(css, /\.mtl-nav-bd \{[^}]*font-size: 13px;/);
+  assert.doesNotMatch(css.match(/\.mtl-nav-bd \{[^}]*\}/)[0], /display: none|visibility: hidden/);
 });
 
 test("F — Ready card: one Ready line, done steps one green, documents grouped; no button removed", () => {

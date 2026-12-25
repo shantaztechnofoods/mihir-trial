@@ -4,15 +4,7 @@
    Interaction "Active States" (press feedback), CLS < 0.1 (space reserved). Spacing 4/8 · radius 8 / 12 / 16 · text ≥ 12 px. */
 .mt-premium { --mtf-r-sm: 8px; --mtf-r-md: 12px; --mtf-r-lg: 16px; }
 
-/* selected station: filled circle + white number + a bar under the name — obvious at a glance, also without colour (bar + weight) */
-.mtf-stage.is-on .mtf-stage-c { background: var(--mtf-info); border-color: var(--mtf-info); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mtf-info) 20%, transparent), 0 4px 12px rgba(15, 23, 42, .12); }
-.mtf-stage.is-on .mtf-stage-n { color: #fff; }
-.mtf-stage.is-on .mtf-stage-dot { border-color: var(--mtf-info); }
-.mtf-stage.is-on .mtf-stage-l { color: var(--mtf-info); }
-.mtf-stage::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 32px; height: 3px; margin-left: -16px; border-radius: 2px; background: var(--mtf-info);
-  transform: scaleX(0); transition: transform var(--mtf-dur) var(--mtf-ease); }
-.mtf-stage.is-on::after { transform: scaleX(1); }
-.mtf-stage-l, .mtf-stage-sub { max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
+/* selected station: mtLine2.css (2026-12-25 14:48 track redesign) */
 
 /* the filter bar right above the cards: same height in every state, so the list never jumps */
 .mtf-fbar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-height: 54px; padding: 4px 4px 4px 16px; margin: 4px 0 12px;
@@ -65,6 +57,6 @@
   .mtf-row-dot { margin-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mtf-stage::after, .mtf-fbar, .mtf-fbar-x { transition: none; }
+  .mtf-fbar, .mtf-fbar-x { transition: none; }
   .mtf-fbar-x:active { transform: none; }
 }

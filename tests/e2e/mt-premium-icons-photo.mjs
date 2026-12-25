@@ -113,7 +113,7 @@ for (const [W, H] of [[390, 844], [1366, 900], [1920, 1080]]) {
       ok(tag + "1 · stepper words unchanged (Mechanical / Electrical / Trial / Ready)", ["Mechanical", "Electrical", "Trial", "Ready"].every((w) => steps.some((x) => x.text === w)), [...new Set(steps.map((x) => x.text))].join(","));
       // 1b. tiles that name a department
       await p.locator("[data-mt-nav]").scrollIntoViewIfNeeded().catch(() => {});
-      const tiles = await p.evaluate((src) => eval(`(${src})`)("[data-summary-card='onRack'] .mt-kpi-label, [data-summary-card='completed'] .mt-kpi-label"), iconProbe.toString());
+      const tiles = await p.evaluate((src) => eval(`(${src})`)("[data-summary-card='onRack'] .mtl-nav-l, [data-summary-card='completed'] .mtl-nav-l"), iconProbe.toString());
       ok(tag + "1 · Ready and Waiting release tiles carry their department icon", tiles.length === 2 && tiles.find((t) => t.stage === "Ready" && /Ready/i.test(t.text)) && tiles.find((t) => t.stage === "Rack" && /Waiting release/i.test(t.text)) && tiles.every((t) => t.w >= 14 && t.w <= 16 && t.dy <= 3 && t.beside && !t.clipped), JSON.stringify(tiles.map((t) => [t.text, t.stage, t.w, t.dy])));
       // 2a. Missing chip: photo + placeholder, words kept, no layout shift
       const chip = p.locator('[data-card-missing="1"]');

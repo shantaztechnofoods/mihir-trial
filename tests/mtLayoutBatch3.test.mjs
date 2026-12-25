@@ -23,8 +23,9 @@ test("item 1: the admin Today row carries the Machines / Rack chips; sections ke
   const today = MP.indexOf("data-mt-today>"); const chip = MP.indexOf("<MtJumpChips machines={mtTab !== \"pending\" ? tabList.length : null}");
   assert.ok(today > 0 && chip > today && chip < MP.indexOf("── BOM Outward (2026-10-30) ──"), "chip inside the Today row, above Issue a BOM");
   assert.match(MP, /<div data-mt-rack-section>/, "the rack section is the Rack chip's target");
-  // order unchanged: search → Today → Issue a BOM → tiles → delay card → rack → list header
-  const at = ["data-mt-search>", "data-mt-today>", "id=\"mt-bom-section\"", "data-mt-nav>", "<DelayReasonsCard", "<div data-mt-rack-section>", "data-view-header>"].map((k) => MP.indexOf(k));
+  // order: search → Today → Issue a BOM → delay card → rack → Factory line band (with the summary boxes) → list header
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  const at = ["data-mt-search>", "data-mt-today>", "id=\"mt-bom-section\"", "<DelayReasonsCard", "<div data-mt-rack-section>", "data-mtf-deck>", "<FactoryLine staff={staffMode} nav=", "data-view-header>"].map((k) => MP.indexOf(k));
   assert.ok(at.every((x) => x > 0) && at.every((x, i) => i === 0 || x > at[i - 1]), JSON.stringify(at));
 });
 

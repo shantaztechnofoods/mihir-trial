@@ -32,9 +32,9 @@ ok("confirmation shows machine name and serial number", txt.includes(target.bomK
 await p.getByRole("button", { name: "Cancel" }).last().click(); await p.waitForTimeout(300);
 ok("Cancel deletes nothing", (await machines()).length === before.length);
 // Ready list
-if (ready) { await p.locator("text=finished — final stage").first().click(); await p.waitForTimeout(800); }
+if (ready) { await p.locator('[data-summary-card="completed"]').first().click(); await p.waitForTimeout(800); }
 ok("a Ready machine has a Delete button", !ready || (await p.locator(`[data-card-delete="${ready.id}"]`).count()) === 1);
-if (ready) { await p.locator("text=in production").first().click(); await p.waitForTimeout(800); }
+if (ready) { await p.locator('[data-summary-card="active"]').first().click(); await p.waitForTimeout(800); }
 // confirm delete of the active one
 await (await revealInMore(p, `[data-card-delete="${target.id}"]`)).click(); await p.waitForTimeout(300);
 await p.locator("[data-delete-confirm]").click(); await p.waitForTimeout(900);
@@ -43,7 +43,7 @@ ok("the chosen Active Build is deleted", !after.some((x) => String(x.id) === Str
 ok("every other machine is untouched", after.length === before.length - 1 && before.filter((x) => String(x.id) !== String(target.id)).every((x) => after.some((y) => String(y.id) === String(x.id))));
 // ready machine
 if (ready) {
-  await p.locator("text=finished — final stage").first().click(); await p.waitForTimeout(800);
+  await p.locator('[data-summary-card="completed"]').first().click(); await p.waitForTimeout(800);
   await (await revealInMore(p, `[data-card-delete="${ready.id}"]`)).click(); await p.waitForTimeout(300);
   ok("Ready machine confirmation shows its serial", (await p.locator("[data-delete-target]").innerText()).includes(ready.serialNo || ready.bomKey));
   await p.locator("[data-delete-confirm]").click(); await p.waitForTimeout(900);
