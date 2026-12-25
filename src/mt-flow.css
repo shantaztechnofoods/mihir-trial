@@ -168,6 +168,10 @@
 .mtf-flow .wu-card button:disabled[title]:not([title=""])::after {
   content: attr(title); flex-basis: 100%; display: block; font-size: 12px; font-weight: 500; line-height: 1.3; margin-top: 2px; color: var(--mtf-ink-2); white-space: normal; text-align: left; }
 
+/* the first cards of the list are drawn eagerly (no content-visibility skip): the Factory line block now sits above the
+   list, so they start just under the fold, and a skipped card has no text for search / screen readers until scrolled */
+.mt-premium .mtf-flow.mtf-admin .space-y-4 > .mt-list-card:nth-child(-n+4) { content-visibility: visible; }
+
 /* ── list heading = the machines zone heading ── */
 .mtf-admin [data-view-header] h2 { font-size: 20px; font-weight: 700; }
 .mtf-admin [data-view-header] > span { font-size: 13px; }
