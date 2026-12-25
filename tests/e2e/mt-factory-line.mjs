@@ -55,6 +55,7 @@ export const seed = () => {
   localStorage.setItem("erp_dept_ratings", "[]"); localStorage.setItem("erp_attachments", "[]");
   for (const u of ["super_admin_001", "u_mech", "u_asm", "u_trial"]) localStorage.setItem(`erp_ready_seen_${u}`, String(Date.now() + 3600e3));   // the Ready popup was seen
 };
+const innerWidthOf = (W) => W + 1;
 const gotoMT = async (p) => { await p.evaluate(() => { const b = [...document.querySelectorAll("button, a")].find((x) => /^Machine Tracker/.test((x.textContent || "").trim())); if (b) b.click(); }); await settle(p, 1500); };
 // machines drawn in the list: single cards + members of joined cards
 const listCount = (p) => p.evaluate(() => {
@@ -100,6 +101,9 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
       ok(`${W} admin: Ready station is distinct (green)`, g.ready !== g.other, `${g.ready} vs ${g.other}`);
       ok(`${W} admin: Factory line text is 12 px or more`, g.small.length === 0, JSON.stringify(g.small));
       ok(`${W} admin: nothing spills out of a station`, g.over === 0, String(g.over));
+      // owner leftover E (2026-12-24 10:07): the Active Builds breakdown is a VISIBLE line in the band at every width
+      const bd = await p.evaluate(() => { const e = document.querySelector("[data-mtf-line] [data-active-breakdown]"); if (!e) return null; const r = e.getBoundingClientRect(); return { h: r.height, w: r.width, right: r.right, fs: parseFloat(getComputedStyle(e).fontSize), text: e.textContent.trim(), vis: getComputedStyle(e).visibility }; });
+      ok(`${W} admin: the Active Builds breakdown line is visible in the band (≥ 12 px, inside the screen)`, !!bd && bd.h > 0 && bd.w > 0 && bd.vis === "visible" && bd.fs >= 12 && bd.right <= innerWidthOf(W) && /^Active Builds \d+ = .*working.*to accept.*on hold.*waiting release/.test(bd.text), JSON.stringify(bd));
       ok(`${W} admin: the track flow runs while machines are in production and the line is on screen`, g.moving);
       // off screen → the flow pauses (IntersectionObserver)
       await p.locator(".mt-premium:not(#mt-ghost-host)").first().evaluate((e) => e.scrollTo({ top: e.scrollHeight }));

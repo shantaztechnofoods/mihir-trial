@@ -108,5 +108,7 @@
   .mtl-nav-i { justify-content: space-between; padding: 0 10px; background: var(--mtf-surface-2); white-space: normal; line-height: 1.2; align-items: center; text-align: left; }
 }
 @media (prefers-reduced-motion: reduce) { .mtl-nav-i { transition: none; } }
-.mtl-nav-wait { min-height: 48px; }   /* the summary line's own chunk is loading: same height, nothing jumps */
-@media (max-width: 767px) { .mtl-nav-wait { min-height: 140px; } }
+.mtl-nav-bd { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; line-height: 1.4; font-weight: 600; color: var(--mtf-ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.mtl-nav-bd b { color: var(--mtf-ink); font-weight: 700; }
+.mtl-nav-wait { min-height: 66px; }   /* the summary line's own chunk is loading: same height, nothing jumps */
+@media (max-width: 767px) { .mtl-nav-wait { min-height: 196px; } }

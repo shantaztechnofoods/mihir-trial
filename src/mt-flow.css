@@ -37,9 +37,9 @@
 }
 
 /* lazy-chunk placeholders: the same boxes, empty, so nothing jumps when the Factory line / Needs action arrive */
-.mtf-line.mtf-wait { min-height: 216px; }
+.mtf-line.mtf-wait { min-height: 272px; }
 .mtf-needs.mtf-wait { min-height: 320px; }
-@media (max-width: 767px) { .mtf-line.mtf-wait { min-height: 408px; } .mtf-needs.mtf-wait { min-height: 200px; } }
+@media (max-width: 767px) { .mtf-line.mtf-wait { min-height: 572px; } .mtf-needs.mtf-wait { min-height: 200px; } }
 
 /* ── section heads ── */
 .mtf-sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }

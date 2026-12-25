@@ -1526,7 +1526,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const ids = (l) => new Set(l.map((m) => String(m.id)));
     const hs = ids(onHold), rs = ids(onRackMachines), as = ids(pendingAccept);
     const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
-    return { total: b.total, text: `Active Builds ${b.text} (each machine once — a held machine waiting release counts as on hold)` };
+    return { total: b.total, text: b.text };   // drawn as a VISIBLE line under the band's summary line (MtNavSummary.jsx), every width
   })();
   const filtered  = filter === "active" ? (deptGroupOn ? activeViewList(active, deptPickOn) : active)
                    : filter === "completed" ? completed
