@@ -12,7 +12,7 @@
 //  * Every self-heal is reported to Sentry tagged self_heal=true (shared/sentry.js).
 // Nothing here changes a business rule, a number or a permission.
 import { shouldReloadForChunkError, isChunkLoadError, browserSaysOffline, serverReachable, hasBeenOffline, setReloadDecider } from "./lazyImport.js";
-import { reportSelfHeal } from "./selfHealReport.js";
+import { reportSelfHeal, markChunkReloadScheduled } from "./selfHealReport.js";
 
 export const UPDATED_FLAG = "erp_self_heal_updated";
 
@@ -210,6 +210,7 @@ export function decideUpdateReload(e, { storage, doc, why = "chunk", now = Date.
   if (!shouldReloadForChunkError(e, st, now)) return "skip";
   try { st.setItem(SELF_RELOAD_KEY, String(now)); } catch { /* blocked: the lazyImport guard still holds */ }
   markUpdateReload(st, why);
+  try { markChunkReloadScheduled(now); } catch { /* reporting only (hunt A5) */ }
   try { reportSelfHeal("stale_bundle_reload", { why }); } catch { /* best effort */ }
   return "reload";
 }

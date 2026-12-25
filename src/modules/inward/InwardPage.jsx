@@ -23,6 +23,7 @@ import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { qtyProblem } from "../../shared/qtyRules.js";
 import { flagField } from "../pending-jobs/index.js";
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
+import { toast as appToast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 
 const draftStorage = () => { try { return window.localStorage; } catch { return null; } };
 // 2026-12-23 (fix/atomic-retry-key): Clear = a new save, so the next Submit gets a new retry key
@@ -148,7 +149,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
       <Topbar title="Inward" subtitle="Goods receipt & stock addition">
         <Btn variant="ghost" size="sm" onClick={async () => {
           // Was a dead button.
-          if (!appInwardLog.length) { alert("No inward entries to export yet."); return; }
+          if (!appInwardLog.length) { appToast.info("No inward entries to export yet."); return; }
           const XLSX = await loadXLSX();
           // ISO dates (Excel sorts them) + Status "Undone by X · reason" for undone rows.
           const ws = XLSX.utils.json_to_sheet(inwardExportRows(sortInwardNewestFirst(appInwardLog), undoneEntryMap));

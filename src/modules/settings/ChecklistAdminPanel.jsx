@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { SaveLabel } from "../../shared/ui/primitives.jsx";
+import { ConfirmDialogLazy as ConfirmDialog } from "../../shared/ui/ConfirmDialogLazy.jsx";
+import { toast } from "../../shared/ui/toast.js";
 import { SLabel, Section } from "./settingsUi.jsx";
 import { CHECKLIST_STAGES, checklistStageLabel, duplicateActiveTemplates } from "../../utils/checklistLogic.js";
 
@@ -16,6 +18,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
   // 2026-11-05 — switched-off (active=false) templates are kept (never deleted)
   // but folded into a closed "Switched off (N)" section below the main list.
   const [showOff, setShowOff] = useState(false);
+  const [confirmAsk, setConfirmAsk] = useState(null);   // in-app confirm (hunt A7: was window.confirm)
   const activeTemplates = templates.filter((t) => t && t.active !== false);
   const offTemplates    = templates.filter((t) => t && t.active === false);
   // 2026-12-06 — two active lists for one department × stage: the worker only
@@ -58,17 +61,19 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
   // onUpdate (handleUpdateChecklistTemplate, audited) and keeps the items; the
   // row moves to the "Switched off" fold and can be switched on from Edit.
   // onDelete is no longer called from here.
-  const switchOff = async (t) => {
-    if (!window.confirm(`Switch off checklist "${t.name}"?\n\nAre you sure? It is kept, not deleted — existing responses stay in reports and you can switch it on again from Edit.`)) return;
-    const res = await onUpdate?.(t.id, { active: false, name: t.name });
-    if (res && res.success === false) alert(res.error || "Switch off failed.");
+  const switchOff = (t) => {
+    setConfirmAsk({ title: `Switch off checklist "${t.name}"?`, message: "Are you sure? It is kept, not deleted — existing responses stay in reports and you can switch it on again from Edit.", confirmLabel: "Switch off checklist", run: async () => {
+      const res = await onUpdate?.(t.id, { active: false, name: t.name });
+      if (res && res.success === false) toast.error(res.error || "Switch off failed.");
+    } });
   };
 
   // 2026-11-05 — restore = switch back on (audited as checklist_template_restored).
-  const switchOn = async (t) => {
-    if (!window.confirm(`Restore checklist '${t.name}'?\n\nIt is switched on again with the same items.`)) return;
-    const res = await onUpdate?.(t.id, { active: true, name: t.name });
-    if (res && res.success === false) alert(res.error || "Restore failed.");
+  const switchOn = (t) => {
+    setConfirmAsk({ title: `Restore checklist '${t.name}'?`, message: "It is switched on again with the same items.", confirmLabel: "Restore checklist", danger: false, run: async () => {
+      const res = await onUpdate?.(t.id, { active: true, name: t.name });
+      if (res && res.success === false) toast.error(res.error || "Restore failed.");
+    } });
   };
 
   const renderRow = (t) => (
@@ -92,6 +97,7 @@ export function ChecklistAdminPanel({ templates = [], canConfig = false, onCreat
 
   return (
     <Section icon="📋" title="Department Checklists">
+      <ConfirmDialog ask={confirmAsk} onClose={() => setConfirmAsk(null)} />
       {!canConfig && (
         <div className="mb-4 px-3 py-2 rounded-lg text-[11px]"
              style={{ background: "rgba(217, 119, 6,0.08)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>

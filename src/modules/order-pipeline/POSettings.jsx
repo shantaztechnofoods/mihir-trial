@@ -1,5 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
+import { ConfirmDialogLazy as ConfirmDialog } from "../../shared/ui/ConfirmDialogLazy.jsx";
+import { toast } from "../../shared/ui/toast.js";
 import {
   PO_TEMPLATES, PO_TEMPLATE_OPTIONS, emptyCompanyProfile, normalizePOSettings,
   buildPOHtml, DEFAULT_TERMS, DEFAULT_DECLARATION,
@@ -59,6 +61,7 @@ const FIELD_GROUPS = [
 export default function POSettings({ value, onChange, onPersist, isSuperAdmin = false, settings = {}, mode = "company" }) {
   const po = useMemo(() => normalizePOSettings({ ...settings, po: value }), [value, settings]);
   const [editId, setEditId] = useState(po.activeCompanyId);
+  const [confirmAsk, setConfirmAsk] = useState(null);   // in-app confirm (hunt A7: was window.confirm)
   const logoRef = useRef(null);
   const signRef = useRef(null);
 
@@ -77,11 +80,12 @@ export default function POSettings({ value, onChange, onPersist, isSuperAdmin = 
 
   const deleteCompany = (id) => {
     if (po.companies.length <= 1) return;
-    if (!confirm(`Delete "${active.name || "this company"}"? This cannot be undone.`)) return;
-    const companies = po.companies.filter((c) => c.id !== id);
-    const activeCompanyId = po.activeCompanyId === id ? companies[0].id : po.activeCompanyId;
-    commit({ ...po, companies, activeCompanyId });
-    setEditId(companies[0].id);
+    setConfirmAsk({ title: `Delete "${active.name || "this company"}"?`, message: "This cannot be undone.", confirmLabel: "Delete company", run: () => {
+      const companies = po.companies.filter((c) => c.id !== id);
+      const activeCompanyId = po.activeCompanyId === id ? companies[0].id : po.activeCompanyId;
+      commit({ ...po, companies, activeCompanyId });
+      setEditId(companies[0].id);
+    } });
   };
 
   // Set Active AUTO-PERSISTS so a single click round-trips to Supabase. Without this,
@@ -100,7 +104,7 @@ export default function POSettings({ value, onChange, onPersist, isSuperAdmin = 
   const upload = (ref, id, key) => {
     const file = ref.current?.files?.[0];
     if (!file) return;
-    if (file.size > 600 * 1024) { alert("Please use an image under 600 KB."); return; }
+    if (file.size > 600 * 1024) { toast.error("Please use an image under 600 KB."); return; }
     const reader = new FileReader();
     reader.onload = (ev) => patchCompany(id, { [key]: ev.target.result });
     reader.readAsDataURL(file);
@@ -198,6 +202,7 @@ export default function POSettings({ value, onChange, onPersist, isSuperAdmin = 
   // ─── COMPANY MODE (default — Company Management tab) ──────────────────────
   return (
     <div className="grid grid-cols-12 gap-4">
+      <ConfirmDialog ask={confirmAsk} onClose={() => setConfirmAsk(null)} />
       {/* ── Left rail: company list ──────────────────────────────────────── */}
       <div className="col-span-12 sm:col-span-4 space-y-2">
         <button onClick={addCompany}

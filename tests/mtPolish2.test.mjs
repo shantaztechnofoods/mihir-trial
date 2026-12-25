@@ -64,7 +64,9 @@ test("item 6: phone journey line wraps (no ellipsis) and the build tag leaves th
   assert.match(ph[1], /line-height: 18px !important; margin-top: 4px !important;/);
   assert.match(P2, /\[data-mt-hd="collapsed"\] \{\s*transform: translate3d\(0, calc\(-1 \* \(var\(--mt-hd-d, 0px\) \+ var\(--mt-hd-x\) \+ var\(--mt-hd-y\) \+ \(2 \* var\(--mt-hd-s, 11px\) - 22px\)\)\), 0\);/);
   const badge = P2.match(/body:has\(\.mt-premium > \.page-header\) #erp-build-badge \{([^}]*)\}/);
-  assert.ok(badge); assert.match(badge[1], /top: 42% !important;/); assert.match(badge[1], /right: 1px !important;/); assert.match(badge[1], /writing-mode: vertical-rl;/);
+  // hunt A8 (2026-12-25): moved from the right gutter (over the cards at 390) to under the bottom tab bar
+  assert.ok(badge); assert.match(badge[1], /bottom: 1px !important;/); assert.match(badge[1], /left: 50% !important;/); assert.match(badge[1], /writing-mode: horizontal-tb;/);
+  assert.doesNotMatch(badge[1], /top: 42%|vertical-rl/, "never back in the card gutter");
   assert.doesNotMatch(badge[1], /display:\s*none/, "the tag is moved, never hidden");
 });
 

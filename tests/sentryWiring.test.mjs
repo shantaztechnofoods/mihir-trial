@@ -8,7 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   sentrySettings, sentryInitOptions, sentryRelease, startSentry, isSentryActive,
-  reportError, scrubEvent, scrubBreadcrumb, IGNORE_ERRORS, DENY_URLS, TRIAL_SENTRY_DSN,
+  reportError, scrubEvent, scrubBreadcrumb, IGNORE_ERRORS, DENY_URLS, TRIAL_SENTRY_DSN, beforeSendEvent, scrubLog,
 } from "../src/shared/sentry.js";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..");
@@ -42,7 +42,10 @@ test("with a DSN, init gets the DSN, release = build tag and environment = VITE_
   assert.equal(o.tracesSampleRate, 0.05);
   assert.deepEqual(o.integrations, [{ name: "BrowserTracing" }]);
   assert.deepEqual(calls, ["tracing"]);
-  assert.equal(o.beforeSend, scrubEvent);
+  // 2026-12-25 (hunt A5): beforeSend = scrub + hold a chunk error the self-heal reload is fixing
+  assert.equal(o.beforeSend, beforeSendEvent);
+  assert.equal(beforeSendEvent({ message: "mail me at a@b.co" }, {}).message, "mail me at [email]", "beforeSend still scrubs");
+  assert.equal(o.beforeSendLog, scrubLog);
   assert.equal(o.beforeSendTransaction, scrubEvent);
   assert.equal(o.beforeBreadcrumb, scrubBreadcrumb);
   assert.equal(o.ignoreErrors, IGNORE_ERRORS);

@@ -23,6 +23,7 @@ import { canWriteSuperAdminOnly, ROLES_SUPER_ADMIN_ONLY_NOTE } from "../../auth/
 import {
   sectionedRows, searchRows, orderedActions, actionLabel, actionHelp, PAGE_HELP, fixedRulesFor, compareMatrix,
 } from "../../auth/permissionCatalog.js";
+import { toast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 
 // Rows, action keys and labels live in utils/roleEditor.js (pure, unit-tested).
 const PAGE_LABELS = Object.fromEntries(ROLE_PAGE_ROWS.map((r) => [r.page, r.label]));
@@ -151,7 +152,7 @@ export default function RoleManagementPage({ canDo }) {
   const handleDelete = async (key) => {
     const old = roles[key];
     const res = await settle(deleteRoleSupa(key));
-    if (!res?.success) { alert(failMessage("delete this role", res?.error)); return; }
+    if (!res?.success) { toast.error(failMessage("delete this role", res?.error)); return; }
     appendAuditWithUser({
       type: "role_delete", module: "Role Mgmt",
       action: `Role Deleted: ${old?.label || key}`,
@@ -172,8 +173,8 @@ export default function RoleManagementPage({ canDo }) {
       if (!res?.success) failures.push({ key, error: res?.error });
     }
     if (failures.length) {
-      alert(`Reset partially failed for ${failures.length} role(s):\n` +
-            failures.map(f => `  • ${f.key}: ${f.error}`).join("\n"));
+      toast.error(`Reset partially failed for ${failures.length} role(s)`, {
+        description: failures.map(f => `• ${f.key}: ${f.error}`).join("\n"), duration: 10000 });
       return;
     }
     appendAuditWithUser({

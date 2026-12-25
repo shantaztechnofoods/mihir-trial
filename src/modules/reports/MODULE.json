@@ -55,7 +55,8 @@
     "shared/motion/useTabIndicator.js",
     "shared/printFormat.js",
     "shared/settingsDefaults.js",
-    "shared/ui/Topbar.jsx"
+    "shared/ui/Topbar.jsx",
+    "shared/ui/toast.js"
   ],
   "core": {
     "utils": [

@@ -43,6 +43,7 @@
     "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx",
+    "shared/ui/toast.js",
     "shared/ui/useDialogFocus.js"
   ],
   "core": {
