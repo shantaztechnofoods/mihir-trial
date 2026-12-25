@@ -69,10 +69,37 @@ test("Dates read 24 Dec 2026; durations use the house formatDuration", () => {
   assert.equal(ago(H(2), Date.UTC(2026, 11, 24, 12)), "2h");
 });
 
-test("Rack View untouched: mt-flow.css never styles the rack, and the page only moves it (CSS order)", () => {
+test("Rack View untouched: mt-flow.css never styles or moves the rack (2026-12-25 10:37: no CSS order at all)", () => {
   const css = readFileSync(new URL("../src/mt-flow.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   for (const sel of css.match(/[^{}]+(?=\{)/g) || []) {
-    if (/rack/i.test(sel.replace(/\[data-staff-section="On the rack for you"\]/g, ""))) assert.match(sel.trim(), /^\.mtf-flow\.mtf-admin > (\.mt-idle-rack|\[data-mt-rack-section\])(, \.mtf-flow\.mtf-admin > (\.mt-idle-rack|\[data-mt-rack-section\]))*$/, sel);
+    assert.ok(!/rack/i.test(sel.replace(/\[data-staff-section="On the rack for you"\]/g, "").replace(/\[data-now-step="rack"\]/g, "")), sel);
   }
+  assert.ok(!/(^|[;{\s])order:\s*(?!-1\b)\d/.test(css.replace(/@media \(max-width: 767px\)[\s\S]*$/, "")), "no section re-ordering on laptop (owner 2026-12-25 10:37)");
   assert.ok(!/!important/.test(css), "no !important stacking in the new file");
+});
+
+// 2026-12-25 10:37 (owner: "BOM मुझे ऊपर से ही बनाना है, रैक मुझे इसके नीचे ही देखना है, वैसे ही करना है") — never again: the page
+// order is the ORIGINAL one in the source (Issue a BOM → Production Rack View → Factory line + Needs action → machine list).
+test("Page structure: Issue a BOM above the Production Rack View; the Factory line block sits directly above the list", () => {
+  const MP = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
+  const at = ['id="mt-bom-section"', "<div data-mt-rack-section>", "data-mtf-deck>", "<FactoryLine ", "<NeedsAction ", "data-view-header>"].map((k) => MP.indexOf(k));
+  assert.ok(at.every((x) => x > 0) && at.every((x, i) => i === 0 || x > at[i - 1]), JSON.stringify(at));
+});
+
+test("Card band: a dispatched machine never says waiting to dispatch; a rack machine is amber On rack", () => {
+  const done = { id: 50, status: "completed", stage: "Ready", currentDepartment: "Ready", completedDate: "2026-12-20T06:00:00Z" };
+  assert.equal(bandOf({ machine: done, dispatched: true }).word, "Dispatched");
+  assert.ok(!/waiting to dispatch/.test(bandOf({ machine: done, dispatched: true }).text));
+  assert.match(bandOf({ machine: done }).text, /waiting to dispatch/);
+  const r = bandOf({ machine: { id: 51, status: "active", stage: "Assembly", currentDepartment: "Assembly" }, onRack: true });
+  assert.equal(r.tone, "wait"); assert.equal(r.word, "On rack");
+  assert.equal(bandOf({ machine: { id: 52, status: "active", stage: "Rack", currentDepartment: "Rack" } }).tone, "wait");
+});
+
+test("Needs action: release reason matches holdRule (anyone may release); no empty 'Accept into ' label; no dead conveyor code", () => {
+  const src = readFileSync(new URL("../src/modules/machine-tracker/MtFlow.jsx", import.meta.url), "utf8");
+  assert.ok(!/Only the department head or an admin can release/.test(src));
+  assert.ok(!/Accept into \$\{/.test(src));
+  assert.ok(!/BTN_TONE/.test(src));
+  assert.match(src, /mtf-belt/, "the conveyor is live, not dead code");
 });

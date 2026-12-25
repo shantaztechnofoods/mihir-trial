@@ -2129,7 +2129,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             );
           }
           return (
-            <div className="wu-staff" data-staff-dashboard data-now-step={!isProdHead && hasDepartments ? nowStep : undefined}>{/* 2026-12-25 10:37 (owner, "same as the video"): the first card of the step to do now is the phone's "Next job" hero (src/mt-flow.css) */}
+            <div className="wu-staff" data-now-step={!isProdHead && hasDepartments ? nowStep : undefined} data-staff-dashboard>{/* 2026-12-25 10:37 (owner, "same as the video"): the first card of the step to do now is the phone's "Next job" hero (src/mt-flow.css) */}
               {/* World UI header: who I am, the route with counts, My Dashboard. */}
               <div className="wu-staff-hero" data-staff-hero>
                 <div className="wu-hero-row">
@@ -3557,7 +3557,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         </div>
         )}
 
-        {/* 2026-12-25 10:37 (owner: "BOM मुझे ऊपर से ही बनाना है, रैक मुझे इसके नीचे ही देखना है, वैसे ही करना है"): the page keeps its
+        {/* 2026-12-25 10:37 (owner: "I build the BOM from the top, I see the Rack right below it, keep it the same"): the page keeps its
             ORIGINAL order (Issue a BOM on top, Production Rack View below it, then the rest); the Factory line + Needs action
             are ONE compact block directly above the machine list. Department heads see it too (their own scoped lists). */}
         {deckOn && <div className="mtf-deck" data-mtf-deck>

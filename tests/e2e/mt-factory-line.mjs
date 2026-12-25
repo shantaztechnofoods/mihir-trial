@@ -4,7 +4,7 @@
 // NEVER-AGAIN guards:
 //  1. Factory line: for EVERY stage box, the number on the box == the machines in the list its tap opens
 //     (single cards + members of joined cards), at 1366 and 390. (Old page: tile numbers and lists disagreed.)
-//  2. Page order (admin): Factory line → Needs action → machines list → Production Rack View → Issue a BOM.
+//  2. Page order (admin, owner 2026-12-25 10:37): Issue a BOM → Production Rack View → Factory line + Needs action → machines list.
 //  3. Needs action: each kind's ONE button opens the right existing sheet (Release hold → the Release ON HOLD
 //     sheet, Accept → the Accept sheet, Send → the Finish sheet, Show jobs → the Pending jobs sheet).
 //  4. Worker phone 390×844: the first main button (Accept / Finish) of a Mechanical, Assembly and Trial worker
@@ -89,9 +89,12 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
     if (last) { await p.locator(`[data-mtf-stage="${last[0]}"]`).click(); await settle(p, 1200); }
     // 2. page order
     await p.locator(".mt-premium").evaluate((e) => e.scrollTo({ top: 0 })); await p.waitForTimeout(200);
-    const order = await p.evaluate(() => ["[data-mtf-line]", "[data-mtf-needs]", "[data-view-header]", "[data-mt-rack-section]", "#mt-bom-section"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
-    ok(`${W} admin: order Factory line → Needs action → machines → Production Rack → Issue a BOM`, order.every((y) => y != null) && order.every((y, i) => i === 0 || y > order[i - 1]), JSON.stringify(order));
-    ok(`${W} admin: Factory line is inside the first screen`, order[0] != null && order[0] < H);
+    // 2026-12-25 10:37 (owner: "BOM मुझे ऊपर से ही बनाना है, रैक मुझे इसके नीचे ही देखना है, वैसे ही करना है"): the ORIGINAL order —
+    // Issue a BOM on top, Production Rack View below it; the Factory line + Needs action are one block directly above the list.
+    const order = await p.evaluate(() => ["#mt-bom-section", "[data-mt-rack-section]", "[data-mtf-line]", "[data-mtf-needs]", "[data-view-header]"].map((s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }));
+    ok(`${W} admin: order Issue a BOM → Production Rack → Factory line → Needs action → machines`, order.every((y) => y != null) && order.every((y, i) => i === 0 || y > order[i - 1]), JSON.stringify(order));
+    const css = await p.evaluate(() => [...document.querySelectorAll("[data-mtf-flow] > *")].map((e) => getComputedStyle(e).order).filter((o) => o !== "0"));
+    ok(`${W} admin: no CSS re-ordering of the page sections`, css.length === 0, JSON.stringify(css));
     // 5. bands
     const bands = await p.evaluate(() => Object.fromEntries([...document.querySelectorAll(".mt-list-card")].map((c) => [c.getAttribute("data-mt-mid"), c.querySelectorAll("[data-mtf-band]").length === 1 ? c.querySelector("[data-mtf-band]").getAttribute("data-mtf-band") : "n" + c.querySelectorAll("[data-mtf-band]").length])));
     ok(`${W} admin: every card has exactly one status band`, Object.values(bands).length > 0 && Object.values(bands).every((v) => ["go", "wait", "stop"].includes(v)), JSON.stringify(bands));

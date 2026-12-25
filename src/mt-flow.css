@@ -19,7 +19,7 @@
   --mtf-ease: cubic-bezier(.2, .8, .2, 1);
 }
 
-/* 2026-12-25 10:37 (owner: "BOM मुझे ऊपर से ही बनाना है, रैक मुझे इसके नीचे ही देखना है, वैसे ही करना है"): NO CSS re-ordering — the
+/* 2026-12-25 10:37 (owner: "I build the BOM from the top, I see the Rack right below it, keep it the same"): NO CSS re-ordering — the
    page keeps its original order (Issue a BOM → Production Rack View → …). The Factory line + Needs action are ONE compact
    block (.mtf-deck) placed in the source directly above the machine list. */
 .mtf-flow > :not([hidden]) ~ :not([hidden]) { margin-top: 1.25rem; }   /* = the page's space-y-5, for the sections inside the wrapper */
@@ -50,7 +50,7 @@
 .mtf-line .mtf-sec-head { margin-bottom: 4px; }
 .mtf-line .mtf-h2 { font-size: 16px; }
 .mtf-line .mtf-hint { margin-left: auto; }
-.mtf-sum { flex-basis: 100%; order: 3; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 16px; color: var(--mtf-ink-2); }
+.mtf-sum { flex-basis: 100%; margin: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; font-size: 16px; color: var(--mtf-ink-2); }
 .mtf-sum-p b { font-size: 17px; font-weight: 700; color: var(--mtf-ink); margin-right: 2px; }
 .mtf-sum-p.t-stop b { color: var(--mtf-stop); } .mtf-sum-p.t-go b { color: var(--mtf-go); }
 .mtf-sum-sep { color: var(--mtf-line); font-weight: 700; }
@@ -150,14 +150,14 @@
 .mtf-band.t-stop .mtf-band-w { background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); }
 .mtf-band-ic { width: 7px; height: 7px; border-radius: 999px; background: currentColor; flex: 0 0 auto; }
 .mtf-band-t { flex: 1; min-width: 0; white-space: normal; }
-.mtf-ring { position: relative; flex: 0 0 auto; width: 48px; height: 48px; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
+.mtf-ring { position: relative; flex: 0 0 auto; width: 60px; height: 60px; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
 .mtf-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
 .mtf-ring-bg { fill: none; stroke: var(--mtf-line); stroke-width: 3.5; }
 .mtf-ring-fg { fill: none; stroke: var(--mtf-go); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 200ms var(--mtf-ease); }
 .mtf-ring.t-wait .mtf-ring-fg { stroke: var(--mtf-wait); } .mtf-ring.t-stop .mtf-ring-fg { stroke: var(--mtf-stop); }
 .mtf-ring-t { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; }
 .mtf-ring-t b { font-size: 12px; font-weight: 700; color: var(--mtf-ink); }
-.mtf-ring-t small { font-size: 9px; color: var(--mtf-ink-2); margin-top: 1px; }
+.mtf-ring-t small { font-size: 12px; white-space: nowrap; color: var(--mtf-ink-2); margin-top: 1px; }
 .mtf-dept-head-who { font-size: 13px; font-weight: 500; color: var(--mtf-ink-2); margin-left: 4px; }
 .mtf-coming { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--mtf-wait-tx); background: var(--mtf-wait-bg); padding: 2px 8px; border-radius: 999px; }
 

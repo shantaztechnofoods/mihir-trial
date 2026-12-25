@@ -13,6 +13,7 @@ import Count from "../../shared/ui/Count.jsx";
 import { tapHaptic } from "../../utils/haptics.js";
 import { StageIcon } from "./mtPremium.jsx";
 import { factoryStages, stageTone, needsActionRows, bandOf, ago } from "./mtFlow.js";
+import { formatDuration } from "../../utils/handoverLogic.js";
 
 const reduceMotion = () => { try { return !!window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 /** Smooth scroll to the list header (instant under reduced motion), after the filter has been drawn. */
@@ -128,9 +129,9 @@ export function FactoryLine({ active, completed, onRackMachines, lateNow, handov
     <section className="mtf-line" data-mtf-line aria-label="Factory line">
       <div className="mtf-sec-head">
         <h2 className="mtf-h2">Factory line</h2>
-        {summary && !loading && <LineSummary s={summary} />}
         <span className="mtf-hint">{staff ? "Your departments" : "Tap a station to see only its machines"}</span>
         {jump && <span className="mtf-jump">{jump}</span>}
+        {summary && !loading && <LineSummary s={summary} />}
       </div>
       <div className={`mtf-line-row${moving && visible ? " is-moving" : ""}${loading ? " is-loading" : ""}`} aria-busy={loading || undefined}>
         <span className="mtf-belt" aria-hidden="true"><span className="mtf-belt-dash" /></span>
@@ -218,12 +219,11 @@ export function TimeRing({ timer, tone }) {
   const act = Math.max(0, timer.t.actualMinutes || 0);
   const pct = Math.min(1, act / timer.target);
   const over = act > timer.target;
-  const fmt = (min) => { const h = Math.floor(min / 60), mm = Math.round(min % 60); return h ? `${h}h${mm ? String(mm).padStart(2, "0") : ""}` : `${mm}m`; };
   const C = 2 * Math.PI * 17;
   return (
-    <span className={`mtf-ring t-${over ? "stop" : tone}`} role="img" aria-label={`${fmt(act)} of ${fmt(timer.target)} target`} data-mtf-ring>
-      <svg viewBox="0 0 40 40" width="48" height="48" aria-hidden="true"><circle cx="20" cy="20" r="17" className="mtf-ring-bg" /><circle cx="20" cy="20" r="17" className="mtf-ring-fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - pct) }} /></svg>
-      <span className="mtf-ring-t"><b>{fmt(act)}</b><small>of {fmt(timer.target)}</small></span>
+    <span className={`mtf-ring t-${over ? "stop" : tone}`} role="img" aria-label={`${formatDuration(act)} of ${formatDuration(timer.target)} target`} data-mtf-ring>
+      <svg viewBox="0 0 40 40" width="60" height="60" aria-hidden="true"><circle cx="20" cy="20" r="17" className="mtf-ring-bg" /><circle cx="20" cy="20" r="17" className="mtf-ring-fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - pct) }} /></svg>
+      <span className="mtf-ring-t"><b>{formatDuration(act)}</b><small>of {formatDuration(timer.target)}</small></span>
     </span>
   );
 }
