@@ -6,7 +6,7 @@
 //     (Machine Tracker user mech, 390 / 1366 / 1920);
 //  F. a browser that blocks sessionStorage (reading it throws) still starts the app and signs in.
 // LOCAL TEST DATA ONLY (localStorage mode build, see tests/e2e/lib/helpers.mjs).
-import { launch, login, makeOk, settle } from "./lib/helpers.mjs";
+import { launch, login, makeOk, settle, onDocNav } from "./lib/helpers.mjs";
 const { ok, done } = makeOk();
 const SHOTS_ON = !!process.env.SHOT_DIR;
 const ONLY = process.env.SELF_HEAL_ONLY || "";   // "E" or "F" runs one section
@@ -52,7 +52,7 @@ if (!ONLY || ONLY.includes("E")) {
     last = b;
     await watchNotes(p);
     let navs = 0;
-    p.on("framenavigated", (f) => { if (f === p.mainFrame()) navs++; });
+    onDocNav(p, () => { navs++; });
     await login(p, "mech", "mech123");
     await p.locator("button, a").filter({ hasText: /^Machine Tracker/ }).first().click().catch(() => {});
     await settle(p, 1500);

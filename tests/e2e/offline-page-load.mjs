@@ -6,7 +6,7 @@
 // open), so they are the reliable "not loaded yet" pages.
 // LOCAL TEST DATA ONLY (localStorage mode build, see tests/e2e/lib/helpers.mjs).
 import fs from "fs";
-import { launch, loginAdmin, makeOk, settle } from "./lib/helpers.mjs";
+import { launch, loginAdmin, makeOk, settle, onDocNav } from "./lib/helpers.mjs";
 const src = fs.readFileSync(new URL("./go-live-workflows.mjs", import.meta.url), "utf8");
 const m = src.match(/const seed = \(\) => \{[\s\S]*?\n\};\n/); const seed = eval("(" + m[0].replace("const seed = ", "").replace(/;\s*$/, "") + ")");
 const SHOTS = process.env.SHOT_DIR || new URL("../screenshots/", import.meta.url).pathname;
@@ -21,7 +21,7 @@ const appAlive = async () => !/^chrome-error:/.test(p.url()) && (await p.locator
 let navigations = 0;
 // Diagnostic trail (printed only when step 3 fails), so a CI-only failure shows what happened.
 const T0 = Date.now(); const trail = []; const note = (...a) => { trail.push(`[${Date.now() - T0}ms] ${a.join(" ")}`); if (trail.length > 120) trail.shift(); };
-p.on("framenavigated", (f) => { if (f === p.mainFrame()) { navigations++; note("NAV", f.url()); } });
+onDocNav(p, (r) => { navigations++; note("NAV", r.url()); });
 p.on("requestfailed", (r) => note("REQFAIL", r.url().replace(/^https?:\/\/[^/]+/, ""), r.failure()?.errorText || ""));
 p.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") note("CONSOLE", m.type(), m.text().slice(0, 200)); });
 p.on("pageerror", (e) => note("PAGEERROR", String(e).slice(0, 300)));

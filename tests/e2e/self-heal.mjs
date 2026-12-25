@@ -10,7 +10,7 @@
 //  D. (admin, 1366) a real page chunk that 404s after a deploy: exactly one reload, never a loop.
 // Each check fails on the old code (no prompt, no note, no automatic retry).
 // LOCAL TEST DATA ONLY (localStorage mode build, see tests/e2e/lib/helpers.mjs).
-import { launch, login, makeOk, settle } from "./lib/helpers.mjs";
+import { launch, login, makeOk, settle, onDocNav, waitDocNav } from "./lib/helpers.mjs";
 const { ok, done } = makeOk();
 const SHOTS_ON = !!process.env.SHOT_DIR;
 // The notes are short-lived (1 s / 4 s) and a slow runner can miss them between polls:
@@ -50,7 +50,7 @@ for (const [user, pass] of USERS) for (const width of WIDTHS) {
   last = b;
   await watchNotes(p);
   let navs = 0;
-  p.on("framenavigated", (f) => { if (f === p.mainFrame()) navs++; });
+  onDocNav(p, () => { navs++; });
   await login(p, user, pass);
   await p.locator("main#main-content").waitFor({ timeout: 15000 }).catch(() => {});
   ok(`${tag}: signed in`, await appAlive(p));
@@ -58,7 +58,7 @@ for (const [user, pass] of USERS) for (const width of WIDTHS) {
   // ── A. stale build → exactly one reload + the calm note ──
   navs = 0;
   await fireStale(p);
-  await p.waitForEvent("framenavigated", { timeout: 12000 }).catch(() => {});
+  await waitDocNav(p, 12000).catch(() => {});
   await p.locator("main#main-content").waitFor({ timeout: 15000 }).catch(() => {});
   const note = p.locator("[data-erp-updated-toast]");
   ok(`${tag}: A stale build reloads once by itself`, navs === 1, `navs=${navs}`);
@@ -87,7 +87,7 @@ for (const [user, pass] of USERS) for (const width of WIDTHS) {
     ok(`${tag}: B the button fits the screen and is tappable (≥ 44 px)`, bx && bx.x >= 0 && bx.x + bx.width <= width + 1 && bx.height >= 44, JSON.stringify(bx));
     if (width === 1366) await p.screenshot({ path: `${process.env.SHOT_DIR || "/tmp"}/self-heal-prompt-${user}-${width}.png` }).catch(() => {});
     await prompt.click();
-    await p.waitForEvent("framenavigated", { timeout: 10000 }).catch(() => {});
+    await waitDocNav(p, 10000).catch(() => {});
     await p.locator("main#main-content").waitFor({ timeout: 15000 }).catch(() => {});
     ok(`${tag}: B a tap refreshes once`, navs === 1 && await appAlive(p), `navs=${navs}`);
   }
@@ -129,7 +129,7 @@ for (const [user, pass] of USERS) for (const width of WIDTHS) {
   last = b;
   await watchNotes(p);
   let navs = 0;
-  p.on("framenavigated", (f) => { if (f === p.mainFrame()) navs++; });
+  onDocNav(p, () => { navs++; });
   // Phase 1: every JS file first asked for after `blocking` (User Management's chunks) is
   // "gone" (404). Phase 2 (after the reload): only those same files stay gone.
   const seen = new Set(), gone = new Set();
@@ -140,13 +140,13 @@ for (const [user, pass] of USERS) for (const width of WIDTHS) {
     if (gone.has(u) || (blocking && phase === 1 && !seen.has(u))) { gone.add(u); return route.fulfill({ status: 404, body: "gone" }); }
     return route.continue();
   });
-  p.on("framenavigated", (f) => { if (f === p.mainFrame() && blocking) phase = 2; });
+  onDocNav(p, () => { if (blocking) phase = 2; });
   await login(p, "admin", "admin123");
   await p.locator("aside button.sb-item").first().waitFor({ timeout: 15000 }).catch(() => {});
   await p.waitForTimeout(6000);   // background prefetch settles; User Management is never prefetched
   blocking = true; navs = 0;
   await p.locator("aside button.sb-item").filter({ hasText: /^\s*User Management/ }).first().click();
-  await p.waitForEvent("framenavigated", { timeout: 15000 }).catch(() => {});
+  await waitDocNav(p, 15000).catch(() => {});
   const updated = await seenNote(p, "updated");
   await p.locator("aside button.sb-item").first().waitFor({ timeout: 15000 }).catch(() => {});
   ok("D a missing page chunk reloads the app once by itself", navs === 1, `navs=${navs} gone=${gone.size}`);

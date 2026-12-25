@@ -69,10 +69,11 @@ test("App loads app-feel lazily (own chunk, entry/App budgets untouched) and rep
 test("MT popups keep their own Back (no spare sheet entry on the Machine Tracker page)", () => {
   assert.match(rt, /nav\(\)\.page === "machines"\) return;/);
 });
-test("press CSS: zero specificity, no !important, reduced motion has no scale", () => {
+test("press CSS: buttons only (never wide role=button rows), zero specificity, no !important, reduced motion has no scale", () => {
+  assert.doesNotMatch(css.replace(/\/\*[\s\S]*?\*\//g, ""), /role="button"\]\)?:where\(\[data-af-press/);
   assert.doesNotMatch(css, /!important/);
   assert.match(css, /touch-action: manipulation/);
-  assert.match(css, /:where\(button, \[role="button"\], \.sb-item\):where\(\[data-af-press\]\)/);
+  assert.match(css, /:where\(button\):where\(\[data-af-press\]\)/);
   assert.match(css, /prefers-reduced-motion: reduce\)[\s\S]*transform: none/);
 });
 test("installable: manifest (standalone + 192/512/maskable icons) and iOS tags", () => {

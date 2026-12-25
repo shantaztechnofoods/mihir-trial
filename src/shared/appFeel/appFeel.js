@@ -37,7 +37,18 @@ function closeTop() {
   if (a && a !== document.body && typeof a.blur === "function" && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) a.blur();
   const target = (a && o.contains(a) && a !== document.body) ? a : (o.firstElementChild || o);
   target.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true, cancelable: true }));
+  // A few older sheets have no Escape handler (e.g. Order Pipeline "Select Vendor"): then press
+  // their own close control — ✕ / Close / exactly "Cancel", never a save or a "Cancel PO".
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (!o.isConnected || topOverlay() !== o) return;
+    const btn = closeControl(o); if (btn) btn.click();
+  }));
   return true;
+}
+export function closeControl(o) {
+  const own = o.querySelector('[data-modal-close], button[aria-label="Close"], button[aria-label="Close dialog"]');
+  if (own && !own.disabled) return own;
+  return [...o.querySelectorAll("button")].find((b) => !b.disabled && /^(Cancel|✕|×)$/.test((b.textContent || "").trim())) || null;
 }
 
 export function startAppFeel(navRef) {

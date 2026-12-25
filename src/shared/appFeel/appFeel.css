@@ -10,21 +10,23 @@
       sets [data-af-press] on pointerdown and clears it on release / scroll, so
       the same press shows in the first frame. :where() keeps this at zero
       specificity: any control with its own transform (centred icons, MT cards)
-      keeps it and simply does not scale.
+      keeps it and simply does not scale. Buttons only (the same set as the
+      existing :active scale): a wide row (tr role=button) that shrank under the
+      finger could lose the click near its edge.
    3. Reduced motion: no scale, a short opacity dip instead.
    ═══════════════════════════════════════════════════════════════════════════ */
 :where(button, [role="button"], [role="tab"], a[href], summary, label, select, .sb-item) {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-:where(button, [role="button"], .sb-item):where([data-af-press]):where(:not(:disabled):not([aria-disabled="true"])) {
+:where(button):where([data-af-press]):where(:not(:disabled):not([aria-disabled="true"])) {
   transform: scale(var(--m-press-scale, .97));
   transition: transform 80ms cubic-bezier(.23, 1, .32, 1);
 }
 /* Press-in in 80 ms (the shell's button transition springs back in 260 ms). */
 .app-shell button[data-af-press]:not(:disabled) { transition-duration: 80ms, var(--dur-ui, 200ms), var(--dur-ui, 200ms), var(--dur-ui, 200ms), var(--dur-ui, 200ms); }
 @media (prefers-reduced-motion: reduce) {
-  :where(button, [role="button"], .sb-item):where([data-af-press]):where(:not(:disabled):not([aria-disabled="true"])) {
+  :where(button):where([data-af-press]):where(:not(:disabled):not([aria-disabled="true"])) {
     transform: none;
     opacity: .82;
     transition: opacity 80ms linear;

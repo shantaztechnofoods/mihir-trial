@@ -110,6 +110,12 @@ const overlay = (p) => p.evaluate(() => !!document.querySelector('.modal-backdro
   const opened = await overlay(p);
   await back(p);
   ok("laptop: Back with New BOM open closes it, stays on Outward", opened && !(await overlay(p)) && await page(p) === "outward" && p.url() === url, `opened=${opened} page=${await page(p)}`);
+  // A sheet with no Escape handler (Order Pipeline "Select Vendor") closes through its own ✕
+  await go(p, "Order Pipeline", false);
+  await p.locator("main button:visible").filter({ hasText: /Create Vendor PO/ }).first().click(); await settle(p, 800);
+  const vOpen = await overlay(p);
+  await back(p);
+  ok("laptop: Back closes the Select Vendor sheet (no Esc handler), stays on Order Pipeline", vOpen && !(await overlay(p)) && await page(p) === "pipeline" && p.url() === url, `opened=${vOpen} page=${await page(p)}`);
   ok("laptop: no page errors", errs.length === 0, errs.join(" | "));
   await ctx.close();
 }

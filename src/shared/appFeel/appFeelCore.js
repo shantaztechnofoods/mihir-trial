@@ -45,9 +45,9 @@ export function canRestore(el, top) {
   return !!el && top > 0 && el.scrollHeight - el.clientHeight >= top - 2;
 }
 
-// The control a press belongs to (buttons, role=button, sidebar items); never a
-// disabled one, never a text field.
-export const PRESS_SELECTOR = ["button", "[role=button]", ".sb-item"].join(", ");
+// The button a press belongs to (sidebar items and tabs are buttons too); never a
+// disabled one. Rows / cards with role=button are not scaled (see appFeel.css).
+export const PRESS_SELECTOR = "button";
 export function pressTarget(node) {
   const el = node && node.closest ? node.closest(PRESS_SELECTOR) : null;
   if (!el || el.disabled || el.getAttribute("aria-disabled") === "true") return null;
