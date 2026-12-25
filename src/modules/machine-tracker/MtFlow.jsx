@@ -9,6 +9,7 @@
 //   <CardBand>     the one status band on a card: green moving · amber waiting · red late / ON HOLD.
 // Motion: transform / opacity only, ≤ 200 ms, prefers-reduced-motion respected (src/mt-flow.css).
 import React, { useEffect, useId, useRef, useState } from "react";
+import "./mtLine2.css";   // 2026-12-25 14:48 (owner): the Factory line track (this on-demand chunk only)
 import "./mtPolish1225.css";   // 2026-12-25 11:52 (owner): polish round 2 styles (also loaded by MtFilterBar.jsx) — heads see the Factory line / Needs action too
 // 2026-12-25: this file is an on-demand chunk (mtFlowLazy.jsx). Like dispatchLazy.jsx, the helpers that live in the page
 // chunk (Count, tapHaptic and the mtFlow.js rules factoryStages / stageTone / needsActionRows / ago) are handed in by
@@ -52,7 +53,7 @@ function useArrivalGlow(n) {
   return glow > 0;
 }
 
-/* The moving dashed "conveyor" between stations pauses while the tab is hidden (no work in a background tab). */
+/* The flow along the Factory line track pauses while the tab is hidden (no work in a background tab). */
 function useTabVisible() {
   const [vis, setVis] = useState(() => (typeof document === "undefined" ? true : document.visibilityState !== "hidden"));
   useEffect(() => {
@@ -74,24 +75,47 @@ export function stationCaption(b) {
   return { text: "moving", dot: "" };
 }
 
-function StageBox({ b, on, onTap, i = 0 }) {
+/* 2026-12-25 14:48 (owner: "the factory line looks bad" + "it can be next level" + "don't change the logic"; 14:49 "make it
+   easier to use"): one solid track of six equal stations. Each station = name · big count · ONE status row (red late,
+   red-outline on hold — only the ones that are not zero; otherwise one quiet word) and an amber "+N coming" beside the count.
+   Tap = show its machines, exactly as before (variant without per-station load bars picked: simpler to read). Styles: mtLine2.css. */
+function StageBox({ b, on, onTap, i = 0, last = false }) {
   const glow = useArrivalGlow(b.n);
   const tone = stageTone(b);
   const empty = b.n === 0;
-  const cap = stationCaption(b);
+  const cap = stationCaption({ ...b, coming: 0 });   // the quiet word; "+N coming" sits beside the count
+  const chips = [];
+  if (b.hold) chips.push(["hold", `${b.hold} on hold`]);
+  if (b.late) chips.push(["late", `${b.late} late`]);
   return (
-    <button type="button" className={`mtf-stage${on ? " is-on" : ""}${tone ? ` t-${tone}` : ""}${glow ? " is-arrive" : ""}${b.key === "completed" ? " is-ready" : ""}`}
+    <button type="button" className={`mtl-st${on ? " is-on" : ""}${tone ? ` t-${tone}` : ""}${glow ? " is-arrive" : ""}${b.key === "completed" ? " is-ready" : ""}`}
             data-mtf-stage={b.key} data-mtf-n={b.n} aria-pressed={on} aria-disabled={empty || undefined}
             aria-label={`${b.label}: ${b.n} machine${b.n === 1 ? "" : "s"}${b.late ? `, ${b.late} late` : ""}${b.hold ? `, ${b.hold} on hold` : ""}${b.coming ? `, ${b.coming} coming` : ""}${empty ? "" : on ? ". Tap to show all machines" : ". Tap to show them in the list"}`}
             style={{ "--mtf-i": i }} onClick={() => { if (!empty) { tapHaptic(); onTap(b); } }}>
-      <span className="mtf-stage-c">
-        <span className="mtf-stage-n"><Count value={b.n} /></span>
-        {cap.dot && <span className={`mtf-stage-dot is-${cap.dot}`} aria-hidden="true" />}
+      <span className="mtl-st-l">{b.label}</span>
+      <span className="mtl-st-nr">
+        <span className="mtl-st-n"><Count value={b.n} /></span>
+        {b.coming > 0 && <span className="mtl-chip is-coming">+{b.coming} coming</span>}
       </span>
-      <span className="mtf-stage-l">{b.label}</span>
-      <span className="mtf-stage-sub">{cap.text}</span>
+      <span className="mtl-st-s">
+        {chips.length ? chips.map(([k, t]) => <span key={k} className={`mtl-chip is-${k}`}>{t}</span>) : <span className="mtl-st-cap">{cap.text}</span>}
+      </span>
+      {!last && <span className="mtl-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg></span>}
     </button>
   );
+}
+
+/* The flow along the track runs only while the line is on screen and the tab is visible (no work off screen). */
+function useInView(ref) {
+  const [inView, setInView] = useState(true);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return undefined;
+    const io = new IntersectionObserver((es) => { for (const e of es) setInView(e.isIntersecting); });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return inView;
 }
 
 /** "7 in production · 1 late · 1 on hold · 2 ready" — the numbers in their colour (each machine counted once). */
@@ -126,17 +150,19 @@ export function FactoryLine({ active, completed, onRackMachines, lateNow, handov
     jumpToListHeader();
   };
   const moving = active.length > 0;
+  const rowRef = useRef(null);
+  const inView = useInView(rowRef);
   return (
     <section className="mtf-line" data-mtf-line aria-label="Factory line">
       <div className="mtf-sec-head">
         <h2 className="mtf-h2">Factory line</h2>
-        <span className="mtf-hint">{staff ? "Your departments" : "Tap a station to see only its machines"}</span>
+        <span className="mtf-hint">{staff ? "Your departments" : "Tap a station to see its machines"}</span>
         {jump && <span className="mtf-jump">{jump}</span>}
         {summary && !loading && <LineSummary s={summary} />}
       </div>
-      <div className={`mtf-line-row${moving && visible ? " is-moving" : ""}${loading ? " is-loading" : ""}`} aria-busy={loading || undefined}>
-        <span className="mtf-belt" aria-hidden="true"><span className="mtf-belt-dash" /></span>
-        {boxes.map((b, i) => <StageBox key={b.key} b={b} i={i} on={isOn(b)} onTap={tap} />)}
+      <div ref={rowRef} className={`mtl-track${moving && visible && inView ? " is-moving" : ""}${boxes.some((b) => b.coming > 0) ? " has-coming" : ""}${loading ? " is-loading" : ""}`} aria-busy={loading || undefined}>
+        <span className="mtl-rail" aria-hidden="true"><span className="mtl-rail-flow" /></span>
+        {boxes.map((b, i) => <StageBox key={b.key} b={b} i={i} last={i === boxes.length - 1} on={isOn(b)} onTap={tap} />)}
       </div>
     </section>
   );
