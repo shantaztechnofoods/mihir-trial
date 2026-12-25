@@ -384,6 +384,12 @@ export default function App() {
   const goToPage    = useCallback((id) => { if (moduleOn(id)) setActivePage(id); }, [moduleOn]);
   // perf/role-aware-prefetch (audit 04-8): the idle warm-up asks the LATEST role gate.
   const canOpenPageRef = useRef(canOpenPage); canOpenPageRef.current = canOpenPage;
+  // 2026-12-25 app-like feel (owner 16:49, UI only): phone/browser Back goes to the previous page and closes an open
+  // sheet instead of leaving the ERP, each page keeps its scroll, presses show at once — src/shared/appFeel (lazy chunk).
+  const appFeelNav = useRef({}); appFeelNav.current = { page: activePage, go: (p) => { setActivePage(p); setMobileNavOpen(false); }, can: canOpenPage };
+  const appFeel = useRef(null);
+  useEffect(() => { import("../shared/appFeel/appFeel.js").then((m) => { appFeel.current = m.startAppFeel(appFeelNav); appFeel.current?.onPage(appFeelNav.current.page); }).catch(() => {}); }, []);
+  useEffect(() => { appFeel.current?.onPage(activePage); }, [activePage]);
   // perf/lazy-pages — signed in: warm the other pages' code in the background
   // (idle time, one at a time), and start a page's download as soon as the
   // pointer / keyboard focus reaches its sidebar button. Loading only.

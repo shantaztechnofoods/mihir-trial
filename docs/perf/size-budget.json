@@ -616,6 +616,16 @@
    "raw": 65781,
    "gz": 16664
   },
+  "src/shared/appFeel/appFeel.js": {
+   "kind": "page",
+   "raw": 4883,
+   "gz": 2817
+  },
+  "src/shared/appFeel/appFeel.js.css": {
+   "kind": "page-css",
+   "raw": 1732,
+   "gz": 1353
+  },
   "src/shared/components/LoginBrand3D.jsx": {
    "kind": "page",
    "raw": 62112,

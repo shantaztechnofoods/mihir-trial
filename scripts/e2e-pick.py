@@ -87,6 +87,8 @@ COMPONENT_MAP = [
     (r"^App$", SMOKE + ["null-rows"]),
 ]
 PATH_MAP = [
+    # 2026-12-25 (owner 16:49) app-like feel: Back between pages / closes sheets, scroll memory, instant press, manifest
+    (r"^(src/shared/appFeel/|public/|tests/e2e/app-feel)", ["app-feel", "back-closes-popup", "stress-fixes", "role-visibility", "visible-ui-guard", "overlap-guard", "mobile-sweep", "page-smoke"]),
     (r"^src/shared/festive/", ["festive-layer", "login-festival", "login-ease", "dashboard-line"]),   # festival decorations (Login + Dashboard header)
     # 2026-12-10 part-serial search in the global search (admin only; read-only over reports rptCriticalItems)
     (r"^(src/app/layout/(partSerialIndex|GlobalSearch)|tests/e2e/part-serial-search)", ["part-serial-search", "voice-search", "role-visibility"]),
