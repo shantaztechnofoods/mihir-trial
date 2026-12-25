@@ -155,14 +155,15 @@
 .mtf-band.t-stop .mtf-band-w { background: var(--mtf-stop-bg); color: var(--mtf-stop-tx); }
 .mtf-band-ic { width: 7px; height: 7px; border-radius: 999px; background: currentColor; flex: 0 0 auto; }
 .mtf-band-t { flex: 1; min-width: 0; white-space: normal; }
-.mtf-ring { position: relative; flex: 0 0 auto; width: 60px; height: 60px; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
-.mtf-ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.mtf-ring-bg { fill: none; stroke: var(--mtf-line); stroke-width: 3.5; }
-.mtf-ring-fg { fill: none; stroke: var(--mtf-go); stroke-width: 3.5; stroke-linecap: round; transition: stroke-dashoffset 200ms var(--mtf-ease); }
-.mtf-ring.t-wait .mtf-ring-fg { stroke: var(--mtf-wait); } .mtf-ring.t-stop .mtf-ring-fg { stroke: var(--mtf-stop); }
-.mtf-ring-t { position: relative; display: flex; flex-direction: column; align-items: center; line-height: 1; }
-.mtf-ring-t b { font-size: 12px; font-weight: 700; color: var(--mtf-ink); }
-.mtf-ring-t small { font-size: 12px; white-space: nowrap; color: var(--mtf-ink-2); margin-top: 1px; }
+/* time ring: the words beside a CSS ring (one element, no SVG overlay; the text never sits inside a box it can overflow) */
+.mtf-ring { flex: 0 0 auto; margin-left: auto; display: inline-flex; align-items: center; gap: 8px; }
+.mtf-ring-t { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.15; white-space: nowrap; }
+.mtf-ring-t b { font-size: 13px; font-weight: 700; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
+.mtf-ring-t small { font-size: 12px; color: var(--mtf-ink-2); }
+.mtf-ring-c { width: 36px; height: 36px; border-radius: 999px; flex: 0 0 auto; --mtf-ring-col: var(--mtf-go);
+  background: conic-gradient(var(--mtf-ring-col) var(--mtf-pct, 0deg), var(--mtf-line) 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3.5px)); }
+.mtf-ring.t-wait .mtf-ring-c { --mtf-ring-col: var(--mtf-wait); } .mtf-ring.t-stop .mtf-ring-c { --mtf-ring-col: var(--mtf-stop); }
 .mtf-dept-head-who { font-size: 13px; font-weight: 500; color: var(--mtf-ink-2); margin-left: 4px; }
 .mtf-coming { margin-left: 8px; font-size: 13px; font-weight: 600; color: var(--mtf-wait-tx); background: var(--mtf-wait-bg); padding: 2px 8px; border-radius: 999px; }
 
@@ -203,6 +204,7 @@
      budget); its word is read by screen readers, and the card already says it in words (ON HOLD badge, Awaiting accept pill, timer) */
   .mtf-band { min-height: 0; height: 0; padding: 0; overflow: hidden; position: static; }   /* static: the left colour band (::before) belongs to the card */
   .mtf-band > * { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mtf-band > .mtf-ring { display: none; }   /* phone: the card's own timer line says the time; a clipped ring would hide its words */
   .mtf-flow.mtf-staff > [data-mtf-deck] { order: 92; }   /* a head's Factory line / Needs action sit under their own work on a phone */
 
   /* worker phone: the route counter is the ONE summary; their first job + big button come first; My work / Today move lower (not removed) */
@@ -255,7 +257,7 @@
 
 /* ── reduced motion: no glide, no glow, no conveyor, no press scale ── */
 @media (prefers-reduced-motion: reduce) {
-  .mtf-stage, .mtf-stage-c, .mtf-btn, .mtf-band-w, .mtf-ring-fg { transition: none; }
+  .mtf-stage, .mtf-stage-c, .mtf-btn, .mtf-band-w { transition: none; }
   .mtf-line-row.is-moving .mtf-belt-dash { animation: none; }
   .mtf-stage.is-arrive, .mt-enter .mtf-stage, .mt-enter .mtf-row, .mtf-sk-bar { animation: none; }
   .mtf-stage:not([aria-disabled]):active .mtf-stage-c, .mtf-btn:not(:disabled):active { transform: none; }

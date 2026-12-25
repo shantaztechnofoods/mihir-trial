@@ -11,11 +11,10 @@ export function TimeRing({ timer, tone }) {
   const act = Math.max(0, timer.t.actualMinutes || 0);
   const pct = Math.min(1, act / timer.target);
   const over = act > timer.target;
-  const C = 2 * Math.PI * 17;
   return (
     <span className={`mtf-ring t-${over ? "stop" : tone}`} role="img" aria-label={`${formatDuration(act)} of ${formatDuration(timer.target)} target`} data-mtf-ring>
-      <svg viewBox="0 0 40 40" width="60" height="60" aria-hidden="true"><circle cx="20" cy="20" r="17" className="mtf-ring-bg" /><circle cx="20" cy="20" r="17" className="mtf-ring-fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - pct) }} /></svg>
-      <span className="mtf-ring-t"><b>{formatDuration(act)}</b><small>of {formatDuration(timer.target)}</small></span>
+      <span className="mtf-ring-t" aria-hidden="true"><b>{formatDuration(act)}</b><small>of {formatDuration(timer.target)}</small></span>
+      <span className="mtf-ring-c" aria-hidden="true" style={{ "--mtf-pct": `${Math.round(pct * 360)}deg` }} />
     </span>
   );
 }
