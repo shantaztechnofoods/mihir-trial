@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
     <title>Purchase & Inventory OS</title>
     <meta name="theme-color" content="#0C1424" />
+    <!-- 2026-12-25 app-like feel: "Add to Home screen" opens the ERP as its own app window (no browser bar). -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Shantaz ERP" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- Colour mode before first paint (no flash): saved Light / Dark / Auto, else Light (first visit). src/shared/theme.js takes over. -->
     <script>(function(){var d=false;try{d=localStorage.getItem("erp_theme_mode")==="dark";}catch(e){}document.documentElement.setAttribute("data-theme",d?"dark":"light");})();</script>
     <link rel="icon" type="image/png" href="/src/assets/brand/shantaz-logo.png" />

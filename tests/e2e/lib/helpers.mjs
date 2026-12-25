@@ -100,3 +100,9 @@ export async function revealInMore(p, target) {
   await l.waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
   return l;
 }
+// 2026-12-25 (app-like feel): page switches now add same-document history entries (pushState), which
+// Playwright also reports as "framenavigated". A RELOAD / real navigation is a navigation request for
+// the main frame — count and wait for those instead.
+export const isDocNav = (p) => (r) => r.isNavigationRequest() && r.frame() === p.mainFrame();
+export const onDocNav = (p, fn) => p.on("request", (r) => { if (isDocNav(p)(r)) fn(r); });
+export const waitDocNav = async (p, timeout) => { await p.waitForEvent("request", { predicate: isDocNav(p), timeout }); await p.waitForLoadState("domcontentloaded").catch(() => {}); };
