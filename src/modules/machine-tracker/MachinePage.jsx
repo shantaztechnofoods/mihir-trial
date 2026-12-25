@@ -92,6 +92,7 @@ import { JourneyRow } from "./journeyLazy.jsx";   // 2026-12-18 (owner 11:13 ite
 import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; import { MtCardTick } from "./MtCardTick.jsx"; import { paintOnce } from "./mtPaint.js";   // 2026-12-18 (owner 11:04): MT phone speed — board redraws only when board data changes, per-card minute tick, "Saving…" painted before the save
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
+import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:52 (owner): the filter bar above the cards (same on-demand chunk)
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -3667,6 +3668,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             ))}
           </div>
         )}
+        {!staffMode && mtTab === "production" && !searchText && <MtFilterBar filter={filter} dept={deptPickOn} allDepts={ALL_DEPTS} labels={MT_FILTER_LABELS} n={tabList.length}
+                                                                         onClear={() => { setSearchQ(""); setMtTab("production"); setDeptPick(ALL_DEPTS); setFilter("active"); }} />}{/* 2026-12-25 11:52 (owner): "Showing Mechanical · 3 machines · Show all ×" right above the cards — display only; Show all = tap the selected station again */}
         {/* ── Machine cards ── */}
         {/* fast tap: the admin card list renders one beat after a tap, like the
             department board (see DeferredBoard). Card-local controls — the

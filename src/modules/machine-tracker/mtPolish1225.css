@@ -1,0 +1,70 @@
+/* src/modules/machine-tracker/mtPolish1225.css — loaded with MtFilterBar.jsx (on demand). */
+/* ── 2026-12-25 11:52 (owner: "the station tap must happen well" + "professionalism is lacking") — polish round 2, UI only ──
+   ui-ux-pro-max: Navigation "Active State" (selected item clearly marked), Layout "Chip Collection Reflow" (wrap, never clip),
+   Interaction "Active States" (press feedback), CLS < 0.1 (space reserved). Spacing 4/8 · radius 8 / 12 / 16 · text ≥ 12 px. */
+.mt-premium { --mtf-r-sm: 8px; --mtf-r-md: 12px; --mtf-r-lg: 16px; }
+
+/* selected station: filled circle + white number + a bar under the name — obvious at a glance, also without colour (bar + weight) */
+.mtf-stage.is-on .mtf-stage-c { background: var(--mtf-info); border-color: var(--mtf-info); box-shadow: 0 0 0 4px color-mix(in srgb, var(--mtf-info) 20%, transparent), 0 4px 12px rgba(15, 23, 42, .12); }
+.mtf-stage.is-on .mtf-stage-n { color: #fff; }
+.mtf-stage.is-on .mtf-stage-dot { border-color: var(--mtf-info); }
+.mtf-stage.is-on .mtf-stage-l { color: var(--mtf-info); }
+.mtf-stage::after { content: ""; position: absolute; left: 50%; bottom: 0; width: 32px; height: 3px; margin-left: -16px; border-radius: 2px; background: var(--mtf-info);
+  transform: scaleX(0); transition: transform var(--mtf-dur) var(--mtf-ease); }
+.mtf-stage.is-on::after { transform: scaleX(1); }
+.mtf-stage-l, .mtf-stage-sub { max-width: 100%; overflow-wrap: anywhere; line-height: 1.25; }
+
+/* the filter bar right above the cards: same height in every state, so the list never jumps */
+.mtf-fbar { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; min-height: 54px; padding: 4px 4px 4px 16px; margin: 4px 0 12px;
+  border: 1px solid var(--mtf-line); border-radius: var(--mtf-r-md); background: var(--mtf-surface); outline: none;
+  transition: background-color var(--mtf-dur) var(--mtf-ease), border-color var(--mtf-dur) var(--mtf-ease); }
+.mtf-fbar.is-on { background: color-mix(in srgb, var(--mtf-info) 7%, var(--mtf-surface)); border-color: color-mix(in srgb, var(--mtf-info) 35%, var(--mtf-line)); }
+.mtf-fbar:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: 2px; }
+.mtf-fbar.mtf-wait { visibility: hidden; }
+.mtf-fbar-t { margin: 0; flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; font-size: 14px; line-height: 1.35; color: var(--mtf-ink-2); }
+.mtf-fbar-l { font-weight: 700; color: var(--mtf-ink); }
+.mtf-fbar.is-on .mtf-fbar-l { color: var(--mtf-info); }
+.mtf-fbar-sep { color: var(--mtf-ink-2); opacity: .6; }
+.mtf-fbar-n b { font-weight: 700; color: var(--mtf-ink); }
+.mtf-fbar-x { margin-left: auto; min-height: 44px; padding: 0 14px; border-radius: var(--mtf-r-sm); border: 1px solid var(--mtf-line); background: var(--mtf-surface);
+  font-size: 14px; font-weight: 600; color: var(--mtf-ink); display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
+  transition: transform 100ms var(--mtf-ease), background-color var(--mtf-dur) var(--mtf-ease); }
+.mtf-fbar-x:hover { background: var(--mtf-surface-2); }
+.mtf-fbar-x:active { transform: scale(var(--mtf-press)); }
+.mtf-fbar-x:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: 2px; }
+.mtf-fbar-xi { font-size: 18px; line-height: 1; color: var(--mtf-ink-2); }
+
+/* one section-head system: 18 px / 700, same margins (Factory line, Needs action, machine list, My work today, Issue a BOM) */
+.mtf-line .mtf-h2, .mtf-needs .mtf-h2, .mtf-admin [data-view-header] h2 { font-size: 18px; line-height: 1.25; font-weight: 700; letter-spacing: -0.01em; }
+@media (min-width: 768px) { .mt-premium .mwt:not(.is-embedded) > .mwt-title { font-size: 18px; line-height: 1.25; } }
+.mtf-admin [data-view-header] { align-items: center; row-gap: 8px; margin-bottom: 4px; }
+.mtf-admin [data-view-header] > span { font-size: 13px; color: var(--mtf-ink-2); }
+
+/* Needs action: the machine name wraps to 2 lines instead of "HKM-15 · HKM…"; dot aligned to the first line; button column steady */
+.mtf-row { align-items: start; }
+.mtf-row-dot { margin-top: 18px; }
+.mtf-row-act { align-self: center; }
+.mtf-row-id { white-space: normal; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.3; }
+.mtf-btn { border-radius: var(--mtf-r-sm); }
+
+/* KPI tiles: equal height, label / number / caption on the same lines in every tile */
+.mt-premium .mt-kpis { align-items: stretch; }
+.mt-premium .mt-kpis .kpi-tile { display: flex; flex-direction: column; height: 100%; border-radius: var(--mtf-r-md); }
+.mt-premium .mt-kpis .kpi-tile > div:first-child { align-items: flex-start; }
+.mt-premium .mt-kpis .mt-kpi-label { line-height: 1.2; min-height: 2.4em; font-size: 12px; }
+.mt-premium .mt-kpis .mt-kpi-sub { margin-top: auto; padding-top: 8px; font-size: 12px; line-height: 1.3; }
+
+/* department buttons over the list: same radius / height as the rest of the page */
+.mt-premium .mt-dept-chip { min-height: 44px; }
+
+@media (max-width: 767px) {
+  .mtf-fbar { padding-left: 12px; flex-wrap: nowrap; min-height: 56px; }
+  .mtf-fbar-t { font-size: 13px; gap: 2px 6px; }
+  .mtf-fbar-x { flex: 0 0 auto; padding: 0 12px; }
+  .mtf-fbar-x { min-height: 44px; }
+  .mtf-row-dot { margin-top: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mtf-stage::after, .mtf-fbar, .mtf-fbar-x { transition: none; }
+  .mtf-fbar-x:active { transform: none; }
+}

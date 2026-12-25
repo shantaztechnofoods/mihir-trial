@@ -25,3 +25,11 @@ export function NeedsAction(props) {
     <Suspense fallback={<section className="mtf-needs mtf-wait" aria-busy="true" aria-label="Needs action loading" />}><LazyNeeds {...props} /></Suspense>
   )} />;
 }
+// 2026-12-25 11:52 (owner: the station tap must be clear): the filter bar above the cards, from the same on-demand chunk.
+// While the chunk loads, a same-height quiet placeholder holds the space (no layout shift).
+const LazyFilterBar = lazy(() => importWithReload(() => import("./MtFilterBar.jsx")).then((m) => ({ default: m.FilterBar })));
+export function FilterBar(props) {
+  return <SafeBoundary name="mt-filter-bar" label="the filter bar" render={() => (
+    <Suspense fallback={<div className="mtf-fbar mtf-wait" aria-hidden="true" />}><LazyFilterBar {...props} /></Suspense>
+  )} />;
+}

@@ -9,6 +9,7 @@
 //   <CardBand>     the one status band on a card: green moving · amber waiting · red late / ON HOLD.
 // Motion: transform / opacity only, ≤ 200 ms, prefers-reduced-motion respected (src/mt-flow.css).
 import React, { useEffect, useId, useRef, useState } from "react";
+import "./mtPolish1225.css";   // 2026-12-25 11:52 (owner): polish round 2 styles (also loaded by MtFilterBar.jsx) — heads see the Factory line / Needs action too
 // 2026-12-25: this file is an on-demand chunk (mtFlowLazy.jsx). Like dispatchLazy.jsx, the helpers that live in the page
 // chunk (Count, tapHaptic and the mtFlow.js rules factoryStages / stageTone / needsActionRows / ago) are handed in by
 // setUi() instead of imported, so the page chunk keeps its own name and size budget. Same functions, nothing copied.
