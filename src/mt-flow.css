@@ -27,7 +27,7 @@
 /* wide laptop: Needs action is the compact right-hand panel; the machine list flows beside it (cards are their own
    formatting context, so they narrow next to the panel and go full width under it — the prototype's board + panel) */
 @media (min-width: 1180px) {
-  .mtf-flow.mtf-admin .mtf-deck > [data-mtf-needs] { float: right; width: 360px; margin: 16px 0 16px 20px; position: relative; z-index: 2; }   /* above the list wrapper that runs under the float, so every row button takes the tap */
+  .mtf-flow.mtf-admin .mtf-deck > .mtf-needs { float: right; width: 360px; margin: 16px 0 16px 20px; position: relative; z-index: 2; }   /* above the list wrapper that runs under the float, so every row button takes the tap */
   .mtf-flow.mtf-admin [data-mt-empty] { display: flow-root; }
   .mt-premium .mtf-flow.mtf-admin .mt-list-card { container-type: inline-size; }   /* already layout / paint contained by content-visibility */
 }
@@ -35,6 +35,11 @@
 @container (max-width: 900px) {
   .mt-premium .mtf-flow.mtf-admin .mt-list-card .mt-card-head { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* lazy-chunk placeholders: the same boxes, empty, so nothing jumps when the Factory line / Needs action arrive */
+.mtf-line.mtf-wait { min-height: 196px; }
+.mtf-needs.mtf-wait { min-height: 320px; }
+@media (max-width: 767px) { .mtf-line.mtf-wait { min-height: 290px; } .mtf-needs.mtf-wait { min-height: 200px; } }
 
 /* ── section heads ── */
 .mtf-sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }

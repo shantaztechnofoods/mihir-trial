@@ -9,11 +9,11 @@
 //   <CardBand>     the one status band on a card: green moving · amber waiting · red late / ON HOLD.
 // Motion: transform / opacity only, ≤ 200 ms, prefers-reduced-motion respected (src/mt-flow.css).
 import React, { useEffect, useId, useRef, useState } from "react";
-import Count from "../../shared/ui/Count.jsx";
-import { tapHaptic } from "../../utils/haptics.js";
-import { StageIcon } from "./mtPremium.jsx";
-import { factoryStages, stageTone, needsActionRows, bandOf, ago } from "./mtFlow.js";
-import { formatDuration } from "../../utils/handoverLogic.js";
+// 2026-12-25: this file is an on-demand chunk (mtFlowLazy.jsx). Like dispatchLazy.jsx, the helpers that live in the page
+// chunk (Count, tapHaptic and the mtFlow.js rules factoryStages / stageTone / needsActionRows / ago) are handed in by
+// setUi() instead of imported, so the page chunk keeps its own name and size budget. Same functions, nothing copied.
+let Count = () => null; let tapHaptic = () => {}; let factoryStages = () => []; let stageTone = () => ""; let needsActionRows = () => []; let ago = () => "";
+export function setUi(u) { ({ Count, tapHaptic, factoryStages, stageTone, needsActionRows, ago } = u); }
 
 const reduceMotion = () => { try { return !!window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 /** Smooth scroll to the list header (instant under reduced motion), after the filter has been drawn. */
@@ -213,30 +213,4 @@ export function ActBtn({ tone = "go", label, disabled = false, why = "", onClick
   );
 }
 
-/** Progress ring: time in the department vs its target (display only; red past the target). */
-export function TimeRing({ timer, tone }) {
-  if (!timer || !timer.t || !timer.target) return null;
-  const act = Math.max(0, timer.t.actualMinutes || 0);
-  const pct = Math.min(1, act / timer.target);
-  const over = act > timer.target;
-  const C = 2 * Math.PI * 17;
-  return (
-    <span className={`mtf-ring t-${over ? "stop" : tone}`} role="img" aria-label={`${formatDuration(act)} of ${formatDuration(timer.target)} target`} data-mtf-ring>
-      <svg viewBox="0 0 40 40" width="60" height="60" aria-hidden="true"><circle cx="20" cy="20" r="17" className="mtf-ring-bg" /><circle cx="20" cy="20" r="17" className="mtf-ring-fg" style={{ strokeDasharray: C, strokeDashoffset: C * (1 - pct) }} /></svg>
-      <span className="mtf-ring-t"><b>{formatDuration(act)}</b><small>of {formatDuration(timer.target)}</small></span>
-    </span>
-  );
-}
-
-/** The card's one status band: left colour band + status pill (Late / Waiting / Working / ON HOLD) + time ring. Display only. */
-export function CardBand({ machine, handover, late, onRack, dispatched = false, timer = null }) {
-  const b = bandOf({ machine, handover, late, onRack, dispatched });
-  const word = b.word === "Moving" ? "Working" : b.word;
-  return (
-    <div className={`mtf-band t-${b.tone}`} data-mtf-band={b.tone}>
-      <b className="mtf-band-w"><span className="mtf-band-ic" aria-hidden="true" />{word}</b>
-      {b.text && <span className="mtf-band-t">{b.text}</span>}
-      <TimeRing timer={timer} tone={b.tone} />
-    </div>
-  );
-}
+// CardBand / TimeRing live in MtCardBand.jsx (2026-12-25): the page chunk keeps them; this file loads on demand (mtFlowLazy.jsx).
