@@ -15,6 +15,7 @@
   ],
   "shared": [
     "shared/components/PageHeader.jsx",
+    "shared/ui/toast.js",
     "shared/ui/useDialogFocus.js"
   ],
   "core": {

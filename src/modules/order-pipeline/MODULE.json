@@ -41,10 +41,12 @@
     "shared/format.js",
     "shared/motion/useRowMotion.js",
     "shared/rowKeys.js",
+    "shared/ui/ConfirmDialogLazy.jsx",
     "shared/ui/EmptyArt.jsx",
     "shared/ui/PageToast.jsx",
     "shared/ui/Topbar.jsx",
     "shared/ui/primitives.jsx",
+    "shared/ui/toast.js",
     "shared/ui/useDialogFocus.js"
   ],
   "core": {

@@ -3,6 +3,8 @@
 import React, { useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { SaveLabel } from "../../shared/ui/primitives.jsx";
+import { ConfirmDialogLazy as ConfirmDialog } from "../../shared/ui/ConfirmDialogLazy.jsx";
+import { sameId } from "../../utils/sameId.js";
 import { Section } from "./settingsUi.jsx";
 
 // ─── Migration 029 — Department-employee assignment row ────────────────────
@@ -94,6 +96,7 @@ export function EmployeeMembersPanel({ members = [], canConfig = false, onSave }
   const [editing, setEditing] = useState(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [confirmAsk, setConfirmAsk] = useState(null);   // in-app confirm (hunt A7: was window.confirm)
 
   const start = (m) => setEditing(
     m ? { ...m, departments: Array.isArray(m.departments) ? m.departments : [] }
@@ -127,10 +130,12 @@ export function EmployeeMembersPanel({ members = [], canConfig = false, onSave }
     if (await commit(list)) setEditing(null);
   };
 
-  const remove = async (id) => {
+  const remove = (id) => {
     if (busy) return;
-    if (!window.confirm("Remove this employee? They won't appear in new dropdowns. Existing records are unaffected.")) return;
-    await commit(members.filter((m) => m.id !== id));
+    const who = (members.find((m) => sameId(m.id, id)) || {}).name;
+    setConfirmAsk({ title: who ? `Remove employee '${who}'?` : "Remove this employee?", message: "They won't appear in new dropdowns. Existing records are unaffected.", confirmLabel: "Remove employee", run: async () => {
+      await commit(members.filter((m) => m.id !== id));
+    } });
   };
 
   const toggleActive = async (id) => {
@@ -140,6 +145,7 @@ export function EmployeeMembersPanel({ members = [], canConfig = false, onSave }
 
   return (
     <Section icon="👥" title="Employee Members">
+      <ConfirmDialog ask={confirmAsk} onClose={() => setConfirmAsk(null)} />
       {!canConfig && (
         <div className="mb-4 px-3 py-2 rounded-lg text-[11px]"
              style={{ background: "rgba(217, 119, 6,0.08)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>

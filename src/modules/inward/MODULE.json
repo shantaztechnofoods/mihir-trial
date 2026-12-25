@@ -43,7 +43,8 @@
     "shared/ui/PageToast.jsx",
     "shared/ui/SuccessTick.jsx",
     "shared/ui/Topbar.jsx",
-    "shared/ui/primitives.jsx"
+    "shared/ui/primitives.jsx",
+    "shared/ui/toast.js"
   ],
   "core": {
     "auth": [

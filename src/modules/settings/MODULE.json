@@ -57,11 +57,13 @@
     "shared/format.js",
     "shared/motion/useTabIndicator.js",
     "shared/settingsDefaults.js",
+    "shared/ui/ConfirmDialogLazy.jsx",
     "shared/ui/OrgLayout.jsx",
     "shared/ui/SignaturePad.jsx",
     "shared/ui/ThemeSwitch.jsx",
     "shared/ui/Topbar.jsx",
-    "shared/ui/primitives.jsx"
+    "shared/ui/primitives.jsx",
+    "shared/ui/toast.js"
   ],
   "core": {
     "auth": [
@@ -86,6 +88,7 @@
       "utils/haptics.js",
       "utils/inFlight.js",
       "utils/modules.js",
+      "utils/sameId.js",
       "utils/settle.js",
       "utils/workDays.js"
     ]

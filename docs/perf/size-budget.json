@@ -106,6 +106,11 @@
    "raw": 2566,
    "gz": 1722
   },
+  "chunk:SignaturePad": {
+   "kind": "shared",
+   "raw": 8449,
+   "gz": 4071
+  },
   "chunk:SuccessTick": {
    "kind": "shared",
    "raw": 2072,
@@ -295,6 +300,11 @@
    "kind": "vendor",
    "raw": 226339,
    "gz": 58560
+  },
+  "chunk:toast": {
+   "kind": "shared",
+   "raw": 2718,
+   "gz": 1897
   },
   "chunk:useRowMotion": {
    "kind": "shared",
@@ -635,6 +645,11 @@
    "kind": "page-css",
    "raw": 2849,
    "gz": 1680
+  },
+  "src/shared/ui/ConfirmDialog.jsx": {
+   "kind": "page",
+   "raw": 2987,
+   "gz": 1986
   },
   "src/shared/ui/DataTable.jsx": {
    "kind": "page",

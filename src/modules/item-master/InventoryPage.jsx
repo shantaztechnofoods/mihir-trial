@@ -25,6 +25,7 @@ import { localIsoDate } from "../../stores/localDate.js";
 import { IDLE_DAYS, idleStatus, idleSummary, lastMovementByCode } from "../../utils/idleStock.js";
 import { itemVendorName } from "./itemVendor.js";
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
+import { toast as appToast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -666,7 +667,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const handleAddItem = async (machine, newItem) => {
     if (onCreateItem) {
       const res = await onCreateItem(machine, newItem);
-      if (!res?.success) { alert(failMessage("save the new item", res?.error)); return; }
+      if (!res?.success) { appToast.error(failMessage("save the new item", res?.error)); return; }
     } else {
       // Legacy in-place fallback (only hit if InventoryPage rendered without onCreateItem)
       const itemWithHistory = { ...newItem, history: [{ date: fmtDate(new Date()), event: "Opening", change: 0, qty: newItem.stock }] };
@@ -700,7 +701,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
     if (!item) return;
     if (onDeleteItem) {
       const res = await onDeleteItem(category, code);
-      if (!res?.success) { alert(failMessage("archive this item", res?.error)); return; }
+      if (!res?.success) { appToast.error(failMessage("archive this item", res?.error)); return; }
     } else {
       setItems(prev => ({ ...prev, [category]: prev[category].filter(i => i.code !== code) }));
     }
@@ -722,7 +723,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
     const merged       = { history: existing.history || [], trend: existing.trend || [], ...updatedItem };
     if (onUpdateItem) {
       const res = await onUpdateItem(origCode, origCategory, merged, category);
-      if (!res?.success) { alert(failMessage("save the item changes", res?.error)); return; }
+      if (!res?.success) { appToast.error(failMessage("save the item changes", res?.error)); return; }
     } else {
       setItems((prev) => {
         const next = { ...prev };
@@ -766,7 +767,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         )}
         <Btn variant="ghost" size="sm" onClick={async () => {
           // Was a dead button. Exports what the table shows (filters + sort applied).
-          if (!sorted.length) { alert("Nothing to export for current filters."); return; }
+          if (!sorted.length) { appToast.info("Nothing to export for current filters."); return; }
           const XLSX = await loadXLSX();
           const ws = XLSX.utils.json_to_sheet(sorted.map((i) => ({ Code: i.code, Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })));
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Items");
