@@ -573,7 +573,8 @@ test("App: Machine Tracker — Ready is the final stage, filters clear, cards ar
   for (const [key, tab] of [["pendingAccept", "transfer"], ["hold", "transfer"], ["onRack", "production"],
                             ["active", "production"], ["completed", "production"], ["jobs", "pending"]])
     assert.match(app, new RegExp(`\\{ key: "${key}",\\s+tab: "${tab}",`), `${key} box opens ${tab}`);
-  assert.match(app, /xl:grid-cols-6 gap-3" data-mt-nav/);
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  assert.match(app, /className="mtl-nav" data-mt-nav data-mtf-summary/);
   assert.match(app, /\{ key: "completed",\s+tab: "production", label: "Ready",/);
 
   // 3 — On Hold (and every other card filter) toggles and can be cleared
@@ -581,7 +582,7 @@ test("App: Machine Tracker — Ready is the final stage, filters clear, cards ar
   // 2026-12-23 (owner 18:22, MT audit fix 1 / N3): tapping the tile you are on KEEPS its list (it used to jump to All
   // Machines silently: Active Builds 12 on the tile, 14 cards in the list); All Machines (data-view-clear) is the way back.
   assert.doesNotMatch(app, /if \(isOn\) \{ setMtTab\("production"\); setFilter\("all"\); return; \}/);
-  assert.match(app, /if \(isOn\) \{ jumpToList\(\); return; \}/);
+  assert.match(app, /if \(c\.on\) \{ jumpToList\(\); return; \}/);
   assert.match(app, /data-view-clear onClick=\{\(\) => \{ setMtTab\("production"\); setFilter\("all"\); \}\}/);
   assert.match(app, /const MT_FILTER_LABELS = \{[\s\S]*?hold: "On HOLD"/);
 
@@ -690,8 +691,9 @@ test("App: Machine Tracker navigation is the summary boxes, for staff and admin 
   assert.match(app, /value: openJobsScoped\.length,/);
 
   // the box you are on takes you back to all machines
-  assert.match(app, /const isOn = mtTab === c\.tab && \(c\.tab === "pending" \|\| filter === c\.key\);/);
-  assert.match(app, /aria-current=\{isOn \? "page" : undefined\}/);
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  assert.match(app, /on: mtTab === c\.tab && \(c\.tab === "pending" \|\| filter === c\.key\)/);
+  assert.match(app, /aria-current=\{c\.on \? "page" : undefined\}/);
   assert.match(app, /data-view-header/);
 
   // Accept: on the card itself (2026-11-02), whichever tab shows it

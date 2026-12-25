@@ -81,9 +81,12 @@ test("E — Active Builds says what is inside it and the parts add up", () => {
   assert.equal(b.text, "6 = 2 working · 1 to accept · 2 on hold · 1 waiting release");
   assert.equal(activeBreakdown([]).text, "0 = 0 working · 0 to accept · 0 on hold · 0 waiting release");
   const mp = read("src/modules/machine-tracker/MachinePage.jsx");
-  assert.match(mp, /data-active-breakdown=\{b\.total\}/);
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  const fl = read("src/modules/machine-tracker/MtNavSummary.jsx");
+  assert.match(fl, /data-active-breakdown=\{c\.key === "active" && nav\.breakdown \? nav\.breakdown\.total : undefined\}/);
   assert.match(mp, /activeBreakdown\(active, \{ held: \(m\) => hs\.has/);
-  assert.match(mp, /gridColumn: "1 \/ -1", fontSize: 13/, "full-width row inside the tile grid (delay card stays right under it), text ≥ 12 px");
+  assert.match(mp, /text: `Active Builds \$\{b\.text\} \(each machine once — a held machine waiting release counts as on hold\)`/, "the breakdown is the Active Builds item's tooltip");
+  assert.match(fl, /title=\{c\.key === "active" && nav\.breakdown \? nav\.breakdown\.text/);
 });
 
 test("F — Ready card: one Ready line, done steps one green, documents grouped; no button removed", () => {

@@ -14,8 +14,8 @@ import "./mtPolish1225.css";   // 2026-12-25 11:52 (owner): polish round 2 style
 // 2026-12-25: this file is an on-demand chunk (mtFlowLazy.jsx). Like dispatchLazy.jsx, the helpers that live in the page
 // chunk (Count, tapHaptic and the mtFlow.js rules factoryStages / stageTone / needsActionRows / ago) are handed in by
 // setUi() instead of imported, so the page chunk keeps its own name and size budget. Same functions, nothing copied.
-let Count = () => null; let tapHaptic = () => {}; let factoryStages = () => []; let stageTone = () => ""; let needsActionRows = () => []; let ago = () => "";
-export function setUi(u) { ({ Count, tapHaptic, factoryStages, stageTone, needsActionRows, ago } = u); }
+let Count = () => null; let tapHaptic = () => {}; let factoryStages = () => []; let stageTone = () => ""; let needsActionRows = () => []; let ago = () => ""; let NavSummary = () => null;
+export function setUi(u) { ({ Count, tapHaptic, factoryStages, stageTone, needsActionRows, ago, NavSummary } = u); }
 
 const reduceMotion = () => { try { return !!window.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch { return false; } };
 /** Smooth scroll to the list header (instant under reduced motion), after the filter has been drawn. */
@@ -79,7 +79,7 @@ export function stationCaption(b) {
    easier to use"): one solid track of six equal stations. Each station = name · big count · ONE status row (red late,
    red-outline on hold — only the ones that are not zero; otherwise one quiet word) and an amber "+N coming" beside the count.
    Tap = show its machines, exactly as before (variant without per-station load bars picked: simpler to read). Styles: mtLine2.css. */
-function StageBox({ b, on, onTap, i = 0, last = false }) {
+function StageBox({ b, on, onTap, i = 0, last = false, chip = false }) {
   const glow = useArrivalGlow(b.n);
   const tone = stageTone(b);
   const empty = b.n === 0;
@@ -89,7 +89,7 @@ function StageBox({ b, on, onTap, i = 0, last = false }) {
   if (b.late) chips.push(["late", `${b.late} late`]);
   return (
     <button type="button" className={`mtl-st${on ? " is-on" : ""}${tone ? ` t-${tone}` : ""}${glow ? " is-arrive" : ""}${b.key === "completed" ? " is-ready" : ""}`}
-            data-mtf-stage={b.key} data-mtf-n={b.n} aria-pressed={on} aria-disabled={empty || undefined}
+            data-mtf-stage={b.key} data-mtf-n={b.n} data-dept-chip={chip && b.dept ? b.dept : undefined} aria-pressed={on} aria-disabled={empty || undefined}
             aria-label={`${b.label}: ${b.n} machine${b.n === 1 ? "" : "s"}${b.late ? `, ${b.late} late` : ""}${b.hold ? `, ${b.hold} on hold` : ""}${b.coming ? `, ${b.coming} coming` : ""}${empty ? "" : on ? ". Tap to show all machines" : ". Tap to show them in the list"}`}
             style={{ "--mtf-i": i }} onClick={() => { if (!empty) { tapHaptic(); onTap(b); } }}>
       <span className="mtl-st-l">{b.label}</span>
@@ -100,7 +100,7 @@ function StageBox({ b, on, onTap, i = 0, last = false }) {
       <span className="mtl-st-s">
         {chips.length ? chips.map(([k, t]) => <span key={k} className={`mtl-chip is-${k}`}>{t}</span>) : <span className="mtl-st-cap">{cap.text}</span>}
       </span>
-      {!last && <span className="mtl-arrow" aria-hidden="true"><svg viewBox="0 0 12 12" width="12" height="12"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" /></svg></span>}
+      {!last && <span className="mtl-arrow" aria-hidden="true" />}
     </button>
   );
 }
@@ -133,7 +133,9 @@ export function LineSummary({ s }) {
   );
 }
 
-export function FactoryLine({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching, jump = null, noData = false, staff = false, summary = null }) {
+/* 2026-12-25 15:04 (owner "decision aap lo"): the six summary boxes as ONE tappable line in the band (MtNavSummary.jsx, its own
+   small on-demand chunk, handed in by setUi as NavSummary — this chunk keeps its size budget). */
+export function FactoryLine({ nav = null, active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching, jump = null, noData = false, staff = false, summary = null }) {
   const loading = useFirstLoad(noData);
   const boxes = factoryStages({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease });
   const visible = useTabVisible();
@@ -158,11 +160,11 @@ export function FactoryLine({ active, completed, onRackMachines, lateNow, handov
         <h2 className="mtf-h2">Factory line</h2>
         <span className="mtf-hint">{staff ? "Your departments" : "Tap a station to see its machines"}</span>
         {jump && <span className="mtf-jump">{jump}</span>}
-        {summary && !loading && <LineSummary s={summary} />}
+        {nav ? <NavSummary nav={nav} /> : summary && !loading && <LineSummary s={summary} />}
       </div>
       <div ref={rowRef} className={`mtl-track${moving && visible && inView ? " is-moving" : ""}${boxes.some((b) => b.coming > 0) ? " has-coming" : ""}${loading ? " is-loading" : ""}`} aria-busy={loading || undefined}>
         <span className="mtl-rail" aria-hidden="true"><span className="mtl-rail-flow" /></span>
-        {boxes.map((b, i) => <StageBox key={b.key} b={b} i={i} last={i === boxes.length - 1} on={isOn(b)} onTap={tap} />)}
+        {boxes.map((b, i) => <StageBox key={b.key} b={b} i={i} last={i === boxes.length - 1} chip={!staff} on={isOn(b)} onTap={tap} />)}
       </div>
     </section>
   );

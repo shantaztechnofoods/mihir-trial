@@ -51,7 +51,8 @@ test("item 7: delta is opt-in; without it Count renders exactly as before", () =
   assert.match(src, /delta = false/);
   assert.match(src, /return delta \? <span className="wu-delta-wrap">\{plain\}\{chip\}<\/span> : plain;/);
   assert.match(src, /className="wu-delta" aria-hidden="true"/);
-  assert.match(read("src/modules/machine-tracker/MachinePage.jsx"), /<Count value=\{c\.value\} intro="mt" delta \/>/);
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the summary boxes are the Factory line band's summary line.
+  assert.match(read("src/modules/machine-tracker/MtNavSummary.jsx"), /<Count value=\{c\.value\} intro="mt" delta \/>/);
 });
 
 test("item 3: a cue only when a machine TURNS late — never on first sight", () => {

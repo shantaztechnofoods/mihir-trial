@@ -31,7 +31,7 @@
 /* empty station: quiet, not tappable */
 .mtl-st[aria-disabled] { cursor: default; }
 .mtl-st[aria-disabled] .mtl-st-n { color: var(--mtf-ink-2); opacity: .5; }
-.mtl-st:not([aria-disabled]):hover { background: var(--mtf-surface-2); }
+@media (hover: hover) { .mtl-st:not([aria-disabled]):hover { background: var(--mtf-surface-2); } }   /* touch: no sticky hover tint */
 .mtl-st:not([aria-disabled]):active .mtl-st-n { transform: scale(var(--mtf-press)); }
 .mtl-st-n { transform-origin: left center; transition: transform 100ms var(--mtf-ease); }
 .mtl-st:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--mtf-info); }
@@ -39,7 +39,7 @@
 /* Ready: the green end of the line */
 .mtl-st.is-ready { background: color-mix(in srgb, var(--mtf-go-bg) 70%, var(--mtf-surface)); }
 .mtl-st.is-ready:not([aria-disabled]) .mtl-st-n, .mtl-st.is-ready .mtl-st-l { color: var(--mtf-go-tx); }
-.mtl-st.is-ready:not([aria-disabled]):hover { background: var(--mtf-go-bg); }
+@media (hover: hover) { .mtl-st.is-ready:not([aria-disabled]):hover { background: var(--mtf-go-bg); } }   /* touch: no sticky hover tint */
 
 /* selected station (works with the filter bar + department buttons): tinted, ringed, a bar on top — clear without colour too */
 .mtl-st.is-on, .mtl-st.is-on:hover { background: color-mix(in srgb, var(--mtf-info) 9%, var(--mtf-surface)); box-shadow: inset 0 0 0 2px var(--mtf-info); }
@@ -51,6 +51,7 @@
 /* chevron between stations: the line runs left to right */
 .mtl-arrow { position: absolute; z-index: 2; right: -10px; top: 50%; width: 20px; height: 20px; margin-top: -10px; border-radius: 999px; pointer-events: none;
   display: inline-flex; align-items: center; justify-content: center; background: var(--mtf-surface); color: var(--mtf-ink-2); box-shadow: 0 0 0 1px var(--mtf-line); }
+.mtl-arrow::before { content: ""; width: 6px; height: 6px; margin-left: -2px; border: solid currentColor; border-width: 1.75px 1.75px 0 0; border-radius: 1px; transform: rotate(45deg); }
 
 /* ── the track rail along the bottom: a soft green light runs left to right while machines are in production ── */
 .mtl-rail { position: absolute; z-index: 0; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; pointer-events: none; background: color-mix(in srgb, var(--mtf-go) 18%, var(--mtf-line)); }
@@ -88,3 +89,24 @@
   .mtl-st.is-arrive .mtl-st-n, .mt-enter .mtl-st { animation: none; }
   .mtl-st:not([aria-disabled]):active .mtl-st-n { transform: none; }
 }
+
+/* ── the band's summary line (2026-12-25 15:04, owner "decision aap lo": every count in ONE place): the six summary boxes as
+   one calm row of tappable items — label + number, 44 px tall, colour only for On HOLD (red) / Ready (green) when not zero ── */
+.mtl-nav { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0 -8px; }
+.mtl-nav-i { display: inline-flex; align-items: baseline; gap: 6px; min-height: 44px; padding: 0 10px; border-radius: 10px; border: 0; background: transparent; cursor: pointer;
+  color: var(--mtf-ink-2); font-size: 13px; line-height: 44px; white-space: nowrap; transition: background-color var(--mtf-dur) var(--mtf-ease); }
+.mtl-nav-l { font-weight: 600; }
+.mtl-nav-n { font-size: 17px; font-weight: 700; color: var(--mtf-ink); font-variant-numeric: tabular-nums; }
+.mtl-nav-i.is-zero .mtl-nav-n { color: var(--mtf-ink-2); font-weight: 600; }
+.mtl-nav-i.t-hold:not(.is-zero) .mtl-nav-n { color: var(--mtf-stop); }
+.mtl-nav-i.t-completed:not(.is-zero) .mtl-nav-n { color: var(--mtf-go); }
+@media (hover: hover) { .mtl-nav-i:hover { background: var(--mtf-surface-2); } }   /* touch: no sticky hover tint */
+.mtl-nav-i:focus-visible { outline: 2px solid var(--mtf-info); outline-offset: 0; }
+.mtl-nav-i.is-on { background: color-mix(in srgb, var(--mtf-info) 9%, var(--mtf-surface)); box-shadow: inset 0 0 0 2px var(--mtf-info); color: var(--mtf-info); }
+@media (max-width: 767px) {
+  .mtl-nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-left: 0; gap: 4px; }
+  .mtl-nav-i { justify-content: space-between; padding: 0 10px; background: var(--mtf-surface-2); white-space: normal; line-height: 1.2; align-items: center; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) { .mtl-nav-i { transition: none; } }
+.mtl-nav-wait { min-height: 48px; }   /* the summary line's own chunk is loading: same height, nothing jumps */
+@media (max-width: 767px) { .mtl-nav-wait { min-height: 140px; } }

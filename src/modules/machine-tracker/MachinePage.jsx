@@ -93,7 +93,7 @@ import { useState, beginBoardTrack, useBoardStamp } from "./boardStamp.js"; impo
 import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from "./mtJump.js"; import { StageIcon, PartThumb, MissingPhotos, partPhotoFor } from "./mtPremium.jsx";   // 2026-12-17 (owner 16:26, premium items 1 + 2: department icons, part photos) | 2026-12-17 (owner 14:04, MT layout batch 3): "Machines (N) ↓" / "Rack ↓" jump chips near the top
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:52 (owner): the filter bar above the cards (same on-demand chunk)
-import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
+import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -1501,6 +1501,33 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const deptGroupOn = !staffMode && mtTab === "production" && filter === "active" && !searchText;
   const deptChips = deptGroupOn ? deptCounts(active) : [];
   const deptPickOn = deptGroupOn && deptPick !== ALL_DEPTS && deptChips.some((c) => c.dept === deptPick) ? deptPick : ALL_DEPTS;
+  // ── Summary boxes = the navigation (2026-11-01) ──
+  // Each box both counts a bucket and opens the screen where that bucket is worked:
+  //   Pending Acceptance / On HOLD → Transfer & Accept · On Rack / Active Builds / Ready → Production · Pending Jobs → Pending Jobs.
+  // Clicking the box you are already on keeps that list (2026-12-23, owner 18:22). Every count comes from the same SCOPED
+  // list its click opens. Admin tracker only (staffMode gets the department dashboard), never gated by floor login.
+  // 2026-12-25 15:04 (owner "decision aap lo" on "every count shows in ONE place — one clean Factory now band"): the boxes are
+  // drawn as ONE tappable summary line inside the Factory line band (MtFlow.jsx NavSummary, data-mt-nav); nothing removed.
+  const mtNavCards = staffMode ? [] : [
+    { key: "pendingAccept", tab: "transfer",   label: "Pending Acceptance", value: pendingAccept.length,   sub: "waiting for next dept",   color: "#b45309", strip: "status-strip-yellow" },
+    { key: "hold",          tab: "transfer",   label: "On HOLD",            value: onHold.length,          sub: "overdue or put on hold",    color: "#dc2626", strip: "status-strip-red" },
+    { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple", stage: "Rack" },
+    { key: "active",        tab: "production", label: "Active Builds",      value: active.length,          sub: "in production",           color: "#b45309", strip: "status-strip-blue" },
+    { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green", stage: "Ready" },
+    { key: "jobs",          tab: "pending",    label: "Pending Jobs",       value: openJobsScoped.length,  sub: "parts & work still open", color: "#b91c1c", strip: "status-strip-red" },
+  ].map((c) => ({ ...c, on: mtTab === c.tab && (c.tab === "pending" || filter === c.key) }));
+  const mtNavTap = (c) => {
+    if (c.on) { jumpToList(); return; }   // 2026-12-23 (owner 18:22, MT audit fix 1): tapping the box you are on keeps its list; "All Machines" is the way back
+    setMtTab(c.tab); jumpToList();   // 2026-12-15 (MT-01): the list comes into view
+    if (c.tab !== "pending") setFilter(c.key);
+  };
+  // 2026-12-24 (owner 10:07, leftover E / MT audit N4): what is inside Active Builds, so the boxes add up (same lists).
+  const mtNavBreakdown = staffMode ? null : (() => {
+    const ids = (l) => new Set(l.map((m) => String(m.id)));
+    const hs = ids(onHold), rs = ids(onRackMachines), as = ids(pendingAccept);
+    const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
+    return { total: b.total, text: `Active Builds ${b.text} (each machine once — a held machine waiting release counts as on hold)` };
+  })();
   const filtered  = filter === "active" ? (deptGroupOn ? activeViewList(active, deptPickOn) : active)
                    : filter === "completed" ? completed
                    : filter === "pendingAccept" ? pendingAccept
@@ -2921,70 +2948,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           );
         })()}
 
-        {/* Factory-wide status tiles are an office/admin overview. A floor login
-            works off its own "My Work" buckets above and does not need the
-            whole factory's counts — hidden to keep the phone view to the few
-            machines that actually need the operator. */}
-        {/* ── Summary boxes = the navigation (2026-11-01) ──
-            The three top tabs are gone. Each box both counts a bucket and
-            opens the screen where that bucket is worked:
-              Pending Acceptance / On HOLD → Transfer & Accept
-              On Rack / Active Builds / Ready → Production
-              Pending Jobs → Pending Jobs
-            Clicking the box you are already on keeps that list (2026-12-23, owner
-            18:22); the All Machines chip is the way back to everything. Every count comes
-            from the same list its click opens — and from the SCOPED lists, so
-            a floor login sees its own work and an admin sees the factory.
-            Shown to every role: with the tabs gone this is how the floor
-            navigates too. */}
-        {!staffMode && (() => {
-          const cards = [
-            { key: "pendingAccept", tab: "transfer",   label: "Pending Acceptance", value: pendingAccept.length,   sub: "waiting for next dept",   color: "#b45309", strip: "status-strip-yellow" },
-            { key: "hold",          tab: "transfer",   label: "On HOLD",            value: onHold.length,          sub: "overdue or put on hold",    color: "#dc2626", strip: "status-strip-red" },
-            { key: "onRack",        tab: "production", label: "Waiting release",    value: onRackMachines.length,  sub: "assembled on the rack",   color: "#4338ca", strip: "status-strip-purple", stage: "Rack" },
-            { key: "active",        tab: "production", label: "Active Builds",      value: active.length,          sub: "in production",           color: "#b45309", strip: "status-strip-blue" },
-            { key: "completed",     tab: "production", label: "Ready",              value: completed.length,       sub: "finished — final stage",  color: "#15803d", strip: "status-strip-green", stage: "Ready" },
-            { key: "jobs",          tab: "pending",    label: "Pending Jobs",       value: openJobsScoped.length,  sub: "parts & work still open", color: "#b91c1c", strip: "status-strip-red" },
-          ];
-          return (
-            <div className="mt-kpis grid grid-cols-3 xl:grid-cols-6 gap-3" data-mt-nav>
-              {cards.map((c) => {
-                const isOn = mtTab === c.tab && (c.tab === "pending" || filter === c.key);
-                return (
-                  <button key={c.key} data-summary-card={c.key} aria-current={isOn ? "page" : undefined}
-                          onClick={() => {
-                            if (isOn) { jumpToList(); return; }   // 2026-12-23 (owner 18:22, MT audit fix 1): tapping the tile you are on keeps its list (was: silent jump to All Machines); the "All Machines" chip is the way back
-                            setMtTab(c.tab); jumpToList();   // 2026-12-15 (MT-01): the list comes into view
-                            if (c.tab !== "pending") setFilter(c.key);
-                          }}
-                          className={`kpi-tile status-strip ${c.strip} text-left`} data-ready-count={c.key === "completed" ? c.value : undefined}
-                          style={isOn ? { borderColor: c.color, boxShadow: `0 0 0 1px ${c.color}, 0 4px 16px -4px ${c.color}55` } : {}}>
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="mt-kpi-label text-[9.5px] font-bold uppercase tracking-[0.08em]" style={{ color: c.color }}>{c.stage && <StageIcon stage={c.stage} size={14} />}{c.label}</div>
-                      <span className="w-2 h-2 rounded-full" style={{ background: c.color }} />
-                    </div>
-                    <div className="mt-kpi-value text-[26px] font-extrabold leading-none tabular-nums tracking-[-0.02em]" style={{ color: c.color }}><Count value={c.value} intro="mt" delta /></div>
-                    <div className="mt-kpi-sub text-[10px] mt-2" style={{ color: "var(--text-dim)" }}>{c.sub}</div>
-                  </button>
-                );
-              })}
-            {/* 2026-12-24 (owner 10:07, leftover E / MT audit N4): what is inside Active Builds, so the tiles add up.
-                One full-width line at every width (the tile sub-line is hidden on a phone); the same lists as the tiles.
-                Inside the tile grid, so the delay card still sits right under the count boxes. */}
-            {(() => {
-              const ids = (l) => new Set(l.map((m) => String(m.id)));
-              const hs = ids(onHold), rs = ids(onRackMachines), as = ids(pendingAccept);
-              const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
-              return (
-                <div data-active-breakdown={b.total} className="font-semibold tabular-nums" style={{ gridColumn: "1 / -1", fontSize: 13, color: "var(--text-dim)" }}>
-                  <span className="font-extrabold" style={{ color: "var(--text-strong)" }}>Active Builds</span> {b.text} <span data-active-once>(each machine once — a held machine waiting release counts as on hold)</span>
-                </div>
-              );
-            })()}
-            </div>
-          );
-        })()}
-
+        {/* 2026-12-25 15:04 (owner "decision aap lo" on "every count shows in ONE place"): the six summary boxes are the
+            tappable summary line of the Factory line band (mtNavCards below → FactoryLine nav); same lists, same taps. */}
         {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8: space kept until it joins */}
         {isAdminUser && !staffMode && idleReady && (
           <DelayReasonsCard machines={machineLog} handovers={handovers} pendingItems={pendingHandoverItems} lateNow={lateNowCount} />
@@ -3562,7 +3527,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             ORIGINAL order (Issue a BOM on top, Production Rack View below it, then the rest); the Factory line + Needs action
             are ONE compact block directly above the machine list. Department heads see it too (their own scoped lists). */}
         {deckOn && <div className="mtf-deck" data-mtf-deck>
-        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
+        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} noData={!dataReady} />
         )} />}
         {deckOn && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!dataReady} acts={{
@@ -3658,7 +3623,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
 
         {/* 2026-12-23 (owner 18:22, MT audit fix 13): department buttons over Active Builds — All (default) or one
             department. Display only (activeGroups.js); every card stays reachable through All. */}
-        {deptGroupOn && deptChips.length > 0 && (
+        {/* 2026-12-25 15:04 (owner "decision aap lo"): the Factory line stations ARE these buttons (same setDeptPick, data-dept-chip,
+            aria-pressed); the row is drawn only when a department has no station, so every filter stays reachable. */}
+        {deptGroupOn && deptChips.length > 0 && deptChips.some((c) => !FLOW_DEPTS.includes(c.dept)) && (
           <div className="mt-dept-filter" role="group" aria-label="Show Active Builds of one department" data-dept-filter>
             {[{ dept: ALL_DEPTS, n: active.length }, ...deptChips].map((c) => (
               <button key={c.dept} type="button" className="mt-dept-chip" data-dept-chip={c.dept} aria-pressed={deptPickOn === c.dept}

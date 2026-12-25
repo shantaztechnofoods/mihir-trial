@@ -1,0 +1,25 @@
+// src/modules/machine-tracker/MtNavSummary.jsx — the Factory line band's summary line (owner 2026-12-25 15:04 "decision aap lo" on
+// "every count in ONE place"). DISPLAY ONLY: the cards, counts and tap come from MachinePage (mtNavCards / mtNavTap — the same
+// lists and taps as the old summary boxes). Count / tapHaptic are handed in by MtFlow.jsx (like setUi) so no page chunk changes.
+import React from "react";
+
+/* 2026-12-25 15:04 (owner "decision aap lo" on "every count in ONE place"): the six summary boxes (Pending Acceptance ·
+   On HOLD · Waiting release · Active Builds · Ready · Pending Jobs) as ONE calm tappable line in the band. Same counts,
+   same tap (MachinePage mtNavTap), same hooks (data-mt-nav, data-summary-card, data-ready-count, data-active-breakdown);
+   each says what it counts in its tooltip. Only On HOLD (red) and Ready (green) carry colour, when not zero. */
+export default function MtNavSummary({ nav, Count, tapHaptic }) {
+  if (!nav || !nav.cards || !nav.cards.length) return null;
+  return (
+    <div className="mtl-nav" data-mt-nav data-mtf-summary role="group" aria-label="Machine Tracker summary">
+      {nav.cards.map((c) => (
+        <button key={c.key} type="button" className={`mtl-nav-i t-${c.key}${c.on ? " is-on" : ""}${c.value ? "" : " is-zero"}`} data-summary-card={c.key}
+                data-ready-count={c.key === "completed" ? c.value : undefined} data-active-breakdown={c.key === "active" && nav.breakdown ? nav.breakdown.total : undefined}
+                aria-current={c.on ? "page" : undefined} title={c.key === "active" && nav.breakdown ? nav.breakdown.text : `${c.label}: ${c.sub}`}
+                onClick={() => { tapHaptic(); nav.tap(c); }}>
+          <span className="mtl-nav-l">{c.label}</span> <b className="mtl-nav-n"><Count value={c.value} intro="mt" delta /></b>
+        </button>
+      ))}
+    </div>
+  );
+}
+

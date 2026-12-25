@@ -28,9 +28,12 @@ await loginAdmin(p); await gotoMachineTracker(p);
 const card = p.locator("[data-delay-card]");
 ok("admin sees the delay card on Machine Tracker", await card.count() === 1);
 ok("card is open by default on desktop", await p.locator("[data-delay-period]").count() === 3);
-ok("card sits right under the count boxes", await p.evaluate(() => {
-  const k = document.querySelector("[data-mt-nav]"), c = document.querySelector("[data-delay-card]");
-  return !!k && !!c && k.nextElementSibling === c;
+// 2026-12-25 15:04 (owner "decision aap lo"): the count boxes are now the Factory line band's summary line (below the rack);
+// the delay card keeps its place: right under Issue a BOM, above the Production Rack View.
+ok("card sits under Issue a BOM and above the rack (count boxes now in the Factory line band)", await p.evaluate(() => {
+  const top = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : null; };
+  const b = top("#mt-bom-section"), c = top("[data-delay-card]"), r = top("[data-mt-rack-section]"), k = top("[data-mt-nav]");
+  return [b, c, r, k].every((y) => y != null) && b < c && c < r && r < k;
 }));
 const cnt = async (r) => { const t = await p.locator(`[data-delay-reason="${r}"] [data-delay-count]`); return (await t.count()) ? Number(await t.innerText()) : 0; };
 ok("This month is the default period", await p.locator('[data-delay-period="month"]').getAttribute("aria-pressed") === "true");
