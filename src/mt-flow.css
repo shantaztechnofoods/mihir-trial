@@ -215,6 +215,28 @@
   .mtf-staff .wu-hero-k, .mtf-staff .wu-hero-name { font-size: 13px; }
   .mtf-staff .wu-hero-dept { font-size: 22px; }
   .mtf-staff .wu-card [data-next-step], .mtf-staff .wu-card .wu-btn-main { min-height: 56px; font-size: 16px; }
+  /* 2026-12-25 10:37 (owner: "same as the video"): greeting row with avatar, then ONE "Next job" hero card — the first
+     card of the step the worker should do now — with a soft shadow, a "Next job" tag and a full-width 64 px button.
+     Other cards read as calm list rows with a left status colour. Display only; every card and button stays. */
+  .mtf-staff .mtf-ava { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; margin-top: 2px; }
+  .mtf-staff .wu-hero-k { font-size: 12px; }
+  .mtf-staff .wu-hero-dept { font-size: 20px; }
+  .mt-premium .mtf-staff .wu-staff[data-now-step="rack"] [data-staff-section="On the rack for you"] .wu-card:first-child,
+  .mt-premium .mtf-staff .wu-staff[data-now-step="accept"] [data-staff-section="To accept"] .wu-card:first-child,
+  .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card.wu-card:first-child {
+    --e1: 0 8px 24px rgba(15, 23, 42, .12), 0 0 0 1px rgba(15, 23, 42, .06); --r-card: 18px; }   /* world-ui.css paints the card from these tokens */
+  .mt-premium .mtf-staff .wu-staff[data-now-step="rack"] [data-staff-section="On the rack for you"] .wu-card:first-child::before,
+  .mt-premium .mtf-staff .wu-staff[data-now-step="accept"] [data-staff-section="To accept"] .wu-card:first-child::before,
+  .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card:first-child::before {
+    content: "● Next job · waiting for you"; display: block; align-self: flex-start; order: -1; margin-bottom: -4px; height: 22px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    line-height: 22px; background: var(--mtf-wait-bg); color: var(--mtf-wait-tx); }
+  .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card:first-child::before { content: "● Next job · in your hands"; background: var(--mtf-go-bg); color: var(--mtf-go-tx); }
+  .mt-premium .mtf-staff .wu-staff[data-now-step="rack"] [data-staff-section="On the rack for you"] .wu-card:first-child :is([data-next-step], .wu-btn-main),
+  .mt-premium .mtf-staff .wu-staff[data-now-step="accept"] [data-staff-section="To accept"] .wu-card:first-child :is([data-next-step], .wu-btn-main),
+  .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card:first-child :is([data-next-step], .wu-btn-main) { min-height: 64px; font-size: 18px; border-radius: 14px; width: 100%; }
+  .mtf-staff .wu-card { border-radius: 14px; }
+  .mtf-staff .wu-section-title { font-size: 16px; }
 }
 
 /* phone: while the docked arrival banner shows, the page gets room at the bottom, so it never covers the last card's main button */

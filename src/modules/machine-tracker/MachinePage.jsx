@@ -2129,10 +2129,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             );
           }
           return (
-            <div className="wu-staff" data-staff-dashboard>
+            <div className="wu-staff" data-staff-dashboard data-now-step={!isProdHead && hasDepartments ? nowStep : undefined}>{/* 2026-12-25 10:37 (owner, "same as the video"): the first card of the step to do now is the phone's "Next job" hero (src/mt-flow.css) */}
               {/* World UI header: who I am, the route with counts, My Dashboard. */}
               <div className="wu-staff-hero" data-staff-hero>
                 <div className="wu-hero-row">
+                  {currentUser?.fullName && <span className="mtf-ava" aria-hidden="true">{String(currentUser.fullName).trim().charAt(0).toUpperCase()}</span>}
                   <div className="min-w-0 flex-1">
                     <span className="wu-hero-k">
                       {isProdHead ? "Production Head" : `Your department${myDepartments.length === 1 ? "" : "s"}:`}
