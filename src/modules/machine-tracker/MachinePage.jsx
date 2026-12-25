@@ -53,6 +53,7 @@ import "./mtMotion.css";
 import "./mtPolish.css"; import { useMtListMotion } from "./useMtListMotion.js";   // 2026-12-15 motion pack: list fade after a tile tap (+ mtMotionPack.css)
 import "./mtPolish2.css"; import { useMtTabOrder } from "./mtTabOrder.js";   // 2026-12-16 polish 2: card Tab order + laptop type floor, phone header, dark tick boxes (UI only)
 import "./mtCards3.css";   // 2026-12-17 14:04 (owner, batch 3): Called badge, compact phone card, one checklist style, chip tap area (UI only)
+import "./flow-mt.css";   // 2026-12-24: FLOW design layer (visual only): flat paper, Archivo titles, spring motion. Loads after every older MT layer.
 import { nextStepFor, checklistLeftFor, checklistLabel, HOLD_REASON_CHIPS, HOLD_OTHER, composeHoldReason, holdReasonError, nearLimitList, deadlineAlertPlan, deadlineAlertText, deadlineAlertKey, readDismissed, writeDismissed, headDepartmentsFor, sortByUrgency, myWorkSummary, sentTodayCount, shortLeft, todayCounts } from "./mtUx.js";
 import { lateMachines } from "./lateMachines.js";   // 2026-12-18 (owner 11:04): ONE late list for every late count
 import { PartsBlockingLazy as PartsBlockingPanel } from "./PartsBlockingLazy.jsx";   // 2026-12-18 (owner 11:14, item 7)

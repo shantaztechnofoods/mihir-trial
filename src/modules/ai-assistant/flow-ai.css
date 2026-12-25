@@ -1,0 +1,127 @@
+/* src/modules/ai-assistant/flow-ai.css — the AI Assistant in the FLOW design language (2026-12-24).
+   A chat screen: flat paper thread, tailed bubbles (the assistant in sunk paper, you in the action
+   colour), a composer that stays at the bottom, quick questions as chips, the live counts as big
+   numbers. Look and motion only: the same messages, buttons and words as before.
+   Motion: messages spring in from their own corner, chips and Send lift and press.
+   Transform + opacity only; off under prefers-reduced-motion and html.wu-lite. */
+
+@media screen {
+  #fai {
+    --c-bg: var(--fl-bg, #E9EEEA); --c-surface: var(--fl-surface, #FBFCFB); --c-sunk: var(--fl-sunk, #DCE4DE);
+    --c-ink: var(--fl-ink, #10231C); --c-muted: var(--fl-muted, #4C6057); --c-line: var(--fl-line, #C3CFC7);
+    --c-action: var(--fl-action, #0B5D44); --c-on-action: var(--fl-on-action, #FFFFFF);
+    --c-amber: var(--fl-amber, #FFB31A); --c-stuck: var(--fl-stuck, #B93420); --c-ok: var(--fl-ok, #0B5D44);
+    --c-teal: #0F4C5C; --c-on-teal: #FFFFFF; --c-shade: var(--fl-shade, 16 35 28);
+    --c-out: var(--fl-out, cubic-bezier(.2, .85, .25, 1)); --c-spring: var(--fl-spring, cubic-bezier(.3, 1.5, .5, 1));
+    --c-display: var(--fl-display, Archivo, 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif);
+    --c-r: var(--fl-r, 6px); --c-r-sm: var(--fl-r-sm, 4px);
+    color: var(--c-ink);
+  }
+  html[data-theme="dark"] #fai {
+    --c-bg: var(--fl-bg, #0D1B17); --c-surface: var(--fl-surface, #162A23); --c-sunk: var(--fl-sunk, #0A1512);
+    --c-ink: var(--fl-ink, #EDF3EE); --c-muted: var(--fl-muted, #A0B5AA); --c-line: var(--fl-line, #2C463C);
+    --c-action: var(--fl-action, #FFB31A); --c-on-action: var(--fl-on-action, #2B1C00);
+    --c-stuck: var(--fl-stuck, #FF8A73); --c-ok: var(--fl-ok, #7FD1AE);
+    --c-teal: #8CC7E8; --c-on-teal: #0A2A3D; --c-shade: var(--fl-shade, 0 0 0);
+  }
+
+  #fai .fai-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; padding: 24px 28px 32px; }
+
+  /* ── The thread ── */
+  html body .app-shell #fai .fai-thread { display: flex; flex-direction: column; min-width: 0; height: clamp(460px, calc(100dvh - 190px), 860px); padding: 0; overflow: hidden;
+    border: 0 !important; border-radius: var(--c-r) !important; background: var(--c-surface) !important; box-shadow: 0 0 0 1.5px var(--c-line) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html body .app-shell #fai .fai-thread:hover { transform: none; }
+  #fai .fai-head { flex: none; display: flex; align-items: center; gap: 14px; padding: 16px 24px; border-bottom: 1.5px solid var(--c-line); }
+  #fai .fai-title { font-family: var(--c-display); font-weight: 800; font-size: clamp(21px, 2vw, 28px); line-height: 1.05; letter-spacing: -.02em; color: var(--c-ink); }
+  #fai .fai-sub { margin-top: 4px; font-size: 13.5px; color: var(--c-muted); }
+
+  #fai .fai-ava { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50% 50% 50% 0; background: var(--c-teal); color: var(--c-on-teal);
+    font: 800 13px/1 var(--c-display); letter-spacing: 0; }
+  #fai .fai-ava-lg { position: relative; width: 48px; height: 48px; }
+  #fai .fai-ava-lg .sec-icon { width: auto; height: auto; padding: 0; margin: 0; border: 0; border-radius: 0; background: none !important; box-shadow: none; color: inherit !important; font-size: 22px; line-height: 1; display: grid; place-items: center; }
+  #fai .fai-ava-lg .sec-icon svg { width: 24px; height: 24px; color: inherit; }
+  #fai .fai-live { position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 3px; background: var(--c-amber); box-shadow: 0 0 0 2.5px var(--c-surface); animation: fai-blink 2.4s ease-in-out infinite; }
+  @keyframes fai-blink { 50% { opacity: .35; } }
+
+  #fai .fai-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; padding: 20px 24px; background: var(--c-surface); }
+  #fai .fai-log > :first-child { margin-top: auto; }
+  #fai .fai-msg { display: grid; grid-template-columns: 36px minmax(0, auto); column-gap: 10px; align-items: start; align-self: flex-start; max-width: min(78%, 680px); margin-top: 14px;
+    transform-origin: 0 100%; animation: fai-in .6s var(--c-spring) backwards; }
+  #fai .fai-msg.is-me { grid-template-columns: minmax(0, auto); align-self: flex-end; transform-origin: 100% 100%; animation-name: fai-send; }
+  #fai .fai-b { justify-self: start; min-width: 0; padding: 11px 16px; border-radius: 4px 16px 16px 16px; background: var(--c-sunk); color: var(--c-ink);
+    font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #fai .fai-b strong { font-weight: 750; }
+  #fai .fai-msg.is-me .fai-b { justify-self: end; border-radius: 16px 4px 16px 16px; background: var(--c-action); color: var(--c-on-action); }
+  @keyframes fai-in { from { opacity: 0; transform: translateX(-24px) scale(.85); } }
+  @keyframes fai-send { from { opacity: 0; transform: translateY(64px) scale(.8); } }
+  #fai .fai-typing .fai-b { display: inline-flex; align-items: center; gap: 10px; color: var(--c-muted); }
+  #fai .fai-typing .fai-b > i { width: 9px; height: 9px; border-radius: 100% 0 0 0; background: currentColor; animation: fai-turn 1.6s var(--c-spring) infinite; }
+  #fai .fai-typing .fai-b > span { display: inline-flex; align-items: center; gap: 6px; }
+  @keyframes fai-turn { to { transform: rotate(360deg); } }
+
+  /* ── Quick questions + composer ── */
+  #fai .fai-foot { flex: none; padding: 12px 24px 18px; border-top: 1.5px solid var(--c-line); background: var(--c-surface); }
+  #fai .fai-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  #fai .fai-chip { min-height: 38px; padding: 0 14px; border: 0; border-radius: var(--c-r-sm); background: var(--c-sunk); color: var(--c-ink); font: 650 13.5px/1.2 var(--font-ui, 'Inter', system-ui, sans-serif);
+    cursor: pointer; transition: transform .35s var(--c-spring), background .2s, color .2s; }
+  @media (hover: hover) and (pointer: fine) { #fai .fai-chip:hover { transform: translateY(-2px); background: var(--c-ink); color: var(--c-bg); } }
+  #fai .fai-chip:active { transform: scale(.96); transition-duration: .08s; }
+  #fai .fai-chip:focus-visible { outline: 3px solid var(--c-action); outline-offset: 2px; }
+  #fai .fai-composer { display: flex; align-items: stretch; gap: 10px; }
+  #fai .fai-input { flex: 1; min-width: 0; min-height: 50px; padding: 12px 16px; border: 1.5px solid var(--c-line); border-radius: var(--c-r); background: var(--c-bg); color: var(--c-ink);
+    font-size: 15px; line-height: 1.5; outline: 0; transition: border-color .2s, box-shadow .2s; }
+  #fai .fai-input::placeholder { color: var(--c-muted); opacity: 1; }
+  #fai .fai-input:focus { border-color: var(--c-action); box-shadow: 0 0 0 1.5px var(--c-action); }
+  html body #fai .fai-send { min-height: 50px; padding: 0 22px; font-size: 15px; }
+
+  /* ── Live counts ── */
+  #fai .fai-side { display: grid; gap: 16px; min-width: 0; }
+  html body .app-shell #fai .fai-stats { padding: 20px 22px 12px; border: 0 !important; border-radius: var(--c-r) !important; background: var(--c-surface) !important; box-shadow: 0 0 0 1.5px var(--c-line) !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  #fai .fai-stats > div:first-child { margin-bottom: 8px; }
+  #fai .fai-stats > div:first-child h2 { display: flex; align-items: center; gap: 8px; font-family: var(--c-display); font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -.02em; color: var(--c-ink) !important; }
+  #fai .fai-stats > div:first-child h2 svg { color: var(--c-muted); }
+  #fai .fai-stat { display: flex; align-items: center; gap: 12px; padding: 12px 0; animation: fai-rise-s .5s var(--c-out) backwards; animation-delay: 200ms; }
+  #fai .fai-stat:nth-child(2) { animation-delay: 260ms; } #fai .fai-stat:nth-child(3) { animation-delay: 320ms; } #fai .fai-stat:nth-child(4) { animation-delay: 380ms; }
+  #fai .fai-stat + .fai-stat { border-top: 1.5px solid var(--c-line); }
+  html body #fai .fai-stat-dot { flex: none; width: 12px; height: 12px; border-radius: 2px; background: var(--c-ink) !important; }
+  html body #fai .fai-stat[data-tone="stuck"] .fai-stat-dot { background: var(--c-stuck) !important; }
+  html body #fai .fai-stat[data-tone="amber"] .fai-stat-dot { background: var(--c-amber) !important; }
+  html body #fai .fai-stat[data-tone="teal"] .fai-stat-dot { background: var(--c-teal) !important; }
+  #fai .fai-stat-l { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 600; color: var(--c-ink); }
+  #fai .fai-stat-v { font-family: var(--c-display); font-weight: 850; font-size: 30px; line-height: 1; letter-spacing: -.03em; color: var(--c-ink); font-variant-numeric: tabular-nums; }
+
+  /* ── Motion ── */
+  #fai .fai-rise { animation: fai-rise .55s var(--c-out) backwards; animation-delay: calc(min(var(--n, 0), 7) * 60ms); }
+  @keyframes fai-rise { from { opacity: 0; transform: translateY(28px); } }
+  @keyframes fai-rise-s { from { opacity: 0; transform: translateY(12px); } }
+
+  @media (max-width: 1023px) {
+    #fai .fai-body { grid-template-columns: minmax(0, 1fr); }
+    #fai .fai-stat-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 24px; }
+    #fai .fai-stat:nth-child(2) { border-top: 0; }
+  }
+  @media (max-width: 639px) {
+    #fai .fai-body { padding: 12px 12px 24px; gap: 12px; }
+    html body .app-shell #fai .fai-thread { height: clamp(440px, calc(100dvh - 210px), 760px); }
+    #fai .fai-head { padding: 12px 16px; gap: 12px; }
+    #fai .fai-ava-lg { width: 42px; height: 42px; }
+    #fai .fai-log { padding: 14px 14px; }
+    #fai .fai-msg { max-width: 92%; }
+    #fai .fai-foot { padding: 10px 12px 12px; }
+    #fai .fai-quick { flex-wrap: nowrap; overflow-x: auto; margin: 0 -12px 10px; padding: 0 12px 2px; scrollbar-width: none; }
+    #fai .fai-quick::-webkit-scrollbar { display: none; }
+    #fai .fai-chip { flex: none; min-height: 44px; white-space: nowrap; }
+    #fai .fai-input { font-size: 16px; }
+    html body #fai .fai-send { min-height: 50px; padding: 0 16px; }
+    html body .app-shell #fai .fai-stats { padding: 16px 16px 8px; }
+    #fai .fai-stat-list { column-gap: 16px; }
+    #fai .fai-stat-v { font-size: 26px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #fai :is(.fai-rise, .fai-msg, .fai-stat, .fai-live, .fai-typing .fai-b > i) { animation: none !important; }
+  #fai .fai-chip { transition: none !important; } #fai .fai-chip:is(:hover, :active) { transform: none !important; }
+}
+html.wu-lite #fai :is(.fai-rise, .fai-msg, .fai-stat, .fai-live, .fai-typing .fai-b > i) { animation: none !important; }
+html.wu-lite #fai .fai-chip { transition: none !important; } html.wu-lite #fai .fai-chip:is(:hover, :active) { transform: none !important; }

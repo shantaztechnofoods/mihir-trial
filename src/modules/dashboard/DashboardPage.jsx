@@ -31,6 +31,7 @@ import { festiveMode } from "../../shared/festive/festivals.js";
 import { claimFirstShow } from "../../shared/motion/firstShow.js";
 import "./dashboard.css";
 import "./dashboard-v2.css";
+import "./flow-dashboard.css";
 
 // ─── REEL-INSPIRED ANIMATIONS: count-up + sparkline ──────────────────────────
 // Animate an integer from 0 → target with an ease-out curve. Non-numeric values

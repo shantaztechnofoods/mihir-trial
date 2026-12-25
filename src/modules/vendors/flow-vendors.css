@@ -1,0 +1,30 @@
+/* Flow redesign (2026-12-24) for src/modules/vendors — design only: layout, hierarchy, colour tokens, motion.
+   Tokens come from src/shared/ui/flow/tokens.css; every use carries a literal fallback. */
+/* The shared .fk kit (surfaces, steps, fields, buttons, tables, dialogs) lives in src/shared/ui/flow/kit.css. */
+/* ── Vendors: numbers, then one card per supplier with its own colour block ──── */
+.fk-vendors .fk-kpis > :nth-child(3) .h-1\.5 { color: var(--k-am) !important; } .fk-vendors .fk-kpis > :nth-child(4) .h-1\.5 { color: var(--k-x) !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard { background: var(--k-s) !important; border: 1.5px solid var(--k-l) !important; border-radius: 6px !important; box-shadow: none !important; transition: transform .5s var(--k-sp), box-shadow .4s var(--k-out) !important; animation: fk-rise .55s var(--k-out) backwards; }
+html:not(#_) body #root .fk-vendors .fk-vcard:nth-child(2) { animation-delay: 60ms; } html:not(#_) body #root .fk-vendors .fk-vcard:nth-child(3) { animation-delay: 120ms; }
+html:not(#_) body #root .fk-vendors .fk-vcard:nth-child(4) { animation-delay: 180ms; } html:not(#_) body #root .fk-vendors .fk-vcard:nth-child(5) { animation-delay: 240ms; }
+html:not(#_) body #root .fk-vendors .fk-vcard:nth-child(n+6) { animation-delay: 300ms; }
+@media (hover: hover) { html:not(#_) body #root .fk-vendors .fk-vcard:hover { transform: translateY(-6px); box-shadow: var(--fl-lift-shadow, 0 18px 28px -18px rgb(16 35 28 / .45)) !important; } }
+html:not(#_) body #root .fk-vendors .fk-vcard:active { transform: scale(.985); }
+html:not(#_) body #root .fk-vendors .fk-vcard[aria-pressed="true"] { border-color: var(--k-k) !important; box-shadow: 0 0 0 1.5px var(--k-k) !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard > .h-0\.5 { display: none; }
+html:not(#_) body #root .fk-vendors .fk-vcard > .p-4 { padding: 18px !important; }
+.fk-vendors .fk-vcard .fk-tile { flex: none; width: 48px; height: 48px; margin-right: 12px; display: grid; place-items: center; border-radius: 4px; font: 800 24px/1 var(--k-d); background: var(--pc, #0B5D44); color: var(--pf, #FFFFFF); }
+.fk-vendors .fk-vcard:nth-child(8n+1) { --pc: #0B5D44; --pf: #FFFFFF; } .fk-vendors .fk-vcard:nth-child(8n+2) { --pc: #C93A22; --pf: #FFFFFF; }
+.fk-vendors .fk-vcard:nth-child(8n+3) { --pc: #FFB31A; --pf: #2B1C00; } .fk-vendors .fk-vcard:nth-child(8n+4) { --pc: #0F4C5C; --pf: #FFFFFF; }
+.fk-vendors .fk-vcard:nth-child(8n+5) { --pc: #F4A6B4; --pf: #43101D; } .fk-vendors .fk-vcard:nth-child(8n+6) { --pc: #8CC7E8; --pf: #0A2A3D; }
+.fk-vendors .fk-vcard:nth-child(8n+7) { --pc: #B5C334; --pf: #222703; } .fk-vendors .fk-vcard:nth-child(8n+8) { --pc: #7A1F2E; --pf: #FFFFFF; }
+html:not(#_) body #root .fk-vendors .fk-vname { font: 800 19px/1.1 var(--k-d) !important; letter-spacing: -.02em; color: var(--k-k) !important; margin-bottom: 4px !important; }
+html:not(#_) body #root .fk-vendors .fk-vname + div { font-size: 13px !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard :is([data-testid="vendor-ontime"], [data-testid="vendor-ontime-empty"]) { background: var(--k-bg) !important; border-radius: 4px !important; font-size: 13px !important; color: var(--k-m) !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard .h-1\.5 { height: 6px !important; border-radius: 0 !important; border: 0 !important; background: var(--k-u) !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard .h-1\.5 > div { border-radius: 0 !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard .flex-wrap > span { border-radius: 3px !important; border: 0 !important; background: var(--k-u) !important; color: var(--k-k) !important; font-size: 12.5px !important; font-weight: 600 !important; padding: 3px 8px !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard .border-t { border-top: 1.5px solid var(--k-l) !important; padding-top: 12px !important; gap: 8px !important; }
+html:not(#_) body #root .fk-vendors .fk-vcard .border-t > button { min-width: 44px; min-height: 44px; border-radius: 4px !important; }
+/* the open vendor */
+html:not(#_) body #root .fk-vendors .sticky.self-start { background: var(--k-s) !important; border: 1.5px solid var(--k-k) !important; border-radius: 6px !important; box-shadow: none !important; animation: fk-slide .5s var(--k-out) backwards; }
+html:not(#_) body #root .fk-vendors .sticky.self-start .text-lg, html:not(#_) body #root .fk-vendors .sticky.self-start .text-base { font-family: var(--k-d) !important; font-weight: 800 !important; }

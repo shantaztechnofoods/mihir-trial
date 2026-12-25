@@ -20,6 +20,7 @@ import { archivedBomEntries } from "../../utils/archive.js";
 import { failReason } from "../../utils/failMessage.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import "./outward.css";
+import "./flow-outward.css";   // Flow redesign (2026-12-24): layout, steps and motion for this page
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
@@ -142,8 +143,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   const selStyle = { background: "var(--surface-input)", color: "var(--text)" };
 
   const OLabel = ({ text, req }) => (
-    <div className="text-[11px] font-medium tracking-tight mb-1.5"
-         style={{ color: "#2640B0" }}>
+    <div className="fk-label text-[11px] font-medium tracking-tight mb-1.5"
+         style={{ color: "var(--fl-ink, #10231C)" }}>
       {text}{req && <span className="text-red-400 ml-0.5">*</span>}
     </div>
   );
@@ -490,17 +491,17 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
   };
 
   return (
-    <div className={embedded ? "" : "flex-1 overflow-y-auto"}>
+    <div className={embedded ? "fk fk-outward fk-embed" : "fk fk-outward flex-1 overflow-y-auto"}>
 
       {/* Serial Number Modal */}
       {serialModal && bomDefs?.[serialModal] && (
-        <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center" data-serial-sheet="" style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[75] flex items-center justify-center" data-serial-sheet="" style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => { if (e.target === e.currentTarget && !pendingSerial.trim()) closeSerialSheet(); }}>
-          <div role="dialog" aria-modal="true" aria-label={`Enter serial for ${serialModal}`} className="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
-            <div className="px-6 py-5" style={{ borderBottom: "1px solid rgba(17,24,39,0.08)", background: "rgba(17,24,39,0.03)" }}>
+          <div role="dialog" aria-modal="true" aria-label={`Enter serial for ${serialModal}`} className="bg-white rounded-2xl w-full max-w-md mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgb(var(--fl-shade, 16 35 28) / 0.18)", animation: "slideUp 0.25s ease both" }}>
+            <div className="px-6 py-5" style={{ borderBottom: "1px solid var(--fl-line, #C3CFC7)", background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
-                     style={{ background: bomDefs[serialModal].color + "22", border: `1px solid ${bomDefs[serialModal].color}55` }}>
+                     style={{ background: `color-mix(in srgb, ${bomDefs[serialModal].color} 19%, transparent)`, border: `1px solid color-mix(in srgb, ${bomDefs[serialModal].color} 47%, transparent)` }}>
                   {serialModal}
                 </div>
                 <div>
@@ -534,7 +535,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                   onKeyDown={(e) => e.key === "Enter" && confirmSerial()}
                   placeholder="e.g. SHT-KM10-2024-001"
                   className="w-full bg-slate-50 border rounded-xl px-4 py-2.5 text-sm placeholder-slate-400 outline-none transition-all"
-                  style={{ borderColor: serialErr ? "rgba(239,68,68,0.5)" : "rgba(17,24,39,0.10)", fontFamily: "'Inter',system-ui,sans-serif" }}
+                  style={{ borderColor: serialErr ? "color-mix(in srgb, var(--fl-stuck, #B93420) 65%, transparent)" : "var(--fl-line, #C3CFC7)", fontFamily: "'Inter',system-ui,sans-serif" }}
                 />
                 {serialErr && <div className="text-[11px] text-red-400 mt-1.5">{serialErr}</div>}
                 <div className="text-[10px] text-slate-600 mt-1.5">This serial number will track the machine through all production stages.</div>
@@ -546,7 +547,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                 </button>
                 <button onClick={confirmSerial}
                         className="flex-1 py-2.5 rounded-xl text-sm font-bold text-white transition-all"
-                        style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                        style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
                   Proceed to Issue →
                 </button>
               </div>
@@ -560,7 +561,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
       {/* 2026-06-02d — BOM action toast (Duplicate / Delete result) */}
       {bomActionToast && (
         <div className="fixed bottom-6 right-6 z-[65] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
-             style={{ background: "var(--surface-raised)", border: "1px solid rgba(46, 80, 214,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
+             style={{ background: "var(--surface-raised)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 59%, transparent)", boxShadow: "0 20px 60px rgb(var(--fl-shade, 16 35 28) / 0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg">📋</span>
           <div>
             <div className="text-xs font-bold text-slate-900">{bomActionToast.text}</div>
@@ -572,13 +573,13 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
       {/* 2026-06-02d — Safe BOM archive confirmation (2026-11-05: archive, never delete) */}
       {confirmDeleteBOM && (
-        <div className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[85] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && setConfirmDeleteBOM(null)}>
           <div className="w-full max-w-md rounded-2xl overflow-hidden"
-               style={{ background: "var(--surface-elevated)", border: `1px solid ${confirmDeleteBOM.info.canDelete ? "rgba(239,68,68,0.4)" : "rgba(245,158,11,0.4)"}`, boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
+               style={{ background: "var(--surface-elevated)", border: `1px solid ${confirmDeleteBOM.info.canDelete ? "color-mix(in srgb, var(--fl-stuck, #B93420) 52%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 52%, transparent)"}`, boxShadow: "0 40px 80px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
             <div className="px-5 py-4 border-b border-slate-200"
-                 style={{ background: confirmDeleteBOM.info.canDelete ? "rgba(239,68,68,0.06)" : "rgba(245,158,11,0.06)" }}>
+                 style={{ background: confirmDeleteBOM.info.canDelete ? "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)" }}>
               <div className={`text-sm font-black ${confirmDeleteBOM.info.canDelete ? "text-red-400" : "text-amber-300"}`}>
                 {confirmDeleteBOM.info.canDelete ? `Archive BOM '${confirmDeleteBOM.key}'?` : "⚠ Cannot Archive BOM"}
               </div>
@@ -592,7 +593,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                   <div className="text-slate-500">
                     This BOM has <span className="font-bold text-slate-900">{confirmDeleteBOM.info.active.length}</span> active production build{confirmDeleteBOM.info.active.length !== 1 ? "s" : ""} past the rack stage. Complete or cancel them first, then archive.
                   </div>
-                  <div className="max-h-32 overflow-y-auto rounded-lg" style={{ background: "#f8f9fb", border: "1px solid rgba(17,24,39,0.04)" }}>
+                  <div className="max-h-32 overflow-y-auto rounded-lg" style={{ background: "var(--fl-bg, #E9EEEA)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                     {confirmDeleteBOM.info.active.slice(0, 10).map((m) => (
                       <div key={m.id} className="px-3 py-1.5 text-[10px] flex items-center justify-between border-b border-slate-200 last:border-0">
                         <span className="font-mono font-bold text-slate-900">{m.serialNo || "(no serial)"}</span>
@@ -634,7 +635,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                 </>
               )}
             </div>
-            <div className="px-5 py-4 border-t border-slate-200 flex items-center gap-2" style={{ background: "#f8f9fb" }}>
+            <div className="px-5 py-4 border-t border-slate-200 flex items-center gap-2" style={{ background: "var(--fl-bg, #E9EEEA)" }}>
               <button autoFocus onClick={() => setConfirmDeleteBOM(null)}
                       className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
                 Cancel
@@ -664,7 +665,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                             }
                           }}
                         className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-4 py-1.5 text-white border transition-all"
-                        style={{ background: "#b45309", borderColor: "rgba(217,119,6,0.5)", color: "#ffffff" }}>
+                        style={{ background: "var(--fl-amber, #FFB31A)", borderColor: "color-mix(in srgb, var(--fl-amber, #FFB31A) 65%, transparent)", color: "var(--fl-on-amber, #2B1C00)" }}>
                   <LeadIcon e="🗄" />Archive BOM
                 </button>
               )}
@@ -675,12 +676,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
       {/* Feature 3: confirm-then-remove rack build modal */}
       {removeRackConfirm && (
-        <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[80] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && setRemoveRackConfirm(null)}>
           <div className="w-full max-w-sm rounded-2xl overflow-hidden"
-               style={{ background: "var(--surface-elevated)", border: "1px solid rgba(239,68,68,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
-            <div className="px-5 py-4 border-b border-slate-200" style={{ background: "rgba(239,68,68,0.06)" }}>
+               style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 52%, transparent)", boxShadow: "0 40px 80px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
+            <div className="px-5 py-4 border-b border-slate-200" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)" }}>
               <div className="text-sm font-black text-red-400"><LeadIcon e="🗑" />Remove Machine From Rack?</div>
               <div className="text-[10px] text-slate-500 mt-0.5">
                 {removeRackConfirm.bomKey}{removeRackConfirm.serialNo ? ` · S/N ${removeRackConfirm.serialNo}` : ""}
@@ -696,7 +697,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
               </ul>
               <div className="text-[10px] text-slate-500 pt-1">This action cannot be undone.</div>
             </div>
-            <div className="px-5 py-4 border-t border-slate-200 flex gap-2" style={{ background: "#f8f9fb" }}>
+            <div className="px-5 py-4 border-t border-slate-200 flex gap-2" style={{ background: "var(--fl-bg, #E9EEEA)" }}>
               <button autoFocus
                       onClick={() => setRemoveRackConfirm(null)}
                       className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all">
@@ -718,7 +719,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                           }
                         }}
                       className="inline-flex items-center gap-1.5 text-[11px] font-bold rounded-lg px-4 py-1.5 text-white border transition-all"
-                      style={{ background: "#b91c1c", borderColor: "rgba(239,68,68,0.5)", color: "#ffffff" }}>
+                      style={{ background: "var(--fl-stuck, #B93420)", borderColor: "color-mix(in srgb, var(--fl-stuck, #B93420) 65%, transparent)", color: "var(--fl-on-stuck, #FFFFFF)" }}>
                 <LeadIcon e="🗑" />Remove
               </button>
             </div>
@@ -779,15 +780,15 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
       {/* Create BOM Modal */}
       {showCreate && (
-        <div className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[75] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && setShowCreate(false)}>
           <div ref={createDialogRef} role="dialog" aria-modal="true" aria-label="Create new BOM" data-create-bom-dialog
                className="bg-white rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col"
-               style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", maxHeight: "90vh", animation: "slideUp 0.25s ease both" }}>
-            <div className="px-6 py-4 flex items-center justify-between flex-shrink-0" style={{ borderBottom: "1px solid rgba(17,24,39,0.08)" }}>
+               style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgb(var(--fl-shade, 16 35 28) / 0.18)", maxHeight: "90vh", animation: "slideUp 0.25s ease both" }}>
+            <div className="px-6 py-4 flex items-center justify-between flex-shrink-0" style={{ borderBottom: "1px solid var(--fl-line, #C3CFC7)" }}>
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base" style={{ background: "rgba(46, 80, 214,0.15)" }}>📋</div>
+                <div className="w-9 h-9 rounded-xl flex items-center justify-center text-base" style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 27%, transparent)" }}>📋</div>
                 <div>
                   <div className="text-sm font-black text-slate-900">Create New BOM</div>
                   <div className="text-[10px] text-slate-500 mt-0.5">Define a new machine model with components and rack capacity</div>
@@ -819,13 +820,13 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
               <BomPhotoField value={createPhoto} onChange={setCreatePhoto} />
 
               {/* Migration 041 — department durations for this model */}
-              <div className="rounded-xl p-4" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+              <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                 <div className="text-[10px] font-medium text-slate-500 uppercase tracking-wide mb-1">Department Durations</div>
                 <div className="text-[10px] text-slate-600 mb-3">Deadline for each department on every machine of this model. Outward copies these onto the machine without asking again.</div>
                 <DeptDurationFields value={createDurations} onChange={(v) => { setCreateDurations(v); setCreateErr(""); }} />
               </div>
 
-              <div className="rounded-xl p-4" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+              <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                 {/* Paste from Excel sits beside the Components heading; its
                     open panel is w-full so flex-wrap drops it onto its own line. */}
                 <div className="flex items-center justify-between gap-2 flex-wrap mb-3">
@@ -840,7 +841,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                       const inv = findItem(ci.code);
                       return (
                         <div key={ci.code} className="grid items-center gap-2 px-3 py-2 rounded-lg"
-                             style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.04)", gridTemplateColumns: "var(--bom-create-cols, minmax(0,1fr) 120px 100px 40px)" }}>
+                             style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)", gridTemplateColumns: "var(--bom-create-cols, minmax(0,1fr) 120px 100px 40px)" }}>
                           <div>
                             <div className="text-[11px] font-semibold text-slate-900">{inv?.name || ci.code}</div>
                             <div className="flex items-center gap-2 mt-0.5">
@@ -850,9 +851,9 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                                       title="Check points for this BOM"
                                       className="text-[9px] font-bold px-1.5 py-0.5 rounded transition-all"
                                       style={{
-                                        background: (ci.checkPoints || []).length ? "rgba(217,119,6,0.12)" : "rgba(17,24,39,0.05)",
-                                        color:      (ci.checkPoints || []).length ? "#b45309" : "#64748b",
-                                        border:     `1px solid ${(ci.checkPoints || []).length ? "rgba(217,119,6,0.3)" : "rgba(17,24,39,0.12)"}`,
+                                        background: (ci.checkPoints || []).length ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 22%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 5%, transparent)",
+                                        color:      (ci.checkPoints || []).length ? "var(--fl-warn, #8A5A00)" : "var(--fl-muted, #4C6057)",
+                                        border:     `1px solid ${(ci.checkPoints || []).length ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" : "var(--fl-line, #C3CFC7)"}`,
                                       }}>
                                 <LeadIcon e="✅" />{(ci.checkPoints || []).length || "+"}
                               </button>
@@ -895,7 +896,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                   );
                 })()}
 
-                <div className="flex items-center gap-2 flex-wrap pt-2" style={{ borderTop: "1px dashed rgba(17,24,39,0.10)" }}>
+                <div className="flex items-center gap-2 flex-wrap pt-2" style={{ borderTop: "1px dashed var(--fl-line, #C3CFC7)" }}>
                   <div className="flex-1 min-w-[200px] mt-2">
                     <ItemSearchSelect
                       items={allFlat}
@@ -913,12 +914,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                     style={{ fontFamily: "'Inter',system-ui,sans-serif" }} />
                   <button onClick={addCreateItem}
                     className="px-4 py-2 rounded-lg text-xs font-bold text-white mt-2"
-                    style={{ background: "#2640B0", color: "#ffffff" }}>+ Add</button>
+                    style={{ background: "var(--fl-action, #0B5D44)", color: "var(--fl-on-action, #FFFFFF)" }}>+ Add</button>
                 </div>
               </div>
 
               {onSetJoinPair && (
-                <div className="rounded-xl p-4" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+                <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                   <BomJoinPairSelect bomKey={createForm.key.trim().toUpperCase().replace(/\s+/g, "-")} bomDefs={bomDefs} value={createJoinPair} onChange={setCreateJoinPair} id="create-bom-join-pair" />
                 </div>
               )}
@@ -928,7 +929,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                   once the BOM row exists so each template lands with the real
                   bomKey. Hidden when the user lacks machines.configDept. */}
               {canConfigChecklist && (
-                <div className="rounded-xl p-4" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+                <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                   <div className="flex items-center justify-between mb-3">
                     <div className="text-[10px] font-medium text-slate-500 uppercase tracking-wide">
                       Department Checklists (optional) {createChecklists.length ? `· ${createChecklists.length} set` : ""}
@@ -945,21 +946,21 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
               {createErr && (
                 <div className="px-3 py-2 rounded-lg text-[11px] text-red-300"
-                     style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)" }}>
                   <LeadIcon e="⚠" />{createErr}
                 </div>
               )}
             </div>
 
-            <div className="px-6 py-4 flex gap-2 flex-shrink-0" style={{ borderTop: "1px solid rgba(17,24,39,0.08)", background: "#f8f9fb" }}>
+            <div className="px-6 py-4 flex gap-2 flex-shrink-0" style={{ borderTop: "1px solid var(--fl-line, #C3CFC7)", background: "var(--fl-bg, #E9EEEA)" }}>
               <button onClick={() => setShowCreate(false)}
                 className="flex-1 py-2.5 rounded-xl text-xs font-bold text-slate-600 hover:text-slate-900 transition-all"
-                style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
+                style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--border-rim)" }}>
                 Cancel
               </button>
               <button onClick={submitCreateBOM}
                 className="flex-1 py-2.5 rounded-xl text-xs font-black text-slate-900 transition-all"
-                style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
                 ✓ Create BOM
               </button>
             </div>
@@ -969,7 +970,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
       <PageToastLive>{toast && (
         <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
-             style={{ background: "var(--surface-raised)", border: "1px solid rgba(217, 119, 6,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
+             style={{ background: "var(--surface-raised)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 59%, transparent)", boxShadow: "0 20px 60px rgb(var(--fl-shade, 16 35 28) / 0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg">📤</span>
           <div>
             <div className="text-xs font-black text-slate-900">{toast.text}</div>
@@ -981,23 +982,23 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
       {!embedded && <Topbar title="Outward" subtitle="BOM issue & material issue" />}
 
-      <div className={embedded ? "" : "p-6 space-y-6"}>
+      <div className={embedded ? "" : "fk-body p-6 space-y-6"}>
+        {!embedded && <p className="fk-help fk-rise">Give material out of the store. Open a BOM to issue all parts of one machine, or issue a single item below.</p>}
 
         {/* ── BOM Cards ── */}
-        <div>
-          <div className="flex items-center gap-2 mb-4">
-            <h2 className="text-sm font-extrabold text-slate-900"><LeadIcon e="📤" />BOM Outward</h2>
+        <div className={embedded ? undefined : "fk-rise"} style={embedded ? undefined : { "--n": 1 }}>
+          <div className="fk-sec-head flex items-center gap-2 mb-4">
+            <h2 className="fk-h text-sm font-extrabold text-slate-900"><LeadIcon e="📤" />BOM Outward</h2>
             <span className="text-[10px] font-bold text-amber-700 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-full">{countOf(boms.length, "BOM")}</span>
             <div className="flex-1" />
             {canDo("outward","editBOM") && onCreateBOM && (
               <button ref={createOpenerRef} onClick={openCreateBOM}
-                className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-white transition-all"
-                style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                className="fk-quiet text-[11px] font-bold px-3 py-1.5 rounded-lg transition-all">
                 + New BOM
               </button>
             )}
           </div>
-          <div className={embedded ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]" : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"}>
+          <div className={embedded ? "grid gap-2 grid-cols-[repeat(auto-fill,minmax(210px,1fr))]" : "fk-bomgrid grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"}>
             {boms.map(([bomKey, bom]) => {
               const units     = bomUnits[bomKey] || 1;
               const bomLines  = cleanRows(bom.items);   // 2026-12-09 (H2): null-safe (missing items / null lines)
@@ -1025,7 +1026,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                         {actionsKey === bomKey && (
                           <div role="menu" onMouseDown={(e) => e.stopPropagation()}
                                className={`absolute right-0 ${actionsUp ? "bottom-full mb-1" : "top-full mt-1"} z-30 w-44 rounded-lg overflow-hidden`}
-                               style={{ background: "var(--surface-elevated)", border: "1px solid var(--border-rim)", boxShadow: "0 24px 60px rgba(17,24,39,0.18)" }}>
+                               style={{ background: "var(--surface-elevated)", border: "1px solid var(--border-rim)", boxShadow: "0 24px 60px rgb(var(--fl-shade, 16 35 28) / 0.18)" }}>
                             <button onClick={() => { setActionsKey(null); if (canDo("outward","bom")) openBomFlow(); }}
                                     className="w-full text-left px-3 py-2 text-[11px] font-bold text-slate-500 hover:bg-slate-50 hover:text-slate-900 transition-all flex items-center gap-2">
                               <span>📤</span>Open BOM (Issue)
@@ -1125,20 +1126,20 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                      role="button" tabIndex={canDo("outward","bom") ? 0 : -1} aria-disabled={!canDo("outward","bom") || undefined}
                      aria-label={`Open BOM ${bomKey}`} data-bom-card={bomKey}
                      onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
-                     className={`section-card transition-all duration-200 group relative ${canDo("outward","bom") ? "cursor-pointer hover:bg-slate-50" : "opacity-60 cursor-not-allowed"}`}
+                     className={`fk-bomcard section-card transition-all duration-200 group relative ${canDo("outward","bom") ? "cursor-pointer hover:bg-slate-50" : "opacity-60 cursor-not-allowed"}`}
                      style={{ fontWeight: "inherit", borderLeft: `4px solid ${bom.color}` }}
-                     onMouseEnter={(e) => { e.currentTarget.style.boxShadow = `0 4px 16px ${bom.color}18`; }}
+                     onMouseEnter={(e) => { e.currentTarget.style.boxShadow = `0 4px 16px color-mix(in srgb, ${bom.color} 13%, transparent)`; }}
                      onMouseLeave={(e) => { e.currentTarget.style.boxShadow = "none"; }}>
                   <div className="p-4">
                     <div className="flex flex-wrap items-center gap-3">
-                      <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
-                           style={{ background: bom.color + "22", border: `1px solid ${bom.color}50` }}>{bomKey}</div>
+                      <div className="fk-tile w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
+                           style={{ background: `color-mix(in srgb, ${bom.color} 19%, transparent)`, border: `1px solid color-mix(in srgb, ${bom.color} 44%, transparent)` }}>{bomKey}</div>
                       <div className="flex-1 min-w-[7rem] break-words">
                         <div className="text-sm font-bold text-slate-900">{bomKey}</div>
                         <div className="text-[10px] text-slate-500">{bom.label}</div>
                       </div>
                       <span className="text-[9px] font-bold px-2 py-0.5 rounded-full flex-shrink-0"
-                            style={{ background: allFeas ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.12)", color: allFeas ? "#15803d" : "#dc2626", border: `1px solid ${allFeas ? "rgba(34,197,94,0.25)" : "rgba(239,68,68,0.25)"}` }}>
+                            style={{ background: allFeas ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 22%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 22%, transparent)", color: allFeas ? "var(--fl-ok, #0B5D44)" : "var(--fl-stuck, #B93420)", border: `1px solid ${allFeas ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 33%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)"}` }}>
                         {feasibleN}/{bomLines.length} ready
                       </span>
                       {actionsMenu}
@@ -1148,7 +1149,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                         const inv = findItem(code); const ok = inv && inv.stock >= qty * units;
                         return (
                           <span key={code} className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full"
-                                style={{ background: ok ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)", color: ok ? "#15803d" : "#dc2626", border: `1px solid ${ok ? "rgba(34,197,94,0.2)" : "rgba(239,68,68,0.2)"}` }}>
+                                style={{ background: ok ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 18%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)", color: ok ? "var(--fl-ok, #0B5D44)" : "var(--fl-stuck, #B93420)", border: `1px solid ${ok ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)"}` }}>
                             {code} {inv ? `(${inv.stock})` : ""}
                           </span>
                         );
@@ -1163,11 +1164,11 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                           Active Builds. */}
                       {noRackTracking && (
                         <span className="text-[8.5px] font-bold px-1.5 py-0.5 rounded-full"
-                              style={{ background: "rgba(139,92,246,0.12)", color: "#6d28d9", border: "1px solid rgba(139,92,246,0.3)" }}>
+                              style={{ background: "color-mix(in srgb, var(--fl-info, #0F4C5C) 22%, transparent)", color: "#6d28d9", border: "1px solid color-mix(in srgb, var(--fl-info, #0F4C5C) 39%, transparent)" }}>
                           ▶ Direct production
                         </span>
                       )}
-                      <span className="text-[10px] font-bold text-blue-400 group-hover:text-blue-300 transition-colors ml-auto">Open BOM →</span>
+                      <span className="fk-go text-[10px] font-bold text-blue-400 group-hover:text-blue-300 transition-colors ml-auto">Open BOM →</span>
                     </div>
                   </div>
                 </div>
@@ -1196,8 +1197,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
         {/* ── Pending Stock banner ── */}
         {!embedded && pendingLog && pendingLog.length > 0 && (
-          <div className="flex items-center gap-4 px-5 py-3.5 rounded-xl"
-               style={{ background: "rgba(217, 119, 6,0.06)", border: "1px solid rgba(217, 119, 6,0.22)" }}>
+          <div className="fk-note fk-rise flex items-center gap-4 px-5 py-3.5 rounded-xl"
+               style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>
             <span className="text-xl flex-shrink-0">⏳</span>
             <div className="flex-1 min-w-0">
               <div className="text-xs font-bold text-amber-700">{pendingLog.length} item{pendingLog.length !== 1 ? "s" : ""} moved to Pending Stock</div>
@@ -1214,18 +1215,22 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
         {/* ── Manual Outward ── */}
         {!embedded && (
-        <div className="bg-white border border-slate-200 rounded-xl p-6">
-          <div className="flex items-center gap-2 mb-5">
+        <div className="fk-card fk-form fk-rise bg-white border border-slate-200 rounded-xl p-6" style={{ "--n": 2 }}>
+          <div className="fk-card-head flex items-center gap-2 mb-5">
             <h2 className="text-sm font-extrabold text-slate-900"><LeadIcon e="✋" />Manual Outward</h2>
             <span className="text-[10px] font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full">Ad-hoc Issue</span>
           </div>
           {manualDraftNote && (
             <div data-outward-draft-restored="" className="mb-4 px-3 py-2 rounded-lg text-[11px] font-semibold"
-                 style={{ background: "rgba(46,80,214,0.08)", color: "#2640B0", border: "1px solid rgba(46,80,214,0.25)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 14%, transparent)", color: "var(--fl-action-ink, #0B5D44)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 33%, transparent)" }}>
               {manualDraftNote}
             </div>
           )}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="fk-steps">
+            <div className="fk-step" style={{ "--n": 3 }}>
+            <div className="fk-step-n" aria-hidden="true">1</div>
+            <div className="fk-step-t">What are you giving?<span>Choose the item, then type how many go out.</span></div>
+            <div className="fk-step-f fk-two">
             <div data-manual-item="">
               <OLabel text="Select Item" req />
               <ItemSearchSelect ariaLabel="Item"
@@ -1243,6 +1248,12 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                      aria-label="Quantity" placeholder="Enter quantity" className={inpCls}
                      style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif" }} />
             </div>
+            </div>
+            </div>
+            <div className="fk-step" style={{ "--n": 4 }}>
+            <div className="fk-step-n" aria-hidden="true">2</div>
+            <div className="fk-step-t">Who is it for?<span>Write the department or machine, and a short reason.</span></div>
+            <div className="fk-step-f fk-two fk-even">
             <div>
               <OLabel text="Department / Machine" />
               <input value={manualDept} onChange={(e) => setManualDept(e.target.value)} aria-label="Department or machine" placeholder="e.g. Production, M-04" className={inpCls} />
@@ -1250,6 +1261,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             <div>
               <OLabel text="Notes" />
               <input value={manualNotes} onChange={(e) => setManualNotes(e.target.value)} aria-label="Notes" placeholder="e.g. Breakdown repair" className={inpCls} />
+            </div>
+            </div>
             </div>
           </div>
 
@@ -1259,8 +1272,8 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
             const newS = n > 0 ? roundQty(Math.max(0, inv.stock - n)) : null;
             const sufficient = !n || inv.stock >= n;
             return (
-              <div className="mt-4 p-4 rounded-xl grid grid-cols-3 gap-3"
-                   style={{ background: sufficient ? "rgba(17,24,39,0.03)" : "rgba(239,68,68,0.04)", border: sufficient ? "1px solid rgba(17,24,39,0.08)" : "1px solid rgba(239,68,68,0.3)" }}>
+              <div className="fk-preview fk-preview-nums mt-4 p-4 rounded-xl grid grid-cols-3 gap-3"
+                   style={{ background: sufficient ? "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 8%, transparent)", border: sufficient ? "1px solid var(--fl-line, #C3CFC7)" : "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                 <div>
                   <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.06em] mb-1">Current</div>
                   <div className={`text-xl font-black font-mono ${statusConfig[inv.status].text}`} style={{ fontFamily: "'Inter',system-ui,sans-serif" }}>
@@ -1285,17 +1298,17 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
           {manualError && (
             <div className="mt-3 p-3 rounded-xl text-[10px] text-red-400 font-bold"
-                 style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.3)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
               <LeadIcon e="⚠" />{manualError}
             </div>
           )}
 
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="fk-actions mt-5 flex justify-end gap-2">
             <Btn variant="ghost" size="sm" onClick={() => { setManualCode(""); setManualQty(""); setManualDept(""); setManualNotes(""); setManualError(""); setManualDraftNote(""); clearOutwardDraft(draftStorage(), userKey); }}>Clear</Btn>
             {canDo("outward","manual") && (
               <button onClick={handleManualSubmit} disabled={manualBusy}
-                      className="relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-white border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ background: "#B45309", borderColor: "rgba(217, 119, 6,0.5)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                      className="fk-primary relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-white border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ background: "var(--fl-action, #0B5D44)", borderColor: "var(--fl-action, #0B5D44)", color: "var(--fl-on-action, #FFFFFF)" }}>
                 {manualBusy ? <><LeadIcon e="⏳" />Issuing…</> : <><LeadIcon e="📤" />Issue Stock</>}
                 {/* motion3: ✓ after a manual issue (its "Issued: …" toast) */}
                 <SuccessTick on={toast && /^Issued: /.test(toast.text) ? toast : null} />
@@ -1308,10 +1321,10 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
 
         {/* ── Outward History ── */}
         {!embedded && outwardLog && outwardLog.length > 0 && (
-          <div className="section-card p-5">
-            <SectionHeader><LeadIcon e="📋" />Outward History</SectionHeader>
+          <div className="fk-card fk-log fk-rise section-card p-5" style={{ "--n": 5 }}>
+            <div className="fk-card-head"><SectionHeader><LeadIcon e="📋" />Outward History</SectionHeader></div>
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="fk-table fk-stack w-full">
                 <thead><tr className="border-b border-slate-200">
                   {["Date","Type","Ref","Details","Qty","Note"].map((h) => (
                     <th key={h} className="text-left text-[10px] font-bold text-slate-600 uppercase tracking-wide px-4 py-2">{h}</th>
@@ -1324,7 +1337,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                       <td className="px-4 py-2 text-[10px] text-slate-500 font-mono">{displayDay(entry.date)}</td>
                       <td className="px-4 py-2">
                         <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                              style={{ background: entry.type === "bom" ? "rgba(217, 119, 6,0.1)" : "rgba(46, 80, 214,0.1)", color: entry.type === "bom" ? "#B45309" : "#2640B0", border: `1px solid ${entry.type === "bom" ? "rgba(217, 119, 6,0.2)" : "rgba(46, 80, 214,0.2)"}` }}>
+                              style={{ background: entry.type === "bom" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)" : "color-mix(in srgb, var(--fl-action, #0B5D44) 18%, transparent)", color: entry.type === "bom" ? "var(--fl-warn, #8A5A00)" : "var(--fl-action-ink, #0B5D44)", border: `1px solid ${entry.type === "bom" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" : "color-mix(in srgb, var(--fl-action, #0B5D44) 30%, transparent)"}` }}>
                           {entry.type === "bom" ? "BOM" : "Manual"}
                         </span>
                       </td>
@@ -1342,7 +1355,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
                           return (
                             <span title={title}
                                   className="ml-2 text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                                  style={{ background: "rgba(217, 119, 6,0.1)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+                                  style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)", color: "var(--fl-warn, #8A5A00)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" }}>
                               <LeadIcon e="🔒" />{crit.length} critical
                             </span>
                           );

@@ -1,0 +1,152 @@
+/* FLOW kit — the shared parts of the stock screens (Item Master, Inward, Outward, Pending Stock, Vendors, BOM).
+   Everything is scoped under .fk. It was one copy per module stylesheet until 2026-12-24; it now loads once,
+   with the global Flow files, so every module's own flow-*.css (loaded later, with its page) can still override it.
+   Tokens come from ./tokens.css; every use carries a literal fallback. */
+.fk {
+  --k-s: var(--fl-surface, #FBFCFB); --k-bg: var(--fl-bg, #E9EEEA); --k-u: var(--fl-sunk, #DCE4DE);
+  --k-k: var(--fl-ink, #10231C); --k-m: var(--fl-muted, #4C6057); --k-l: var(--fl-line, #C3CFC7);
+  --k-a: var(--fl-action, #0B5D44); --k-oa: var(--fl-on-action, #FFFFFF); --k-ai: var(--fl-action-ink, #0B5D44);
+  --k-x: var(--fl-stuck, #B93420); --k-am: var(--fl-amber, #FFB31A); --k-oam: var(--fl-on-amber, #2B1C00);
+  --k-ok: var(--fl-ok, #0B5D44); --k-w: var(--fl-warn, #8A5A00);
+  --k-out: var(--fl-out, cubic-bezier(.2,.85,.25,1)); --k-sp: var(--fl-spring, cubic-bezier(.3,1.5,.5,1));
+  --k-d: var(--fl-display, Archivo, 'Inter', system-ui, sans-serif);
+  --k-wipe: color-mix(in srgb, var(--k-a) 9%, transparent);
+  color: var(--k-k);
+}
+@keyframes fk-rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes fk-pop { from { opacity: 0; transform: scale(.6); } }
+@keyframes fk-dlg { from { opacity: 0; transform: translateY(40px) scale(.94); } }
+@keyframes fk-slide { from { opacity: 0; transform: translateX(26px); } }
+@keyframes fk-grow { from { transform: scaleX(0); } }
+.fk .fk-rise, .fk.fk-rise { animation: fk-rise .55s var(--k-out) backwards !important; animation-delay: calc(min(var(--n, 0), 7) * 60ms) !important; }
+
+/* page body + the one helper sentence */
+html:not(#_) body #root .fk .fk-body { padding: clamp(16px, 2.4vw, 32px) clamp(14px, 2.6vw, 36px) 96px; max-width: 1480px; }
+.fk .fk-help { font-size: 15px; line-height: 1.45; color: var(--k-m); max-width: 68ch; margin: 0; }
+.fk .fk-help b { color: var(--k-k); font-weight: 650; }
+
+/* surfaces: flat paper, 1.5px line, 6px corners, no glass */
+html:not(#_) body #root .fk .fk-card, html:not(#_) body #root .fk .section-card, html:not(#_) body #root .fk .bg-white.border {
+  background: var(--k-s) !important; border: 1.5px solid var(--k-l) !important; border-radius: 6px !important;
+  box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background-image: none !important;
+}
+html:not(#_) body #root .fk .fk-card::before, html:not(#_) body #root .fk .fk-card::after, html:not(#_) body #root .fk .section-card::before, html:not(#_) body #root .fk .section-card::after { display: none !important; }
+html:not(#_) body #root .fk .rounded-xl, html:not(#_) body #root .fk .rounded-2xl, html:not(#_) body #root .fk .rounded-3xl { border-radius: 6px !important; }
+html:not(#_) body #root .fk .rounded-lg, html:not(#_) body #root .fk .rounded-md, html:not(#_) body #root .fk .rounded { border-radius: 4px !important; }
+html:not(#_) body #root .fk span.rounded-full:not(:empty) { border-radius: 3px !important; }
+html:not(#_) body #root .fk .fk-card-head h2, html:not(#_) body #root .fk .fk-h { font-family: var(--k-d) !important; font-weight: 800 !important; font-size: clamp(18px, 1.7vw, 22px) !important; letter-spacing: -.02em !important; line-height: 1.05 !important; color: var(--k-k) !important; margin: 0; }
+html:not(#_) body #root .fk .fk-num { font-family: var(--k-d) !important; font-weight: 800 !important; letter-spacing: -.02em !important; line-height: 1 !important; font-variant-numeric: tabular-nums; }
+
+/* colour means status or identity only */
+html:not(#_) body #root .fk :is(.text-blue-300, .text-blue-400, .text-blue-500, .text-blue-600, .text-blue-700) { color: var(--k-ai) !important; }
+html:not(#_) body #root .fk :is(.text-green-400, .text-green-500, .text-green-600, .text-green-700, .text-emerald-400, .text-emerald-500, .text-emerald-600) { color: var(--k-ok) !important; }
+html:not(#_) body #root .fk :is(.text-amber-300, .text-amber-500, .text-amber-600, .text-amber-700, .text-orange-600) { color: var(--k-w) !important; }
+html:not(#_) body #root .fk :is(.text-red-400, .text-red-500, .text-red-600, .text-red-700) { color: var(--k-x) !important; }
+html:not(#_) body #root .fk :is(.text-slate-900, .text-slate-800):not([style*="color:"]) { color: var(--k-k) !important; }
+html:not(#_) body #root .fk :is(.text-slate-400, .text-slate-500, .text-slate-600, .text-slate-700) { color: var(--k-m) !important; }
+html:not(#_) body #root .fk :is(.text-\[8px\], .text-\[8\.5px\], .text-\[9px\], .text-\[10px\], .text-\[10\.5px\], .text-\[11px\]) { font-size: 12px !important; }
+html:not(#_) body #root .fk .fk-err { font-size: 13px !important; font-weight: 650; color: var(--k-x) !important; }
+
+/* steps: a number, a plain question, then the fields */
+.fk .fk-steps { display: grid; gap: 0; }
+.fk .fk-step { display: grid; grid-template-columns: 40px minmax(0, 240px) minmax(0, 1fr); gap: 6px 20px; align-items: start; padding: 20px 0; border-top: 1.5px solid var(--k-l); animation: fk-slide .5s var(--k-out) backwards; animation-delay: calc(min(var(--n, 0), 7) * 60ms); }
+.fk .fk-step-n { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 4px; background: var(--k-am); color: var(--k-oam); font: 800 20px/1 var(--k-d); }
+.fk .fk-step-t { font: 800 18px/1.15 var(--k-d); letter-spacing: -.015em; color: var(--k-k); padding-top: 9px; }
+.fk .fk-step-t span { display: block; margin-top: 6px; font: 400 13px/1.4 'Inter', system-ui, sans-serif; letter-spacing: 0; color: var(--k-m); }
+.fk .fk-step-f { min-width: 0; display: grid; gap: 14px; }
+.fk .fk-step-f.fk-two { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+@media (max-width: 900px) {
+  .fk .fk-step { grid-template-columns: 40px minmax(0, 1fr); }
+  .fk .fk-step-f { grid-column: 1 / -1; }
+  .fk .fk-step-f.fk-two { grid-template-columns: minmax(0, 1fr); }
+  .fk .fk-step-t { padding-top: 2px; }
+}
+html:not(#_) body #root .fk .fk-step-f input:not([type=checkbox]):not([type=radio]), html:not(#_) body #root .fk .fk-step-f select { min-height: 48px !important; font-size: 16px !important; border-radius: 4px !important; }
+
+/* labels sit above every field, in plain ink */
+html:not(#_) body #root .fk .fk-label { font-size: 13px !important; font-weight: 650 !important; letter-spacing: 0 !important; margin-bottom: 6px !important; }
+/* quiet (second) buttons */
+html:not(#_) body #root .fk .fk-quiet { min-height: 44px; padding: 0 16px !important; border-radius: 4px !important; background: transparent !important; color: var(--k-k) !important; box-shadow: inset 0 0 0 1.5px var(--k-l) !important; border: 0 !important; font-size: 14px !important; font-weight: 650 !important; transition: transform .35s var(--k-sp), background-color .2s !important; }
+@media (hover: hover) { html:not(#_) body #root .fk .fk-quiet:hover { background: var(--k-u) !important; transform: translateY(-2px); } }
+html:not(#_) body #root .fk .fk-quiet:active { transform: scale(.96); }
+/* live preview: now, change, after as three big numbers */
+html:not(#_) body #root .fk .fk-preview { margin: 4px 0 20px 60px !important; border: 1.5px solid var(--k-l) !important; background: var(--k-bg) !important; border-radius: 6px !important; animation: fk-rise .45s var(--k-out) backwards; }
+html:not(#_) body #root .fk .fk-preview-nums .text-xl { font: 800 clamp(24px, 3vw, 36px)/1 var(--k-d) !important; letter-spacing: -.02em; }
+html:not(#_) body #root .fk .fk-preview-nums .text-xl > span { font: 600 13px/1 'Inter', system-ui, sans-serif !important; }
+html:not(#_) body #root .fk .fk-preview-nums .uppercase { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 600 !important; }
+@media (max-width: 900px) { html:not(#_) body #root .fk .fk-preview { margin-left: 0 !important; } }
+/* the one main action of the screen */
+html:not(#_) body #root .fk .fk-primary { min-height: 48px !important; padding: 0 24px !important; border-radius: 4px !important; font-size: 15px !important; font-weight: 700 !important; border: 0 !important; box-shadow: none !important; background-image: none !important; transition: transform .35s var(--k-sp), opacity .2s !important; }
+@media (hover: hover) { html:not(#_) body #root .fk .fk-primary:not(:disabled):hover { transform: translateY(-2px); } }
+html:not(#_) body #root .fk .fk-primary:not(:disabled):active { transform: scale(.96); transition-duration: .08s !important; }
+html:not(#_) body #root .fk .fk-actions { align-items: center; gap: 10px; padding-top: 20px; margin-top: 0 !important; border-top: 1.5px solid var(--k-l); }
+html:not(#_) body #root .fk .fk-actions > button:not(.fk-primary) { min-height: 48px; }
+@media (max-width: 640px) { html:not(#_) body #root .fk .fk-actions .fk-primary { flex: 1 1 auto; justify-content: center; } }
+/* phone: a log table becomes a list of small cards */
+@media (max-width: 767.98px) {
+  html:not(#_) body #root .fk table.fk-stack, html:not(#_) body #root .fk table.fk-stack tbody { display: block; width: 100%; }
+  html:not(#_) body #root .fk table.fk-stack thead { display: none; }
+  html:not(#_) body #root .fk table.fk-stack tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 12px 2px; }
+  html:not(#_) body #root .fk table.fk-stack td { display: block; padding: 0 !important; min-width: 0; overflow-wrap: anywhere; }
+  html:not(#_) body #root .fk table.fk-stack tr[data-more-rows] { display: block; }
+}
+
+/* tables: calm rows, a highlight that wipes in */
+html:not(#_) body #root .fk table.fk-table { border-collapse: collapse; }
+html:not(#_) body #root .fk table.fk-table thead tr { border-bottom: 1.5px solid var(--k-l) !important; background: transparent !important; }
+html:not(#_) body #root .fk table.fk-table th { font-size: 12px !important; font-weight: 700 !important; letter-spacing: .05em !important; color: var(--k-m) !important; padding: 10px 14px !important; white-space: nowrap; background: transparent !important; }
+html:not(#_) body #root .fk table.fk-table td { font-size: 14px !important; padding: 13px 14px !important; }
+html:not(#_) body #root .fk table.fk-table tbody tr { position: relative; border-bottom: 1.5px solid color-mix(in srgb, var(--k-l) 55%, transparent) !important; background: transparent !important; }
+html:not(#_) body #root .fk table.fk-table tbody tr:last-child { border-bottom: 0 !important; }
+html:not(#_) body #root .fk table.fk-table tbody tr:hover { background: transparent !important; box-shadow: none !important; }
+@media (hover: hover) and (pointer: fine) {
+  .fk table.fk-table tbody tr::after { content: ""; position: absolute; inset: 0; background: var(--k-wipe); transform: scaleX(0); transform-origin: left; transition: transform .45s var(--k-out); pointer-events: none; }
+  .fk table.fk-table tbody tr:hover::after { transform: none; }
+}
+
+/* a row of filters: one sunk track, a paper pill that slides to the chosen one */
+html:not(#_) body #root .fk .fk-seg { position: relative; display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0 !important; padding: 4px !important; background: var(--k-u) !important; border: 0 !important; border-radius: 4px !important; }
+.fk .fk-seg::before { content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc((100% - 8px) / var(--segs, 5)); background: var(--k-s); border-radius: 2px; transform: translateX(calc(var(--at, 0) * 100%)); transition: transform .5s var(--k-sp); }
+html:not(#_) body #root .fk .fk-seg > button { position: relative; min-height: 40px; padding: 0 14px !important; background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 2px !important; font-size: 13.5px !important; font-weight: 650 !important; color: var(--k-m) !important; white-space: nowrap; transition: color .2s !important; }
+html:not(#_) body #root .fk .fk-seg > button[aria-pressed="true"], html:not(#_) body #root .fk .fk-seg > button[aria-selected="true"] { color: var(--k-k) !important; }
+@media (hover: hover) { html:not(#_) body #root .fk .fk-seg > button:hover { color: var(--k-k) !important; } }
+@media (pointer: coarse) { html:not(#_) body #root .fk .fk-seg > button { min-height: 44px; padding: 0 6px !important; white-space: normal; line-height: 1.15; } }
+/* number tiles: a plain label and one big number */
+html:not(#_) body #root .fk .fk-kpis { gap: 14px !important; }
+html:not(#_) body #root .fk .fk-kpis .kpi-tile { padding: 18px !important; animation: fk-rise .55s var(--k-out) backwards !important; height: 100%; }
+html:not(#_) body #root .fk .fk-kpis > :nth-child(2) .kpi-tile, html:not(#_) body #root .fk .fk-kpis > .kpi-tile:nth-child(2) { animation-delay: 60ms !important; }
+html:not(#_) body #root .fk .fk-kpis > :nth-child(3) .kpi-tile, html:not(#_) body #root .fk .fk-kpis > .kpi-tile:nth-child(3) { animation-delay: 120ms !important; }
+html:not(#_) body #root .fk .fk-kpis > :nth-child(4) .kpi-tile, html:not(#_) body #root .fk .fk-kpis > .kpi-tile:nth-child(4) { animation-delay: 180ms !important; }
+html:not(#_) body #root .fk .fk-kpis > :nth-child(5) .kpi-tile, html:not(#_) body #root .fk .fk-kpis > .kpi-tile:nth-child(5) { animation-delay: 240ms !important; }
+html:not(#_) body #root .fk .fk-kpis .kpi-tile > div:first-child > div:first-child { text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; font-weight: 650 !important; color: var(--k-m) !important; }
+html:not(#_) body #root .fk .fk-kpis .kpi-value { font-size: clamp(30px, 3.4vw, 46px) !important; }
+html:not(#_) body #root .fk .fk-kpis .kpi-tile .w-9 { background: transparent !important; color: var(--k-m) !important; width: 24px; height: 24px; margin: 0 !important; }
+html:not(#_) body #root .fk .fk-kpis .kpi-tile .progress-bar { background: currentColor !important; border-radius: 0 !important; transform-origin: left; animation: fk-grow .7s .25s var(--k-out) backwards; }
+html:not(#_) body #root .fk .fk-kpis .kpi-tile .h-1\.5 { height: 6px !important; border-radius: 0 !important; background: var(--k-u) !important; color: var(--k-a); }
+html:not(#_) body #root .fk .fk-kpis button { border-radius: 6px !important; text-align: left; transition: transform .5s var(--k-sp) !important; }
+@media (hover: hover) { html:not(#_) body #root .fk .fk-kpis button:hover { transform: translateY(-6px); } }
+html:not(#_) body #root .fk .fk-kpis button:active { transform: scale(.98); }
+html:not(#_) body #root .fk .fk-kpis button[aria-pressed="true"] .kpi-tile { box-shadow: 0 0 0 2.5px var(--k-k) !important; }
+
+/* dialogs and sheets spring in; the page behind is dimmed, never blurred */
+html:not(#_) body #root .fk.modal-backdrop, html:not(#_) body #root .fk .modal-backdrop { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html:not(#_) body #root .fk .modal-backdrop > div, html:not(#_) body #root .fk.modal-backdrop > div { animation: fk-dlg .5s var(--k-sp) backwards !important; border-radius: 6px !important; border: 1.5px solid var(--k-l) !important; background: var(--k-s) !important; box-shadow: var(--fl-over-shadow, 0 28px 60px -22px rgb(16 35 28 / .5)) !important; }
+
+/* inside a dialog: a big plain title, numbered sections, labels in ink */
+html:not(#_) body #root .fk .fk-dlg-head, html:not(#_) body .fk.modal-backdrop .fk-dlg-head { background: transparent !important; border-bottom: 1.5px solid var(--k-l) !important; }
+html:not(#_) body #root .fk .fk-dlg-title, html:not(#_) body .fk.modal-backdrop .fk-dlg-title { font: 800 clamp(20px, 2.2vw, 26px)/1.05 var(--k-d) !important; letter-spacing: -.02em !important; color: var(--k-k) !important; }
+html:not(#_) body #root .fk .fk-dlg-title + div { font-size: 13px !important; margin-top: 6px !important; }
+.fk .fk-sect { display: flex; align-items: center; gap: 12px; font: 800 17px/1.1 var(--k-d); letter-spacing: -.015em; color: var(--k-k); padding-top: 6px; animation: fk-slide .5s var(--k-out) backwards; }
+.fk .fk-sect:not(:first-child) { margin-top: 10px; padding-top: 20px; border-top: 1.5px solid var(--k-l); }
+.fk .fk-sect > b { flex: none; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 4px; background: var(--k-am); color: var(--k-oam); font: 800 16px/1 var(--k-d); }
+html:not(#_) body #root .fk .fk-fields input:not([type=checkbox]):not([type=radio]):not([type=file]), html:not(#_) body #root .fk .fk-fields select { min-height: 46px !important; font-size: 15px !important; }
+html:not(#_) body #root .fk .modal-x { border-radius: 4px !important; width: 44px !important; height: 44px !important; background: transparent !important; color: var(--k-k) !important; transition: transform .35s var(--k-sp), background-color .2s !important; }
+@media (hover: hover) { html:not(#_) body #root .fk .modal-x:hover { background: var(--k-u) !important; transform: rotate(90deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fk .fk-rise, .fk.fk-rise, .fk .fk-step, .fk .modal-backdrop > div, .fk.modal-backdrop > div, .fk [class*="fk-"] { animation: none !important; transition: none !important; }
+  .fk table.fk-table tbody tr::after { display: none; }
+  html:not(#_) body #root .fk .fk-primary:hover, html:not(#_) body #root .fk .fk-primary:active { transform: none !important; }
+}
+html.wu-lite .fk .fk-rise, html.wu-lite .fk.fk-rise, html.wu-lite .fk .fk-step, html.wu-lite .fk .modal-backdrop > div, html.wu-lite .fk.modal-backdrop > div, html.wu-lite .fk [class*="fk-"] { animation: none !important; transition: none !important; }
+html.wu-lite .fk table.fk-table tbody tr::after { display: none; }

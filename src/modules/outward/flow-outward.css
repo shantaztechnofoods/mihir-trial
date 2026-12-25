@@ -1,0 +1,55 @@
+/* Flow redesign (2026-12-24) for src/modules/outward — design only: layout, hierarchy, colour tokens, motion.
+   Tokens come from src/shared/ui/flow/tokens.css; every use carries a literal fallback. */
+/* The shared .fk kit (surfaces, steps, fields, buttons, tables, dialogs) lives in src/shared/ui/flow/kit.css. */
+/* ── Outward: BOM cards first, then one calm manual form, then the history ───── */
+.fk-outward:not(.fk-embed) .fk-sec-head { margin-bottom: 14px !important; }
+html:not(#_) body #root .fk-outward:not(.fk-embed) .fk-sec-head > span { border-radius: 3px !important; background: var(--k-u) !important; border: 0 !important; color: var(--k-k) !important; font-size: 13px !important; padding: 3px 9px !important; }
+
+/* BOM card: an identity colour block, a big name, readiness, and where to tap */
+html:not(#_) body #root .fk-outward .fk-bomgrid { gap: 16px !important; }
+html:not(#_) body #root .fk-outward .fk-bomcard { border-left: 1.5px solid var(--k-l) !important; transition: transform .5s var(--k-sp), box-shadow .4s var(--k-out) !important; animation: fk-rise .55s var(--k-out) backwards; }
+html:not(#_) body #root .fk-outward .fk-bomcard:nth-child(2) { animation-delay: 60ms; } html:not(#_) body #root .fk-outward .fk-bomcard:nth-child(3) { animation-delay: 120ms; }
+html:not(#_) body #root .fk-outward .fk-bomcard:nth-child(4) { animation-delay: 180ms; } html:not(#_) body #root .fk-outward .fk-bomcard:nth-child(5) { animation-delay: 240ms; }
+html:not(#_) body #root .fk-outward .fk-bomcard:nth-child(n+6) { animation-delay: 300ms; }
+@media (hover: hover) { html:not(#_) body #root .fk-outward .fk-bomcard:not([aria-disabled]):hover { transform: translateY(-6px); box-shadow: var(--fl-lift-shadow, 0 18px 28px -18px rgb(16 35 28 / .45)) !important; background: var(--k-s) !important; } }
+html:not(#_) body #root .fk-outward .fk-bomcard:not([aria-disabled]):active { transform: scale(.98); }
+html:not(#_) body #root .fk-outward .fk-bomcard > .p-4 { padding: 18px !important; }
+html:not(#_) body #root .fk-outward .fk-bomcard .fk-tile.fk-tile.fk-tile { width: 56px !important; height: 56px !important; border: 0 !important; border-radius: 4px !important; font: 800 13px/1.05 var(--k-d) !important; letter-spacing: -.01em; text-align: center; padding: 4px; overflow-wrap: anywhere; background: var(--pc, #0B5D44) !important; color: var(--pf, #FFFFFF) !important; }
+.fk-outward .fk-bomcard:nth-child(8n+1) { --pc: #0B5D44; --pf: #FFFFFF; } .fk-outward .fk-bomcard:nth-child(8n+2) { --pc: #FFB31A; --pf: #2B1C00; }
+.fk-outward .fk-bomcard:nth-child(8n+3) { --pc: #0F4C5C; --pf: #FFFFFF; } .fk-outward .fk-bomcard:nth-child(8n+4) { --pc: #C93A22; --pf: #FFFFFF; }
+.fk-outward .fk-bomcard:nth-child(8n+5) { --pc: #8CC7E8; --pf: #0A2A3D; } .fk-outward .fk-bomcard:nth-child(8n+6) { --pc: #B5C334; --pf: #222703; }
+.fk-outward .fk-bomcard:nth-child(8n+7) { --pc: #F4A6B4; --pf: #43101D; } .fk-outward .fk-bomcard:nth-child(8n+8) { --pc: #7A1F2E; --pf: #FFFFFF; }
+html:not(#_) body #root .fk-outward .fk-bomcard .fk-tile + div > div:first-child { font: 800 20px/1.05 var(--k-d) !important; letter-spacing: -.02em; }
+html:not(#_) body #root .fk-outward .fk-bomcard .fk-tile + div > div:last-child { font-size: 13px !important; margin-top: 4px; }
+html:not(#_) body #root .fk-outward .fk-bomcard .fk-go { font-size: 14px !important; font-weight: 700 !important; color: var(--k-ai) !important; display: inline-block; transition: transform .35s var(--k-sp) !important; }
+@media (hover: hover) { html:not(#_) body #root .fk-outward .fk-bomcard:hover .fk-go { transform: translateX(6px); } }
+html:not(#_) body #root .fk-outward .fk-bomcard .border-t { border-top: 1.5px solid var(--k-l) !important; }
+
+/* the pending note: one quiet amber line */
+html:not(#_) body #root .fk-outward .fk-note { background: var(--fl-amber-wash, #FFE9B8) !important; border: 0 !important; border-left: 6px solid var(--k-am) !important; border-radius: 4px !important; }
+html:not(#_) body #root .fk-outward .fk-note .text-xs { font-size: 15px !important; color: var(--k-k) !important; }
+html:not(#_) body #root .fk-outward .fk-note [data-pending-clear] { min-height: 44px; padding: 0 12px; font-size: 13px !important; }
+
+.fk-outward .fk-form { padding: clamp(18px, 2.2vw, 30px) !important; }
+html:not(#_) body #root .fk-outward .fk-step-f.fk-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 900px) { html:not(#_) body #root .fk-outward .fk-step-f.fk-even { grid-template-columns: minmax(0, 1fr); } }
+html:not(#_) body #root .fk-outward .fk-preview-nums { padding: 0 !important; gap: 0 !important; }
+html:not(#_) body #root .fk-outward .fk-preview-nums > div { padding: 16px; border-left: 1.5px solid var(--k-l); }
+html:not(#_) body #root .fk-outward .fk-preview-nums > div:first-child { border-left: 0; }
+html:not(#_) body #root .fk-outward .fk-preview-nums > div:last-child { background: var(--k-s); }
+@media (max-width: 640px) { html:not(#_) body #root .fk-outward .fk-preview-nums > div { padding: 12px 10px; } }
+html:not(#_) body #root .fk-outward .fk-log { padding: clamp(14px, 1.8vw, 24px) !important; }
+@media (max-width: 767.98px) {
+  html:not(#_) body #root .fk-outward table.fk-stack td:nth-child(4) { grid-area: 1 / 1; font-weight: 700; font-size: 15px !important; }
+  html:not(#_) body #root .fk-outward table.fk-stack td:nth-child(5) { grid-area: 1 / 2; font: 800 18px/1.2 var(--k-d) !important; text-align: right; }
+  html:not(#_) body #root .fk-outward table.fk-stack td:nth-child(3) { grid-area: 2 / 1; }
+  html:not(#_) body #root .fk-outward table.fk-stack td:nth-child(1) { grid-area: 2 / 2; text-align: right; font-size: 13px !important; }
+  html:not(#_) body #root .fk-outward table.fk-stack td:nth-child(2) { grid-area: 3 / 1; }
+  html:not(#_) body #root .fk-outward table.fk-stack td:nth-child(6) { grid-area: 4 / 1 / 5 / 3; font-size: 13px !important; }
+}
+/* card head stays on one line: block, name, ready count, menu */
+html:not(#_) body #root .fk-outward .fk-bomcard > .p-4 > .flex-wrap:first-child { flex-wrap: nowrap !important; align-items: flex-start !important; }
+html:not(#_) body #root .fk-outward .fk-bomcard .fk-tile + div { min-width: 0 !important; overflow-wrap: anywhere; }
+html:not(#_) body #root .fk-outward .fk-bomcard > .p-4 > .flex-wrap:first-child > span { white-space: nowrap; font-size: 12px !important; border-radius: 3px !important; padding: 3px 8px !important; margin-top: 2px; }
+html:not(#_) body #root .fk-outward .fk-bomcard .border-t > * { white-space: nowrap; }
+html:not(#_) body #root .fk-outward .fk-bomcard .border-t { flex-wrap: wrap; }

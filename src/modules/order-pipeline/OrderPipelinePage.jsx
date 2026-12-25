@@ -2,6 +2,7 @@
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import "./order-pipeline.css";
+import "./flow-pipeline.css";   // 2026-12-24: FLOW design layer (visual only), loads after order-pipeline.css
 import { LeadIcon, LeadLabel, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { isoToDisplayDate } from "../../utils/parseDate.js";
 import { sendPOWhatsApp, waErrorToast } from "../../utils/whatsapp.js";
@@ -297,13 +298,17 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
   };
 
   // ── sub-components ──────────────────────────────────────────────────────────
-  const ColHdr = ({ icon, title, count, color }) => (
-    <div className="flex items-center justify-between mb-3">
-      <div className="flex items-center gap-2">
-        <div className="w-1 h-5 rounded-full" style={{ background: color }} />
-        <span className="text-[12px] font-semibold text-slate-900"><LeadLabel text={`${icon} ${title}`} /></span>
+  // Flow (2026-12-24): step number, stage name, a one-line helper and the count. Display only.
+  const ColHdr = ({ icon, title, count, color, step, hint }) => (
+    <div className="pf-colhdr mb-3" style={{ "--pf-stage": color }}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-0">
+          {step ? <span className="pf-step tabular-nums" aria-hidden="true">{step}</span> : <div className="w-1 h-5 rounded-full" style={{ background: color }} />}
+          <span className="pf-coltitle text-[12px] font-semibold text-slate-900"><LeadLabel text={`${icon} ${title}`} /></span>
+        </div>
+        <span className="pf-count text-[11px] font-semibold text-slate-900 px-2 py-0.5 rounded-full tabular-nums" style={{ background: color+"22", border:`1px solid ${color}44` }}>{count}</span>
       </div>
-      <span className="text-[11px] font-semibold text-slate-900 px-2 py-0.5 rounded-full" style={{ background: color+"22", border:`1px solid ${color}44` }}>{count}</span>
+      {hint && <p className="pf-colhint">{hint}</p>}
     </div>
   );
   const FuBadge = ({ fstat }) => {
@@ -316,7 +321,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       <LeadIcon e="📄" />View PO
     </button>
   );
-  const card = "rounded-xl p-3.5 border transition-all hover:scale-[1.005]";
+  const card = "rounded-xl p-3.5 border transition-all hover:scale-[1.005] pf-card";
 
   return (
     <div className="flex-1 overflow-hidden flex flex-col">
@@ -352,12 +357,12 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
       <Topbar title="Order Pipeline" subtitle="From low stock to received, one board">
         {/* View-mode toggle — Pipeline (cards) vs Search (table). Card view stays
             the default; Search is the new ERP table that scales to 100k+ POs. */}
-        <div className="flex gap-0.5 bg-slate-50 rounded-lg p-0.5 border border-slate-200">
+        <div className="flex gap-0.5 bg-slate-50 rounded-lg p-0.5 border border-slate-200 pf-seg" data-pf-at={viewMode === "search" ? 1 : 0}>
           {[
             { k: "pipeline", label: "📋 Pipeline" },
             { k: "search",   label: "🔍 Search" },
           ].map(({ k, label }) => (
-            <button key={k} onClick={() => setViewMode(k)}
+            <button key={k} onClick={() => setViewMode(k)} aria-pressed={viewMode === k}
                     className={`px-2.5 py-1 rounded-md text-[10.5px] font-bold transition-all ${viewMode === k ? "bg-blue-500/20 text-blue-300 border border-blue-500/40" : "text-slate-600 hover:text-slate-900"}`}>
               <LeadLabel text={label} />
             </button>
@@ -365,14 +370,14 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
         </div>
         {canDo("pipeline","create") && (
           <button onClick={openVendorWizard}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-slate-900 border transition-all"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-slate-900 border transition-all pf-head-quiet"
                   style={{ background: "#15803d", borderColor: "rgba(34,197,94,0.5)", color: "#ffffff" }}>
             <LeadIcon e="📦" />Create Vendor PO
           </button>
         )}
         {canDo("pipeline","create") && (
           <button onClick={() => { setCreatePrefill(null); setShowCreatePO(true); }}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-white border transition-all"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-3 py-1.5 text-white border transition-all pf-head-main"
                   style={{ background: "#2640B0", borderColor: "rgba(38, 64, 176,0.5)", color: "#ffffff" }}>
             + New PO
           </button>
@@ -404,12 +409,12 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
             </button>
           ))}
       </nav>
-      <div className="flex-1 overflow-x-auto overflow-y-hidden p-5" ref={boardRef} onScroll={onBoardScroll}>
+      <div className="flex-1 overflow-x-auto overflow-y-hidden p-5 pf-board" ref={boardRef} onScroll={onBoardScroll}>
         <div className="flex gap-4 h-full" style={{ minWidth: "1160px" }}>
 
           {/* ─ Col 1: Low Stock ─ */}
           <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="1">
-            <ColHdr icon="🔴" title="Low Stock" count={lowStock.length} color="#ef4444" />
+            <ColHdr icon="🔴" title="Low Stock" count={lowStock.length} color="#ef4444" step={1} hint="Items under their minimum. Raise a PO." />
             {lowStock.length > 0 && canCreateLowStockDrafts(canDo) && (
               <button type="button" onClick={openLowStockDrafts} data-low-stock-drafts-open=""
                       className="w-full mb-2.5 text-[11px] font-semibold rounded-lg px-3 text-white border transition-all"
@@ -494,7 +499,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     </div>
                     {canDo("pipeline","create") && (
                       <button onClick={() => { setQtyModal({ item }); setQtyInput(String(recommendedQty)); }}
-                              className="w-full text-[10px] font-semibold py-1.5 rounded-lg text-slate-900 border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/35 transition-all">
+                              className="w-full text-[10px] font-semibold py-1.5 rounded-lg text-slate-900 border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/35 transition-all pf-primary">
                         + Create PO
                       </button>
                     )}
@@ -516,11 +521,11 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
           {/* ─ Col 2: PO Approval ─ */}
           <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="2">
-            <ColHdr icon="⏳" title="PO Approval" count={approvalPOs.length} color="#D97706" />
+            <ColHdr icon="⏳" title="PO Approval" count={approvalPOs.length} color="#D97706" step={2} hint="New POs wait here for a yes or a no." />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {approvalPOs.length === 0 && <div className="text-center py-10 text-[11px] text-slate-600"><div className="empty-glyph-sm mb-2"><Glyph e="✅" size={20} /></div>No POs awaiting approval</div>}
               {approvalPOs.map(po => (
-                <div key={po.id} className={`${card} border-amber-500/20`} style={{ background: "var(--surface-elevated)" }}>
+                <div key={po.id} data-po-status={po.status} className={`${card} border-amber-500/20`} style={{ background: "var(--surface-elevated)" }}>
                   <div className="flex items-center justify-between gap-2 mb-1.5">
                     <span className="text-[10px] font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded">{po.id}</span>
                     <StatusBadge status={po.status} />
@@ -537,16 +542,16 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                   {po.rejectReason && <div className="text-[9px] text-red-400 bg-red-500/10 border border-red-500/20 rounded-lg px-2 py-1.5 mb-2"><LeadIcon e="❌" />{po.rejectReason}</div>}
                   {po.status === "draft" && canDo("pipeline","create") && (
                     <button onClick={() => onUpdatePO(po.id, { status:"pending" })}
-                            className="w-full text-[10px] font-bold py-1.5 rounded-lg text-blue-700 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all mb-1.5"><LeadIcon e="📨" />Send for approval</button>
+                            className="w-full text-[10px] font-bold py-1.5 rounded-lg text-blue-700 border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 transition-all mb-1.5 pf-primary"><LeadIcon e="📨" />Send for approval</button>
                   )}
                   <div className="flex gap-1 mb-1.5">
                     {canDo("pipeline","approve") && (
                       <button onClick={() => onUpdatePO(po.id, { status:"approved", rejectReason:null })}
-                              className="flex-1 text-[10px] font-bold py-1.5 rounded-lg text-green-400 border border-green-500/30 bg-green-500/10 hover:bg-green-500/20 transition-all"><LeadIcon e="✅" />Approve</button>
+                              className="flex-1 text-[10px] font-bold py-1.5 rounded-lg text-green-400 border border-green-500/30 bg-green-500/10 hover:bg-green-500/20 transition-all pf-primary pf-approve"><LeadIcon e="✅" />Approve</button>
                     )}
                     {canDo("pipeline","reject") && (
                       <button onClick={() => { setRejectModal(po.id); setRejectReason(""); setRejectErr(false); }}
-                              className="flex-1 text-[10px] font-bold py-1.5 rounded-lg text-red-400 border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 transition-all"><LeadIcon e="❌" />Reject</button>
+                              className="flex-1 text-[10px] font-bold py-1.5 rounded-lg text-red-400 border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 transition-all pf-danger"><LeadIcon e="❌" />Reject</button>
                     )}
                   </div>
                   <ViewBtn po={po} />
@@ -557,7 +562,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
           {/* ─ Col 3: Make Order ─ */}
           <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="3">
-            <ColHdr icon="📦" title="Make Order" count={makeOrderPOs.length} color="#2E50D6" />
+            <ColHdr icon="📦" title="Make Order" count={makeOrderPOs.length} color="#2E50D6" step={3} hint="Approved. Place the order with the vendor." />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {makeOrderPOs.length === 0 && <div className="text-center py-10 text-[11px] text-slate-600"><div className="empty-glyph-sm mb-2"><Glyph e="📋" size={20} /></div>No approved POs to order</div>}
               {makeOrderPOs.map(po => {
@@ -577,7 +582,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     </div>
                     {canDo("pipeline","ordered") && (
                       <button onClick={() => { setMoModal(po); setEta(""); setEtaCustom(""); }}
-                              className="w-full text-[10px] font-bold py-1.5 rounded-lg text-slate-900 border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 transition-all mb-1.5">
+                              className="w-full text-[10px] font-bold py-1.5 rounded-lg text-slate-900 border border-blue-500/40 bg-blue-600/20 hover:bg-blue-600/30 transition-all mb-1.5 pf-primary">
                         <LeadIcon e="📋" />Confirm Order + ETA
                       </button>
                     )}
@@ -590,7 +595,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
           {/* ─ Col 4: Follow Up ─ */}
           <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="4">
-            <ColHdr icon="🔔" title="Follow Up" count={enrichedFU.length} color="#a78bfa" />
+            <ColHdr icon="🔔" title="Follow Up" count={enrichedFU.length} color="#a78bfa" step={4} hint="Ordered. Chase it until the goods arrive." />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {enrichedFU.length === 0 && <div className="text-center py-10 text-[11px] text-slate-600"><div className="empty-glyph-sm mb-2"><Glyph e="📭" size={20} /></div>No active follow-ups</div>}
               {enrichedFU.map(f => {
@@ -647,7 +652,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                     <div className="flex gap-1">
                       {canDo("pipeline","receive") && (
                         <button onClick={() => handleReceive(f.poId)}
-                                className="flex-1 text-[9px] font-bold py-1.5 rounded-lg text-green-400 border border-green-500/30 bg-green-500/10 hover:bg-green-500/20 transition-all">
+                                className="flex-1 text-[9px] font-bold py-1.5 rounded-lg text-green-400 border border-green-500/30 bg-green-500/10 hover:bg-green-500/20 transition-all pf-primary">
                           <LeadIcon e="📦" />{po?.status === "partial" ? "Receive rest" : "Mark Received"}
                         </button>
                       )}
@@ -661,7 +666,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
 
           {/* ─ Col 5: Received ─ */}
           <div className="flex-1 flex flex-col min-w-[210px] max-w-[270px]" data-pipeline-col="5">
-            <ColHdr icon="✅" title="Received" count={receivedPOs.length} color="#22c55e" />
+            <ColHdr icon="✅" title="Received" count={receivedPOs.length} color="#22c55e" step={5} hint="Goods are in and stock is updated." />
             <div className="flex-1 overflow-y-auto space-y-2.5 pr-1 pb-2">
               {receivedPOs.length === 0 && (
                 <div className="text-center py-10 text-[11px] text-slate-600"><div className="empty-glyph-sm mb-2"><Glyph e="📭" size={20} /></div>No received orders yet</div>
@@ -804,7 +809,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
         <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={e => e.target === e.currentTarget && setViewPO(null)}>
-          <div className="w-full max-w-2xl flex flex-col rounded-2xl overflow-hidden"
+          <div className="w-full max-w-2xl flex flex-col rounded-2xl overflow-hidden pf-view"
                style={{ maxHeight:"92vh", background:"var(--surface-elevated)", border:"1px solid rgba(46, 80, 214,0.32)", boxShadow:"0 40px 100px rgba(17,24,39,0.22)", animation:"slideUp 0.25s ease both" }}>
             {/* ── Header ── */}
             <div className="px-5 py-4 border-b border-slate-200 flex-shrink-0"
@@ -833,7 +838,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                 </div>
               </div>
               {/* Progress Steps */}
-              <div className="flex items-start gap-0 mt-3.5">
+              <div className="flex items-start gap-0 mt-3.5 pf-steps">
                 {steps.map((s, i) => (
                   <div key={s} className="flex items-center flex-1 last:flex-none">
                     <div className="flex flex-col items-center">
@@ -991,7 +996,7 @@ export function OrderPipelinePage({ items, pos, vendorList, followUps, onUpdateP
                 <Btn variant="primary" size="sm" onClick={() => { onUpdatePO(viewPO.id, { status:"pending" }); setViewPO(null); }}><LeadIcon e="📨" />Send for approval</Btn>
               )}
               {["pending","review","draft"].includes(viewPO.status) && canDo("pipeline","approve") && (
-                <Btn variant="green" size="sm" onClick={() => { onUpdatePO(viewPO.id, { status:"approved" }); setViewPO(null); }}><LeadIcon e="✅" />Approve</Btn>
+                <Btn variant="green" size="sm" className="pf-view-main" onClick={() => { onUpdatePO(viewPO.id, { status:"approved" }); setViewPO(null); }}><LeadIcon e="✅" />Approve</Btn>
               )}
               {["pending","review","draft"].includes(viewPO.status) && canDo("pipeline","reject") && (
                 <Btn variant="red" size="sm" onClick={() => { setRejectModal(viewPO.id); setViewPO(null); setRejectReason(""); setRejectErr(false); }}><LeadIcon e="❌" />Reject</Btn>

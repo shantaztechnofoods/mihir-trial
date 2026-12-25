@@ -19,6 +19,7 @@ import { failMessage } from "../../utils/failMessage.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import EmptyArt from "../../shared/ui/EmptyArt.jsx";
 import "./item-master.css";
+import "./flow-item-master.css";   // Flow redesign (2026-12-24): layout, hierarchy and motion for this page and its popups
 import { PriceChangesSheet } from "./PriceChangesSheet.jsx";
 import { LineChart } from "lucide-react";
 import { localIsoDate } from "../../stores/localDate.js";
@@ -56,28 +57,29 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
     onClose();
   };
 
-  const accentBorder = isAdd ? "rgba(34,197,94,0.4)"  : "rgba(217, 119, 6,0.4)";
-  const accentGlow   = isAdd ? "rgba(34,197,94,0.18)" : "rgba(217, 119, 6,0.18)";
-  const accentText   = isAdd ? "#15803d" : "#B45309";
-  const accentShadow = isAdd ? "rgba(74,222,128,0.5)" : "rgba(251,146,60,0.5)";
-  const btnGrad      = isAdd ? "linear-gradient(135deg,#16a34a,#15803d)" : "linear-gradient(135deg,#B45309,#B45309)";
-  const btnGlow      = isAdd ? "0 0 14px rgba(34,197,94,0.35)" : "0 0 14px rgba(217, 119, 6,0.35)";
+  const accentBorder = isAdd ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)"  : "color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)";
+  const accentGlow   = isAdd ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)";
+  const accentText   = isAdd ? "var(--fl-ok, #0B5D44)" : "var(--fl-warn, #8A5A00)";
+  const accentShadow = "transparent";
+  const btnGrad      = isAdd ? "var(--fl-action, #0B5D44)" : "var(--fl-amber, #FFB31A)";
+  const btnInk       = isAdd ? "var(--fl-on-action, #FFFFFF)" : "var(--fl-on-amber, #2B1C00)";
+  const btnGlow      = isAdd ? "none" : "none";
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[55] flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(14px)" }}
+    <div className="modal-backdrop fk fixed inset-0 z-[55] flex items-center justify-center p-4"
+         style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-xs flex flex-col rounded-2xl overflow-hidden"
            style={{
              background: "var(--surface-elevated)",
              border: `1px solid ${accentBorder}`,
-             boxShadow: `0 32px 80px rgba(17,24,39,0.18), 0 0 40px ${accentGlow}`,
+             boxShadow: `0 32px 80px rgb(var(--fl-shade, 16 35 28) / 0.18)`,
              animation: "slideUp 0.2s ease both",
            }}>
 
         {/* Header */}
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between"
-             style={{ background: isAdd ? "rgba(34,197,94,0.06)" : "rgba(217, 119, 6,0.06)" }}>
+             style={{ background: isAdd ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 11%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)" }}>
           <div className="min-w-0 pr-2">
             <div className="text-[10px] font-black uppercase tracking-[0.08em] mb-0.5"
                  style={{ color: accentText, textShadow: `0 0 8px ${accentShadow}` }}>
@@ -96,7 +98,7 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
 
           {/* Current stock chip */}
           <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl"
-               style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
+               style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
             <span className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em]">Current Stock</span>
             <span className={`text-sm font-black ${statusConfig[item.status].text}`}
                   style={{ fontFamily: "'Inter','SF Pro Text',system-ui,sans-serif", fontVariantNumeric: "tabular-nums" }}>
@@ -107,7 +109,7 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
           {/* Quantity input */}
           <div>
             <div className="text-[11px] font-medium tracking-tight mb-1.5"
-                 style={{ color: "#2640B0" }}>
+                 style={{ color: "var(--fl-action-ink, #0B5D44)" }}>
               Quantity
             </div>
             <input ref={inputRef} type="number" min="0" step="any" value={qty}
@@ -123,13 +125,13 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
           {previewStatus && (
             <div className="flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all"
                  style={{
-                   background: previewStatus === "critical" ? "rgba(239,68,68,0.06)" : previewStatus === "warning" ? "rgba(217, 119, 6,0.06)" : "rgba(46, 80, 214,0.06)",
-                   border: `1px solid ${previewStatus === "critical" ? "rgba(239,68,68,0.3)" : previewStatus === "warning" ? "rgba(217, 119, 6,0.3)" : "rgba(46, 80, 214,0.3)"}`,
+                   background: previewStatus === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)" : previewStatus === "warning" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)" : "color-mix(in srgb, var(--fl-action, #0B5D44) 11%, transparent)",
+                   border: `1px solid ${previewStatus === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" : previewStatus === "warning" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" : "color-mix(in srgb, var(--fl-action, #0B5D44) 39%, transparent)"}`,
                  }}>
               <div>
                 <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.06em] mb-0.5">New Stock</div>
                 <div className="text-sm font-black font-mono"
-                     style={{ color: previewStatus === "critical" ? "#b91c1c" : previewStatus === "warning" ? "#b45309" : "#2640B0", fontFamily: "'Inter',system-ui,sans-serif", fontVariantNumeric: "tabular-nums" }}>
+                     style={{ color: previewStatus === "critical" ? "var(--fl-stuck, #B93420)" : previewStatus === "warning" ? "var(--fl-warn, #8A5A00)" : "var(--fl-action-ink, #0B5D44)", fontFamily: "'Inter',system-ui,sans-serif", fontVariantNumeric: "tabular-nums" }}>
                   {newStock} <span className="text-xs font-semibold text-slate-500">{item.unit}</span>
                 </div>
               </div>
@@ -140,11 +142,11 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
 
         {/* Footer */}
         <div className="px-5 py-4 border-t border-slate-200 flex gap-2 flex-shrink-0"
-             style={{ background: "#f8f9fb" }}>
+             style={{ background: "var(--fl-bg, #E9EEEA)" }}>
           <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
           <button onClick={confirm}
                   className="flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-900 border transition-all duration-200"
-                  style={{ background: btnGrad, borderColor: accentBorder, boxShadow: btnGlow }}>
+                  style={{ background: btnGrad, color: btnInk, borderColor: accentBorder, boxShadow: btnGlow }}>
             {isAdd ? "＋ Confirm Add" : "－ Confirm Remove"}
           </button>
         </div>
@@ -241,27 +243,27 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
   const row = "flex items-start gap-3 px-4 py-3 rounded-xl border";
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(14px)" }}
+    <div className="modal-backdrop fk fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
          onClick={(e) => e.target === e.currentTarget && !busy && onClose()}>
       <div className="w-full max-w-lg rounded-2xl overflow-hidden"
-           style={{ background: "var(--surface-elevated)", border: "1px solid rgba(239,68,68,0.35)",
-                    boxShadow: "0 40px 100px rgba(17,24,39,0.22)" }}>
+           style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 46%, transparent)",
+                    boxShadow: "0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
 
         <div className="px-6 py-5 border-b border-slate-200"
-             style={{ background: "linear-gradient(90deg,rgba(239,68,68,0.10),rgba(239,68,68,0.04))" }}>
+             style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)" }}>
           <div className="text-[15px] font-semibold text-slate-900"><LeadIcon e="🧹" />Clear Demo Data</div>
           <div className="text-[11px] text-slate-500 mt-0.5">Archive old demo data — nothing is deleted, everything can be restored</div>
         </div>
         <div role="alert" className="mx-6 mt-4 rounded-lg px-3 py-2 text-[12px] font-semibold"
-             style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.35)", color: "#b91c1c" }}>
+             style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 46%, transparent)", color: "var(--fl-stuck, #B93420)" }}>
           Warning: this runs on the live ERP too. It archives REAL items and BOMs — they disappear from every list until restored (Item Master → Archived).
         </div>
 
         <div className="px-6 py-5 space-y-4">
           {!result && (
             <>
-              <label className={row} style={{ borderColor: wipeBoms ? "rgba(239,68,68,0.35)" : "rgba(17,24,39,0.12)", background: "rgba(17,24,39,0.02)", cursor: busy ? "not-allowed" : "pointer" }}>
+              <label className={row} style={{ borderColor: wipeBoms ? "color-mix(in srgb, var(--fl-stuck, #B93420) 46%, transparent)" : "var(--fl-line, #C3CFC7)", background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", cursor: busy ? "not-allowed" : "pointer" }}>
                 <input type="checkbox" checked={wipeBoms} disabled={busy}
                        onChange={(e) => setWipeBoms(e.target.checked)} className="mt-0.5" />
                 <div>
@@ -270,7 +272,7 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
                 </div>
               </label>
 
-              <label className={row} style={{ borderColor: wipeItems ? "rgba(239,68,68,0.35)" : "rgba(17,24,39,0.12)", background: "rgba(17,24,39,0.02)", cursor: busy ? "not-allowed" : "pointer" }}>
+              <label className={row} style={{ borderColor: wipeItems ? "color-mix(in srgb, var(--fl-stuck, #B93420) 46%, transparent)" : "var(--fl-line, #C3CFC7)", background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", cursor: busy ? "not-allowed" : "pointer" }}>
                 <input type="checkbox" checked={wipeItems} disabled={busy}
                        onChange={(e) => setWipeItems(e.target.checked)} className="mt-0.5" />
                 <div>
@@ -279,7 +281,7 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
                 </div>
               </label>
 
-              <div className="px-4 py-3 rounded-xl" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.25)" }}>
+              <div className="px-4 py-3 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)" }}>
                 <div className="text-[11px] font-bold text-amber-700"><LeadIcon e="⚠️" />Everything ticked leaves the lists</div>
                 <div className="text-[11px] text-slate-600 mt-1">Type <b>ARCHIVE</b> below to confirm.</div>
               </div>
@@ -290,8 +292,8 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
 
               {busy && progress && (
                 <div>
-                  <div className="h-2 rounded-full overflow-hidden" style={{ background: "rgba(17,24,39,0.08)" }}>
-                    <div className="h-full transition-all" style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%`, background: "#b45309" }} />
+                  <div className="h-2 rounded-full overflow-hidden" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 8%, transparent)" }}>
+                    <div className="h-full transition-all" style={{ width: `${Math.round((progress.done / Math.max(1, progress.total)) * 100)}%`, background: "var(--fl-amber, #FFB31A)" }} />
                   </div>
                   <div className="text-[11px] text-slate-500 mt-1.5">
                     {progress.done} / {progress.total} — {progress.label}
@@ -303,14 +305,14 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
 
           {result && (
             <div className="space-y-3">
-              <div className="px-4 py-3 rounded-xl" style={{ background: "rgba(16,185,129,0.07)", border: "1px solid rgba(16,185,129,0.3)" }}>
+              <div className="px-4 py-3 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 13%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 39%, transparent)" }}>
                 <div className="text-[13px] font-bold text-emerald-700"><LeadIcon e="✅" />Done</div>
                 <div className="text-[12px] text-slate-700 mt-1">
                   {countOf(result.boms, "BOM")} and {countOf(result.items, "item")} archived.
                 </div>
               </div>
               {result.failed.length > 0 && (
-                <div className="px-4 py-3 rounded-xl max-h-44 overflow-y-auto" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.25)" }}>
+                <div className="px-4 py-3 rounded-xl max-h-44 overflow-y-auto" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)" }}>
                   <div className="text-[11px] font-bold text-red-700 mb-1">{result.failed.length} failed:</div>
                   {result.failed.map((f, i) => (
                     <div key={i} className="text-[10px] text-slate-600 leading-relaxed">• {f}</div>
@@ -326,7 +328,7 @@ export function ClearDemoDataModal({ items = {}, bomDefs = {}, onDeleteItem, onD
           {!result && (
             <button onClick={run} disabled={!armed}
                     className="text-xs font-bold px-4 py-2 rounded-lg text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                    style={{ background: "#b45309" }}>
+                    style={{ background: "var(--fl-amber, #FFB31A)" }}>
               {busy ? "Archiving…" : `Archive ${total} item/BOM`}
             </button>
           )}
@@ -346,12 +348,12 @@ const IM_CHIP = {
   warning:  <>{imIcon("M8 3.5v5.5M8 12.2v.3")}Low</>,
   critical: <>{imIcon("M8 2.5L14 13H2L8 2.5zM8 6.5v3M8 11.4v.2")}Critical</>,
 };
-const catColors = { Electrical: "#D97706", Mechanical: "#2E50D6", "R&D": "#a78bfa", Other: "#6b7280" };
+const catColors = { Electrical: "var(--fl-warn, #8A5A00)", Mechanical: "var(--fl-info, #0F4C5C)", "R&D": "var(--fl-p7, #7A1F2E)", Other: "var(--fl-muted, #4C6057)" };
 const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null, isNew, canAdjust, canEdit, setSelectedItem, setQuickAdjust, setEditingItem }) {
   const cfg      = statusConfig[item.status];
   const stockPct = item.min > 0 ? Math.min((item.stock / item.min) * 100, 100) : 0;
-  const barColor = item.status === "critical" ? "#ef4444" : item.status === "warning" ? "#D97706" : "#22c55e";
-  const catColor = catColors[item.category] || "#6b7280";
+  const barColor = item.status === "critical" ? "var(--fl-stuck, #B93420)" : item.status === "warning" ? "var(--fl-warn, #8A5A00)" : "var(--fl-ok, #0B5D44)";
+  const catColor = catColors[item.category] || "var(--fl-muted, #4C6057)";
   const isCrit   = item.status === "critical";
   return (
     <tr onClick={() => setSelectedItem({ item: { ...item }, category: item.category })} data-im-status={item.status}
@@ -372,7 +374,7 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
       </td>
       <td className="im-c-cat px-4 py-4">
         <span className="wu-cat text-[10px] font-bold px-2 py-0.5 rounded-md whitespace-nowrap"
-              style={{ background: `${catColor}14`, color: catColor, border: `1px solid ${catColor}28` }}>
+              style={{ background: `color-mix(in srgb, ${catColor} 11%, transparent)`, color: catColor, border: `1px solid color-mix(in srgb, ${catColor} 22%, transparent)` }}>
           {item.category}
         </span>
       </td>
@@ -406,19 +408,19 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
             <button onClick={() => setQuickAdjust({ item: { ...item }, category: item.category, mode: "add" })}
                     title="Add Stock" aria-label={`Add Stock: ${item.name}`}
                     className="wu-rowbtn w-6 h-6 rounded flex items-center justify-center text-xs font-black text-green-700 hover:text-green-900 transition-colors"
-                    style={{ background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.22)" }}>＋</button>
+                    style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 18%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" }}>＋</button>
           )}
           {canAdjust && (
             <button onClick={() => setQuickAdjust({ item: { ...item }, category: item.category, mode: "remove" })}
                     title="Remove Stock" aria-label={`Remove Stock: ${item.name}`}
                     className="wu-rowbtn w-6 h-6 rounded flex items-center justify-center text-xs font-black text-amber-700 hover:text-amber-900 transition-colors"
-                    style={{ background: "rgba(217, 119, 6,0.1)", border: "1px solid rgba(217, 119, 6,0.22)" }}>－</button>
+                    style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>－</button>
           )}
           {canEdit && (
             <button onClick={() => setEditingItem({ item: { ...item }, category: item.category })}
                     title="Edit" aria-label={`Edit item: ${item.name}`}
                     className="wu-rowbtn w-6 h-6 rounded flex items-center justify-center text-[11px] text-slate-500 hover:text-slate-900 transition-colors"
-                    style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.10)" }}><Glyph e="✏" size={13} /></button>
+                    style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}><Glyph e="✏" size={13} /></button>
           )}
           {/* Phone card only: ⋯ opens the item (details, Edit, Archive) — the same handler as tapping the row. */}
           <button type="button" onClick={() => setSelectedItem({ item: { ...item }, category: item.category })}
@@ -427,7 +429,7 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
           </button>
           {item.status !== "safe" && (
             <span className="wu-rowflag text-[9px] font-black text-red-700 px-1.5 py-0.5 rounded whitespace-nowrap"
-                  style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.2)" }}><Glyph e="🚨" size={13} /></span>
+                  style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" }}><Glyph e="🚨" size={13} /></span>
           )}
         </div>
       </td>
@@ -757,7 +759,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto" data-page="item-master">
+    <div className="fk fk-im flex-1 overflow-y-auto" data-page="item-master">
 
       <Topbar title="Item Master" subtitle="Unified inventory across all categories">
         {/* Price changes report (owner 2026-12-05) — purchase/admin roles only. Read-only. */}
@@ -785,31 +787,32 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           <button onClick={() => setShowClearDemo(true)}
                   title="Archive demo items and BOMs together (Super Admin / Admin only)"
                   className="text-xs font-bold px-3 py-1.5 rounded-lg border transition-all hidden sm:flex items-center gap-1.5"
-                  style={{ borderColor: "rgba(217,119,6,0.35)", color: "#b45309" }}>
+                  style={{ borderColor: "color-mix(in srgb, var(--fl-amber, #FFB31A) 46%, transparent)", color: "var(--fl-warn, #8A5A00)" }}>
             <LeadIcon e="🧹" />Clear Demo Data
           </button>
         )}
         {canDo("inventory","add") && <Btn variant="primary" size="sm" onClick={() => startTransition(() => setShowModal(true))}>+ Add Item<SuccessTick on={toast} /></Btn>}
       </Topbar>
 
-      <div className="p-6 space-y-4">
+      <div className="fk-body p-6 space-y-4">
+        <p className="fk-help fk-rise">Every item in the store and how many are left. Tap an item to see its details, or use + and − to correct its stock.</p>
         {/* Metric cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-          <MetricCard label="Total SKUs"    value={totalSKUs.toLocaleString("en-IN")} barPct={totalSKUs ? Math.round((safeCount / totalSKUs) * 100) : 0} barColor="#2E50D6" icon="📦" />
-          <MetricCard label="Critical"      value={String(criticalCount)} valueColor="#dc2626" icon="🚨"
-                      barPct={totalSKUs ? Math.round((criticalCount / totalSKUs) * 100) : 0} barColor="#ef4444" />
-          <MetricCard label="Low Stock"     value={String(warningCount)}  valueColor="#d97706" icon="⚠️"
-                      barPct={totalSKUs ? Math.round((warningCount / totalSKUs) * 100) : 0} barColor="#D97706" />
-          <MetricCard label="Safe"          value={String(safeCount)} valueColor="#15803d" icon="✅"
-                      barPct={totalSKUs ? Math.round((safeCount / totalSKUs) * 100) : 0} barColor="#22c55e" />
+        <div className="fk-kpis grid grid-cols-2 lg:grid-cols-5 gap-4">
+          <MetricCard label="Total SKUs"    value={totalSKUs.toLocaleString("en-IN")} barPct={totalSKUs ? Math.round((safeCount / totalSKUs) * 100) : 0} barColor="#0B5D44" icon="📦" />
+          <MetricCard label="Critical"      value={String(criticalCount)} valueColor="var(--fl-stuck, #B93420)" icon="🚨"
+                      barPct={totalSKUs ? Math.round((criticalCount / totalSKUs) * 100) : 0} barColor="#B93420" />
+          <MetricCard label="Low Stock"     value={String(warningCount)}  valueColor="var(--fl-warn, #8A5A00)" icon="⚠️"
+                      barPct={totalSKUs ? Math.round((warningCount / totalSKUs) * 100) : 0} barColor="#FFB31A" />
+          <MetricCard label="Safe"          value={String(safeCount)} valueColor="var(--fl-ok, #0B5D44)" icon="✅"
+                      barPct={totalSKUs ? Math.round((safeCount / totalSKUs) * 100) : 0} barColor="#0B5D44" />
           {/* Idle stock — tap to show only idle items (tap again for all). Show-only. */}
           <button type="button" data-im-idle-card="" aria-pressed={statusFilter === "idle"}
                   title={`Items with stock and no movement for ${IDLE_DAYS}+ days`}
                   onClick={() => setStatusFilter((f) => (f === "idle" ? "all" : "idle"))}
                   className="text-left rounded-2xl">
-            <MetricCard label="Idle stock" value={String(idle.count)} valueColor="#475569" icon="⏸" highlight={statusFilter === "idle"}
+            <MetricCard label="Idle stock" value={String(idle.count)} valueColor="var(--fl-muted, #4C6057)" icon="⏸" highlight={statusFilter === "idle"}
                         delta={idle.value == null ? "Value —" : `Value ${rupees(idle.value)}`}
-                        barPct={totalSKUs ? Math.round((idle.count / totalSKUs) * 100) : 0} barColor="#64748b" />
+                        barPct={totalSKUs ? Math.round((idle.count / totalSKUs) * 100) : 0} barColor="#4C6057" />
           </button>
         </div>
 
@@ -830,16 +833,16 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                     onClick={() => setSelectedItem({ item: { ...i }, category: i.category })}
                     className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-lg transition-all hover:opacity-80 flex-shrink-0"
                     style={{
-                      background: i.status === "critical" ? "rgba(220,38,38,0.08)" : "rgba(217,119,6,0.08)",
-                      border: i.status === "critical" ? "1px solid rgba(220,38,38,0.22)" : "1px solid rgba(217,119,6,0.22)",
-                      color: i.status === "critical" ? "#dc2626" : "#b45309",
+                      background: i.status === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)",
+                      border: i.status === "critical" ? "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" : "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)",
+                      color: i.status === "critical" ? "var(--fl-stuck, #B93420)" : "var(--fl-warn, #8A5A00)",
                     }}>
               {i.code} · {i.stock} {i.unit}
             </button>
           );
           return (
-            <div className="wu-attn rounded-xl"
-                 style={{ background: "rgba(239,68,68,0.04)", border: "1px solid rgba(239,68,68,0.18)" }}>
+            <div className="fk-attn fk-rise wu-attn rounded-xl"
+                 style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" }}>
               {/* Header row — clickable, ~60px tall. Always visible. */}
               <button
                 onClick={() => setAttentionOpen((v) => !v)}
@@ -856,13 +859,13 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                         header toggle and a <button> may not contain a <button>. */}
                     {alerts.slice(0, 10).map((i) => (
                       <span key={i.code} className="wu-attn-chip text-[10px] font-bold font-mono px-2 py-0.5 rounded-lg flex-shrink-0" data-status={i.status}
-                            style={{ background: i.status === "critical" ? "rgba(220,38,38,0.08)" : "rgba(217,119,6,0.08)", border: i.status === "critical" ? "1px solid rgba(220,38,38,0.22)" : "1px solid rgba(217,119,6,0.22)", color: i.status === "critical" ? "#dc2626" : "#b45309" }}>
+                            style={{ background: i.status === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)", border: i.status === "critical" ? "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" : "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)", color: i.status === "critical" ? "var(--fl-stuck, #B93420)" : "var(--fl-warn, #8A5A00)" }}>
                         {i.code} · {i.stock} {i.unit}
                       </span>
                     ))}
                     {alerts.length > 10 && (
                       <span className="text-[10px] font-bold text-slate-400 px-2 py-0.5 rounded-lg flex-shrink-0"
-                            style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
+                            style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--border-rim)" }}>
                         +{alerts.length - 10} more
                       </span>
                     )}
@@ -877,7 +880,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
               {attentionListOpen && (
                 <div id="erp-attention-body"
                      className="px-4 pb-3 pt-1 flex flex-wrap gap-1.5 overflow-y-auto"
-                     style={{ maxHeight: 180, borderTop: "1px solid rgba(239,68,68,0.12)" }}>
+                     style={{ maxHeight: 180, borderTop: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" }}>
                   {alerts.map(chipFor)}
                 </div>
               )}
@@ -886,8 +889,8 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         })()}
 
         {/* Filter bar */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex gap-0.5 bg-slate-50 rounded-lg p-0.5 border border-slate-200">
+        <div className="fk-filters fk-rise flex flex-wrap items-center gap-2" style={{ "--n": 3 }}>
+          <div className="fk-seg flex gap-0.5 bg-slate-50 rounded-lg p-0.5 border border-slate-200" style={{ "--at": Math.max(0, ["all", "critical", "warning", "safe", "idle"].indexOf(statusFilter)) }}>
             {[
               { key: "all",      label: `All (${totalSKUs})`,              active: "bg-blue-50 text-blue-700 border border-blue-200"       },
               { key: "critical", label: `Critical (${criticalCount})`,     active: "bg-red-50 text-red-700 border border-red-200"             },
@@ -895,7 +898,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
               { key: "safe",     label: `Safe (${safeCount})`,             active: "bg-green-50 text-green-700 border border-green-200"      },
               { key: "idle",     label: `Idle (${idle.count})`,            active: "bg-slate-100 text-slate-700 border border-slate-300"     },
             ].map(({ key, label, active }) => (
-              <button key={key} onClick={() => setStatusFilter(key)}
+              <button key={key} onClick={() => setStatusFilter(key)} aria-pressed={statusFilter === key} data-seg={key}
                       className={`px-3 py-1.5 rounded-md text-[11px] font-bold transition-all ${statusFilter === key ? active : "text-slate-600 hover:text-slate-900"}`}>
                 {label}
               </button>
@@ -904,12 +907,12 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
 
           <select aria-label="Category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}
                   className="border border-slate-200 rounded-lg px-3 py-1.5 text-xs outline-none"
-                  style={{ background: "#ffffff", color: "#111827" }}>
+                  style={{ background: "var(--fl-surface, #FBFCFB)", color: "var(--fl-ink, #10231C)" }}>
             <option value="all">All Categories</option>
             {machines.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
 
-          <div className="relative ml-auto">
+          <div className="fk-search relative ml-auto">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 text-[11px] pointer-events-none"><Glyph e="🔍" size={13} /></span>
             <input ref={searchRef} value={search} onChange={(e) => setSearch(e.target.value)}
                    aria-label="Search items" placeholder="Search code, name, vendor, location..."
@@ -926,13 +929,13 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         </div>
 
         {/* Master table (phones: drawn as cards — item-master.css) */}
-        <div className="wu-imtable-box bg-white border border-slate-200 rounded-xl overflow-hidden">
+        <div className="fk-rise wu-imtable-box bg-white border border-slate-200 rounded-xl overflow-hidden" style={{ "--n": 4 }}>
           <div className="overflow-x-auto">
             {/* data-pin-actions: same test the B6 pinned-Actions CSS used to make with :has()
                 (a button in the last body cell), now said by the page — see glass.css B6. */}
-            <table className="w-full" data-pin-actions={((sorted.length > 0 && masterRows.shown > 0 && (canAdjust || canEdit)) || masterRows.more > 0 || (sorted.length === 0 && filtersActive)) ? "" : undefined}>
+            <table className="fk-table w-full" data-pin-actions={((sorted.length > 0 && masterRows.shown > 0 && (canAdjust || canEdit)) || masterRows.more > 0 || (sorted.length === 0 && filtersActive)) ? "" : undefined}>
               <thead>
-                <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
+                <tr className="border-b border-slate-200" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
                   {cols.map(({ col, label }) => (
                     // fix/ui-a11y-hunt-17dec (owner 2026-12-17 16:40): a sortable header is a real <button>
                     // (Tab + Enter / Space) and the <th> says the sort order (aria-sort). Same look.
@@ -971,13 +974,13 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
 
           {/* Footer */}
           <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between"
-               style={{ background: "#f8f9fb" }}>
+               style={{ background: "var(--fl-bg, #E9EEEA)" }}>
             <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
               Showing <span className="font-bold" style={{ color: "var(--text-strong)" }}>{sorted.length}</span> of <span className="font-bold" style={{ color: "var(--text-strong)" }}>{totalSKUs}</span> items
             </div>
             <div className="text-[11px] tabular-nums" style={{ color: "var(--text-muted)" }}>
               Inventory Value:{" "}
-              <span className="font-bold" style={{ color: "#2E50D6" }}>{rupees(filteredVal)}</span>
+              <span className="font-bold" style={{ color: "var(--fl-action-ink, #0B5D44)" }}>{rupees(filteredVal)}</span>
               {filtersActive && <span className="ml-1" style={{ color: "var(--text-dim)" }}>(filtered)</span>}
             </div>
           </div>
@@ -1088,14 +1091,14 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
 
       {/* ── Archive Confirmation Modal (2026-11-05: archive, never delete) ── */}
       {deleteModal && (
-        <div className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[60] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={e => e.target === e.currentTarget && setDeleteModal(null)}>
           <div className="w-full max-w-sm rounded-2xl overflow-hidden"
-               style={{ background: "var(--surface-elevated)", border: "1px solid rgba(239,68,68,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)", animation: "slideUp 0.25s ease both" }}>
+               style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 52%, transparent)", boxShadow: "0 40px 80px rgb(var(--fl-shade, 16 35 28) / 0.22)", animation: "slideUp 0.25s ease both" }}>
 
             {/* Header */}
-            <div className="px-5 py-4 border-b border-slate-200" style={{ background: "rgba(239,68,68,0.06)" }}>
+            <div className="px-5 py-4 border-b border-slate-200" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)" }}>
               <div className="text-sm font-black text-amber-700">{archiveConfirmTitle("item", deleteModal.item.name)}</div>
               <div className="text-[10px] text-slate-500 mt-0.5">{deleteModal.item.name} · {deleteModal.item.code}</div>
             </div>
@@ -1107,7 +1110,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
                   <div className="text-[10px] font-bold text-yellow-400 uppercase tracking-[0.06em] mb-2"><LeadIcon e="⚠" />Warning — this item has active data</div>
                   {deleteModal.blocks.map((b, i) => (
                     <div key={i} className="flex items-start gap-2.5 px-3 py-2 rounded-xl"
-                         style={{ background: "rgba(234,179,8,0.05)", border: "1px solid rgba(234,179,8,0.15)" }}>
+                         style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>
                       <span className="text-yellow-500 flex-shrink-0 text-xs mt-0.5">⚠</span>
                       <div>
                         <div className="text-[10px] font-bold text-yellow-300">{b.reason}</div>
@@ -1124,12 +1127,12 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
 
             {/* Footer — Cancel autofocuses so Enter on an accidental open
                 dismisses the destructive action by default. */}
-            <div className="px-5 py-4 border-t border-slate-200 flex gap-2" style={{ background: "#f8f9fb" }}>
+            <div className="px-5 py-4 border-t border-slate-200 flex gap-2" style={{ background: "var(--fl-bg, #E9EEEA)" }}>
               <Btn variant="ghost" size="sm" autoFocus onClick={() => setDeleteModal(null)}>Cancel</Btn>
               <div className="flex-1" />
               <button onClick={() => handleConfirmDelete(deleteModal.category, deleteModal.item.code)}
                       className="inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg px-4 py-1.5 text-white border transition-all"
-                      style={{ background: "#b45309", borderColor: "rgba(217,119,6,0.5)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                      style={{ background: "var(--fl-amber, #FFB31A)", borderColor: "color-mix(in srgb, var(--fl-amber, #FFB31A) 65%, transparent)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-amber, #2B1C00)" }}>
                 <LeadIcon e="🗄" />Archive item
               </button>
             </div>
@@ -1139,7 +1142,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
 
       <PageToastLive>{toast && (
         <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
-             style={{ background: "var(--surface-raised)", border: `1px solid ${toast.status === "critical" ? "rgba(239,68,68,0.45)" : toast.status === "warning" ? "rgba(217, 119, 6,0.45)" : "rgba(34,197,94,0.45)"}`, boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
+             style={{ background: "var(--surface-raised)", border: `1px solid ${toast.status === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 59%, transparent)" : toast.status === "warning" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 59%, transparent)" : "color-mix(in srgb, var(--fl-ok, #0B5D44) 59%, transparent)"}`, boxShadow: "0 20px 60px rgb(var(--fl-shade, 16 35 28) / 0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg">{toast.status === "critical" ? "🔴" : toast.status === "warning" ? "🟠" : "✅"}</span>
           <div>
             <div className="text-xs font-black text-slate-900">{toast.name} added</div>

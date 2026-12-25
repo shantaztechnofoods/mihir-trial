@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { Btn, SaveLabel } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import "./vendors.css";
+import "./flow-vendors.css";   // Flow redesign (2026-12-24)
 
 // ─── VENDOR MODAL ─────────────────────────────────────────────────────────────
 
@@ -53,8 +54,8 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
   };
 
   const ILabel = ({ text, req, id }) => (
-    <div id={id} className="text-[11px] font-medium tracking-tight mb-1.5"
-         style={{ color: "#2640B0" }}>
+    <div id={id} className="fk-label text-[11px] font-medium tracking-tight mb-1.5"
+         style={{ color: "var(--fl-ink, #10231C)" }}>
       {text}{req && <span className="text-red-400 ml-0.5" aria-hidden="true">*</span>}
     </div>
   );
@@ -63,22 +64,23 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
   const selStyle = { background: "var(--surface-input)", color: "var(--text)" };
 
   return (
-    <div className="modal-backdrop vendor-dim fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.55)" }}
+    <div className="modal-backdrop vendor-dim fk fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dlgRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Edit vendor" : "Add new vendor"} className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden"
-           style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.35)", boxShadow: "0 32px 80px rgba(17,24,39,0.22), 0 0 60px rgba(46, 80, 214,0.08)", animation: "slideUp 0.2s ease both" }}>
+           style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 46%, transparent)", boxShadow: "0 32px 80px rgb(var(--fl-shade, 16 35 28) / 0.22)", animation: "slideUp 0.2s ease both" }}>
 
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
+        <div className="fk-dlg-head px-6 py-4 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
           <div>
-            <div className="text-sm font-black text-slate-900">{isEdit ? "Edit Vendor" : "Add New Vendor"}</div>
+            <div className="fk-dlg-title text-sm font-black text-slate-900">{isEdit ? "Edit Vendor" : "Add New Vendor"}</div>
             <div className="text-[11px] text-slate-500 mt-0.5">Vendor details &amp; terms</div>
           </div>
           <button onClick={onClose} aria-label="Close" className="text-slate-500 hover:text-slate-900 text-lg leading-none">✕</button>
         </div>
 
         <div className="p-6 overflow-y-auto">
-          <div className="grid grid-cols-2 gap-4">
+          <div className="fk-fields grid grid-cols-2 gap-4">
+            <div className="fk-sect col-span-2"><b aria-hidden="true">1</b>Who is the vendor?</div>
             <div className="col-span-2">
               <ILabel id="vend-vendor-company-name" text="Vendor / Company Name" req />
               <input aria-labelledby="vend-vendor-company-name" value={form.name} onChange={upd("name")} placeholder="e.g. Bharat Lubricants Pvt Ltd" className={inpCls(errors.name)} />
@@ -96,6 +98,7 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
                 <option value="Backup">Backup</option>
               </select>
             </div>
+            <div className="fk-sect col-span-2"><b aria-hidden="true">2</b>How to reach them</div>
             <div>
               <ILabel id="vend-phone" text="Phone" req />
               <input aria-labelledby="vend-phone" value={form.phone} onChange={upd("phone")} placeholder="+91 98765 43210" className={inpCls(errors.phone)} />
@@ -113,6 +116,7 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
               <ILabel id="vend-location" text="Location" />
               <input aria-labelledby="vend-location" value={form.location} onChange={upd("location")} placeholder="City, State" className={inpCls(false)} />
             </div>
+            <div className="fk-sect col-span-2"><b aria-hidden="true">3</b>Buying terms</div>
             <div>
               <ILabel id="vend-category-specialty" text="Category / Specialty" />
               <input aria-labelledby="vend-category-specialty" value={form.category} onChange={upd("category")} placeholder="Oils & Lubricants" className={inpCls(false)} />
@@ -156,7 +160,7 @@ export function VendorModal({ initialVendor, onSave, onClose, existingNames = []
           <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
           <button onClick={handleSave} disabled={saving} aria-busy={saving || undefined}
                   className="text-xs font-black px-5 py-2 rounded-xl text-white"
-                  style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                  style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
             {/* big-ui: spinner + "Saving…" while VendorsPage's savingVendor is on (the form closes on success) */}
             <SaveLabel busy={saving}>{isEdit ? "Save Changes" : "Add Vendor"}</SaveLabel>
           </button>

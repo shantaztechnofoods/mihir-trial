@@ -43,7 +43,7 @@ export function ConfirmBox({ ask, onClose }) {
     return () => { window.removeEventListener("keydown", onKey, true); if (back && back.focus) back.focus(); };
   }, [onClose]);
   return (
-    <div className="modal-backdrop bcl-confirm-back" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop bcl-confirm-back fk" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="bcl-confirm" role="alertdialog" aria-modal="true" aria-labelledby="bcl-confirm-title" aria-describedby="bcl-confirm-body" data-bcl-confirm>
         <h3 id="bcl-confirm-title" className="bcl-confirm-title">{ask.title}</h3>
         <div id="bcl-confirm-body" className="bcl-confirm-body">

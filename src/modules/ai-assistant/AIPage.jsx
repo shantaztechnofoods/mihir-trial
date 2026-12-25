@@ -8,6 +8,7 @@ import { Btn, SectionHeader } from "../../shared/ui/primitives.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { AI_NOT_SET_UP, aiErrorMessage } from "./aiErrors.js";
 import { aiBoldParts } from "./aiText.js";
+import "./flow-ai.css";
 
 // ─── AI ASSISTANT PAGE ────────────────────────────────────────────────────────
 
@@ -106,82 +107,82 @@ export function AIPage({ items, pos, vendorList = [], bomDefs = {}, machineLog =
   ];
 
 
+  // Flow (2026-12-24): the chat screen — bubbles, composer, messages that spring in. Look only:
+  // the same messages, quick questions, input, Send and live counts as before.
+  const stats = [
+    { label: "Total SKUs",    value: allItems.length,    color: "#2E50D6", tone: "ink" },
+    { label: "Critical",      value: critItems.length,   color: "#b91c1c", tone: "stuck" },
+    { label: "Warning",       value: warnItems.length,   color: "#b45309", tone: "amber" },
+    { label: "Pending POs",   value: pendingPOs.length,  color: "#6d28d9", tone: "teal" },
+  ];
+
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 overflow-y-auto fai" id="fai">
       {/* 2026-12-06 — the header "Reset" / "Generate Report" buttons had no click action: hidden. */}
       <Topbar title="🤖 AI Inventory Assistant" subtitle={`Analyzing ${allItems.length} SKUs in real-time`} />
 
-      <div className="p-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="fai-body">
         {/* Chat */}
-        <div className="lg:col-span-2 section-card overflow-hidden flex flex-col" style={{ height: "600px" }}>
-          <div className="flex items-center gap-3 px-5 py-4" style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-            <div className="relative">
-              <div className="sec-icon" style={{ background: "rgba(124,58,237,0.1)", color: "#6d28d9" }}>🤖</div>
-              <div className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 bg-emerald-400 rounded-full border-2 animate-pulse" style={{ borderColor: "var(--surface-card)" }} />
+        <div className="section-card fai-thread fai-rise" style={{ "--n": 0 }}>
+          <div className="fai-head">
+            <div className="fai-ava fai-ava-lg" aria-hidden="true">
+              <span className="sec-icon">🤖</span>
+              <i className="fai-live" />
             </div>
-            <div>
-              <div className="text-[14px] font-bold" style={{ color: "var(--text-strong)" }}>Inventory AI</div>
-              <div className="text-[11px]" style={{ color: "var(--text-dim)" }}>Analyzing {allItems.length} SKUs in real-time</div>
+            <div className="min-w-0">
+              <div className="fai-title">Inventory AI</div>
+              <div className="fai-sub">Analyzing {allItems.length} SKUs in real-time</div>
             </div>
           </div>
 
-          <div ref={chatRef} className="flex-1 overflow-y-auto p-4 space-y-3" style={{ background: "var(--surface-base)" }}>
+          <div ref={chatRef} className="fai-log">
             {messages.map((msg, i) => (
-              <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div className="max-w-[85%] text-[13px] leading-relaxed rounded-2xl px-4 py-2.5 whitespace-pre-wrap shadow-sm"
-                  style={msg.role === "user"
-                    ? { background: "linear-gradient(135deg,#6d28d9,#5b21b6)", color: "#fff", borderBottomRightRadius: 6 }
-                    : { background: "var(--surface-card)", color: "var(--text)", border: "1px solid var(--border-subtle)", borderBottomLeftRadius: 6 }}>
+              <div key={i} className={`fai-msg${msg.role === "user" ? " is-me" : ""}`}>
+                {msg.role !== "user" && <span className="fai-ava" aria-hidden="true">AI</span>}
+                <div className="fai-b">
                   {/* 2026-12-15 — AI text: **bold** runs drawn bold, markers hidden (aiText.js). The user's own text is shown as typed. */}
                   {msg.role === "user" ? msg.text : aiBoldParts(msg.text).map((part, j) => (part.bold ? <strong key={j}>{part.text}</strong> : <React.Fragment key={j}>{part.text}</React.Fragment>))}
                 </div>
               </div>
             ))}
             {sending && (
-              <div className="flex justify-start">
-                <div className="max-w-[85%] text-[13px] leading-relaxed rounded-2xl px-4 py-2.5" style={{ background: "var(--surface-card)", color: "var(--text-dim)", border: "1px solid var(--border-subtle)" }}>
-                  <span className="animate-pulse"><LeadIcon e="🤖" />Thinking…</span>
+              <div className="fai-msg fai-typing">
+                <span className="fai-ava" aria-hidden="true">AI</span>
+                <div className="fai-b">
+                  <i aria-hidden="true" /><span><LeadIcon e="🤖" />Thinking…</span>
                 </div>
               </div>
             )}
           </div>
 
-          <div className="p-3" style={{ borderTop: "1px solid var(--border-subtle)" }}>
-            <div className="flex flex-wrap gap-1.5 mb-3">
+          <div className="fai-foot">
+            <div className="fai-quick">
               {quickActions.map((a) => (
-                <button key={a.label} onClick={() => send(a.query)}
-                  className="text-[11px] font-semibold px-3 py-1.5 rounded-lg transition-colors"
-                  style={{ background: "rgba(124,58,237,0.08)", color: "#6d28d9", border: "1px solid rgba(124,58,237,0.2)" }}>{a.label}</button>
+                <button key={a.label} type="button" onClick={() => send(a.query)} className="fai-chip">{a.label}</button>
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="fai-composer">
               <input value={input} onChange={(e) => setInput(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && send(input)}
                 aria-label="Ask the AI assistant" placeholder="Ask about inventory, POs, vendors..."
-                className="flex-1 min-w-0 rounded-lg px-3 py-2.5 text-[13px] outline-none"
-                style={{ background: "var(--surface-base)", border: "1px solid var(--border-rim)", color: "var(--text)" }} />
-              <Btn variant="primary" size="sm" className="flex-shrink-0" onClick={() => send(input)}>Send ↗</Btn>
+                className="fai-input" />
+              <Btn variant="primary" size="sm" className="flex-shrink-0 fai-send" onClick={() => send(input)}>Send ↗</Btn>
             </div>
           </div>
         </div>
 
         {/* Sidebar */}
-        <div className="space-y-4">
+        <div className="fai-side">
           {/* 2026-12-06 — the "AI Confidence Scores" card showed hard-coded numbers
               (not measured from anything): hidden. */}
-          <div className="section-card p-5">
+          <div className="section-card fai-stats fai-rise" style={{ "--n": 1 }}>
             <SectionHeader><LeadIcon e="📊" />Live Inventory Stats</SectionHeader>
-            <div className="space-y-3">
-              {[
-                { label: "Total SKUs",    value: allItems.length,    color: "#2E50D6" },
-                { label: "Critical",      value: critItems.length,   color: "#b91c1c" },
-                { label: "Warning",       value: warnItems.length,   color: "#b45309" },
-                { label: "Pending POs",   value: pendingPOs.length,  color: "#6d28d9" },
-              ].map((item) => (
-                <div key={item.label} className="flex items-center gap-3">
-                  <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ background: item.color }} />
-                  <span className="text-[11px] text-slate-400 flex-1">{item.label}</span>
-                  <span className="text-sm font-bold font-mono text-slate-900">{item.value}</span>
+            <div className="fai-stat-list">
+              {stats.map((item) => (
+                <div key={item.label} className="fai-stat" data-tone={item.tone}>
+                  <div className="fai-stat-dot" style={{ background: item.color }} />
+                  <span className="fai-stat-l">{item.label}</span>
+                  <span className="fai-stat-v">{item.value}</span>
                 </div>
               ))}
             </div>

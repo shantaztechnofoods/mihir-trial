@@ -18,7 +18,7 @@ import { OrgStep } from "../../shared/ui/OrgLayout.jsx"; import { BomEditTabs, B
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
-import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
+import "./flow-bom.css"; import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
 import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 
 export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, userKey = "", onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
@@ -207,8 +207,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       ? "Press Save on each pending item before issuing." : "";
   const canSubmit      = checkedE.some((i) => i.issueQty > 0) && !extraPendingProblem;
 
-  const SC = { green: "#22c55e", orange: "#D97706", red: "#ef4444" };
-  const SB = { green: "rgba(34,197,94,0.1)", orange: "rgba(217, 119, 6,0.1)", red: "rgba(239,68,68,0.1)" };
+  const SC = { green: "var(--fl-ok, #0B5D44)", orange: "var(--fl-warn, #8A5A00)", red: "var(--fl-stuck, #B93420)" };
+  const SB = { green: "color-mix(in srgb, var(--fl-ok, #0B5D44) 18%, transparent)", orange: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)", red: "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)" };
   const SL = { green: "Available", orange: "Partial", red: "Missing" };
 
   // Critical-item lines that are both checked and being issued this round.
@@ -260,7 +260,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
 
   const colHeader = (
     <div className="sticky top-0 z-10 grid gap-0 px-3 sm:px-6 py-2.5 text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] sm:tracking-[0.16em]"
-         style={{ gridTemplateColumns: "var(--bom-cols)", background: "#f8f9fb", borderBottom: "1px solid rgba(17,24,39,0.08)" }}>
+         style={{ gridTemplateColumns: "var(--bom-cols)", background: "var(--fl-bg, #E9EEEA)", borderBottom: "1px solid var(--fl-line, #C3CFC7)" }}>
       <div /><div>Item / Code</div>
       <div className="text-right">Have</div>
       <div className="text-right">Need</div>
@@ -280,12 +280,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       <div key={cat}>
         <button onClick={() => setCatCollapsed((p) => ({ ...p, [cat]: !p[cat] }))}
                 className="w-full flex items-center gap-3 px-6 py-2 hover:bg-transparent transition-colors"
-                style={{ borderBottom: "1px solid rgba(17,24,39,0.04)" }}>
+                style={{ borderBottom: "1px solid var(--fl-line, #C3CFC7)" }}>
           <span className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] w-28 text-left">{cat}</span>
           <div className="flex gap-1.5">
-            {cReady   > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"rgba(34,197,94,0.1)",  color:"#15803d",  border:"1px solid rgba(34,197,94,0.2)"  }}>{cReady}✓</span>}
-            {cPartial > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"rgba(217, 119, 6,0.1)", color:"#B45309", border:"1px solid rgba(217, 119, 6,0.2)" }}>{cPartial}~</span>}
-            {cMissing > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"rgba(239,68,68,0.1)",  color:"#dc2626",  border:"1px solid rgba(239,68,68,0.2)"  }}>{cMissing}✗</span>}
+            {cReady   > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"color-mix(in srgb, var(--fl-ok, #0B5D44) 18%, transparent)",  color:"var(--fl-ok, #0B5D44)",  border:"1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)"  }}>{cReady}✓</span>}
+            {cPartial > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)", color:"var(--fl-warn, #8A5A00)", border:"1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>{cPartial}~</span>}
+            {cMissing > 0 && <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full" style={{ background:"color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)",  color:"var(--fl-stuck, #B93420)",  border:"1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)"  }}>{cMissing}✗</span>}
           </div>
           <span className="ml-auto text-[10px] text-slate-600">{collapsed ? "▶" : "▼"} {countOf(catItems.length, "item")}</span>
         </button>
@@ -296,7 +296,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           return (
             <div key={item.code}
                  className={`grid gap-0 items-center px-3 sm:px-6 py-2 border-b border-slate-200 transition-all hover:bg-transparent ${!rowChecked ? "opacity-35" : ""}`}
-                 style={{ gridTemplateColumns: "var(--bom-cols)", background: rowChecked && item.status !== "green" ? `${sc}07` : "" }}>
+                 style={{ gridTemplateColumns: "var(--bom-cols)", background: rowChecked && item.status !== "green" ? `color-mix(in srgb, ${sc} 4%, transparent)` : "" }}>
               <div><input type="checkbox" checked={rowChecked} onChange={(e) => setChecked((p) => ({ ...p, [item.code]: e.target.checked }))} className="accent-blue-500 w-3.5 h-3.5" /></div>
               <div className="min-w-0 pr-3">
                 <div className="flex items-center gap-1.5">
@@ -334,12 +334,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                        onWheel={(e) => e.currentTarget.blur()}
                        disabled={!rowChecked}
                        className="w-full max-w-[58px] bg-slate-50 border rounded-lg px-2 py-1 text-xs text-slate-900 outline-none text-right modal-input disabled:opacity-30 transition-colors"
-                       style={{ fontFamily:"'Inter',system-ui,sans-serif", borderColor: rowChecked && item.overQty > 0 ? "rgba(251,191,36,0.55)" : rowChecked && item.issueQty < item.required ? "rgba(217, 119, 6,0.45)" : "rgba(17,24,39,0.10)" }} />
+                       style={{ fontFamily:"'Inter',system-ui,sans-serif", borderColor: rowChecked && item.overQty > 0 ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 70%, transparent)" : rowChecked && item.issueQty < item.required ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 59%, transparent)" : "var(--fl-line, #C3CFC7)" }} />
                 {issueQtyErr[item.code] && <div role="alert" className="text-[9px] font-semibold text-red-600 mt-0.5 text-right leading-tight max-w-[140px]">{issueQtyErr[item.code]}</div>}</div>
               </div>
               <div className="text-right pr-4">
                 {item.overQty > 0
-                  ? <><span className="text-[11px] font-bold font-mono" style={{color:"#b45309",fontFamily:"'Inter',system-ui,sans-serif"}}>+{item.overQty}</span><div className="text-[9px] font-bold" style={{color:"#b45309"}}>over</div></>
+                  ? <><span className="text-[11px] font-bold font-mono" style={{color:"var(--fl-warn, #8A5A00)",fontFamily:"'Inter',system-ui,sans-serif"}}>+{item.overQty}</span><div className="text-[9px] font-bold" style={{color:"var(--fl-warn, #8A5A00)"}}>over</div></>
                   : item.pendingQty > 0
                     ? <><span className="text-[11px] font-bold font-mono text-amber-700" style={{fontFamily:"'Inter',system-ui,sans-serif"}}>{item.pendingQty}</span><div className="text-[9px] text-slate-600">{item.unit}</div></>
                     : <span className="text-[10px] text-green-400 font-bold">✓</span>
@@ -772,35 +772,35 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
   };
 
   return (
-    <div className="bom-drawer fixed inset-0 z-[70] flex flex-col" style={{ background: "var(--surface-page)" }}>
+    <div className="fk fk-bom bom-drawer fixed inset-0 z-[70] flex flex-col" style={{ background: "var(--surface-page)" }}>
       {outwardSave.alert}
       {/* ── Header ── wraps on a phone: title first, then units / cost /
              edit / close on their own row (they used to run off-screen). */}
       <div className="flex-shrink-0" style={{ background: "var(--surface-card)", borderBottom: "1px solid var(--border-subtle)" }}>
         <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-2.5 px-4 sm:px-6 py-3 sm:py-4">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
-               style={{ background: bom.color + "22", border: `1px solid ${bom.color}55` }}>{bomKey}</div>
+          <div className="fk-tile w-10 h-10 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
+               style={{ background: `color-mix(in srgb, ${bom.color} 19%, transparent)`, border: `1px solid color-mix(in srgb, ${bom.color} 47%, transparent)` }}>{bomKey}</div>
           <div className="flex-1 min-w-[170px]">
-            <div className="text-sm font-black text-slate-900 leading-snug">{bomKey} — {bom.label}</div>
+            <div className="fk-h text-sm font-black text-slate-900 leading-snug">{bomKey} — {bom.label}</div>
             <div className="flex items-center gap-2 mt-0.5 flex-wrap">
               {serialNo && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background:"rgba(46, 80, 214,0.12)", color:"#2640B0", border:"1px solid rgba(46, 80, 214,0.25)" }}>S/N: {serialNo}</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full" style={{ background:"color-mix(in srgb, var(--fl-action, #0B5D44) 22%, transparent)", color:"var(--fl-action-ink, #0B5D44)", border:"1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 33%, transparent)" }}>S/N: {serialNo}</span>
               )}
               <span className="text-[10px] text-slate-500">{countOf(enriched.length, "component")}</span>
-              {readyN > 0   && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "rgba(34,197,94,0.12)",  color: "#15803d",  border: "1px solid rgba(34,197,94,0.22)"  }}>{readyN} ready</span>}
-              {partialN > 0 && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "rgba(217, 119, 6,0.12)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.22)" }}>{partialN} partial</span>}
-              {missingN > 0 && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "rgba(239,68,68,0.12)",  color: "#dc2626",  border: "1px solid rgba(239,68,68,0.22)"  }}>{missingN} missing</span>}
+              {readyN > 0   && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 22%, transparent)",  color: "var(--fl-ok, #0B5D44)",  border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)"  }}>{readyN} ready</span>}
+              {partialN > 0 && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 22%, transparent)", color: "var(--fl-warn, #8A5A00)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>{partialN} partial</span>}
+              {missingN > 0 && <span className="text-[9px] px-1.5 py-0.5 rounded-full font-bold" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 22%, transparent)",  color: "var(--fl-stuck, #B93420)",  border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)"  }}>{missingN} missing</span>}
             </div>
           </div>
 
           {rackSet && (
-            <span data-rack-set className="text-[10.5px] font-black px-2.5 py-1 rounded-lg" style={{ background: "rgba(29,78,216,0.08)", color: "#1d4ed8", border: "1px solid rgba(29,78,216,0.25)" }}>
+            <span data-rack-set className="text-[10.5px] font-black px-2.5 py-1 rounded-lg" style={{ background: "rgba(29,78,216,0.08)", color: "var(--fl-action-ink, #0B5D44)", border: "1px solid rgba(29,78,216,0.25)" }}>
               {rackSet.mode === "crate" ? (rackSet.slotId ? `Filling ${rackSet.unit} crate · ${bomKey} BOM · same serial as ${rackSet.pairUnit}` : `${bomKey} crate · same serial ${rackSet.serialNo} · machine not on a rack`) : `Filling ${rackSet.unit} · ${bomKey} BOM`}
             </span>
           )}
           {/* Units stepper — a machine set is always one machine. */}
           {!rackSet && (
-          <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.10)" }}>
+          <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
             <span className="text-[10px] text-slate-400 mr-1">Units</span>
             <button onClick={() => onUnitsChange(Math.max(1, units - 1))} className="w-6 h-6 rounded text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-white/10 transition-all">−</button>
             <span className="text-sm font-black text-slate-900 w-8 text-center font-mono" style={{ fontFamily: "'Inter',system-ui,sans-serif" }}>{units}</span>
@@ -813,8 +813,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             return (
               <button data-bom-cost onClick={() => setShowCostPanel((v) => !v)} title="Component rates and BOM cost"
                       className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all"
-                      style={showCostPanel ? { background: "rgba(21,128,61,0.10)", color: "#15803d", borderColor: "rgba(21,128,61,0.35)" }
-                                           : { background: "var(--surface-card)", color: cs.complete ? "#15803d" : "#b45309", borderColor: "var(--border-rim)" }}>
+                      style={showCostPanel ? { background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 18%, transparent)", color: "var(--fl-ok, #0B5D44)", borderColor: "color-mix(in srgb, var(--fl-ok, #0B5D44) 46%, transparent)" }
+                                           : { background: "var(--surface-card)", color: cs.complete ? "var(--fl-ok, #0B5D44)" : "var(--fl-warn, #8A5A00)", borderColor: "var(--border-rim)" }}>
                 <LeadIcon e="💰" />{formatINR(cs.knownTotal)}{cs.complete ? "" : ` · ${pricesMissingText(cs.missingRate + cs.missingItem)}`}{/* 2026-12-17 (owner 14:04): "2 prices missing", amber — it sat in red next to a green "2 ready" (stock) */}
               </button>
             );
@@ -846,8 +846,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               <button key={f} onClick={() => setFilterStatus(f)}
                       className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all"
                       style={ filterStatus === f
-                        ? { background: f === "all" ? "rgba(46, 80, 214,0.15)" : SB[f], borderColor: f === "all" ? "rgba(46, 80, 214,0.4)" : SC[f] + "55", color: f === "all" ? "#2640B0" : SC[f] }
-                        : { background: "transparent", borderColor: "rgba(17,24,39,0.06)", color: "#64748b" } }>
+                        ? { background: f === "all" ? "color-mix(in srgb, var(--fl-action, #0B5D44) 27%, transparent)" : SB[f], borderColor: f === "all" ? "color-mix(in srgb, var(--fl-action, #0B5D44) 52%, transparent)" : `color-mix(in srgb, ${SC[f]} 47%, transparent)`, color: f === "all" ? "var(--fl-action-ink, #0B5D44)" : SC[f] }
+                        : { background: "transparent", borderColor: "var(--fl-line, #C3CFC7)", color: "var(--fl-muted, #4C6057)" } }>
                 {f === "all" ? `All (${enriched.length})` : `${SL[f]} (${enriched.filter(i=>i.status===f).length})`}
               </button>
             ))}
@@ -874,11 +874,11 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             <OrgStep n={1} id="details" title="Details" hint="BOM key, machine model name and its production rack.">
               <div className="space-y-3">
             {/* Rename — BOM Key + Machine Model Name */}
-            <div className="rounded-xl p-4" style={{ background: "rgba(139,92,246,0.05)", border: "1px solid rgba(139,92,246,0.22)" }}>
+            <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-info, #0F4C5C) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-info, #0F4C5C) 30%, transparent)" }}>
               <div className="flex items-center gap-2 mb-3">
                 <span className="text-base"><Glyph e="✏️" size={15} /></span>
                 <div className="text-[11px] font-bold text-slate-900">BOM Identity</div>
-                <span className="text-[9px] text-purple-300 px-1.5 py-0.5 rounded-full" style={{ background: "rgba(139,92,246,0.15)" }}>Rename safe</span>
+                <span className="text-[9px] text-purple-300 px-1.5 py-0.5 rounded-full" style={{ background: "color-mix(in srgb, var(--fl-info, #0F4C5C) 27%, transparent)" }}>Rename safe</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
@@ -919,15 +919,15 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                     onClick={() => setShowCriticalPanel((v) => !v)}
                     className="flex items-center gap-2 text-[12px] font-bold px-4 py-2 rounded-xl border transition-all"
                     style={{
-                      background: showCriticalPanel ? "rgba(217, 119, 6,0.14)" : "rgba(217, 119, 6,0.05)",
-                      borderColor: showCriticalPanel ? "rgba(217, 119, 6,0.55)" : "rgba(217, 119, 6,0.25)",
-                      color: "#B45309",
+                      background: showCriticalPanel ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 25%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)",
+                      borderColor: showCriticalPanel ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 70%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 33%, transparent)",
+                      color: "var(--fl-warn, #8A5A00)",
                     }}
                   >
                     <span className="text-base">🔒</span>
                     <span>Critical Items</span>
                     <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full"
-                          style={{ background: "rgba(217, 119, 6,0.2)", color: "#b45309" }}>
+                          style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)", color: "var(--fl-warn, #8A5A00)" }}>
                       {bomCriticalCount} in BOM
                     </span>
                     <span className="text-[11px] text-slate-400">{showCriticalPanel ? "▲ Hide" : "▼ View"}</span>
@@ -949,23 +949,23 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 .map(({ code, qty }) => ({ code, qty, inv: findInv(code) }))
                 .filter((r) => r.inv && r.inv.isCritical);
               return (
-                <div className="rounded-xl p-4" style={{ background: "rgba(217, 119, 6,0.05)", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+                <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" }}>
                   <div className="flex items-center gap-2 mb-3 flex-wrap">
                     <span className="text-base">🔒</span>
                     <div className="text-[11px] font-bold text-slate-900">Critical Items in this BOM</div>
-                    <span className="text-[9px] text-amber-700 px-1.5 py-0.5 rounded-full" style={{ background: "rgba(217, 119, 6,0.15)" }}>
+                    <span className="text-[9px] text-amber-700 px-1.5 py-0.5 rounded-full" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 27%, transparent)" }}>
                       Configured on items — not duplicated here
                     </span>
                   </div>
                   {criticalItemsInBom.length === 0 ? (
                     <div className="rounded-lg px-3 py-2.5 text-[11px]"
-                         style={{ background: "rgba(17,24,39,0.03)", color: "#6b7280", border: "1px dashed rgba(17,24,39,0.10)" }}>
+                         style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", color: "var(--fl-muted, #4C6057)", border: "1px dashed var(--fl-line, #C3CFC7)" }}>
                       No components in this BOM are flagged <strong>Critical</strong>. To mark one, open <strong>Item Master → Edit item</strong> and set <em>Critical Item = Yes</em>.
                     </div>
                   ) : (
-                    <div className="rounded-lg overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.10)" }}>
+                    <div className="rounded-lg overflow-hidden" style={{ border: "1px solid var(--fl-line, #C3CFC7)" }}>
                       <div className="grid grid-cols-12 gap-2 px-3 py-2 text-[10px] font-bold uppercase tracking-wide text-slate-500"
-                           style={{ background: "rgba(17,24,39,0.03)" }}>
+                           style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
                         <div className="col-span-3">Code</div>
                         <div className="col-span-5">Name</div>
                         <div className="col-span-2 text-right">Qty / Unit</div>
@@ -985,7 +985,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                             </div>
                             <div className="col-span-2 text-right">
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                                    style={{ background: "rgba(217, 119, 6,0.15)", color: "#b45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+                                    style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 27%, transparent)", color: "var(--fl-warn, #8A5A00)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" }}>
                                 {type}
                               </span>
                             </div>
@@ -1000,7 +1000,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                     </div>
                     <button onClick={() => onNavigate("inventory")}
                             className="text-[11px] font-black text-white px-3 py-1.5 rounded-lg transition-all"
-                            style={{ background: "#B45309", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                            style={{ background: "var(--fl-amber, #FFB31A)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-amber, #2B1C00)" }}>
                       → Open Item Master to edit
                     </button>
                   </div>
@@ -1008,9 +1008,9 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               );
             })()}
 
-            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.08)" }}>
+            <div className="rounded-xl overflow-hidden" style={{ border: "1px solid var(--fl-line, #C3CFC7)" }}>
               <div className="grid gap-0 px-4 py-2 text-[10px] font-medium text-slate-500 uppercase tracking-wide"
-                   style={{ gridTemplateColumns: "var(--bom-edit-cols, minmax(0,1fr) 100px 120px 60px)", background: "rgba(17,24,39,0.03)" }}>
+                   style={{ gridTemplateColumns: "var(--bom-edit-cols, minmax(0,1fr) 100px 120px 60px)", background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
                 <div>Item</div><div className="text-center">Category</div><div className="text-center">Qty / Unit</div><div />
               </div>
               {editItems.map((ei, idx) => {
@@ -1033,9 +1033,9 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                                     title="Check points for this BOM"
                                     className="text-[9px] font-bold px-1.5 py-0.5 rounded transition-all"
                                     style={{
-                                      background: pts.length ? "rgba(217,119,6,0.12)" : "rgba(17,24,39,0.05)",
-                                      color:      pts.length ? "#b45309" : "#64748b",
-                                      border:     `1px solid ${pts.length ? "rgba(217,119,6,0.3)" : "rgba(17,24,39,0.12)"}`,
+                                      background: pts.length ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 22%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 5%, transparent)",
+                                      color:      pts.length ? "var(--fl-warn, #8A5A00)" : "var(--fl-muted, #4C6057)",
+                                      border:     `1px solid ${pts.length ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" : "var(--fl-line, #C3CFC7)"}`,
                                     }}>
                               <LeadIcon e="✅" />{pts.length || "+"}
                             </button>
@@ -1083,7 +1083,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                          placeholder="Qty" className="w-20 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-xs text-slate-900 outline-none modal-input"
                          style={{ fontFamily: "'Inter',system-ui,sans-serif" }} /></label>
                   <button onClick={addItemToBOM} className="px-4 py-2 rounded-lg text-xs font-bold text-white"
-                          style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>Add</button>
+                          style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>Add</button>
                 </div>
               </div>
               {addErr && <div className="text-[10px] text-red-400 mt-2"><LeadIcon e="⚠" />{addErr}</div>}
@@ -1137,15 +1137,15 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                     onClick={() => setShowChecklistPanel((v) => !v)}
                     className="flex items-center gap-2 text-[12px] font-bold px-4 py-2 rounded-xl border transition-all"
                     style={{
-                      background: showChecklistPanel ? "rgba(139,92,246,0.14)" : "rgba(139,92,246,0.05)",
-                      borderColor: showChecklistPanel ? "rgba(139,92,246,0.55)" : "rgba(139,92,246,0.25)",
+                      background: showChecklistPanel ? "color-mix(in srgb, var(--fl-info, #0F4C5C) 25%, transparent)" : "color-mix(in srgb, var(--fl-info, #0F4C5C) 9%, transparent)",
+                      borderColor: showChecklistPanel ? "color-mix(in srgb, var(--fl-info, #0F4C5C) 70%, transparent)" : "color-mix(in srgb, var(--fl-info, #0F4C5C) 33%, transparent)",
                       color: "#6d28d9",
                     }}
                   >
                     <span className="text-base">📋</span>
                     <span>Checklist</span>
                     <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full"
-                          style={{ background: "rgba(139,92,246,0.2)", color: "#6d28d9" }}>
+                          style={{ background: "color-mix(in srgb, var(--fl-info, #0F4C5C) 30%, transparent)", color: "#6d28d9" }}>
                       {bomChecklistCount} {bomChecklistCount === 1 ? "set" : "sets"}
                     </span>
                     <span className="text-[11px] text-slate-400">{showChecklistPanel ? "▲ Hide" : "▼ Manage"}</span>
@@ -1160,11 +1160,11 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 it. BomChecklistSlots renders the Before Receive / During
                 Work / Before Dispatch grid for each department unchanged. */}
             {canConfigChecklist && showChecklistPanel && (
-              <div className="rounded-xl p-4" style={{ background: "rgba(139,92,246,0.04)", border: "1px solid rgba(139,92,246,0.22)" }}>
+              <div className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-info, #0F4C5C) 8%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-info, #0F4C5C) 30%, transparent)" }}>
                 <div className="flex items-center gap-2 mb-3">
                   <span className="text-base">📋</span>
                   <div className="text-[11px] font-bold text-slate-900">Department Checklists for {bomKey}</div>
-                  <span className="text-[9px] text-purple-300 px-1.5 py-0.5 rounded-full" style={{ background: "rgba(139,92,246,0.15)" }}>Saved per BOM · past responses untouched</span>
+                  <span className="text-[9px] text-purple-300 px-1.5 py-0.5 rounded-full" style={{ background: "color-mix(in srgb, var(--fl-info, #0F4C5C) 27%, transparent)" }}>Saved per BOM · past responses untouched</span>
                 </div>
                 <BomChecklistSlots
                   bomKey={bomKey}
@@ -1177,7 +1177,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             )}
             {!canConfigChecklist && showChecklistPanel && (
               <div className="rounded-xl p-4 text-[11px] text-slate-400"
-                   style={{ background: "rgba(17,24,39,0.03)", border: "1px dashed rgba(17,24,39,0.10)" }}>
+                   style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px dashed var(--fl-line, #C3CFC7)" }}>
                 You don't have permission to view or change checklists. Ask an admin with <code>machines.configDept</code>.
               </div>
             )}
@@ -1194,17 +1194,17 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             </OrgStep>
             {/* ── 6 Trial report + 7 Linked machines (2026-12-14, owner 14:07; BomTrialReport.jsx) — the Standard / SRM form dropdown moved here from Details ── */}<BomTrialSteps bomKey={bomKey} bom={bom} bomDefs={bomDefs} isSrm={editCertForm === "srm"} canEdit={canEditBOM} onSaveTrialTemplate={onSaveTrialTemplate} onSetTrialLinks={onSetTrialLinks} onSetJoinPair={onSetJoinPair} formField={<TrialCertFormField value={editCertForm} onChange={setEditCertForm} />} />
             {[["details", renameErr], ["time", editDurErr]].map(([t, m]) => (m && editTab !== t ? <BomTabError key={t} tab={t} msg={m} onGo={setEditTab} /> : null))}{editValidationErr && (
-              <div className="text-[11px] font-semibold rounded-xl px-4 py-2.5" style={{ background: "rgba(185,28,28,0.08)", color: "#b91c1c", border: "1px solid rgba(185,28,28,0.25)" }}><LeadIcon e="⚠" />{editValidationErr}</div>
+              <div className="text-[11px] font-semibold rounded-xl px-4 py-2.5" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)" }}><LeadIcon e="⚠" />{editValidationErr}</div>
             )}
             {(() => { const w = validateBomLines(editItems, findInv).warnings; return w.length ? (
-              <div className="text-[10px] rounded-xl px-4 py-2" style={{ background: "rgba(180,83,9,0.08)", color: "#b45309", border: "1px solid rgba(180,83,9,0.25)" }}>{w.map((x, i) => <div key={i}><LeadIcon e="⚠" />{x}</div>)}</div>
+              <div className="text-[10px] rounded-xl px-4 py-2" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)", color: "var(--fl-warn, #8A5A00)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 33%, transparent)" }}>{w.map((x, i) => <div key={i}><LeadIcon e="⚠" />{x}</div>)}</div>
             ) : null; })()}
             <div className="org-edit-footer">
               <button onClick={() => { setEditMode(false); resetEditState(); }}
                       className="text-xs font-bold text-slate-400 px-5 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Discard changes</button>
               <button onClick={saveBOMEdit} disabled={editSaving}
                       className="text-xs font-black text-slate-900 px-8 py-2.5 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>{editSaving ? "⏳ Saving…" : "✓ Save BOM"}</button>
+                      style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>{editSaving ? "⏳ Saving…" : "✓ Save BOM"}</button>
             </div>
           </div></div>
 
@@ -1214,7 +1214,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           /* ── Issue Mode — two-panel layout ── */
           <div className="flex-1 overflow-hidden flex flex-col lg:flex-row">
             {/* LEFT: Mechanical, In-House, and any other non-Electrical categories */}
-            <div className="flex-1 overflow-y-auto min-w-0" style={{ borderRight: "1px solid rgba(17,24,39,0.04)" }}>
+            <div className="flex-1 overflow-y-auto min-w-0" style={{ borderRight: "1px solid var(--fl-line, #C3CFC7)" }}>
               {colHeader}
               {leftCats.length > 0 ? leftCats.map(renderCategory) : (
                 <div className="py-10 text-center text-slate-600 text-xs">No items</div>
@@ -1258,21 +1258,21 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 {extraPending.length === 0 ? (
                   <button type="button" data-add-pending-item onClick={() => setExtraPending([emptyPendingJob()])}
                           className="text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all"
-                          style={{ background: "rgba(180,83,9,0.08)", border: "1px solid rgba(180,83,9,0.4)", color: "#b45309" }}
+                          style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 52%, transparent)", color: "var(--fl-warn, #8A5A00)" }}
                           title="Record a part owed on this machine that is not part of the BOM">
                     + Add Pending Item
                   </button>
                 ) : (
-                  <div className="rounded-xl p-2.5" style={{ background: "rgba(180,83,9,0.05)", border: "1px solid rgba(180,83,9,0.28)" }}>
+                  <div className="rounded-xl p-2.5" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 36%, transparent)" }}>
                     <div className="flex items-baseline justify-between gap-2 mb-1.5 flex-wrap">
-                      <div className="text-[11px] font-black" style={{ color: "#b45309" }}>
+                      <div className="text-[11px] font-black" style={{ color: "var(--fl-warn, #8A5A00)" }}>
                         Pending items for S/N {serialNo}
                       </div>
                       <div className="text-[10px] text-slate-500">No stock is deducted · nothing is added to Item Master</div>
                     </div>
                     <PendingJobRows rows={extraPending} onChange={setExtraPending} inventory={allFlat}
                                     addLabel="+ Add Pending Item" mode="item" />
-                    {extraPendingProblem && <div data-pending-item-problem className="mt-1.5 text-[11px] font-semibold" style={{ color: "#b45309" }}>{extraPendingProblem}</div>}
+                    {extraPendingProblem && <div data-pending-item-problem className="mt-1.5 text-[11px] font-semibold" style={{ color: "var(--fl-warn, #8A5A00)" }}>{extraPendingProblem}</div>}
                   </div>
                 )}
               </div>
@@ -1283,11 +1283,11 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 near doIssue. */}
           </div>
           {confirmIssue && hasOverIssue && (
-            <div className="mx-6 mt-2 px-4 py-2.5 rounded-xl" style={{ background: "rgba(251,191,36,0.07)", border: "1px solid rgba(251,191,36,0.28)" }}>
-              <div className="text-[10px] font-black mb-1.5" style={{color:"#b45309"}}><LeadIcon e="⚠" />Over-Issue Warning — issuing more than BOM requires:</div>
+            <div className="mx-6 mt-2 px-4 py-2.5 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 13%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 36%, transparent)" }}>
+              <div className="text-[10px] font-black mb-1.5" style={{color:"var(--fl-warn, #8A5A00)"}}><LeadIcon e="⚠" />Over-Issue Warning — issuing more than BOM requires:</div>
               <div className="flex flex-wrap gap-3">
                 {checkedE.filter((i) => i.overQty > 0).map((i) => (
-                  <span key={i.code} className="text-[9px] font-bold font-mono" style={{color:"#b45309"}}>
+                  <span key={i.code} className="text-[9px] font-bold font-mono" style={{color:"var(--fl-warn, #8A5A00)"}}>
                     {i.name}: +{i.overQty} {i.unit} extra
                   </span>
                 ))}
@@ -1306,7 +1306,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               )}
               {hasOverIssue && (
                 <><span className="text-slate-700">·</span>
-                <span className="font-bold" style={{color:"#b45309"}}><LeadIcon e="⚠" />{totalOverIssue} over-issued</span></>
+                <span className="font-bold" style={{color:"var(--fl-warn, #8A5A00)"}}><LeadIcon e="⚠" />{totalOverIssue} over-issued</span></>
               )}
               {missingN > 0 && (
                 <><span className="text-slate-700">·</span>
@@ -1332,19 +1332,19 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                       }}
                       disabled={!canSubmit}
                       className="text-xs font-black px-6 py-2.5 rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                      style={{ background: canSubmit ? "#2640B0" : "#9ca3af", color: "#ffffff", boxShadow: canSubmit ? "0 1px 2px rgba(17,24,39,0.14)" : "none", borderColor: "transparent" }}>
+                      style={{ background: canSubmit ? "var(--fl-action, #0B5D44)" : "var(--fl-muted, #4C6057)", color: "var(--fl-on-action, #FFFFFF)", boxShadow: canSubmit ? "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)" : "none", borderColor: "transparent" }}>
                 <LeadIcon e="📤" />Issue Stock
               </button>
             ) : (
               <div className="flex items-center gap-2">
                 {hasOverIssue
-                  ? <span className="text-[10px] font-bold" style={{color:"#b45309"}}><LeadIcon e="⚠" />Confirm over-issue?</span>
+                  ? <span className="text-[10px] font-bold" style={{color:"var(--fl-warn, #8A5A00)"}}><LeadIcon e="⚠" />Confirm over-issue?</span>
                   : <span className="text-[10px] font-bold text-amber-700">Confirm issue?</span>
                 }
                 <button onClick={() => setConfirmIssue(false)} className="text-xs font-bold text-slate-500 px-3 py-2 rounded-lg border border-slate-200 hover:text-slate-900 transition-all">Keep editing</button>
                 <button onClick={() => doIssue()} disabled={issuing}
                         className="text-xs font-black text-slate-900 px-5 py-2 rounded-xl transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        style={{ background: hasOverIssue ? "#b45309" : "linear-gradient(135deg,#16a34a,#15803d)", boxShadow: hasOverIssue ? "0 0 14px rgba(217,119,6,0.4)" : "0 0 14px rgba(34,197,94,0.3)", color: "#ffffff" }}>
+                        style={{ background: hasOverIssue ? "var(--fl-amber, #FFB31A)" : "var(--fl-action, #0B5D44)", boxShadow: hasOverIssue ? "none" : "none", color: "var(--fl-on-amber, #2B1C00)" }}>
                   {issuing ? "⏳ Issuing…" : hasOverIssue ? "⚠ Confirm Over-Issue" : "✓ Confirm Issue"}
                 </button>
               </div>
@@ -1392,15 +1392,15 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
         const unresolved = criticalLines.filter((l) => !isCriticalLineResolved(l));
         const closePopup = () => { if (!issuing) { setShowCPBrief(false); setCriticalErr(""); } };
         return (
-        <div className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.5)", backdropFilter: "blur(14px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[60] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && closePopup()}>
           <div className="w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col"
                style={{ maxHeight: "90vh", background: "var(--surface-elevated)",
-                        border: "1px solid rgba(217,119,6,0.4)", boxShadow: "0 40px 100px rgba(17,24,39,0.25)" }}>
+                        border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 52%, transparent)", boxShadow: "0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.25)" }}>
 
             <div className="px-6 py-5 border-b border-slate-200 flex items-start justify-between gap-3 flex-shrink-0"
-                 style={{ background: "linear-gradient(90deg,rgba(217,119,6,0.12),rgba(217,119,6,0.05))" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 22%, transparent)" }}>
               <div>
                 <div className="text-[15px] font-semibold text-slate-900"><LeadIcon e="📋" />Check these before issuing</div>
                 <div className="text-[11px] text-slate-500 mt-0.5">
@@ -1419,9 +1419,9 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             {criticalLines.length > 0 && (
               <div className="px-4 sm:px-6 py-2.5 border-b border-slate-200 flex items-center justify-between gap-3 flex-wrap flex-shrink-0 text-[11.5px]">
                 <div className="flex items-center gap-2 flex-wrap" data-cp-summary>
-                  <span className="font-black px-2 py-0.5 rounded-full" style={{ background: "rgba(34,197,94,0.12)", color: "#15803d" }}>✓ {verifiedN} verified</span>
-                  <span className="font-black px-2 py-0.5 rounded-full" style={{ background: "rgba(217,119,6,0.12)", color: "#b45309" }}>✗ {skippedN} not issued</span>
-                  <span className="font-black px-2 py-0.5 rounded-full" style={{ background: unresolved.length ? "rgba(239,68,68,0.10)" : "rgba(17,24,39,0.05)", color: unresolved.length ? "#dc2626" : "#64748b" }}>{unresolved.length} remaining</span>
+                  <span className="font-black px-2 py-0.5 rounded-full" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 22%, transparent)", color: "var(--fl-ok, #0B5D44)" }}>✓ {verifiedN} verified</span>
+                  <span className="font-black px-2 py-0.5 rounded-full" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 22%, transparent)", color: "var(--fl-warn, #8A5A00)" }}>✗ {skippedN} not issued</span>
+                  <span className="font-black px-2 py-0.5 rounded-full" style={{ background: unresolved.length ? "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 5%, transparent)", color: unresolved.length ? "var(--fl-stuck, #B93420)" : "var(--fl-muted, #4C6057)" }}>{unresolved.length} remaining</span>
                 </div>
                 <label className="inline-flex items-center gap-1.5 text-slate-600 cursor-pointer select-none">
                   <input type="checkbox" checked={cpRemainingOnly} onChange={(e) => setCpRemainingOnly(e.target.checked)} className="w-3.5 h-3.5" />
@@ -1451,11 +1451,11 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 // Not verified: cleared, and the reason box appears in the row.
                 const markNot = () => setLine({ choice: "not", confirmed: false, serials: [] });
                 const status = !critical ? null : verified ? "verified" : skipped ? "not" : "todo";
-                const chip = { verified: ["✓ Verified", "#15803d", "rgba(34,197,94,0.12)"], not: ["Not issued", "#b45309", "rgba(217,119,6,0.14)"], todo: ["To verify", "#64748b", "rgba(17,24,39,0.06)"] }[status || "todo"];
+                const chip = { verified: ["✓ Verified", "var(--fl-ok, #0B5D44)", "color-mix(in srgb, var(--fl-ok, #0B5D44) 22%, transparent)"], not: ["Not issued", "var(--fl-warn, #8A5A00)", "color-mix(in srgb, var(--fl-amber, #FFB31A) 25%, transparent)"], todo: ["To verify", "var(--fl-muted, #4C6057)", "color-mix(in srgb, var(--fl-ink, #10231C) 6%, transparent)"] }[status || "todo"];
                 const showSerials = critical && type === "serial" && (open || state.choice === "verified") && !choseNot;
                 return (
                   <div key={l.code} data-cp-row={l.code} data-cp-status={status || "info"}
-                       className="py-2 px-2 rounded-lg" style={{ borderTop: rowIdx ? "1px solid rgba(17,24,39,0.07)" : "none", background: status === "verified" ? "rgba(34,197,94,0.04)" : status === "not" ? "rgba(217,119,6,0.05)" : "transparent" }}>
+                       className="py-2 px-2 rounded-lg" style={{ borderTop: rowIdx ? "1px solid var(--fl-line, #C3CFC7)" : "none", background: status === "verified" ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 8%, transparent)" : status === "not" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)" : "transparent" }}>
                     <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
                       <button type="button" onClick={toggle} aria-expanded={open} disabled={!points.length && type !== "serial"}
                               className="w-5 h-5 flex-shrink-0 rounded text-[10px] text-slate-500 hover:bg-slate-100 disabled:opacity-0"
@@ -1463,7 +1463,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                       <div className="min-w-0 flex-1">
                         <div className="text-[12px] font-bold text-slate-900 truncate">
                           {l.name}
-                          {critical && <span className="ml-1.5 text-[8.5px] font-black px-1 py-0.5 rounded align-middle" style={{ background: "rgba(239,68,68,0.12)", color: "#dc2626" }}>CRITICAL</span>}
+                          {critical && <span className="ml-1.5 text-[8.5px] font-black px-1 py-0.5 rounded align-middle" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 22%, transparent)", color: "var(--fl-stuck, #B93420)" }}>CRITICAL</span>}
                         </div>
                         <div className="text-[9.5px] text-slate-500"><span className="font-mono">{l.code}</span> · {isItemChecked(l.code) ? `${l.issueQty} ${l.unit}` : `${l.required} ${l.unit} · unticked in list`}{points.length ? ` · ${points.length} check point${points.length === 1 ? "" : "s"}` : ""}</div>
                       </div>
@@ -1472,12 +1472,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                           <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded whitespace-nowrap" style={{ color: chip[1], background: chip[2] }}>{chip[0]}</span>
                           <button type="button" data-cp="verified" onClick={markVerified} disabled={issuing}
                                   className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border whitespace-nowrap"
-                                  style={state.choice === "verified" || verified ? { background: "#15803d", color: "#fff", borderColor: "#15803d" } : { background: "#fff", color: "#15803d", borderColor: "rgba(21,128,61,0.4)" }}>
+                                  style={state.choice === "verified" || verified ? { background: "var(--fl-action, #0B5D44)", color: "var(--fl-on-action, #FFFFFF)", borderColor: "var(--fl-action, #0B5D44)" } : { background: "var(--fl-surface, #FBFCFB)", color: "var(--fl-ok, #0B5D44)", borderColor: "color-mix(in srgb, var(--fl-ok, #0B5D44) 52%, transparent)" }}>
                             ✓ Physically verified
                           </button>
                           <button type="button" data-cp="not" onClick={markNot} disabled={issuing}
                                   className="text-[11px] font-bold px-2.5 py-1.5 rounded-lg border whitespace-nowrap"
-                                  style={choseNot ? { background: "#b45309", color: "#fff", borderColor: "#b45309" } : { background: "#fff", color: "#b45309", borderColor: "rgba(180,83,9,0.4)" }}>
+                                  style={choseNot ? { background: "var(--fl-amber, #FFB31A)", color: "var(--fl-on-amber, #2B1C00)", borderColor: "var(--fl-amber, #FFB31A)" } : { background: "var(--fl-surface, #FBFCFB)", color: "var(--fl-warn, #8A5A00)", borderColor: "color-mix(in srgb, var(--fl-amber, #FFB31A) 52%, transparent)" }}>
                             ✗ Not verified
                           </button>
                         </div>
@@ -1492,7 +1492,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                                onChange={(e) => setLine({ remark: e.target.value })}
                                placeholder="Reason (required) — e.g. Not in store, ordered for Monday"
                                className="w-full bg-white rounded-lg px-3 py-1.5 text-[12px] text-slate-900 outline-none modal-input"
-                               style={{ border: `1px solid ${criticalRemark(l) ? "rgba(217,119,6,0.45)" : "rgba(239,68,68,0.55)"}` }} />
+                               style={{ border: `1px solid ${criticalRemark(l) ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 59%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 70%, transparent)"}` }} />
                         <div className="text-[9.5px] text-slate-500 mt-0.5">Not issued now — its stock is not deducted. The other items are issued as usual.</div>
                       </div>
                     )}
@@ -1519,7 +1519,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                                        onChange={(e) => { const next = (state.serials || []).slice(); next[idx] = e.target.value; setLine({ serials: next, choice: "verified" }); }}
                                        placeholder={`Serial no. ${idx + 1}`}
                                        className="bg-slate-50 rounded-md px-2 py-1 text-[11px] text-slate-900 outline-none modal-input"
-                                       style={{ border: (alreadyUsed || dupeInBatch) ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(17,24,39,0.10)" }} />
+                                       style={{ border: (alreadyUsed || dupeInBatch) ? "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 70%, transparent)" : "1px solid var(--fl-line, #C3CFC7)" }} />
                                 {alreadyUsed && <span className="text-[9px] text-red-500 font-semibold">Already issued</span>}
                                 {dupeInBatch && !alreadyUsed && <span className="text-[9px] text-amber-700 font-semibold">Duplicate in list</span>}
                               </div>
@@ -1527,7 +1527,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                           })}
                         </div>
                         {hasPartialSerials(l) && !verified && (
-                          <div className="text-[10px] font-semibold mt-1" style={{ color: "#dc2626" }}>Complete every serial number, or choose Not verified and give a reason.</div>
+                          <div className="text-[10px] font-semibold mt-1" style={{ color: "var(--fl-stuck, #B93420)" }}>Complete every serial number, or choose Not verified and give a reason.</div>
                         )}
                       </div>
                     )}
@@ -1535,19 +1535,19 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 );
               })}
               {cpRemainingOnly && unresolved.length === 0 && (
-                <div className="py-6 text-center text-[12px] font-semibold" style={{ color: "#15803d" }}>✓ Every critical item is verified or explained.</div>
+                <div className="py-6 text-center text-[12px] font-semibold" style={{ color: "var(--fl-ok, #0B5D44)" }}>✓ Every critical item is verified or explained.</div>
               )}
 
               {criticalErr && (
                 <div className="text-[11px] font-bold px-3 py-2 rounded-md whitespace-pre-line"
-                     style={{ background: "rgba(239,68,68,0.08)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.3)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                   <LeadIcon e="⚠" />{criticalErr}
                 </div>
               )}
             </div>
 
             <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between gap-3 flex-shrink-0 flex-wrap"
-                 style={{ background: "#f8f9fb" }}>
+                 style={{ background: "var(--fl-bg, #E9EEEA)" }}>
               <div className="text-[10.5px] text-slate-500">
                 {criticalLines.length === 0
                   ? "These points are set for this BOM."
@@ -1571,7 +1571,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                         }}
                         disabled={issuing || !allCriticalResolved}
                         className="text-xs font-black px-5 py-2.5 rounded-xl text-white transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-                        style={{ background: !allCriticalResolved ? "#94a3b8" : skippedN ? "#b45309" : "linear-gradient(135deg,#16a34a,#15803d)", color: "#ffffff" }}>
+                        style={{ background: !allCriticalResolved ? "var(--fl-muted, #4C6057)" : skippedN ? "var(--fl-amber, #FFB31A)" : "var(--fl-action, #0B5D44)", color: "var(--fl-on-action, #FFFFFF)" }}>
                   {issuing ? "⏳ Issuing…"
                     : !allCriticalResolved ? "🔒 Verify or explain each critical item"
                     : criticalLines.length === 0 ? "✓ Checked, continue"
@@ -1588,12 +1588,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
       {/* 2026-10-31 — material gate for R&D / Direct Production BOMs: shown
           instead of committing when components are short. */}
       {materialBlock && (
-        <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[90] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && setMaterialBlock(false)}>
           <div role="alertdialog" aria-label="Materials short" className="w-full max-w-md rounded-2xl p-6 space-y-3"
-               style={{ background: "var(--surface-elevated)", border: "1px solid rgba(185,28,28,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
-            <div className="text-sm font-black" style={{ color: "#b91c1c" }}><LeadIcon e="⚠" />Cannot issue</div>
+               style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 52%, transparent)", boxShadow: "0 40px 80px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
+            <div className="text-sm font-black" style={{ color: "var(--fl-stuck, #B93420)" }}><LeadIcon e="⚠" />Cannot issue</div>
             <div className="text-[12px] leading-relaxed" style={{ color: "var(--text-muted)" }}>{destError}</div>
             <div className="flex justify-end">
               <button onClick={() => setMaterialBlock(false)} className="text-xs font-bold px-4 py-2 rounded-lg border border-slate-200">Close</button>
@@ -1608,13 +1608,13 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           destination has been chosen yet. Either button commits the issue
           with the chosen destination. */}
       <RackZeroWarn warn={zeroWarn} issuing={issuing} onClose={() => setZeroWarn(null)} onConfirm={() => doIssue(zeroWarn.dest, { durationConfirmed: true, slot: zeroWarn.slot, zeroConfirmed: true })} />{showDestChoice && (
-        <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[90] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && !issuing && setShowDestChoice(false)}>
           <div className="w-full max-w-md rounded-2xl overflow-hidden"
-               style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.4)", boxShadow: "0 40px 80px rgba(17,24,39,0.22)" }}>
+               style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 52%, transparent)", boxShadow: "0 40px 80px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
             <div className="px-6 py-5 border-b border-slate-200"
-                 style={{ background: "linear-gradient(90deg,rgba(46, 80, 214,0.10),rgba(38, 64, 176,0.05))" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 18%, transparent)" }}>
               <div className="text-sm font-black text-slate-900">Where should this build go?</div>
               <div className="text-[11px] text-slate-500 mt-0.5">
                 {bomKey}{serialNo ? ` · S/N ${serialNo}` : ""}
@@ -1622,12 +1622,12 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
             </div>
             {destError && (
               <div className="mx-5 mt-4 px-3 py-2 rounded-lg text-[11px] font-semibold"
-                   style={{ background: "rgba(239,68,68,0.08)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.3)" }}>
+                   style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                 <LeadIcon e="⚠" />{destError}
               </div>
             )}
             <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="rounded-xl p-4 border" style={{ background: "rgba(34,197,94,0.06)", borderColor: "rgba(34,197,94,0.4)" }}>
+              <div className="rounded-xl p-4 border" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 11%, transparent)", borderColor: "color-mix(in srgb, var(--fl-ok, #0B5D44) 52%, transparent)" }}>
                 <div className="text-2xl mb-1.5">📦</div>
                 <div className="text-sm font-black text-emerald-300 mb-1">Empty Rack</div>
                 <div className="text-[10px] text-slate-400 leading-relaxed mb-2">
@@ -1636,7 +1636,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 <div className="flex flex-wrap gap-1.5">
                   {rackTracked && rackFreeSlots.map((id, i) => (
                     <button key={id} data-dest="rack" data-slot-choice={id} onClick={() => doIssue("rack", { durationConfirmed: true, slot: id })} disabled={issuing} autoFocus={i === 0}
-                            className="text-[12px] font-black px-3 py-2 rounded-lg text-white disabled:opacity-50" style={{ background: "#15803d" }}>
+                            className="text-[12px] font-black px-3 py-2 rounded-lg text-white disabled:opacity-50" style={{ background: "var(--fl-action, #0B5D44)" }}>
                       {slotLabel(id)}
                     </button>
                   ))}
@@ -1645,7 +1645,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               <button data-dest="direct" onClick={() => doIssue("direct", { durationConfirmed: true })} disabled={issuing}
                       title={checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code)) ? "Short components go to Pending Jobs (Stores) on this machine" : undefined}
                       className="text-left rounded-xl p-4 transition-all border disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ background: "rgba(139,92,246,0.08)", borderColor: "rgba(139,92,246,0.4)" }}>
+                      style={{ background: "color-mix(in srgb, var(--fl-info, #0F4C5C) 14%, transparent)", borderColor: "color-mix(in srgb, var(--fl-info, #0F4C5C) 52%, transparent)" }}>
                 <div className="text-2xl mb-1.5">▶</div>
                 <div className="text-sm font-black text-purple-300 mb-1">Direct Production</div>
                 <div className="text-[10px] text-slate-400 leading-relaxed">
@@ -1654,7 +1654,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               </button>
             </div>
             <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between"
-                 style={{ background: "#f8f9fb" }}>
+                 style={{ background: "var(--fl-bg, #E9EEEA)" }}>
               <div className="text-[10px] text-slate-500">Choose a destination to commit the issue.</div>
               <button onClick={() => !issuing && setShowDestChoice(false)} disabled={issuing}
                       className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all disabled:opacity-50">
@@ -1675,15 +1675,15 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
           exposed to further routine editing — any later correction must go
           through a controlled process (per spec, intentionally not built). */}
       {!editMode && showDurationModal && (
-        <div className="modal-backdrop fixed inset-0 z-[88] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[88] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && !issuing && setShowDurationModal(false)}>
           <div className="w-full max-w-xl rounded-2xl overflow-hidden flex flex-col"
                style={{ maxHeight: "92vh", background: "var(--surface-elevated)",
-                        border: "1px solid rgba(46, 80, 214,0.5)",
-                        boxShadow: "0 40px 100px rgba(17,24,39,0.22), 0 0 60px rgba(46, 80, 214,0.08)" }}>
+                        border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 65%, transparent)",
+                        boxShadow: "0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
             <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between flex-shrink-0"
-                 style={{ background: "linear-gradient(90deg,rgba(46, 80, 214,0.14),rgba(38, 64, 176,0.06))" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 25%, transparent)" }}>
               <div>
                 <div className="text-sm font-black text-slate-900 flex items-center gap-2">
                   <LeadIcon e="⏱️" />Department Durations
@@ -1712,7 +1712,7 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                 };
                 return (
                   <div key={dept} className="rounded-xl px-4 py-3 flex items-center gap-3 flex-wrap"
-                       style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
+                       style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                     <div className="min-w-[110px]">
                       <div className="text-[12px] font-bold text-slate-900">{dept}</div>
                       <div className="text-[9px] text-slate-500 uppercase tracking-wider">deadline</div>
@@ -1738,13 +1738,13 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
               })}
               {durationErr && (
                 <div className="text-[11px] font-bold px-3 py-2 rounded-md"
-                     style={{ background: "rgba(239,68,68,0.08)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.3)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                   <LeadIcon e="⚠" />{durationErr}
                 </div>
               )}
             </div>
             <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0"
-                 style={{ background: "#f8f9fb" }}>
+                 style={{ background: "var(--fl-bg, #E9EEEA)" }}>
               <div className="text-[10px] text-slate-500">
                 Locked after Outward — plan carefully.
               </div>
@@ -1764,8 +1764,8 @@ export function BOMDrawer({ bomKey, bom, units, onUnitsChange, items, handleUpda
                         }}
                         disabled={issuing}
                         className="text-xs font-black text-white px-4 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                        style={{ background: "#2640B0",
-                                 boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                        style={{ background: "var(--fl-action, #0B5D44)",
+                                 boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
                   ✓ Save Durations & Continue
                 </button>
               </div>

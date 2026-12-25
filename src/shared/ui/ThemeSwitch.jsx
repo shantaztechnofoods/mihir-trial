@@ -15,7 +15,7 @@ const isPhone = () => { try { return window.matchMedia("(max-width: 639.98px)").
 export function ThemeSwitch({ withLabels = false, className = "" }) {
   const mode = useThemeMode();
   return (
-    <div role="radiogroup" aria-label="Colour mode" data-theme-switch={withLabels ? "full" : "compact"}
+    <div role="radiogroup" aria-label="Colour mode" data-theme-switch={withLabels ? "full" : "compact"} data-mode={mode}
          className={`theme-switch${withLabels ? " theme-switch-full" : ""} ${className}`}
          // perf/inp-theme-toggle: get the dark-only sheet ready while the pointer / focus
          // is on the switch, so the tap itself only flips the tokens (see theme.js).

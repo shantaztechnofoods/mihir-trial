@@ -9,6 +9,10 @@ import { CustomTooltip, MetricCard, SectionHeader } from "../../shared/ui/primit
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { countedPOs, monthlyPOValueWithGaps, avgPricedPOValue, inventoryValue } from "./poAnalytics.js";
 import { categoryColors } from "./chartColors.js";
+import "./flow-analytics.css";
+
+// Flow (2026-12-24): one plain line under a chart title saying what the chart answers. Display only.
+function ChartNote({ children }) { return <p className="fa-note">{children}</p>; }
 
 export const monthlyPOData = [
   { month: "Nov", value: 280, orders: 12 },
@@ -126,14 +130,15 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
   };
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="flex-1 overflow-y-auto fa" id="fa">
       {/* 2026-12-05 — the "All time", "Email Report" and "Download PDF" header
           buttons had no click action (no handler exists), so they are hidden
           until a real feature backs them. A dead button confuses workers. */}
       <Topbar title="Analytics & Reports" subtitle={activePOs.length || totalItems ? `${countOf(activePOs.length, "PO")} · ${countOf(totalItems, "SKU")} tracked` : "No POs or items yet"} />
 
-      <div className="p-6 space-y-6">
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="p-6 space-y-6 fa-body">
+        <p className="fa-lead fa-rise" style={{ "--n": 0 }}>Where the money goes, and how healthy the stock is. Every figure is live.</p>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 fa-kpis fa-rise" style={{ "--n": 1 }}>
           <MetricCard label="Total PO Spend"  value={fmtVal(totalSpend)}   delta="Live from POs" />
           <MetricCard label="Avg PO Value"    value={fmtVal(avgPOValue)}   delta={`${avgInfo.priced} priced POs${avgInfo.unpriced ? ` · ${avgInfo.unpriced} without price` : ""}`} />
           <MetricCard label="Inventory Value" value={fmtVal(totalInvValue)} delta={invInfo.noRate ? `${invInfo.noRate} item${invInfo.noRate === 1 ? " has" : "s have"} no rate` : "Live stock × rate"} />
@@ -141,8 +146,9 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="section-card p-5">
+          <div className="section-card p-5 fa-card fa-rise" data-fa-chart="po" style={{ "--n": 2 }}>
             <SectionHeader><LeadIcon e="📊" />PO Value by Month</SectionHeader>
+            <ChartNote>How much was ordered in each month.</ChartNote>
             <ChartSlot height={220} drawIn="analytics">{({ ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Customized }) => (
             <ResponsiveContainer width="100%" height={220}>
               <BarChart data={monthlyPOTrend} maxBarSize={36}>
@@ -159,8 +165,9 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
             )}</ChartSlot>
           </div>
 
-          <div className="section-card p-5">
+          <div className="section-card p-5 fa-card fa-rise" data-fa-chart="turnover" style={{ "--n": 3 }}>
             <SectionHeader><LeadIcon e="📈" />Inventory Turnover Rate</SectionHeader>
+            <ChartNote>How fast stock is used up and bought again.</ChartNote>
             <ChartSlot height={220} drawIn="analytics">{({ ResponsiveContainer, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Customized }) => (
             <ResponsiveContainer width="100%" height={220}>
               <AreaChart data={[]}>
@@ -183,8 +190,9 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="section-card p-5">
+          <div className="section-card p-5 fa-card fa-rise" data-fa-chart="category" style={{ "--n": 4 }}>
             <SectionHeader><LeadIcon e="🥧" />Spend by Category</SectionHeader>
+            <ChartNote>Which kind of material takes the most money.</ChartNote>
             {spendByCat.length > 0 ? (
               <>
                 <ChartSlot height={180} drawIn="analytics">{({ ResponsiveContainer, PieChart, Pie, Cell, Tooltip }) => (
@@ -197,25 +205,26 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
                   </PieChart>
                 </ResponsiveContainer>
                 )}</ChartSlot>
-                <div className="flex flex-wrap gap-x-3 gap-y-1.5 justify-center mt-2">
+                <div className="flex flex-wrap gap-x-3 gap-y-1.5 justify-center mt-2 fa-legend">
                   {spendByCat.map((d) => (
                     <div key={d.name} className="flex items-center gap-1.5 text-[11px]" style={{ color: "var(--text-muted)" }}>
-                      <div className="w-2.5 h-2.5 rounded-sm" style={{ background: d.color }} />
+                      <div className="w-2.5 h-2.5 rounded-sm" style={{ background: d.color, "--sq": d.color }} />
                       {d.name} <span className="font-bold tabular-nums" style={{ color: "var(--text-strong)" }}>{d.value}%</span>
                     </div>
                   ))}
                 </div>
               </>
             ) : (
-              <div className="h-[200px] flex flex-col items-center justify-center gap-1 text-center">
+              <div className="h-[200px] flex flex-col items-center justify-center gap-1 text-center fa-empty">
                 <div className="empty-glyph-sm" data-tone="muted"><Glyph e="🥧" size={20} /></div>
                 <div className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>No PO line item data yet</div>
               </div>
             )}
           </div>
 
-          <div className="section-card p-5">
+          <div className="section-card p-5 fa-card fa-rise" data-fa-chart="vendors" style={{ "--n": 5 }}>
             <SectionHeader><LeadIcon e="🏭" />Vendor-wise PO Count</SectionHeader>
+            <ChartNote>Who gets the most purchase orders.</ChartNote>
             {vendorPOData.length > 0 ? (
               <ChartSlot height={220} drawIn="analytics" horizontal>{({ ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip }) => (
               <ResponsiveContainer width="100%" height={220}>
@@ -229,15 +238,16 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
               </ResponsiveContainer>
               )}</ChartSlot>
             ) : (
-              <div className="h-[220px] flex flex-col items-center justify-center gap-1 text-center">
+              <div className="h-[220px] flex flex-col items-center justify-center gap-1 text-center fa-empty">
                 <div className="text-2xl" style={{ opacity: 0.45 }}><Glyph e="🏭" size={26} /></div>
                 <div className="text-xs font-semibold" style={{ color: "var(--text-muted)" }}>No PO data yet</div>
               </div>
             )}
           </div>
 
-          <div className="section-card p-5">
+          <div className="section-card p-5 fa-card fa-rise" data-fa-chart="stock" style={{ "--n": 6 }}>
             <SectionHeader><LeadIcon e="📉" />Stock Status</SectionHeader>
+            <ChartNote>How many items are safe, running low or critical.</ChartNote>
             <ChartSlot height={180} drawIn="analytics">{({ ResponsiveContainer, PieChart, Pie, Cell, Tooltip }) => (
             <ResponsiveContainer width="100%" height={180}>
               <PieChart>
@@ -248,9 +258,9 @@ export function AnalyticsPage({ items, pos, vendorList, settings = SETTINGS_DEFA
               </PieChart>
             </ResponsiveContainer>
             )}</ChartSlot>
-            <div className="space-y-2 mt-3">
+            <div className="space-y-2 mt-3 fa-stock">
               {stockDist.map((d) => (
-                <div key={d.name} className="flex items-center gap-2 text-xs">
+                <div key={d.name} className="flex items-center gap-2 text-xs" data-stock={d.name}>
                   <div className="w-2.5 h-2.5 rounded-sm" style={{ background: d.color }} />
                   <span className="flex-1" style={{ color: "var(--text-muted)" }}>{d.name}</span>
                   <span className="font-bold font-mono tabular-nums" style={{ color: "var(--text-strong)" }}>{d.value}</span>

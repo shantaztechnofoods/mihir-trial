@@ -9,6 +9,7 @@ import { sameId } from "../../utils/sameId.js";
 import { jobCheckTitle, jobCheckMeta, jobCanBulkDone, togglePick, livePicks, bulkDoneDefaultNote, runMarkSelectedDone } from "./jobChecklist.js";
 import { MarkSelectedDoneBar } from "./MarkSelectedDoneBar.jsx";
 import "./jobChecklist.css";
+import "./flow-pj.css";   // 2026-12-24: FLOW design layer (visual only), loads after jobChecklist.css
 import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo
 
 // The drawer header: machine + serial ONCE (the rows do not repeat them).

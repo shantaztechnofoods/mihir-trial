@@ -27,21 +27,21 @@ export function BomCostPanel({ lines, findInv, pos = [], units = 1, canSetRate =
     else setDraft((d) => { const n = { ...d }; delete n[code]; return n; });
   };
   const STATUS = {
-    ok:           { label: "Rate OK",      color: "#15803d", bg: "rgba(21,128,61,0.08)" },
-    missing_rate: { label: "Missing rate", color: "#b91c1c", bg: "rgba(185,28,28,0.08)" },
-    missing_item: { label: "Not in Item Master", color: "#b45309", bg: "rgba(180,83,9,0.10)" },
-    zero_qty:     { label: "Qty is 0",     color: "#b45309", bg: "rgba(180,83,9,0.10)" },
+    ok:           { label: "Rate OK",      color: "var(--fl-ok, #0B5D44)", bg: "color-mix(in srgb, var(--fl-ok, #0B5D44) 14%, transparent)" },
+    missing_rate: { label: "Missing rate", color: "var(--fl-stuck, #B93420)", bg: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)" },
+    missing_item: { label: "Not in Item Master", color: "var(--fl-warn, #8A5A00)", bg: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)" },
+    zero_qty:     { label: "Qty is 0",     color: "var(--fl-warn, #8A5A00)", bg: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)" },
   };
   return (
     <div className="rounded-xl overflow-hidden" style={{ border: "1px solid var(--border-subtle)", background: "var(--surface-card)" }}>
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 flex-wrap" style={{ background: "rgba(17,24,39,0.03)", borderBottom: "1px solid var(--border-subtle)" }}>
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5 flex-wrap" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", borderBottom: "1px solid var(--border-subtle)" }}>
         <div>
           <div className="text-[12px] font-bold" style={{ color: "var(--text-strong)" }}>Cost & rates · {units} unit{units === 1 ? "" : "s"}</div>
           <div className="text-[10px]" style={{ color: "var(--text-dim)" }}>Rates from Item Master and received POs only — nothing is estimated.</div>
         </div>
         <div className="text-right">
-          <div className="text-[16px] font-extrabold tabular-nums" style={{ color: sum.complete ? "#15803d" : "var(--text-strong)" }}>{formatINR(sum.knownTotal)}</div>
-          <div className="text-[10px] font-semibold" style={{ color: sum.complete ? "#15803d" : "#b91c1c" }}>
+          <div className="text-[16px] font-extrabold tabular-nums" style={{ color: sum.complete ? "var(--fl-ok, #0B5D44)" : "var(--text-strong)" }}>{formatINR(sum.knownTotal)}</div>
+          <div className="text-[10px] font-semibold" style={{ color: sum.complete ? "var(--fl-ok, #0B5D44)" : "var(--fl-stuck, #B93420)" }}>
             {sum.complete ? "Complete BOM cost" : `Incomplete · ${sum.missingRate} missing rate${sum.missingRate === 1 ? "" : "s"}${sum.missingItem ? ` · ${sum.missingItem} unknown item${sum.missingItem === 1 ? "" : "s"}` : ""}${sum.duplicates.length ? ` · duplicate: ${sum.duplicates.join(", ")}` : ""}${sum.zeroQty ? ` · ${sum.zeroQty} zero qty` : ""}`}
           </div>
         </div>
@@ -59,13 +59,13 @@ export function BomCostPanel({ lines, findInv, pos = [], units = 1, canSetRate =
             {costLines.map((l, i) => {
               const st = STATUS[l.status] || STATUS.ok;
               return (
-                <tr key={l.code + i} style={{ borderTop: "1px solid var(--border-subtle)", background: l.duplicate ? "rgba(180,83,9,0.06)" : undefined }}>
+                <tr key={l.code + i} style={{ borderTop: "1px solid var(--border-subtle)", background: l.duplicate ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)" : undefined }}>
                   <td className="px-3 py-1.5">
                     <div className="font-bold" style={{ color: "var(--text-strong)" }}>{l.name}</div>
                     <div className="font-mono text-[10px]" style={{ color: "var(--text-dim)" }}>{l.code}{l.duplicate ? " · duplicate line" : ""}</div>
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums">{l.qty}{units > 1 ? <span style={{ color: "var(--text-dim)" }}> × {units} = {l.totalQty}</span> : null}</td>
-                  <td className="px-3 py-1.5">{l.unit || <span style={{ color: "#b45309" }}>no unit</span>}</td>
+                  <td className="px-3 py-1.5">{l.unit || <span style={{ color: "var(--fl-warn, #8A5A00)" }}>no unit</span>}</td>
                   <td className="px-3 py-1.5 text-right tabular-nums">
                     {l.rate != null ? (
                       <div>
@@ -81,7 +81,7 @@ export function BomCostPanel({ lines, findInv, pos = [], units = 1, canSetRate =
                                 className="btn-primary text-[10px] px-2 py-1 rounded-md disabled:opacity-50">{busy[l.code] ? "…" : "Save"}</button>
                       </div>
                     ) : "—"}
-                    {err[l.code] && <div className="text-[9px]" style={{ color: "#b91c1c" }}>{err[l.code]}</div>}
+                    {err[l.code] && <div className="text-[9px]" style={{ color: "var(--fl-stuck, #B93420)" }}>{err[l.code]}</div>}
                   </td>
                   <td className="px-3 py-1.5 text-right tabular-nums font-semibold">{l.amount != null ? formatINR(l.amount) : "—"}</td>
                   <td className="px-3 py-1.5">

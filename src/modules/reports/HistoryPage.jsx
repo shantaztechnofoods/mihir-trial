@@ -1,6 +1,6 @@
 // src/modules/reports/HistoryPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useCallback, useMemo, useDeferredValue } from "react";
+import React, { useState, useCallback, useMemo, useDeferredValue, useRef } from "react";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { ChartSlot } from "../../shared/components/LazyCharts.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
@@ -14,6 +14,8 @@ import { countOf, rupees } from "../../shared/format.js";
 import { matchDateRange, posInDateRange, auditInDateRange } from "./historyDate.js";
 import { hrCsvText, hrExcelHtml } from "./historyExport.js";
 import "./history.css";
+import "./flow-reports.css";
+import { useTabIndicator } from "../../shared/motion/useTabIndicator.js";
 import { parseReportDate } from "./reportCenterLogic.js";
 // 2026-12-11 — rejected / cancelled POs are not spend (same rule as Analytics and the Owner Brief).
 import { isCountedPO } from "../analytics/index.js";
@@ -123,7 +125,7 @@ export function hrExportPDF(title, rows, cols, company = {}) {
 // 2026-11-04 (fix/perf-2) — memo: the bar (2,000+ <option>s) re-renders only when its own props change.
 export const HRFilterBar = React.memo(function HRFilterBar({ search, setSearch, dateFrom, setDateFrom, dateTo, setDateTo, vendorFilter, setVendorFilter, vendorList, itemFilter, setItemFilter, allItems, machineFilter, setMachineFilter, machineLog, serialFilter, setSerialFilter, showVendor=true, showItem=true, showMachine=false, showSerial=false, onReset }) {
   return (
-    <div className="filter-bar flex flex-wrap items-center gap-2 px-6 py-3" style={{ background: "rgba(17,24,39,0.03)", borderBottom: "1px solid rgba(17,24,39,0.04)" }}>
+    <div className="filter-bar hr-filters flex flex-wrap items-center gap-2 px-6 py-3">
       <div className="relative">
         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"><Glyph e="🔍" size={13} /></span>
         <DebouncedSearchInput value={search} onChange={setSearch} aria-label="Search history" placeholder="Global search…"
@@ -168,7 +170,7 @@ export const HRFilterBar = React.memo(function HRFilterBar({ search, setSearch, 
 
 export function HRExportBar({ onCSV, onExcel, onPDF }) {
   return (
-    <div className="flex items-center gap-1.5">
+    <div className="hr-export flex items-center gap-1.5">
       <button onClick={onCSV}   className="text-[10px] font-bold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-all">CSV</button>
       <button onClick={onExcel} className="text-[10px] font-bold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-all">Excel</button>
       <button onClick={onPDF}   className="text-[10px] font-bold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-600 hover:text-slate-900 hover:border-slate-300 transition-all">PDF</button>
@@ -487,7 +489,10 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
   return { monthlyPurchase, monthlyPurchaseChart, vendorPurchase, machineStatus, stageBreakdown, invConsumption, inwardByMonth };
   }, [tab, pos, machineLog, outwardLog, inwardLog]);
 
-  const CARD_STYLE = { background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)", borderRadius: 12 };
+  // Flow: flat paper card, 1.5px line, 6px corner (the tokens carry literal fallbacks).
+  const CARD_STYLE = { background: "var(--fl-surface, #FBFCFB)", border: "1.5px solid var(--fl-line, #C3CFC7)", borderRadius: 6 };
+  const tabBarRef = useRef(null);
+  useTabIndicator(tabBarRef, tab, { variant: "pill" });   // the ink pill slides to the chosen report
 
   // 2026-11-04 (fix/perf-1) — long History lists draw in slices (150 rows, more
   // on scroll). Filters, counts and every export still use the full lists.
@@ -500,11 +505,11 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
       <Topbar title="History & Reports" subtitle="Permanent audit trail — all ERP activity" />
 
       {/* ── Tabs ── */}
-      <div className="hr-tabs flex-shrink-0 flex items-center gap-1 px-6 pt-4 pb-0 flex-wrap" style={{ borderBottom: "1px solid rgba(17,24,39,0.06)" }}>
+      <div className="hr-pick flex-shrink-0" id="hr-pick-title">Pick a report</div>
+      <div ref={tabBarRef} role="group" aria-labelledby="hr-pick-title" className="hr-tabs flex-shrink-0 flex items-center gap-1 px-6 pt-4 pb-0 flex-wrap">
         {HR_TABS.map((t) => (
-          <button key={t.id} onClick={() => setTab(t.id)}
-            className="flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold rounded-t-lg transition-all relative"
-            style={tab===t.id ? { color:"#2E50D6", background:"rgba(46, 80, 214,0.07)", borderBottom:"2px solid #2E50D6" } : { color:"#475569" }}>
+          <button key={t.id} onClick={() => setTab(t.id)} aria-pressed={tab === t.id}
+            className={`hr-tab${tab === t.id ? " is-on" : ""} flex items-center gap-1.5 px-3.5 py-2 text-[11px] font-semibold rounded-t-lg transition-all relative`}>
             <span><Glyph e={t.icon} size={14} /></span>{t.label}
           </button>
         ))}
@@ -529,12 +534,12 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
       )}
 
       {/* ── Tab Content ── */}
-      <div className="hr-body flex-1 overflow-y-auto px-6 py-5">
+      <div className="hr-body flex-1 overflow-y-auto px-6 py-5" data-hr-tab={tab}>
 
         {/* ─── ACTIVITY LOG ─── */}
         {tab === "activity" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Activity Log</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{countOf(activityRows.length, "record")} {THIS_DEVICE} — every ERP action is permanently logged here</div>
@@ -542,13 +547,13 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <HRExportBar onCSV={()=>hrExportCSV(activityExport,activityCols,"activity-log")} onExcel={()=>hrExportExcel(activityExport,activityCols,"activity-log")} onPDF={()=>hrExportPDF("Activity Log",activityExport,activityCols,rptCompany(settings))} />
             </div>
             {activityRows.length === 0 ? (
-              <div className="text-center py-20 text-slate-600 text-sm">No activity recorded yet. Start using the ERP to see entries here.</div>
+              <div className="hr-empty text-center py-20 text-slate-600 text-sm">No activity recorded yet. Start using the ERP to see entries here.</div>
             ) : (
               <div className="space-y-1">
                 {activityRows.slice(0, hpActivity.shown).map((a) => {
                   const meta = AUDIT_META[a.type] || { label: a.type, icon: "•", color: "#64748b" };
                   return (
-                    <div key={a.id} className="flex items-start gap-3 px-4 py-3 rounded-xl hover:bg-transparent transition-all" style={CARD_STYLE}>
+                    <div key={a.id} className="hr-act flex items-start gap-3 px-4 py-3 rounded-xl hover:bg-transparent transition-all" style={CARD_STYLE}>
                       <div className="w-7 h-7 rounded-lg flex items-center justify-center text-sm flex-shrink-0 mt-0.5"
                            style={{ background: meta.color + "18", border: `1px solid ${meta.color}30` }}>
                         {meta.icon}
@@ -580,7 +585,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
         {/* ─── PURCHASE HISTORY ─── */}
         {tab === "purchase" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Purchase History</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{purchaseRows.length} purchase orders</div>
@@ -588,7 +593,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <HRExportBar onCSV={()=>hrExportCSV(purchaseExport,purchaseCols,"purchase-history")} onExcel={()=>hrExportExcel(purchaseExport,purchaseCols,"purchase-history")} onPDF={()=>hrExportPDF("Purchase History",purchaseExport,purchaseCols,rptCompany(settings))} />
             </div>
             {purchaseRows.length === 0 ? (
-              <div className="text-center py-20 text-slate-600 text-sm">No purchase orders match the current filters.</div>
+              <div className="hr-empty text-center py-20 text-slate-600 text-sm">No purchase orders match the current filters.</div>
             ) : (
               <div className="space-y-3">
                 {purchaseRows.map((p) => {
@@ -642,7 +647,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
         {/* ─── MACHINE HISTORY ─── */}
         {tab === "machine" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Machine History</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{countOf(machineRows.length, "machine")} tracked</div>
@@ -650,7 +655,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <HRExportBar onCSV={()=>hrExportCSV(machineExport,machineCols,"machine-history")} onExcel={()=>hrExportExcel(machineExport,machineCols,"machine-history")} onPDF={()=>hrExportPDF("Machine History",machineExport,machineCols,rptCompany(settings))} />
             </div>
             {machineRows.length === 0 ? (
-              <div className="text-center py-20 text-slate-600 text-sm">No machine records match current filters.</div>
+              <div className="hr-empty text-center py-20 text-slate-600 text-sm">No machine records match current filters.</div>
             ) : (
               <div className="space-y-3">
                 {machineRows.map((m) => {
@@ -704,7 +709,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
         {/* ─── INVENTORY MOVEMENT ─── */}
         {tab === "inventory" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Inventory Movement History</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{invRows.length} movements — inward, outward, BOM issues</div>
@@ -712,7 +717,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <HRExportBar onCSV={()=>hrExportCSV(invExport,invCols,"inventory-movement")} onExcel={()=>hrExportExcel(invExport,invCols,"inventory-movement")} onPDF={()=>hrExportPDF("Inventory Movement",invExport,invCols,rptCompany(settings))} />
             </div>
             {invRows.length === 0 ? (
-              <div className="text-center py-20 text-slate-600 text-sm">No inventory movements recorded yet.</div>
+              <div className="hr-empty text-center py-20 text-slate-600 text-sm">No inventory movements recorded yet.</div>
             ) : (
               <div className="grid-table rounded-xl" style={{ border:"1px solid rgba(17,24,39,0.06)", "--gt-min": "880px" }}>
                 <div className="grid text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5"
@@ -745,7 +750,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
         {/* ─── CURRENT STOCK REPORT ─── */}
         {tab === "stock" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Current Stock Report</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{countOf(stockReportRows.length, "item")} — live on-hand / reserved / available</div>
@@ -753,7 +758,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <HRExportBar onCSV={()=>hrExportCSV(stockReportExport,stockReportCols,"current-stock")} onExcel={()=>hrExportExcel(stockReportExport,stockReportCols,"current-stock")} onPDF={()=>hrExportPDF("Current Stock Report",stockReportExport,stockReportCols,rptCompany(settings))} />
             </div>
             {stockReportRows.length === 0 ? (
-              <div className="text-center py-20 text-slate-600 text-sm">No items match the current filters.</div>
+              <div className="hr-empty text-center py-20 text-slate-600 text-sm">No items match the current filters.</div>
             ) : (
               <div className="rounded-xl overflow-x-auto" style={{ border:"1px solid rgba(17,24,39,0.06)" }}>
                 <table className="w-full text-xs">
@@ -787,7 +792,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
         {/* ─── LOW STOCK REPORT ─── */}
         {tab === "lowstock" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Low Stock Report</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{countOf(lowStockRows.length, "item")} at/below minimum or reorder level — order soon</div>
@@ -828,7 +833,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
         {/* ─── VENDOR HISTORY ─── */}
         {tab === "vendor" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Vendor History</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{countOf(vendorRows.length, "vendor")} — purchase value and delivery performance</div>
@@ -836,7 +841,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <HRExportBar onCSV={()=>hrExportCSV(vendorExport,vendorCols,"vendor-history")} onExcel={()=>hrExportExcel(vendorExport,vendorCols,"vendor-history")} onPDF={()=>hrExportPDF("Vendor History",vendorExport,vendorCols,rptCompany(settings))} />
             </div>
             {vendorRows.length === 0 ? (
-              <div className="text-center py-20 text-slate-600 text-sm">No vendor data available.</div>
+              <div className="hr-empty text-center py-20 text-slate-600 text-sm">No vendor data available.</div>
             ) : (
               <div className="grid gap-3 grid-cols-1 md:grid-cols-2">
                 {vendorRows.map((v) => {
@@ -898,7 +903,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
         {/* ─── PENDING HISTORY ─── */}
         {tab === "pending" && (
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="hr-head flex items-center justify-between mb-4">
               <div>
                 <div className="text-sm font-bold text-slate-900">Pending Material History</div>
                 <div className="text-[10px] text-slate-500 mt-0.5">{pendingCurrentRows.length} pending · {pendingFulfilledRows.length} fulfilled</div>
@@ -906,7 +911,7 @@ export function HistoryPage({ auditLog, pos, inwardLog, outwardLog, pendingLog, 
               <HRExportBar onCSV={()=>hrExportCSV(pendingExport,pendingCols,"pending-history")} onExcel={()=>hrExportExcel(pendingExport,pendingCols,"pending-history")} onPDF={()=>hrExportPDF("Pending History",pendingExport,pendingCols,rptCompany(settings))} />
             </div>
             {pendingAllRows.length === 0 ? (
-              <div className="text-center py-20 text-slate-600 text-sm">No pending material records.</div>
+              <div className="hr-empty text-center py-20 text-slate-600 text-sm">No pending material records.</div>
             ) : (
               <div className="grid-table rounded-xl" style={{ border:"1px solid rgba(17,24,39,0.06)", "--gt-min": "640px" }}>
                 <div className="grid text-[10px] font-semibold text-slate-500 uppercase tracking-wider px-4 py-2.5"

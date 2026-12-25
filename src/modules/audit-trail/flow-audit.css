@@ -1,0 +1,230 @@
+/* Audit Trail in the FLOW design language (2026-12-24). LOOK ONLY: same rows, filters, sort,
+   paging and exports. Flat paper surfaces, 1.5px lines, 6px / 4px corners, no blur, no gradient.
+   Motion animates transform and opacity only and stops under reduced motion and lite mode.
+   Every token has a literal fallback so the page reads right even without the shared tokens. */
+
+.au-flow {
+  --au-bg: var(--fl-bg, #E9EEEA); --au-surface: var(--fl-surface, #FBFCFB); --au-sunk: var(--fl-sunk, #DCE4DE);
+  --au-ink: var(--fl-ink, #10231C); --au-muted: var(--fl-muted, #4C6057); --au-line: var(--fl-line, #C3CFC7);
+  --au-action: var(--fl-action, #0B5D44); --au-on-action: var(--fl-on-action, #FFFFFF);
+  --au-stuck: var(--fl-stuck, #B93420); --au-ok: var(--fl-ok, #0B5D44);
+  --au-wash: var(--fl-action-wash, #D5E6DD);
+  --au-out: var(--fl-out, cubic-bezier(.2,.85,.25,1));
+  --au-spring: var(--fl-spring, cubic-bezier(.3,1.4,.5,1));
+  --au-display: var(--fl-display, Archivo, Inter, system-ui, sans-serif);
+  background: var(--au-bg); color: var(--au-ink);
+}
+:root[data-theme="dark"] .au-flow {
+  --au-bg: var(--fl-bg, #0D1B17); --au-surface: var(--fl-surface, #162A23); --au-sunk: var(--fl-sunk, #0A1512);
+  --au-ink: var(--fl-ink, #EDF3EE); --au-muted: var(--fl-muted, #A0B5AA); --au-line: var(--fl-line, #2C463C);
+  --au-action: var(--fl-action, #FFB31A); --au-on-action: var(--fl-on-action, #2B1C00);
+  --au-stuck: var(--fl-stuck, #FF8A73); --au-ok: var(--fl-ok, #7FD1AE);
+  --au-wash: var(--fl-action-wash, #3A3212);
+}
+
+/* One poster colour per person: ground + text. Identity only. */
+.au-flow .au-c0 { --c: #C93A22; --cf: #FFFFFF; } .au-flow .au-c1 { --c: #FFB31A; --cf: #2B1C00; }
+.au-flow .au-c2 { --c: #0B5D44; --cf: #FFFFFF; } .au-flow .au-c3 { --c: #8CC7E8; --cf: #0A2A3D; }
+.au-flow .au-c4 { --c: #F4A6B4; --cf: #43101D; } .au-flow .au-c5 { --c: #0F4C5C; --cf: #FFFFFF; }
+.au-flow .au-c6 { --c: #B5C334; --cf: #222703; } .au-flow .au-c7 { --c: #7A1F2E; --cf: #FFFFFF; }
+
+/* ── Export buttons in the header: quiet, they are not the main job of the page ── */
+html body .au-flow .au-export {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 4px;
+  background: transparent !important; color: var(--au-ink) !important; border: 0 !important;
+  box-shadow: inset 0 0 0 1.5px var(--au-line) !important; font-size: 13px; font-weight: 650;
+  transition: transform .35s var(--au-spring), background-color .2s;
+}
+html body .au-flow .au-export:hover { background: var(--au-sunk) !important; transform: translateY(-2px); }
+html body .au-flow .au-export:active { transform: scale(.96); transition-duration: .08s; }
+
+/* ── "Showing newest N" note ── */
+html body .au-flow .au-older {
+  margin: 14px 24px 0; padding: 10px 14px; border-radius: 6px; background: var(--au-wash); color: var(--au-ink);
+  border: 0; font-size: 13px;
+}
+html body .au-flow .au-older button { color: var(--au-action) !important; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 32px; }
+:root[data-theme="dark"] body .au-flow .au-older button { color: var(--au-action) !important; }
+
+/* ── Filters: one bar, search first, then when / who / what ── */
+html body .app-shell .au-flow .au-filters, html body .au-flow .au-filters {
+  margin: 16px 24px 0; padding: 12px !important; gap: 8px !important; border-radius: 6px;
+  background: var(--au-surface) !important; border: 1.5px solid var(--au-line) !important; box-shadow: none !important;
+  animation: au-rise .55s var(--au-out) backwards;
+}
+html body .au-flow .au-filters :is(input, select) {
+  min-height: 40px; border-radius: 4px !important; border: 1.5px solid var(--au-line) !important; background-color: var(--au-bg) !important;
+  color: var(--au-ink) !important; font-size: 13px !important; box-shadow: none !important; transition: border-color .2s;
+}
+html body .au-flow .au-filters :is(input, select):focus { border-color: var(--au-action) !important; box-shadow: 0 0 0 1.5px var(--au-action) !important; outline: 0; }
+html body .au-flow .au-filters input::placeholder { color: var(--au-muted); opacity: 1; }
+html body .au-flow .au-filters > .relative:first-child { flex: 1 1 240px; max-width: 360px; }
+html body .au-flow .au-filters > .relative:first-child input { width: 100% !important; padding-left: 32px !important; }
+html body .au-flow .au-filters > span { color: var(--au-muted) !important; }
+html body .au-flow .au-filters > button {
+  min-height: 40px; padding: 0 14px !important; border-radius: 4px !important; border: 0 !important; font-size: 13px !important; font-weight: 650;
+  color: var(--au-stuck) !important; background: transparent !important; transition: transform .35s var(--au-spring), background-color .2s;
+}
+html body .au-flow .au-filters > button:hover { background: var(--au-sunk) !important; }
+html body .au-flow .au-filters > button:active { transform: scale(.96); }
+
+/* ── The list ── */
+html body .au-flow .au-scroll { margin: 16px 24px 0; border: 1.5px solid var(--au-line); border-radius: 6px; background: var(--au-surface); box-shadow: none; }
+html body .au-flow .au-table { border-collapse: separate; border-spacing: 0; color: var(--au-ink); background: transparent; }
+html body .au-flow .au-table thead { background: var(--au-surface) !important; }
+html body .au-flow .au-table thead th {
+  background: var(--au-surface) !important; color: var(--au-muted) !important; font-size: 12px !important; font-weight: 650 !important;
+  text-transform: none !important; letter-spacing: 0 !important; border-bottom: 1.5px solid var(--au-line) !important; white-space: nowrap;
+}
+html body .au-flow .au-table thead th:not([data-sort-th]) { padding: 12px 14px !important; }
+html body .au-flow .au-table thead th[data-sort-th="ts"] { width: 132px !important; }
+html body .au-flow .au-table thead th[data-sort-th="user"] { width: 180px !important; }
+html body .au-flow .au-table thead th[data-sort-th="module"] { width: 140px !important; }
+html body .au-flow .au-table thead th[data-sort-th="type"] { width: 164px !important; }
+html body .au-flow .au-table thead th[data-sort-th="ref"] { width: 120px !important; }
+html body .au-flow .au-table thead th button { padding: 12px 14px !important; min-height: 44px; border-radius: 0; color: inherit; transition: color .2s; }
+html body .au-flow .au-table thead th button:hover { color: var(--au-ink) !important; }
+html body .au-flow .au-table thead th[aria-sort="ascending"], html body .au-flow .au-table thead th[aria-sort="descending"] { color: var(--au-ink) !important; }
+html body .au-flow .au-table thead th button > span { color: var(--au-action) !important; font-size: 10px; }
+
+html body .au-flow .au-table tbody td { padding: 14px !important; border-bottom: 1.5px solid var(--au-line) !important; vertical-align: middle; background: transparent !important; }
+html body .au-flow .au-table tbody tr:last-child > td { border-bottom: 0 !important; }
+/* The row highlight wipes in from the left (a transform on a layer behind the first cell). */
+html body .au-flow .au-row { position: relative; isolation: isolate; background: transparent !important; animation: au-rise .55s var(--au-out) backwards; animation-delay: calc(var(--n, 0) * 50ms + 80ms); }
+html body .au-flow .au-row > td:first-child { position: relative; }
+html body .au-flow .au-row > td:first-child::before {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 100vw; z-index: -1; background: var(--au-sunk);
+  transform: scaleX(0); transform-origin: left; transition: transform .45s var(--au-out); pointer-events: none;
+}
+html body .au-flow .au-scroll { overflow-x: clip; }
+@media (hover: hover) { html body .au-flow .au-row:hover > td:first-child::before { transform: none; } }
+html body .au-flow .au-row.is-open > td:first-child::before { transform: none; background: var(--au-wash); }
+html body .au-flow .au-row.is-open > td { border-bottom-color: transparent !important; }
+
+html body .au-flow .au-when { font-family: inherit !important; font-size: 13px !important; color: var(--au-muted) !important; font-variant-numeric: tabular-nums; white-space: normal; }
+html body .au-flow .au-person { display: flex; align-items: center; gap: 10px; min-width: 0; }
+html body .au-flow .au-ava {
+  flex: none; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50% 50% 50% 0;
+  background: var(--c); color: var(--cf); font-size: 12px; font-weight: 800; letter-spacing: .01em;
+  transition: transform .5s var(--au-spring);
+}
+@media (hover: hover) { html body .au-flow .au-row:hover .au-ava { transform: rotate(-8deg) scale(1.08); } }
+html body .au-flow .au-who .font-semibold { font-size: 14px !important; font-weight: 650 !important; color: var(--au-ink) !important; line-height: 1.25; }
+html body .au-flow .au-who .text-slate-600 { font-size: 12px !important; color: var(--au-muted) !important; }
+html body .au-flow .au-module { font-size: 13px !important; color: var(--au-muted) !important; }
+html body .au-flow .au-what { font-size: 14px !important; color: var(--au-ink) !important; font-weight: 500; line-height: 1.4; overflow-wrap: anywhere; }
+html body .au-flow .au-ref { font-size: 12px !important; color: var(--au-muted) !important; overflow-wrap: anywhere; }
+/* Action type: a quiet chip; the dot carries the colour, the word carries the meaning. */
+html body .au-flow .au-type {
+  display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 8px !important; border-radius: 3px !important;
+  background: var(--au-sunk) !important; color: var(--au-ink) !important; font-size: 12px !important; font-weight: 650 !important; white-space: nowrap;
+}
+html body .au-flow .au-type::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--tc, var(--au-muted)); flex: none; }
+:root[data-theme="dark"] body .au-flow .au-type::before { box-shadow: 0 0 0 1.5px rgb(255 255 255 / .35); }
+html body .au-flow .au-toggle {
+  width: 36px; height: 36px; display: inline-grid; place-items: center; border-radius: 4px; color: var(--au-muted) !important; font-size: 11px !important;
+  box-shadow: inset 0 0 0 1.5px var(--au-line); transition: transform .35s var(--au-spring), background-color .2s, color .2s;
+}
+html body .au-flow .au-toggle:hover { background: var(--au-surface); color: var(--au-ink) !important; transform: translateY(-2px); }
+html body .au-flow .au-toggle:active { transform: scale(.9); }
+html body .au-flow .au-toggle[aria-expanded="true"] { background: var(--au-ink); color: var(--au-bg) !important; box-shadow: none; }
+
+/* Details of one entry: before and after, side by side */
+html body .au-flow .au-detail > td { background: var(--au-wash) !important; padding: 4px 16px 18px !important; }
+html body .au-flow .au-detail-grid { animation: au-rise .4s var(--au-out) backwards; }
+html body .au-flow .au-detail .uppercase { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 650 !important; color: var(--au-muted) !important; }
+html body .au-flow .au-detail pre {
+  font-size: 12px !important; line-height: 1.5; padding: 10px 12px !important; border-radius: 4px !important; color: var(--au-ink) !important;
+  background: var(--au-surface) !important; border: 1.5px solid var(--au-line) !important;
+}
+html body .au-flow .au-detail pre[data-au-pre="old"] { border-left: 4px solid var(--au-stuck) !important; }
+html body .au-flow .au-detail pre[data-au-pre="new"] { border-left: 4px solid var(--au-ok) !important; }
+html body .au-flow .au-detail .col-span-2.flex { font-size: 12px !important; color: var(--au-muted) !important; }
+html body .au-flow .au-detail .col-span-2.flex span span { color: var(--au-ink) !important; }
+
+/* Empty: say what to do next */
+html body .au-flow .au-empty > td { border: 0 !important; padding: 0 !important; }
+.au-flow .au-empty-box { display: grid; justify-items: start; gap: 6px; padding: 44px 28px; text-align: left; animation: au-rise .55s var(--au-out) backwards; }
+.au-flow .au-empty-box b { font-family: var(--au-display); font-weight: 800; font-size: 26px; letter-spacing: -.02em; line-height: 1.05; color: var(--au-ink); }
+.au-flow .au-empty-box span { font-size: 14px; color: var(--au-muted); }
+.au-flow .au-empty-btn {
+  margin-top: 12px; min-height: 44px; padding: 0 20px; border-radius: 4px; background: var(--au-action); color: var(--au-on-action);
+  font-size: 14px; font-weight: 650; transition: transform .35s var(--au-spring);
+}
+.au-flow .au-empty-btn:hover { transform: translateY(-2px); } .au-flow .au-empty-btn:active { transform: scale(.96); }
+
+/* ── Paging ── */
+html body .au-flow .au-pager { background: var(--au-bg) !important; border-top: 0 !important; padding: 12px 24px 16px !important; color: var(--au-muted); }
+html body .au-flow .au-pager > div:first-child { font-size: 13px !important; color: var(--au-muted) !important; }
+html body .au-flow .au-pager select { min-height: 36px; border-radius: 4px !important; border: 1.5px solid var(--au-line) !important; background-color: var(--au-surface) !important; color: var(--au-ink) !important; font-size: 13px !important; }
+html body .au-flow .au-pager .pager-btn {
+  min-width: 40px; min-height: 40px; border-radius: 4px !important; background: var(--au-surface) !important; color: var(--au-ink) !important;
+  box-shadow: inset 0 0 0 1.5px var(--au-line); font-size: 12px !important; transition: transform .35s var(--au-spring), background-color .2s;
+}
+html body .au-flow .au-pager .pager-btn:not(:disabled):hover { background: var(--au-sunk) !important; transform: translateY(-2px); }
+html body .au-flow .au-pager .pager-btn:not(:disabled):active { transform: scale(.92); }
+html body .au-flow .au-pager .pager-btn:disabled { opacity: .35 !important; }
+html body .au-flow .au-pager .pager-btn + span, html body .au-flow .au-pager span.px-3 { font-size: 13px !important; color: var(--au-ink) !important; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+@keyframes au-rise { from { opacity: 0; transform: translateY(28px); } }
+
+/* ── Phone and small tablet: each entry is a card on a timeline, no sideways scroll ── */
+@media (max-width: 767.98px) {
+  html body .au-flow .au-older { margin: 12px 16px 0; }
+  html body .au-flow .au-filters { margin: 12px 16px 0; }
+  html body .au-flow .au-filters > .relative:first-child { flex: 1 1 100%; max-width: none; }
+  html body .au-flow .au-filters :is(input, select) { min-height: 44px; font-size: 16px !important; }
+  html body .au-flow .au-filters > button { min-height: 44px; }
+  html body .au-flow .au-scroll { margin: 12px 16px 0; border: 0; background: transparent; border-radius: 0; overflow: visible; }
+  html body .au-flow .au-table, html body .au-flow .au-table tbody { display: block; width: 100%; }
+  html body .au-flow .au-table thead { display: none !important; }
+  html body .au-flow .au-table tbody { display: flex; flex-direction: column; gap: 10px; }
+  html body .au-flow .au-row {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "who more" "what what" "type type" "meta meta";
+    gap: 8px 12px; align-items: center; padding: 14px; border-radius: 6px; background: var(--au-surface) !important; border: 1.5px solid var(--au-line);
+  }
+  html body .au-flow .au-table tbody .au-row > td { display: block; padding: 0 !important; border: 0 !important; min-width: 0; text-align: left; }
+  html body .au-flow .au-row > td:first-child::before { display: none; }
+  html body .au-flow .au-row .au-who { grid-area: who; }
+  html body .au-flow .au-row .au-more { grid-area: more; }
+  html body .au-flow .au-row .au-what { grid-area: what; font-size: 16px !important; font-weight: 600; }
+  html body .au-flow .au-row .au-typecell { grid-area: type; display: flex; }
+  html body .au-flow .au-table tbody .au-row > td:is(.au-when, .au-module, .au-ref) { font-size: 13px !important; }
+  /* action type and time share a line; module and reference share the last line */
+  html body .au-flow .au-row { grid-template-areas: "who more" "what what" "type when" "module ref"; }
+  html body .au-flow .au-row .au-when { grid-area: when; text-align: right !important; }
+  html body .au-flow .au-row .au-module { grid-area: module; }
+  html body .au-flow .au-row .au-ref { grid-area: ref; text-align: right !important; }
+  html body .au-flow .au-table tbody .au-row > td.au-more:empty { display: none; }
+  html body .au-flow .au-row.is-open { border-color: var(--au-ink); }
+  html body .au-flow .au-toggle { width: 44px; height: 44px; }
+  html body .au-flow .au-detail { display: block; margin-top: -6px; }
+  html body .au-flow .au-detail > td { display: block; border-radius: 6px; padding: 12px !important; }
+  html body .au-flow .au-detail-grid { grid-template-columns: minmax(0, 1fr) !important; gap: 10px !important; }
+  html body .au-flow .au-detail .col-span-2 { grid-column: auto !important; }
+  html body .au-flow .au-empty { display: block; } html body .au-flow .au-empty > td { display: block; }
+  .au-flow .au-empty-box { padding: 28px 16px; background: var(--au-surface); border: 1.5px solid var(--au-line); border-radius: 6px; }
+  html body .au-flow .au-pager { padding: 12px 16px 16px !important; }
+  html body .au-flow .au-pager .pager-btn { min-width: 44px; min-height: 44px; }
+  html body .au-flow .au-pager select { min-height: 44px; }
+  html body .au-flow .au-export { min-height: 44px; }
+}
+
+/* Less motion: nothing moves; the words and colours still say everything. */
+@media (prefers-reduced-motion: reduce) {
+  .au-flow .au-filters, .au-flow .au-row, .au-flow .au-detail-grid, .au-flow .au-empty-box { animation: none !important; }
+  .au-flow .au-row > td:first-child::before, .au-flow .au-ava, .au-flow .au-toggle, .au-flow .au-export, .au-flow .au-empty-btn, .au-flow .pager-btn, .au-flow .au-filters > button { transition: none !important; }
+  .au-flow .au-row:hover .au-ava, .au-flow .au-toggle:hover, .au-flow .au-toggle:active, .au-flow .au-export:hover, .au-flow .au-export:active,
+  .au-flow .au-empty-btn:hover, .au-flow .au-empty-btn:active, .au-flow .pager-btn:hover, .au-flow .pager-btn:active { transform: none !important; }
+}
+:root.wu-lite .au-flow .au-filters, :root.wu-lite .au-flow .au-row, :root.wu-lite .au-flow .au-detail-grid, :root.wu-lite .au-flow .au-empty-box { animation: none !important; }
+:root.wu-lite .au-flow .au-row > td:first-child::before, :root.wu-lite .au-flow .au-ava, :root.wu-lite .au-flow .au-toggle, :root.wu-lite .au-flow .au-export,
+:root.wu-lite .au-flow .au-empty-btn, :root.wu-lite .au-flow .pager-btn { transition: none !important; }
+
+/* 2026-12-24: the description gets the free width; the details button column stays narrow. */
+@media (min-width: 768px) {
+  html body .au-flow .au-table { table-layout: fixed; }
+  html body .au-flow .au-table thead th:last-child { width: 64px !important; }
+  html body .au-flow .au-table td { overflow-wrap: anywhere; }
+}
+@media (max-width: 767.98px) { html body .au-flow .au-table tbody .au-row > td.au-more { justify-self: end; text-align: right; } }

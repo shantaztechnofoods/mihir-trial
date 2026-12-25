@@ -12,6 +12,7 @@ import { Btn, SaveLabel, SectionHeader, StatusBadge, statusConfig } from "../../
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
 import "./inward.css";
+import "./flow-inward.css";   // Flow redesign (2026-12-24): layout, steps and motion for this page
 import { localIsoDate } from "../../stores/localDate.js";
 import { inwardPrefillVendor } from "./inwardVendor.js";
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
@@ -71,8 +72,8 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
   const selStyle = { background: "var(--surface-input)", color: "var(--text)" };
 
   const ILabel = ({ text, req }) => (
-    <div className="text-[11px] font-medium tracking-tight mb-1.5"
-         style={{ color: "#2640B0" }}>
+    <div className="fk-label text-[11px] font-medium tracking-tight mb-1.5"
+         style={{ color: "var(--fl-ink, #10231C)" }}>
       {text}{req && <span className="text-red-400 ml-0.5">*</span>}
     </div>
   );
@@ -132,10 +133,10 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
   };
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="fk fk-inward flex-1 overflow-y-auto">
       <PageToastLive>{toast && (
         <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
-             style={{ background: "var(--surface-raised)", border: "1px solid rgba(34,197,94,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
+             style={{ background: "var(--surface-raised)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 59%, transparent)", boxShadow: "0 20px 60px rgb(var(--fl-shade, 16 35 28) / 0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg"><Glyph e="📥" size={18} /></span>
           <div>
             <div className="text-xs font-black text-slate-900">{toast.alreadySaved ? <span data-inward-already-saved="">Already saved · </span> : null}+{toast.qty} {toast.unit} — {toast.item}</div>
@@ -157,23 +158,28 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
         }}><LeadIcon e="⬇️" />Export Log</Btn>
       </Topbar>
 
-      <div className="p-6 space-y-6">
+      <div className="fk-body p-6 space-y-6">
+        <p className="fk-help fk-rise">Write down goods that reached the store. Stock goes up as soon as you press Submit Inward.</p>
         {/* ── Entry Form ── */}
-        <div className="section-card p-6" style={{ animation: "slideUp 0.4s ease both" }}>
-          <div className="flex items-center gap-2.5 mb-5">
-            <div className="sec-icon" style={{ background: "rgba(5,150,105,0.1)", color: "#059669" }}><Glyph e="📥" size={16} /></div>
+        <div className="fk-card fk-form fk-rise section-card p-6" style={{ "--n": 1 }}>
+          <div className="fk-card-head flex items-center gap-2.5 mb-5">
+            <div className="sec-icon" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 18%, transparent)", color: "var(--fl-ok, #0B5D44)" }}><Glyph e="📥" size={16} /></div>
             <h2 className="text-[14px] font-bold" style={{ color: "var(--text-strong)" }}>New Inward Entry</h2>
             <span className="sp-pill sp-pill-green">GRN</span>
           </div>
           {draftNote && (
             <div data-inward-draft-restored="" className="mb-4 px-3 py-2 rounded-lg text-[11px] font-semibold"
-                 style={{ background: "rgba(46,80,214,0.08)", color: "#2640B0", border: "1px solid rgba(46,80,214,0.25)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 14%, transparent)", color: "var(--fl-action-ink, #0B5D44)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 33%, transparent)" }}>
               {draftNote}
             </div>
           )}
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="fk-steps">
             {/* Vendor */}
+            <div className="fk-step" style={{ "--n": 2 }}>
+            <div className="fk-step-n" aria-hidden="true">1</div>
+            <div className="fk-step-t">Who sent it?<span>Pick the vendor. Leave it empty if you do not know.</span></div>
+            <div className="fk-step-f">
             <div data-inward-vendor="">
               <ILabel text="Vendor" />
               <VendorSearchSelect ariaLabel="Vendor"
@@ -188,10 +194,16 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                 }}
                 placeholder="Search vendor by name, phone or city…"
               />
-              {errors.vendor && <div className="text-[10px] text-red-600 mt-1" role="alert">{errors.vendor}</div>}
+              {errors.vendor && <div className="fk-err text-[10px] text-red-600 mt-1" role="alert">{errors.vendor}</div>}
+            </div>
+            </div>
             </div>
 
             {/* Item */}
+            <div className="fk-step" style={{ "--n": 3 }}>
+            <div className="fk-step-n" aria-hidden="true">2</div>
+            <div className="fk-step-t">What came in?<span>Choose the item, then type how many arrived.</span></div>
+            <div className="fk-step-f fk-two">
             <div data-inward-item="">
               <ILabel text="Select Item" req />
               <ItemSearchSelect ariaLabel="Item"
@@ -208,7 +220,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                 }}
                 showStock={true}
               />
-              {errors.item && <div className="text-[10px] text-red-600 mt-1">{errors.item}</div>}
+              {errors.item && <div className="fk-err text-[10px] text-red-600 mt-1">{errors.item}</div>}
             </div>
 
             {/* Qty */}
@@ -218,14 +230,22 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                      onKeyDown={(e) => e.key === "Enter" && canDo("inward", "submit") && handleSubmit()}
                      aria-label="Quantity" placeholder="Enter quantity" className={inpCls(errors.qty)}
                      style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter',system-ui,sans-serif" }} />
-              {errors.qty && <div className="text-[10px] text-red-600 mt-1" role="alert">{errors.qty}</div>}
+              {errors.qty && <div className="fk-err text-[10px] text-red-600 mt-1" role="alert">{errors.qty}</div>}
+            </div>
+            </div>
             </div>
 
             {/* Notes */}
+            <div className="fk-step" style={{ "--n": 4 }}>
+            <div className="fk-step-n" aria-hidden="true">3</div>
+            <div className="fk-step-t">Bill or note<span>Type the invoice number if you have it.</span></div>
+            <div className="fk-step-f">
             <div>
               <ILabel text="Notes / Invoice No." />
               <input value={notes} onChange={(e) => setNotes(e.target.value)}
                      aria-label="Notes or invoice number" placeholder="e.g. INV-2026-0421" className={inpCls(false)} />
+            </div>
+            </div>
             </div>
           </div>
 
@@ -238,11 +258,11 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
             const fillPctNew = selectedItem.min > 0 ? Math.min(100, Math.round((newS / selectedItem.min) * 100)) : 0;
             const newCfg     = statusConfig[newStatus];
             return (
-              <div className="mt-4 rounded-xl overflow-hidden"
-                   style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(34,197,94,0.2)" }}>
+              <div className="fk-preview mt-4 rounded-xl overflow-hidden"
+                   style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" }}>
                 {/* Status header */}
                 <div className="flex items-center justify-between px-4 py-2 border-b border-slate-200"
-                     style={{ background: "rgba(34,197,94,0.04)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 8%, transparent)" }}>
                   <div className="flex items-center gap-2">
                     <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide">Stock Preview</span>
                     <span className="text-[10px] font-mono text-slate-500">· {selectedItem.code}</span>
@@ -259,7 +279,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                   </div>
                 </div>
 
-                <div className="grid grid-cols-3 gap-0 divide-x divide-white/[0.06]">
+                <div className="fk-preview-nums grid grid-cols-3 gap-0 divide-x divide-white/[0.06]">
                   <div className="p-4">
                     <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.06em] mb-1">Current Stock</div>
                     <div className={`text-xl font-black font-mono ${statusConfig[selectedItem.status].text}`}
@@ -267,7 +287,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                       {selectedItem.stock} <span className="text-xs text-slate-500">{selectedItem.unit}</span>
                     </div>
                     <div className="mt-2 h-1 bg-slate-50 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${fillPctNow}%`, background: statusConfig[selectedItem.status].dot || "#2E50D6" }} />
+                      <div className="h-full rounded-full" style={{ width: `${fillPctNow}%`, background: statusConfig[selectedItem.status].dot || "var(--fl-action, #0B5D44)" }} />
                     </div>
                     <div className="text-[9px] text-slate-600 mt-1">Min: {selectedItem.min} {selectedItem.unit}</div>
                   </div>
@@ -285,7 +305,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                       {newS} <span className="text-xs text-slate-500">{selectedItem.unit}</span>
                     </div>
                     <div className="mt-2 h-1 bg-slate-50 rounded-full overflow-hidden">
-                      <div className="h-full rounded-full" style={{ width: `${fillPctNew}%`, background: newCfg.dot || "#2E50D6" }} />
+                      <div className="h-full rounded-full" style={{ width: `${fillPctNew}%`, background: newCfg.dot || "var(--fl-action, #0B5D44)" }} />
                     </div>
                     <div className="text-[9px] text-slate-600 mt-1">{fillPctNew}% of min level</div>
                   </div>
@@ -294,12 +314,12 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
             );
           })()}
 
-          <div className="mt-5 flex justify-end gap-2">
+          <div className="fk-actions mt-5 flex justify-end gap-2">
             <Btn variant="ghost" size="sm" onClick={() => { setSelectedCode(""); setQty(""); setNotes(""); setVendor(""); setVendorTyped(""); setErrors({}); setDraftNote(""); newSaveAttempt(); clearInwardDraft(draftStorage(), userKey); clearInwardSaveKey(); }}>Clear</Btn>
             {canDo("inward","submit") && (
               <button onClick={handleSubmit} disabled={submitting}
-                      className="relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-slate-900 border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ background: "#15803d", borderColor: "rgba(34,197,94,0.5)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                      className="fk-primary relative inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold text-slate-900 border transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                      style={{ background: "var(--fl-action, #0B5D44)", borderColor: "color-mix(in srgb, var(--fl-ok, #0B5D44) 65%, transparent)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
                 {/* big-ui: spinner + "Submitting…" while it saves, "Saved ✓" for 1.2 s after (done = the existing success toast) */}
                 <SaveLabel busy={submitting} busyLabel="Submitting…" done={toast}><LeadLabel text="📥 Submit Inward" /></SaveLabel>
                 <SuccessTick on={toast} />
@@ -312,8 +332,8 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
         {appInwardLog.length > 0 && (() => {
           const combined = sortInwardNewestFirst(appInwardLog);
           return (
-            <div className="section-card p-5" style={{ animation: "slideUp 0.4s ease both" }}>
-              <div className="flex items-center gap-2 mb-4">
+            <div className="fk-card fk-log fk-rise section-card p-5" style={{ "--n": 5 }}>
+              <div className="fk-card-head flex items-center gap-2 mb-4">
                 <SectionHeader><LeadIcon e="📋" />Inward Log</SectionHeader>
                 {combined.filter(e => e.fromPO).length > 0 && (
                   <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-green-500/10 text-green-400 border border-green-500/20">
@@ -322,7 +342,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                 )}
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="fk-table fk-stack w-full">
                   <thead>
                     <tr className="border-b border-slate-200">
                       {["Date","Vendor","Code","Item","Qty","Notes"].map((h) => (

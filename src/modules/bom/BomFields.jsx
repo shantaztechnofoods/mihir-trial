@@ -27,12 +27,12 @@ export function BomPhotoField({ value, onChange }) {
     } finally { setBusy(false); }
   };
   return (
-    <div data-bom-photo-field className="rounded-xl p-4" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+    <div data-bom-photo-field className="rounded-xl p-4" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
       <div className="text-[11px] font-bold text-slate-900"><LeadIcon e="📷" />Machine photo</div>
       <div className="text-[10px] text-slate-500 mt-0.5 mb-3">Shown on every machine card of this model so workers recognise it. PNG or JPG.</div>
       <div className="flex items-center gap-4 flex-wrap">
         <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-xl overflow-hidden flex items-center justify-center flex-shrink-0"
-             style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
+             style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--border-rim)" }}>
           {value ? <img data-bom-photo-preview src={value} alt="Machine photo" className="w-full h-full object-contain bg-white" />
                  : <span className="text-[11px] text-slate-400 text-center px-2">No photo yet</span>}
         </div>
@@ -40,7 +40,7 @@ export function BomPhotoField({ value, onChange }) {
           <input ref={inputRef} type="file" accept="image/png,image/jpeg" className="hidden" onChange={onPick} />
           <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
                   className="min-h-[44px] px-4 rounded-xl text-[13px] font-bold transition-all disabled:opacity-50"
-                  style={{ background: "#2E50D6", color: "#fff" }}>
+                  style={{ background: "var(--fl-action, #0B5D44)", color: "var(--fl-on-action, #FFFFFF)" }}>
             {busy ? "Uploading…" : "📷 Upload photo"}
           </button>
           {value && !busy && (
@@ -65,7 +65,7 @@ export function BomPhotoThumb({ url, size = 64, fallback = null, className = "",
   return (
     <img data-bom-photo src={url} alt="" width={size} height={size} loading={eager ? "eager" : "lazy"} decoding={eager ? "sync" : "async"} onError={() => setBroken(true)}
          className={`rounded-xl object-contain flex-shrink-0 ${className}`}
-         style={{ width: size, height: size, padding: 3, border: "1px solid var(--border-rim)", background: "#ffffff" }} />
+         style={{ width: size, height: size, padding: 3, border: "1px solid var(--border-rim)", background: "var(--fl-surface, #FBFCFB)" }} />
   );
 }
 
@@ -82,7 +82,7 @@ export function DeptDurationFields({ value, onChange, disabled = false }) {
         const row = value?.[dept] || { days: 0, hours: 0 };
         return (
           <div key={dept} className="rounded-xl px-3 py-2 flex items-center gap-3 flex-wrap"
-               style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
+               style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
             <div className="min-w-[96px] text-[12px] font-bold text-slate-900">{dept}</div>
             <div className="flex items-center gap-2 flex-1 justify-end">
               <div className="flex items-center gap-1.5">
@@ -116,7 +116,7 @@ export function RackStatusNote({ bomKey }) {
   const slots = physicalRackSlots(bomKey);
   return (
     <div className="rounded-xl p-3 flex items-start gap-3"
-         style={{ background: fam ? "rgba(21,128,61,0.06)" : "rgba(17,24,39,0.03)", border: `1px solid ${fam ? "rgba(21,128,61,0.25)" : "rgba(17,24,39,0.10)"}` }}>
+         style={{ background: fam ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 11%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: `1px solid ${fam ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 33%, transparent)" : "var(--fl-line, #C3CFC7)"}` }}>
       <span className="text-base">📦</span>
       <div className="min-w-0">
         <div className="text-[11px] font-bold text-slate-900">
@@ -138,7 +138,7 @@ export function RackStatusNote({ bomKey }) {
 export function TrialCertFormField({ value, onChange }) {
   return (
     <div data-bom-cert-form className="rounded-xl p-3 flex items-center gap-3 flex-wrap"
-         style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
+         style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
       <label htmlFor="bom-trial-cert-form" className="min-w-0 flex-1">
         <span className="block text-[11px] font-bold text-slate-900">Trial certificate form</span>
         <span className="block text-[10px] text-slate-500 mt-0.5">The form Trial fills for machines of this model.</span>

@@ -36,7 +36,7 @@ export function PriceChangesSheet({ pos = [], onClose, onOpenItem }) {
   const ups = rows.filter((m) => m.diff > 0).length;
 
   return (
-    <div className="modal-backdrop ph-sheet-backdrop fixed inset-0 z-[55] flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop ph-sheet-backdrop fk fixed inset-0 z-[55] flex items-center justify-center p-4" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="ph-sheet ph-moves" role="dialog" aria-modal="true" aria-labelledby="ph-sheet-title" ref={ref} data-price-changes>
         <div className="ph-sheet-head">
           <div className="min-w-0">

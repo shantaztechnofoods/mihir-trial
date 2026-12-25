@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import "./audit-trail.css";
+import "./flow-audit.css";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import { useAuth } from "../../auth/AuthContext.jsx";
@@ -185,6 +186,9 @@ export function SortTh({ col, children, w, sortBy, sortDir, onSort }) {
   );
 }
 
+// Flow redesign: one steady poster colour per person (identity only), from the name.
+const posterIndex = (name) => { let h = 0; for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 8; };
+
 export default function AuditHistoryPage() {
   const { users, roles } = useAuth();
   const [logs, setLogs]   = useState(() => getAuditLog());
@@ -326,20 +330,18 @@ export default function AuditHistoryPage() {
   const thSort = { sortBy, sortDir, onSort: toggleSort };
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden">
+    <div className="au-flow flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <PageHeader title="Audit Trail" subtitle={<>
         {sorted.length.toLocaleString("en-IN")} of {logs.length.toLocaleString("en-IN")} {logs.length === 1 ? "entry" : "entries"}
         {sorted.length !== logs.length && <span className="text-amber-700 ml-1">· filtered</span>}
       </>}>
           <button onClick={() => exportCSV(sorted)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all max-sm:!min-h-[44px]"
-            style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
+            className="au-export px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900 transition-all max-sm:!min-h-[44px]">
             <LeadIcon e="📥" />CSV
           </button>
           <button onClick={() => exportExcel(sorted)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 transition-all max-sm:!min-h-[44px]"
-            style={{ background: "rgba(52,211,153,0.08)", border: "1px solid rgba(52,211,153,0.25)" }}>
+            className="au-export px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-700 hover:text-emerald-900 transition-all max-sm:!min-h-[44px]">
             <LeadIcon e="📊" />Excel
           </button>
       </PageHeader>
@@ -347,8 +349,7 @@ export default function AuditHistoryPage() {
       {/* 2026-12-06 — the DB list is read 1000 rows at a time; say so, so nobody
           thinks the oldest actions are missing. */}
       {live && (hasOlder || olderError) && (
-        <div data-audit-older className="px-6 py-2 flex flex-wrap items-center gap-2 text-xs text-slate-600"
-             style={{ background: "rgba(46,80,214,0.05)", borderBottom: "1px solid rgba(26,31,46,0.05)" }}>
+        <div data-audit-older className="au-older px-6 py-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
           <span>Showing newest {remoteCount.toLocaleString("en-IN")}</span>
           {hasOlder && (
             <>
@@ -364,7 +365,7 @@ export default function AuditHistoryPage() {
       )}
 
       {/* Filters */}
-      <div className="filter-bar px-6 py-3 flex flex-wrap items-center gap-2" style={{ background: "rgba(26,31,46,0.04)", borderBottom: "1px solid rgba(26,31,46,0.05)" }}>
+      <div className="filter-bar au-filters px-6 py-3 flex flex-wrap items-center gap-2">
         <div className="relative">
           <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs">🔍</span>
           <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }}
@@ -417,10 +418,10 @@ export default function AuditHistoryPage() {
       </div>
 
       {/* Table */}
-      <div className="flex-1 overflow-y-auto">
-        <table className="w-full text-xs">
-          <thead className="sticky top-0 z-10" style={{ background: "#faf8f5" }}>
-            <tr style={{ borderBottom: "1px solid rgba(26,31,46,0.07)" }}>
+      <div className="au-scroll flex-1 overflow-y-auto">
+        <table className="au-table w-full text-xs">
+          <thead className="sticky top-0 z-10">
+            <tr>
               <SortTh col="ts"     w={150} {...thSort}>Timestamp</SortTh>
               <SortTh col="user"   w={140} {...thSort}>User</SortTh>
               <SortTh col="module" w={120} {...thSort}>Module</SortTh>
@@ -432,54 +433,66 @@ export default function AuditHistoryPage() {
           </thead>
           <tbody>
             {pageRows.length === 0 && (
-              <tr><td colSpan={7} className="text-center text-slate-600 text-xs py-10">No audit entries match your filters</td></tr>
+              <tr className="au-empty"><td colSpan={7} className="text-center text-slate-600 text-xs py-10">
+                <div className="au-empty-box">
+                  <b>No audit entries match your filters</b>
+                  <span>Try another word or a wider date range.</span>
+                  {(search || dateFrom || dateTo || userFilter || moduleFilter || typeFilter || poFilter || vendorFilter) && (
+                    <button type="button" className="au-empty-btn" onClick={resetFilters}>Show every entry</button>
+                  )}
+                </div>
+              </td></tr>
             )}
-            {pageRows.map((r) => {
+            {pageRows.map((r, rowIndex) => {
               const meta = TYPE_META[r.type] || { label: r.type, color: "#64748b" };
               const isExpanded = expanded === r.id;
               return (
                 <React.Fragment key={r.id}>
-                  <tr style={{ borderBottom: "1px solid rgba(26,31,46,0.05)" }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = "rgba(26,31,46,0.04)"}
-                      onMouseLeave={(e) => e.currentTarget.style.background = ""}>
-                    <td className="px-3 py-2.5 text-slate-600 font-mono text-[10.5px]">{fmtTs(r.ts)}</td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-semibold text-[11px]" style={{ color: "var(--text-strong)" }}>{r.user || "System"}</div>
-                      {r.role && <div className="text-slate-600 text-[9px]">{r.role}</div>}
+                  <tr className={`au-row${isExpanded ? " is-open" : ""}`} style={{ "--n": Math.min(rowIndex, 7) }}>
+                    <td data-label="Timestamp" className="au-when px-3 py-2.5 text-slate-600 font-mono text-[10.5px]">{fmtTs(r.ts)}</td>
+                    <td data-label="User" className="au-who px-3 py-2.5">
+                      <div className="au-person">
+                        <span className={`au-ava au-c${posterIndex(r.user || "System")}`} aria-hidden="true">{String(r.user || "System").trim().slice(0, 2).toUpperCase()}</span>
+                        <div className="min-w-0">
+                          <div className="font-semibold text-[11px]" style={{ color: "var(--text-strong)" }}>{r.user || "System"}</div>
+                          {r.role && <div className="text-slate-600 text-[9px]">{r.role}</div>}
+                        </div>
+                      </div>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-600">{MODULE_LABELS[r.module] || r.module}</td>
-                    <td className="px-3 py-2.5">
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                            style={{ background: meta.color + "20", color: meta.color }}>
+                    <td data-label="Module" className="au-module px-3 py-2.5 text-slate-600">{MODULE_LABELS[r.module] || r.module}</td>
+                    <td data-label="Action Type" className="au-typecell px-3 py-2.5">
+                      <span className="au-type px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                            style={{ "--tc": meta.color }}>
                         {meta.label}
                       </span>
                     </td>
-                    <td className="px-3 py-2.5 text-slate-700 text-[11px]">{r.action}</td>
-                    <td className="px-3 py-2.5 text-slate-500 font-mono text-[10px]">{r.ref || "—"}</td>
-                    <td className="px-3 py-2.5 text-center">
+                    <td data-label="Description" className="au-what px-3 py-2.5 text-slate-700 text-[11px]">{r.action}</td>
+                    <td data-label="Reference" className="au-ref px-3 py-2.5 text-slate-500 font-mono text-[10px]">{r.ref || "—"}</td>
+                    <td className="au-more px-3 py-2.5 text-center">
                       {(r.oldValue || r.newValue || r.details) && (
-                        <button onClick={() => setExpanded(isExpanded ? null : r.id)}
-                          className="text-slate-600 hover:text-slate-900 transition-colors text-[11px]">
+                        <button onClick={() => setExpanded(isExpanded ? null : r.id)} aria-expanded={isExpanded}
+                          aria-label={isExpanded ? "Hide details" : "Show details"}
+                          className="au-toggle text-slate-600 hover:text-slate-900 transition-colors text-[11px]">
                           {isExpanded ? "▲" : "▼"}
                         </button>
                       )}
                     </td>
                   </tr>
                   {isExpanded && (
-                    <tr style={{ background: "rgba(38, 64, 176,0.04)" }}>
+                    <tr className="au-detail">
                       <td colSpan={7} className="px-6 py-3">
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="au-detail-grid grid grid-cols-2 gap-4">
                           <div>
                             <div className="text-[9px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">Old Value</div>
                             <pre className="text-[10px] text-slate-700 p-2 rounded-lg overflow-x-auto whitespace-pre-wrap"
-                                 style={{ background: "rgba(239,68,68,0.04)", border: "1px solid rgba(239,68,68,0.15)" }}>
+                                 data-au-pre="old">
                               {r.oldValue ? JSON.stringify(r.oldValue, null, 2) : "—"}
                             </pre>
                           </div>
                           <div>
                             <div className="text-[9px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">New Value</div>
                             <pre className="text-[10px] text-slate-700 p-2 rounded-lg overflow-x-auto whitespace-pre-wrap"
-                                 style={{ background: "rgba(52,211,153,0.04)", border: "1px solid rgba(52,211,153,0.15)" }}>
+                                 data-au-pre="new">
                               {r.newValue ? JSON.stringify(r.newValue, null, 2) : "—"}
                             </pre>
                           </div>
@@ -487,7 +500,7 @@ export default function AuditHistoryPage() {
                             <div className="col-span-2">
                               <div className="text-[9px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">Details</div>
                               <pre className="text-[10px] text-slate-600 p-2 rounded-lg overflow-x-auto whitespace-pre-wrap"
-                                   style={{ background: "rgba(26,31,46,0.03)", border: "1px solid rgba(26,31,46,0.07)" }}>
+                                   data-au-pre="details">
                                 {JSON.stringify(r.details, null, 2)}
                               </pre>
                             </div>
@@ -513,7 +526,7 @@ export default function AuditHistoryPage() {
       </div>
 
       {/* Pagination */}
-      <div className="px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 flex-shrink-0" style={{ borderTop: "1px solid rgba(26,31,46,0.06)", background: "rgba(26,31,46,0.04)" }}>
+      <div className="au-pager px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 flex-shrink-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500">
           <span>Rows per page:</span>
           <select aria-label="Rows per page" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(0); }}
@@ -525,18 +538,14 @@ export default function AuditHistoryPage() {
         </div>
         <div className="flex items-center gap-1.5">
           <button onClick={() => setPage(0)} disabled={safePage === 0}
-            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            style={{ background: "rgba(26,31,46,0.05)" }} aria-label="First page">⏮</button>
+            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all" aria-label="First page">⏮</button>
           <button onClick={() => setPage(Math.max(0, safePage - 1))} disabled={safePage === 0}
-            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            style={{ background: "rgba(26,31,46,0.05)" }} aria-label="Previous page">◀</button>
+            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all" aria-label="Previous page">◀</button>
           <span className="px-3 py-1 text-xs text-slate-600">Page {safePage + 1} / {totalPages}</span>
           <button onClick={() => setPage(Math.min(totalPages - 1, safePage + 1))} disabled={safePage >= totalPages - 1}
-            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            style={{ background: "rgba(26,31,46,0.05)" }} aria-label="Next page">▶</button>
+            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all" aria-label="Next page">▶</button>
           <button onClick={() => setPage(totalPages - 1)} disabled={safePage >= totalPages - 1}
-            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
-            style={{ background: "rgba(26,31,46,0.05)" }} aria-label="Last page">⏭</button>
+            className="pager-btn px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 disabled:opacity-30 disabled:cursor-not-allowed transition-all" aria-label="Last page">⏭</button>
         </div>
       </div>
     </div>

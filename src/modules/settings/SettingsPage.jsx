@@ -27,6 +27,7 @@ import { ThemeSwitch } from "../../shared/ui/ThemeSwitch.jsx";
 import SaveMorph from "./SaveMorph.jsx";
 import { readHapticPref, writeHapticPref, tapHaptic } from "../../utils/haptics.js";
 import "./settings.css";
+import "./flow-settings.css";
 import { extraLocalBackupKeys } from "./backupData.js"; // fix/backup-residuals (11-7)
 import { localIsoDate } from "../../stores/localDate.js";
 import { isSupabaseEnabled } from "../../config/env.js";
@@ -80,7 +81,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   // always a visible tab (a module switched OFF elsewhere hides its tab and its content).
   const [tabPick,  setTab]      = useState(initialTab);  // Settings tab: company | po | inventory | notifications | data
   const tabBarRef = useRef(null);
-  useTabIndicator(tabBarRef, tabPick, { variant: "line" });   // motion3: underline slides
+  useTabIndicator(tabBarRef, tabPick, { variant: "pill" });   // motion3: underline slides
   const [saved,    setSaved]    = useState(false);
   const [backupOk, setBackupOk] = useState(false);
   // Data & Backup: progress while the database is read, and a red line when a table fails.
@@ -294,11 +295,10 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
   const tab = activeTab.id;
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="st-flow flex-1 overflow-y-auto">
       <Topbar title={pageTitle} subtitle={`${activeTab.desc} · Build ${APP_BUILD}`} themeSwitch={false}>
         {isDirty && !saved && (
-          <span className="text-[10px] font-bold px-2.5 py-1 rounded-full"
-                style={{ background: "rgba(217, 119, 6,0.15)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.35)" }}>
+          <span className="st-unsaved text-[10px] font-bold px-2.5 py-1 rounded-full" role="status">
             ● Unsaved changes
           </span>
         )}
@@ -312,8 +312,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       {dataHealth && <DataHealthPanel problems={dataHealth} onNavigate={onNavigate} canView={canView} variant="row" />}
 
       {saveError && (
-        <div className="mx-6 mt-4 max-w-5xl px-4 py-3 rounded-xl flex items-start gap-3"
-             style={{ background: "rgba(239,68,68,0.10)", border: "1px solid rgba(239,68,68,0.40)" }}>
+        <div className="st-error mx-6 mt-4 max-w-5xl px-4 py-3 rounded-xl flex items-start gap-3" role="alert">
           <span className="text-base flex-shrink-0">⚠️</span>
           <div className="min-w-0 flex-1">
             <div className="text-[12px] font-bold text-red-200">Save failed — settings were not saved. Check the internet and press Save again.</div>
@@ -325,19 +324,21 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
       )}
 
       {/* Appearance — Light / Dark / Auto, this person in this browser only (2026-11-05) */}
-      <div className="px-6 pt-4 max-w-5xl">
-        <div data-settings-appearance className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-4 py-3"
-             style={{ background: "var(--p-s1)", border: "1px solid var(--p-line)" }}>
-          <div className="min-w-0 flex-1 basis-[220px]">
-            <div className="text-[13px] font-semibold" style={{ color: "var(--p-tx1)" }}>Appearance</div>
-            <div className="text-[12px] mt-0.5" style={{ color: "var(--p-tx3)" }}>Light or dark screen. Saved in this browser only.</div>
+      <div className="st-device-wrap px-6 pt-4 max-w-5xl">
+        <div className="st-rail-title">On this device</div>
+        <div data-settings-appearance className="st-device">
+          <div className="st-dev-item">
+            <div className="min-w-0 flex-1 basis-[220px]">
+              <div className="st-dev-title text-[13px] font-semibold">Appearance</div>
+              <div className="st-dev-help text-[12px] mt-0.5">Light or dark screen. Saved in this browser only.</div>
+            </div>
+            <ThemeSwitch withLabels />
           </div>
-          <ThemeSwitch withLabels />
           {/* 2026-11-06 (worker-ease) — very light vibration on confirm / save taps (phones only). */}
-          <div data-settings-haptic className="w-full flex items-center gap-4 pt-3 mt-1" style={{ borderTop: "1px solid var(--p-line)" }}>
+          <div data-settings-haptic className="st-dev-item">
             <div className="min-w-0 flex-1">
-              <div id="tap-vibration-label" className="text-[13px] font-semibold" style={{ color: "var(--p-tx1)" }}>Tap vibration</div>
-              <div className="text-[12px] mt-0.5" style={{ color: "var(--p-tx3)" }}>A very light buzz when Accept, Finish &amp; Transfer or Save is pressed. Phones only. Saved on this device.</div>
+              <div id="tap-vibration-label" className="st-dev-title text-[13px] font-semibold">Tap vibration</div>
+              <div className="st-dev-help text-[12px] mt-0.5">A very light buzz when Accept, Finish &amp; Transfer or Save is pressed. Phones only. Saved on this device.</div>
             </div>
             <button type="button" role="switch" aria-checked={hapticOn} aria-labelledby="tap-vibration-label" data-haptic-toggle
                     className="wk-switch" onClick={() => { const v = writeHapticPref(!hapticOn); setHapticOn(v); if (v) tapHaptic(); }}><i aria-hidden="true" /></button>
@@ -345,19 +346,18 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
           {/* 2026-12-10 — Festival decorations (Login + Dashboard header): Auto / Off for everyone.
               Super Admin only; saved at once through the normal settings save (audit: settings_updated). */}
           {isSuperAdmin && (
-            <div data-settings-festive className="w-full flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 mt-1" style={{ borderTop: "1px solid var(--p-line)" }}>
+            <div data-settings-festive className="st-dev-item">
               <div className="min-w-0 flex-1 basis-[220px]">
-                <div id="festive-label" className="text-[13px] font-semibold" style={{ color: "var(--p-tx1)" }}>Festival decorations</div>
-                <div className="text-[12px] mt-0.5" style={{ color: "var(--p-tx3)" }}>Christmas in December, Uttarayan in January, on the Login page and the Dashboard header. Everyone sees it.</div>
+                <div id="festive-label" className="st-dev-title text-[13px] font-semibold">Festival decorations</div>
+                <div className="st-dev-help text-[12px] mt-0.5">Christmas in December, Uttarayan in January, on the Login page and the Dashboard header. Everyone sees it.</div>
               </div>
-              <div role="radiogroup" aria-labelledby="festive-label" className="inline-flex p-0.5 rounded-lg" style={{ background: "var(--p-s2)", border: "1px solid var(--p-line)" }}>
+              <div role="radiogroup" aria-labelledby="festive-label" className="st-seg inline-flex p-0.5 rounded-lg">
                 {[["auto", "Auto"], ["off", "Off"]].map(([v, label]) => {
                   const on = (settings.festiveMode === "off" ? "off" : "auto") === v;
                   return (
                     <button key={v} type="button" role="radio" aria-checked={on} data-festive-mode={v}
                             onClick={() => { if (!on) persistPatch("festiveMode", v); }}
-                            className="min-h-[36px] px-4 rounded-md text-[13px] font-semibold"
-                            style={{ background: on ? "var(--p-s1)" : "transparent", color: on ? "var(--p-tx1)" : "var(--p-tx3)", boxShadow: on ? "0 1px 2px rgba(11,18,32,.12)" : "none" }}>
+                            className="st-seg-btn min-h-[36px] px-4 rounded-md text-[13px] font-semibold">
                       {label}
                     </button>
                   );
@@ -368,19 +368,17 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
         </div>
       </div>
 
+      <div className="st-body">
       {/* Tab bar */}
-      <div className="px-6 pt-4 max-w-5xl">
-        <div ref={tabBarRef} className="settings-tabs flex gap-1 border-b border-slate-200 overflow-x-auto">
+      <div className="st-rail px-6 pt-4 max-w-5xl">
+        <div className="st-rail-title" id="st-sections-title">Sections</div>
+        <div ref={tabBarRef} className="settings-tabs flex gap-1 border-b border-slate-200 overflow-x-auto" role="group" aria-labelledby="st-sections-title">
           {visibleTabs.map((t) => {
             const sel = t.id === tab;
             return (
               <button key={t.id} onClick={() => setTab(t.id)} data-tab-active={sel ? "" : undefined}
-                      className="text-[12px] font-bold px-3.5 py-2.5 -mb-px transition-all whitespace-nowrap"
-                      style={{
-                        color:       sel ? "var(--st-tabTx, #2E50D6)" : "var(--st-tabMuted, #6b7280)",
-                        background:  sel ? "var(--st-tabWash, rgba(46, 80, 214,0.07))" : "transparent",
-                        borderBottom: `2px solid ${sel ? "var(--st-tabLine, #2E50D6)" : "transparent"}`,
-                      }}>
+                      aria-current={sel ? "page" : undefined}
+                      className={`st-tab${sel ? " is-on" : ""} text-[12px] font-bold px-3.5 py-2.5 -mb-px transition-all whitespace-nowrap`}>
                 <LeadLabel text={t.label} />
               </button>
             );
@@ -388,7 +386,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
         </div>
       </div>
 
-      <div className="px-6 pb-8 pt-5 max-w-5xl">
+      <div className="st-content px-6 pb-8 pt-5 max-w-5xl" key={tab}>
 
         {/* ── Company tab ───────────────────────────────────────────────────── */}
         {tab === "company" && (
@@ -1018,6 +1016,7 @@ export function SettingsPage({ settings: initialSettings = SETTINGS_DEFAULTS, on
           </Section>
         )}
 
+      </div>
       </div>
     </div>
   );

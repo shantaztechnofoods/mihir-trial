@@ -112,9 +112,9 @@ export function BomTabError({ tab, msg, onGo }) {
   const name = (BOM_EDIT_TABS.find(([id]) => id === tab) || [tab, tab])[1];
   return (
     <div role="alert" data-bom-tab-error={tab} className="text-[12px] font-semibold rounded-xl px-4 py-2.5 flex flex-wrap items-center gap-3"
-         style={{ background: "rgba(185,28,28,0.08)", color: "#b91c1c", border: "1px solid rgba(185,28,28,0.25)" }}>
+         style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)" }}>
       <span className="flex-1 min-w-0">⚠ {name}: {msg}</span>
-      <button type="button" onClick={() => onGo(tab)} className="min-h-[44px] px-4 rounded-lg font-bold bg-white" style={{ border: "1px solid rgba(185,28,28,0.35)" }}>Open {name}</button>
+      <button type="button" onClick={() => onGo(tab)} className="min-h-[44px] px-4 rounded-lg font-bold bg-white" style={{ border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 46%, transparent)" }}>Open {name}</button>
     </div>
   );
 }

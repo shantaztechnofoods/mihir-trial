@@ -98,36 +98,35 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
     }
   };
 
-  const glowColor = item.status === "critical" ? "rgba(239,68,68,0.25)" : item.status === "warning" ? "rgba(217, 119, 6,0.25)" : "rgba(34,197,94,0.18)";
-  const barGrad   = item.status === "critical" ? "linear-gradient(90deg,#ef4444,#dc2626)" : item.status === "warning" ? "linear-gradient(90deg,#D97706,#B45309)" : "linear-gradient(90deg,#22c55e,#16a34a)";
+  const glowColor = item.status === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" : item.status === "warning" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" : "color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)";
+  const barGrad   = item.status === "critical" ? "var(--fl-stuck, #B93420)" : item.status === "warning" ? "var(--fl-warn, #8A5A00)" : "var(--fl-ok, #0B5D44)";
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(16px)" }}
+    <div className="modal-backdrop fk fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-lg flex flex-col rounded-2xl overflow-hidden"
            style={{
              maxHeight: "90vh",
              background: "var(--surface-elevated)",
              border: `1px solid ${glowColor}`,
-             boxShadow: `0 40px 100px rgba(17,24,39,0.22), 0 0 0 1px rgba(17,24,39,0.04), 0 0 60px ${glowColor}`,
+             boxShadow: `0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.22), 0 0 0 1px rgb(var(--fl-shade, 16 35 28) / 0.04)`,
              animation: "slideUp 0.25s ease both",
            }}>
 
         {/* Header */}
-        <div className="px-6 py-5 border-b border-slate-200 flex items-start justify-between flex-shrink-0"
-             style={{ background: "linear-gradient(90deg,rgba(46, 80, 214,0.1),rgba(38, 64, 176,0.05))" }}>
+        <div className="fk-dlg-head px-6 py-5 border-b border-slate-200 flex items-start justify-between flex-shrink-0">
           <div className="flex-1 min-w-0 pr-3 flex items-start gap-3">
             {/* Optional item photo (Phase 1 item media) */}
             {safeImageSrc(item.photo) && (
               <a href={safeMediaHref(item.photo) || undefined} target="_blank" rel="noopener noreferrer" title="Open photo"
                  className="w-12 h-12 rounded-lg overflow-hidden flex-shrink-0"
-                 style={{ border: "1px solid rgba(17,24,39,0.12)" }}>
+                 style={{ border: "1px solid var(--fl-line, #C3CFC7)" }}>
                 <img src={safeImageSrc(item.photo)} alt={item.name} className="w-full h-full object-cover" />
               </a>
             )}
             <div className="flex-1 min-w-0">
-              <div className="text-[15px] font-semibold text-slate-900 leading-snug truncate">{item.name}</div>
+              <div className="fk-dlg-title text-[15px] font-semibold text-slate-900 leading-snug truncate">{item.name}</div>
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 <span className="text-[10px] font-mono font-bold text-blue-400">{item.code}</span>
                 <span className="text-slate-700">·</span>
@@ -153,7 +152,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
         <div className="flex-1 overflow-y-auto px-6 py-5 space-y-4">
 
           {/* Stock level card */}
-          <div className="p-4 rounded-xl" style={{ background: "rgba(17,24,39,0.03)", border: `1px solid ${glowColor}` }}>
+          <div className="fk-stockcard p-4 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: `1px solid ${glowColor}` }}>
             <div className="flex items-end justify-between mb-3">
               <div>
                 <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] mb-1">Current Stock</div>
@@ -189,7 +188,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                     {item.reservedStock} <span className="text-[10px] text-slate-500">{item.unit}</span>
                   </div>
                 </div>
-                <div className="px-3 py-2 rounded-lg text-center" style={{ background: "rgba(22,163,74,0.07)", border: "1px solid rgba(22,163,74,0.20)" }}>
+                <div className="px-3 py-2 rounded-lg text-center" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 13%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" }}>
                   <div className="text-[9px] font-black uppercase tracking-[0.06em] text-emerald-600 mb-0.5">Available</div>
                   <div className="text-sm font-black text-emerald-700" style={{ fontVariantNumeric: "tabular-nums" }}>
                     {item.availableStock} <span className="text-[10px] text-slate-500">{item.unit}</span>
@@ -200,7 +199,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
             {/* Reorder warning — available has dropped to/below the reorder level */}
             {item.reorderLevel > 0 && (item.availableStock ?? item.stock) <= item.reorderLevel && (
-              <div className="mt-3 px-3 py-2 rounded-lg flex items-center gap-2" style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)" }}>
+              <div className="mt-3 px-3 py-2 rounded-lg flex items-center gap-2" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                 <span className="text-sm">⚠️</span>
                 <span className="text-[11px] font-bold text-red-700">Below reorder level ({item.reorderLevel} {item.unit}) — reorder recommended</span>
               </div>
@@ -219,8 +218,8 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               { label: "Inventory Value",  value: invValue ? rupees(invValue) : "—", mono: true, highlight: true },
             ].map(({ label, value, mono, full, highlight }) => (
               <div key={label} className={`px-3.5 py-3 rounded-xl ${full ? "col-span-2" : ""}`}
-                   style={{ background: highlight ? "rgba(34,197,94,0.04)" : "rgba(17,24,39,0.03)", border: highlight ? "1px solid rgba(34,197,94,0.18)" : "1px solid rgba(17,24,39,0.06)" }}>
-                <div className="text-[9px] font-black uppercase tracking-[0.06em] mb-1" style={{ color: highlight ? "#15803d" : "#64748b" }}>{label}</div>
+                   style={{ background: highlight ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 8%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: highlight ? "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" : "1px solid var(--fl-line, #C3CFC7)" }}>
+                <div className="text-[9px] font-black uppercase tracking-[0.06em] mb-1" style={{ color: highlight ? "var(--fl-ok, #0B5D44)" : "var(--fl-muted, #4C6057)" }}>{label}</div>
                 <div className={`text-xs font-semibold ${highlight ? "text-green-700" : ""} ${mono ? "font-mono" : ""}`}
                      style={{ ...(mono ? { fontFamily: "'Inter','SF Pro Text',system-ui,sans-serif", letterSpacing: "0.04em" } : {}), ...(!highlight ? { color: "var(--text-strong)" } : {}) }}>
                   {value}
@@ -231,7 +230,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
           {/* Linked Vendors */}
           {(() => {
-            const roleColor = (r) => r === "Preferred" ? "#b45309" : r === "Approved" ? "#047857" : "#6b7280";
+            const roleColor = (r) => r === "Preferred" ? "var(--fl-warn, #8A5A00)" : r === "Approved" ? "var(--fl-ok, #0B5D44)" : "var(--fl-muted, #4C6057)";
             const roleIcon  = (r) => r === "Preferred" ? "⭐" : r === "Approved" ? "✅" : "🔘";
             const links = item.vendorLinks?.length
               ? [...item.vendorLinks].sort((a, b) => {
@@ -251,13 +250,13 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                     const rc = roleColor(link.role);
                     return (
                       <div key={i} className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl border" data-item-vendor-rank={link.role}
-                           style={{ background: `${rc}06`, borderColor: `${rc}22` }}>
+                           style={{ background: `color-mix(in srgb, ${rc} 4%, transparent)`, borderColor: `color-mix(in srgb, ${rc} 19%, transparent)` }}>
                         <span className="text-[12px] mt-0.5 flex-shrink-0">{roleIcon(link.role)}</span>
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="text-xs font-bold" style={{ color: "var(--text-strong)" }}>{link.vendorName}</span>
                             <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full"
-                                  style={{ color: rc, background: `${rc}18`, border: `1px solid ${rc}30` }}>
+                                  style={{ color: rc, background: `color-mix(in srgb, ${rc} 13%, transparent)`, border: `1px solid color-mix(in srgb, ${rc} 26%, transparent)` }}>
                               {vendorRankLabel(link.role) ? `${vendorRankLabel(link.role)} · ${link.role}` : link.role}
                             </span>
                           </div>
@@ -289,7 +288,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
           {/* Stock adjustment panel */}
           {adjustMode && (
-            <div className="p-4 rounded-xl" style={{ background: "rgba(46, 80, 214,0.05)", border: "1px solid rgba(46, 80, 214,0.3)" }}>
+            <div className="p-4 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 39%, transparent)" }}>
               <div className="text-[9px] font-black text-blue-600 uppercase tracking-[0.08em] mb-3">
                 {adjustMode === "add" ? "Add Stock" : "Remove Stock"}
               </div>
@@ -302,7 +301,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                        style={{ fontVariantNumeric: "tabular-nums" }} />
                 <button onClick={handleAdjust}
                         className="px-4 py-2 rounded-xl text-xs font-bold text-white transition-all duration-200"
-                        style={{ background: "#2640B0", border: "1px solid rgba(38, 64, 176,0.5)", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                        style={{ background: "var(--fl-action, #0B5D44)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 65%, transparent)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
                   {adjustMode === "add" ? "Add stock" : "Remove stock"}
                 </button>
                 <button onClick={() => { setAdjustMode(null); setAdjustQty(""); }}
@@ -317,7 +316,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
           {/* Super Admin stock correction → handleInventoryCorrection */}
           {onCorrectStock && corrOpen && (
-            <div data-stock-correct className="p-4 rounded-xl" style={{ background: "rgba(217,119,6,0.05)", border: "1px solid rgba(217,119,6,0.35)" }}>
+            <div data-stock-correct className="p-4 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 46%, transparent)" }}>
               <div className="text-[9px] font-black text-amber-700 uppercase tracking-[0.08em] mb-3">Correct stock (Super Admin)</div>
               <div className="flex gap-2 flex-wrap">
                 <label className="flex flex-col gap-1 text-[10px] font-medium text-slate-500 w-28">
@@ -341,7 +340,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               <div className="flex gap-2 mt-3">
                 <button onClick={handleCorrect} disabled={!corrPreview.valid || corrBusy}
                         className="px-4 py-2 rounded-xl text-xs font-bold text-white transition-all duration-200 disabled:opacity-50"
-                        style={{ background: "#b45309", border: "1px solid rgba(180,83,9,0.5)", color: "#ffffff" }}>
+                        style={{ background: "var(--fl-amber, #FFB31A)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 65%, transparent)", color: "var(--fl-on-amber, #2B1C00)" }}>
                   {corrBusy ? "Saving…" : "Save correction"}
                 </button>
                 <button onClick={closeCorrection}
@@ -358,7 +357,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
             <div className="text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] mb-2.5">Stock History</div>
             {historyCapped && (
               <div role="note" className="mb-2 rounded-lg px-3 py-2 text-[11px]"
-                   style={{ background: "rgba(217,119,6,0.08)", border: "1px solid rgba(217,119,6,0.3)", color: "#92400e" }}>
+                   style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)", color: "var(--fl-warn, #8A5A00)" }}>
                 Showing the latest {HISTORY_LIMIT} movements only. Older movements are kept and can be seen in History &amp; Reports.
               </div>
             )}
@@ -366,7 +365,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-slate-200"
-                      style={{ background: "rgba(17,24,39,0.03)" }}>
+                      style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
                     {["Date","Event","Change","Qty"].map(h => (
                       <th key={h} className="text-left text-[10px] font-medium text-slate-500 uppercase tracking-wider px-3 py-2">{h}</th>
                     ))}
@@ -466,21 +465,21 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                 {/* Summary tiles */}
                 <div className="grid grid-cols-2 gap-2">
                   {[
-                    ["Total Consumed",    `${totalConsumed} ${item.unit}`,    "#D97706"],
+                    ["Total Consumed",    `${totalConsumed} ${item.unit}`,    "var(--fl-warn, #8A5A00)"],
                     ["Last Used",         lastConsDate || "—",                "#8b5cf6"],
-                    ["BOMs Using Item",   Object.keys(byBOM).length || "—",   "#2E50D6"],
-                    ["Machines Used In",  Object.keys(byMachine).length || "—","#22c55e"],
+                    ["BOMs Using Item",   Object.keys(byBOM).length || "—",   "var(--fl-action-ink, #0B5D44)"],
+                    ["Machines Used In",  Object.keys(byMachine).length || "—","var(--fl-ok, #0B5D44)"],
                   ].map(([lbl, val, col]) => (
                     <div key={lbl} className="px-3.5 py-3 rounded-xl"
-                         style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
-                      <div className="text-[9px] font-black uppercase tracking-[0.06em] mb-1" style={{ color: "#475569" }}>{lbl}</div>
+                         style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
+                      <div className="text-[9px] font-black uppercase tracking-[0.06em] mb-1" style={{ color: "var(--fl-muted, #4C6057)" }}>{lbl}</div>
                       <div className="text-xs font-black tabular-nums" style={{ color: col }}>{val}</div>
                     </div>
                   ))}
                 </div>
 
                 {/* Monthly trend bar chart */}
-                <div className="px-3.5 py-3 rounded-xl" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
+                <div className="px-3.5 py-3 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                   <div className="text-[9px] font-black uppercase tracking-[0.06em] text-slate-600 mb-2.5">Monthly Consumption Trend</div>
                   <div className="flex items-end gap-1.5" style={{ height: 52 }}>
                     {months.map((m) => (
@@ -491,7 +490,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                         <div className="w-full rounded-sm"
                              style={{
                                height: `${Math.max(3, Math.round((m.qty / maxQty) * 32))}px`,
-                               background: m.qty > 0 ? "rgba(217, 119, 6,0.65)" : "rgba(17,24,39,0.04)",
+                               background: m.qty > 0 ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)",
                              }} />
                         <div className="text-[8px] text-slate-700 whitespace-nowrap">{m.short}</div>
                       </div>
@@ -501,7 +500,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
                 {/* Consumption by BOM */}
                 {Object.keys(byBOM).length > 0 && (
-                  <div className="px-3.5 py-3 rounded-xl" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
+                  <div className="px-3.5 py-3 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                     <div className="text-[9px] font-black uppercase tracking-[0.06em] text-slate-600 mb-2">By BOM</div>
                     <div className="space-y-2">
                       {Object.entries(byBOM).map(([bom, qty]) => {
@@ -517,7 +516,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                               <span className="text-[11px] font-mono font-bold text-amber-700">{qty} {item.unit}</span>
                             </div>
                             <div className="h-1 bg-slate-50 rounded-full overflow-hidden">
-                              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "rgba(217, 119, 6,0.55)" }} />
+                              <div className="h-full rounded-full" style={{ width: `${pct}%`, background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }} />
                             </div>
                           </div>
                         );
@@ -528,7 +527,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
                 {/* Consumption by Machine S/N */}
                 {Object.keys(byMachine).length > 0 && (
-                  <div className="px-3.5 py-3 rounded-xl" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
+                  <div className="px-3.5 py-3 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                     <div className="text-[9px] font-black uppercase tracking-[0.06em] text-slate-600 mb-2">By machine serial no.</div>
                     <div className="space-y-1.5">
                       {Object.entries(byMachine).map(([sn, qty]) => {
@@ -557,7 +556,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                   <div className="rounded-xl overflow-hidden border border-slate-200">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
+                        <tr className="border-b border-slate-200" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
                           {["Date","BOM / Source","Serial No.","Qty Used"].map((h) => (
                             <th key={h} className="text-left text-[9px] font-medium text-slate-500 uppercase tracking-wider px-2.5 py-1.5">{h}</th>
                           ))}
@@ -661,12 +660,12 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
             // Type badge config
             const txnCfg = (t) => {
-              if (t === "Purchase Receipt") return { color: "#15803d",  bg: "rgba(34,197,94,0.12)",   brd: "rgba(34,197,94,0.3)",   icon: "📥" };
-              if (t === "BOM Issue")        return { color: "#2E50D6",  bg: "rgba(46, 80, 214,0.12)",  brd: "rgba(46, 80, 214,0.3)",  icon: "🔧" };
-              if (t === "Manual Outward")   return { color: "#b45309",  bg: "rgba(217, 119, 6,0.12)",  brd: "rgba(217, 119, 6,0.3)",  icon: "📤" };
-              if (t === "Stock In")         return { color: "#15803d",  bg: "rgba(74,222,128,0.10)",  brd: "rgba(74,222,128,0.25)", icon: "⬆️" };
-              if (t === "Stock Out")        return { color: "#b91c1c",  bg: "rgba(239,68,68,0.10)",   brd: "rgba(239,68,68,0.25)",  icon: "⬇️" };
-              if (t === "Opening Stock")    return { color: "#64748b",  bg: "rgba(100,116,139,0.10)", brd: "rgba(100,116,139,0.2)", icon: "🏁" };
+              if (t === "Purchase Receipt") return { color: "var(--fl-ok, #0B5D44)",  bg: "color-mix(in srgb, var(--fl-ok, #0B5D44) 22%, transparent)",   brd: "color-mix(in srgb, var(--fl-ok, #0B5D44) 39%, transparent)",   icon: "📥" };
+              if (t === "BOM Issue")        return { color: "var(--fl-action-ink, #0B5D44)",  bg: "color-mix(in srgb, var(--fl-action, #0B5D44) 22%, transparent)",  brd: "color-mix(in srgb, var(--fl-action, #0B5D44) 39%, transparent)",  icon: "🔧" };
+              if (t === "Manual Outward")   return { color: "var(--fl-warn, #8A5A00)",  bg: "color-mix(in srgb, var(--fl-amber, #FFB31A) 22%, transparent)",  brd: "color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)",  icon: "📤" };
+              if (t === "Stock In")         return { color: "var(--fl-ok, #0B5D44)",  bg: "rgba(74,222,128,0.10)",  brd: "rgba(74,222,128,0.25)", icon: "⬆️" };
+              if (t === "Stock Out")        return { color: "var(--fl-stuck, #B93420)",  bg: "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)",   brd: "color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)",  icon: "⬇️" };
+              if (t === "Opening Stock")    return { color: "var(--fl-muted, #4C6057)",  bg: "color-mix(in srgb, var(--fl-muted, #4C6057) 18%, transparent)", brd: "color-mix(in srgb, var(--fl-muted, #4C6057) 30%, transparent)", icon: "🏁" };
               if (t === "Auto-fulfill pending") return { color: "#0e7490", bg: "rgba(6,182,212,0.10)", brd: "rgba(6,182,212,0.25)", icon: "⚡" };
               return                               { color: "#6d28d9",  bg: "rgba(139,92,246,0.10)",  brd: "rgba(139,92,246,0.25)", icon: "✦" };
             };
@@ -691,9 +690,9 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                     <button key={key} onClick={() => setMvFilter(key)}
                             className="text-[10px] font-bold px-2.5 py-1 rounded-lg border transition-all"
                             style={{
-                              color:       mvFilter === key ? "#2E50D6" : "#64748b",
-                              background:  mvFilter === key ? "rgba(46, 80, 214,0.12)" : "transparent",
-                              borderColor: mvFilter === key ? "rgba(46, 80, 214,0.35)" : "rgba(17,24,39,0.10)",
+                              color:       mvFilter === key ? "var(--fl-action-ink, #0B5D44)" : "var(--fl-muted, #4C6057)",
+                              background:  mvFilter === key ? "color-mix(in srgb, var(--fl-action, #0B5D44) 22%, transparent)" : "transparent",
+                              borderColor: mvFilter === key ? "color-mix(in srgb, var(--fl-action, #0B5D44) 46%, transparent)" : "var(--fl-line, #C3CFC7)",
                             }}>
                       {label}
                     </button>
@@ -740,7 +739,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
                   <div className="rounded-xl overflow-hidden border border-slate-200">
                     <table className="w-full">
                       <thead>
-                        <tr className="border-b border-slate-200" style={{ background: "rgba(17,24,39,0.03)" }}>
+                        <tr className="border-b border-slate-200" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
                           {["Date", "Type", "Reference", "In", "Out", "Balance"].map((h) => (
                             <th key={h} className="text-left text-[9px] font-medium text-slate-500 uppercase tracking-wider px-2.5 py-2">{h}</th>
                           ))}
@@ -780,7 +779,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-200 flex items-center gap-2 flex-wrap flex-shrink-0"
-             style={{ background: "#f8f9fb" }}>
+             style={{ background: "var(--fl-bg, #E9EEEA)" }}>
           {onEdit   && <Btn variant="ghost" size="sm" onClick={onEdit}><LeadIcon e="✏️" />Edit</Btn>}
           {onDelete && <Btn variant="orange" size="sm" onClick={() => { setAdjustMode(null); onDelete(); }}><LeadIcon e="🗄" />Archive</Btn>}
           <div className="flex-1" />

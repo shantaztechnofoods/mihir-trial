@@ -12,6 +12,7 @@ Chat assistant that answers questions about the ERP data through the `ai-assista
 | file | lines |
 |---|---|
 | `AIPage.jsx` | 209 |
+| `flow-ai.css` | Flow look for the AI Assistant (2026-12-24): chat thread with tailed bubbles, composer, quick-question chips, live counts as big numbers, messages that spring in; reduced motion / `html.wu-lite`: no motion. Look only |
 | `index.js` | 4 |
 | `aiErrors.js` | 35 — plain error messages for a failed AI Assistant call (`aiErrorMessage`); raw upstream error text is never shown (SEC-008, detail in console.warn); pure, tested in node |
 | `aiText.js` | 22 — splits an AI message into plain and **bold** runs (`aiBoldParts`); pure, tested in node (`tests/aiAssistantGreeting.test.mjs`) |

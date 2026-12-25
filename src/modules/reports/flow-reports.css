@@ -1,0 +1,199 @@
+/* History & Reports + Report Center in the FLOW design language (2026-12-24).
+   LOOK ONLY, SCREEN ONLY: every rule sits inside "@media screen", so print, PDF and the exported
+   Excel / CSV files are exactly as before (reportFormat.js, reportV4.css and the print rules in
+   index.css are not touched). Same tabs, filters, rows and export buttons.
+   - "Pick a report": the tabs are a clear row of choices, an ink pill slides to the chosen one.
+   - One filter bar in the same place on every report.
+   - Big plain titles, readable tables (13px+), flat paper cards, 1.5px lines, 6px / 4px corners.
+   Motion is transform + opacity only; off under reduced motion and lite mode. */
+
+@media screen {
+  .hr-page, .rc-flow {
+    --rf-bg: var(--fl-bg, #E9EEEA); --rf-surface: var(--fl-surface, #FBFCFB); --rf-sunk: var(--fl-sunk, #DCE4DE);
+    --rf-ink: var(--fl-ink, #10231C); --rf-muted: var(--fl-muted, #4C6057); --rf-line: var(--fl-line, #C3CFC7);
+    --rf-action: var(--fl-action, #0B5D44); --rf-on-action: var(--fl-on-action, #FFFFFF);
+    --rf-amber: var(--fl-amber, #FFB31A); --rf-on-amber: var(--fl-on-amber, #2B1C00);
+    --rf-stuck: var(--fl-stuck, #B93420); --rf-wash: var(--fl-action-wash, #D5E6DD);
+    --rf-out: var(--fl-out, cubic-bezier(.2,.85,.25,1)); --rf-spring: var(--fl-spring, cubic-bezier(.3,1.4,.5,1));
+    --rf-display: var(--fl-display, Archivo, Inter, system-ui, sans-serif);
+  }
+  :root[data-theme="dark"] :is(.hr-page, .rc-flow) {
+    --rf-bg: var(--fl-bg, #0D1B17); --rf-surface: var(--fl-surface, #162A23); --rf-sunk: var(--fl-sunk, #0A1512);
+    --rf-ink: var(--fl-ink, #EDF3EE); --rf-muted: var(--fl-muted, #A0B5AA); --rf-line: var(--fl-line, #2C463C);
+    --rf-action: var(--fl-action, #FFB31A); --rf-on-action: var(--fl-on-action, #2B1C00);
+    --rf-stuck: var(--fl-stuck, #FF8A73); --rf-wash: var(--fl-action-wash, #3A3212);
+  }
+  @keyframes rf-rise { from { opacity: 0; transform: translateY(28px); } }
+
+  /* ══ History & Reports ═════════════════════════════════════════════════ */
+  html body .hr-page { background: var(--rf-bg); color: var(--rf-ink); }
+
+  /* Pick a report */
+  .hr-page .hr-pick { padding: 20px 24px 0; font-size: 13px; font-weight: 650; color: var(--rf-muted); }
+  html body .hr-page > .hr-tabs { border-bottom: 0 !important; padding: 8px 24px 0 !important; gap: 6px !important; }
+  html body .hr-page > .hr-tabs > .hr-tab {
+    position: relative; z-index: 1; min-height: 44px; padding: 0 14px !important; gap: 8px !important; border-radius: 4px !important; border: 0 !important;
+    background: transparent !important; color: var(--rf-ink) !important; font-size: 14px !important; font-weight: 650 !important;
+    box-shadow: inset 0 0 0 1.5px var(--rf-line); animation: rf-rise .5s var(--rf-out) backwards;
+    transition: color .25s, transform .35s var(--rf-spring), box-shadow .2s !important;
+  }
+  html body .hr-page > .hr-tabs > .hr-tab:nth-of-type(2) { animation-delay: 40ms; } html body .hr-page > .hr-tabs > .hr-tab:nth-of-type(3) { animation-delay: 80ms; }
+  html body .hr-page > .hr-tabs > .hr-tab:nth-of-type(4) { animation-delay: 120ms; } html body .hr-page > .hr-tabs > .hr-tab:nth-of-type(5) { animation-delay: 160ms; }
+  html body .hr-page > .hr-tabs > .hr-tab:nth-of-type(6) { animation-delay: 200ms; } html body .hr-page > .hr-tabs > .hr-tab:nth-of-type(7) { animation-delay: 240ms; }
+  html body .hr-page > .hr-tabs > .hr-tab:nth-of-type(n+8) { animation-delay: 280ms; }
+  html body .hr-page > .hr-tabs > .hr-tab svg { transition: transform .4s var(--rf-spring); }
+  @media (hover: hover) {
+    html body .hr-page > .hr-tabs > .hr-tab:not(.is-on):hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1.5px var(--rf-ink); }
+    html body .hr-page > .hr-tabs > .hr-tab:not(.is-on):hover svg { transform: rotate(-10deg) scale(1.1); }
+  }
+  html body .hr-page > .hr-tabs > .hr-tab:active { transform: scale(.96); }
+  html body .hr-page > .hr-tabs > .hr-tab.is-on { color: var(--rf-bg) !important; box-shadow: none; background: var(--rf-ink) !important; }
+  html body .hr-page > .hr-tabs.wu-tabs > .hr-tab.is-on { background: transparent !important; }
+  html:not(#_):not(#__) body .hr-page > .hr-tabs > .wu-tab-ind--pill { background: var(--rf-ink) !important; border-radius: 4px !important; box-shadow: none !important; z-index: 0; }
+
+  /* One filter bar */
+  html body .app-shell .hr-page .hr-filters, html body .hr-page .hr-filters {
+    margin: 16px 24px 0; padding: 12px !important; gap: 8px !important; border-radius: 6px; flex-shrink: 0;
+    background: var(--rf-surface) !important; border: 1.5px solid var(--rf-line) !important; box-shadow: none !important;
+    animation: rf-rise .55s .1s var(--rf-out) backwards;
+  }
+  html body .hr-page .hr-filters :is(input, select) {
+    min-height: 40px; border-radius: 4px !important; border: 1.5px solid var(--rf-line) !important; background-color: var(--rf-bg) !important;
+    color: var(--rf-ink) !important; font-size: 13px !important; box-shadow: none !important; max-width: 100%;
+  }
+  html body .hr-page .hr-filters :is(input, select):focus { border-color: var(--rf-action) !important; box-shadow: 0 0 0 1.5px var(--rf-action) !important; outline: 0; }
+  html body .hr-page .hr-filters input::placeholder { color: var(--rf-muted); opacity: 1; }
+  html body .hr-page .hr-filters > .relative:first-child { flex: 1 1 240px; max-width: 360px; }
+  html body .hr-page .hr-filters > .relative:first-child input { width: 100% !important; padding-left: 32px !important; }
+  html body .hr-page .hr-filters > span { color: var(--rf-muted) !important; }
+  html body .hr-page .hr-filters select { max-width: 260px; }
+  html body .hr-page .hr-filters > button {
+    min-height: 40px; padding: 0 14px !important; border-radius: 4px !important; border: 0 !important; font-size: 13px !important; font-weight: 650;
+    color: var(--rf-stuck) !important; background: transparent !important; transition: transform .35s var(--rf-spring), background-color .2s;
+  }
+  html body .hr-page .hr-filters > button:hover { background: var(--rf-sunk) !important; }
+
+  /* The chosen report */
+  html body .hr-page > .hr-body { padding: 24px 24px 32px !important; }
+  html body .hr-page .hr-body > div { animation: rf-rise .5s .12s var(--rf-out) backwards; }
+  html body .hr-page .hr-head { align-items: flex-end; gap: 12px 20px; flex-wrap: wrap; margin-bottom: 18px !important; }
+  html body .hr-page .hr-head > div:first-child > div:first-child { font-family: var(--rf-display); font-size: clamp(24px, 2.6vw, 34px) !important; font-weight: 800 !important; letter-spacing: -.02em; line-height: 1.02; color: var(--rf-ink) !important; }
+  html body .hr-page .hr-head > div:first-child > div + div { font-size: 14px !important; color: var(--rf-muted) !important; margin-top: 6px !important; }
+  /* exports: quiet, always top right of the report */
+  html body .hr-page .hr-export { gap: 6px; }
+  html body .hr-page .hr-export > button {
+    min-height: 40px; min-width: 64px; padding: 0 14px !important; border-radius: 4px !important; border: 0 !important; background: transparent !important;
+    color: var(--rf-ink) !important; font-size: 13px !important; font-weight: 650 !important; box-shadow: inset 0 0 0 1.5px var(--rf-line);
+    transition: transform .35s var(--rf-spring), background-color .2s;
+  }
+  html body .hr-page .hr-export > button:hover { background: var(--rf-sunk) !important; transform: translateY(-2px); }
+  html body .hr-page .hr-export > button:active { transform: scale(.94); transition-duration: .08s; }
+
+  /* empty: plain words, left aligned, on a card */
+  html body .hr-page .hr-empty {
+    text-align: left !important; padding: 44px 28px !important; border-radius: 6px; border: 1.5px dashed var(--rf-line); color: var(--rf-muted) !important;
+    font-family: var(--rf-display); font-size: 22px !important; font-weight: 750; letter-spacing: -.015em; line-height: 1.15; max-width: none;
+  }
+
+  /* rows and cards inside the reports */
+  html body .hr-page .hr-body :is(.rounded-2xl, .rounded-xl, .rounded-lg):not(.rounded-full) { border-radius: 6px !important; }
+  html body .hr-page .hr-body .space-y-1 { display: grid; gap: 0; border: 1.5px solid var(--rf-line); border-radius: 6px; background: var(--rf-surface); overflow: hidden; }
+  html body .hr-page .hr-body .space-y-1 > * { margin-top: 0 !important; }
+  html body .hr-page .hr-act {
+    position: relative; isolation: isolate; border: 0 !important; border-bottom: 1.5px solid var(--rf-line) !important; border-radius: 0 !important;
+    background: transparent !important; padding: 14px 16px !important; align-items: center;
+  }
+  html body .hr-page .hr-act:last-child { border-bottom: 0 !important; }
+  html body .hr-page .hr-act::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--rf-sunk); transform: scaleX(0); transform-origin: left; transition: transform .45s var(--rf-out); }
+  @media (hover: hover) { html body .hr-page .hr-act:hover::before { transform: none; } }
+  html body .hr-page .hr-act > div:first-child { width: 36px !important; height: 36px !important; border-radius: 50% 50% 50% 0 !important; margin-top: 0 !important; transition: transform .5s var(--rf-spring); }
+  @media (hover: hover) { html body .hr-page .hr-act:hover > div:first-child { transform: rotate(-8deg) scale(1.08); } }
+  html body .hr-page .hr-act .text-xs.font-medium { font-size: 15px !important; font-weight: 600 !important; color: var(--rf-ink) !important; }
+  html body .hr-page .hr-act .rounded-full { border-radius: 3px !important; background: var(--rf-sunk) !important; color: var(--rf-ink) !important; font-size: 12px !important; padding: 3px 9px !important; }
+  html body .hr-page .hr-body .space-y-3 > .rounded-xl { transition: transform .5s var(--rf-spring), box-shadow .4s var(--rf-out); }
+  @media (hover: hover) { html body .hr-page .hr-body .space-y-3 > .rounded-xl:hover { transform: translateY(-4px); box-shadow: 0 18px 28px -18px rgb(var(--fl-shade, 16 35 28) / .45); } }
+
+  /* tables and grid tables */
+  html body .hr-page .hr-body table { font-size: 13px !important; color: var(--rf-ink); }
+  html body .hr-page .hr-body table thead tr { background: var(--rf-surface) !important; }
+  html body .hr-page .hr-body table th { padding: 12px 14px !important; font-size: 12px !important; font-weight: 650 !important; text-transform: none !important; letter-spacing: 0 !important; color: var(--rf-muted) !important; border-bottom: 1.5px solid var(--rf-line) !important; white-space: nowrap; }
+  html body .hr-page .hr-body table td { padding: 12px 14px !important; font-size: 13px !important; border-bottom: 1.5px solid var(--rf-line) !important; }
+  html body .hr-page .hr-body table tbody tr:last-child td { border-bottom: 0 !important; }
+  html body .hr-page .hr-body table tbody tr { transition: background-color .2s; }
+  @media (hover: hover) { html body .hr-page .hr-body table tbody tr:hover { background: var(--rf-sunk) !important; } }
+  html body .hr-page .hr-body div.rounded-xl:has(> table), html body .hr-page .hr-body div.rounded-xl.overflow-x-auto { border: 1.5px solid var(--rf-line) !important; background: var(--rf-surface); }
+
+  /* ══ Report Center ═════════════════════════════════════════════════════ */
+  html body .rc-flow { background: var(--rf-bg); color: var(--rf-ink); }
+  html body .rc-flow .rcf-filters { background: var(--rf-surface) !important; border: 1.5px solid var(--rf-line) !important; border-radius: 6px !important; padding: 14px 16px !important; animation: rf-rise .55s var(--rf-out) backwards; }
+  html body .rc-flow .rcf-filters .uppercase { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 650 !important; color: var(--rf-ink) !important; margin-bottom: 6px !important; }
+  html body .rc-flow .rcf-filters :is(input, select) { min-height: 40px; padding: 0 12px !important; border-radius: 4px !important; border: 1.5px solid var(--rf-line) !important; background-color: var(--rf-bg) !important; color: var(--rf-ink) !important; font-size: 13px !important; max-width: 100%; }
+  html body .rc-flow .rcf-filters :is(input, select):focus { border-color: var(--rf-action) !important; box-shadow: 0 0 0 1.5px var(--rf-action) !important; }
+  html body .rc-flow .rcf-reset { min-height: 40px; padding: 0 14px !important; border-radius: 4px !important; border: 0 !important; background: transparent !important; color: var(--rf-stuck) !important; font-size: 13px !important; font-weight: 650 !important; }
+  html body .rc-flow .rcf-reset:hover { background: var(--rf-sunk) !important; }
+
+  .rc-flow .rcf-pick { font-size: 13px; font-weight: 650; color: var(--rf-muted); margin-bottom: -10px; }
+  html body .rc-flow .rcf-tabs { gap: 10px; align-items: stretch; }
+  html body .rc-flow .rcf-tab {
+    flex: 1 1 200px; max-width: 300px; min-height: 64px; padding: 12px 16px !important; border-radius: 6px !important; border: 0 !important;
+    background: var(--rf-surface) !important; color: var(--rf-ink) !important; box-shadow: inset 0 0 0 1.5px var(--rf-line);
+    animation: rf-rise .55s var(--rf-out) backwards; transition: transform .45s var(--rf-spring), box-shadow .3s var(--rf-out), background-color .25s, color .25s;
+  }
+  html body .rc-flow .rcf-tab:nth-of-type(2) { animation-delay: 60ms; } html body .rc-flow .rcf-tab:nth-of-type(3) { animation-delay: 120ms; } html body .rc-flow .rcf-tab:nth-of-type(n+4) { animation-delay: 180ms; }
+  html body .rc-flow .rcf-tab > div:first-child { font-family: var(--rf-display); font-size: 18px !important; font-weight: 800 !important; letter-spacing: -.015em; line-height: 1.1; }
+  html body .rc-flow .rcf-tab > div + div { font-size: 13px !important; opacity: 1 !important; color: var(--rf-muted); margin-top: 4px; line-height: 1.35; }
+  @media (hover: hover) { html body .rc-flow .rcf-tab:not(.is-on):hover { transform: translateY(-5px); box-shadow: inset 0 0 0 1.5px var(--rf-line), 0 18px 28px -18px rgb(var(--fl-shade, 16 35 28) / .45); } }
+  html body .rc-flow .rcf-tab:active { transform: scale(.97); transition-duration: .08s; }
+  html body .rc-flow .rcf-tab.is-on { background: var(--rf-ink) !important; color: var(--rf-bg) !important; box-shadow: none; }
+  html body .rc-flow .rcf-tab.is-on > div + div { color: var(--rf-bg); opacity: .8 !important; }
+
+  html body .rc-flow .rcf-lang { padding: 4px !important; border-radius: 4px !important; background: var(--rf-sunk) !important; align-self: center; }
+  html body .rc-flow .rcf-lang-btn { position: relative; z-index: 1; min-height: 36px; padding: 0 12px !important; border-radius: 2px !important; font-size: 13px !important; color: var(--rf-muted) !important; background: transparent !important; box-shadow: none !important; transition: color .25s; }
+  html body .rc-flow .rcf-lang-btn[aria-pressed="true"] { color: var(--rf-ink) !important; }
+  html body .rc-flow .rcf-lang:not(.wu-tabs) .rcf-lang-btn[aria-pressed="true"] { background: var(--rf-surface) !important; }
+  html body .rc-flow :is(.rcf-quiet, .rcf-primary) { align-self: center; min-height: 44px; padding: 0 18px !important; border-radius: 4px !important; border: 0 !important; font-size: 14px !important; font-weight: 650 !important; transition: transform .35s var(--rf-spring), background-color .2s; }
+  html body .rc-flow .rcf-quiet { background: transparent !important; color: var(--rf-ink) !important; box-shadow: inset 0 0 0 1.5px var(--rf-line); }
+  html body .rc-flow .rcf-quiet:hover { background: var(--rf-sunk) !important; }
+  html body .rc-flow .rcf-primary { background: var(--rf-action) !important; color: var(--rf-on-action) !important; }
+  html body .rc-flow :is(.rcf-quiet, .rcf-primary):hover { transform: translateY(-2px); }
+  html body .rc-flow :is(.rcf-quiet, .rcf-primary):active { transform: scale(.96); transition-duration: .08s; }
+
+  /* ── Phone ── */
+  @media (max-width: 767.98px) {
+    .hr-page .hr-pick { padding: 16px 16px 0; }
+    html body .hr-page > .hr-tabs { padding: 8px 16px 4px !important; scroll-padding: 0 16px; }
+    html body .hr-page .hr-filters { margin: 12px 16px 0; }
+    html body .hr-page .hr-filters > .relative:first-child { flex: 1 1 100%; max-width: none; }
+    html body .hr-page .hr-filters :is(input, select) { min-height: 44px; font-size: 16px !important; }
+    html body .hr-page .hr-filters select { max-width: 100%; }
+    html body .hr-page .hr-filters > button { min-height: 44px; }
+    html body .hr-page > .hr-body { padding: 20px 16px 28px !important; }
+    html body .hr-page .hr-export > button { min-height: 44px; }
+    html body .hr-page .hr-empty { padding: 28px 16px !important; font-size: 19px !important; }
+    html body .hr-page .hr-act { align-items: flex-start; }
+    html body .rc-flow .rcf-filters :is(input, select) { min-height: 44px; font-size: 16px !important; }
+    html body .rc-flow .rcf-filters > div > div:not(.flex-1) { flex: 1 1 140px; }
+    html body .rc-flow .rcf-filters > div > div :is(input, select) { width: 100%; }
+    html body .rc-flow .rcf-reset { min-height: 44px; }
+    html body .rc-flow .rcf-tab { flex: 1 1 100%; max-width: none; }
+    html body .rc-flow .rcf-lang-btn { min-height: 44px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.hr-page, .rc-flow) :is(.hr-tab, .hr-filters, .hr-body > div, .rcf-filters, .rcf-tab) { animation: none !important; }
+    :is(.hr-page, .rc-flow) :is(.hr-tab, .hr-tab svg, .hr-act > div:first-child, .hr-export > button, .rcf-tab, .rcf-quiet, .rcf-primary, .hr-body .space-y-3 > .rounded-xl) { transition: none !important; }
+    :is(.hr-page, .rc-flow) .hr-act::before { transition: none !important; }
+    :is(.hr-page, .rc-flow) :is(.hr-tab, .hr-export > button, .rcf-tab, .rcf-quiet, .rcf-primary, .hr-body .space-y-3 > .rounded-xl):is(:hover, :active) { transform: none !important; }
+    :is(.hr-page, .rc-flow) .hr-tab:hover svg, .hr-page .hr-act:hover > div:first-child { transform: none !important; }
+  }
+  :root.wu-lite :is(.hr-page, .rc-flow) :is(.hr-tab, .hr-filters, .hr-body > div, .rcf-filters, .rcf-tab) { animation: none !important; }
+  :root.wu-lite :is(.hr-page, .rc-flow) :is(.hr-tab, .hr-tab svg, .hr-act > div:first-child, .rcf-tab, .hr-body .space-y-3 > .rounded-xl) { transition: none !important; }
+  :root.wu-lite :is(.hr-page, .rc-flow) .hr-act::before { transition: none !important; }
+}
+
+/* 2026-12-24 tidy: filter selects never clip their text; language + export sit at the right end. */
+@media screen {
+  html body .rc-flow .rcf-filters select { min-width: 150px; padding-right: 32px !important; }
+  html body .rc-flow .rcf-lang { margin-left: auto; }
+  @media (max-width: 767.98px) { html body .rc-flow .rcf-lang { margin-left: 0; } }
+}

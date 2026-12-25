@@ -1,0 +1,175 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   FLOW · remap
+   Every older token family (index.css --brand / --surface / --text / --border /
+   --shadow / status, world-ui --canvas / --ink / --action / --p-*, glass --g-*,
+   consistency --ds-*) is re-pointed at the Flow tokens here, for both themes at
+   once: the Flow tokens themselves switch with data-theme, everything below
+   follows. :root:root:root outranks every older :root[...] block.
+   Screen only: printed reports and certificates keep their own paper colours.
+   ───────────────────────────────────────────────────────────────────────────── */
+@media screen {
+  :root:root:root {
+    /* steps derived from the Flow palette */
+    --fl-s2: #F1F5F2;                    /* a quiet raised/hover step on a surface */
+    --fl-ink-2: #2F4339;                 /* secondary ink (9.9:1 on surface) */
+    --fl-placeholder: #5C7066;           /* 4.9:1 on surface */
+    --fl-disabled: #8FA097;
+    --fl-field-line: #7C9086;            /* field edge, 3.3:1 on surface (SC 1.4.11) */
+    --fl-action-hov: #094D38;
+    --fl-action-press: #073D2C;
+    --fl-action-rgb: 11, 93, 68;
+    --fl-ring: rgb(11 93 68 / .28);
+    --fl-scrim: rgb(16 35 28 / .46);
+    --fl-none: 0 0 0 0 transparent;      /* a shadow that draws nothing (valid inside a list) */
+  }
+  :root:root:root[data-theme=dark] {
+    --fl-s2: #1C332B;
+    --fl-ink-2: #C9D6CD;
+    --fl-placeholder: #93A89D;
+    --fl-disabled: #5F766B;
+    --fl-field-line: #5E7A6E;
+    --fl-action-hov: #FFC247;
+    --fl-action-press: #E89E0C;
+    --fl-action-rgb: 255, 179, 26;
+    --fl-ring: rgb(255 179 26 / .34);
+    --fl-scrim: rgb(0 0 0 / .62);
+  }
+
+  :root:root:root {
+    color-scheme: light;
+
+    /* ── index.css ────────────────────────────────────────────────────────── */
+    --brand: var(--fl-action); --brand-mid: var(--fl-action-hov); --brand-deep: var(--fl-action-press);
+    --brand-light: var(--fl-action-ink); --brand-pale: var(--fl-action-wash); --brand-wash: var(--fl-action-wash);
+    --brand-glow: var(--fl-ring); --brand-rgb: var(--fl-action-rgb);
+
+    --surface-page: var(--fl-bg); --surface-base: var(--fl-bg); --surface-card: var(--fl-surface);
+    --surface-raised: var(--fl-surface); --surface-elevated: var(--fl-surface); --surface-highlight: var(--fl-s2);
+    --surface-nav: var(--fl-bg); --surface-nav-alt: var(--fl-sunk);
+    --surface-glass: var(--fl-surface); --surface-glass-strong: var(--fl-surface); --surface-input: var(--fl-surface);
+    --surface-muted: var(--fl-s2); --surface-muted2: var(--fl-sunk);
+
+    --text: var(--fl-ink); --text-strong: var(--fl-ink); --text-muted: var(--fl-ink-2); --text-dim: var(--fl-muted);
+    --text-faint: var(--fl-muted); --text-disabled: var(--fl-disabled); --text-placeholder: var(--fl-placeholder);
+
+    --border-subtle: var(--fl-line); --border-rim: var(--fl-line); --border-rim-strong: var(--fl-field-line);
+    --border-brand: var(--fl-action); --border-brand-strong: var(--fl-action);
+
+    --shadow-xs: none; --shadow-sm: none;
+    --shadow-md: 0 10px 22px -16px rgb(var(--fl-shade) / .4);
+    --shadow-lg: var(--fl-over-shadow); --shadow-xl: var(--fl-over-shadow); --shadow-2xl: var(--fl-over-shadow);
+    --shadow-inset: var(--fl-none); --shadow-brand: none;
+
+    --status-critical-color: var(--fl-stuck); --status-critical-bg: var(--fl-stuck-wash); --status-critical-border: color-mix(in srgb, var(--fl-stuck) 45%, transparent);
+    --status-warning-color: var(--fl-warn); --status-warning-bg: var(--fl-amber-wash); --status-warning-border: color-mix(in srgb, var(--fl-warn) 45%, transparent);
+    --status-safe-color: var(--fl-ok); --status-safe-bg: var(--fl-action-wash); --status-safe-border: color-mix(in srgb, var(--fl-ok) 45%, transparent);
+    --status-info-color: var(--fl-info); --status-info-bg: var(--fl-info-wash); --status-info-border: color-mix(in srgb, var(--fl-info) 45%, transparent);
+    --status-purple-color: #6B2148; --status-purple-bg: #F3DCE4; --status-purple-border: #6B2148;
+
+    --radius-xs: 3px; --radius-sm: var(--fl-r-sm); --radius-md: var(--fl-r-sm); --radius-lg: var(--fl-r);
+    --radius-xl: var(--fl-r); --radius-2xl: var(--fl-r);
+
+    --nav-surface: var(--fl-bg); --nav-rim: var(--fl-line); --nav-active-bg: var(--fl-action); --nav-active-border: var(--fl-action);
+    --nav-text: var(--fl-ink-2); --nav-text-active: var(--fl-action-ink); --nav-text-muted: var(--fl-muted);
+
+    --ease-swift: var(--fl-out); --ease-spring: var(--fl-spring);
+
+    /* ── world-ui.css ─────────────────────────────────────────────────────── */
+    --font-display: var(--fl-display);
+    --canvas: var(--fl-bg); --porcelain: var(--fl-bg); --paper: var(--fl-surface); --sunk: var(--fl-sunk);
+    --ink: var(--fl-ink); --ink-2: var(--fl-ink-2); --ink-3: var(--fl-muted); --ink-4: var(--fl-muted);
+    --ink-900: var(--fl-ink); --ink-700: var(--fl-ink-2); --ink-500: var(--fl-muted); --ink-400: var(--fl-muted);
+    --hair: var(--fl-line); --hair-2: var(--fl-line); --hair-3: var(--fl-field-line);
+    --line: var(--fl-line); --line-strong: var(--fl-field-line);
+    --action: var(--fl-action); --action-press: var(--fl-action-hov); --action-wash: var(--fl-action-wash); --action-ring: var(--fl-ring);
+    --ok: var(--fl-ok); --ok-press: var(--fl-action-press); --ok-wash: var(--fl-action-wash);
+    --wait: var(--fl-warn); --wait-wash: var(--fl-amber-wash);
+    --rack: #6B2148; --rack-press: #54193A; --rack-wash: #F3DCE4;
+    --bad: var(--fl-stuck); --bad-wash: var(--fl-stuck-wash); --done: var(--fl-muted);
+    --hold: var(--fl-stuck); --hold-tx: var(--fl-stuck); --hold-solid: var(--fl-stuck); --hold-wash: var(--fl-stuck-wash); --hold-line: color-mix(in srgb, var(--fl-stuck) 45%, transparent);
+    --mt-surface: var(--fl-surface); --mt-border: var(--fl-line); --mt-border-hover: var(--fl-field-line); --mt-shadow: none;
+    --mt-r-card: var(--fl-r); --mt-r-ctl: var(--fl-r-sm);
+    --mt-gold: var(--fl-action); --mt-gold-soft: var(--fl-action-wash);
+    --e1: 0 0 0 var(--fl-lw) var(--fl-line); --e2: var(--fl-over-shadow), 0 0 0 var(--fl-lw) var(--fl-line);
+    --e3: var(--fl-over-shadow); --press-hi: var(--fl-none);
+    --sh-1: var(--fl-none); --sh-2: var(--fl-over-shadow); --ring: 0 0 0 3px var(--fl-ring); --v2-grid: transparent;
+    --r-sheet: var(--fl-r); --r-card: var(--fl-r); --r-ctl: var(--fl-r-sm); --r-sm: var(--fl-r-sm); --r-chip: 3px;
+    --ease-enter: var(--fl-out); --ease-pop: var(--fl-spring);
+
+    /* ── Petrol Steel (--p-*): the names most dark-mode rules read ─────────── */
+    --p-bg: var(--fl-bg); --p-s1: var(--fl-surface); --p-s2: var(--fl-s2); --p-s3: var(--fl-sunk);
+    --p-side: var(--fl-bg); --p-sideTx: var(--fl-ink-2); --p-sideTx2: var(--fl-muted); --p-sideAct: var(--fl-action);
+    --p-sideActTx: var(--fl-on-action); --p-sideLogoInk: var(--fl-ink); --p-logoInk: var(--fl-ink);
+    --p-tx1: var(--fl-ink); --p-tx2: var(--fl-ink-2); --p-tx3: var(--fl-muted); --p-line: var(--fl-line); --p-line2: var(--fl-field-line);
+    --p-pri: var(--fl-action); --p-priHov: var(--fl-action-hov); --p-priPress: var(--fl-action-press); --p-onPri: var(--fl-on-action);
+    --p-priTx: var(--fl-action-ink); --p-priWash: var(--fl-action-wash); --p-ring: var(--fl-action); --p-priLine: var(--fl-action);
+    --p-pri100: var(--fl-action-wash); --p-ringHalo: var(--fl-ring); --p-priRgb: var(--fl-action-rgb); --p-priShadow: none;
+    --p-okBg: var(--fl-action-wash); --p-okTx: var(--fl-ok); --p-okSolid: #0B5D44; --p-okLine: color-mix(in srgb, var(--fl-ok) 45%, transparent);
+    --p-warnBg: var(--fl-amber-wash); --p-warnTx: var(--fl-warn); --p-warnSolid: var(--fl-amber); --p-warnLine: color-mix(in srgb, var(--fl-warn) 45%, transparent);
+    --p-badBg: var(--fl-stuck-wash); --p-badTx: var(--fl-stuck); --p-badSolid: #B93420; --p-badHov: #A02B19; --p-badPress: #862414;
+    --p-onBad: #FFFFFF; --p-badHalo: rgb(185 52 32 / .22); --p-badLine: color-mix(in srgb, var(--fl-stuck) 45%, transparent);
+    --p-infoBg: var(--fl-info-wash); --p-infoTx: var(--fl-info); --p-infoLine: color-mix(in srgb, var(--fl-info) 45%, transparent);
+    --p-brand: var(--fl-action);
+    --p-toastBg: var(--fl-ink); --p-toastTx: var(--fl-bg); --p-toastLink: var(--fl-amber);
+    --p-fillStrong: var(--fl-ink-2); --p-fillInk: var(--fl-ink); --p-fillMid: var(--fl-muted);
+    --p-hair: var(--fl-line); --p-hair2: var(--fl-line); --p-hair3: var(--fl-field-line);
+    --p-muted: var(--fl-s2); --p-muted2: var(--fl-sunk);
+    --p-sideHov: var(--fl-sunk); --p-sideLine: var(--fl-line); --p-scrim: var(--fl-scrim);
+    --p-shadow: none; --p-shadowLg: var(--fl-over-shadow);
+
+    /* ── glass.css (--g-*): the glass becomes flat paper ───────────────────── */
+    --g-ease: var(--fl-out);
+    --g-env: var(--fl-bg); --g-env-solid: var(--fl-bg);
+    --g-glass: linear-gradient(var(--fl-surface), var(--fl-surface)); --g-glass-strong: linear-gradient(var(--fl-surface), var(--fl-surface));
+    --g-tint: var(--fl-surface); --g-solid: var(--fl-surface);
+    --g-rim: var(--fl-line); --g-edge: var(--fl-line); --g-hair: var(--fl-line);
+    --g-inner: var(--fl-none); --g-drop: var(--fl-none); --g-drop-hi: var(--fl-none);
+    --g-well: var(--fl-sunk); --g-chip: var(--fl-sunk); --g-chip-hi: var(--fl-surface); --g-chip-shadow: var(--fl-none);
+    --g-side-tx: var(--fl-ink-2); --g-side-tx2: var(--fl-muted); --g-side-ink: var(--fl-ink);
+    --g-blur: none;
+    --g-cta: linear-gradient(var(--fl-action), var(--fl-action)); --g-cta-sheen: none; --g-cap-sheen: none;
+    --g-cta-shadow: var(--fl-none); --g-cta-shadow-hi: var(--fl-none);
+    --g-field-line: var(--fl-field-line);
+    --g-card: var(--fl-surface); --g-card-2: var(--fl-surface); --g-card-t: var(--fl-surface);
+    --g-card-shadow: var(--fl-none);
+    --g-sheen: none; --g-lens: none; --g-gloss: none;
+    --g-rimgrad: linear-gradient(var(--fl-line), var(--fl-line));
+
+    /* ── consistency.css / polish.css design-system tokens ─────────────────── */
+    --ds-action: var(--fl-action); --ds-action-press: var(--fl-action-hov);
+    --ds-ink: var(--fl-ink); --ds-ink-2: var(--fl-ink-2); --ds-ink-3: var(--fl-muted);
+    --ds-line: var(--fl-line); --ds-paper: var(--fl-surface); --ds-th-bg: var(--fl-sunk);
+    --ds-e0: none; --ds-e1: none; --ds-e2: var(--fl-lift-shadow); --ds-e3: var(--fl-over-shadow);
+    --ds-r-card: var(--fl-r); --ds-r-ctl: var(--fl-r-sm); --ds-r-sheet: var(--fl-r);
+    --pd-r-card: var(--fl-r); --pd-r-ctl: var(--fl-r-sm); --pd-r-chip: 3px;
+    --pd-line-1: var(--fl-line); --pd-line-2: var(--fl-field-line); --pd-line-accent: var(--fl-action);
+    --focus-ring: 0 0 0 3px var(--fl-ring);
+    --btn-off-bg: var(--fl-sunk); --btn-off-ink: var(--fl-muted); --btn-off-line: var(--fl-line);
+
+    /* Settings save + tabs */
+    --st-saveBg: var(--fl-action); --st-saveTx: var(--fl-on-action); --st-saveBorder: 1.5px solid var(--fl-action); --st-saveShadow: none;
+    --st-okBg: var(--fl-action-wash); --st-okTx: var(--fl-ok); --st-okBorder: 1.5px solid var(--fl-ok);
+    --st-tabTx: var(--fl-action-ink); --st-tabMuted: var(--fl-muted); --st-tabWash: var(--fl-action-wash); --st-tabLine: var(--fl-action);
+
+    /* motion tokens of the older layers: one family of curves */
+    --m-ease-out: var(--fl-out); --ease-out: var(--fl-out); --v2-ease: var(--fl-out);
+  }
+
+  :root:root:root[data-theme=dark] {
+    color-scheme: dark;
+    --status-purple-color: #F4A6B4; --status-purple-bg: #3B1F2A; --status-purple-border: #F4A6B4;
+    --rack: #F4A6B4; --rack-press: #F7BCC7; --rack-wash: #3B1F2A;
+    --p-okSolid: #1E8A66; --p-badSolid: #C93A22; --p-badHov: #B02F1A; --p-badPress: #962714; --p-badHalo: rgb(255 138 115 / .3);
+    --p-toastLink: #0B5D44;
+    --wa-surface: var(--fl-surface); --wa-field: var(--fl-sunk); --wa-line: var(--fl-line); --wa-accent: var(--fl-action);
+    --wa-ink: var(--fl-ink); --wa-ink-2: var(--fl-muted);
+  }
+
+  /* The page itself */
+  html:root, html:root body, html:root body #root { background-color: var(--fl-bg); }
+  html:root body { color: var(--fl-ink); }
+  html:root ::selection { background: var(--fl-amber); color: var(--fl-on-amber); }
+
+  /* No glass anywhere: nothing blurs what is behind it. */
+  html:not(#_) *, html:not(#_) *::before, html:not(#_) *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+}

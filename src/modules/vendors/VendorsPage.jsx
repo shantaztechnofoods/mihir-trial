@@ -17,6 +17,7 @@ import { archiveConfirmTitle } from "../../utils/archive.js";
 import { failMessage } from "../../utils/failMessage.js";
 import { posForVendor, poCountsByVendorId } from "./vendorMatch.js";
 import { countOf } from "../../shared/format.js";
+import "./flow-vendors.css";   // Flow redesign (2026-12-24): layout, hierarchy and motion for this page
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 // ─── VENDORS PAGE ─────────────────────────────────────────────────────────────
@@ -100,13 +101,13 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
         || (v.location || "").toLowerCase().includes(q);
   }), [activeVendors, search]);
 
-  const perfColor = (p) => p > 85 ? "#15803d" : p > 65 ? "#d97706" : p > 50 ? "#B45309" : "#dc2626";
+  const perfColor = (p) => p > 85 ? "var(--fl-ok, #0B5D44)" : p > 65 ? "var(--fl-warn, #8A5A00)" : p > 50 ? "var(--fl-warn, #8A5A00)" : "var(--fl-stuck, #B93420)";
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="fk fk-vendors flex-1 overflow-y-auto">
       <PageToastLive>{toast && (
         <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
-             style={{ background: "var(--surface-raised)", border: "1px solid rgba(46, 80, 214,0.45)", boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}>
+             style={{ background: "var(--surface-raised)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 59%, transparent)", boxShadow: "0 20px 60px rgb(var(--fl-shade, 16 35 28) / 0.14)", animation: "slideUp 0.3s ease both" }}>
           <span className="text-lg"><Glyph e="🏭" size={18} /></span>
           <div className="text-xs font-black text-slate-900">{toast}</div>
           <button onClick={() => setToast(null)} aria-label="Close message" className="ml-2 text-slate-600 hover:text-slate-500 text-xs">✕</button>
@@ -148,10 +149,10 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
           (it.vendorLinks || []).some((l) => l.vendorId === confirmDelete.id) || it.vendor === confirmDelete.name
         ).length;
         return (
-          <div className="modal-backdrop vendor-dim fixed inset-0 z-50 flex items-center justify-center p-4"
-               style={{ background: "rgba(17,24,39,0.55)" }}
+          <div className="modal-backdrop vendor-dim fk fixed inset-0 z-50 flex items-center justify-center p-4"
+               style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)" }}
                onClick={(e) => e.target === e.currentTarget && setConfirmDelete(null)}>
-            <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: "var(--surface-elevated)", border: `1px solid ${use.anyRefs ? "rgba(234,179,8,0.4)" : "rgba(239,68,68,0.35)"}` }}>
+            <div className="w-full max-w-sm rounded-2xl p-6" style={{ background: "var(--surface-elevated)", border: `1px solid ${use.anyRefs ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 52%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 46%, transparent)"}` }}>
               <div className="text-sm font-black text-slate-900 mb-2">
                 {archiveConfirmTitle("vendor", confirmDelete.name)}
               </div>
@@ -163,7 +164,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                   <div className="space-y-1.5">
                     {use.hasPOs && (
                       <div className="flex items-start gap-2 px-3 py-2 rounded-xl"
-                           style={{ background: "rgba(234,179,8,0.05)", border: "1px solid rgba(234,179,8,0.15)" }}>
+                           style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>
                         <span className="text-yellow-500 flex-shrink-0 text-xs mt-0.5">⚠</span>
                         <div>
                           <div className="text-[10px] font-bold text-yellow-300">Purchase Orders</div>
@@ -173,7 +174,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                     )}
                     {use.hasLinkedItems && (
                       <div className="flex items-start gap-2 px-3 py-2 rounded-xl"
-                           style={{ background: "rgba(234,179,8,0.05)", border: "1px solid rgba(234,179,8,0.15)" }}>
+                           style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>
                         <span className="text-yellow-500 flex-shrink-0 text-xs mt-0.5">⚠</span>
                         <div>
                           <div className="text-[10px] font-bold text-yellow-300">Linked Items</div>
@@ -229,10 +230,11 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
         {canDo("vendors","add") && <Btn variant="primary" size="sm" className="!flex-none" onClick={() => { setEditingVendor(null); setShowModal(true); }}>+ Add Vendor</Btn>}
       </Topbar>
 
-      <div className="p-6 space-y-6">
+      <div className="fk-body p-6 space-y-6">
+        <p className="fk-help fk-rise">The vendors you buy from. Tap a vendor to see its orders and items, or message it on WhatsApp.</p>
         {/* Stats — driven by active (non-archived) vendors */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <MetricCard label="Total Vendors"  value={activeVendors.length.toString()} icon="🏭" barPct={100} barColor="#2E50D6" />
+        <div className="fk-kpis grid grid-cols-2 md:grid-cols-4 gap-4">
+          <MetricCard label="Total Vendors"  value={activeVendors.length.toString()} icon="🏭" barPct={100} barColor="#0B5D44" />
           <MetricCard label="Preferred"      value={activeVendors.filter((v) => v.status === "preferred").length.toString()} icon="⭐" barPct={activeVendors.length ? Math.round((activeVendors.filter((v) => v.status === "preferred").length / activeVendors.length) * 100) : 0} barColor="#22c55e" valueColor="#15803d" />
           <MetricCard label="Under Review"   value={activeVendors.filter((v) => v.status === "review").length.toString()} icon="🔍" barPct={activeVendors.length ? Math.round((activeVendors.filter((v) => v.status === "review").length / activeVendors.length) * 100) : 0} barColor="#D97706" valueColor="#d97706" />
           <MetricCard label="Poor"           value={activeVendors.filter((v) => v.status === "poor").length.toString()} icon="⚠️" barPct={activeVendors.length ? Math.round((activeVendors.filter((v) => v.status === "poor").length / activeVendors.length) * 100) : 0} barColor="#ef4444" valueColor="#dc2626" />
@@ -246,16 +248,17 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                    // Keyboard: Tab to the card, Enter/Space fires the same onClick (not from the card's own buttons).
                    role="button" tabIndex={0} aria-pressed={profileVendor?.id === v.id} aria-label={`${v.name}: show vendor profile`} style={{ fontWeight: "inherit" }}
                    onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
-                   className={`bg-white border rounded-xl cursor-pointer card-hover transition-all overflow-hidden ${profileVendor?.id === v.id ? "border-[#2E50D6]/40 shadow-[0_0_0_3px_rgba(46,80,214,0.06),0_2px_8px_rgba(17,24,39,0.08)]" : "border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300"}`}
+                   className={`fk-vcard bg-white border rounded-xl cursor-pointer card-hover transition-all overflow-hidden ${profileVendor?.id === v.id ? "border-[#2E50D6]/40 shadow-[0_0_0_3px_rgba(46,80,214,0.06),0_2px_8px_rgba(17,24,39,0.08)]" : "border-slate-200 shadow-sm hover:shadow-md hover:border-slate-300"}`}
                    onClick={() => setProfileVendor(profileVendor?.id === v.id ? null : v)}>
                 {/* Brand accent strip — only on selected card */}
-                {profileVendor?.id === v.id && <div className="h-0.5 w-full" style={{ background: "#2E50D6" }} />}
+                {profileVendor?.id === v.id && <div className="h-0.5 w-full" style={{ background: "var(--fl-action, #0B5D44)" }} />}
 
                 <div className="p-4">
                   {/* Header: vendor name + status badges */}
                   <div className="flex items-start justify-between mb-3">
+                    <div className="fk-tile" aria-hidden="true">{String(v.name || "?").trim().charAt(0).toUpperCase()}</div>
                     <div className="flex-1 min-w-0 mr-3">
-                      <div className="text-[14px] font-bold text-[#111827] truncate leading-tight mb-0.5">{v.name}</div>
+                      <div className="fk-vname text-[14px] font-bold text-[#111827] truncate leading-tight mb-0.5">{v.name}</div>
                       <div className="text-[11px] text-slate-500"><LeadIcon e="📍" />{v.location || "—"}{v.years != null ? ` · ${v.years} yr${v.years !== 1 ? "s" : ""}` : ""}</div>
                       {v.contactPerson && <div className="text-[10px] text-slate-400 mt-0.5"><LeadIcon e="👤" />{v.contactPerson}</div>}
                     </div>
@@ -264,9 +267,9 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                       {v.priority && (
                         <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full border"
                               style={{
-                                color: v.priority === "Preferred" ? "#b45309" : v.priority === "Approved" ? "#047857" : "#6b7280",
-                                background: v.priority === "Preferred" ? "rgba(251,191,36,0.08)" : v.priority === "Approved" ? "rgba(52,211,153,0.08)" : "rgba(148,163,184,0.08)",
-                                borderColor: v.priority === "Preferred" ? "rgba(251,191,36,0.3)" : v.priority === "Approved" ? "rgba(52,211,153,0.3)" : "rgba(148,163,184,0.25)",
+                                color: v.priority === "Preferred" ? "var(--fl-warn, #8A5A00)" : v.priority === "Approved" ? "var(--fl-ok, #0B5D44)" : "var(--fl-muted, #4C6057)",
+                                background: v.priority === "Preferred" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)" : v.priority === "Approved" ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 14%, transparent)" : "color-mix(in srgb, var(--fl-muted, #4C6057) 14%, transparent)",
+                                borderColor: v.priority === "Preferred" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" : v.priority === "Approved" ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 39%, transparent)" : "color-mix(in srgb, var(--fl-muted, #4C6057) 33%, transparent)",
                               }}>
                           {v.priority === "Preferred" ? "⭐ Preferred" : v.priority === "Approved" ? "✅ Approved" : "🔘 Backup"}
                         </span>
@@ -375,12 +378,12 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
             });
 
             const recentPOs  = sortedByDate.slice(0, 8);
-            const roleColor  = (r) => r === "Preferred" ? "#b45309" : r === "Approved" ? "#047857" : r === "Backup" ? "#6b7280" : "#64748b";
+            const roleColor  = (r) => r === "Preferred" ? "var(--fl-warn, #8A5A00)" : r === "Approved" ? "var(--fl-ok, #0B5D44)" : r === "Backup" ? "var(--fl-muted, #4C6057)" : "var(--fl-muted, #4C6057)";
 
             return (
-              <div className="bg-white border border-[#2E50D6]/20 rounded-xl overflow-hidden self-start sticky top-4 overflow-y-auto max-h-[calc(100vh-120px)]" style={{ boxShadow: "0 2px 12px rgba(17,24,39,0.06)" }}>
+              <div className="bg-white border border-[#2E50D6]/20 rounded-xl overflow-hidden self-start sticky top-4 overflow-y-auto max-h-[calc(100vh-120px)]" style={{ boxShadow: "0 2px 12px rgb(var(--fl-shade, 16 35 28) / 0.06)" }}>
                 {/* Brand accent strip */}
-                <div className="h-0.5 w-full" style={{ background: "#2E50D6" }} />
+                <div className="h-0.5 w-full" style={{ background: "var(--fl-action, #0B5D44)" }} />
 
                 <div className="p-5 space-y-5">
                 {/* Header */}
@@ -397,9 +400,9 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                   <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-[0.08em] mb-2">Purchase History</div>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      ["Total POs",   vendorPOs.length,                               "#2E50D6"],
-                      ["Total Value", `₹${totalValue.toLocaleString("en-IN")}`,        "#15803d"],
-                      ["Pending",     pendingPOs.length,                               "#d97706"],
+                      ["Total POs",   vendorPOs.length,                               "var(--fl-action-ink, #0B5D44)"],
+                      ["Total Value", `₹${totalValue.toLocaleString("en-IN")}`,        "var(--fl-ok, #0B5D44)"],
+                      ["Pending",     pendingPOs.length,                               "var(--fl-warn, #8A5A00)"],
                       ["Received",    receivedPOs.length,                              "#6d28d9"],
                     ].map(([lbl, val, col]) => (
                       <div key={lbl} className="bg-slate-50 border border-slate-200 rounded-lg p-3">
@@ -456,7 +459,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                               <StatusBadge status={item.status} />
                               {item.linkRole && (
                                 <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full border"
-                                      style={{ color: roleColor(item.linkRole), background: `${roleColor(item.linkRole)}18`, borderColor: `${roleColor(item.linkRole)}33` }}>
+                                      style={{ color: roleColor(item.linkRole), background: `color-mix(in srgb, ${roleColor(item.linkRole)} 13%, transparent)`, borderColor: `color-mix(in srgb, ${roleColor(item.linkRole)} 28%, transparent)` }}>
                                   {item.linkRole}
                                 </span>
                               )}
@@ -563,7 +566,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                         </div>
                         {!filterActive && filteredVendorPOs.length > 8 && (
                           <button onClick={() => setVendorPOExpanded((x) => !x)}
-                                  className="w-full mt-2 text-[10px] font-bold py-1.5 rounded-lg border border-slate-200 hover:border-[#2E50D6]/30 hover:bg-[#2E50D6]/5 transition-all" style={{ color: "#2E50D6" }}>
+                                  className="w-full mt-2 text-[10px] font-bold py-1.5 rounded-lg border border-slate-200 hover:border-[#2E50D6]/30 hover:bg-[#2E50D6]/5 transition-all" style={{ color: "var(--fl-action-ink, #0B5D44)" }}>
                             {vendorPOExpanded ? `▲ Show fewer (hide ${filteredVendorPOs.length - 8})` : `▼ Show all ${filteredVendorPOs.length}`}
                           </button>
                         )}
@@ -575,7 +578,7 @@ export function VendorsPage({ vendorList, pos, items, onAddVendor, onEditVendor,
                 {/* Notes */}
                 {v.notes && (
                   <div className="p-3 rounded-lg bg-slate-50 border border-slate-200">
-                    <div className="text-[9px] font-black uppercase tracking-wide mb-1" style={{ color: "#2E50D6" }}>Notes</div>
+                    <div className="text-[9px] font-black uppercase tracking-wide mb-1" style={{ color: "var(--fl-action-ink, #0B5D44)" }}>Notes</div>
                     <div className="text-[11px] text-slate-700">{v.notes}</div>
                   </div>
                 )}

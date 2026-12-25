@@ -16,7 +16,11 @@ export const MobileNavContext = React.createContext(null);
 export const plainText = (n) => (n == null || typeof n === "boolean" ? "" : typeof n === "string" || typeof n === "number" ? String(n)
   : Array.isArray(n) ? n.map(plainText).join("") : n.props ? plainText(n.props.children) : "").replace(/\s+/g, " ");
 
-export function PageHeader({ title, subtitle, children }) {
+// 2026-12-24 (Flow): the title is the big plain-English name of the page (Archivo, set in
+// shared/ui/flow/shell.css) and it rises in when the page opens. `helper` is one
+// short sentence that says what the page is for; it sits under the title (and under the
+// subtitle when a page passes both). Every older prop works exactly as before.
+export function PageHeader({ title, subtitle, helper, children }) {
   const onMenu = React.useContext(MobileNavContext);
   return (
     <div className="page-header flex-shrink-0 no-print flex flex-wrap items-center gap-x-3 gap-y-2.5 px-4 sm:px-6 py-3.5"
@@ -29,8 +33,9 @@ export function PageHeader({ title, subtitle, children }) {
         </button>
       )}
       <div className="flex-1 min-w-[150px]">
-        <h1 className="text-[17px] font-extrabold tracking-[-0.02em] leading-tight" style={{ color: "var(--text-strong)" }} title={plainText(title).trim() || undefined}>{title}</h1>
-        {subtitle && <div className="text-[12px] mt-1 leading-snug" style={{ color: "var(--text-dim)" }} title={plainText(subtitle).trim() || undefined}>{subtitle}</div>}
+        <h1 className="fl-page-title text-[17px] font-extrabold tracking-[-0.02em] leading-tight" style={{ color: "var(--text-strong)" }} title={plainText(title).trim() || undefined}>{title}</h1>
+        {subtitle && <div className="fl-page-sub text-[12px] mt-1 leading-snug" style={{ color: "var(--text-dim)" }} title={plainText(subtitle).trim() || undefined}>{subtitle}</div>}
+        {helper && <p className="fl-page-helper" title={plainText(helper).trim() || undefined}>{helper}</p>}
       </div>
       <ThemeSwitch className="flex-shrink-0" />
       {children && <div className="page-header-actions flex items-center gap-2 flex-wrap">{children}</div>}

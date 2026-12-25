@@ -43,15 +43,15 @@ export function BomLineCheckPointsModal({ code, itemName = "", bomLabel = "", cu
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(14px)" }}
+    <div className="modal-backdrop fk fixed inset-0 z-[60] flex items-center justify-center p-4"
+         style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-lg rounded-2xl overflow-hidden flex flex-col"
            style={{ maxHeight: "88vh", background: "var(--surface-elevated)",
-                    border: "1px solid rgba(217,119,6,0.35)", boxShadow: "0 40px 100px rgba(17,24,39,0.22)" }}>
+                    border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 46%, transparent)", boxShadow: "0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
 
         <div className="px-6 py-5 border-b border-slate-200 flex-shrink-0"
-             style={{ background: "linear-gradient(90deg,rgba(217,119,6,0.10),rgba(217,119,6,0.04))" }}>
+             style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)" }}>
           <div className="text-[15px] font-semibold text-slate-900"><LeadIcon e="✅" />Check Points</div>
           <div className="text-[11px] text-slate-500 mt-0.5">
             {itemName || code}{bomLabel ? <> — only for the <b>{bomLabel}</b> BOM</> : null}
@@ -65,14 +65,14 @@ export function BomLineCheckPointsModal({ code, itemName = "", bomLabel = "", cu
 
           {points.length === 0 && (
             <div className="px-4 py-6 rounded-xl text-center text-[12px] text-slate-500"
-                 style={{ background: "rgba(17,24,39,0.03)", border: "1px dashed rgba(17,24,39,0.15)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px dashed var(--fl-line, #C3CFC7)" }}>
               No check points. Add one below.
             </div>
           )}
 
           {points.map((cp, i) => (
             <div key={i} className="flex items-center gap-2 px-3 py-2 rounded-lg"
-                 style={{ background: "rgba(217,119,6,0.06)", border: "1px solid rgba(217,119,6,0.25)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 33%, transparent)" }}>
               <span className="text-[11px]">✅</span>
               <span className="flex-1 text-[12px] text-slate-800 leading-snug">{cp}</span>
               <button type="button" onClick={() => remove(i)}
@@ -87,13 +87,13 @@ export function BomLineCheckPointsModal({ code, itemName = "", bomLabel = "", cu
                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-900 outline-none modal-input" />
             <button type="button" onClick={add} disabled={!draft.trim()}
                     className="px-4 rounded-xl text-[12px] font-bold text-white disabled:opacity-40 flex-shrink-0"
-                    style={{ background: "#2E50D6" }}>+ Add</button>
+                    style={{ background: "var(--fl-action, #0B5D44)" }}>+ Add</button>
           </div>
 
           {tmpl.length > 0 && differsFromTemplate && (
             <button type="button" onClick={() => setPoints([...tmpl])}
                     className="w-full px-4 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 transition-all"
-                    style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.12)" }}>
+                    style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
               ↺ Reset to Item Master template ({countOf(tmpl.length, "point")})
             </button>
           )}

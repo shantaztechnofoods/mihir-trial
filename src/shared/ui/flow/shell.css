@@ -1,0 +1,284 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   FLOW · shell  — sidebar, page header, theme switch, phone tab bar.
+   html:not(#_) lifts every rule above the older layers (glass.css, world-ui.css)
+   without editing them. Surfaces, type and motion only: no handler, no markup
+   rule, no permission is touched here.
+   ───────────────────────────────────────────────────────────────────────────── */
+@media screen {
+  /* ── The frame ──────────────────────────────────────────────────────────── */
+  html:not(#_) body .app-shell { background: var(--fl-bg) !important; }
+  html:not(#_) body .app-shell::before { display: none !important; }
+
+  /* ── Sidebar: flush on the paper, one line on its right edge ─────────────── */
+  html:not(#_) body .app-shell .app-sidebar.sidebar-slate {
+    background: var(--fl-bg) !important; color: var(--fl-ink-2);
+    border-right: var(--fl-lw) solid var(--fl-line) !important; box-shadow: none !important;
+  }
+  html:not(#_) body .app-shell .app-sidebar.sidebar-slate::before { display: none !important; }
+  html:not(#_) body .app-sidebar :is(.sb-divider, .sb-divider-top) { border-color: transparent !important; }
+  html:not(#_) body .app-sidebar .sb-brand { background: transparent !important; box-shadow: none !important; border-radius: 0 !important; padding: 4px 6px 2px; }
+  html:not(#_) body .app-sidebar .sb-logo-wide { transition: transform .7s var(--fl-spring); transform-origin: 22% 50%; }
+  @media (hover: hover) { html:not(#_) body .app-sidebar .sb-brand:hover .sb-logo-wide { transform: scale(1.04) rotate(-1.5deg); } }
+  html:not(#_):not([data-theme=dark]) body .app-sidebar .sb-logo-wide path[fill="#C3CCDB"] { fill: var(--fl-ink); }
+
+  /* search + bell */
+  html:not(#_) body .app-shell .app-sidebar :is(.sb-search, .sb-iconbtn) {
+    background: var(--fl-surface) !important; color: var(--fl-muted) !important;
+    border: 0 !important; box-shadow: inset 0 0 0 var(--fl-lw) var(--fl-line) !important; border-radius: var(--fl-r-sm) !important;
+    transition: transform var(--fl-med) var(--fl-spring), color var(--fl-fast), box-shadow var(--fl-fast) !important;
+  }
+  html:not(#_) body .app-shell .app-sidebar .sb-search { min-height: 40px; font-size: 14px !important; font-weight: 500; padding-left: 12px !important; gap: 8px !important; }
+  @media (hover: hover) {
+    html:not(#_) body .app-shell .app-sidebar :is(.sb-search, .sb-iconbtn):hover { color: var(--fl-ink) !important; box-shadow: inset 0 0 0 var(--fl-lw) var(--fl-ink) !important; background: var(--fl-surface) !important; }
+    html:not(#_) body .app-shell .app-sidebar .sb-iconbtn:hover > svg { animation: fl-bell .6s var(--fl-out); transform-origin: 50% 10%; }
+    html:not(#_) body .app-shell .app-sidebar .sb-search:hover > svg { transform: scale(1.15) rotate(-8deg); }
+  }
+  html:not(#_) body .app-shell .app-sidebar .sb-search > svg { transition: transform var(--fl-med) var(--fl-spring); opacity: 1 !important; }
+  html:not(#_) body .app-shell .app-sidebar :is(.sb-search, .sb-iconbtn):active { transform: scale(.96); }
+  html:not(#_) body .app-shell .app-sidebar .sb-kbd { background: var(--fl-sunk) !important; color: var(--fl-muted) !important; border: 0 !important; border-radius: 3px !important; font-weight: 600; }
+  html:not(#_) body .app-sidebar .sb-count { background: var(--fl-stuck) !important; color: var(--fl-on-stuck) !important; box-shadow: 0 0 0 2px var(--fl-bg) !important; border-radius: 3px !important; animation: fl-pop .6s .3s var(--fl-spring) backwards; }
+  @keyframes fl-bell { 0% { transform: rotate(0); } 25% { transform: rotate(14deg); } 55% { transform: rotate(-10deg); } 80% { transform: rotate(5deg); } 100% { transform: rotate(0); } }
+
+  /* group names: plain words, quiet */
+  html:not(#_) body .app-shell .app-sidebar .sb-section {
+    color: var(--fl-muted) !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: .01em !important;
+    text-transform: none !important; padding: 18px 10px 6px !important; line-height: 1.2 !important;
+  }
+  html:not(#_) body .app-shell .app-sidebar nav > div:first-of-type > .sb-section { padding-top: 6px !important; }
+
+  /* entries */
+  html:not(#_) body .app-shell .app-sidebar .sb-nav { padding: 4px 10px 12px !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-nav > div { position: relative; z-index: 1; margin: 0 !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-item {
+    width: 100% !important; margin: 0 !important; min-height: 40px; padding: 6px 10px !important; gap: 10px !important;
+    border: 0 !important; border-radius: var(--fl-r-sm) !important; background: transparent !important; box-shadow: none !important;
+    color: var(--fl-ink-2) !important; font-weight: 600 !important;
+    transition: color .25s var(--fl-out), transform var(--fl-med) var(--fl-spring) !important;
+  }
+  html:not(#_) body .app-shell .app-sidebar .sb-item > span:first-of-type { font-size: 14px !important; font-weight: 600 !important; letter-spacing: -.005em !important; line-height: 1.25; }
+  html:not(#_) body .app-shell .app-sidebar .sb-item .sb-icon { color: inherit !important; background: transparent !important; box-shadow: none !important; transition: transform var(--fl-med) var(--fl-spring); }
+  html:not(#_) body .app-shell .app-sidebar .sb-item .sb-icon svg { width: 18px; height: 18px; }
+  @media (hover: hover) {
+    html:not(#_) body .app-shell .app-sidebar .sb-item:not(.is-active):hover { color: var(--fl-ink) !important; background: transparent !important; transform: translateX(4px); }
+    html:not(#_) body .app-shell .app-sidebar .sb-item:not(.is-active):hover .sb-icon { transform: scale(1.14) rotate(-6deg); }
+  }
+  html:not(#_) body .app-shell .app-sidebar .sb-item:active { transform: scale(.97) !important; transition-duration: .08s !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-item.is-active { color: var(--fl-on-action) !important; background: transparent !important; box-shadow: none !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-item.is-active .sb-icon { color: inherit !important; }
+  html:not(#_) body .app-sidebar .sb-indicator { display: none !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-item:focus-visible { outline: 3px solid var(--fl-action); outline-offset: 2px; }
+
+  /* the one pill that slides to "you are here" */
+  html:not(#_) body .app-sidebar .sb-pill {
+    position: absolute; top: 0; left: 0; z-index: 0; width: 0; height: 0; margin: 0 !important; opacity: 0; pointer-events: none;
+    background: var(--fl-action); border-radius: var(--fl-r-sm);
+    transition: transform .5s var(--fl-spring), opacity var(--fl-fast); will-change: transform;
+  }
+  html:not(#_) body .app-sidebar .sb-pill.is-still { transition: none; }
+
+  /* counts beside an entry: status colour, square-ish chip */
+  html:not(#_) body .app-shell .app-sidebar .sb-item > .sb-badge {
+    border-radius: 3px !important; font-size: 12px !important; font-weight: 700 !important; line-height: 1 !important; padding: 4px 6px !important; min-width: 22px;
+    box-shadow: none !important; border: 0 !important; background: var(--fl-stuck) !important; color: var(--fl-on-stuck) !important;
+    transition: background-color .25s, color .25s;
+  }
+  html:not(#_) body .app-shell .app-sidebar .sb-item > .sb-badge[data-tone="wait"] { background: var(--fl-amber) !important; color: var(--fl-on-amber) !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-item > .sb-badge[data-tone="info"] { background: var(--fl-sunk) !important; color: var(--fl-ink) !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-item.is-active > .sb-badge { background: var(--fl-on-action) !important; color: var(--fl-action) !important; }
+  html:not(#_)[data-theme=dark] body .app-shell .app-sidebar .sb-item.is-active > .sb-badge { color: var(--fl-on-action) !important; background: rgb(43 28 0 / .18) !important; }
+  html:not(#_)[data-theme=dark] body .app-shell .app-sidebar .sb-item:not(.is-active) > .sb-badge[data-tone="wait"] { background: var(--fl-amber-wash) !important; color: var(--fl-warn) !important; }
+  html:not(#_) body .app-sidebar .sb-icon > span.rounded-full { background: var(--fl-stuck) !important; box-shadow: 0 0 0 2px var(--fl-bg) !important; }
+
+  /* the person + collapse */
+  html:not(#_) body .app-shell .app-sidebar .sb-user-trigger {
+    background: var(--fl-surface) !important; border-radius: var(--fl-r) !important; box-shadow: inset 0 0 0 var(--fl-lw) var(--fl-line) !important;
+    transition: transform var(--fl-med) var(--fl-spring), box-shadow var(--fl-fast) !important;
+  }
+  html:not(#_) body .app-shell .app-sidebar :is(.sb-user-trigger:hover, .sb-user-trigger.is-open) { background: var(--fl-surface) !important; box-shadow: inset 0 0 0 var(--fl-lw) var(--fl-ink) !important; }
+  @media (hover: hover) { html:not(#_) body .app-shell .app-sidebar .sb-user-trigger:hover { transform: translateY(-2px); } }
+  html:not(#_) body .app-shell .app-sidebar .sb-user-trigger:active { transform: scale(.97); }
+  html:not(#_) body .app-shell .app-sidebar .sb-user-name { color: var(--fl-ink) !important; font-size: 14px !important; font-weight: 700 !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-user-trigger .sb-user-name + div[style] { color: var(--fl-muted) !important; font-size: 12px !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-user-trigger .w-8.h-8.rounded-full[style] { background: var(--fl-p5) !important; background-image: none !important; color: #fff !important; border-radius: 50% 50% 50% 0 !important; box-shadow: none !important; }
+  html:not(#_) body .app-shell .app-sidebar :is(.sb-user-chevron, .sb-collapse) { color: var(--fl-muted) !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-collapse { border-radius: var(--fl-r-sm) !important; font-size: 12px !important; letter-spacing: 0 !important; text-transform: none !important; font-weight: 600 !important; min-height: 32px; background: transparent !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-collapse:hover { background: var(--fl-sunk) !important; color: var(--fl-ink) !important; }
+  html:not(#_) body .app-shell .app-sidebar .sb-collapse svg { transition: transform var(--fl-med) var(--fl-spring); }
+  @media (hover: hover) { html:not(#_) body .app-shell .app-sidebar .sb-collapse:hover svg { transform: translateX(-3px); } html:not(#_) body .app-shell .app-sidebar.w-16 .sb-collapse:hover svg { transform: translateX(3px); } }
+  html:not(#_) body .app-shell .app-sidebar .absolute.rounded-full.border-\[2px\] { border-color: var(--fl-surface) !important; }
+  html:not(#_) body .app-shell .app-sidebar nav::-webkit-scrollbar-thumb { background: var(--fl-line) !important; }
+
+  /* collapsed rail */
+  html:not(#_) body .app-shell .app-sidebar.w-16 .sb-nav { padding: 4px 8px 12px !important; }
+  html:not(#_) body .app-shell .app-sidebar.w-16 .sb-item { justify-content: center; padding: 6px 0 !important; }
+
+  /* ── Page header: the title sits straight on the paper ───────────────────── */
+  html:not(#_) body .app-shell .page-header {
+    background: var(--fl-bg) !important; border-bottom: var(--fl-lw) solid transparent !important; box-shadow: none !important;
+    transition: border-color var(--fl-med) var(--fl-out) !important;
+  }
+  html:not(#_) body .app-shell .page-header::before { display: none !important; }
+  html:not(#_) body .app-shell .page-header.is-compact { border-bottom-color: var(--fl-line) !important; box-shadow: none !important; }
+  html:not(#_) body .app-shell .page-header h1 {
+    font-family: var(--fl-display) !important; font-weight: 800 !important; font-stretch: 100%; color: var(--fl-ink) !important;
+  }
+  html:not(#_) body .app-shell :where(main:not([data-page="machines"]), .flex-1:not(.mt-premium)) > .page-header h1,
+  html:not(#_) body .app-shell .page-header:where(:not(.mt-premium *)) h1 {
+    font-size: clamp(24px, 2.5vw, 36px) !important; letter-spacing: -.022em !important; line-height: 1.04 !important; text-wrap: balance;
+  }
+  html:not(#_) body .app-shell .page-header:where(:not(.mt-premium *)) h1 + :is(p, div),
+  html:not(#_) body .app-shell .page-header:where(:not(.mt-premium *)) .fl-page-helper {
+    font-size: 15px !important; line-height: 1.4 !important; color: var(--fl-muted) !important; margin-top: 6px !important; font-weight: 450 !important; max-width: 68ch; text-wrap: pretty;
+  }
+  html:not(#_) body .app-shell .page-header .fl-page-helper { margin: 4px 0 0; }
+  html:not(#_) body .app-shell .page-header .fl-clock {
+    background: transparent !important; border: 0 !important; color: var(--fl-muted) !important; font-size: 14px !important; font-weight: 600; padding: 0 4px !important;
+    font-family: var(--fl-display) !important; font-variant-numeric: tabular-nums;
+  }
+  html:not(#_) body .app-shell .page-header .nav-menu-btn {
+    background: var(--fl-surface) !important; color: var(--fl-ink) !important; border: 0 !important; border-radius: var(--fl-r-sm) !important;
+    box-shadow: inset 0 0 0 var(--fl-lw) var(--fl-line) !important; transition: transform var(--fl-med) var(--fl-spring);
+  }
+  html:not(#_) body .app-shell .page-header .nav-menu-btn:active { transform: scale(.9); }
+
+  /* header actions: quiet buttons, one filled primary */
+  html:not(#_) body .page-header .page-header-actions :is(button, a):not(.btn-primary-brand):not(.st-save):not([style*="color: rgb(255, 255, 255)"]):not([role="radio"]):not([role="tab"]):not([aria-pressed]) {
+    background: transparent !important; color: var(--fl-ink) !important; border: 0 !important; border-radius: var(--fl-r-sm) !important;
+    box-shadow: inset 0 0 0 var(--fl-lw) var(--fl-line) !important; font-weight: 650 !important;
+    transition: transform var(--fl-med) var(--fl-spring), background-color var(--fl-fast), box-shadow var(--fl-fast) !important;
+  }
+  @media (hover: hover) {
+    html:not(#_) body .page-header .page-header-actions :is(button, a):not(.btn-primary-brand):not(.st-save):not([style*="color: rgb(255, 255, 255)"]):not([role="radio"]):not([role="tab"]):not([aria-pressed]):not(:disabled):hover {
+      background: var(--fl-sunk) !important; transform: translateY(-2px);
+    }
+  }
+  html:not(#_) body .page-header .page-header-actions :is(input, select) { border-radius: var(--fl-r-sm) !important; }
+  /* a header button that paints its own solid colour inline = that page's primary action */
+  html:not(#_) body :is(.page-header .page-header-actions, #root, .modal-backdrop) button:is([style*="background: rgb(38, 64, 176)"], [style*="background-color: rgb(38, 64, 176)"], [style*="background: rgb(46, 80, 214)"], [style*="background: rgb(21, 128, 61)"]):not([aria-pressed], [aria-checked], [aria-selected], [role="tab"], [role="radio"]):where(:not(:disabled)) {
+    background: var(--fl-action) !important; color: var(--fl-on-action) !important; border-color: transparent !important; border-radius: var(--fl-r-sm) !important; box-shadow: none !important; filter: none !important;
+  }
+
+  /* ── Light / Dark switch: a thumb that slides ────────────────────────────── */
+  html:not(#_) body .theme-switch {
+    position: relative; padding: 4px !important; gap: 0 !important; border-radius: var(--fl-r-sm) !important;
+    background: var(--fl-sunk) !important; box-shadow: none !important; border: 0 !important;
+  }
+  html:not(#_) body .theme-switch::before {
+    content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 2px;
+    background: var(--fl-surface); transition: transform .5s var(--fl-spring); pointer-events: none;
+  }
+  html:not(#_) body .theme-switch[data-mode="dark"]::before { transform: translateX(100%); }
+  html:not(#_) body .theme-switch button {
+    position: relative; flex: 1 1 0; background: transparent !important; box-shadow: none !important; border: 0 !important; border-radius: 2px !important;
+    color: var(--fl-muted) !important; font-weight: 650 !important; transition: color .25s var(--fl-out) !important;
+  }
+  html:not(#_) body .theme-switch button[aria-checked="true"] { color: var(--fl-ink) !important; background: transparent !important; }
+  html:not(#_) body .theme-switch button svg { transition: transform .6s var(--fl-spring); }
+  html:not(#_) body .theme-switch button[aria-checked="true"] svg { transform: rotate(90deg); }
+  html:not(#_) body .theme-switch button:active { transform: none !important; }
+  html:not(#_) body .theme-switch button:focus-visible { outline: 3px solid var(--fl-action) !important; outline-offset: 2px; }
+
+  /* ── Phone tab bar ───────────────────────────────────────────────────────── */
+  html:not(#_) body .mobile-tabbar { background: var(--fl-surface) !important; border-top: var(--fl-lw) solid var(--fl-line) !important; box-shadow: none !important; }
+  html:not(#_) body .mobile-tabbar > button { color: var(--fl-muted) !important; font-size: 12px !important; font-weight: 600 !important; border-radius: 0 !important; }
+  html:not(#_) body .mobile-tabbar > button[aria-current="page"] { color: var(--fl-action-ink) !important; font-weight: 700 !important; }
+  html:not(#_) body .mobile-tabbar > button[aria-current="page"] svg { color: var(--fl-action-ink) !important; }
+  html:not(#_) body .mobile-tabbar > button::before {
+    content: ""; position: absolute; top: -1.5px; left: 22%; right: 22%; height: 3px; background: var(--fl-action); border-radius: 0 0 2px 2px;
+    transform: scaleX(0); transition: transform .45s var(--fl-spring);
+  }
+  html:not(#_) body .mobile-tabbar > button[aria-current="page"]::before { transform: none; }
+  html:not(#_) body .mobile-tabbar > button:active svg { transform: scale(.86); }
+  html:not(#_) body .mobile-tabbar > button svg { transition: transform var(--fl-med) var(--fl-spring); }
+}
+
+/* Phones + touch: the header is a compact bar, the drawer is solid paper */
+@media screen and (max-width: 767.98px) {
+  html:not(#_) body .app-shell .app-sidebar.sidebar-slate { border-right: 0 !important; box-shadow: var(--fl-over-shadow) !important; }
+  html:not(#_) body .app-shell .page-header:where(:not(.mt-premium *)) h1 { font-size: 22px !important; }
+  html:not(#_) body .app-shell .page-header:where(:not(.mt-premium *)) h1 + :is(p, div),
+  html:not(#_) body .app-shell .page-header:where(:not(.mt-premium *)) .fl-page-helper { font-size: 13px !important; margin-top: 2px !important; }
+  html:not(#_) body .app-shell .page-header .fl-page-helper { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  html:not(#_) body .page-header .theme-switch:not(.theme-switch-full) { padding: 0 !important; background: transparent !important; }
+  html:not(#_) body .page-header .theme-switch:not(.theme-switch-full)::before { display: none; }
+  html:not(#_) body .page-header .theme-switch:not(.theme-switch-full) button[aria-checked="true"] {
+    background: var(--fl-surface) !important; box-shadow: inset 0 0 0 var(--fl-lw) var(--fl-line) !important; border-radius: var(--fl-r-sm) !important; color: var(--fl-ink) !important;
+  }
+}
+
+/* Less motion: nothing slides, nothing springs */
+@media (prefers-reduced-motion: reduce) {
+  html:not(#_) body .app-sidebar :is(.sb-pill, .sb-item, .sb-icon, .sb-search, .sb-iconbtn, .sb-user-trigger, .sb-logo-wide, .sb-collapse svg), html:not(#_) body .theme-switch::before, html:not(#_) body .theme-switch button svg,
+  html:not(#_) body .mobile-tabbar > button::before, html:not(#_) body .mobile-tabbar > button svg { transition: none !important; animation: none !important; }
+  html:not(#_) body .app-sidebar :is(.sb-item, .sb-icon, .sb-search, .sb-iconbtn, .sb-user-trigger, .sb-logo-wide):is(:hover, :active) { transform: none !important; }
+  html:not(#_) body .app-sidebar .sb-count { animation: none !important; }
+}
+html.wu-lite:not(#_) body .app-sidebar :is(.sb-pill, .sb-item, .sb-icon, .sb-search, .sb-iconbtn, .sb-user-trigger, .sb-logo-wide, .sb-collapse svg), html.wu-lite:not(#_) body .theme-switch::before, html.wu-lite:not(#_) body .theme-switch button svg,
+html.wu-lite:not(#_) body .mobile-tabbar > button::before, html.wu-lite:not(#_) body .mobile-tabbar > button svg { transition: none !important; animation: none !important; }
+html.wu-lite:not(#_) body .app-sidebar .sb-count { animation: none !important; }
+
+/* ── Bell panel, search, profile menu: flat paper sheets ───────────────────── */
+@media screen {
+  html:not(#_) body :is(.wu-notif-in, .wu-search-in, .user-menu-anim) {
+    background: var(--fl-surface) !important; border: 0 !important; border-radius: var(--fl-r) !important;
+    box-shadow: var(--fl-over-shadow), 0 0 0 var(--fl-lw) var(--fl-line) !important; color: var(--fl-ink);
+  }
+  html:not(#_) body :is(.wu-notif-in, .wu-search-in) [style*="color: rgb(17, 24, 39)"] { color: var(--fl-ink) !important; }
+  html:not(#_) body :is(.wu-notif-in, .wu-search-in) :is(.text-slate-500, .text-slate-600, .text-slate-700, .text-slate-400) { color: var(--fl-muted) !important; }
+  html:not(#_) body :is(.wu-notif-in, .wu-search-in) .text-slate-900 { color: var(--fl-ink) !important; }
+  html:not(#_) body :is(.wu-notif-in, .wu-search-in) [style*="border-bottom"], html:not(#_) body :is(.wu-notif-in, .wu-search-in) [style*="border-top"] { border-color: var(--fl-line) !important; }
+  /* bell */
+  html:not(#_) body .wu-notif-in > div:first-child { padding: 16px 18px 14px !important; }
+  html:not(#_) body .wu-notif-in > div:first-child .text-sm.font-bold { font-family: var(--fl-display); font-size: 22px !important; font-weight: 800 !important; letter-spacing: -.02em; line-height: 1.1; }
+  html:not(#_) body .wu-notif-in > div:first-child .text-sm.font-bold > span { background: var(--fl-stuck) !important; color: var(--fl-on-stuck) !important; border-radius: 3px !important; font-family: var(--font-ui); font-size: 12px !important; letter-spacing: 0; animation: fl-pop .6s .2s var(--fl-spring) backwards; }
+  html:not(#_) body .wu-notif-in > div:first-child .text-sm.font-bold + div { font-size: 13px !important; margin-top: 4px !important; }
+  html:not(#_) body .wu-notif-in .uppercase.tracking-wider { font-size: 12px !important; letter-spacing: .02em !important; text-transform: none !important; font-weight: 700 !important; padding-top: 10px !important; }
+  html:not(#_) body .wu-notif-in .group { border-radius: var(--fl-r-sm) !important; transition: transform var(--fl-med) var(--fl-spring), background-color var(--fl-fast) !important; }
+  @media (hover: hover) { html:not(#_) body .wu-notif-in .group:hover { background: var(--fl-s2) !important; transform: translateX(4px); } }
+  html:not(#_) body .wu-notif-in .group > button:first-child > div:first-child { font-size: 14px !important; font-weight: 650 !important; }
+  html:not(#_) body .wu-notif-in .group > button:first-child > div + div { font-size: 13px !important; }
+  /* search */
+  html:not(#_) body .wu-search-in input { font-size: 17px !important; font-weight: 500; background: transparent !important; border: 0 !important; box-shadow: none !important; }
+  html:not(#_) body .wu-search-in .gs-esc { background: var(--fl-sunk) !important; border: 0 !important; border-radius: 3px !important; color: var(--fl-muted) !important; font-weight: 600; }
+  html:not(#_) body .wu-search-in button.w-full.rounded-lg { border-radius: var(--fl-r-sm) !important; transition: transform var(--fl-med) var(--fl-spring), background-color var(--fl-fast) !important; }
+  html:not(#_) body .wu-search-in button.w-full.rounded-lg[style*="background: rgba(17, 24, 39, 0.08)"] { background: var(--fl-sunk) !important; transform: translateX(4px); }
+  html:not(#_) body .wu-search-in button.w-full.rounded-lg .text-xs.font-semibold { font-size: 14px !important; }
+  html:not(#_) body .wu-search-in span.rounded-full[style*="border: 1px solid rgba(17, 24, 39, 0.08)"] { border: 0 !important; background: var(--fl-sunk); color: var(--fl-ink-2) !important; border-radius: 3px !important; font-size: 12px !important; }
+  html:not(#_) body div.fixed.inset-0:has(> .wu-search-in) { background: var(--fl-scrim) !important; }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  html:not(#_):not(.wu-lite) body .wu-notif-in { animation: fl-sheet-in .45s var(--fl-spring) backwards !important; transform-origin: 100% 0; }
+  html:not(#_):not(.wu-lite) body .wu-search-in { animation: fl-dlg .45s var(--fl-spring) backwards !important; }
+  @keyframes fl-sheet-in { from { opacity: 0; transform: translateY(-14px) scale(.95); } }
+  html:not(#_):not(.wu-lite) body .wu-notif-in .group { animation: fl-rise-sm .45s var(--fl-out) backwards; }
+  html:not(#_):not(.wu-lite) body .wu-notif-in .group:nth-of-type(2) { animation-delay: 50ms; }
+  html:not(#_):not(.wu-lite) body .wu-notif-in .group:nth-of-type(3) { animation-delay: 100ms; }
+  html:not(#_):not(.wu-lite) body .wu-notif-in .group:nth-of-type(n+4) { animation-delay: 150ms; }
+}
+
+/* ── Profile menu and its two dialogs: ink from the tokens in both themes ──── */
+@media screen {
+  html:not(#_) body .user-menu-anim[style*="right: 8px"] { min-width: 0 !important; }
+  html:not(#_) body .user-menu-anim :is([style*="color: rgb(15, 20, 28)"], [style*="color: rgb(51, 65, 85)"]) { color: var(--fl-ink) !important; }
+  html:not(#_) body .user-menu-anim :is([style*="color: rgb(107, 114, 128)"], [style*="color: rgb(100, 116, 139)"], .text-slate-500) { color: var(--fl-muted) !important; }
+  html:not(#_) body .user-menu-anim [style*="color: rgb(220, 38, 38)"] { color: var(--fl-stuck) !important; }
+  html:not(#_) body .user-menu-anim > .p-4 { background: var(--fl-s2) !important; border-bottom: var(--fl-lw) solid var(--fl-line) !important; }
+  html:not(#_) body .user-menu-anim > .p-4 .rounded-full { box-shadow: none !important; }
+  html:not(#_) body .user-menu-anim > .p-4 .text-\[13px\].font-bold { font-size: 16px !important; }
+  html:not(#_) body .user-menu-anim > .p-4 .uppercase { background: var(--fl-action-wash) !important; color: var(--fl-action-ink) !important; border: 0 !important; border-radius: 3px !important; text-transform: none !important; letter-spacing: 0 !important; }
+  html:not(#_) body .user-menu-anim button.group { padding-top: 10px !important; padding-bottom: 10px !important; transition: transform var(--fl-med) var(--fl-spring), background-color var(--fl-fast) !important; }
+  html:not(#_) body .user-menu-anim button.group > span:first-child { background: var(--fl-sunk) !important; border-radius: var(--fl-r-sm) !important; }
+  html:not(#_) body .user-menu-anim button.group .text-\[12px\].font-semibold { font-size: 14px !important; }
+  @media (hover: hover) {
+    html:not(#_) body .user-menu-anim button.group:hover { background: var(--fl-s2) !important; }
+    html:not(#_) body .user-menu-anim button.group:hover > span:last-child { transform: translateX(4px); }
+  }
+  html:not(#_) body .user-menu-anim button.group > span:last-child { transition: transform var(--fl-med) var(--fl-spring); }
+}
+
+/* Login, festival days: the form is no longer a padded card, so the card decorations
+   (snow strip and greeting chip) get their own band above the heading instead of sitting on it. */
+@media screen {
+  .lg-root .lg-card:has(> .fx--card) { padding-top: 56px; }
+  .lg-root .lg-card > .fx--card .fx-greet { top: 14px; right: auto; left: 0; }
+}

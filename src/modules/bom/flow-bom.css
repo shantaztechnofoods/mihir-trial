@@ -1,0 +1,20 @@
+/* Flow redesign (2026-12-24) for src/modules/bom — design only: layout, hierarchy, colour tokens, motion.
+   Tokens come from src/shared/ui/flow/tokens.css; every use carries a literal fallback. */
+/* The shared .fk kit (surfaces, steps, fields, buttons, tables, dialogs) lives in src/shared/ui/flow/kit.css. */
+/* ── The BOM screen: one machine, its parts in two columns, one way out ─────── */
+html:not(#_) body .fk-bom.bom-drawer { background: var(--k-bg) !important; animation: fk-slide .45s var(--k-out) backwards; }
+html:not(#_) body .fk-bom.bom-drawer > .flex-shrink-0 { background: var(--k-s) !important; border-color: var(--k-l) !important; box-shadow: none !important; }
+html:not(#_) body .fk-bom .fk-h { font: 800 clamp(20px, 2.2vw, 28px)/1.05 var(--k-d) !important; letter-spacing: -.02em !important; }
+html:not(#_) body .fk-bom .fk-tile.fk-tile { width: 52px !important; height: 52px !important; border: 0 !important; border-radius: 4px !important; background: var(--k-a) !important; color: var(--k-oa) !important; font: 800 13px/1.05 var(--k-d) !important; text-align: center; padding: 4px; overflow-wrap: anywhere; animation: fk-pop .6s var(--k-sp) backwards; }
+html:not(#_) body .fk-bom .fk-h + div > span { border-radius: 3px !important; font-size: 12px !important; }
+html:not(#_) body .fk-bom table tbody tr, html:not(#_) body .fk-bom [data-bom-line] { transition: background-color .25s var(--k-out); }
+html:not(#_) body .fk-bom input[type="checkbox"] { accent-color: var(--k-a); width: 20px; height: 20px; }
+html:not(#_) body .fk-bom button { transition: transform .35s var(--k-sp), background-color .2s, color .2s, border-color .2s; }
+html:not(#_) body .fk-bom button:not(:disabled):active { transform: scale(.96); }
+html:not(#_) body .fk-bom .bom-tab[aria-selected="true"] { background: var(--k-a) !important; color: var(--k-oa) !important; border-color: var(--k-a) !important; }
+html:not(#_) body .fk-bom .bom-tab { border-radius: 4px !important; }
+html:not(#_) body .fk-bom .bom-tab:hover { color: var(--k-ai); border-color: var(--k-a); }
+html:not(#_) body .fk-bom .bom-tab:focus-visible { outline: 2px solid var(--k-a) !important; }
+@media (prefers-reduced-motion: reduce) { html:not(#_) body .fk-bom.bom-drawer, html:not(#_) body .fk-bom .fk-tile { animation: none !important; } html:not(#_) body .fk-bom button { transition: none !important; } }
+html.wu-lite body .fk-bom.bom-drawer, html.wu-lite body .fk-bom .fk-tile { animation: none !important; }
+html:not(#_) body .fk-bom .bpl-open { color: var(--k-ai) !important; border: 1.5px solid var(--k-l) !important; background: transparent !important; border-radius: 4px !important; }

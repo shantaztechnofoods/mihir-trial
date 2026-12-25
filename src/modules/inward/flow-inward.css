@@ -1,0 +1,29 @@
+/* Flow redesign (2026-12-24) for src/modules/inward — design only: layout, hierarchy, colour tokens, motion.
+   Tokens come from src/shared/ui/flow/tokens.css; every use carries a literal fallback. */
+/* The shared .fk kit (surfaces, steps, fields, buttons, tables, dialogs) lives in src/shared/ui/flow/kit.css. */
+/* ── Inward: one calm form in three steps, then the log ─────────────────────── */
+.fk-inward .fk-form { padding: clamp(18px, 2.2vw, 30px) !important; }
+.fk-inward .fk-card-head { margin-bottom: 18px !important; }
+html:not(#_) body #root .fk-inward .sec-icon { border-radius: 4px !important; background: var(--k-a) !important; color: var(--k-oa) !important; width: 40px; height: 40px; }
+html:not(#_) body #root .fk-inward .sp-pill { border-radius: 3px !important; background: var(--k-u) !important; color: var(--k-k) !important; font-size: 12px !important; font-weight: 700 !important; }
+.fk-inward [data-inward-draft-restored] { border-radius: 4px !important; font-size: 13px !important; }
+
+/* live preview */
+html:not(#_) body #root .fk-inward .fk-preview > div:first-child { background: transparent !important; border-bottom: 1.5px solid var(--k-l) !important; padding: 10px 16px !important; }
+html:not(#_) body #root .fk-inward .fk-preview-nums > div { padding: 16px !important; border-color: var(--k-l) !important; border-left-width: 1.5px; }
+html:not(#_) body #root .fk-inward .fk-preview-nums > div:first-child { border-left: 0 !important; }
+html:not(#_) body #root .fk-inward .fk-preview-nums > div:last-child { background: var(--k-s); }
+html:not(#_) body #root .fk-inward .fk-preview-nums .h-1 { height: 6px !important; border-radius: 0 !important; background: var(--k-u) !important; }
+html:not(#_) body #root .fk-inward .fk-preview-nums .h-1 > div { border-radius: 0 !important; transform-origin: left; animation: fk-grow .6s var(--k-out) backwards; }
+@media (max-width: 900px) { html:not(#_) body #root .fk-inward .fk-preview-nums > div { padding: 12px 10px !important; } }
+html:not(#_) body #root .fk-inward .fk-log { padding: clamp(14px, 1.8vw, 24px) !important; }
+html:not(#_) body #root .fk-inward .fk-preview > div:first-child { flex-wrap: wrap; gap: 6px 12px; }
+/* phone log card: item + qty on top, then code, vendor, date, note */
+@media (max-width: 767.98px) {
+  html:not(#_) body #root .fk-inward table.fk-stack td:nth-child(4) { grid-area: 1 / 1; font-weight: 700; font-size: 15px !important; }
+  html:not(#_) body #root .fk-inward table.fk-stack td:nth-child(5) { grid-area: 1 / 2; font: 800 18px/1.2 var(--k-d) !important; text-align: right; }
+  html:not(#_) body #root .fk-inward table.fk-stack td:nth-child(3) { grid-area: 2 / 1; }
+  html:not(#_) body #root .fk-inward table.fk-stack td:nth-child(1) { grid-area: 2 / 2; text-align: right; font-size: 13px !important; }
+  html:not(#_) body #root .fk-inward table.fk-stack td:nth-child(2) { grid-area: 3 / 1 / 4 / 3; font-size: 13px !important; }
+  html:not(#_) body #root .fk-inward table.fk-stack td:nth-child(6) { grid-area: 4 / 1 / 5 / 3; font-size: 13px !important; }
+}

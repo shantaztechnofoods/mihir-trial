@@ -1,0 +1,265 @@
+/* ═══ Order Pipeline · FLOW layer (2026-12-24) ════════════════════════════════
+   The "Flow" design language on the Order Pipeline: five numbered stages that
+   read left to right, flat paper cards, ONE filled button per card (the next
+   step), everything else a quiet outline. Archivo for stage names and numbers.
+   VISUAL ONLY: no handler, permission or data change; every button and string
+   is still rendered. Loaded after order-pipeline.css (OrderPipelinePage.jsx).
+   Motion: transform / opacity only, off under prefers-reduced-motion and in
+   lite mode (html.wu-lite). Tokens: --fl-* with literal fallbacks.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --fpl-bg: var(--fl-bg, #E9EEEA); --fpl-surface: var(--fl-surface, #FBFCFB); --fpl-sunk: var(--fl-sunk, #DCE4DE);
+  --fpl-ink: var(--fl-ink, #10231C); --fpl-muted: var(--fl-muted, #4C6057); --fpl-line: var(--fl-line, #C3CFC7);
+  --fpl-action: var(--fl-action, #0B5D44); --fpl-on-action: var(--fl-on-action, #FFFFFF);
+  --fpl-amber: var(--fl-amber, #FFB31A); --fpl-on-amber: var(--fl-on-amber, #2B1C00);
+  --fpl-stuck: var(--fl-stuck, #B93420); --fpl-shade: var(--fl-shade, 16 35 28);
+  --fpl-ok: #0B5D44; --fpl-wait: #8A5A00; --fpl-wait-wash: #FFE9B8; --fpl-stuck-wash: #F6DAD3; --fpl-ok-wash: #D5E6DD;
+  --fpl-out: var(--fl-out, cubic-bezier(.2, .85, .25, 1)); --fpl-spring: var(--fl-spring, cubic-bezier(.3, 1.4, .5, 1));
+  --fpl-display: var(--fl-display, Archivo, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif);
+  --fpl-r: var(--fl-r, 6px); --fpl-r-sm: var(--fl-r-sm, 4px);
+}
+:root[data-theme="dark"] {
+  --fpl-bg: var(--fl-bg, #0D1B17); --fpl-surface: var(--fl-surface, #162A23); --fpl-sunk: var(--fl-sunk, #0A1512);
+  --fpl-ink: var(--fl-ink, #EDF3EE); --fpl-muted: var(--fl-muted, #A0B5AA); --fpl-line: var(--fl-line, #2C463C);
+  --fpl-action: var(--fl-action, #FFB31A); --fpl-on-action: var(--fl-on-action, #2B1C00);
+  --fpl-stuck: var(--fl-stuck, #FF8A73); --fpl-shade: var(--fl-shade, 0 0 0);
+  --fpl-ok: #7FD1AE; --fpl-wait: #FFC95C; --fpl-wait-wash: #3A3212; --fpl-stuck-wash: #46211A; --fpl-ok-wash: #173A2E;
+}
+
+@media screen {
+  /* ── Header: one dominant action, a sliding segment ───────────────────── */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-head-main {
+    background: var(--fpl-action) !important; color: var(--fpl-on-action) !important; border-color: transparent !important;
+    border-radius: var(--fpl-r-sm) !important; box-shadow: none !important; min-height: 44px; padding-inline: 20px !important; font-size: 15px !important; font-weight: 650 !important;
+    transition: transform .35s var(--fpl-spring) !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-head-quiet {
+    background: transparent !important; color: var(--fpl-ink) !important; border: 1.5px solid var(--fpl-line) !important;
+    border-radius: var(--fpl-r-sm) !important; box-shadow: none !important; min-height: 44px; padding-inline: 16px !important; font-size: 14px !important; font-weight: 600 !important;
+    transition: transform .35s var(--fpl-spring), background-color .2s !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-seg {
+    position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1fr; gap: 0 !important; padding: 4px !important;
+    background: var(--fpl-sunk) !important; border: 0 !important; border-radius: var(--fpl-r-sm) !important; box-shadow: none !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-seg::before {
+    content: ""; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px);
+    background: var(--fpl-surface); border-radius: 2px; transition: transform .5s var(--fpl-spring);
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-seg[data-pf-at="1"]::before { transform: translateX(100%); }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-seg > button {
+    background: transparent !important; border: 0 !important; box-shadow: none !important; border-radius: 2px !important;
+    min-height: 36px; padding-inline: 14px !important; font-size: 14px !important; font-weight: 600 !important; color: var(--fpl-muted) !important;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: color .2s;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-seg > button[aria-pressed="true"] { color: var(--fpl-ink) !important; }
+
+  /* ── Board ───────────────────────────────────────────────────────────── */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-board { padding: clamp(16px, 2.2vw, 28px) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col] > .overflow-y-auto { scrollbar-width: thin; scrollbar-color: var(--fpl-line) transparent; }
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col] > .overflow-y-auto > * + * { margin-top: 12px !important; }
+
+  /* stage header: number block, name, count, helper */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-colhdr { position: relative; padding-bottom: 12px; margin-bottom: 14px !important; border-bottom: 1.5px solid var(--fpl-ink); }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-step {
+    flex: none; width: 28px; height: 28px; display: grid; place-items: center; border-radius: var(--fpl-r-sm);
+    font-family: var(--fpl-display); font-weight: 800; font-size: 16px; line-height: 1; background: var(--fpl-ink); color: var(--fpl-bg);
+  }
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="1"] .pf-step { background: #C93A22; color: #FFFFFF; }
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="2"] .pf-step { background: #FFB31A; color: #2B1C00; }
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="3"] .pf-step { background: #0F4C5C; color: #FFFFFF; }
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="4"] .pf-step { background: #7A1F2E; color: #FFFFFF; }
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="5"] .pf-step { background: #0B5D44; color: #FFFFFF; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-coltitle {
+    font-family: var(--fpl-display); font-weight: 800 !important; font-size: 18px !important; line-height: 1.05 !important; letter-spacing: -.02em !important;
+    color: var(--fpl-ink) !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-coltitle svg { display: none; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-count {
+    font-family: var(--fpl-display); font-weight: 800 !important; font-size: 18px !important; line-height: 1 !important;
+    background: transparent !important; border: 0 !important; padding: 0 !important; color: var(--fpl-ink) !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-colhint { margin-top: 8px; font-size: 13px; line-height: 1.35; color: var(--fpl-muted); min-height: 2.7em; }
+  /* the arrow that says "then this": between stage headers */
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col]:not([data-pipeline-col="5"]) .pf-colhdr::after {
+    content: ""; position: absolute; right: -13px; bottom: -6px; width: 10px; height: 10px;
+    border-top: 1.5px solid var(--fpl-ink); border-right: 1.5px solid var(--fpl-ink); transform: rotate(45deg); background: var(--fpl-bg);
+  }
+
+  /* cards */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card {
+    background: var(--fpl-surface) !important; border: 1.5px solid var(--fpl-line) !important; border-radius: var(--fpl-r) !important;
+    box-shadow: none !important; padding: 14px !important; transform: none;
+    transition: transform .35s var(--fpl-spring), box-shadow .35s var(--fpl-out), border-color .2s !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card[class*="border-red-500"] { border-color: var(--fpl-stuck) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(.rounded-lg, .rounded-xl, .rounded-full, .rounded, .rounded-md) { border-radius: var(--fpl-r-sm) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(.text-\[8px\], .text-\[9px\], .text-\[10px\]) { font-size: 12px !important; line-height: 1.35; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .text-\[11px\] { font-size: 15px !important; line-height: 1.25; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .text-\[11px\].truncate { font-weight: 650 !important; color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(.text-slate-500, .text-slate-600, .text-slate-400) { color: var(--fpl-muted) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .text-slate-900 { color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(.text-red-400, .text-red-300) { color: var(--fpl-stuck) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(.text-amber-700, .text-yellow-400) { color: var(--fpl-wait) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(.text-green-400, .text-green-500, .text-blue-400, .text-blue-700, .text-purple-300, .text-purple-400) { color: var(--fpl-ink) !important; }
+  /* PO number chip */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card > div:first-child > span.font-mono {
+    background: var(--fpl-sunk) !important; border: 0 !important; color: var(--fpl-ink) !important; font-size: 13px !important; font-weight: 700 !important; padding: 3px 8px !important;
+  }
+  /* fact cells of a low stock card */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2 > .px-2 { background: var(--fpl-bg) !important; border: 0 !important; padding: 8px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2 > .px-2 > div:first-child { text-transform: none !important; letter-spacing: 0 !important; color: var(--fpl-muted) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2 > .px-2 > div:last-child { font-family: var(--fpl-display); font-weight: 800 !important; font-size: 16px !important; color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2 > .px-2:first-child > div:last-child { color: var(--fpl-stuck) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .h-1.rounded-full { background: var(--fpl-sunk) !important; height: 6px; border-radius: 2px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .h-1.rounded-full > div { border-radius: 2px !important; transform-origin: left center; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card div[style*="34,197,94"] { background: var(--fpl-bg) !important; border: 0 !important; }
+
+  /* buttons: every one a quiet outline … */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(button, a[href^="tel:"]) {
+    background: transparent !important; color: var(--fpl-ink) !important; border: 1.5px solid var(--fpl-line) !important;
+    border-radius: var(--fpl-r-sm) !important; box-shadow: none !important; font-size: 13px !important; font-weight: 600 !important;
+    min-height: 38px; padding: 6px 8px !important; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center; line-height: 1.2;
+    transition: transform .35s var(--fpl-spring), background-color .2s, border-color .2s !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(button, a) svg { margin: 0 !important; flex: none; transition: transform .35s var(--fpl-spring); }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .flex.gap-1 { flex-wrap: wrap; gap: 6px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .flex.gap-1 > * { flex: 1 1 84px; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .pf-danger.pf-danger { color: var(--fpl-stuck) !important; }
+  /* … except the next step, the one filled button */
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card .pf-primary.pf-primary {
+    background: var(--fpl-action) !important; color: var(--fpl-on-action) !important; border-color: var(--fpl-action) !important; min-height: 44px; font-size: 14px !important; font-weight: 650 !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-card[data-po-status="draft"] .pf-approve.pf-approve.pf-approve { background: transparent !important; color: var(--fpl-ink) !important; border-color: var(--fpl-line) !important; min-height: 38px; }
+  html body main[data-page="pipeline"]:not(#f#l) [data-low-stock-drafts-open] {
+    background: transparent !important; color: var(--fpl-ink) !important; border: 1.5px dashed var(--fpl-muted) !important;
+    border-radius: var(--fpl-r-sm) !important; box-shadow: none !important; font-size: 13px !important; font-weight: 600 !important; margin-bottom: 12px !important;
+    transition: transform .35s var(--fpl-spring), border-color .2s !important;
+  }
+  /* empty stage */
+  html body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col] .text-center.py-10 {
+    border: 1.5px dashed var(--fpl-line); border-radius: var(--fpl-r); padding: 28px 12px !important; font-size: 14px !important; color: var(--fpl-muted) !important;
+  }
+
+  /* narrow stage columns (tablet and up): the four stock facts read as a short list */
+  @media (min-width: 768px) {
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2:has(> .px-2) { grid-template-columns: 1fr; gap: 2px !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2 > .px-2 { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 6px 8px !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2 > .px-2 > div:first-child { margin: 0 !important; }
+  }
+
+  @media (min-width: 768px) {
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2.gap-x-3 { grid-template-columns: 1fr; row-gap: 4px !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2.gap-x-3 > div { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card .grid.grid-cols-2.gap-x-3 > div > div { margin: 0 !important; }
+  }
+
+  /* ── Laptop and up: all five stages fit, nothing to scroll sideways ───── */
+  @media (min-width: 1200px) {
+    html body main[data-page="pipeline"]:not(#f#l) .pf-board { -webkit-mask-image: none !important; mask-image: none !important; overflow-x: hidden !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-board > div[style*="min-width"] { min-width: 0 !important; padding-right: 0 !important; gap: 20px; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-board [data-pipeline-col] { min-width: 0 !important; max-width: none !important; flex: 1 1 0 !important; }
+  }
+  @media (max-width: 767.98px) {
+    html body main[data-page="pipeline"]:not(#f#l) .pf-board { padding: 12px 16px !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-colhdr::after { display: none; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-colhint { min-height: 0; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(button, a[href^="tel:"]) { min-height: 44px; }
+    html body main[data-page="pipeline"]:not(#f#l) .pipe-stages { background: var(--fpl-sunk) !important; border: 0 !important; border-radius: var(--fpl-r-sm) !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pipe-stage { border-radius: 2px !important; border: 0 !important; box-shadow: none !important; color: var(--fpl-muted) !important; transition: background-color .2s, color .2s; }
+    html body main[data-page="pipeline"]:not(#f#l) .pipe-stage[aria-current="true"] { background: var(--fpl-surface) !important; color: var(--fpl-ink) !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pipe-stage-count { font-family: var(--fpl-display); font-weight: 800 !important; font-size: 18px !important; color: var(--fpl-ink) !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-seg > button { min-height: 44px; }
+  }
+
+  /* ── Hover, press ────────────────────────────────────────────────────── */
+  @media (hover: hover) {
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card:hover { transform: translateY(-4px); box-shadow: 0 18px 28px -18px rgb(var(--fpl-shade) / .45) !important; border-color: var(--fpl-muted) !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(button, a[href^="tel:"]):not(.pf-primary):hover { background: var(--fpl-sunk) !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card .pf-danger:hover { background: var(--fpl-stuck-wash) !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-card :is(button, a):hover svg { transform: translateX(2px) rotate(-6deg); }
+    html body main[data-page="pipeline"]:not(#f#l) :is(.pf-head-main, .pf-card .pf-primary:not(.pf-approve), [data-low-stock-drafts-open]):hover { transform: translateY(-2px); }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-head-quiet:hover { background: var(--fpl-sunk) !important; }
+    html body main[data-page="pipeline"]:not(#f#l) [data-low-stock-drafts-open]:hover { border-color: var(--fpl-ink) !important; }
+  }
+  html body main[data-page="pipeline"]:not(#f#l) :is(.pf-head-main, .pf-head-quiet, .pf-card button, .pf-card a[href^="tel:"], [data-low-stock-drafts-open]):active { transform: scale(.96); transition-duration: .08s !important; }
+
+  /* ── Entrance: stages rise left to right, bars grow in ───────────────── */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes fpl-rise { from { opacity: 0; transform: translateY(28px); } }
+    @keyframes fpl-grow { from { transform: scaleX(0); } }
+    @keyframes fpl-pop { from { transform: scale(0); } }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col] { animation: fpl-rise .55s var(--fpl-out) backwards; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="2"] { animation-delay: 60ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="3"] { animation-delay: 120ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="4"] { animation-delay: 180ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) [data-pipeline-col="5"] { animation-delay: 240ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-step { animation: fpl-pop .5s .25s var(--fpl-spring) backwards; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-card .h-1.rounded-full > div { animation: fpl-grow .7s .35s var(--fpl-out) backwards; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html body main[data-page="pipeline"]:not(#f#l) :is(.pf-card, .pf-card button, .pf-card a, .pf-card svg, .pf-head-main, .pf-head-quiet, [data-low-stock-drafts-open]) { transition: none !important; transform: none !important; }
+    html body main[data-page="pipeline"]:not(#f#l) .pf-seg::before { transition: none !important; }
+  }
+  html.wu-lite body main[data-page="pipeline"]:not(#f#l) :is(.pf-card, .pf-card button, .pf-card a, .pf-card svg, .pf-head-main, .pf-head-quiet, [data-low-stock-drafts-open]) { transition: none !important; transform: none !important; }
+}
+
+/* ── Dialogs of this page (PO wizard, PO view, receive, drafts, small asks) and PO Search ── */
+@media screen {
+  html body main[data-page="pipeline"]:not(#f#l) [style*="linear-gradient(90deg,rgba(46, 80, 214"] { background: var(--fpl-surface) !important; border-bottom: 1.5px solid var(--fpl-line) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) [style*="linear-gradient(90deg,rgba(46, 80, 214"] > div:first-child > div:first-child,
+  html body main[data-page="pipeline"]:not(#f#l) :is(#rcv-title, #lsd-title) {
+    font-family: var(--fpl-display); font-weight: 800 !important; font-size: clamp(20px, 2.2vw, 24px) !important; line-height: 1.05 !important; letter-spacing: -.02em !important; color: var(--fpl-ink) !important;
+  }
+  html body main[data-page="pipeline"]:not(#f#l) [style*="linear-gradient(90deg,rgba(46, 80, 214"] > div:first-child > div:first-child + div { font-size: 14px !important; color: var(--fpl-muted) !important; margin-top: 6px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) button[style*="linear-gradient(135deg,#2E50D6"] { background: var(--fpl-action) !important; color: var(--fpl-on-action) !important; border-color: transparent !important; border-radius: var(--fpl-r-sm) !important; box-shadow: none !important; }
+  html body main[data-page="pipeline"]:not(#f#l) [role="dialog"] { border-radius: var(--fpl-r) !important; }
+
+  /* PO Search: a calm filter bar and a plain table; the PO number is the link */
+  html body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 > .rounded-xl.p-4 { background: var(--fpl-surface) !important; border: 1.5px solid var(--fpl-line) !important; border-radius: var(--fpl-r) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 > .rounded-xl.p-4 .uppercase { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 600 !important; color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 > .rounded-xl.p-4 .text-\[10px\] { font-size: 13px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 table td.text-blue-400 { color: var(--fpl-action) !important; font-size: 14px !important; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; }
+  html[data-theme="dark"] body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 table td.text-blue-400 { color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 table td.text-green-400 { color: var(--fpl-ink) !important; font-size: 14px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 table td span.rounded-full { border-radius: 3px !important; font-size: 12px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 table tbody tr { transition: background-color .2s; }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 > * { animation: fpl-rise .55s var(--fpl-out) backwards; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .p-5.space-y-4 > :nth-child(2) { animation-delay: 60ms; }
+  }
+}
+
+/* ── PO view: where the PO is, in five readable steps ─────────────────────── */
+@media screen {
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view { border: 1.5px solid var(--fpl-line) !important; border-radius: var(--fpl-r) !important; background: var(--fpl-surface) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view > div:first-child span.font-mono { font-family: var(--fpl-display); font-weight: 800 !important; font-size: clamp(22px, 2.4vw, 28px) !important; letter-spacing: -.02em !important; line-height: 1 !important; color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view > div:first-child .text-\[10px\].text-slate-500 { font-size: 14px !important; color: var(--fpl-muted) !important; margin-top: 6px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view > div:first-child :is(a, button) { background: transparent !important; color: var(--fpl-ink) !important; border: 1.5px solid var(--fpl-line) !important; border-radius: var(--fpl-r-sm) !important; font-size: 13px !important; font-weight: 600 !important; min-height: 36px; transition: transform .35s var(--fpl-spring), background-color .2s !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view > div:first-child button[aria-label="Close PO details"] { width: 36px; height: 36px; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps { margin-top: 18px !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps .w-5 { width: 26px; height: 26px; font-size: 12px !important; border-radius: var(--fpl-r-sm) !important; font-family: var(--fpl-display); font-weight: 800 !important; background: var(--fpl-sunk) !important; border-color: transparent !important; color: var(--fpl-muted) !important; opacity: 1 !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps .w-5[class*="bg-blue-500 border-blue-500"] { background: var(--fpl-action) !important; color: var(--fpl-on-action) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps .w-5[class*="bg-blue-500/20"] { background: var(--fpl-amber) !important; color: var(--fpl-on-amber) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps .text-\[7px\] { font-size: 12px !important; margin-top: 6px !important; color: var(--fpl-muted) !important; font-weight: 600 !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps .text-\[7px\].text-blue-400 { color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps .h-px { height: 2px; background: var(--fpl-line) !important; margin-bottom: 22px !important; transform-origin: left center; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-steps .h-px.bg-blue-500 { background: var(--fpl-action) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view .uppercase[class*="tracking-"] { text-transform: none !important; letter-spacing: 0 !important; font-size: 13px !important; font-weight: 650 !important; color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view :is(.rounded-xl, .rounded-lg) { border-radius: var(--fpl-r-sm) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view :is(.text-green-400, .text-green-500, .text-amber-700):not(button) { color: var(--fpl-ink) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view > div:last-child { background: var(--fpl-surface) !important; border-top: 1.5px solid var(--fpl-line) !important; }
+  html body main[data-page="pipeline"]:not(#f#l) .pf-view .pf-view-main { background: var(--fpl-action) !important; color: var(--fpl-on-action) !important; border-color: transparent !important; border-radius: var(--fpl-r-sm) !important; }
+  @media (hover: hover) { html body main[data-page="pipeline"]:not(#f#l) .pf-view > div:first-child :is(a, button):hover { background: var(--fpl-sunk) !important; } }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-steps .w-5 { animation: fpl-pop .45s var(--fpl-spring) backwards; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-steps > div:nth-child(2) .w-5 { animation-delay: 60ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-steps > div:nth-child(3) .w-5 { animation-delay: 120ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-steps > div:nth-child(4) .w-5 { animation-delay: 180ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-steps > div:nth-child(5) .w-5 { animation-delay: 240ms; }
+    html:not(.wu-lite) body main[data-page="pipeline"]:not(#f#l) .pf-steps .h-px.bg-blue-500 { animation: fpl-grow .5s .1s var(--fpl-out) backwards; }
+  }
+}
+@media screen {
+  html body main[data-page="pipeline"]:not(#f#l) .modal-backdrop button[style*="linear-gradient"] { background: var(--fpl-action) !important; color: var(--fpl-on-action) !important; border-color: transparent !important; border-radius: var(--fpl-r-sm) !important; box-shadow: none !important; }
+}

@@ -10,6 +10,7 @@ import { Btn, SaveLabel, StatusBadge } from "../../shared/ui/primitives.jsx";
 import { useDialogFocus } from "../../shared/ui/useDialogFocus.js";
 import { VENDOR_ROLES, vendorRankShort, vendorRankLabel, vendorRoleOptionLabel } from "../../utils/vendorPreference.js";
 import { useRowKeys } from "../../shared/rowKeys.js";
+import "./flow-item-master.css";   // Flow redesign (2026-12-24)
 
 // ─── ADD ITEM MODAL ───────────────────────────────────────────────────────────
 
@@ -258,34 +259,33 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
   })();
 
   const Label = ({ text, req, id }) => (
-    <div id={id} className="text-[11px] font-medium tracking-tight mb-1.5" style={{ color: "#2640B0" }}>
+    <div id={id} className="fk-label text-[11px] font-medium tracking-tight mb-1.5" style={{ color: "var(--fl-ink, #10231C)" }}>
       {text}{req && <span className="text-red-400 ml-0.5" aria-hidden="true">*</span>}
     </div>
   );
 
-  const roleColor = (r) => r === "Preferred" ? "#b45309" : r === "Approved" ? "#047857" : "#6b7280";
+  const roleColor = (r) => r === "Preferred" ? "var(--fl-warn, #8A5A00)" : r === "Approved" ? "var(--fl-ok, #0B5D44)" : "var(--fl-muted, #4C6057)";
   const roleIcon  = (r) => r === "Preferred" ? "⭐" : r === "Approved" ? "✅" : "🔘";
   const selectStyle = { background: "var(--surface-input)", color: "var(--text)" };
 
   return (
     // perf/item-master-popup-dim: the Add / Edit Item popup dims the page instead of blurring it
     // (same as the Vendor popups, PR #594); `.item-dim` in item-master.css turns the blur off.
-    <div className="modal-backdrop item-dim fixed inset-0 z-50 flex items-center justify-center p-4"
+    <div className="modal-backdrop item-dim fk fixed inset-0 z-50 flex items-center justify-center p-4"
          style={{ background: "rgba(17,24,39,0.55)" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={dlgRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Edit inventory item" : "Add inventory item"} className="w-full max-w-2xl flex flex-col rounded-2xl overflow-hidden"
            style={{
              maxHeight: "92vh",
              background: "var(--surface-elevated)",
-             border: "1px solid rgba(46, 80, 214,0.32)",
-             boxShadow: "0 40px 100px rgba(17,24,39,0.22), 0 0 0 1px rgba(17,24,39,0.04), 0 0 80px rgba(46, 80, 214,0.1)",
+             border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 42%, transparent)",
+             boxShadow: "0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.22), 0 0 0 1px rgb(var(--fl-shade, 16 35 28) / 0.04)",
            }}>
 
         {/* Header */}
-        <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-shrink-0"
-             style={{ background: "linear-gradient(90deg,rgba(46, 80, 214,0.11),rgba(38, 64, 176,0.06))" }}>
+        <div className="fk-dlg-head px-6 py-5 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
           <div>
-            <div className="text-[15px] font-semibold text-slate-900 tracking-tight">{isEdit ? "Edit Inventory Item" : "Add Inventory Item"}</div>
+            <div className="fk-dlg-title text-[15px] font-semibold text-slate-900 tracking-tight">{isEdit ? "Edit Inventory Item" : "Add Inventory Item"}</div>
             <div className="text-[11px] text-slate-400 mt-0.5">Status auto-calculates from stock vs minimum level</div>
           </div>
           <button onClick={onClose} aria-label="Close"
@@ -295,8 +295,9 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
         </div>
 
         {/* Scrollable body */}
-        <div className="flex-1 overflow-y-auto px-6 py-6 space-y-5">
+        <div className="fk-fields flex-1 overflow-y-auto px-6 py-6 space-y-5">
 
+          <div className="fk-sect"><b aria-hidden="true">1</b>Name and code</div>
           {/* Row 1 — Name + Code */}
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -315,6 +316,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             </div>
           </div>
 
+          <div className="fk-sect"><b aria-hidden="true">2</b>Stock, unit and place</div>
           {/* Row 2 — Quantity + Unit */}
           <div className="grid grid-cols-2 gap-4">
             <div>
@@ -351,6 +353,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             </div>
           </div>
 
+          <div className="fk-sect"><b aria-hidden="true">3</b>Checks and alerts</div>
           {/* Row 2d — Critical Item flag + Outward Input Type (migration 026).
               When Critical Item = Yes, BOM Outward will require the operator to
               either tick a confirmation box or enter one serial per unit before
@@ -397,9 +400,9 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
           {computedStatus && (
             <div className="flex items-center justify-between px-4 py-3 rounded-xl"
                  style={{
-                   background: computedStatus === "critical" ? "rgba(239,68,68,0.04)" : computedStatus === "warning" ? "rgba(217, 119, 6,0.04)" : "rgba(46, 80, 214,0.04)",
-                   border: `1px solid ${computedStatus === "critical" ? "rgba(239,68,68,0.3)" : computedStatus === "warning" ? "rgba(217, 119, 6,0.3)" : "rgba(46, 80, 214,0.3)"}`,
-                   boxShadow: computedStatus === "critical" ? "0 0 16px rgba(239,68,68,0.06)" : computedStatus === "warning" ? "0 0 16px rgba(217, 119, 6,0.06)" : "0 0 16px rgba(46, 80, 214,0.06)",
+                   background: computedStatus === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 8%, transparent)" : computedStatus === "warning" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 8%, transparent)" : "color-mix(in srgb, var(--fl-action, #0B5D44) 8%, transparent)",
+                   border: `1px solid ${computedStatus === "critical" ? "color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" : computedStatus === "warning" ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" : "color-mix(in srgb, var(--fl-action, #0B5D44) 39%, transparent)"}`,
+                   boxShadow: computedStatus === "critical" ? "none" : computedStatus === "warning" ? "none" : "none",
                  }}>
               <div>
                 <div className="text-[9px] font-black text-slate-400 uppercase tracking-[0.08em]">Auto-detected status</div>
@@ -427,7 +430,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
               <div className="space-y-1.5 mb-2">
                 {checkPoints.map((cp, i) => (
                   <div key={cpKeys.keyAt(i)} className="flex items-center gap-2 px-3 py-2 rounded-lg"
-                       style={{ background: "rgba(217,119,6,0.06)", border: "1px solid rgba(217,119,6,0.25)" }}>
+                       style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 33%, transparent)" }}>
                     <span className="text-[11px]">✅</span>
                     <span className="flex-1 text-[12px] text-slate-800 leading-snug">{cp}</span>
                     <button type="button" onClick={() => removeCheckPoint(i)}
@@ -444,7 +447,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                      className={inp(false)} />
               <button type="button" onClick={addCheckPoint} disabled={!cpDraft.trim()}
                       className="px-4 rounded-xl text-[12px] font-bold text-white disabled:opacity-40 disabled:cursor-not-allowed flex-shrink-0"
-                      style={{ background: "#2E50D6" }}>+ Add</button>
+                      style={{ background: "var(--fl-action, #0B5D44)" }}>+ Add</button>
             </div>
           </div>
 
@@ -452,7 +455,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
               the photo / drawing upload could not be found while collapsed); ▲ Hide still folds it. */}
           <button type="button" onClick={() => setShowAdvanced((v) => !v)}
                   className="w-full flex items-center justify-between px-4 py-3 rounded-xl text-[12px] font-bold text-slate-700 transition-all"
-                  style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.12)" }}>
+                  style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
             <span><LeadIcon e="⚙️" />Purchase / Vendor / Media details {showAdvanced ? "" : "(optional)"}</span>
             <span className="text-[10px]">{showAdvanced ? "▲ Hide" : "▼ Show"}</span>
           </button>
@@ -489,8 +492,8 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
               <div
                 className="min-h-[44px] w-full bg-slate-50 border rounded-xl px-3 py-2 flex flex-wrap gap-1.5 items-center cursor-text transition-all"
                 style={{
-                  borderColor: dropOpen ? "rgba(46, 80, 214,0.55)" : "var(--border-rim)",
-                  boxShadow:   dropOpen ? "0 0 0 2px rgba(46, 80, 214,0.12)" : "none",
+                  borderColor: dropOpen ? "color-mix(in srgb, var(--fl-action, #0B5D44) 70%, transparent)" : "var(--border-rim)",
+                  boxShadow:   dropOpen ? "0 0 0 2px color-mix(in srgb, var(--fl-action, #0B5D44) 30%, transparent)" : "none",
                 }}
                 onClick={() => { setDropOpen(true); setTimeout(() => vendorSearchRef.current?.focus(), 0); }}
               >
@@ -500,7 +503,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                   return (
                     <span key={link.vendorId}
                           className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-bold flex-shrink-0 max-w-[180px]"
-                          style={{ background: `${rc}18`, border: `1px solid ${rc}38`, color: rc }}>
+                          style={{ background: `color-mix(in srgb, ${rc} 13%, transparent)`, border: `1px solid color-mix(in srgb, ${rc} 31%, transparent)`, color: rc }}>
                       <span className="flex-shrink-0">{roleIcon(link.role)}</span>
                       {vendorRankShort(link.role) && <span className="flex-shrink-0">{vendorRankShort(link.role)}</span>}
                       <span className="truncate">{link.vendorName}</span>
@@ -535,7 +538,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
               {/* Dropdown */}
               {dropOpen && (
                 <div className="absolute left-0 right-0 top-full mt-1 z-20 rounded-xl overflow-hidden overflow-y-auto"
-                     style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.4)", boxShadow: "0 20px 50px rgba(17,24,39,0.18)", maxHeight: 224 }}>
+                     style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 52%, transparent)", boxShadow: "0 20px 50px rgb(var(--fl-shade, 16 35 28) / 0.18)", maxHeight: 224 }}>
                   {vendorList.length === 0 ? (
                     <div className="px-4 py-5 text-center">
                       <div className="text-[11px] text-slate-500 mb-1">No vendors yet.</div>
@@ -574,7 +577,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                           </div>
                           {v.priority && (
                             <span className="text-[8px] font-black px-1.5 py-0.5 rounded-full flex-shrink-0"
-                                  style={{ color: roleColor(v.priority), background: `${roleColor(v.priority)}18`, border: `1px solid ${roleColor(v.priority)}30` }}>
+                                  style={{ color: roleColor(v.priority), background: `color-mix(in srgb, ${roleColor(v.priority)} 13%, transparent)`, border: `1px solid color-mix(in srgb, ${roleColor(v.priority)} 26%, transparent)` }}>
                               {v.priority}
                             </span>
                           )}
@@ -607,7 +610,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                     <div key={link.vendorId}
                          data-vendor-pref-row={link.vendorName} data-vendor-pref-role={link.role}
                          className="flex flex-wrap items-center gap-2 px-3 py-2.5 rounded-xl border"
-                         style={{ background: `${rc}06`, borderColor: `${rc}22` }}>
+                         style={{ background: `color-mix(in srgb, ${rc} 4%, transparent)`, borderColor: `color-mix(in srgb, ${rc} 19%, transparent)` }}>
                       <span className="text-[11px] flex-shrink-0">{roleIcon(link.role)}</span>
                       {/* min width keeps the vendor name readable on a phone: the preference select wraps below it */}
                       <div className="flex-1 min-w-[140px]">
@@ -626,7 +629,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
                         title={vendorRankLabel(link.role)}
                         onChange={(e) => changeRole(link.vendorId, e.target.value)}
                         className="text-[10px] font-bold rounded-lg px-2 py-1 outline-none border flex-shrink-0"
-                        style={{ background: `${rc}14`, color: rc, borderColor: `${rc}40`, fontFamily: "'Inter',system-ui,sans-serif" }}>
+                        style={{ background: `color-mix(in srgb, ${rc} 11%, transparent)`, color: rc, borderColor: `color-mix(in srgb, ${rc} 35%, transparent)`, fontFamily: "'Inter',system-ui,sans-serif" }}>
                         {VENDOR_ROLES.map((r) => <option key={r} value={r}>{vendorRoleOptionLabel(r)}</option>)}
                       </select>
                       <button onClick={() => removeVendorLink(link.vendorId)}
@@ -666,9 +669,9 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-item-media>
               {/* Photo */}
               <div className="flex items-center gap-3 p-3 rounded-xl"
-                   style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
+                   style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                 <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden"
-                     style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--border-rim)" }}>
                   {photo ? <img src={photo} alt="" className="w-full h-full object-cover" /> : <span className="text-xl">📷</span>}
                 </div>
                 <div className="min-w-0 flex-1">
@@ -687,9 +690,9 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
               </div>
               {/* Design / Drawing */}
               <div className="flex items-center gap-3 p-3 rounded-xl"
-                   style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
+                   style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                 <div className="w-12 h-12 rounded-lg flex items-center justify-center flex-shrink-0 overflow-hidden"
-                     style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--border-rim)" }}>
                   {designFile
                     ? (/\.(png|jpe?g|gif|webp|svg)(\?|$)/i.test(designFile) || designFile.startsWith("data:image/")
                         ? <img src={designFile} alt="" className="w-full h-full object-cover" />
@@ -714,7 +717,7 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
             </div>
             {mediaErr && (
               <div className="mt-2 px-3 py-2 rounded-lg text-[11px] text-red-300 break-words"
-                   style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.3)" }}>
+                   style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                 <LeadIcon e="⚠️" />{mediaErr}
               </div>
             )}
@@ -725,25 +728,25 @@ export function AddItemModal({ machines, onSave, onClose, initialValues = null, 
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-200 flex items-center justify-between flex-shrink-0"
-             style={{ background: "#f8f9fb" }}>
+             style={{ background: "var(--fl-bg, #E9EEEA)" }}>
           <div className="text-[10px] text-slate-500">Fields marked <span className="text-red-600">*</span> are required</div>
           <div className="flex gap-2">
             <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
             <button onClick={handleSave} disabled={saving} aria-busy={saving || undefined}
                     className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold rounded-lg px-3 py-1.5 text-white border transition-all duration-200"
                     style={{
-                      background: "linear-gradient(135deg, #2E50D6 0%, #2640B0 100%)",
-                      borderColor: "rgba(38, 64, 176,0.5)",
-                      boxShadow: "0 0 12px rgba(46, 80, 214,0.45), 0 2px 8px rgba(17,24,39,0.08)",
+                      background: "var(--fl-action, #0B5D44)",
+                      borderColor: "color-mix(in srgb, var(--fl-action, #0B5D44) 65%, transparent)",
+                      boxShadow: "0 2px 8px rgb(var(--fl-shade, 16 35 28) / 0.08)",
                     }}
                     onMouseEnter={e => {
-                      e.currentTarget.style.background = "linear-gradient(135deg, #2E50D6 0%, #2640B0 100%)";
-                      e.currentTarget.style.boxShadow = "0 0 22px rgba(38, 64, 176,0.7), 0 0 6px rgba(46, 80, 214,0.4), 0 2px 8px rgba(17,24,39,0.08)";
-                      e.currentTarget.style.borderColor = "rgba(139,160,255,0.7)";
+                      e.currentTarget.style.background = "var(--fl-action, #0B5D44)";
+                      e.currentTarget.style.boxShadow = "0 2px 8px color-mix(in srgb, var(--fl-ink, #10231C) 8%, transparent)";
+                      e.currentTarget.style.borderColor = "var(--fl-action, #0B5D44)";
                     }}
                     onMouseLeave={e => {
-                      e.currentTarget.style.background = "linear-gradient(135deg, #2E50D6 0%, #2640B0 100%)";
-                      e.currentTarget.style.boxShadow = "0 0 12px rgba(46, 80, 214,0.45), 0 2px 8px rgba(17,24,39,0.08)";
+                      e.currentTarget.style.background = "var(--fl-action, #0B5D44)";
+                      e.currentTarget.style.boxShadow = "0 2px 8px color-mix(in srgb, var(--fl-ink, #10231C) 8%, transparent)";
                       e.currentTarget.style.borderColor = "rgba(38, 64, 176,0.5)";
                     }}>
               <SaveLabel busy={saving}><LeadLabel text={isEdit ? "💾 Save Changes" : "💾 Save Item"} /></SaveLabel>

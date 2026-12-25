@@ -1,0 +1,75 @@
+/* FLOW design layer for the Trial Certificate form (2026-12-24). VISUAL ONLY.
+   Styles the form SHELL: dialog, header, step dots, cards, boxes, buttons. The certificate itself
+   (.tc-sheet, the A4 preview and the print) is never touched: every rule below skips it and the
+   whole file is screen-only. No field, step, check or rule changes. Flat paper, 1.5px lines,
+   6px sheets / 4px controls, Archivo title, one filled main action, spring press.
+   Only transform and opacity animate; all motion is off under reduced motion and lite mode. */
+:root {
+  --ftc-ink: var(--fl-ink, #10231C); --ftc-muted: var(--fl-muted, #4C6057); --ftc-line: var(--fl-line, #C3CFC7);
+  --ftc-surface: var(--fl-surface, #FBFCFB); --ftc-sunk: var(--fl-sunk, #DCE4DE); --ftc-bg: var(--fl-bg, #E9EEEA);
+  --ftc-action: var(--fl-action, #0B5D44); --ftc-on-action: var(--fl-on-action, #FFFFFF);
+  --ftc-display: var(--fl-display, "Archivo Variable", "Archivo", "Inter", system-ui, sans-serif);
+  --ftc-spring: var(--fl-spring, cubic-bezier(.34, 1.56, .64, 1)); --ftc-out: var(--fl-out, cubic-bezier(.16, 1, .3, 1));
+  --ftc-r: var(--fl-r, 6px); --ftc-r-sm: var(--fl-r-sm, 4px);
+}
+:root[data-theme="dark"] {
+  --ftc-ink: var(--fl-ink, #EDF3EE); --ftc-muted: var(--fl-muted, #A0B5AA); --ftc-line: var(--fl-line, #2C463C);
+  --ftc-surface: var(--fl-surface, #162A23); --ftc-sunk: var(--fl-sunk, #0A1512); --ftc-bg: var(--fl-bg, #0D1B17);
+  --ftc-action: var(--fl-action, #FFB31A); --ftc-on-action: var(--fl-on-action, #2B1C00);
+}
+@media screen {
+  /* backdrop: plain dim, no blur */
+  html body:not(#f#l) .tc-form { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-color: rgb(6 16 12 / .62) !important; }
+  /* the sheet */
+  html body:not(#f#l) .tc-form > [role="dialog"] { background-color: var(--ftc-surface) !important; border: 1.5px solid var(--ftc-line) !important; border-radius: var(--ftc-r) !important; box-shadow: 0 24px 60px rgb(6 16 12 / .28) !important; }
+  html body:not(#f#l) .tc-form > [role="dialog"] > header { background-color: var(--ftc-surface) !important; border-bottom: 1.5px solid var(--ftc-line) !important; }
+  html body:not(#f#l) .tc-form > [role="dialog"] > footer { background-color: var(--ftc-surface) !important; border-top: 1.5px solid var(--ftc-line) !important; }
+  html body:not(#f#l) .tc-form > [role="dialog"] > header > div:first-child > div:first-child { font-family: var(--ftc-display); font-weight: 800 !important; font-size: clamp(20px, 2.2vw, 26px) !important; letter-spacing: -.02em !important; line-height: 1.05 !important; color: var(--ftc-ink) !important; }
+  html body:not(#f#l) .tc-form > [role="dialog"] > header > div:first-child > div:first-child + div { font-size: 13px !important; color: var(--ftc-muted) !important; margin-top: 5px !important; }
+  /* body paper + cards */
+  html:not([data-theme="dark"]) body:not(#f#l) .tc-form > [role="dialog"] > .bg-slate-50 { background-color: var(--ftc-bg) !important; }
+  html:not([data-theme="dark"]) body:not(#f#l) .tc-form .rounded-xl.border.bg-white:not(.tc-sheet, .tc-sheet *) { background-color: var(--ftc-surface) !important; }
+  html body:not(#f#l) .tc-form .rounded-xl.border:not(.tc-sheet, .tc-sheet *) { border-width: 1.5px !important; border-color: var(--ftc-line) !important; border-radius: var(--ftc-r) !important; box-shadow: none !important; }
+  /* section heads: plain words, not small capitals */
+  html body:not(#f#l) .tc-form .uppercase.font-black[class*="tracking-[0.12em]"]:not(.tc-sheet *) { text-transform: none !important; letter-spacing: -.01em !important; font-family: var(--ftc-display); font-weight: 800 !important; font-size: 17px !important; color: var(--ftc-ink) !important; }
+  html body:not(#f#l) .tc-form .uppercase.font-black[class*="tracking-[0.12em]"]:not(.tc-sheet *) + .h-px { height: 1.5px !important; background-color: var(--ftc-line) !important; }
+  html body:not(#f#l) .tc-form th.uppercase:not(.tc-sheet *) { text-transform: none !important; letter-spacing: 0 !important; font-size: 12px !important; font-weight: 600 !important; }
+  html body:not(#f#l) .tc-form .text-\[11px\].font-semibold.text-slate-600:not(.tc-sheet *) { font-size: 13px !important; }
+  html body:not(#f#l) .tc-form :is(.text-\[10px\], .text-\[11px\]):not(.tc-sheet *) { font-size: 12px !important; }
+  /* controls */
+  html body:not(#f#l) .tc-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea, .rounded-md, .rounded-lg):not(.tc-sheet, .tc-sheet *) { border-radius: var(--ftc-r-sm) !important; }
+  html body:not(#f#l) .tc-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(.tc-sheet *) { border-width: 1.5px !important; font-size: 14px !important; box-shadow: none !important; }
+  html body:not(#f#l) .tc-form :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea):not(.tc-sheet *):focus-visible { outline: 2px solid var(--ftc-action) !important; outline-offset: 1px !important; border-color: var(--ftc-action) !important; }
+  html body:not(#f#l) .tc-form input[type="checkbox"] { accent-color: var(--ftc-action); }
+  /* buttons: one filled main action, the rest quiet outlines */
+  html body:not(#f#l) .tc-form button:not(.tc-sheet *) { transition: transform .35s var(--ftc-spring), background-color .2s, opacity .2s !important; }
+  html body:not(#f#l) .tc-form button.bg-slate-900:not(.tc-sheet *) { background-color: var(--ftc-action) !important; color: var(--ftc-on-action) !important; border-radius: var(--ftc-r-sm) !important; font-size: 14px !important; min-height: 40px; box-shadow: none !important; }
+  html body:not(#f#l) .tc-form button.bg-white.border-slate-300:not(.tc-sheet *) { background-color: transparent !important; color: var(--ftc-ink) !important; border: 1.5px solid var(--ftc-line) !important; border-radius: var(--ftc-r-sm) !important; font-size: 14px !important; min-height: 40px; }
+  html body:not(#f#l) .tc-form button:not(:disabled):active { transform: scale(.96); }
+  html body:not(#f#l) .tc-form button:focus-visible { outline: 2px solid var(--ftc-action) !important; outline-offset: 2px !important; }
+  @media (hover: hover) {
+    html body:not(#f#l) .tc-form button.bg-white.border-slate-300:not(:disabled):hover { background-color: var(--ftc-sunk) !important; }
+    html body:not(#f#l) .tc-form button.bg-slate-900:not(:disabled):hover { opacity: .9; }
+  }
+  /* the two-step marker in the header */
+  html body:not(#f#l) .tc-form > [role="dialog"] > header .rounded-full { border-radius: var(--ftc-r-sm) !important; }
+  /* phone step bar */
+  html body:not(#f#l) .tc-form [data-tc-step-title] { font-family: var(--ftc-display); font-weight: 800 !important; letter-spacing: -.02em !important; }
+  /* entrance: the sheet springs in, the first cards rise */
+  @keyframes ftc-dlg { from { opacity: 0; transform: translateY(18px) scale(.975); } to { opacity: 1; transform: none; } }
+  @keyframes ftc-rise { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: no-preference) {
+    html:not(.wu-lite) body:not(#f#l) .tc-form > [role="dialog"] { animation: ftc-dlg .42s var(--ftc-out) backwards !important; }
+    html:not(.wu-lite) body:not(#f#l) .tc-form > [role="dialog"] > .overflow-y-auto > :nth-child(-n+4) { animation: ftc-rise .5s var(--ftc-out) backwards; }
+    html:not(.wu-lite) body:not(#f#l) .tc-form > [role="dialog"] > .overflow-y-auto > :nth-child(1) { animation-delay: 80ms; }
+    html:not(.wu-lite) body:not(#f#l) .tc-form > [role="dialog"] > .overflow-y-auto > :nth-child(2) { animation-delay: 140ms; }
+    html:not(.wu-lite) body:not(#f#l) .tc-form > [role="dialog"] > .overflow-y-auto > :nth-child(3) { animation-delay: 200ms; }
+    html:not(.wu-lite) body:not(#f#l) .tc-form > [role="dialog"] > .overflow-y-auto > :nth-child(4) { animation-delay: 260ms; }
+  }
+  @media (prefers-reduced-motion: reduce) { html body:not(#f#l) .tc-form button { transition: none !important; transform: none !important; } }
+  html.wu-lite body:not(#f#l) .tc-form button { transition: none !important; transform: none !important; }
+  @media (max-width: 639.98px) {
+    html body:not(#f#l) .tc-form[data-tc-fill] > [role="dialog"] { border: 0 !important; border-radius: 0 !important; }
+    html body:not(#f#l) .tc-form button:is(.bg-slate-900, .bg-white.border-slate-300):not(.tc-sheet *) { min-height: 48px; }
+  }
+}

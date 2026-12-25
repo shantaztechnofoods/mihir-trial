@@ -483,6 +483,130 @@
   .lg-form.is-shake, .lg-input.is-bad { animation: none !important; }
 }
 
+/* ── LOGIN · FLOW (2026-12-24) ────────────────────────────────────────────────
+   Same screen, same fields, same logo intro: a flat deep-green scene with a band
+   of printed tiles, and the form straight on calm paper (no glass card, no blur,
+   no glow). Kept inside the LOGIN section on purpose: the build copies this
+   section into index.html (scripts/vite-login-boot.mjs), so the first paint and
+   the live screen are the same look. Colours are literal here because that copy
+   paints before the app stylesheet (and its tokens) arrives. */
+@media screen {
+  .lg-root {
+    --lg-bg: #E9EEEA; --lg-surface: #FBFCFB; --lg-ink: #10231C; --lg-muted: #4C6057; --lg-line: #C3CFC7; --lg-field: #7C9086;
+    --lg-action: #0B5D44; --lg-action-hov: #094D38; --lg-on-action: #FFFFFF; --lg-ring: rgba(11, 93, 68, .28);
+    --lg-bad: #B93420; --lg-bad-wash: #F6DAD3; --lg-warn: #8A5A00; --lg-warn-wash: #FFE9B8; --lg-stage: #10231C;
+    --lg-out: cubic-bezier(.2, .85, .25, 1);
+    --lg-spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.105 24.3%, 1.11, 1.1 29.9%, 1.08 32.8%, 1.03 39.6%, 1.01 43.1%, .991, .985 51%, .99 57.1%, .998 69.8%, 1);
+    --lg-display: Archivo, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    color-scheme: light; background: var(--lg-bg); color: var(--lg-ink);
+    grid-template-rows: minmax(250px, 40dvh) 1fr auto;
+  }
+  :root[data-theme="dark"] .lg-root {
+    --lg-bg: #0D1B17; --lg-surface: #162A23; --lg-ink: #EDF3EE; --lg-muted: #A0B5AA; --lg-line: #2C463C; --lg-field: #5E7A6E;
+    --lg-action: #FFB31A; --lg-action-hov: #FFC247; --lg-on-action: #2B1C00; --lg-ring: rgba(255, 179, 26, .34);
+    --lg-bad: #FF8A73; --lg-bad-wash: #46211A; --lg-warn: #FFC95C; --lg-warn-wash: #3A3212; --lg-stage: #10231C;
+    color-scheme: dark;
+  }
+  .lg-root .lg-stage { background: var(--lg-stage); }
+  .lg-root :is(.lg-spot, .lg-grain, .lg-vignette) { display: none; }
+  .lg-root :is(.lg-logo2d svg, svg.lg-logo2d) { filter: none; }
+  @keyframes lg-logo-flow { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+  .lg-root .lg-logo2d { animation-name: lg-logo-flow; animation-timing-function: var(--lg-out); }
+
+  /* the printed tiles */
+  .lg-mural { --t: 12.5vw; position: absolute; left: 0; right: 0; top: calc(max(250px, 40dvh) - var(--t)); height: var(--t); z-index: 1; overflow: hidden;
+    display: grid; grid-auto-flow: column; grid-auto-columns: var(--t); grid-template-rows: var(--t); }
+  .lg-tile { background: var(--c); animation: lg-tile .6s var(--lg-out) backwards; animation-delay: calc(var(--i) * 28ms + 150ms); }
+  .lg-tile svg { display: block; width: 100%; height: 100%; transform: rotate(calc(var(--r) * 90deg)); transition: transform .9s var(--lg-spring); }
+  @media (hover: hover) { .lg-tile:hover svg { transform: rotate(calc(var(--r) * 90deg + 90deg)); } }
+  .lg-tile .k1 { fill: var(--p1); } .lg-tile .k2 { fill: var(--p2); } .lg-tile .k3 { fill: var(--cf); }
+  @keyframes lg-tile { from { transform: scale(0) rotate(-90deg); } }
+  .lg-c0 { --c: #C93A22; --cf: #FFFFFF; --p1: #FFB31A; --p2: #7A1F2E; }
+  .lg-c1 { --c: #FFB31A; --cf: #2B1C00; --p1: #C93A22; --p2: #FBFCFB; }
+  .lg-c2 { --c: #0B5D44; --cf: #FFFFFF; --p1: #FFB31A; --p2: #8CC7E8; }
+  .lg-c3 { --c: #8CC7E8; --cf: #0A2A3D; --p1: #0F4C5C; --p2: #FBFCFB; }
+  .lg-c4 { --c: #F4A6B4; --cf: #43101D; --p1: #C93A22; --p2: #0B5D44; }
+  .lg-c5 { --c: #0F4C5C; --cf: #FFFFFF; --p1: #F4A6B4; --p2: #FFB31A; }
+  .lg-c6 { --c: #B5C334; --cf: #222703; --p1: #0B5D44; --p2: #FBFCFB; }
+  .lg-c7 { --c: #7A1F2E; --cf: #FFFFFF; --p1: #F4A6B4; --p2: #C93A22; }
+
+  /* the form sits straight on the paper */
+  .lg-root .lg-panel { background: var(--lg-bg); padding: 28px 20px 8px; }
+  .lg-root .lg-card {
+    overflow: visible; max-width: 440px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--lg-ink);
+    -webkit-backdrop-filter: none; backdrop-filter: none; animation: lg-card-flow .7s var(--lg-out) .12s backwards;
+  }
+  @keyframes lg-card-flow { from { opacity: .01; transform: translateY(28px); } }
+  .lg-root .lg-card::before { display: none; }
+  .lg-root .lg-card-head { margin-bottom: 26px; }
+  .lg-root .lg-eyebrow { font: 700 13px/1.2 var(--font-ui); letter-spacing: .02em; text-transform: none; color: var(--lg-muted); margin-bottom: 12px; }
+  .lg-root .lg-title { font-family: var(--lg-display); font-weight: 800; font-stretch: 100%; font-size: clamp(36px, 9vw, 44px); line-height: 1; letter-spacing: -.03em; color: var(--lg-ink); }
+  .lg-root .lg-sub { margin-top: 12px; font-size: 16px; color: var(--lg-muted); }
+  .lg-root .lg-form { gap: 18px; }
+  .lg-root .lg-label { font-size: 15px; font-weight: 650; color: var(--lg-ink); margin-bottom: 6px; }
+  /* :not(#_) — index.css paints every input white with !important; the login keeps its own paper */
+  .lg-root input.lg-input:not(#_) {
+    height: 50px; border-radius: 4px !important; background: var(--lg-surface) !important; color: var(--lg-ink) !important; border: 1.5px solid var(--lg-field) !important; box-shadow: none;
+    transition: border-color .2s var(--lg-out), box-shadow .2s var(--lg-out);
+  }
+  .lg-root .lg-input::placeholder { color: var(--lg-muted); opacity: .85; }
+  .lg-root :is(.lg-field.is-focus input.lg-input, input.lg-input:focus):not(#_) { border-color: var(--lg-action) !important; box-shadow: 0 0 0 3px var(--lg-ring) !important; }
+  .lg-root input.lg-input.is-bad:not(#_) { border-color: var(--lg-bad) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--lg-bad) 28%, transparent) !important; }
+  .lg-root .lg-eye { border-radius: 4px; color: var(--lg-muted); transition: color .2s; }
+  .lg-root .lg-eye:hover { color: var(--lg-ink); }
+  .lg-root .lg-eye:focus-visible, .lg-root .lg-submit:focus-visible, .lg-root .lg-link:focus-visible, .lg-root .lg-retry:focus-visible { outline: 3px solid var(--lg-action); outline-offset: 2px; }
+  .lg-root .lg-error { border-radius: 4px; border: 0; background: var(--lg-bad-wash); color: var(--lg-ink); font-size: 14px; padding: 12px 14px; }
+  .lg-root .lg-error-icon { color: var(--lg-bad); }
+  .lg-root .lg-error-title { color: var(--lg-ink); font-weight: 700; }
+  .lg-root .lg-error-hint { color: var(--lg-ink); opacity: .86; font-size: 14px; }
+  .lg-root .lg-error.is-warn { background: var(--lg-warn-wash); border: 0; color: var(--lg-ink); }
+  .lg-root .lg-error.is-warn .lg-error-icon { color: var(--lg-warn); }
+  .lg-root .lg-error.is-warn :is(.lg-error-title, .lg-error-hint) { color: var(--lg-ink); }
+  .lg-root .lg-caps { color: var(--lg-warn); font-size: 14px; font-weight: 650; }
+  .lg-root .lg-caps svg { color: var(--lg-warn); }
+  .lg-root .lg-remember { color: var(--lg-muted); font-size: 14px; }
+  .lg-root .lg-link { color: var(--lg-action); border-radius: 4px; font-weight: 700; }
+  :root[data-theme="dark"] .lg-root .lg-link { color: var(--lg-action); }
+  .lg-root .lg-link:hover { color: var(--lg-ink); }
+  .lg-root .lg-notice { border-radius: 4px; border: 0; background: var(--lg-warn-wash); color: var(--lg-ink); font-size: 14px; padding: 12px 14px; }
+  .lg-root .lg-submit {
+    margin-top: 4px; height: 52px; border-radius: 4px; background: var(--lg-action); color: var(--lg-on-action); box-shadow: none;
+    font: 700 17px/1 var(--font-ui); transition: transform .35s var(--lg-spring), background-color .2s;
+  }
+  .lg-root .lg-submit:hover { background: var(--lg-action-hov); }
+  @media (hover: hover) { .lg-root .lg-submit:not(:disabled):hover { transform: translateY(-2px); } .lg-root .lg-submit:not(:disabled):hover svg { transform: translateX(4px); } }
+  .lg-root .lg-submit:not(:disabled):active { transform: scale(.96); transition-duration: .08s; }
+  .lg-root .lg-submit svg { transition: transform .4s var(--lg-spring); }
+  .lg-root .lg-spin { border-color: color-mix(in srgb, var(--lg-on-action) 35%, transparent); border-top-color: var(--lg-on-action); }
+  .lg-root .lg-foot { margin-top: 18px; font-size: 14px; color: var(--lg-muted); }
+  .lg-root .lg-made { background: var(--lg-bg); padding-top: 20px; }
+  .lg-root .lg-india { border-radius: 4px; color: var(--lg-muted); background: transparent; border: 1.5px solid var(--lg-line); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .lg-root .made-in-india .india-flag { box-shadow: 0 0 0 1px var(--lg-line); }
+
+  @media (min-width: 1024px) {
+    .lg-root { grid-template-rows: 1fr; }
+    .lg-mural { --t: clamp(76px, 7.4vw, 128px); top: auto; bottom: 0; right: max(400px, 34vw); }
+    .lg-root .lg-panel { padding: 32px clamp(28px, 4vw, 64px); justify-content: center; }
+    .lg-root .lg-card { padding: 0; border-radius: 0; max-width: 400px; }
+    .lg-root .lg-title { font-size: clamp(44px, 4.2vw, 60px); }
+    .lg-root .lg-made { background: transparent; left: 28px; bottom: auto; top: 24px; }
+    .lg-root .lg-india { color: #C7D4CC; border-color: rgba(237, 243, 238, .22); }
+    .lg-root .made-in-india .india-flag { box-shadow: 0 0 0 1px rgba(255, 255, 255, .22); }
+  }
+  @media (max-width: 1023px) and (max-height: 700px) {
+    .lg-root .lg-panel { padding-top: 18px; }
+    .lg-root .lg-card { padding: 0; }
+    .lg-root .lg-card-head { margin-bottom: 14px; }
+    .lg-root .lg-title { font-size: 30px; }
+    .lg-root .lg-form { gap: 12px; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lg-root .lg-card, .lg-root .lg-logo2d, .lg-tile { animation: none !important; }
+  .lg-tile svg, .lg-root .lg-submit, .lg-root .lg-submit svg { transition: none !important; }
+  .lg-root .lg-submit:hover, .lg-root .lg-submit:active, .lg-root .lg-submit:hover svg { transform: none !important; }
+}
+
 /* ═══ STAFF MACHINE TRACKER (phone first) ═════════════════════════════════ */
 @media screen {
   .mt-premium { background: var(--canvas) !important; }

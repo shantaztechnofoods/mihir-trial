@@ -18,6 +18,7 @@ import { TcVideoGate, TcVideoPanel } from "./TcVideoGate.jsx";   // 2026-12-14 (
 import { tvCanReplace, tvCertWithVideo, tvExisting, tvGateOn, tvSkipRecord, tvSkipText, tvTargetIds, tvValid } from "./trialVideoRules.js";
 import { trialVideoServerOn } from "./trialVideoUpload.js";
 import { tcGridKeyDown } from "./tcGridNav.js";
+import "./flow-tc.css";   // 2026-12-24: FLOW design layer (visual only, screen only): form shell; the A4 certificate sheet is not touched
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
 export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null, canUploadVideo = null }) {   // canUploadVideo: 2026-12-21 (owner 15:09) Replace video — the upload gate (canFinishTransfer)

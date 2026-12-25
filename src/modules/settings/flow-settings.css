@@ -1,0 +1,149 @@
+/* Settings in the FLOW design language (2026-12-24). LOOK + LAYOUT ONLY: every setting, tab,
+   button and save path is the same. What changed for the eye:
+   - "On this device" is three small cards, one idea each (Appearance, Tap vibration, Festival).
+   - The sections are a list on the left (wide screens); the chosen one is marked by a pill
+     that slides. On narrow screens the same list wraps as chips.
+   - Each section is one flat card with a big plain title.
+   - Save state is obvious: an amber "Unsaved changes" tag next to the one solid Save button.
+   Flat surfaces, 1.5px lines, 6px / 4px corners, no blur, no gradient. Motion is transform +
+   opacity only and stops under reduced motion and lite mode. Tokens carry literal fallbacks. */
+
+.st-flow {
+  --sf-bg: var(--fl-bg, #E9EEEA); --sf-surface: var(--fl-surface, #FBFCFB); --sf-sunk: var(--fl-sunk, #DCE4DE);
+  --sf-ink: var(--fl-ink, #10231C); --sf-muted: var(--fl-muted, #4C6057); --sf-line: var(--fl-line, #C3CFC7);
+  --sf-action: var(--fl-action, #0B5D44); --sf-on-action: var(--fl-on-action, #FFFFFF);
+  --sf-amber: var(--fl-amber, #FFB31A); --sf-on-amber: var(--fl-on-amber, #2B1C00);
+  --sf-stuck: var(--fl-stuck, #B93420); --sf-stuck-wash: var(--fl-stuck-wash, #F6DAD3); --sf-wash: var(--fl-action-wash, #D5E6DD);
+  --sf-out: var(--fl-out, cubic-bezier(.2,.85,.25,1)); --sf-spring: var(--fl-spring, cubic-bezier(.3,1.4,.5,1));
+  --sf-display: var(--fl-display, Archivo, Inter, system-ui, sans-serif);
+  /* the Save button reads these (inline style in SettingsPage.jsx) */
+  --st-saveBg: var(--sf-action); --st-saveTx: var(--sf-on-action); --st-saveBorder: 0; --st-saveShadow: none;
+  --st-okBg: var(--sf-wash); --st-okTx: var(--sf-ink); --st-okBorder: 0;
+  --st-tabTx: var(--sf-bg); --st-tabMuted: var(--sf-muted); --st-tabWash: transparent; --st-tabLine: transparent;
+  background: var(--sf-bg); color: var(--sf-ink);
+}
+:root[data-theme="dark"] .st-flow {
+  --sf-bg: var(--fl-bg, #0D1B17); --sf-surface: var(--fl-surface, #162A23); --sf-sunk: var(--fl-sunk, #0A1512);
+  --sf-ink: var(--fl-ink, #EDF3EE); --sf-muted: var(--fl-muted, #A0B5AA); --sf-line: var(--fl-line, #2C463C);
+  --sf-action: var(--fl-action, #FFB31A); --sf-on-action: var(--fl-on-action, #2B1C00);
+  --sf-stuck: var(--fl-stuck, #FF8A73); --sf-stuck-wash: var(--fl-stuck-wash, #46211A); --sf-wash: var(--fl-action-wash, #3A3212);
+}
+
+@keyframes sf-rise { from { opacity: 0; transform: translateY(28px); } }
+@keyframes sf-pop { from { transform: scale(0); } }
+
+/* ── Save state ── */
+html body .st-flow .st-unsaved {
+  display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px !important; border-radius: 3px !important;
+  background: var(--sf-amber) !important; color: var(--sf-on-amber) !important; border: 0 !important; font-size: 13px !important; font-weight: 750 !important;
+  animation: sf-pop .5s var(--sf-spring) backwards;
+}
+html body .st-flow .st-save { min-height: 44px; padding: 0 20px !important; border-radius: 4px !important; font-size: 15px !important; font-weight: 650 !important; }
+html body .st-flow .st-error { margin: 16px 24px 0; border-radius: 6px !important; background: var(--sf-stuck-wash) !important; border: 0 !important; border-left: 4px solid var(--sf-stuck) !important; animation: sf-rise .45s var(--sf-out) backwards; }
+html body .st-flow .st-error .text-red-200 { color: var(--sf-ink) !important; font-size: 14px !important; }
+html body .st-flow .st-error :is(.text-slate-400, .text-slate-500) { color: var(--sf-muted) !important; font-size: 13px !important; }
+html body .st-flow .st-error button { width: 44px; height: 44px; margin: -8px -8px 0 0; border-radius: 4px; color: var(--sf-ink) !important; }
+
+/* Data health row lines up with the cards below it */
+html body .st-flow > [data-health-card="row"] { max-width: min(1352px, calc(100% - 48px)); width: calc(100% - 48px); margin: 16px 24px 0; border-radius: 6px !important; border: 1.5px solid var(--sf-line) !important; background: var(--sf-surface); min-height: 48px; transition: transform .35s var(--sf-spring); }
+html body .st-flow > [data-health-card="row"] > span { font-size: 14px !important; }
+@media (hover: hover) { html body .st-flow > [data-health-card="row"]:hover { transform: translateY(-2px); } }
+
+/* ── On this device: three cards, one idea each ── */
+html body .st-flow .st-device-wrap { max-width: 1400px; padding-top: 16px; }
+html body .st-flow .st-device { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; background: transparent !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; border-radius: 0 !important; }
+html body .st-flow .st-dev-item {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 16px; border-radius: 6px;
+  background: var(--sf-surface); border: 1.5px solid var(--sf-line); animation: sf-rise .55s var(--sf-out) backwards;
+}
+html body .st-flow .st-dev-item:nth-child(2) { animation-delay: 60ms; } html body .st-flow .st-dev-item:nth-child(3) { animation-delay: 120ms; }
+html body .st-flow .st-dev-title { font-size: 15px !important; font-weight: 700 !important; color: var(--sf-ink) !important; }
+html body .st-flow .st-dev-help { font-size: 13px !important; line-height: 1.4; color: var(--sf-muted) !important; margin-top: 3px !important; }
+html body .st-flow .st-seg { padding: 4px !important; border-radius: 4px !important; background: var(--sf-sunk) !important; border: 0 !important; }
+html body .st-flow .st-seg-btn { min-height: 36px; border-radius: 2px !important; color: var(--sf-muted); background: transparent; font-size: 14px !important; transition: transform .35s var(--sf-spring), background-color .25s, color .25s; }
+html body .st-flow .st-seg-btn[aria-checked="true"] { background: var(--sf-ink) !important; color: var(--sf-bg) !important; box-shadow: none !important; }
+html body .st-flow .st-seg-btn:active { transform: scale(.94); }
+
+/* ── Sections list + the chosen section ── */
+html body .st-flow .st-body { max-width: 1400px; }
+html body .st-flow .st-rail { max-width: none; padding-top: 22px; }
+.st-flow .st-rail-title { font-size: 13px; font-weight: 650; color: var(--sf-muted); margin-bottom: 8px; }
+html body .st-flow .settings-tabs { border-bottom: 0 !important; gap: 6px; row-gap: 6px; flex-wrap: wrap; overflow: visible !important; }
+html body .st-flow .settings-tabs > .st-tab {
+  position: relative; z-index: 1; min-height: 44px; margin: 0 !important; padding: 0 14px !important; border-radius: 4px !important; border: 0 !important;
+  display: flex; align-items: center; gap: 2px; line-height: 1.25;
+  background: transparent !important; color: var(--sf-ink) !important; font-size: 14px !important; font-weight: 650 !important; text-align: left;
+  box-shadow: inset 0 0 0 1.5px var(--sf-line); transition: color .25s, transform .35s var(--sf-spring) !important;
+}
+html body .st-flow .settings-tabs > .st-tab svg { transition: transform .4s var(--sf-spring); }
+@media (hover: hover) { html body .st-flow .settings-tabs > .st-tab:not(.is-on):hover svg { transform: translateX(3px); } }
+html body .st-flow .settings-tabs > .st-tab:active { transform: scale(.96); }
+html body .st-flow .settings-tabs > .st-tab.is-on { color: var(--sf-bg) !important; box-shadow: none; background: var(--sf-ink) !important; }
+/* with the sliding pill in place, the pill paints the ink; the button stays clear above it */
+html body .st-flow .settings-tabs.wu-tabs > .st-tab.is-on { background: transparent !important; }
+html:not(#_):not(#__) body .st-flow .settings-tabs > .wu-tab-ind--pill { background: var(--sf-ink) !important; border-radius: 4px !important; box-shadow: none !important; z-index: 0; }
+
+html body .st-flow .st-content { max-width: 1100px; animation: sf-rise .5s var(--sf-out) backwards; }
+
+@media (min-width: 1180px) {
+  html body .st-flow .st-body { display: grid; grid-template-columns: 276px minmax(0, 1fr); align-items: start; }
+  html body .st-flow .st-rail { position: sticky; top: 84px; padding-right: 0; }
+  html body .st-flow .settings-tabs { flex-direction: column; flex-wrap: nowrap; gap: 2px; row-gap: 2px; }
+  html body .st-flow .settings-tabs > .st-tab { width: 100%; box-shadow: none; white-space: normal !important; }
+  @media (hover: hover) { html body .st-flow .settings-tabs > .st-tab:not(.is-on):hover { background: var(--sf-sunk) !important; } }
+  html body .st-flow .st-content { padding-top: 22px; }
+}
+
+/* ── One section = one flat card with a big plain title ── */
+html body .st-flow .st-section { background: var(--sf-surface) !important; border: 1.5px solid var(--sf-line) !important; border-radius: 6px !important; box-shadow: none !important; }
+html body .st-flow .st-section + .st-section, html body .st-flow .st-content > * + * { margin-top: 16px; }
+html body .st-flow .st-section-head { background: transparent !important; border-bottom: 1.5px solid var(--sf-line) !important; padding: 18px 24px !important; gap: 12px; }
+html body .st-flow .st-section-ico { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50% 50% 50% 0; background: var(--sf-ink); color: var(--sf-bg); flex: none; }
+html body .st-flow .st-section-title { font-family: var(--sf-display); font-size: clamp(20px, 2vw, 26px) !important; font-weight: 800 !important; letter-spacing: -.02em; line-height: 1.05; color: var(--sf-ink) !important; }
+html body .st-flow .st-section-body { padding: 20px 24px 24px !important; }
+
+/* switches: the knob springs across */
+html body .st-flow .st-toggle { border-bottom: 1.5px solid var(--sf-line) !important; padding: 16px 0 !important; gap: 16px; }
+html body .st-flow .st-toggle:last-child { border-bottom: 0 !important; }
+html body .st-flow .st-toggle > div > div:first-child { font-size: 15px !important; font-weight: 650 !important; color: var(--sf-ink) !important; }
+html body .st-flow .st-toggle > div > div + div { font-size: 13px !important; color: var(--sf-muted) !important; margin-top: 3px !important; }
+html body .st-flow .st-switch { width: 48px !important; height: 28px !important; border: 0 !important; background: var(--sf-line) !important; transition: background-color .25s; }
+html body .st-flow .st-switch[aria-checked="true"] { background: var(--sf-action) !important; }
+html body .st-flow .st-knob { top: 4px !important; left: 4px; width: 20px !important; height: 20px !important; background: var(--sf-surface); box-shadow: none !important; transition: transform .45s var(--sf-spring); }
+html body .st-flow .st-switch[aria-checked="true"] .st-knob { transform: translateX(20px); background: var(--sf-on-action); }
+
+/* calm corners and lines for everything inside the sections */
+html body .st-flow .st-content :is(.rounded-2xl, .rounded-xl, .rounded-lg):not(.rounded-full) { border-radius: 6px !important; }
+html body .st-flow .st-content :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea) { border-radius: 4px !important; }
+html body .st-flow .dept-head-list { border: 1.5px solid var(--sf-line); border-radius: 6px; background: var(--sf-surface); }
+html body .st-flow .dept-head-row + .dept-head-row { border-top: 1.5px solid var(--sf-line); }
+
+/* ── Phone ── */
+@media (max-width: 767.98px) {
+  /* phone: the company settings come first; "On this device" follows them */
+  html body .st-flow { display: flex; flex-direction: column; }
+  html body .st-flow > * { flex: none; }
+  html body .st-flow > .st-device-wrap { order: 5; padding-bottom: 28px; }
+  html body .st-flow > [data-health-card="row"] { width: calc(100% - 32px); max-width: none; margin: 12px 16px 0; }
+  html body .st-flow .st-device-wrap { padding-left: 16px; padding-right: 16px; }
+  html body .st-flow .st-rail { padding: 18px 16px 0; }
+  html body .st-flow .st-content { padding-left: 16px; padding-right: 16px; }
+  html body .st-flow .st-error { margin: 12px 16px 0; }
+  html body .st-flow .settings-tabs > .st-tab { white-space: normal !important; line-height: 1.25; padding: 8px 12px !important; }
+  html body .st-flow .st-section-head { padding: 16px !important; }
+  html body .st-flow .st-section-body { padding: 16px !important; }
+  html body .st-flow .st-seg-btn { min-height: 44px; }
+  html body .st-flow .st-switch { width: 52px !important; height: 30px !important; }
+  html body .st-flow .st-knob { width: 22px !important; height: 22px !important; }
+  html body .st-flow .st-switch[aria-checked="true"] .st-knob { transform: translateX(22px); }
+  /* a 44px tap area around the switch without growing it */
+  html body .st-flow .st-switch::after { content: ""; position: absolute; inset: -8px -4px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-flow :is(.st-unsaved, .st-error, .st-dev-item, .st-content) { animation: none !important; }
+  .st-flow :is(.st-seg-btn, .st-tab, .st-tab svg, .st-knob, .st-switch) { transition: none !important; }
+  .st-flow :is(.st-seg-btn, .st-tab):active, .st-flow .st-tab:hover svg { transform: none !important; }
+}
+:root.wu-lite .st-flow :is(.st-unsaved, .st-error, .st-dev-item, .st-content) { animation: none !important; }
+:root.wu-lite .st-flow :is(.st-seg-btn, .st-tab, .st-tab svg, .st-knob) { transition: none !important; }

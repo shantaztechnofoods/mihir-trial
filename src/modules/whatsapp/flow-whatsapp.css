@@ -1,0 +1,201 @@
+/* src/modules/whatsapp/flow-whatsapp.css — WhatsApp in the FLOW design language (2026-12-24).
+   Look and motion only; every tab, button, field and word is the same. The --wa-* tokens of
+   whatsapp.css are pointed at Flow (so its rules follow, light and dark), then the parts are
+   shaped: a segmented tab bar, a flat chat list with tailed avatars, a paper thread with tailed
+   bubbles (theirs in sunk paper, ours in the action colour), a composer, flat setting cards.
+   Motion: panes rise in, the active tab's pill grows, rows wipe on hover, bubbles spring in,
+   buttons lift and press. Transform + opacity only; off under prefers-reduced-motion and html.wu-lite. */
+
+@media screen {
+  html body .wa-root.wa-root {
+    --w-bg: var(--fl-bg, #E9EEEA); --w-surface: var(--fl-surface, #FBFCFB); --w-sunk: var(--fl-sunk, #DCE4DE);
+    --w-ink: var(--fl-ink, #10231C); --w-muted: var(--fl-muted, #4C6057); --w-line: var(--fl-line, #C3CFC7);
+    --w-action: var(--fl-action, #0B5D44); --w-on-action: var(--fl-on-action, #FFFFFF);
+    --w-amber: var(--fl-amber, #FFB31A); --w-stuck: var(--fl-stuck, #B93420); --w-on-stuck: var(--fl-on-stuck, #FFFFFF); --w-ok: var(--fl-ok, #0B5D44);
+    --w-shade: var(--fl-shade, 16 35 28);
+    --w-out: var(--fl-out, cubic-bezier(.2, .85, .25, 1)); --w-spring: var(--fl-spring, cubic-bezier(.3, 1.5, .5, 1));
+    --w-display: var(--fl-display, Archivo, 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif);
+    --w-r: var(--fl-r, 6px); --w-r-sm: var(--fl-r-sm, 4px);
+
+    --wa-surface: var(--w-surface); --wa-field: var(--w-bg); --wa-line: var(--w-line); --wa-accent: var(--w-action); --wa-live: var(--w-ok);
+    --wa-ink: var(--w-ink); --wa-ink-2: var(--w-muted); --wa-thread: var(--w-surface); --wa-out: var(--w-action); --wa-in: var(--w-sunk); --wa-tick: #8CC7E8;
+    background: var(--w-bg); color: var(--w-ink);
+  }
+  html[data-theme="dark"] body .wa-root.wa-root {
+    --w-bg: var(--fl-bg, #0D1B17); --w-surface: var(--fl-surface, #162A23); --w-sunk: var(--fl-sunk, #0A1512);
+    --w-ink: var(--fl-ink, #EDF3EE); --w-muted: var(--fl-muted, #A0B5AA); --w-line: var(--fl-line, #2C463C);
+    --w-action: var(--fl-action, #FFB31A); --w-on-action: var(--fl-on-action, #2B1C00);
+    --w-stuck: var(--fl-stuck, #FF8A73); --w-on-stuck: var(--fl-on-stuck, #3A0B03); --w-ok: var(--fl-ok, #7FD1AE);
+    --w-shade: var(--fl-shade, 0 0 0);
+    --wa-tick: #0F4C5C;
+  }
+
+  /* ── Header: logo tile, big title, segmented tabs ── */
+  .wa-root .wa-top { background: var(--w-bg); border-bottom: 0; }
+  .wa-root .wa-top-row { padding: 20px 28px 0; gap: 14px; }
+  .wa-root .wa-top-row > .w-9.h-9:not(.nav-menu-btn) { width: 44px; height: 44px; border-radius: var(--w-r); background: #0B5D44 !important; color: #FFFFFF; transition: transform .7s var(--w-spring); }
+  @media (hover: hover) and (pointer: fine) { .wa-root .wa-top-row:hover > .w-9.h-9:not(.nav-menu-btn) { transform: rotate(-8deg) scale(1.06); } }
+  .wa-root .wa-top-row h1 { font-family: var(--w-display); font-weight: 800; font-size: clamp(24px, 2.4vw, 34px); line-height: 1; letter-spacing: -.02em; }
+  .wa-root .wa-top-row h1 + div { margin-top: 8px; font-size: 13.5px; font-weight: 550; }
+  .wa-root .wa-top-row h1 + div > span { width: 9px; height: 9px; border-radius: 2px; }
+  .wa-root .wa-top-row .nav-menu-btn { border-width: 1.5px !important; border-radius: var(--w-r-sm); }
+
+  .wa-root .wa-tabs { display: inline-flex; gap: 0; margin: 16px 28px 16px; padding: 4px; max-width: calc(100% - 56px); border-radius: var(--w-r-sm); background: var(--w-sunk); }
+  .wa-root .wa-tab { position: relative; isolation: isolate; min-height: 40px; padding: 0 16px; border: 0; border-bottom: 0; border-radius: 2px; background: none;
+    font-size: 14px; font-weight: 650; color: var(--w-muted); transition: color .25s; }
+  .wa-root .wa-tab::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 2px; background: var(--w-ink); opacity: 0; transform: scale(.7); transition: transform .5s var(--w-spring), opacity .2s; }
+  .wa-root .wa-tab.is-on { color: var(--w-bg); background: none; }
+  .wa-root .wa-tab.is-on::before { opacity: 1; transform: none; }
+  .wa-root .wa-tab > svg { transition: transform .4s var(--w-spring); }
+  @media (hover: hover) and (pointer: fine) { .wa-root .wa-tab:not(.is-on):hover { color: var(--w-ink); } .wa-root .wa-tab:hover > svg { transform: translateY(-2px) rotate(-6deg); } }
+  .wa-root .wa-tab:active { transform: scale(.96); }
+  .wa-root .wa-tab:focus-visible { outline: 3px solid var(--w-action); outline-offset: 2px; }
+  .wa-root .wa-tab-badge { min-width: 20px; height: 20px; border-radius: 3px; background: var(--w-action); color: var(--w-on-action); font: 800 12px/20px var(--w-display); }
+  .wa-root .wa-tab.is-on .wa-tab-badge { background: var(--w-amber); color: #2B1C00; }
+
+  /* every solid button inside the module: action colour, lift, spring press */
+  .wa-root button.text-white { border-radius: var(--w-r-sm); color: var(--w-on-action) !important; font-size: 14px; min-height: 40px; transition: transform .35s var(--w-spring), opacity .2s; }
+  .wa-root button.text-white[style*="185, 28, 28"], .wa-root button.text-white[style*="#b91c1c"] { background: var(--w-stuck) !important; color: var(--w-on-stuck) !important; }
+  @media (hover: hover) and (pointer: fine) { .wa-root button.text-white:not(:disabled):hover { transform: translateY(-2px); } }
+  .wa-root button.text-white:not(:disabled):active { transform: scale(.96); transition-duration: .08s; }
+
+  /* ── Chats: the list ── */
+  .wa-root .wa-pane { padding: 0 28px 20px; gap: 0; }
+  .wa-root .wa-pane > .flex-1.flex { gap: 16px; }
+  .wa-root .wa-list { width: 340px; border: 1.5px solid var(--w-line); border-radius: var(--w-r); background: var(--w-surface); overflow: hidden; animation: fw-rise .55s var(--w-out) backwards; }
+  .wa-root .wa-bar { padding: 14px 16px; background: var(--w-surface); border-bottom: 1.5px solid var(--w-line); }
+  .wa-root .wa-bar > .flex-1 > div:first-child { font-family: var(--w-display); font-weight: 800; font-size: 22px; line-height: 1.1; letter-spacing: -.02em; }
+  .wa-root .wa-bar > .flex-1 > div:last-child { margin-top: 3px; font-size: 13px; }
+  .wa-root .wa-search { min-height: 44px; border: 1.5px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-bg); font-size: 14.5px; transition: border-color .2s, box-shadow .2s; }
+  .wa-root .wa-search:focus { border-color: var(--w-action); box-shadow: 0 0 0 1.5px var(--w-action); }
+  .wa-root .wa-row { position: relative; isolation: isolate; padding: 14px 16px; border-left: 0; transition: none; animation: fw-rise-s .5s var(--w-out) backwards; }
+  .wa-root .wa-row:nth-child(2) { animation-delay: 40ms; } .wa-root .wa-row:nth-child(3) { animation-delay: 80ms; } .wa-root .wa-row:nth-child(4) { animation-delay: 120ms; }
+  .wa-root .wa-row:nth-child(5) { animation-delay: 160ms; } .wa-root .wa-row:nth-child(n+6) { animation-delay: 200ms; }
+  .wa-root .wa-row + .wa-row { border-top: 1.5px solid var(--w-line); }
+  .wa-root .wa-row::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--w-sunk); transform: scaleX(0); transform-origin: right center; transition: transform .45s var(--w-out); }
+  .wa-root .wa-row:hover, .wa-root .wa-row.is-on { background: none; }
+  @media (hover: hover) and (pointer: fine) { .wa-root .wa-row:hover::before { transform: none; transform-origin: left center; } .wa-root .wa-row:hover .wa-av { transform: rotate(-8deg); } }
+  .wa-root .wa-row.is-on::before { transform: none; }
+  .wa-root .wa-row.is-on::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--w-action); }
+  .wa-root .wa-row:focus-visible { outline: 3px solid var(--w-action); outline-offset: -3px; }
+  .wa-root .wa-av { border-radius: 50% 50% 50% 0; font-family: var(--w-display); font-weight: 800; transition: transform .5s var(--w-spring); }
+  .wa-root .wa-unread { width: 11px; height: 11px; border-radius: 2px; background: var(--w-amber); }
+
+  /* ── Chats: the thread ── */
+  .wa-root .wa-thread-pane { border: 1.5px solid var(--w-line); border-radius: var(--w-r); background: var(--w-surface); overflow: hidden; animation: fw-rise .55s var(--w-out) 60ms backwards; }
+  .wa-root .wa-thread-pane > .px-4.py-2\.5 { padding: 14px 20px; background: var(--w-surface) !important; border-bottom: 1.5px solid var(--w-line) !important; }
+  .wa-root .wa-thread-pane > .px-4.py-2\.5 .flex-1 > div:first-child { font-family: var(--w-display); font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -.02em; }
+  .wa-root .wa-thread-pane > .px-4.py-2\.5 .flex-1 > div:last-child { margin-top: 3px; font-size: 13px; }
+  html body .wa-root .wa-thread { background: var(--w-surface); background-image: none !important; padding-top: 20px; padding-bottom: 12px; }
+  html body .wa-root .wa-day { margin: 18px auto 8px; padding: 0; border-radius: 0; background: none; box-shadow: none; color: var(--w-muted); font-size: 13px; font-weight: 650; }
+  .wa-root .wa-bubble { max-width: min(76%, 640px); padding: 10px 15px; border-radius: 4px 16px 16px 16px; box-shadow: none; font-size: 15px; line-height: 1.5; color: var(--w-ink); }
+  .wa-root .wa-bubble::before { display: none; }
+  .wa-root .wa-bubble.is-in { background: var(--w-sunk); border-radius: 4px 16px 16px 16px; }
+  .wa-root .wa-bubble.is-out { background: var(--w-action); color: var(--w-on-action); border-radius: 16px 4px 16px 16px; }
+  .wa-root .wa-bubble .wa-meta { margin: 8px -4px -2px 12px; font-size: 12px; color: inherit; opacity: .75; }
+  .wa-root .wa-bubble.is-out .wa-tick-read { color: var(--wa-tick); opacity: 1; }
+  .wa-root .wa-bubble .wa-tick-fail { color: inherit; }
+  .wa-root .wa-bubble.is-out :is(.wa-att-ph, .wa-att-dl) { color: inherit; }
+  .wa-root .wa-att-img, .wa-root .wa-att-ph { border-radius: var(--w-r); }
+  /* the newest message springs in from its own corner; the rest rise once with the thread */
+  .wa-root .wa-thread > .flex.w-full { animation: fw-rise-s .45s var(--w-out) backwards; }
+  .wa-root .wa-thread > .flex.w-full:nth-last-child(2) > .wa-bubble { transform-origin: 0 100%; animation: fw-in .6s var(--w-spring) backwards; }
+  .wa-root .wa-thread > .flex.w-full:nth-last-child(2) > .wa-bubble.is-out { transform-origin: 100% 100%; animation-name: fw-send; }
+  .wa-root .wa-thread-pane > .rounded-lg { border-radius: var(--w-r-sm); border-width: 1.5px !important; font-size: 13px; }
+
+  .wa-root .wa-composer { padding: 12px 20px 16px; gap: 10px; background: var(--w-surface); border-top: 0; }
+  .wa-root .wa-input { min-height: 50px; padding: 12px 16px; border: 1.5px solid var(--w-line); border-radius: var(--w-r); background: var(--w-bg); font-size: 15px; transition: border-color .2s, box-shadow .2s; }
+  .wa-root .wa-input::placeholder { color: var(--w-muted); opacity: 1; }
+  .wa-root .wa-input:focus { border-color: var(--w-action); box-shadow: 0 0 0 1.5px var(--w-action); }
+  .wa-root .wa-send { width: 54px; height: 50px; border-radius: var(--w-r-sm); background: var(--w-action); color: var(--w-on-action); transition: transform .35s var(--w-spring), opacity .2s; }
+  .wa-root .wa-send > svg { transition: transform .5s var(--w-spring); }
+  @media (hover: hover) and (pointer: fine) { .wa-root .wa-send:not(:disabled):hover { transform: translateY(-2px); } .wa-root .wa-send:not(:disabled):hover > svg { transform: translate(3px, -3px); } }
+  .wa-root .wa-send:not(:disabled):active { transform: scale(.94); transition-duration: .08s; }
+  .wa-root .wa-icon-btn { width: 40px; height: 40px; border-radius: var(--w-r-sm); transition: background .2s, color .2s, transform .35s var(--w-spring); }
+  .wa-root .wa-icon-btn:hover:not(:disabled) { background: var(--w-sunk); color: var(--w-ink); }
+  .wa-root .wa-icon-btn:active:not(:disabled) { transform: scale(.9); }
+
+  /* ── Empty states: say what this is and what to do next ── */
+  .wa-root .wa-empty { background: var(--w-surface); padding: 40px 32px; }
+  .wa-root .wa-empty > .w-20.h-20 { width: 72px; height: 72px; border-radius: 50% 50% 50% 0; background: #0B5D44 !important; animation: fw-pop .6s var(--w-spring) .2s backwards; }
+  .wa-root .wa-empty > .text-\[20px\] { font-family: var(--w-display); font-weight: 800; font-size: clamp(24px, 2.4vw, 34px); line-height: 1.05; letter-spacing: -.02em; }
+  .wa-root .wa-empty > .text-\[13px\] { font-size: 15px; max-width: 34em; }
+  html body .wa-root .wa-list :is(.w-16.h-16.rounded-full) { width: 56px; height: 56px; border-radius: 50% 50% 50% 0; background: var(--w-sunk) !important; }
+  .wa-root .wa-list .px-8.py-14 > .text-\[14px\] { font-family: var(--w-display); font-weight: 800; font-size: 19px; letter-spacing: -.01em; }
+  .wa-root .wa-list .px-8.py-14 > .text-\[12px\] { font-size: 13.5px; }
+  .wa-root .wa-list .px-8.py-14 > button { min-height: 44px; padding: 0 18px; border: 0 !important; border-radius: var(--w-r-sm); background: var(--w-action); color: var(--w-on-action) !important; font-size: 14px; font-weight: 650;
+    transition: transform .35s var(--w-spring); }
+  @media (hover: hover) and (pointer: fine) { .wa-root .wa-list .px-8.py-14 > button:hover { transform: translateY(-2px); } }
+  .wa-root .wa-list .px-8.py-14 > button:active { transform: scale(.96); }
+
+  /* ── Templates / AI Training / Settings: flat cards on the paper ── */
+  .wa-root .wa-page { background: var(--w-bg); margin: 0 -28px -20px; }
+  .wa-root .wa-wrap { max-width: 820px; padding: 8px 28px 64px; }
+  .wa-root .wa-card { border: 1.5px solid var(--w-line); border-radius: var(--w-r); background: var(--w-surface); margin-bottom: 16px; animation: fw-rise .55s var(--w-out) backwards; }
+  .wa-root .wa-wrap > :nth-child(2) { animation-delay: 60ms; } .wa-root .wa-wrap > :nth-child(3) { animation-delay: 120ms; } .wa-root .wa-wrap > :nth-child(4) { animation-delay: 180ms; }
+  .wa-root .wa-wrap > :nth-child(5) { animation-delay: 240ms; } .wa-root .wa-wrap > :nth-child(n+6) { animation-delay: 300ms; }
+  .wa-root .wa-card-head { padding: 20px 22px 0; }
+  .wa-root .wa-card-title { font-family: var(--w-display); font-weight: 800; font-size: 20px; line-height: 1.15; letter-spacing: -.02em; }
+  .wa-root .wa-card-note { margin-top: 5px; font-size: 13.5px; }
+  .wa-root .wa-card-body { padding: 16px 22px 22px; }
+  .wa-root .wa-field-label { font-size: 14px; font-weight: 650; margin-bottom: 6px; }
+  .wa-root .wa-field-help { font-size: 13px; margin-top: 5px; }
+  .wa-root .wa-field-input { min-height: 46px; border: 1.5px solid var(--w-line); border-radius: var(--w-r-sm); background: var(--w-surface); font-size: 14.5px; transition: border-color .2s, box-shadow .2s; }
+  .wa-root .wa-field-input:focus { border-color: var(--w-action); box-shadow: 0 0 0 1.5px var(--w-action); }
+  .wa-root .wa-status { padding: 16px 22px; border: 0; border-radius: var(--w-r); background: var(--w-sunk); animation: fw-rise .55s var(--w-out) backwards; }
+  .wa-root .wa-dot { width: 12px; height: 12px; border-radius: 2px; }
+  .wa-root .wa-toggle { width: 46px; height: 26px; border-radius: var(--w-r-sm); }
+  .wa-root .wa-toggle i { top: 3px; left: 1px; width: 20px; height: 20px; border-radius: 2px; box-shadow: none; transition: transform .45s var(--w-spring); }
+  .wa-root .wa-switch-row + .wa-switch-row, .wa-root .wa-rule + .wa-rule { border-top-width: 1.5px; }
+  .wa-root .wa-tpl-preview { padding: 12px 16px; border-radius: 16px 4px 16px 16px; background: var(--w-action); color: var(--w-on-action); font-size: 14.5px; max-width: 560px; }
+  .wa-root .wa-choice { min-height: 48px; padding: 12px 16px; border: 1.5px solid var(--w-line); border-radius: var(--w-r-sm); font-size: 14.5px; transition: transform .4s var(--w-spring), border-color .2s, background .2s; }
+  @media (hover: hover) and (pointer: fine) { .wa-root .wa-choice:hover { transform: translateX(6px); border-color: var(--w-ink); background: var(--w-sunk); } }
+  .wa-root .wa-choice:active { transform: scale(.98); }
+
+  /* ── Motion ── */
+  @keyframes fw-rise { from { opacity: 0; transform: translateY(28px); } }
+  @keyframes fw-rise-s { from { opacity: 0; transform: translateY(12px); } }
+  @keyframes fw-pop { from { transform: scale(0); } }
+  @keyframes fw-in { from { opacity: 0; transform: translateX(-24px) scale(.85); } }
+  @keyframes fw-send { from { opacity: 0; transform: translateY(64px) scale(.8); } }
+
+  @media (max-width: 1180px) { .wa-root .wa-list { width: 300px; } }
+  @media (max-width: 920px) {
+    .wa-root .wa-list { width: 268px; }
+    .wa-root .wa-tab { padding: 0 16px; }
+  }
+  @media (max-width: 760px) {
+    .wa-root .wa-top-row { padding: 14px 16px 0; }
+    .wa-root .wa-tabs { display: flex; margin: 12px 16px; max-width: none; }
+    .wa-root .wa-tab { flex: 1; justify-content: center; min-height: 44px; padding: 0 4px; }
+    .wa-root .wa-pane { padding: 0; }
+    .wa-root .wa-list { width: 100%; border-width: 1.5px 0 0; border-radius: 0; }
+    .wa-root .wa-thread-pane { border-width: 1.5px 0 0; border-radius: 0; }
+    .wa-root .wa-bubble { max-width: 88%; }
+    .wa-root .wa-composer { padding: 10px 12px 12px; }
+    .wa-root .wa-input { font-size: 16px; }
+    .wa-root .wa-page { margin: 0; }
+    .wa-root .wa-wrap { padding: 4px 16px 40px; }
+    .wa-root .wa-card-head { padding: 16px 16px 0; } .wa-root .wa-card-body { padding: 14px 16px 16px; }
+    .wa-root button.text-white { min-height: 44px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-root :is(.wa-list, .wa-thread-pane, .wa-row, .wa-card, .wa-status, .wa-bubble, .wa-thread > .flex, .wa-empty > .w-20) { animation: none !important; }
+  .wa-root :is(.wa-tab, .wa-tab > svg, .wa-av, .wa-send, .wa-send > svg, .wa-icon-btn, .wa-choice, .wa-toggle i, button.text-white, .wa-top-row > .w-9), .wa-root :is(.wa-tab, .wa-row)::before { transition: none !important; }
+  .wa-root :is(.wa-tab, .wa-send, .wa-icon-btn, .wa-choice, button.text-white):is(:hover, :active), .wa-root .wa-tab:hover > svg, .wa-root .wa-row:hover .wa-av, .wa-root .wa-send:hover > svg, .wa-root .wa-top-row:hover > .w-9 { transform: none !important; }
+}
+html.wu-lite .wa-root :is(.wa-list, .wa-thread-pane, .wa-row, .wa-card, .wa-status, .wa-bubble, .wa-thread > .flex, .wa-empty > .w-20) { animation: none !important; }
+html.wu-lite .wa-root :is(.wa-tab, .wa-tab > svg, .wa-av, .wa-send, .wa-send > svg, .wa-icon-btn, .wa-choice, .wa-toggle i, button.text-white, .wa-top-row > .w-9), html.wu-lite .wa-root :is(.wa-tab, .wa-row)::before { transition: none !important; }
+html.wu-lite .wa-root :is(.wa-tab, .wa-send, .wa-icon-btn, .wa-choice, button.text-white):is(:hover, :active), html.wu-lite .wa-root .wa-tab:hover > svg, html.wu-lite .wa-root .wa-row:hover .wa-av, html.wu-lite .wa-root .wa-send:hover > svg, html.wu-lite .wa-root .wa-top-row:hover > .w-9 { transform: none !important; }
+@media screen {
+  .wa-root .wa-toggle[aria-pressed="false"] { background: var(--w-line) !important; }
+  .wa-root .wa-toggle[aria-pressed="true"] { background: var(--w-action) !important; }
+  .wa-root .wa-toggle[aria-pressed="true"] i { background: var(--w-on-action); }
+}
+@media screen {
+  html[data-theme] body .wa-root.wa-root .wa-day { background: none; box-shadow: none; }
+  /* the cards start under the title and the tabs, not in the middle of the page */
+  .wa-root .wa-wrap { margin: 0; }
+}

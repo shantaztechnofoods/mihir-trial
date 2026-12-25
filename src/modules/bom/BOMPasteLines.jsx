@@ -53,7 +53,7 @@ export function BOMPasteLines({ inventory = [], existingLines = [], onApply = ()
     return (
       <button onClick={() => { setOpen(true); reset(); }}
               className="text-[10px] font-bold px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-900 transition-all"
-              style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
+              style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--border-rim)" }}>
         Paste from Excel
       </button>
     );
@@ -82,7 +82,7 @@ export function BOMPasteLines({ inventory = [], existingLines = [], onApply = ()
         <div className="mt-3 space-y-2">
           {addCount > 0 ? (
             <div className="rounded-lg px-3 py-2"
-                 style={{ background: "rgba(34,197,94,0.05)", border: "1px solid rgba(34,197,94,0.25)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 9%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 33%, transparent)" }}>
               <div className="text-[11px] font-bold text-emerald-300">
                 {addCount} line{plural(addCount)} ready to add
               </div>
@@ -94,7 +94,7 @@ export function BOMPasteLines({ inventory = [], existingLines = [], onApply = ()
               <div className="space-y-1 max-h-40 overflow-y-auto pr-1 mt-2">
                 {parsed.lines.map((l) => (
                   <div key={l.code} className="flex items-center gap-2 px-2 py-1 rounded-lg"
-                       style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.04)" }}>
+                       style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                     <span className="text-[11px] font-semibold text-slate-900 truncate flex-1">{l.name}</span>
                     <span className="text-[9px] font-mono text-slate-600 flex-shrink-0">{l.code}</span>
                     {l.mergedFromPaste && (
@@ -112,14 +112,14 @@ export function BOMPasteLines({ inventory = [], existingLines = [], onApply = ()
             </div>
           ) : (
             <div className="rounded-lg px-3 py-2 text-[11px] text-slate-500"
-                 style={{ background: "rgba(17,24,39,0.03)", border: "1px dashed rgba(17,24,39,0.10)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px dashed var(--fl-line, #C3CFC7)" }}>
               Nothing to add from this paste.
             </div>
           )}
 
           {parsed.unmatched.length > 0 && (
             <div className="rounded-lg px-3 py-2"
-                 style={{ background: "rgba(245,158,11,0.08)", border: "1px solid rgba(245,158,11,0.25)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 33%, transparent)" }}>
               <div className="text-[11px] font-bold text-amber-300">
                 Not found in Item Master ({parsed.unmatched.length})
               </div>
@@ -137,7 +137,7 @@ export function BOMPasteLines({ inventory = [], existingLines = [], onApply = ()
 
           {parsed.badQty.length > 0 && (
             <div className="rounded-lg px-3 py-2"
-                 style={{ background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.25)" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 33%, transparent)" }}>
               <div className="text-[11px] font-bold text-red-300">
                 Bad quantity ({parsed.badQty.length})
               </div>
@@ -161,12 +161,12 @@ export function BOMPasteLines({ inventory = [], existingLines = [], onApply = ()
       <div className="flex items-center gap-2 mt-3">
         <button onClick={apply} disabled={addCount === 0}
                 className="px-4 py-2 rounded-lg text-xs font-bold text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ background: "#2640B0", color: "#ffffff" }}>
+                style={{ background: "var(--fl-action, #0B5D44)", color: "var(--fl-on-action, #FFFFFF)" }}>
           Add {addCount} line{plural(addCount)}
         </button>
         <button onClick={reset} disabled={!hasPaste}
                 className="px-3 py-2 rounded-lg text-xs font-bold text-slate-500 hover:text-slate-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{ background: "rgba(17,24,39,0.04)", border: "1px solid var(--border-rim)" }}>
+                style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--border-rim)" }}>
           Clear
         </button>
       </div>

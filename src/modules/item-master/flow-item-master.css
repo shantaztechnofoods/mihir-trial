@@ -1,0 +1,95 @@
+/* Flow redesign (2026-12-24) for src/modules/item-master — design only: layout, hierarchy, colour tokens, motion.
+   Tokens come from src/shared/ui/flow/tokens.css; every use carries a literal fallback. */
+/* The shared .fk kit (surfaces, steps, fields, buttons, tables, dialogs) lives in src/shared/ui/flow/kit.css. */
+/* ── Item Master: numbers, one row of search + filters, then the list ────────── */
+.fk-im .fk-kpis > :nth-child(2) .h-1\.5 { color: var(--k-x) !important; } .fk-im .fk-kpis > :nth-child(3) .h-1\.5 { color: var(--k-am) !important; }
+.fk-im .fk-kpis > :nth-child(5) .h-1\.5 { color: var(--k-m) !important; }
+
+/* attention: a stuck-coloured edge, plain words */
+html:not(#_) body #root .fk-im .fk-attn { background: var(--fl-stuck-wash, #F6DAD3) !important; border: 0 !important; border-left: 6px solid var(--k-x) !important; border-radius: 4px !important; box-shadow: none !important; }
+html:not(#_) body #root .fk-im .fk-attn > button:first-child > span:first-child { font-size: 14px !important; letter-spacing: .02em !important; color: var(--k-x) !important; }
+html:not(#_) body #root .fk-im .fk-attn > button:first-child > span:nth-child(2) { font-size: 14px !important; color: var(--k-k) !important; }
+html:not(#_) body #root .fk-im .fk-attn .wu-attn-chip, html:not(#_) body #root .fk-im .fk-attn #erp-attention-body > button { background: var(--k-s) !important; border: 0 !important; border-radius: 3px !important; color: var(--k-k) !important; font-size: 12.5px !important; font-weight: 600 !important; padding: 3px 8px !important; }
+html:not(#_) body #root .fk-im .fk-attn #erp-attention-body > button { min-height: 32px; transition: transform .35s var(--k-sp) !important; }
+@media (hover: hover) { html:not(#_) body #root .fk-im .fk-attn #erp-attention-body > button:hover { transform: translateY(-2px); opacity: 1 !important; } }
+html:not(#_) body #root .fk-im .fk-attn :is(.wu-attn-chip, #erp-attention-body > button)[data-status="critical"] { color: var(--k-x) !important; }
+html:not(#_) body #root .fk-im .fk-attn .ml-auto { color: var(--k-k) !important; font-size: 13px !important; }
+html:not(#_) body #root .fk-im .fk-attn #erp-attention-body { border-top: 1.5px solid color-mix(in srgb, var(--k-x) 25%, transparent) !important; padding-top: 10px !important; }
+
+/* search first, then status, then category: the same place on every list page */
+html:not(#_) body #root .fk-im .fk-filters { gap: 12px !important; }
+html:not(#_) body #root .fk-im .fk-search { order: -1; margin-left: 0 !important; flex: 1 1 280px; max-width: 420px; }
+html:not(#_) body #root .fk-im .fk-search input { width: 100% !important; min-height: 48px; padding-left: 38px !important; font-size: 15px !important; }
+html:not(#_) body #root .fk-im .fk-search > span { left: 13px !important; color: var(--k-m) !important; }
+html:not(#_) body #root .fk-im .fk-filters > select { min-height: 48px; font-size: 14px !important; padding: 0 12px !important; background: var(--k-s) !important; color: var(--k-k) !important; }
+html:not(#_) body #root .fk-im .fk-filters > button { min-height: 44px; font-size: 13px !important; }
+.fk-im .fk-seg > button::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 7px; border-radius: 1px; background: currentColor; vertical-align: 1px; }
+.fk-im .fk-seg > button[data-seg="all"]::before { display: none; }
+.fk-im .fk-seg > button[data-seg="critical"]::before { background: var(--k-x); } .fk-im .fk-seg > button[data-seg="warning"]::before { background: var(--k-am); }
+.fk-im .fk-seg > button[data-seg="safe"]::before { background: var(--k-ok); } .fk-im .fk-seg > button[data-seg="idle"]::before { background: var(--k-m); }
+@media (max-width: 767.98px) {
+  html:not(#_) body #root .fk-im .fk-search { flex-basis: 100%; max-width: none; }
+  html:not(#_) body #root .fk-im .fk-seg { flex: 1 1 100%; }
+  html:not(#_) body #root .fk-im .fk-seg > button { font-size: 12.5px !important; }
+  .fk-im .fk-seg > button::before { margin-right: 4px; }
+  html:not(#_) body #root .fk-im .fk-filters > select { flex: 1 1 auto; }
+}
+
+/* the list */
+html:not(#_) body #root .fk-im .wu-imtable-box { border: 1.5px solid var(--k-l) !important; border-radius: 6px !important; background: var(--k-s) !important; box-shadow: none !important; }
+html:not(#_) body #root .fk-im .wu-imtable-box > .border-t { background: var(--k-bg) !important; border-top: 1.5px solid var(--k-l) !important; }
+html:not(#_) body #root .fk-im .wu-imtable-box > .border-t div { font-size: 13px !important; }
+html:not(#_) body #root .fk-im table.fk-table th { padding: 12px 14px !important; }
+html:not(#_) body #root .fk-im table.fk-table th button { letter-spacing: inherit; font-weight: inherit; min-height: 28px; }
+html:not(#_) body #root .fk-im .wu-imrow > td { padding-top: 11px !important; padding-bottom: 11px !important; }
+html:not(#_) body #root .fk-im .wu-imrow .im-c-code { font-family: 'Inter', system-ui, sans-serif !important; font-size: 13px !important; font-weight: 700 !important; color: var(--k-m) !important; }
+html:not(#_) body #root .fk-im .wu-imrow .im-c-name { font-size: 15px !important; font-weight: 650 !important; color: var(--k-k) !important; max-width: 260px; }
+html:not(#_) body #root .fk-im .wu-imrow .im-c-stock span { font: 800 18px/1 var(--k-d) !important; letter-spacing: -.01em; min-width: 34px; }
+html:not(#_) body #root .fk-im .wu-imrow .im-c-stock .h-1 { height: 6px !important; border-radius: 0 !important; background: var(--k-u) !important; }
+html:not(#_) body #root .fk-im .wu-imrow .im-c-stock .h-1 > div { border-radius: 0 !important; }
+html:not(#_) body #root .fk-im .wu-imrow[data-im-status="warning"] .im-c-stock span { color: var(--k-w) !important; }
+html:not(#_) body #root .fk-im .wu-imrow[data-im-status="critical"] .im-c-stock span { color: var(--k-x) !important; }
+html:not(#_) body #root .fk-im .wu-imrow[data-im-status="safe"] .im-c-stock span { color: var(--k-k) !important; }
+html:not(#_) body #root .fk-im .wu-cat { border-radius: 3px !important; border: 0 !important; background: var(--k-u) !important; color: var(--k-k) !important; font-size: 12.5px !important; font-weight: 600 !important; padding: 3px 8px !important; }
+html:not(#_) body #root .fk-im .im-idle { border-radius: 3px; border: 0; background: var(--k-u); color: var(--k-m); font-size: 12px; padding: 2px 7px; line-height: 16px; }
+html:not(#_) body #root .fk-im .wu-rowbtn { border-radius: 4px !important; background: transparent !important; border: 1.5px solid var(--k-l) !important; color: var(--k-k) !important; transition: transform .35s var(--k-sp), background-color .2s !important; }
+@media (hover: hover) and (pointer: fine) {
+  html:not(#_) body #root .fk-im .wu-rowbtn:hover { background: var(--k-u) !important; border-color: var(--k-k) !important; color: var(--k-k) !important; transform: translateY(-2px); }
+  /* first screenful rises in order; rows drawn later on scroll just appear */
+  html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(-n+10) { animation: fk-rise .5s var(--k-out) backwards; }
+  html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(2) { animation-delay: 30ms; } html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(3) { animation-delay: 60ms; }
+  html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(4) { animation-delay: 90ms; } html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(5) { animation-delay: 120ms; }
+  html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(6) { animation-delay: 150ms; } html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(7) { animation-delay: 180ms; }
+  html:not(#_) body #root .fk-im tbody > tr.wu-imrow:nth-child(n+8):nth-child(-n+10) { animation-delay: 210ms; }
+}
+html:not(#_) body #root .fk-im .wu-rowbtn:active { transform: scale(.92); }
+
+/* phone: each item is one flat card with a status edge */
+@media screen and (max-width: 767.98px) {
+  html:not(#_) body #root .fk-im .wu-imtable-box { border: 0 !important; background: transparent !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow { background: var(--k-s) !important; border: 1.5px solid var(--k-l) !important; border-radius: 6px !important; box-shadow: none !important; padding: 14px 14px 12px 20px !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow::before { top: 0; bottom: 0; width: 6px; border-radius: 0; background: var(--k-ok); }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow[data-im-status="warning"]::before { background: var(--k-am); }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow[data-im-status="critical"]::before { background: var(--k-x); }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow::after { display: none; }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow:active { background: var(--k-bg) !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow > td { padding: 0 !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-c-name { font-size: 17px !important; font-weight: 700 !important; max-width: none; }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-c-stock > div > span { font: 800 30px/1 var(--k-d) !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-c-unit { padding-top: 14px !important; color: var(--k-m) !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box :is(.im-c-code, .im-c-cat, .im-c-min) { color: var(--k-m) !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box tr.wu-imrow .im-c-cat span.wu-cat { background: transparent !important; color: var(--k-m) !important; padding: 0 !important; font-size: 13px !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-c-status { padding-top: 8px !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-c-act { padding-top: 8px !important; }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-chip { border-radius: 3px; background: var(--fl-action-wash, #D5E6DD); color: var(--k-ok); font-weight: 650; }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-chip[data-im-chip="warning"] { background: var(--fl-amber-wash, #FFE9B8); color: var(--k-w); }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-chip[data-im-chip="critical"] { background: var(--fl-stuck-wash, #F6DAD3); color: var(--k-x); }
+  html:not(#_) body #root .fk-im .wu-imtable-box .im-c-act :is(.wu-rowbtn, .im-more) { border-radius: 4px !important; background: transparent !important; box-shadow: inset 0 0 0 1.5px var(--k-l) !important; border: 0 !important; color: var(--k-k) !important; }
+  html:not(#_) body #root .fk-im .fk-kpis .kpi-tile { padding: 14px !important; }
+}
+/* item popup: one big stock number, then facts in flat tiles */
+html:not(#_) body #root .fk .fk-stockcard { background: var(--k-bg) !important; border: 0 !important; border-left: 6px solid var(--k-l) !important; border-radius: 4px !important; padding: 18px !important; }
+html:not(#_) body #root .fk .fk-stockcard .text-4xl { font: 800 56px/1 var(--k-d) !important; letter-spacing: -.02em; }
+html:not(#_) body #root .fk .fk-stockcard .text-xl { font: 800 24px/1 var(--k-d) !important; color: var(--k-k) !important; }
+html:not(#_) body #root .fk .fk-stockcard .h-1\.5 { height: 8px !important; border-radius: 0 !important; background: var(--k-u) !important; }
+html:not(#_) body #root .fk .fk-stockcard .h-1\.5 > div { border-radius: 0 !important; transform-origin: left; animation: fk-grow .9s .15s var(--k-out) backwards; }

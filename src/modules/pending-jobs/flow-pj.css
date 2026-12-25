@@ -1,0 +1,104 @@
+/* ═══ Pending Jobs · FLOW layer (2026-12-24) ══════════════════════════════════
+   The "Flow" design language on the pending-jobs checklist drawer and the
+   "Anything still pending?" rows: flat paper, 1.5px lines, 6px / 4px corners,
+   one filled button (Mark selected done), Archivo title, spring motion.
+   VISUAL ONLY: no markup, handler or rule change. Loaded after jobChecklist.css.
+   Motion: transform / opacity only; off under prefers-reduced-motion and in
+   lite mode (html.wu-lite). Tokens: --fl-* with literal fallbacks.
+   ═══════════════════════════════════════════════════════════════════════════ */
+:root {
+  --fpj-bg: var(--fl-bg, #E9EEEA); --fpj-surface: var(--fl-surface, #FBFCFB); --fpj-sunk: var(--fl-sunk, #DCE4DE);
+  --fpj-ink: var(--fl-ink, #10231C); --fpj-muted: var(--fl-muted, #4C6057); --fpj-line: var(--fl-line, #C3CFC7);
+  --fpj-action: var(--fl-action, #0B5D44); --fpj-on-action: var(--fl-on-action, #FFFFFF);
+  --fpj-stuck: var(--fl-stuck, #B93420); --fpj-stuck-wash: #F6DAD3; --fpj-ok-wash: #D5E6DD; --fpj-wait: #8A5A00; --fpj-wait-wash: #FFE9B8;
+  --fpj-out: var(--fl-out, cubic-bezier(.2, .85, .25, 1)); --fpj-spring: var(--fl-spring, cubic-bezier(.3, 1.4, .5, 1));
+  --fpj-display: var(--fl-display, Archivo, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif);
+  --fpj-r: var(--fl-r, 6px); --fpj-r-sm: var(--fl-r-sm, 4px);
+}
+:root[data-theme="dark"] {
+  --fpj-bg: var(--fl-bg, #0D1B17); --fpj-surface: var(--fl-surface, #162A23); --fpj-sunk: var(--fl-sunk, #0A1512);
+  --fpj-ink: var(--fl-ink, #EDF3EE); --fpj-muted: var(--fl-muted, #A0B5AA); --fpj-line: var(--fl-line, #2C463C);
+  --fpj-action: var(--fl-action, #FFB31A); --fpj-on-action: var(--fl-on-action, #2B1C00);
+  --fpj-stuck: var(--fl-stuck, #FF8A73); --fpj-stuck-wash: #46211A; --fpj-ok-wash: #173A2E; --fpj-wait: #FFC95C; --fpj-wait-wash: #3A3212;
+}
+
+@media screen {
+  /* ── checklist drawer ────────────────────────────────────────────────── */
+  html body:not(#f#l) .pjc-head { background: var(--fpj-surface); color: var(--fpj-ink); box-shadow: none; border-bottom: 1.5px solid var(--fpj-line); padding: 18px 20px 14px; }
+  html body:not(#f#l) .pjc-head-title { font-family: var(--fpj-display); font-weight: 800 !important; font-size: clamp(20px, 2.2vw, 24px) !important; letter-spacing: -.02em !important; line-height: 1.05 !important; color: var(--fpj-ink); }
+  html body:not(#f#l) .pjc-head-sub { color: var(--fpj-muted); font-size: 14px !important; margin-top: 6px; }
+  html body:not(#f#l) .pjc-head-sub .pjc-serial { color: var(--fpj-ink); }
+  html body:not(#f#l) .pjc-head-counts { font-size: 13px !important; margin-top: 10px; }
+  html body:not(#f#l) .pjc-head-counts span { border-radius: var(--fpj-r-sm); background: var(--fpj-sunk); color: var(--fpj-ink); padding: 3px 8px; }
+  html body:not(#f#l) .pjc-head-counts .is-warn { background: var(--fpj-wait-wash); color: var(--fpj-wait); }
+  html body:not(#f#l) .pjc-head-counts .is-ok { background: var(--fpj-ok-wash); color: var(--fpj-action); }
+  html[data-theme="dark"] body:not(#f#l) .pjc-head-counts .is-ok { color: #7FD1AE; }
+  html body:not(#f#l) .pjc-close { border-radius: var(--fpj-r-sm); background: transparent; color: var(--fpj-ink); border: 1.5px solid var(--fpj-line); transition: transform .35s var(--fpj-spring), background-color .2s; }
+  html body:not(#f#l) .pjc-close:active { transform: scale(.9); }
+  html body:not(#f#l) :is(.pjc-close, .pjc-bar-main, .pjc-bar-cancel, .pjc-bar-link, .pjc-more-btn):focus-visible,
+  html body:not(#f#l) .pjc-tick input:focus-visible { outline: 3px solid var(--fpj-action); outline-offset: 2px; box-shadow: none; }
+
+  html body:not(#f#l) .pjc-list { gap: 10px; }
+  html body:not(#f#l) .pjc-row {
+    border-radius: var(--fpj-r); padding: 12px 14px; background: var(--fpj-surface); box-shadow: none; border: 1.5px solid var(--fpj-line);
+    transition: transform .35s var(--fpj-spring), border-color .2s, opacity .2s;
+  }
+  html body:not(#f#l) .pjc-row.is-picked { box-shadow: none; border-color: var(--fpj-action); background: var(--fpj-ok-wash); }
+  html body:not(#f#l) .pjc-row.is-done { box-shadow: none; }
+  html body:not(#f#l) .pjc-tick { border-radius: var(--fpj-r-sm); }
+  html body:not(#f#l) .pjc-tick input { accent-color: var(--fpj-action); transition: transform .35s var(--fpj-spring); }
+  html body:not(#f#l) .pjc-tick input:checked { transform: scale(1.12); }
+  html body:not(#f#l) .pjc-tick-static .pjc-box { border-radius: var(--fpj-r-sm); }
+  html body:not(#f#l) .pjc-tick-static .pjc-box.is-done { background: var(--fpj-action); color: var(--fpj-on-action); }
+  html body:not(#f#l) .pjc-tick-static .pjc-box.is-locked { background: var(--fpj-sunk); box-shadow: inset 0 0 0 1.5px var(--fpj-line); }
+  html body:not(#f#l) .pjc-title { font-size: 15px !important; font-weight: 650 !important; color: var(--fpj-ink); }
+  html body:not(#f#l) .pjc-meta { font-size: 13px !important; color: var(--fpj-muted); font-weight: 500 !important; }
+  html body:not(#f#l) .pjc-crit { font-size: 12px !important; border-radius: 3px; background: var(--fpj-stuck-wash); color: var(--fpj-stuck); box-shadow: none; }
+  html body:not(#f#l) .pjc-after-ready { font-size: 12px !important; border-radius: var(--fpj-r-sm); background: var(--fpj-wait-wash); color: var(--fpj-wait); box-shadow: none; }
+  html body:not(#f#l) .pjc-row.is-done .pjc-title { color: var(--fpj-muted); }
+  html body:not(#f#l) .pjc-actions > button { border-radius: var(--fpj-r-sm) !important; box-shadow: none !important; transition: transform .35s var(--fpj-spring) !important; }
+  html body:not(#f#l) .pjc-actions > button:active { transform: scale(.96); }
+  html body:not(#f#l) .pjc-more-btn { border-radius: var(--fpj-r-sm); border: 1.5px solid var(--fpj-line); color: var(--fpj-ink); font-weight: 600 !important; }
+
+  html body:not(#f#l) .pjc-bar { background: var(--fpj-surface); box-shadow: none; border-top: 1.5px solid var(--fpj-line); padding: 14px 20px; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  html body:not(#f#l) .pjc-bar-main {
+    border-radius: var(--fpj-r-sm); font-weight: 650 !important; background: var(--fpj-sunk); color: var(--fpj-muted); border: 0;
+    transition: transform .35s var(--fpj-spring), background-color .2s, color .2s;
+  }
+  html body:not(#f#l) .pjc-bar-main.is-ready { background: var(--fpj-action); color: var(--fpj-on-action); }
+  html body:not(#f#l) :is(.pjc-bar-link, .pjc-bar-cancel) { border-radius: var(--fpj-r-sm); border: 1.5px solid var(--fpj-line); color: var(--fpj-ink); font-weight: 600 !important; transition: transform .35s var(--fpj-spring), background-color .2s; }
+  html body:not(#f#l) :is(.pjc-bar-main, .pjc-bar-cancel, .pjc-bar-link):active { transform: scale(.96); transition-duration: .08s; }
+  html body:not(#f#l) .pjc-bar-hint { font-size: 13px !important; color: var(--fpj-muted); }
+  html body:not(#f#l) .pjc-bar-label { color: var(--fpj-ink); font-weight: 650 !important; }
+  html body:not(#f#l) .pjc-bar-input { border-radius: var(--fpj-r-sm); background: var(--fpj-surface); color: var(--fpj-ink); border: 1.5px solid var(--fpj-line); }
+  html body:not(#f#l) .pjc-bar-input:focus { border-color: var(--fpj-action); box-shadow: none; outline: 3px solid var(--fpj-action); outline-offset: 2px; }
+  html body:not(#f#l) .pjc-bar-err { color: var(--fpj-stuck); font-size: 13px !important; }
+
+  /* ── "Anything still pending?" rows (Finish & Transfer, Accept, BOM Outward) ── */
+  html body:not(#f#l) [data-pending-item-form] :is([data-pending-item-saved], [data-pending-row-type]) { border-radius: var(--fpj-r-sm) !important; border-width: 1.5px !important; }
+  html body:not(#f#l) [data-pending-item-form] :is(button, input, select, textarea) { border-radius: var(--fpj-r-sm) !important; }
+  html body:not(#f#l) [data-pending-item-form] [data-critical-checks] { border-radius: var(--fpj-r-sm) !important; background: var(--fpj-stuck-wash) !important; border: 0 !important; }
+
+  @media (hover: hover) {
+    html body:not(#f#l) .pjc-row:not(.is-done):hover { border-color: var(--fpj-muted); }
+    html body:not(#f#l) .pjc-row.is-picked:hover { border-color: var(--fpj-action); }
+    html body:not(#f#l) :is(.pjc-close, .pjc-bar-link, .pjc-bar-cancel, .pjc-more-btn):hover { background: var(--fpj-sunk); }
+    html body:not(#f#l) .pjc-bar-main.is-ready:hover { transform: translateY(-2px); }
+  }
+
+  /* entrance: the first rows rise once, 60 ms apart; the ready bar button pops */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes fpj-rise { from { opacity: 0; transform: translateY(20px); } }
+    html:not(.wu-lite) body:not(#f#l) .pjc-list > .pjc-row:nth-child(-n+7) { animation: fpj-rise .5s var(--fpj-out) backwards; }
+    html:not(.wu-lite) body:not(#f#l) .pjc-list > .pjc-row:nth-child(2) { animation-delay: 60ms; }
+    html:not(.wu-lite) body:not(#f#l) .pjc-list > .pjc-row:nth-child(3) { animation-delay: 120ms; }
+    html:not(.wu-lite) body:not(#f#l) .pjc-list > .pjc-row:nth-child(4) { animation-delay: 180ms; }
+    html:not(.wu-lite) body:not(#f#l) .pjc-list > .pjc-row:nth-child(5) { animation-delay: 240ms; }
+    html:not(.wu-lite) body:not(#f#l) .pjc-list > .pjc-row:nth-child(6) { animation-delay: 300ms; }
+    html:not(.wu-lite) body:not(#f#l) .pjc-list > .pjc-row:nth-child(7) { animation-delay: 360ms; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html body:not(#f#l) :is(.pjc-row, .pjc-close, .pjc-bar-main, .pjc-bar-link, .pjc-bar-cancel, .pjc-tick input, .pjc-actions > button) { transition: none !important; transform: none !important; }
+  }
+  html.wu-lite body:not(#f#l) :is(.pjc-row, .pjc-close, .pjc-bar-main, .pjc-bar-link, .pjc-bar-cancel, .pjc-tick input, .pjc-actions > button) { transition: none !important; transform: none !important; }
+}

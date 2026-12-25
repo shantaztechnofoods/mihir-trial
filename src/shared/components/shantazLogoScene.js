@@ -224,6 +224,8 @@ export function createLogoScene(host, { svgText, fullBleed = false, onFail, onSt
   const dust = new Points(dustGeo, dustMat); dust.visible = !reduced; rig.add(dust);
 
   // ── background: deep navy, soft light pool behind the gear, faint contact shadow ──
+  // 2026-12-24 (Flow): the field is the login's flat deep green (lands on about #10231C after tone mapping; world-ui.css
+  // .lg-stage) with a quiet green-white pool, so the flat poster and this canvas are one colour.
   const bgScene = new Scene(), bgCam = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const bgMat = new ShaderMaterial({
     depthTest: false, depthWrite: false,
@@ -235,11 +237,11 @@ export function createLogoScene(host, { svgText, fullBleed = false, onFail, onSt
       void main(){
         vec2 px = vUv * uRes;
         float r = length((vUv - vec2(0.62, 0.78)) * vec2(1.0, 1.35));
-        vec3 col = mix(lin(vec3(0.090, 0.145, 0.250)), lin(vec3(0.047, 0.082, 0.150)), smoothstep(0.0, 0.6, r));
-        col = mix(col, lin(vec3(0.027, 0.047, 0.090)), smoothstep(0.55, 1.25, r));
+        vec3 col = mix(lin(vec3(0.170, 0.240, 0.212)), lin(vec3(0.170, 0.240, 0.212)), smoothstep(0.0, 0.6, r));
+        col = mix(col, lin(vec3(0.170, 0.240, 0.212)), smoothstep(0.55, 1.25, r));
         vec2 q = (px - uPool * uRes) / uPoolR; float pool = exp(-dot(q, q) * 1.25);
         vec2 q2 = (px - uPool * uRes) / (uPoolR * vec2(2.8, 1.25)); pool += exp(-dot(q2, q2) * 1.6) * 0.4;
-        col += lin(vec3(0.42, 0.56, 0.80)) * pool * 0.36 * uOn;
+        col += lin(vec3(0.46, 0.72, 0.60)) * pool * 0.07 * uOn;
         vec2 s = (px - uShadow * uRes) / vec2(uShadowW, uShadowW * 0.08); col *= 1.0 - 0.32 * exp(-dot(s, s) * 1.5) * uShade;
         col += (hash(px) - 0.5) / 255.0;   // dither: no banding in the gradients
         gl_FragColor = vec4(col, 1.0);

@@ -1,0 +1,72 @@
+/* Flow redesign (2026-12-24) for src/modules/pending-stock — design only: layout, hierarchy, colour tokens, motion.
+   Tokens come from src/shared/ui/flow/tokens.css; every use carries a literal fallback. */
+/* The shared .fk kit (surfaces, steps, fields, buttons, tables, dialogs) lives in src/shared/ui/flow/kit.css. */
+/* ── Pending Stock: three plain numbers, then one card per waiting machine ───── */
+html:not(#_) body #root .fk-pending .fk-pkpis { gap: 14px !important; }
+html:not(#_) body #root .fk-pending .pending-kpi { background: var(--k-s) !important; border: 1.5px solid var(--k-l) !important; border-left: 6px solid var(--k-am) !important; border-radius: 6px !important; box-shadow: none !important; padding: 18px !important; animation: fk-rise .55s var(--k-out) backwards; }
+html:not(#_) body #root .fk-pending .pending-kpi:nth-child(2) { border-left-color: var(--k-x) !important; animation-delay: 60ms; }
+html:not(#_) body #root .fk-pending .pending-kpi:nth-child(3) { border-left-color: var(--k-ok) !important; animation-delay: 120ms; }
+html:not(#_) body #root .fk-pending .pending-kpi > div:first-child { font-size: 14px !important; font-weight: 650 !important; color: var(--k-m) !important; text-transform: none !important; letter-spacing: 0 !important; margin-bottom: 8px !important; }
+html:not(#_) body #root .fk-pending .pending-kpi > div:nth-child(2) { font: 800 clamp(32px, 3.8vw, 50px)/1 var(--k-d) !important; letter-spacing: -.02em; margin-bottom: 8px !important; }
+html:not(#_) body #root .fk-pending .pending-kpi > div:last-child { font-size: 13px !important; color: var(--k-m) !important; }
+@media (max-width: 640px) {
+  html:not(#_) body #root .fk-pending .fk-pkpis { gap: 8px !important; }
+  html:not(#_) body #root .fk-pending .pending-kpi { padding: 12px 10px !important; border-left-width: 4px !important; }
+  html:not(#_) body #root .fk-pending .pending-kpi > div:first-child { font-size: 12.5px !important; line-height: 1.2; min-height: 30px; }
+  html:not(#_) body #root .fk-pending .pending-kpi > div:last-child { font-size: 12px !important; line-height: 1.25; }
+}
+
+html:not(#_) body #root .fk-pending .fk-bar { flex-wrap: wrap; gap: 12px; }
+html:not(#_) body #root .fk-pending .fk-bar > div:first-child { font-size: 15px !important; }
+html:not(#_) body #root .fk-pending .fk-bar > div:last-child > button:not(.fk-primary) { min-height: 44px; padding: 0 12px !important; font-size: 13px !important; }
+html:not(#_) body #root .fk-pending .fk-primary { color: var(--k-oa) !important; }
+
+/* one waiting machine */
+html:not(#_) body #root .fk-pending .fk-group { border: 1.5px solid var(--k-l) !important; border-radius: 6px !important; background: var(--k-s) !important; box-shadow: none !important; }
+html:not(#_) body #root .fk-pending .fk-group > div:first-child { background: transparent !important; border-bottom: 1.5px solid var(--k-l) !important; padding: 18px !important; }
+html:not(#_) body #root .fk-pending .fk-group .fk-tile.fk-tile { width: 56px !important; height: 56px !important; border: 0 !important; border-radius: 4px !important; background: var(--k-am) !important; color: var(--k-oam) !important; font: 800 13px/1.05 var(--k-d) !important; text-align: center; padding: 4px; overflow-wrap: anywhere; }
+html:not(#_) body #root .fk-pending .fk-group > div:first-child .text-sm { font: 800 20px/1.1 var(--k-d) !important; letter-spacing: -.02em; }
+html:not(#_) body #root .fk-pending .fk-group > div:first-child .flex-1 > div:last-child { font-size: 13px !important; margin-top: 6px !important; }
+html:not(#_) body #root .fk-pending .fk-group > div:first-child button { min-height: 44px; padding: 0 16px !important; border-radius: 4px !important; font-size: 14px !important; font-weight: 700 !important; transition: transform .35s var(--k-sp) !important; }
+html:not(#_) body #root .fk-pending .fk-group > div:first-child button:not([style]) { background: transparent !important; color: var(--k-k) !important; border: 0 !important; box-shadow: inset 0 0 0 1.5px var(--k-l) !important; }
+@media (hover: hover) { html:not(#_) body #root .fk-pending .fk-group button:not(:disabled):hover { transform: translateY(-2px); } }
+html:not(#_) body #root .fk-pending .fk-group button:not(:disabled):active { transform: scale(.96); }
+html:not(#_) body #root .fk-pending .fk-group td button[style] { min-height: 40px; padding: 0 14px !important; border-radius: 4px !important; font-size: 13.5px !important; border: 0 !important; box-shadow: none !important; }
+html:not(#_) body #root .fk-pending .fk-group td:nth-child(1) { font-family: 'Inter', system-ui, sans-serif !important; font-size: 13px !important; color: var(--k-m) !important; }
+html:not(#_) body #root .fk-pending .fk-group td:nth-child(2) > div:first-child { font-size: 15px !important; font-weight: 650 !important; }
+html:not(#_) body #root .fk-pending .fk-group td:nth-child(5) { font: 800 18px/1 var(--k-d) !important; }
+html:not(#_) body #root .fk-pending .fk-group td:nth-child(5) span { font: 600 13px/1 'Inter', system-ui, sans-serif !important; }
+html:not(#_) body #root .fk-pending .fk-group td:nth-child(6) > span { display: inline-block; margin: 2px 4px 2px 0; }
+@media (max-width: 767.98px) {
+  html:not(#_) body #root .fk-pending table.fk-stack tbody tr { grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 16px; gap: 8px 10px; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(2) { grid-area: 1 / 1 / 2 / 3; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(1) { grid-area: 1 / 3; text-align: right; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(3) { grid-area: 2 / 1; } html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(4) { grid-area: 2 / 2; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(5) { grid-area: 2 / 3; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(n+3):nth-child(-n+5)::before { display: block; font: 600 12px/1.3 'Inter', system-ui, sans-serif; color: var(--k-m); margin-bottom: 2px; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(3)::before { content: "Required"; } html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(4)::before { content: "Available"; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(5)::before { content: "Pending"; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(6) { grid-area: 3 / 1 / 4 / 4; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(7) { grid-area: 4 / 1 / 5 / 4; }
+  html:not(#_) body #root .fk-pending table.fk-stack td:nth-child(7) button[style] { width: 100%; min-height: 48px; justify-content: center; font-size: 15px !important; }
+  html:not(#_) body #root .fk-pending .fk-group > div:first-child .flex-shrink-0:last-child { width: 100%; }
+  html:not(#_) body #root .fk-pending .fk-group > div:first-child .flex-shrink-0:last-child > button { flex: 1 1 0; }
+  html:not(#_) body #root .fk-pending .fk-bar .fk-primary { flex: 1 1 auto; }
+}
+
+/* nothing pending: say so, and say what happens next */
+html:not(#_) body #root .fk-pending .fk-empty { padding: 56px 24px !important; }
+html:not(#_) body #root .fk-pending .fk-empty .empty-glyph { border-radius: 50% 50% 50% 0 !important; background: var(--k-u) !important; box-shadow: none !important; color: var(--k-ok) !important; animation: fk-pop .6s .2s var(--k-sp) backwards; }
+html:not(#_) body #root .fk-pending .fk-empty .text-sm { font: 800 22px/1.1 var(--k-d) !important; letter-spacing: -.015em; }
+html:not(#_) body #root .fk-pending .fk-empty .text-\[11px\] { font-size: 15px !important; max-width: 46ch; margin: 0 auto; }
+
+/* parts that came back in stock */
+html:not(#_) body #root .fk-pending .parts-arrived { background: var(--k-s); border: 1.5px solid var(--k-l); border-left: 6px solid var(--k-ok); border-radius: 6px; box-shadow: none; animation: fk-rise .55s var(--k-out) backwards; }
+html:not(#_) body #root .fk-pending .parts-arrived__title { font: 800 20px/1.1 var(--k-d); letter-spacing: -.02em; color: var(--k-k); }
+html:not(#_) body #root .fk-pending .parts-arrived__count { border-radius: 3px; background: var(--k-a); color: var(--k-oa); }
+html:not(#_) body #root .fk-pending .parts-arrived__row { border-radius: 4px; background: var(--k-bg); border: 0; }
+html:not(#_) body #root .fk-pending .parts-arrived__stock { color: var(--k-ok); }
+html:not(#_) body #root .fk-pending .parts-arrived__btn { border-radius: 4px; min-height: 44px; box-shadow: none; transition: transform .35s var(--k-sp); }
+html:not(#_) body #root .fk-pending .parts-arrived__btn--issue { background: var(--k-a); color: var(--k-oa); }
+html:not(#_) body #root .fk-pending .parts-arrived__btn--go { background: var(--k-am); color: var(--k-oam); }
+@media (hover: hover) { html:not(#_) body #root .fk-pending .parts-arrived__btn:not(:disabled):hover { transform: translateY(-2px); } }

@@ -155,12 +155,12 @@ export function BomChecklistSlots({
     const has = CHECKLIST_STAGES.some((s) => slotFor(dept, s.key));
     return (
     <div className="rounded-xl p-3" data-cl-dept={dept} data-has-checklist={has ? "1" : "0"}
-         style={{ background: "rgba(17,24,39,0.03)", border: `1px solid ${has ? "rgba(34,197,94,0.35)" : "rgba(17,24,39,0.08)"}` }}>
+         style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: `1px solid ${has ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 46%, transparent)" : "var(--fl-line, #C3CFC7)"}` }}>
       <div className="flex items-center gap-2 mb-2">
         <span className="w-6 h-6 rounded-full flex items-center justify-center text-[12px] font-black flex-shrink-0" aria-hidden="true"
-              style={has ? { background: "#15803d", color: "#fff" } : { background: "rgba(17,24,39,0.08)", color: "#64748b" }}>{has ? "✓" : "–"}</span>
+              style={has ? { background: "var(--fl-action, #0B5D44)", color: "var(--fl-on-action, #FFFFFF)" } : { background: "color-mix(in srgb, var(--fl-ink, #10231C) 8%, transparent)", color: "var(--fl-muted, #4C6057)" }}>{has ? "✓" : "–"}</span>
         <div className="text-[12px] font-black text-slate-900 uppercase tracking-wider">{dept}</div>
-        <span className="text-[11px] font-semibold" style={{ color: has ? "#15803d" : "#64748b" }}>{has ? "Checklist ready" : "No checklist yet"}</span>
+        <span className="text-[11px] font-semibold" style={{ color: has ? "var(--fl-ok, #0B5D44)" : "var(--fl-muted, #4C6057)" }}>{has ? "Checklist ready" : "No checklist yet"}</span>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
         {CHECKLIST_STAGES.map((s) => {
@@ -172,9 +172,9 @@ export function BomChecklistSlots({
                     onClick={() => openEditor(dept, s.key)}
                     disabled={readOnly}
                     className={`text-left px-3 py-2 min-h-[48px] rounded-lg border transition-all ${readOnly ? "cursor-default opacity-70" : "hover:bg-slate-50 cursor-pointer"}`}
-                    style={{ background: slot ? "rgba(34,197,94,0.05)" : "rgba(17,24,39,0.03)",
-                             borderColor: slot ? "rgba(34,197,94,0.3)" : "rgba(17,24,39,0.10)" }}>
-              <div className="text-[9px] font-bold uppercase tracking-wider" style={{ color: slot ? "#15803d" : "#64748b" }}>{s.short}</div>
+                    style={{ background: slot ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 9%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)",
+                             borderColor: slot ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 39%, transparent)" : "var(--fl-line, #C3CFC7)" }}>
+              <div className="text-[9px] font-bold uppercase tracking-wider" style={{ color: slot ? "var(--fl-ok, #0B5D44)" : "var(--fl-muted, #4C6057)" }}>{s.short}</div>
               <div className="text-[11px] font-bold text-slate-900 mt-0.5">
                 {slot
                   ? `${count} step${count === 1 ? "" : "s"}${hasRequired ? " · must do" : ""}`
@@ -197,16 +197,16 @@ export function BomChecklistSlots({
 
       {/* ── Inline editor overlay ────────────────────────────────────────── */}
       {editing && (
-        <div className="modal-backdrop fixed inset-0 z-[95] flex items-center justify-center p-4"
-             style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(10px)" }}
+        <div className="modal-backdrop fk fixed inset-0 z-[95] flex items-center justify-center p-4"
+             style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
              onClick={(e) => e.target === e.currentTarget && !busy && closeEditor()}>
           <div ref={editorRef} data-cl-editor
                className="w-full max-w-xl rounded-2xl overflow-hidden flex flex-col"
                style={{ maxHeight: "90vh", background: "var(--surface-elevated)",
-                        border: "1px solid rgba(46, 80, 214,0.5)",
-                        boxShadow: "0 40px 100px rgba(17,24,39,0.22)" }}>
+                        border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 65%, transparent)",
+                        boxShadow: "0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
             <div className="px-5 py-3 border-b border-slate-200 flex items-start justify-between flex-shrink-0"
-                 style={{ background: "linear-gradient(90deg,rgba(46, 80, 214,0.14),rgba(38, 64, 176,0.06))" }}>
+                 style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 25%, transparent)" }}>
               <div>
                 <div className="text-sm font-black text-slate-900"><LeadIcon e="📋" />Checklist · {editing.dept}</div>
                 <div className="text-[11px] text-slate-400 mt-0.5">{CHECKLIST_STAGES.find((s) => s.key === editing.stage).long}</div>
@@ -231,7 +231,7 @@ export function BomChecklistSlots({
                 </button>
                 {reuseOpen && reuseCandidates.length > 0 && (
                   <div className="absolute left-0 right-0 top-full mt-1 z-10 rounded-lg overflow-hidden overflow-y-auto"
-                       style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.35)", maxHeight: 220 }}>
+                       style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 46%, transparent)", maxHeight: 220 }}>
                     {reuseCandidates.map((t) => (
                       <button key={t.id}
                               onMouseDown={(e) => { e.preventDefault(); applyReuse(t); }}
@@ -252,7 +252,7 @@ export function BomChecklistSlots({
                 <div key={it.id}
                      data-cl-step-row
                      className="rounded-lg px-3 py-2 flex items-center gap-2"
-                     style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.08)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                   <div className="text-[10px] font-mono text-slate-600 w-5 text-right">{idx + 1}.</div>
                   <input value={it.label}
                          data-cl-step-input={idx}
@@ -291,14 +291,14 @@ export function BomChecklistSlots({
               </div>
               {editErr && (
                 <div className="text-[11px] font-bold px-3 py-2 rounded-md"
-                     style={{ background: "rgba(239,68,68,0.08)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.3)" }}>
+                     style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                   <LeadIcon e="⚠" />{editErr}
                 </div>
               )}
             </div>
 
             <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0"
-                 style={{ background: "#f8f9fb" }}>
+                 style={{ background: "var(--fl-bg, #E9EEEA)" }}>
               <div className="flex gap-2">
                 {(editing._id || editing._localId) && (
                   <button onClick={() => {
@@ -328,7 +328,7 @@ export function BomChecklistSlots({
                 </button>
                 <button onClick={saveSlot} disabled={busy}
                         className="text-xs font-black text-slate-900 px-4 py-1.5 rounded-lg transition-all disabled:opacity-50"
-                        style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                        style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
                   {busy ? "Saving…" : "✓ Save Checklist"}
                 </button>
               </div>

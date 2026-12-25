@@ -1,0 +1,115 @@
+/* src/modules/analytics/flow-analytics.css — Analytics in the FLOW design language (2026-12-24).
+   Look and motion only; every figure, chart and word is the same. Flat paper cards with a 1.5px
+   line, Archivo titles and numbers, one helper sentence per chart, chart inks from the Flow palette
+   (set here in CSS, so they follow light / dark; the chart code is untouched).
+   Motion: cards rise 60 ms apart and lift on hover; the charts keep their own draw-in.
+   Transform + opacity only; off under prefers-reduced-motion and html.wu-lite. */
+
+@media screen {
+  #fa {
+    --a-bg: var(--fl-bg, #E9EEEA); --a-surface: var(--fl-surface, #FBFCFB); --a-sunk: var(--fl-sunk, #DCE4DE);
+    --a-ink: var(--fl-ink, #10231C); --a-muted: var(--fl-muted, #4C6057); --a-line: var(--fl-line, #C3CFC7);
+    --a-action: var(--fl-action, #0B5D44); --a-ok: var(--fl-ok, #0B5D44); --a-amber: var(--fl-amber, #FFB31A); --a-stuck: var(--fl-stuck, #B93420);
+    --a-teal: #0F4C5C;
+    --a-shade: var(--fl-shade, 16 35 28);
+    --a-out: var(--fl-out, cubic-bezier(.2, .85, .25, 1)); --a-spring: var(--fl-spring, cubic-bezier(.3, 1.5, .5, 1));
+    --a-display: var(--fl-display, Archivo, 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif);
+    --a-r: var(--fl-r, 6px); --a-r-sm: var(--fl-r-sm, 4px);
+    color: var(--a-ink);
+  }
+  html[data-theme="dark"] #fa {
+    --a-bg: var(--fl-bg, #0D1B17); --a-surface: var(--fl-surface, #162A23); --a-sunk: var(--fl-sunk, #0A1512);
+    --a-ink: var(--fl-ink, #EDF3EE); --a-muted: var(--fl-muted, #A0B5AA); --a-line: var(--fl-line, #2C463C);
+    --a-action: var(--fl-action, #FFB31A); --a-ok: var(--fl-ok, #7FD1AE); --a-stuck: var(--fl-stuck, #FF8A73);
+    --a-teal: #8CC7E8; --a-shade: var(--fl-shade, 0 0 0);
+  }
+
+  #fa .fa-body { padding: clamp(20px, 2.6vw, 36px) 28px 48px; }
+  #fa .fa-body > * + * { margin-top: 20px; }
+  #fa .fa-lead { margin: 0 0 4px; max-width: 30em; font-family: var(--a-display); font-weight: 700; font-size: clamp(20px, 2.1vw, 30px); line-height: 1.17; letter-spacing: -.02em; color: var(--a-ink); text-wrap: balance; }
+
+  /* ── The four figures ── */
+  #fa .fa-kpis { gap: 12px; }
+  html body .app-shell #fa .fa-kpis .kpi-tile { padding: 18px 20px !important; border: 0 !important; border-radius: var(--a-r) !important; background: var(--a-sunk) !important; box-shadow: none !important;
+    -webkit-backdrop-filter: none; backdrop-filter: none; animation: none !important; transition: transform .45s var(--a-spring), box-shadow .35s var(--a-out); }
+  @media (hover: hover) and (pointer: fine) { html body .app-shell #fa .fa-kpis .kpi-tile:hover { transform: translateY(-5px); box-shadow: 0 18px 28px -18px rgb(var(--a-shade) / .45) !important; } }
+  html body .app-shell #fa .fa-kpis .kpi-tile > div:first-child > div:first-child { font-size: 13.5px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--a-muted) !important; }
+  html body .app-shell #fa .fa-kpis .kpi-value { font-family: var(--a-display); font-weight: 850; font-size: clamp(30px, 3vw, 44px); line-height: 1; letter-spacing: -.03em; color: var(--a-ink) !important; }
+  html body .app-shell #fa .fa-kpis .kpi-tile > .kpi-value + div { margin-top: 10px; font-size: 13px; font-weight: 550; color: var(--a-muted) !important; }
+
+  /* ── Chart cards ── */
+  html body .app-shell #fa .fa-card { padding: 20px 22px 18px; border: 0 !important; border-radius: var(--a-r) !important; background: var(--a-surface) !important; box-shadow: 0 0 0 1.5px var(--a-line) !important;
+    -webkit-backdrop-filter: none; backdrop-filter: none; transition: transform .45s var(--a-spring), box-shadow .35s var(--a-out); }
+  @media (hover: hover) and (pointer: fine) { html body .app-shell #fa .fa-card:hover { transform: translateY(-4px); box-shadow: 0 0 0 1.5px var(--a-line), 0 18px 28px -18px rgb(var(--a-shade) / .45) !important; } }
+  #fa .fa-card > div:first-child { margin-bottom: 4px; }
+  #fa .fa-card > div:first-child h2 { display: flex; align-items: center; gap: 8px; font-family: var(--a-display); font-weight: 800; font-size: 20px; line-height: 1.1; letter-spacing: -.02em; color: var(--a-ink) !important; }
+  #fa .fa-card > div:first-child h2 svg { color: var(--a-muted); transition: transform .5s var(--a-spring); }
+  @media (hover: hover) and (pointer: fine) { #fa .fa-card:hover > div:first-child h2 svg { transform: rotate(-8deg) scale(1.12); } }
+  #fa .fa-note { margin: 0 0 16px; font-size: 13.5px; line-height: 1.4; color: var(--a-muted); }
+
+  /* chart inks: axis, grid, bars, slices */
+  #fa .recharts-cartesian-axis-tick text, #fa .recharts-cartesian-axis-tick tspan { fill: var(--a-muted); font-size: 12px; }
+  #fa .recharts-cartesian-axis-line, #fa .recharts-cartesian-axis-tick-line { stroke: var(--a-line); }
+  #fa .recharts-cartesian-grid line { stroke: var(--a-line); stroke-dasharray: none; opacity: .7; }
+  #fa [data-fa-chart="po"] .recharts-bar-rectangle path { fill: var(--a-action); }
+  #fa [data-fa-chart="vendors"] .recharts-bar-rectangle path { fill: var(--a-teal); }
+  #fa .recharts-tooltip-cursor { fill: var(--a-sunk); opacity: .7; }
+  #fa [data-fa-chart="stock"] .recharts-pie-sector:nth-child(1) path { fill: var(--a-ok); }
+  #fa [data-fa-chart="stock"] .recharts-pie-sector:nth-child(2) path { fill: var(--a-amber); }
+  #fa [data-fa-chart="stock"] .recharts-pie-sector:nth-child(3) path { fill: var(--a-stuck); }
+  #fa [data-chart-empty] text:first-child { fill: var(--a-ink) !important; font-family: var(--a-display); font-size: 16px !important; font-weight: 800 !important; }
+  #fa [data-chart-empty] text:last-child { fill: var(--a-muted) !important; }
+  #fa [data-chart-loading] { border-radius: var(--a-r-sm) !important; background: var(--a-sunk) !important; }
+  html body #fa [data-po-value-tip], #fa .recharts-default-tooltip { border: 1.5px solid var(--a-line) !important; border-radius: var(--a-r-sm) !important; background: var(--a-surface) !important;
+    box-shadow: 0 16px 30px -14px rgb(var(--a-shade) / .6) !important; }
+  html body #fa [data-po-value-tip] p { color: var(--a-muted) !important; font-size: 12.5px; }
+  html body #fa [data-po-value-tip] p:nth-child(2) { color: var(--a-ink) !important; font-family: var(--a-display); font-weight: 800; font-size: 17px; }
+
+  /* legends */
+  #fa .fa-legend { gap: 8px 14px; margin-top: 12px; }
+  #fa .fa-legend > div { font-size: 13px; color: var(--a-muted) !important; }
+  #fa .fa-legend > div > span { color: var(--a-ink) !important; }
+  html body #fa .fa-legend .rounded-sm { background: var(--sq) !important; }
+  #fa .fa-legend .rounded-sm, #fa .fa-stock .rounded-sm { border-radius: 2px; width: 12px; height: 12px; flex: none; }
+  #fa .fa-stock { margin-top: 14px; }
+  #fa .fa-stock > div { padding: 8px 0; font-size: 13.5px; }
+  #fa .fa-stock > div + div { margin-top: 0; border-top: 1.5px solid var(--a-line); }
+  #fa .fa-stock > div > span:nth-child(2) { color: var(--a-ink) !important; font-weight: 600; }
+  #fa .fa-stock > div > span:nth-child(3) { font-family: var(--a-display); font-weight: 800; font-size: 17px; color: var(--a-ink) !important; }
+  #fa .fa-stock > div > span:nth-child(4) { min-width: 48px; text-align: right; font-size: 12.5px; color: var(--a-muted) !important; }
+  #fa .fa-stock [data-stock="Safe"] .rounded-sm { background: var(--a-ok) !important; }
+  #fa .fa-stock [data-stock="Warning"] .rounded-sm { background: var(--a-amber) !important; }
+  #fa .fa-stock [data-stock="Critical"] .rounded-sm { background: var(--a-stuck) !important; }
+
+  /* empty */
+  #fa .fa-empty { gap: 6px; border: 1.5px dashed var(--a-line); border-radius: var(--a-r); }
+  #fa .fa-empty > div:last-child { font-family: var(--a-display); font-weight: 800; font-size: 16px; color: var(--a-ink) !important; }
+
+  /* ── Motion ── */
+  #fa .fa-rise { animation: fa-rise .55s var(--a-out) backwards; animation-delay: calc(min(var(--n, 0), 7) * 60ms); }
+  @keyframes fa-rise { from { opacity: 0; transform: translateY(28px); } }
+  /* the Stock Status rows grow in after their card */
+  #fa .fa-stock > div { animation: fa-rise-s .5s var(--a-out) backwards; animation-delay: 520ms; }
+  #fa .fa-stock > div:nth-child(2) { animation-delay: 580ms; } #fa .fa-stock > div:nth-child(3) { animation-delay: 640ms; }
+  @keyframes fa-rise-s { from { opacity: 0; transform: translateY(12px); } }
+
+  @media (max-width: 639px) {
+    #fa .fa-body { padding: 18px 16px 32px; }
+    #fa .fa-lead { font-size: 20px; }
+    #fa .fa-kpis { gap: 8px; }
+    html body .app-shell #fa .fa-kpis .kpi-tile { padding: 14px !important; }
+    html body .app-shell #fa .fa-kpis .kpi-value { font-size: 28px; }
+    html body .app-shell #fa .fa-card { padding: 16px 16px 14px; }
+    #fa .fa-card > div:first-child h2 { font-size: 19px; }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #fa .fa-rise, #fa .fa-stock > div { animation: none !important; }
+  html body .app-shell #fa :is(.fa-card, .kpi-tile), #fa .fa-card h2 svg { transition: none !important; }
+  html body .app-shell #fa :is(.fa-card, .kpi-tile):hover, #fa .fa-card:hover h2 svg { transform: none !important; }
+}
+html.wu-lite #fa .fa-rise, html.wu-lite #fa .fa-stock > div { animation: none !important; }
+html.wu-lite body .app-shell #fa :is(.fa-card, .kpi-tile), html.wu-lite #fa .fa-card h2 svg { transition: none !important; }
+html.wu-lite body .app-shell #fa :is(.fa-card, .kpi-tile):hover, html.wu-lite #fa .fa-card:hover h2 svg { transform: none !important; }
+@media screen { #fa [data-fa-chart="turnover"] .recharts-cartesian-grid { display: none; } }

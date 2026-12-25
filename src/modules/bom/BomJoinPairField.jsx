@@ -31,7 +31,7 @@ export function BomJoinPairSelect({ bomKey = "", bomDefs = {}, value = "", onCha
         Pick the model that always becomes one machine with this one (for example TM15 with TR15). Their machines with the same serial are joined automatically and share one Trial Certificate.
       </p>
       {taken && taken !== bomKey && (
-        <p data-bom-join-pair-replace="" className="text-[12px] font-semibold rounded-lg px-3 py-2" style={{ background: "rgba(180,83,9,.08)", color: "#92400e" }}>
+        <p data-bom-join-pair-replace="" className="text-[12px] font-semibold rounded-lg px-3 py-2" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)", color: "var(--fl-warn, #8A5A00)" }}>
           {value} is paired with {taken} now. On save, that pairing is removed.
         </p>
       )}
@@ -65,10 +65,10 @@ export function BomJoinPairStep({ bomKey, bomDefs = {}, canEdit = false, onSave 
       {canEdit && onSave ? (
         <>
           <BomJoinPairSelect bomKey={bomKey} bomDefs={bomDefs} value={picked} onChange={(v) => { setMsg(null); setPicked(v); }} disabled={busy} />
-          {msg && <div role="status" data-bom-join-pair-msg="" className="text-[12px] font-semibold rounded-lg px-3 py-2" style={msg.bad ? { background: "rgba(185,28,28,.08)", color: "#b91c1c" } : { background: "rgba(21,128,61,.08)", color: "#15803d" }}>{msg.text}</div>}
+          {msg && <div role="status" data-bom-join-pair-msg="" className="text-[12px] font-semibold rounded-lg px-3 py-2" style={msg.bad ? { background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)" } : { background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 14%, transparent)", color: "var(--fl-ok, #0B5D44)" }}>{msg.text}</div>}
           <div className="flex justify-end">
             <button type="button" data-bom-join-pair-save="" disabled={busy || !changed} onClick={save}
-                    className="min-h-[44px] px-4 rounded-lg text-[14px] font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed" style={{ background: "#2640B0", minHeight: 44 }}>
+                    className="min-h-[44px] px-4 rounded-lg text-[14px] font-bold text-white disabled:opacity-50 disabled:cursor-not-allowed" style={{ background: "var(--fl-action, #0B5D44)", minHeight: 44 }}>
               {busy ? "Saving…" : "Save pairing"}
             </button>
           </div>

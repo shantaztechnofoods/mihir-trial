@@ -85,6 +85,34 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
     };
   }, [isPhone, mobileOpen]);
 
+  // 2026-12-24 (Flow): ONE pill sits behind the current page's entry and slides to the
+  // next one (transform only). Placed from the entry's own box in the same commit as the
+  // tap; a resize / collapse re-places it with no animation. Decoration only (aria-hidden).
+  const navRef = React.useRef(null);
+  const pillRef = React.useRef(null);
+  const placePill = React.useCallback((animate) => {
+    const nav = navRef.current, pill = pillRef.current;
+    if (!nav || !pill) return;
+    const on = nav.querySelector("button.sb-item.is-active");
+    if (!on) { pill.style.opacity = "0"; return; }
+    if (!animate || pill.style.opacity !== "1") pill.classList.add("is-still");
+    pill.style.width = `${on.offsetWidth}px`; pill.style.height = `${on.offsetHeight}px`;
+    const wrap = on.offsetParent && on.offsetParent !== nav ? on.offsetParent : null;   // the entry's own row (position: relative)
+    pill.style.transform = `translate(${on.offsetLeft + (wrap ? wrap.offsetLeft : 0)}px, ${on.offsetTop + (wrap ? wrap.offsetTop : 0)}px)`;
+    pill.style.opacity = "1";
+    if (pill.classList.contains("is-still")) { void pill.offsetWidth; pill.classList.remove("is-still"); }
+  }, []);
+  React.useLayoutEffect(() => { placePill(true); }, [shownPage, placePill]);
+  React.useLayoutEffect(() => { placePill(false); }, [collapsed, visible.length, isPhone, mobileOpen, placePill]);
+  React.useEffect(() => {
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver !== "function") return undefined;
+    let raf = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => placePill(false)); });
+    ro.observe(nav);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, [placePill]);
+
   return (
     <aside ref={asideRef} data-phone-drawer={isPhone ? (mobileOpen ? "open" : "closed") : undefined}
       className={`${collapsed ? "w-16" : "w-60"} app-sidebar sidebar-slate${mobileOpen && !pending ? " is-open" : ""} no-print flex flex-col flex-shrink-0 transition-transform duration-200 overflow-hidden relative`}
@@ -125,7 +153,7 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
                 className="relative w-9 h-9 rounded-lg flex items-center justify-center transition-all flex-shrink-0 sb-iconbtn">
                 <Bell size={16} aria-hidden="true" />
                 {notifCount > 0 && (
-                  <span className="absolute -top-1 -right-1 text-[9px] font-black rounded-full flex items-center justify-center"
+                  <span className="sb-count absolute -top-1 -right-1 text-[9px] font-black rounded-full flex items-center justify-center"
                         style={{ background: "#ef4444", color: "#ffffff", minWidth: 16, height: 16, padding: "0 3px", boxShadow: "0 2px 8px rgba(239,68,68,0.5)" }}>
                     {notifCount > 9 ? "9+" : notifCount}
                   </span>
@@ -139,7 +167,7 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
             <button onClick={onNotifsOpen} aria-label={notifCount > 0 ? `Notifications, ${notifCount} new` : "Notifications"} className="relative w-9 h-9 rounded-lg flex items-center justify-center transition-all sb-iconbtn">
               <Bell size={16} aria-hidden="true" />
               {notifCount > 0 && (
-                <span className="absolute -top-1 -right-1 text-[9px] font-black rounded-full flex items-center justify-center"
+                <span className="sb-count absolute -top-1 -right-1 text-[9px] font-black rounded-full flex items-center justify-center"
                       style={{ background: "#ef4444", color: "#ffffff", minWidth: 15, height: 15, padding: "0 2px", boxShadow: "0 2px 6px rgba(239,68,68,0.5)" }}>
                   {notifCount > 9 ? "9+" : notifCount}
                 </span>
@@ -151,13 +179,14 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
       </div>
 
       {/* ── Nav (filtered by role) ── */}
-      <nav className="flex-1 py-2 overflow-y-auto px-2 space-y-0.5">
+      <nav ref={navRef} aria-label="Pages" className="sb-nav flex-1 py-2 overflow-y-auto px-2 space-y-0.5 relative">
+        <span ref={pillRef} className="sb-pill" aria-hidden="true" />
         {visible.map((item) => {
           const isActive = shownPage === item.id;
           return (
             <div key={item.id}>
               {item.section && !collapsed && (
-                <div className="px-2.5 pt-5 pb-1.5 text-[9px] font-bold tracking-[0.13em] uppercase sb-section">{item.section}</div>
+                <div className="px-2.5 pt-5 pb-1.5 text-[9px] font-bold tracking-[0.13em] uppercase sb-section">{item.group || item.section}</div>
               )}
               {/* fix/login-sidebar-a11y: collapsed, the label is hidden and the icon is aria-hidden,
                   so the button had no name at all — name it and show the page name on hover. */}
@@ -181,12 +210,8 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
                       {item.label}
                     </span>
                     {(() => { const b = badges[item.id] ?? item.badge; return b > 0 ? (
-                      <span className="text-[9px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center leading-tight"
-                            style={{
-                              color: "#ffffff",
-                              background: item.id==="pending" ? "linear-gradient(135deg,#f59e0b,#d97706)" : item.id==="pipeline" ? "linear-gradient(135deg,#818cf8,#6366f1)" : item.id==="machines" ? "linear-gradient(135deg,#5A78EA,#2640B0)" : "linear-gradient(135deg,#ef4444,#dc2626)",
-                              boxShadow:  "0 2px 8px rgba(0,0,0,0.3)",
-                            }}>{b}</span>
+                      <span className="sb-badge text-[9px] font-black px-1.5 py-0.5 rounded-full min-w-[18px] text-center leading-tight"
+                            data-tone={item.id==="pending" ? "wait" : item.id==="pipeline" || item.id==="machines" ? "info" : "alert"}>{b}</span>
                     ) : null; })()}
                   </>
                 )}

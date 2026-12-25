@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
+import "./flow-users.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { hashPassword, getRoleLabel, getRoleColor, fetchAllUsers, updateUserDepartments, updateUserProfile, mapSupabaseUser } from "../../auth/authStore.js";
 import { passwordError, planUserEdit, canEditStatus, canManageLogins, summariseEdit, MIN_PASSWORD_LENGTH, SUPER_ADMIN_ONLY_NOTE } from "../../auth/userEditLogic.js";
@@ -33,6 +34,9 @@ export const DEPARTMENT_STAFF_ROLE = "dept_staff";
 // `kind` is only used when adding: "department" is the short Department Staff
 // form (username, password, department); "other" is the full form with a Role.
 const EMPTY_FORM = { kind: "department", mobile: "", fullName: "", username: "", password: "", confirm: "", role: "Admin", status: "active", departments: [] };
+
+// Flow redesign: one steady poster colour per person (identity only), from the username.
+const posterIndex = (name) => { let h = 0; for (const ch of String(name || "")) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 8; };
 
 export default function UserManagementPage({ canDo }) {
   const { currentUser, users, setUsers, roles } = useAuth();
@@ -569,7 +573,7 @@ export default function UserManagementPage({ canDo }) {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((user) => {
+              {filtered.map((user, rowIndex) => {
                 const rLabel = getRoleLabel(user, roles);
                 const rColor = getRoleColor(user, roles);
                 const isSelf = user.id === currentUser?.id;
@@ -577,10 +581,10 @@ export default function UserManagementPage({ canDo }) {
                 const active = user.status === "active";
                 const depts  = Array.isArray(user.departments) ? user.departments : [];
                 return (
-                  <tr key={user.id} className={active ? "" : "is-off"}>
+                  <tr key={user.id} className={active ? "um-row" : "um-row is-off"} style={{ "--n": Math.min(rowIndex, 7) }}>
                     <td data-label="User">
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="um-avatar" style={{ "--chip": rColor }} aria-hidden="true">{user.username.slice(0, 2).toUpperCase()}</div>
+                        <div className={`um-avatar um-c${posterIndex(user.username)}`} style={{ "--chip": rColor }} aria-hidden="true">{user.username.slice(0, 2).toUpperCase()}</div>
                         <div className="min-w-0">
                           <div className="um-uname font-mono">{user.username}</div>
                           <div className="um-sub">

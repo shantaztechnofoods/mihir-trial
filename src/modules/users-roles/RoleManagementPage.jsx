@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { PageHeader } from "../../shared/components/PageHeader.jsx";
 import "./usersRoles.css";
+import "./flow-users.css";
 import { useAuth } from "../../auth/AuthContext.jsx";
 import { DEFAULT_ROLES } from "../../auth/authStore.js";
 import { appendAuditWithUser } from "../../auth/auditStore.js";
@@ -184,10 +185,10 @@ export default function RoleManagementPage({ canDo }) {
   };
 
   const inputCls = "w-full px-3 py-2 rounded-lg text-sm placeholder-slate-400 outline-none transition-all";
-  const inputStyle = { background: "#ffffff", border: "1px solid rgba(26,31,46,0.14)", color: "#111827" };
+  const inputStyle = { background: "var(--fl-bg, #E9EEEA)", border: "1.5px solid var(--fl-line, #C3CFC7)", color: "var(--fl-ink, #10231C)" };
 
   return (
-    <div className="um-page flex-1 flex flex-col overflow-hidden">
+    <div className="um-page rm-page flex-1 flex flex-col overflow-hidden">
       {/* Header */}
       <PageHeader title="Role Management" subtitle={`${Object.keys(roles).length} role${Object.keys(roles).length !== 1 ? "s" : ""} configured`}>
           <button type="button" onClick={() => setShowCompare((v) => !v)} aria-pressed={showCompare} data-compare-roles-toggle
@@ -196,23 +197,20 @@ export default function RoleManagementPage({ canDo }) {
           </button>
           {isSuperAdmin && (
             <button onClick={() => setResetConfirm(true)}
-              className="um-act px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 transition-all"
-              style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
+              className="um-act rm-quiet-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-500 hover:text-slate-900 transition-all">
               Reset to Defaults
             </button>
           )}
           {showCreate && (
             <button onClick={openAdd}
-              className="um-act px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all"
-              style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+              className="um-act rm-new-btn btn-primary-brand px-3.5 py-1.5 rounded-lg text-xs font-semibold transition-all">
               + New Role
             </button>
           )}
         </PageHeader>
 
       {!rolesWritable && (canEdit || canCreate || canDelete) && (
-        <div className="mx-6 mt-4 px-3 py-2 rounded-lg text-[11px] font-semibold" role="note"
-             style={{ background: "rgba(217, 119, 6,0.08)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+        <div className="rm-note mx-6 mt-4 px-3 py-2 rounded-lg text-[11px] font-semibold" role="note">
           {ROLES_SUPER_ADMIN_ONLY_NOTE}
         </div>
       )}
@@ -270,54 +268,52 @@ export default function RoleManagementPage({ canDo }) {
             </section>
           );
         })()}
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="rm-wall grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {/* Super Admin — always shown, not editable */}
-          <div className="rounded-2xl p-5" style={{ background: "rgba(236,72,153,0.06)", border: "1px solid rgba(236,72,153,0.2)" }}>
-            <div className="flex items-start justify-between mb-4">
+          <div className="rm-card rm-card-sa rounded-2xl p-5" style={{ "--rc": "#be185d", "--n": 0 }}>
+            <div className="rm-band flex items-start justify-between mb-4">
               <div className="flex items-center gap-3">
-                <span className="text-2xl">🔑</span>
+                <span className="rm-ico text-2xl">🔑</span>
                 <div>
-                  <div className="font-bold text-sm" style={{ color: "var(--text-strong)" }}>Super Admin</div>
-                  <div className="text-[10px] mt-0.5" style={{ color: "#be185d" }}>Full System Access</div>
+                  <div className="rm-name font-bold text-sm">Super Admin</div>
+                  <div className="rm-badge text-[10px] mt-0.5">Full System Access</div>
                 </div>
               </div>
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-bold text-pink-300 uppercase tracking-wide" style={{ background: "rgba(236,72,153,0.15)" }}>Built-in</span>
+              <span className="rm-builtin px-2 py-0.5 rounded-full text-[9px] font-bold text-pink-300 uppercase tracking-wide">Built-in</span>
             </div>
-            <p className="text-xs text-slate-500">Unrestricted access to all modules and settings. Cannot be modified.</p>
+            <p className="rm-body text-xs text-slate-500">Unrestricted access to all modules and settings. Cannot be modified.</p>
           </div>
 
-          {Object.entries(roles).map(([key, role]) => (
-            <div key={key} className="rounded-2xl p-5" style={{ background: `${role.color}08`, border: `1px solid ${role.color}28` }}>
-              <div className="rm-head flex items-start justify-between mb-4">
+          {Object.entries(roles).map(([key, role], roleIndex) => (
+            <div key={key} className="rm-card rounded-2xl p-5" style={{ "--rc": role.color, "--n": Math.min(roleIndex + 1, 7) }}>
+              <div className="rm-head rm-band flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <span className="text-2xl">{role.icon}</span>
+                  <span className="rm-ico text-2xl">{role.icon}</span>
                   <div>
-                    <div className="font-bold text-sm" style={{ color: "var(--text-strong)" }}>{role.label}</div>
-                    <div className="text-[10px] mt-0.5" style={{ color: role.color }}>{role.badge}</div>
+                    <div className="rm-name font-bold text-sm">{role.label}</div>
+                    <div className="rm-badge text-[10px] mt-0.5">{role.badge}</div>
                   </div>
                 </div>
                 <div className="flex gap-1.5">
                   {showEdit && (
                     <button onClick={() => openEdit(key, role)}
-                      className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-slate-600 hover:text-slate-900 transition-all"
-                      style={{ background: "rgba(26,31,46,0.06)", border: "1px solid rgba(26,31,46,0.1)" }}>
+                      className="um-act rm-card-btn px-2.5 py-1 rounded-lg text-[10px] font-medium text-slate-600 hover:text-slate-900 transition-all">
                       Edit
                     </button>
                   )}
                   {showDelete && (
                     <button onClick={() => setDeleteConfirm(key)}
-                      className="um-act px-2.5 py-1 rounded-lg text-[10px] font-medium text-red-700 hover:text-red-900 transition-all"
-                      style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>
+                      className="um-act rm-card-btn px-2.5 py-1 rounded-lg text-[10px] font-medium text-red-700 hover:text-red-900 transition-all">
                       Delete
                     </button>
                   )}
                 </div>
               </div>
-              <div className="mb-3">
-                <div className="text-[10px] text-slate-500 mb-1.5 font-medium">{pageSummary(role).text}</div>
-                <div className="flex flex-wrap gap-1">
+              <div className="rm-body mb-3">
+                <div className="rm-sum text-[10px] text-slate-500 mb-1.5 font-medium">{pageSummary(role).text}</div>
+                <div className="rm-pages flex flex-wrap gap-1">
                   {(role.pages || []).map((p) => (
-                    <span key={p} className="px-1.5 py-0.5 rounded text-[9px] text-slate-600" style={{ background: "rgba(26,31,46,0.06)" }}>{PAGE_LABELS[p] || p}</span>
+                    <span key={p} className="rm-pg px-1.5 py-0.5 rounded text-[9px] text-slate-600">{PAGE_LABELS[p] || p}</span>
                   ))}
                 </div>
               </div>
@@ -328,12 +324,12 @@ export default function RoleManagementPage({ canDo }) {
 
       {/* Edit/Add Modal */}
       {showModal && editForm && (
-        <RoleDialog role="dialog" label={isNew ? "New role" : `Edit role ${editForm.label}`} className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}>
-          <div className="re-modal w-full max-w-4xl rounded-2xl flex flex-col mx-4" style={{ background: "#ffffff", border: "1px solid rgba(26,31,46,0.1)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)", maxHeight: "min(90vh, 90dvh)" }}>
+        <RoleDialog role="dialog" label={isNew ? "New role" : `Edit role ${editForm.label}`} className="rm-backdrop fixed inset-0 z-50 flex items-center justify-center">
+          <div className="re-modal rm-sheet w-full max-w-4xl rounded-2xl flex flex-col mx-4" style={{ maxHeight: "min(90vh, 90dvh)" }}>
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 flex-shrink-0" style={{ borderBottom: "1px solid rgba(26,31,46,0.07)" }}>
-              <h3 className="font-bold text-sm" style={{ color: "var(--text-strong)" }}>{isNew ? "New Role" : `Edit: ${editForm.label}`}</h3>
-              <button onClick={() => setShowModal(false)} aria-label="Close" className="text-slate-600 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
+            <div className="rm-sheet-head flex items-center justify-between px-6 py-4 flex-shrink-0">
+              <h3 className="font-bold text-sm">{isNew ? "New Role" : `Edit: ${editForm.label}`}</h3>
+              <button onClick={() => setShowModal(false)} aria-label="Close" className="rm-x text-slate-600 hover:text-slate-900 transition-colors text-lg leading-none">✕</button>
             </div>
 
             <div className="flex-1 overflow-y-auto px-6 py-4">
@@ -364,8 +360,7 @@ export default function RoleManagementPage({ canDo }) {
                     {ICONS.map((ic) => (
                       <button key={ic} onClick={() => setEditForm((f) => ({ ...f, icon: ic }))}
                         aria-label={`Icon ${ic}`} aria-pressed={editForm.icon === ic}
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-base transition-all"
-                        style={{ background: editForm.icon === ic ? "rgba(38, 64, 176,0.3)" : "rgba(26,31,46,0.05)", border: editForm.icon === ic ? "1px solid rgba(38, 64, 176,0.6)" : "1px solid rgba(26,31,46,0.08)" }}>
+                        className="rm-icon-opt w-8 h-8 rounded-lg flex items-center justify-center text-base transition-all">
                         {ic}
                       </button>
                     ))}
@@ -521,9 +516,9 @@ export default function RoleManagementPage({ canDo }) {
 
       {/* Reset to Defaults confirm (in-app, not window.confirm) */}
       {resetConfirm && (
-        <RoleDialog role="alertdialog" label="Reset all roles?" data-reset-roles-confirm className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}
+        <RoleDialog role="alertdialog" label="Reset all roles?" data-reset-roles-confirm className="rm-backdrop fixed inset-0 z-50 flex items-center justify-center"
              onClick={(e) => e.target === e.currentTarget && setResetConfirm(false)}>
-          <div className="w-full max-w-sm rounded-2xl p-6 mx-4" style={{ background: "#ffffff", border: "1px solid rgba(239,68,68,0.25)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
+          <div className="rm-sheet rm-confirm w-full max-w-sm rounded-2xl p-6 mx-4">
             <div className="text-center">
               <div className="text-3xl mb-3">⚠️</div>
               <h3 className="font-bold text-sm mb-2" style={{ color: "var(--text-strong)" }}>Are you sure?</h3>
@@ -531,13 +526,11 @@ export default function RoleManagementPage({ canDo }) {
             </div>
             <div className="flex gap-2.5 mt-6">
               <button onClick={() => setResetConfirm(false)}
-                className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
-                style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
+                className="rm-dlg-btn flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all">
                 Cancel
               </button>
               <button onClick={() => { setResetConfirm(false); handleReset(); }}
-                className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
-                style={{ background: "#dc2626", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                className="rm-dlg-btn rm-dlg-danger flex-1 py-2 rounded-lg text-xs font-semibold transition-all">
                 Reset all roles
               </button>
             </div>
@@ -547,8 +540,8 @@ export default function RoleManagementPage({ canDo }) {
 
       {/* Delete Confirm */}
       {deleteConfirm && (
-        <RoleDialog role="alertdialog" label="Delete role?" className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: "rgba(15,20,28,0.14)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-sm rounded-2xl p-6 mx-4" style={{ background: "#ffffff", border: "1px solid rgba(239,68,68,0.25)", boxShadow: "0 32px 80px rgba(15,20,28,0.18)" }}>
+        <RoleDialog role="alertdialog" label="Delete role?" className="rm-backdrop fixed inset-0 z-50 flex items-center justify-center">
+          <div className="rm-sheet rm-confirm w-full max-w-sm rounded-2xl p-6 mx-4">
             <div className="text-center">
               <div className="text-3xl mb-3">⚠️</div>
               <h3 className="font-bold text-sm mb-2" style={{ color: "var(--text-strong)" }}>Delete Role?</h3>
@@ -556,13 +549,11 @@ export default function RoleManagementPage({ canDo }) {
             </div>
             <div className="flex gap-2.5 mt-6">
               <button onClick={() => setDeleteConfirm(null)}
-                className="flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all"
-                style={{ background: "rgba(26,31,46,0.05)", border: "1px solid rgba(26,31,46,0.1)" }}>
+                className="rm-dlg-btn flex-1 py-2 rounded-lg text-xs font-semibold text-slate-500 hover:text-slate-900 transition-all">
                 Cancel
               </button>
               <button onClick={() => handleDelete(deleteConfirm)}
-                className="flex-1 py-2 rounded-lg text-xs font-semibold transition-all"
-                style={{ background: "#dc2626", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                className="rm-dlg-btn rm-dlg-danger flex-1 py-2 rounded-lg text-xs font-semibold transition-all">
                 Delete role
               </button>
             </div>

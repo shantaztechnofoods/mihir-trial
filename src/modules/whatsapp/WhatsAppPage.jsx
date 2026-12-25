@@ -7,6 +7,7 @@ import { waAvatarColor, waParseDirectory, waPhoneKey, waReadSeen, waUnreadCount,
 import { ListSkeleton } from "../../shared/ui/primitives.jsx";
 import { useRowKeys } from "../../shared/rowKeys.js";
 import "./whatsapp.css";
+import "./flow-whatsapp.css";
 
 // ─── WHATSAPP PAGE ───────────────────────────────────────────────────────────
 

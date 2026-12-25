@@ -133,6 +133,52 @@ const cachedCompany = () => {
   try { return String((JSON.parse(localStorage.getItem("erp_settings") || "{}") || {}).companyName || "").trim(); } catch { return ""; }
 };
 
+// 2026-12-24 (Flow): a band of printed tiles along the foot of the scene (the Team Updates
+// mural). Decoration only (aria-hidden): fixed, seeded shapes, so the copy that index.html
+// paints at build time and this live one are the same tiles. Each tile turns a quarter on
+// hover; now and then one turns by itself (never under reduced motion or on a weak phone).
+const MURAL_SHAPES = [
+  [["k1", "M0 100A100 100 0 0 1 100 0V100Z"]],
+  [["k2", "M0 100A100 100 0 0 1 100 0V100Z"]],
+  [["k3", "M0 100A100 100 0 0 1 100 0V100Z"]],
+  [["k1", "M0 0H100A50 50 0 0 1 0 0Z"], ["k2", "M0 100A50 50 0 0 1 100 100Z"]],
+  [["k2", "M0 0A100 100 0 0 1 100 100A100 100 0 0 1 0 0Z"]],
+  [["k1", "M0 0H100V100Z"]],
+  [["k3", "M50 20A30 30 0 1 0 50 80A30 30 0 1 0 50 20Z"]],
+  [["k1", "M0 100A100 100 0 0 1 100 0V100Z"], ["k3", "M50 100A50 50 0 0 1 100 50V100Z"]],
+];
+const MURAL_TILES = (() => {
+  let a = (11 * 2654435761) >>> 0;
+  const rnd = () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let last = -1;
+  return Array.from({ length: 18 }, (_, i) => {
+    let c = Math.floor(rnd() * 8); if (c === last) c = (c + 3) % 8; last = c;
+    return { i, c, shape: MURAL_SHAPES[Math.floor(rnd() * MURAL_SHAPES.length)], r: Math.floor(rnd() * 4) };
+  });
+})();
+function LoginMural({ live }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    if (!live) return undefined;
+    const id = setInterval(() => {
+      const el = ref.current; if (!el || document.hidden) return;
+      const tiles = el.children; const t = tiles[Math.floor(Math.random() * Math.min(tiles.length, 12))];
+      const svg = t && t.firstElementChild; if (!svg) return;
+      svg.style.setProperty("--r", String((Number(svg.style.getPropertyValue("--r")) || 0) + 1));
+    }, 900);
+    return () => clearInterval(id);
+  }, [live]);
+  return (
+    <div className="lg-mural" ref={ref}>
+      {MURAL_TILES.map((t) => (
+        <div key={t.i} className={`lg-tile lg-c${t.c}`} style={{ "--i": t.i }}>
+          <svg viewBox="0 0 100 100" style={{ "--r": t.r }}>{t.shape.map(([k, d], j) => <path key={j} className={k} d={d} />)}</svg>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export default function LoginPage({ notice = "", onRetry = null }) {
   const { login } = useAuth();
   const formRef  = useRef(null);
@@ -297,6 +343,7 @@ export default function LoginPage({ notice = "", onRetry = null }) {
         </div>
         <div className="lg-grain" />
         <div className="lg-vignette" />
+        <LoginMural live={hero === "webgl" || hero === "css"} />
       </div>
 
       {/* Screen readers get the brand in words; the hero above is decorative. */}

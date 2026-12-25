@@ -1,0 +1,57 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   FLOW · motion — how a page arrives, how a dialog opens, how a toast rises.
+   Only transform and opacity animate. All of it is off under
+   prefers-reduced-motion and in lite mode (html.wu-lite, low-memory phones).
+   Machine Tracker (.mt-premium) keeps its own locked motion.
+   ───────────────────────────────────────────────────────────────────────────── */
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* A page arrives: the whole page settles up a little (never from invisible, so a
+     switch has no blank frame), its title rises in, then the header controls. */
+  html:not(#_):not(.wu-lite) body .app-shell > :is(main, div) > .flex-1:not(.mt-premium),
+  html:not(#_):not(.wu-lite) body .app-shell > .flex-1:not(.mt-premium) { animation: fl-page .5s var(--fl-out) backwards; }
+  @keyframes fl-page { from { opacity: .82; transform: translateY(14px); } }
+  html:not(#_):not(.wu-lite) body .app-shell .page-header:where(:not(.mt-premium *)) h1 { animation: fl-title .6s var(--fl-out) backwards; }
+  html:not(#_):not(.wu-lite) body .app-shell .page-header:where(:not(.mt-premium *)) :is(h1 + p, h1 + div, .fl-page-helper) { animation: fl-rise-sm .55s .08s var(--fl-out) backwards; }
+  html:not(#_):not(.wu-lite) body .app-shell .page-header:where(:not(.mt-premium *)) > .page-header-actions > * { animation: fl-rise-sm .5s var(--fl-out) backwards; animation-delay: calc(.1s + min(var(--fl-i, 0), 5) * 45ms); }
+  html:not(#_):not(.wu-lite) body .app-shell .page-header > .page-header-actions > :nth-child(2) { --fl-i: 1; }
+  html:not(#_):not(.wu-lite) body .app-shell .page-header > .page-header-actions > :nth-child(3) { --fl-i: 2; }
+  html:not(#_):not(.wu-lite) body .app-shell .page-header > .page-header-actions > :nth-child(4) { --fl-i: 3; }
+  html:not(#_):not(.wu-lite) body .app-shell .page-header > .page-header-actions > :nth-child(n+5) { --fl-i: 4; }
+  @keyframes fl-title { from { opacity: 0; transform: translateY(60%); } }
+  @keyframes fl-rise-sm { from { opacity: 0; transform: translateY(12px); } }
+
+  /* The sidebar's entries arrive once, top to bottom, when the app opens. */
+  html:not(#_):not(.wu-lite) body .app-shell .app-sidebar .sb-nav > div { animation: fl-rise-sm .5s var(--fl-out) backwards; animation-delay: calc(min(var(--fl-i, 8), 8) * 30ms); }
+  html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(1) { --fl-i: 0; } html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(2) { --fl-i: 1; }
+  html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(3) { --fl-i: 2; } html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(4) { --fl-i: 3; }
+  html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(5) { --fl-i: 4; } html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(6) { --fl-i: 5; }
+  html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(7) { --fl-i: 6; } html:not(#_) body .app-sidebar .sb-nav > div:nth-of-type(8) { --fl-i: 7; }
+
+  /* Dialogs spring in (laptop / tablet). Phone sheets keep their drawer slide. */
+  @media (min-width: 768px) {
+    html:not(#_):not(.wu-lite) body .modal-backdrop:not(.mt-premium *) > div { animation: fl-dlg .5s var(--fl-spring) backwards !important; }
+  }
+  html:not(#_):not(.wu-lite) body .modal-backdrop:not(.mt-premium *) { animation: fl-fade .25s var(--fl-out) backwards; }
+
+  /* Menus and pickers drop from their button. */
+  html:not(#_):not(.wu-lite) body .app-shell [role="listbox"]:not(.mt-premium *),
+  html:not(#_):not(.wu-lite) body :is(.user-menu-anim, [role="menu"]):not(.mt-premium *) { animation: fl-menu .32s var(--fl-spring) backwards !important; transform-origin: 50% 0; }
+  @keyframes fl-menu { from { opacity: 0; transform: translateY(-8px) scale(.96); } }
+
+  /* Toasts rise. */
+  html:not(#_):not(.wu-lite) body [data-sonner-toast] { transition-duration: .4s !important; transition-timing-function: var(--fl-out) !important; }
+  html:not(#_):not(.wu-lite) body .toast-container .toast:not(.toast-exit) { animation: fl-rise-sm .4s var(--fl-out) backwards !important; }
+
+  /* Empty states + status chips arrive softly. */
+  html:not(#_):not(.wu-lite) body .wu-empty-in { animation: fl-rise .6s var(--fl-out) backwards; }
+  html:not(#_):not(.wu-lite) body .wu-empty-in > .wu-empty-icon { animation: fl-pop .6s .15s var(--fl-spring) backwards; }
+
+  /* View Transitions (any page that calls startViewTransition): one calm crossfade. */
+  ::view-transition-old(root) { animation: fl-vt-out var(--fl-fast) var(--fl-out) both; }
+  ::view-transition-new(root) { animation: fl-vt-in var(--fl-med) var(--fl-out) both; }
+  ::view-transition-group(wu-main) { animation-duration: var(--fl-med); animation-timing-function: var(--fl-out); }
+  ::view-transition-old(wu-main) { animation: fl-vt-out var(--fl-fast) var(--fl-out) both; }
+  ::view-transition-new(wu-main) { animation: fl-vt-in var(--fl-med) var(--fl-out) both; }
+  @keyframes fl-vt-out { to { opacity: 0; } }
+  @keyframes fl-vt-in { from { opacity: 0; transform: translateY(10px); } }
+}

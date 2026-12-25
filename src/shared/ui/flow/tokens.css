@@ -1,0 +1,112 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   FLOW · tokens  (2026-12-24)
+   The one design language for the whole ERP: calm tinted paper, flat solid
+   surfaces, 1.5px lines, 6px / 4px corners, one green action colour (amber in
+   the dark), Archivo for headings and big numbers, spring motion.
+   Loaded LAST (src/main.jsx) so it wins over every older layer.
+   Every module may read these names. Do not rename them.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+@font-face { font-family: Archivo; src: url('../../../assets/fonts/archivo-latin-ext-wdth-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0100-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0; }
+@font-face { font-family: Archivo; src: url('../../../assets/fonts/archivo-latin-wdth-normal.woff2') format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212; }
+
+:root {
+  /* colour */
+  --fl-bg: #E9EEEA;
+  --fl-surface: #FBFCFB;
+  --fl-sunk: #DCE4DE;
+  --fl-ink: #10231C;
+  --fl-muted: #4C6057;
+  --fl-line: #C3CFC7;
+  --fl-action: #0B5D44;
+  --fl-on-action: #FFFFFF;
+  --fl-amber: #FFB31A;
+  --fl-on-amber: #2B1C00;
+  --fl-stuck: #B93420;
+  --fl-on-stuck: #FFFFFF;
+  --fl-shade: 16 35 28;                 /* rgb triplet: rgb(var(--fl-shade) / .2) */
+  /* helpers built from the above (not part of the contract, safe to read) */
+  --fl-action-ink: #0B5D44;             /* action colour when used AS TEXT on a surface */
+  --fl-action-wash: #D5E6DD;            /* a quiet tint of the action colour */
+  --fl-stuck-wash: #F6DAD3;
+  --fl-amber-wash: #FFE9B8;
+  --fl-ok: #0B5D44;
+  --fl-warn: #8A5A00;
+  --fl-info: #0F4C5C;
+  --fl-info-wash: #D6E8EE;
+  /* poster accents (identity colour blocks only) */
+  --fl-p0: #C93A22; --fl-p1: #FFB31A; --fl-p2: #0B5D44; --fl-p3: #8CC7E8;
+  --fl-p4: #F4A6B4; --fl-p5: #0F4C5C; --fl-p6: #B5C334; --fl-p7: #7A1F2E;
+  /* motion */
+  --fl-out: cubic-bezier(.2,.85,.25,1);
+  --fl-spring: linear(0,.009,.035 2.1%,.141,.281 6.7%,.723 12.9%,.938 16.7%,1.017,1.077,1.105 24.3%,1.11,1.1 29.9%,1.08 32.8%,1.03 39.6%,1.01 43.1%,.991,.985 51%,.99 57.1%,.998 69.8%,1);
+  --fl-fast: .2s;
+  --fl-med: .35s;
+  --fl-slow: .55s;
+  /* type + shape */
+  --fl-display: Archivo, 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fl-r: 6px;
+  --fl-r-sm: 4px;
+  --fl-lw: 1.5px;
+  --fl-lift-shadow: 0 18px 28px -18px rgb(var(--fl-shade) / .45);
+  --fl-over-shadow: 0 28px 60px -22px rgb(var(--fl-shade) / .5), 0 2px 0 0 rgb(var(--fl-shade) / .04);
+}
+
+:root[data-theme=dark] {
+  --fl-bg: #0D1B17;
+  --fl-surface: #162A23;
+  --fl-sunk: #0A1512;
+  --fl-ink: #EDF3EE;
+  --fl-muted: #A0B5AA;
+  --fl-line: #2C463C;
+  --fl-action: #FFB31A;
+  --fl-on-action: #2B1C00;
+  --fl-amber: #FFB31A;
+  --fl-on-amber: #2B1C00;
+  --fl-stuck: #FF8A73;
+  --fl-on-stuck: #3A0B03;
+  --fl-shade: 0 0 0;
+  --fl-action-ink: #FFB31A;
+  --fl-action-wash: #3A3212;
+  --fl-stuck-wash: #46211A;
+  --fl-amber-wash: #3A3212;
+  --fl-ok: #7FD1AE;
+  --fl-warn: #FFC95C;
+  --fl-info: #8CC7E8;
+  --fl-info-wash: #15343D;
+}
+
+/* ── utilities (the contract) ─────────────────────────────────────────────── */
+@keyframes fl-rise   { from { opacity: 0; transform: translateY(28px); } }
+@keyframes fl-reveal { from { transform: translateY(105%); } }
+@keyframes fl-pop    { from { transform: scale(0); } }
+@keyframes fl-dlg    { from { opacity: 0; transform: translateY(40px) scale(.94); } }
+@keyframes fl-fade   { from { opacity: 0; } }
+
+/* Entrance. Set style="--n: <index>" for the stagger; a long list never waits
+   more than ~400ms (the index is capped at 7). */
+.fl-rise { animation: fl-rise var(--fl-slow) var(--fl-out) backwards; animation-delay: calc(min(var(--n, 0), 7) * 60ms); }
+
+/* Heading type. */
+.fl-display { font-family: var(--fl-display); font-weight: 800; letter-spacing: -.02em; line-height: 1; font-stretch: 100%; text-wrap: balance; }
+
+/* Hover lift (cards) and spring press (buttons). Transform only. */
+.fl-lift { transition: transform var(--fl-med) var(--fl-spring), box-shadow var(--fl-med) var(--fl-out); }
+@media (hover: hover) { .fl-lift:hover { transform: translateY(-6px); box-shadow: var(--fl-lift-shadow); } }
+.fl-press { transition: transform var(--fl-med) var(--fl-spring); }
+@media (hover: hover) { .fl-press:hover { transform: translateY(-2px); } }
+.fl-press:active { transform: scale(.96); transition-duration: .08s; }
+
+/* A heading that reveals upward: <h1 class="fl-reveal"><span>Title</span></h1> */
+.fl-reveal { overflow: hidden; padding-bottom: .1em; }
+.fl-reveal > span { display: inline-block; animation: fl-reveal .7s var(--fl-out) backwards; }
+
+/* Everything stops for people who ask for less motion, and in lite mode. */
+@media (prefers-reduced-motion: reduce) {
+  .fl-rise, .fl-reveal > span { animation: none !important; }
+  .fl-lift, .fl-press { transition: none !important; }
+  .fl-lift:hover, .fl-press:hover, .fl-press:active { transform: none !important; }
+}
+:root.wu-lite .fl-rise, :root.wu-lite .fl-reveal > span { animation: none !important; }
+:root.wu-lite .fl-lift, :root.wu-lite .fl-press { transition: none !important; }
+:root.wu-lite .fl-lift:hover, :root.wu-lite .fl-press:hover, :root.wu-lite .fl-press:active { transform: none !important; }

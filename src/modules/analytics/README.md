@@ -12,6 +12,7 @@ Charts of purchases, stock and spend (recharts).
 | file | lines |
 |---|---|
 | `AnalyticsPage.jsx` | 231 |
+| `flow-analytics.css` | Flow look for Analytics (2026-12-24): lead sentence, flat chart cards with a helper line, big Archivo figures, chart inks from the Flow tokens (set in CSS, light and dark), staggered rise; reduced motion / `html.wu-lite`: no motion. Look only |
 | `index.js` | 4 |
 | `poAnalytics.js` | 59 — pure PO maths for the page: rejected/cancelled POs are not spend, PO value by year-month (`countedPOs`, `monthlyPOValue`) |
 | `chartColors.js` | display-only colours for the charts: `categoryColors` gives every PO category its own colour, fixed by name (only "Other" is grey); order checked with the dataviz palette validator (2026-12-16) |

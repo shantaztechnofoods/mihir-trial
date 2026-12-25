@@ -7,6 +7,7 @@ import React, { useState } from "react";
 import { flagField } from "./pendingJobs.js";
 import { runBulkGuarded } from "./jobChecklist.js";
 import "./jobChecklist.css";
+import "./flow-pj.css";   // 2026-12-24: FLOW design layer (visual only), loads after jobChecklist.css
 
 export function MarkSelectedDoneBar({ count = 0, total = 0, defaultNote = "", onSelectAll = null, onClear = null, onRun }) {
   const [step, setStep] = useState("idle");          // idle | confirm

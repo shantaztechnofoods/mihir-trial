@@ -1,0 +1,383 @@
+/* ═══ Machine Tracker · FLOW layer (2026-12-24) ═══════════════════════════════
+   The "Flow" design language on the Machine Tracker: calm tinted paper, flat
+   solid surfaces, 1.5px lines, 6px / 4px corners, one action colour, Archivo for
+   titles and big numbers, spring motion.
+   VISUAL ONLY. No JSX, no logic, nothing hidden: every button, label and count
+   of the older layers stays where it is. This file only re-colours, re-spaces
+   and re-times them.
+   Loaded after mtCards3.css (MachinePage.jsx). The prefix
+       html body .mt-premium:not(#f#l)
+   lifts every rule above the older layers (mtPolish … mtCards3, mt-grade.css),
+   also the ones that load later with a lazy chunk.
+   Motion: transform and opacity only; one animation per element (an older
+   entrance is replaced here, never stacked). Everything stops under
+   prefers-reduced-motion and in lite mode (html.wu-lite).
+   Tokens: src/shared/ui/flow/tokens.css (--fl-*), each read with a fallback.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 0 · Local names (so every rule below has a literal fallback) ─────────── */
+:root {
+  --fmt-bg: var(--fl-bg, #E9EEEA); --fmt-surface: var(--fl-surface, #FBFCFB); --fmt-sunk: var(--fl-sunk, #DCE4DE);
+  --fmt-ink: var(--fl-ink, #10231C); --fmt-muted: var(--fl-muted, #4C6057); --fmt-line: var(--fl-line, #C3CFC7);
+  --fmt-action: var(--fl-action, #0B5D44); --fmt-on-action: var(--fl-on-action, #FFFFFF);
+  --fmt-amber: var(--fl-amber, #FFB31A); --fmt-on-amber: var(--fl-on-amber, #2B1C00);
+  --fmt-stuck: var(--fl-stuck, #B93420); --fmt-on-stuck: var(--fl-on-stuck, #FFFFFF);
+  --fmt-shade: var(--fl-shade, 16 35 28);
+  --fmt-ok: #0B5D44; --fmt-ok-wash: #D5E6DD; --fmt-wait: #8A5A00; --fmt-wait-wash: #FFE9B8; --fmt-stuck-wash: #F6DAD3;
+  --fmt-out: var(--fl-out, cubic-bezier(.2, .85, .25, 1));
+  --fmt-spring: var(--fl-spring, cubic-bezier(.3, 1.4, .5, 1));
+  --fmt-display: var(--fl-display, Archivo, "Inter", system-ui, -apple-system, "Segoe UI", sans-serif);
+  --fmt-r: var(--fl-r, 6px); --fmt-r-sm: var(--fl-r-sm, 4px);
+  --fmt-lift: 0 18px 28px -18px rgb(var(--fmt-shade) / .45);
+  --fmt-over: 0 28px 60px -22px rgb(var(--fmt-shade) / .5);
+}
+:root[data-theme="dark"] {
+  --fmt-bg: var(--fl-bg, #0D1B17); --fmt-surface: var(--fl-surface, #162A23); --fmt-sunk: var(--fl-sunk, #0A1512);
+  --fmt-ink: var(--fl-ink, #EDF3EE); --fmt-muted: var(--fl-muted, #A0B5AA); --fmt-line: var(--fl-line, #2C463C);
+  --fmt-action: var(--fl-action, #FFB31A); --fmt-on-action: var(--fl-on-action, #2B1C00);
+  --fmt-stuck: var(--fl-stuck, #FF8A73); --fmt-on-stuck: var(--fl-on-stuck, #3A0B03);
+  --fmt-shade: var(--fl-shade, 0 0 0);
+  --fmt-ok: #7FD1AE; --fmt-ok-wash: #173A2E; --fmt-wait: #FFC95C; --fmt-wait-wash: #3A3212; --fmt-stuck-wash: #46211A;
+}
+
+@media screen {
+  /* ── 1 · Page: paper, no glass ────────────────────────────────────────── */
+  html body .mt-premium:not(#f#l) { background: var(--fmt-bg); color: var(--fmt-ink); }
+  html body .mt-premium:not(#f#l) :is(.page-header, .section-card, .kpi-tile, .mt-card, .mwt, .mtpb, .rack-shelf, .rack-set, .rack-crate, .mt-dept-chip, .mt-jump-chip, .mtl-pill, .theme-switch) {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background-image: none !important;
+  }
+  html body .mt-premium:not(#f#l) > .p-4 { padding: clamp(16px, 2.6vw, 32px); max-width: 1560px; margin-inline: auto; }
+  html body .mt-premium:not(#f#l) > .p-4 > * + * { margin-top: clamp(16px, 1.8vw, 24px); }
+
+  /* ── 2 · Header: a big plain title, quiet tools ───────────────────────── */
+  html body .mt-premium:not(#f#l) .page-header {
+    background: var(--fmt-bg) !important; border: 0 !important; border-bottom: 1.5px solid var(--fmt-line) !important;
+    border-radius: 0 !important; box-shadow: none !important; margin: 0 !important;
+    padding-inline: clamp(16px, 2.6vw, 32px);
+  }
+  @media (min-width: 430.02px) {
+    html body .mt-premium:not(#f#l) .page-header h1 {
+      font-family: var(--fmt-display); font-weight: 800 !important; font-stretch: 100%;
+      font-size: clamp(24px, 2.6vw, 34px) !important; line-height: 1 !important; letter-spacing: -.02em !important;
+      color: var(--fmt-ink) !important;
+    }
+    html body .mt-premium:not(#f#l) .page-header h1 + p { font-size: 14px !important; margin-top: 8px; color: var(--fmt-muted) !important; }
+  }
+  html body .mt-premium:not(#f#l) .page-header h1 { font-family: var(--fmt-display); font-weight: 800 !important; color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .page-header h1 + p { color: var(--fmt-muted) !important; }
+  /* header tools: one flat family */
+  html body .mt-premium:not(#f#l) .page-header-actions > button,
+  html body .mt-premium:not(#f#l) .page-header > div.tabular-nums {
+    background: var(--fmt-surface) !important; color: var(--fmt-ink) !important;
+    border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r-sm) !important; box-shadow: none !important;
+    font-weight: 600 !important;
+  }
+  html body .mt-premium:not(#f#l) .page-header > div.tabular-nums { background: transparent !important; border-color: transparent !important; color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .page-header-actions > button { transition: transform .35s var(--fmt-spring), background-color .2s; }
+  html body .mt-premium:not(#f#l) .page-header-actions > button svg { transition: transform .35s var(--fmt-spring); }
+  html body .mt-premium:not(#f#l) .page-header-actions > button[data-mt-called-btn][data-has-count="1"] { color: var(--fmt-stuck) !important; border-color: var(--fmt-stuck) !important; }
+  html body .mt-premium:not(#f#l) [data-called-badge] { background: var(--fmt-stuck) !important; color: var(--fmt-on-stuck) !important; box-shadow: none !important; }
+  html body .mt-premium:not(#f#l) .mtl-pill { background: transparent !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r-sm) !important; color: var(--fmt-muted) !important; box-shadow: none !important; }
+
+  /* ── 3 · My work today ───────────────────────────────────────────────── */
+  html body .mt-premium:not(#f#l) .mwt {
+    background: var(--fmt-surface) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r) !important;
+    box-shadow: none !important; padding: clamp(14px, 1.6vw, 22px) !important;
+  }
+  html body .mt-premium:not(#f#l) .mwt-title {
+    font-family: var(--fmt-display); font-weight: 800 !important; font-size: clamp(18px, 1.7vw, 22px) !important;
+    letter-spacing: -.02em !important; line-height: 1.05 !important; color: var(--fmt-ink) !important;
+  }
+  html body .mt-premium:not(#f#l) .mwt-row {
+    background: var(--fmt-bg) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r-sm) !important;
+    box-shadow: none !important; color: var(--fmt-ink) !important;
+    transition: transform .35s var(--fmt-spring), border-color .2s;
+  }
+  html body .mt-premium:not(#f#l) .mwt-label { color: var(--fmt-ink) !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) .mwt-sub { color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .mwt-n {
+    font-family: var(--fmt-display); font-weight: 800 !important; font-size: 18px !important; border-radius: var(--fmt-r-sm) !important;
+    min-width: 32px; background: var(--fmt-sunk) !important; color: var(--fmt-ink) !important; border: 0 !important;
+  }
+  html body .mt-premium:not(#f#l) .mwt-row.is-wait .mwt-n { background: var(--fmt-amber) !important; color: var(--fmt-on-amber) !important; }
+  html body .mt-premium:not(#f#l) .mwt-row.is-bad .mwt-n { background: var(--fmt-stuck) !important; color: var(--fmt-on-stuck) !important; }
+  html body .mt-premium:not(#f#l) .mwt-row.is-ok .mwt-n { background: var(--fmt-ok-wash) !important; color: var(--fmt-ok) !important; }
+  html body .mt-premium:not(#f#l) .mwt-row > svg { color: var(--fmt-muted) !important; transition: transform .35s var(--fmt-spring); }
+
+  /* ── 4 · Search ──────────────────────────────────────────────────────── */
+  html body .mt-premium:not(#f#l) [data-mt-search-input] {
+    background: var(--fmt-surface) !important; color: var(--fmt-ink) !important;
+    border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r-sm) !important; box-shadow: none !important;
+    font-weight: 500 !important; min-height: 52px; transition: border-color .2s;
+  }
+  html body .mt-premium:not(#f#l) [data-mt-search-input]::placeholder { color: var(--fmt-muted) !important; opacity: 1; }
+  html body .mt-premium:not(#f#l) [data-mt-search-input]:focus { border-color: var(--fmt-action) !important; outline: 3px solid var(--fmt-action); outline-offset: 2px; }
+  html body .mt-premium:not(#f#l) [data-mt-search] > span { color: var(--fmt-muted) !important; }
+
+  /* ── 5 · Today line + jump chips ─────────────────────────────────────── */
+  html body .mt-premium:not(#f#l) .mt-today > span:first-child { font-family: var(--fmt-display); font-weight: 800 !important; font-size: 18px !important; letter-spacing: -.02em !important; color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mtx-today-item { color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .mtx-today-item b { color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mtx-today-item svg { color: var(--fmt-ok) !important; }
+  html body .mt-premium:not(#f#l) [data-mt-today-chip] {
+    border-radius: var(--fmt-r-sm) !important; border-width: 1.5px !important; box-shadow: none !important; font-weight: 600 !important;
+    background: var(--fmt-surface) !important; color: var(--fmt-ink) !important; border-color: var(--fmt-line) !important;
+    transition: transform .35s var(--fmt-spring), border-color .2s !important;
+  }
+  html body .mt-premium:not(#f#l) [data-mt-today-chip][aria-pressed="true"] { background: var(--fmt-ink) !important; color: var(--fmt-bg) !important; border-color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) [data-mt-today-chip="hold"] { color: var(--fmt-stuck) !important; background: var(--fmt-surface) !important; border-color: var(--fmt-stuck) !important; }
+  html body .mt-premium:not(#f#l) .mt-jump-chip {
+    background: transparent !important; color: var(--fmt-ink) !important; border: 1.5px solid var(--fmt-line) !important;
+    border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; font-weight: 600 !important;
+    transition: transform .35s var(--fmt-spring), background-color .2s;
+  }
+  html body .mt-premium:not(#f#l) .mt-jump-chip svg { transition: transform .35s var(--fmt-spring); }
+
+  /* ── 6 · Quiet panels: parts waiting, Issue a BOM, delay reasons ─────── */
+  html body .mt-premium:not(#f#l) :is(.mtpb, .section-card, [data-dispatched-section], [data-dispatch-panel] > div) {
+    background: var(--fmt-surface) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r) !important; box-shadow: none !important;
+  }
+  html body .mt-premium:not(#f#l) :is(.mtpb-title, #mt-bom-section > button > span:first-child, [data-delay-toggle] > span.font-bold, [data-dispatched-toggle] > span:first-child) {
+    font-family: var(--fmt-display); font-weight: 800 !important; font-size: 16px !important; letter-spacing: -.01em !important; color: var(--fmt-ink) !important;
+  }
+  html body .mt-premium:not(#f#l) .mtpb-head { color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mtpb-count { color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .mtpb-row { border-radius: var(--fmt-r-sm) !important; transition: background-color .2s; }
+  html body .mt-premium:not(#f#l) .mtpb-name { color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mtpb-code { color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .mtpb-meta { color: var(--fmt-ok) !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) #mt-bom-section h2 { font-size: 14px !important; color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) #mt-bom-section [data-bom-card] { background: var(--fmt-bg) !important; border-radius: var(--fmt-r-sm) !important; transition: transform .35s var(--fmt-spring), border-color .2s; }
+  html body .mt-premium:not(#f#l) #mt-bom-section [data-bom-card] > span { color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) #mt-bom-section [data-bom-card] > button { color: var(--fmt-action) !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) #mt-bom-section h2 ~ button { background: var(--fmt-action) !important; color: var(--fmt-on-action) !important; border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) #mt-bom-section h2 + span { background: var(--fmt-sunk) !important; color: var(--fmt-ink) !important; border: 0 !important; border-radius: var(--fmt-r-sm) !important; }
+  html body .mt-premium:not(#f#l) [data-delay-toggle] { color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) [data-delay-toggle] > span.ml-auto { color: var(--fmt-action) !important; }
+
+  /* ── 7 · The six number tiles: one flat key each, the number leads ───── */
+  html body .mt-premium:not(#f#l) .mt-kpis { gap: 12px; }
+  html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile {
+    background: var(--fmt-surface) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r) !important;
+    box-shadow: none !important; padding: 16px 16px 14px !important; display: flex; flex-direction: column;
+    transition: transform .35s var(--fmt-spring), box-shadow .35s var(--fmt-out), border-color .2s;
+  }
+  html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile::before, html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile::after { display: none !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis .mt-kpi-label { color: var(--fmt-muted) !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis .mt-kpi-value {
+    font-family: var(--fmt-display); font-weight: 800 !important; font-size: clamp(30px, 3vw, 44px) !important; line-height: 1 !important;
+    letter-spacing: -.02em !important; color: var(--fmt-ink) !important; margin-top: 6px;
+  }
+  html body .mt-premium:not(#f#l) .mt-kpis .mt-kpi-sub { color: var(--fmt-muted) !important; font-size: 12px !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile > div:first-child > span { width: 10px !important; height: 10px !important; border-radius: 2px !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis [data-summary-card="pendingAccept"] > div:first-child > span { background: var(--fmt-amber) !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis [data-summary-card="hold"] > div:first-child > span { background: var(--fmt-stuck) !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis [data-summary-card="completed"] > div:first-child > span { background: var(--fmt-ok) !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis :is([data-summary-card="onRack"], [data-summary-card="active"]) > div:first-child > span { background: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis [data-summary-card="hold"] .mt-kpi-value { color: var(--fmt-stuck) !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis [data-summary-card="completed"] .mt-kpi-value { color: var(--fmt-ok) !important; }
+  /* the chosen tile: a solid ink key */
+  html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:is([aria-current="page"], [aria-pressed="true"]) { background: var(--fmt-ink) !important; border-color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:is([aria-current="page"], [aria-pressed="true"]) :is(.mt-kpi-label, .mt-kpi-value, .mt-kpi-sub) { color: var(--fmt-bg) !important; }
+
+  /* ── 8 · Section titles ──────────────────────────────────────────────── */
+  html body .mt-premium:not(#f#l) :is([data-view-header] h2, [data-mt-rack-section] > div:first-child .sec-icon + div > div:first-child, [data-mt-rack-section] > div:first-child h2) {
+    font-family: var(--fmt-display); font-weight: 800 !important; font-size: clamp(20px, 2vw, 26px) !important; line-height: 1.05 !important;
+    letter-spacing: -.02em !important; color: var(--fmt-ink) !important;
+  }
+  html body .mt-premium:not(#f#l) [data-view-header] > span { color: var(--fmt-muted) !important; font-size: 14px !important; }
+  html body .mt-premium:not(#f#l) .sec-icon { background: var(--fmt-sunk) !important; color: var(--fmt-ink) !important; border: 0 !important; border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; }
+  html body .mt-premium:not(#f#l) .mt-chip { background: transparent !important; color: var(--fmt-ink) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; }
+  html body .mt-premium:not(#f#l) .mt-rack-legend { color: var(--fmt-muted) !important; }
+
+  /* ── 9 · Production Rack View: a flat sunk board, paper crates ────────── */
+  html body .mt-premium:not(#f#l) .rack-shelf {
+    background: var(--fmt-sunk) !important; border: 0 !important; border-radius: var(--fmt-r) !important; box-shadow: none !important;
+  }
+  html body .mt-premium:not(#f#l) .rack-shelf::before, html body .mt-premium:not(#f#l) .rack-shelf::after,
+  html body .mt-premium:not(#f#l) .rack-set::before, html body .mt-premium:not(#f#l) .rack-set::after { display: none !important; }
+  html body .mt-premium:not(#f#l) .rack-set { background: transparent !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+  html body .mt-premium:not(#f#l) .rack-set > div:first-child { color: var(--fmt-muted) !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) .rack-crate {
+    background: var(--fmt-surface) !important; border: 1.5px solid var(--fmt-line) !important; border-top: 6px solid var(--crate, var(--fmt-line)) !important;
+    border-radius: var(--fmt-r) !important; box-shadow: none !important; padding: 10px 8px 8px !important;
+  }
+  html body .mt-premium:not(#f#l) .rack-crate-handle { display: none !important; }
+  html body .mt-premium:not(#f#l) .rack-crate > div { background: transparent !important; box-shadow: none !important; }
+  html body .mt-premium:not(#f#l) .rack-crate > div:first-of-type > div:first-child { font-family: var(--fmt-display); font-weight: 800 !important; font-size: 20px !important; letter-spacing: -.02em !important; }
+  html body .mt-premium:not(#f#l) .rack-crate > div:last-child { background: var(--fmt-sunk) !important; color: var(--fmt-ink) !important; border-radius: var(--fmt-r-sm) !important; }
+  html body .mt-premium:not(#f#l) .rack-crate .rounded-full { border-radius: var(--fmt-r-sm) !important; }
+  html body .mt-premium:not(#f#l) .rack-crate .rounded-full > .rounded-full { border-radius: 2px !important; }
+  html body .mt-premium:not(#f#l) .rack-crate :is(.rack-btn, [data-rack-send]) {
+    border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; font-weight: 600 !important;
+    background: var(--fmt-action) !important; color: var(--fmt-on-action) !important;
+  }
+  html body .mt-premium:not(#f#l) .rack-crate .rack-btn:disabled { background: var(--fmt-sunk) !important; color: var(--fmt-muted) !important; opacity: 1 !important; }
+  html body .mt-premium:not(#f#l) .rack-crate .rack-why { color: var(--fmt-muted) !important; }
+
+  /* ── 10 · Department filter: a segment with an ink pill ──────────────── */
+  html body .mt-premium:not(#f#l) .mt-dept-filter { gap: 6px; }
+  html body .mt-premium:not(#f#l) .mt-dept-chip {
+    background: transparent !important; color: var(--fmt-ink) !important; border: 1.5px solid var(--fmt-line) !important;
+    border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; font-weight: 600 !important;
+    transition: transform .35s var(--fmt-spring), background-color .2s, color .2s;
+  }
+  html body .mt-premium:not(#f#l) .mt-dept-chip-n { background: var(--fmt-sunk) !important; color: var(--fmt-ink) !important; border-radius: 3px !important; }
+  html body .mt-premium:not(#f#l) .mt-dept-chip[aria-pressed="true"] { background: var(--fmt-ink) !important; color: var(--fmt-bg) !important; border-color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mt-dept-chip[aria-pressed="true"] .mt-dept-chip-n { background: var(--fmt-bg) !important; color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mt-dept-chip[aria-pressed="true"] svg { color: inherit !important; }
+  html body .mt-premium:not(#f#l) .mt-dept-head { font-family: var(--fmt-display); font-weight: 800 !important; font-size: 18px !important; letter-spacing: -.02em !important; color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mt-dept-head-n { background: var(--fmt-sunk) !important; color: var(--fmt-ink) !important; border-radius: 3px !important; font-family: var(--font-ui, inherit); }
+
+  /* ── 11 · Machine card ───────────────────────────────────────────────── */
+  html body .mt-premium:not(#f#l) .mt-card {
+    background: var(--fmt-surface) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r) !important;
+    box-shadow: none !important; transition: transform .35s var(--fmt-spring), box-shadow .35s var(--fmt-out), border-color .2s;
+  }
+  html body .mt-premium:not(#f#l) .mt-card > .px-5 { padding: clamp(16px, 1.8vw, 24px) !important; }
+  html body .mt-premium:not(#f#l) .mt-card-key {
+    border-radius: var(--fmt-r-sm) !important; font-family: var(--fmt-display); font-weight: 800 !important; letter-spacing: -.01em !important;
+    width: 52px; height: 52px; font-size: 13px !important;
+  }
+  html body .mt-premium:not(#f#l) .mt-card-name {
+    font-family: var(--fmt-display); font-weight: 800 !important; font-size: clamp(18px, 1.6vw, 22px) !important; line-height: 1.1 !important;
+    letter-spacing: -.02em !important; color: var(--fmt-ink) !important;
+  }
+  html body .mt-premium:not(#f#l) .mt-card-sn { color: var(--fmt-muted) !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) .mt-card-id .rounded-full { border-radius: var(--fmt-r-sm) !important; }
+  html body .mt-premium:not(#f#l) .mt-card-stages [data-card-step] > div:first-child > div.rounded-full,
+  html body .mt-premium:not(#f#l) .mt-card-stages .rounded-full.w-7 { box-shadow: none !important; }
+  html body .mt-premium:not(#f#l) .mt-stage-note { color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .mt-tl-accept { background: var(--fmt-amber) !important; color: var(--fmt-on-amber) !important; box-shadow: none !important; border-radius: 3px !important; }
+  /* the one main action of a card */
+  html body .mt-premium:not(#f#l) .mt-card :is([data-act="main"] > button.text-white, button.text-white[data-act="main"]) {
+    background: var(--fmt-action) !important; color: var(--fmt-on-action) !important; border: 0 !important;
+    border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; font-weight: 600 !important;
+    min-height: 44px; padding-inline: 20px !important; font-size: 15px !important;
+    transition: transform .35s var(--fmt-spring) !important;
+  }
+  html body .mt-premium:not(#f#l) .mt-await-pill { background: var(--fmt-wait-wash) !important; color: var(--fmt-wait) !important; border: 0 !important; border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; }
+  /* one corner radius on the card; the step circles stay round */
+  html body .mt-premium:not(#f#l) .mt-card :is(.rounded-lg, .rounded-xl, .rounded-md, .rounded-2xl, .mt-tl-jobs, .mt-card-timer) { border-radius: var(--fmt-r-sm) !important; }
+  html body .mt-premium:not(#f#l) .mt-card [data-act="main"] > span { border-width: 0 !important; font-weight: 600 !important; padding: 6px 10px !important; }
+  /* red-tinted buttons (pull back, report issue, mark jobs done): a plain outline in the one stuck colour */
+  html body .mt-premium:not(#f#l) .mt-card button[style*="239, 68, 68"] { background: transparent !important; color: var(--fmt-stuck) !important; border: 1.5px solid var(--fmt-stuck) !important; box-shadow: none !important; font-weight: 600 !important; transition: transform .35s var(--fmt-spring), background-color .2s; }
+  /* everything else on the card: quiet outline buttons */
+  html body .mt-premium:not(#f#l) .mt-card-actions :is(.wu-cardbtn, .mjs-card-btn, .rcs-card-btn, .mt-card-pullback, [data-act="records"], .mt-journey-pdf),
+  html body .mt-premium:not(#f#l) .mt-card .mt-journey-pdf {
+    background: transparent !important; color: var(--fmt-ink) !important; border: 1.5px solid var(--fmt-line) !important;
+    border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; font-weight: 600 !important;
+    transition: transform .35s var(--fmt-spring), background-color .2s, border-color .2s;
+  }
+  html body .mt-premium:not(#f#l) .mt-card-actions :is(.wu-cardbtn-bad, .mt-card-pullback) { color: var(--fmt-stuck) !important; }
+  html body .mt-premium:not(#f#l) .mt-card-actions [data-card-delete] { border-color: transparent !important; }
+  html body .mt-premium:not(#f#l) .mt-jobs-row { background: var(--fmt-bg) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; }
+  html body .mt-premium:not(#f#l) .mt-jobs-row .mjs-card-btn { background: var(--fmt-surface) !important; }
+  html body .mt-premium:not(#f#l) :is(.mt-jobs-label, .mt-records-label) { color: var(--fmt-muted) !important; font-weight: 600 !important; }
+  html body .mt-premium:not(#f#l) .mt-jobs-row:not([data-jobs-open="0"]) { background: var(--fmt-wait-wash) !important; border-color: transparent !important; }
+  html body .mt-premium:not(#f#l) .mt-jobs-row:not([data-jobs-open="0"]) :is(.mt-jobs-label, [data-card-jobs-sum]) { color: var(--fmt-wait) !important; }
+  html body .mt-premium:not(#f#l) .mt-journey-txt { color: var(--fmt-muted) !important; }
+  html body .mt-premium:not(#f#l) .mt-journey-txt b { color: var(--fmt-ink) !important; }
+
+  /* ── 12 · Dispatched panel ───────────────────────────────────────────── */
+  html body .mt-premium:not(#f#l) [data-dispatched-toggle] > span:last-child { color: var(--fmt-action) !important; }
+
+  /* ── 13 · Dialogs and side sheets: flat paper, one shadow ────────────── */
+  html body .mt-premium:not(#f#l) .modal-backdrop, html body .mt-premium:not(#f#l) .rack-panel-backdrop { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; background: rgb(6 16 12 / .62) !important; }
+  html body .mt-premium:not(#f#l) .modal-backdrop > div:not(.fph-viewer),
+  html body .mt-premium:not(#f#l) .rack-panel {
+    background-color: var(--fmt-surface) !important; background-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+    border: 1.5px solid var(--fmt-line) !important; box-shadow: var(--fmt-over) !important;
+  }
+  html body .mt-premium:not(#f#l) .modal-backdrop > div:not(.fph-viewer) { border-radius: var(--fmt-r) !important; }
+  html body .mt-premium:not(#f#l) .rack-panel { border-radius: 0 !important; border-width: 0 0 0 1.5px !important; }
+  html body .mt-premium:not(#f#l) :is(.modal-backdrop, .rack-panel) :is(h2, h3):first-of-type { font-family: var(--fmt-display); font-weight: 800 !important; letter-spacing: -.02em !important; color: var(--fmt-ink) !important; }
+
+  /* ── 14 · Hover, press, icon nudge (pointer devices only) ────────────── */
+  @media (hover: hover) {
+    html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:hover { transform: translateY(-6px); box-shadow: var(--fmt-lift) !important; border-color: var(--fmt-ink) !important; }
+    html body .mt-premium:not(#f#l) .mt-card:hover { border-color: var(--fmt-muted) !important; }
+    html body .mt-premium:not(#f#l) .mwt-row:hover { transform: translateY(-3px); border-color: var(--fmt-ink) !important; }
+    html body .mt-premium:not(#f#l) .mwt-row:hover > svg { transform: translateX(4px); }
+    html body .mt-premium:not(#f#l) :is(.mt-jump-chip, .mt-dept-chip:not([aria-pressed="true"]), .page-header-actions > button):hover { background: var(--fmt-sunk) !important; }
+    html body .mt-premium:not(#f#l) .mt-jump-chip:hover svg { transform: translateY(3px); }
+    html body .mt-premium:not(#f#l) .page-header-actions > button:hover svg { transform: rotate(-8deg) scale(1.1); }
+    html body .mt-premium:not(#f#l) [data-mt-today-chip]:hover { transform: translateY(-2px); border-color: var(--fmt-ink) !important; }
+    html body .mt-premium:not(#f#l) .mt-card :is([data-act="main"] > button.text-white, button.text-white[data-act="main"]):not(:disabled):hover { transform: translateY(-2px); }
+    html body .mt-premium:not(#f#l) .mt-card-actions :is(.wu-cardbtn, .mjs-card-btn, .rcs-card-btn, .mt-card-pullback, [data-act="records"]):not(:disabled):hover,
+    html body .mt-premium:not(#f#l) .mt-card .mt-journey-pdf:hover { background: var(--fmt-sunk) !important; }
+    html body .mt-premium:not(#f#l) .mt-card-actions [data-card-delete]:hover { background: var(--fmt-stuck-wash) !important; }
+    html body .mt-premium:not(#f#l) #mt-bom-section [data-bom-card]:hover { transform: translateY(-2px); border-color: var(--fmt-ink) !important; }
+    html body .mt-premium:not(#f#l) .mtpb-row:hover { background: var(--fmt-bg) !important; }
+  }
+  html body .mt-premium:not(#f#l) :is(.mt-kpis .kpi-tile, .mwt-row, .mt-jump-chip, .mt-dept-chip, [data-mt-today-chip], .page-header-actions > button, .mt-card-actions button, .mt-journey-pdf, [data-bom-card]):active { transform: scale(.96); transition-duration: .08s !important; }
+  html body .mt-premium:not(#f#l) :is(button, [role="button"], input, summary):focus-visible { outline: 3px solid var(--fmt-action) !important; outline-offset: 2px !important; }
+
+  /* ── 15 · Entrance: the first screenful rises once, 60 ms apart ───────── */
+  @media (prefers-reduced-motion: no-preference) {
+    @keyframes fmt-rise { from { opacity: 0; transform: translateY(28px); } }
+    @keyframes fmt-grow { from { transform: scaleX(0); } }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) > .p-4 > :is(.mwt, [data-mt-search], .mt-today, .mtpb, #mt-bom-section) { animation: fmt-rise .55s var(--fmt-out) backwards; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) > .p-4 > [data-mt-search] { animation-delay: 60ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) > .p-4 > .mt-today { animation-delay: 120ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) > .p-4 > .mtpb { animation-delay: 180ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) > .p-4 > #mt-bom-section { animation-delay: 240ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:not([aria-current="page"]) { animation: fmt-rise .55s var(--fmt-out) backwards; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:nth-child(1) { animation-delay: 180ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:nth-child(2) { animation-delay: 240ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:nth-child(3) { animation-delay: 300ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:nth-child(4) { animation-delay: 360ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:nth-child(5) { animation-delay: 400ms; }
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-kpis .kpi-tile:nth-child(6) { animation-delay: 400ms; }
+    /* the journey strip of a card grows in from the left */
+    html:not(.wu-lite) body .mt-premium:not(#f#l) .mt-card:not([data-mt-off]) .mt-journey-strip { transform-origin: left center; animation: fmt-grow .6s var(--fmt-out) backwards; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html body .mt-premium:not(#f#l) :is(.kpi-tile, .mwt-row, .mwt-row > svg, .mt-jump-chip, .mt-jump-chip svg, .mt-dept-chip, [data-mt-today-chip], .page-header-actions > button, .page-header-actions > button svg, .mt-card, .mt-card-actions button, .mt-journey-pdf, [data-bom-card]) { transition: none !important; transform: none !important; }
+  }
+  html.wu-lite body .mt-premium:not(#f#l) :is(.kpi-tile, .mwt-row, .mwt-row > svg, .mt-jump-chip, .mt-jump-chip svg, .mt-dept-chip, [data-mt-today-chip], .page-header-actions > button, .page-header-actions > button svg, .mt-card, .mt-card-actions button, .mt-journey-pdf, [data-bom-card]) { transition: none !important; transform: none !important; }
+}
+
+/* ── 16 · Dark: marks drawn with a fixed dark ink in the markup get a line that shows ── */
+@media screen {
+  html[data-theme="dark"] body .mt-premium:not(#f#l) .mt-card-stages .w-7[style*="17, 24, 39"] { background: transparent !important; border-color: var(--fmt-line) !important; color: var(--fmt-muted) !important; }
+  html[data-theme="dark"] body .mt-premium:not(#f#l) .mt-card-stages .h-0\.5[style*="17, 24, 39"] { background: var(--fmt-line) !important; }
+  html[data-theme="dark"] body .mt-premium:not(#f#l) .mt-card-stages .mt-step-label[style*="107, 114, 128"] { color: var(--fmt-muted) !important; }
+  html[data-theme="dark"] body .mt-premium:not(#f#l) .rack-crate [style*="71, 85, 105"] { color: var(--fmt-muted) !important; background: var(--fmt-sunk) !important; }
+  html[data-theme="dark"] body .mt-premium:not(#f#l) .rack-crate .rack-why { color: var(--fmt-muted) !important; }
+  html[data-theme="dark"] body .mt-premium:not(#f#l) .mt-card-key { color: var(--fmt-ink) !important; }
+  html body .mt-premium:not(#f#l) .mt-tl-jobs { background: var(--fmt-wait-wash) !important; color: var(--fmt-wait) !important; border-color: transparent !important; box-shadow: none !important; }
+}
+
+/* ── 17 · Phone ───────────────────────────────────────────────────────────── */
+@media screen and (max-width: 640px) {
+  html body .mt-premium:not(#f#l) .mwt-title { font-size: 14px !important; line-height: 1.1 !important; letter-spacing: 0 !important; text-transform: none !important; }
+  html body .mt-premium:not(#f#l) :is(.mwt-more, .mt-pc-toggle) {
+    background: transparent !important; color: var(--fmt-ink) !important; border: 1.5px solid var(--fmt-line) !important;
+    border-radius: var(--fmt-r-sm) !important; box-shadow: none !important; font-weight: 600 !important;
+  }
+  html body .mt-premium:not(#f#l) .mt-kpis { gap: 8px; }
+  html body .mt-premium:not(#f#l) .mt-kpis .kpi-tile { padding: 12px !important; }
+  html body .mt-premium:not(#f#l) .mt-kpis .mt-kpi-value { font-size: 30px !important; }
+  html body .mt-premium:not(#f#l) .mt-card-key { width: 44px; height: 44px; }
+}
+
+/* ── 18 · Sheets and dialogs: details ─────────────────────────────────────── */
+@media screen {
+  /* rack details: the BOM colour stays as the identity block; the title is Archivo */
+  html body .mt-premium:not(#f#l) .rack-panel > div:first-child > .text-\[18px\] { font-family: var(--fmt-display); font-weight: 800 !important; font-size: 22px !important; letter-spacing: -.02em !important; line-height: 1.05 !important; }
+  html body .mt-premium:not(#f#l) .rack-panel > div:first-child > button { border-radius: var(--fmt-r-sm) !important; }
+  /* reason chips: square corners, the picked one is solid */
+  html body .mt-premium:not(#f#l) .mtx-chip { border-radius: var(--fmt-r-sm) !important; border-width: 1.5px !important; box-shadow: none !important; transition: transform .35s var(--fmt-spring), background-color .2s, color .2s; }
+  html body .mt-premium:not(#f#l) .mtx-chip:active { transform: scale(.96); }
+  /* attach buttons inside History: quiet, not a second primary */
+  html body .mt-premium:not(#f#l) [data-attach-btn] { background: transparent !important; color: var(--fmt-ink) !important; border: 1.5px solid var(--fmt-line) !important; border-radius: var(--fmt-r-sm) !important; font-weight: 600 !important; box-shadow: none !important; }
+  /* jobs sheet */
+  html body:not(#f#l) :is(.mjs-backdrop, .rcs-sheet-backdrop, .rcs-view-backdrop, .m3d-backdrop, .rc-backdrop) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html body:not(#f#l) :is(.mjs-sheet, .rcs-sheet, .rcs-view, .m3d-sheet, .rc-card) { border-radius: var(--fmt-r) !important; background-image: none !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html body:not(#f#l) :is(.mjs-title, .rcs-sheet-title, .m3d-title, .rc-title) { font-family: var(--fmt-display); font-weight: 800 !important; font-size: clamp(20px, 2.2vw, 24px) !important; letter-spacing: -.02em !important; line-height: 1.05 !important; color: var(--fmt-ink); }
+  html body:not(#f#l) :is(.mjs-sheet, .rcs-sheet, .rcs-view) :is(.mjs-col, .mjs-part, .mjs-dept, .mjs-called, .mjs-hold, .rcs-row, .rcs-stat, button, input, select, textarea) { border-radius: var(--fmt-r-sm) !important; }
+  html body:not(#f#l) :is(.mjs-sheet, .rcs-sheet, .rcs-view) :is(.mjs-pill, .rcs-pill, .rcs-chip, .mjs-crit) { border-radius: 3px !important; }
+  @media (prefers-reduced-motion: reduce) { html body .mt-premium:not(#f#l) .mtx-chip { transition: none !important; transform: none !important; } }
+  html.wu-lite body .mt-premium:not(#f#l) .mtx-chip { transition: none !important; transform: none !important; }
+}

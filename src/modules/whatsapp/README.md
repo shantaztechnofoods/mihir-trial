@@ -15,6 +15,7 @@ WhatsApp inbox: chats, messages, templates, media, unread counts, the agent, plu
 | `index.js` | 5 |
 | `waHelpers.js` | 101 |
 | `whatsapp.css` | 316 — every `.wa-*` rule and the `--wa-*` colour tokens, moved verbatim from `src/index.css` (modules/fold-whatsapp-css, 2026-11-27); imported by `WhatsAppPage.jsx`. Only `.wa-icon-btn`'s 44px touch size stays in index.css's shared `@media (pointer: coarse)` block. |
+| `flow-whatsapp.css` | Flow look for WhatsApp (2026-12-24), loaded after `whatsapp.css`: points the `--wa-*` tokens at the Flow tokens, segmented tabs, flat chat list and thread, tailed bubbles, composer, flat setting cards, rise / spring motion; reduced motion / `html.wu-lite`: no motion. Look only |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `waAlertTime`, `waDispatch`, `waReadSeen`, `waUnreadCount`, `WhatsAppPage`

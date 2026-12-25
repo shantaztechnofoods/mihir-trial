@@ -1,0 +1,196 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   FLOW · parts — the shared pieces every page is built from: buttons, fields,
+   cards, tables, chips, dialogs, menus, toasts, empty states, skeletons, focus
+   rings, scrollbars. Every module inherits these without touching its code.
+   Paper documents (.tc-form, .mr-paper, .rpt-sheet, print) are left alone.
+   ───────────────────────────────────────────────────────────────────────────── */
+@media screen {
+  /* ── Focus + scrollbars ──────────────────────────────────────────────────── */
+  html:not(#_) body :is(button, a, [role="button"], [role="tab"], [role="radio"], [role="menuitem"], [tabindex]):focus-visible:where(:not(.lg-root *, .tc-form *, .mr-paper *)) {
+    outline: 3px solid var(--fl-action) !important; outline-offset: 2px !important; box-shadow: none;
+  }
+  html:not(#_) * { scrollbar-width: thin; scrollbar-color: var(--fl-line) transparent; }
+  html:not(#_) ::-webkit-scrollbar { width: 8px; height: 8px; }
+  html:not(#_) ::-webkit-scrollbar-thumb { background: var(--fl-line) !important; border-radius: 4px; }
+  html:not(#_) ::-webkit-scrollbar-thumb:hover { background: var(--fl-field-line) !important; }
+
+  /* ── Headings + big numbers: Archivo ─────────────────────────────────────── */
+  html:not(#_) body :is(.app-shell, .modal-backdrop) :is(h1, h2):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { font-family: var(--fl-display); font-stretch: 100%; }
+  html:not(#_) body .app-shell :is(.kpi-value, .dash-tile-value, .dash-line-num, .dash-line-count) { font-family: var(--fl-display) !important; font-weight: 800 !important; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+  /* ── Buttons ─────────────────────────────────────────────────────────────── */
+  html:not(#_) body :is(.erp-btn, .btn-primary-brand, .btn-secondary, .btn-ghost, .btn-danger, .btn-success, .mt-cancel, .st-save) {
+    border-radius: var(--fl-r-sm) !important; font-weight: 650 !important; box-shadow: none !important; filter: none !important; background-image: none !important;
+    transition: transform var(--fl-med) var(--fl-spring), background-color var(--fl-fast), color var(--fl-fast), border-color var(--fl-fast) !important;
+  }
+  html:not(#_) body :is(.erp-btn, .btn-primary-brand, .btn-secondary, .btn-ghost, .btn-danger, .btn-success)::after { display: none !important; }
+  @media (hover: hover) {
+    html:not(#_) body :is(.erp-btn, .btn-primary-brand, .btn-secondary, .btn-ghost, .btn-danger, .btn-success, .st-save):not(:disabled):hover { transform: translateY(-2px); }
+  }
+  html:not(#_) body :is(.erp-btn, .btn-primary-brand, .btn-secondary, .btn-ghost, .btn-danger, .btn-success, .st-save):not(:disabled):active { transform: scale(.96) !important; transition-duration: .08s !important; }
+
+  html:not(#_) body :is(.page-header .page-header-actions, #root, body) .btn-primary-brand:where(:not(:disabled)),
+  html:not(#_) body .st-save:where(:not(:disabled)) {
+    background: var(--fl-action) !important; color: var(--fl-on-action) !important; border-color: transparent !important;
+  }
+  html:not(#_) body .btn-primary-brand:where(:not(:disabled)) svg { color: inherit; }
+  @media (hover: hover) {
+    html:not(#_) body :is(.page-header .page-header-actions, #root, body) .btn-primary-brand:where(:not(:disabled)):hover { background: var(--fl-action-hov) !important; filter: none !important; }
+  }
+  html:not(#_) body :is(.btn-secondary, .btn-ghost, .btn-ghost.border, .modal-backdrop .mt-cancel) {
+    background: transparent !important; color: var(--fl-ink) !important; border-color: var(--fl-line) !important;
+  }
+  @media (hover: hover) {
+    html:not(#_) body :is(.btn-secondary, .btn-ghost, .modal-backdrop .mt-cancel):not(:disabled):hover { background: var(--fl-sunk) !important; border-color: var(--fl-line) !important; color: var(--fl-ink) !important; }
+  }
+  html:not(#_) body .btn-danger { background: transparent !important; color: var(--fl-stuck) !important; border-color: color-mix(in srgb, var(--fl-stuck) 45%, transparent) !important; }
+  @media (hover: hover) { html:not(#_) body .btn-danger:not(:disabled):hover { background: var(--fl-stuck) !important; color: var(--fl-on-stuck) !important; } }
+  html:not(#_) body .btn-success:where(:not(:disabled)) { background: #0B5D44 !important; color: #FFFFFF !important; border-color: transparent !important; }
+  html:not(#_)[data-theme=dark] body .btn-success:where(:not(:disabled)) { background: #17785A !important; }
+
+  /* ── Brand-blue leftovers → the action colour (light; dark is already mapped by world-ui) ── */
+  html:not(#_):not([data-theme=dark]) body :is(.bg-blue-600, .bg-blue-700, .bg-indigo-600, .bg-indigo-700):where(:not(.lg-root *, .tc-form *, .mr-paper *, .rpt-sheet *, .dark-panel *)) { background-color: var(--fl-action); color: var(--fl-on-action); }
+  html:not(#_):not([data-theme=dark]) body :is(.hover\:bg-blue-700, .hover\:bg-blue-600, .hover\:bg-indigo-700):hover:where(:not(.lg-root *, .tc-form *, .mr-paper *, .rpt-sheet *)) { background-color: var(--fl-action-hov); }
+  html:not(#_):not([data-theme=dark]) body :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-indigo-600, .text-indigo-700):where(:not(.lg-root *, .tc-form *, .mr-paper *, .rpt-sheet *)) { color: var(--fl-action-ink); }
+  html:not(#_):not([data-theme=dark]) body :is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100):where(:not(.lg-root *, .tc-form *, .mr-paper *, .rpt-sheet *)) { background-color: var(--fl-action-wash); }
+  html:not(#_):not([data-theme=dark]) body :is(.border-blue-200, .border-blue-300, .border-blue-400, .border-blue-500, .border-indigo-200, .border-indigo-300):where(:not(.lg-root *, .tc-form *, .mr-paper *, .rpt-sheet *)) { border-color: color-mix(in srgb, var(--fl-action) 45%, transparent); }
+  html:not(#_):not([data-theme=dark]) body .app-shell :is([style*="background: rgb(46, 80, 214)"], [style*="background-color: rgb(46, 80, 214)"], [style*="background: rgb(38, 64, 176)"], [style*="background-color: rgb(38, 64, 176)"], [style*="background: rgb(37, 99, 235)"], [style*="background: rgb(47, 91, 234)"]):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) {
+    background: var(--fl-action) !important; color: var(--fl-on-action) !important; }
+  html:not(#_):not([data-theme=dark]) body .app-shell :is([style^="color: rgb(46, 80, 214)"], [style*=" color: rgb(46, 80, 214)"], [style^="color: rgb(38, 64, 176)"], [style*=" color: rgb(38, 64, 176)"], [style^="color: rgb(37, 99, 235)"], [style*=" color: rgb(37, 99, 235)"], [style^="color: rgb(29, 49, 135)"], [style*=" color: rgb(29, 49, 135)"]):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) {
+    color: var(--fl-action-ink) !important; }
+  html:not(#_):not([data-theme=dark]) body .app-shell :is([style*="background: rgba(46, 80, 214"], [style*="background-color: rgba(46, 80, 214"], [style*="background: rgba(38, 64, 176"], [style*="background: rgba(37, 99, 235"]):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) {
+    background: var(--fl-action-wash) !important; }
+
+  /* ── Tailwind neutrals → Flow paper, ink and lines (light; dark has its own map) ── */
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) .bg-white:where(:not(.tc-form *, .mr-paper *, .rpt-sheet *, canvas)) { background-color: var(--fl-surface); }
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) :is(.bg-slate-50, .bg-gray-50):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { background-color: var(--fl-s2); }
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) :is(.bg-slate-100, .bg-gray-100, .bg-slate-200, .bg-gray-200):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { background-color: var(--fl-sunk); }
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-100, .border-gray-200, .border-gray-300):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-color: var(--fl-line); }
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) :is(.divide-slate-100, .divide-slate-200, .divide-gray-100, .divide-gray-200) > :where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-color: var(--fl-line); }
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) :is(.text-slate-900, .text-slate-800, .text-gray-900, .text-gray-800):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { color: var(--fl-ink); }
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) :is(.text-slate-700, .text-slate-600, .text-gray-700, .text-gray-600):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { color: var(--fl-ink-2); }
+  html:not(#_):not([data-theme=dark]) body :is(.app-shell, .modal-backdrop) :is(.text-slate-500, .text-slate-400, .text-gray-500, .text-gray-400):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { color: var(--fl-muted); }
+
+  /* ── Corners: 6px for cards and sheets, 4px for controls, 3px for chips ─── */
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"], [role="menu"]) :is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .rounded-\[14px\], .rounded-\[16px\], .rounded-\[18px\], .rounded-\[20px\], .rounded-\[24px\]):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-radius: var(--fl-r); }
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"], [role="menu"]) :is(.rounded, .rounded-md, .rounded-\[10px\], .rounded-\[12px\]):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-radius: var(--fl-r-sm); }
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"], [role="menu"]) :is(button, a, input, select, textarea, label):is(.rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-radius: var(--fl-r-sm); }
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"], [role="menu"]) :is(.rounded-t-lg, .rounded-t-xl, .rounded-t-2xl, .rounded-t-3xl):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-top-left-radius: var(--fl-r); border-top-right-radius: var(--fl-r); }
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"], [role="menu"]) :is(.rounded-b-lg, .rounded-b-xl, .rounded-b-2xl, .rounded-b-3xl):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-bottom-left-radius: var(--fl-r); border-bottom-right-radius: var(--fl-r); }
+  /* a "pill" that carries words is a chip or a button, not a dot or an avatar */
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"], [role="menu"]) :is(span, div, p, a, label).rounded-full:is([class*=" px-"], [class^="px-"]):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-radius: 3px; }
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"], [role="menu"]) button.rounded-full:is([class*=" px-"], [class^="px-"]):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { border-radius: var(--fl-r-sm); }
+  html:not(#_) body .wu-status { border-radius: 3px !important; font-weight: 650; }
+
+  /* flat: small shadows go, overlay shadows stay (and get the Flow shadow) */
+  html:not(#_) body :is(.app-shell, .modal-backdrop) :is(.shadow, .shadow-sm, .shadow-md):where(:not([class*="ring-"], .tc-form *, .mr-paper *, .rpt-sheet *)) { box-shadow: none; }
+  html:not(#_) body :is(.app-shell, .modal-backdrop) :is(.shadow-lg, .shadow-xl, .shadow-2xl):where(:not([class*="ring-"], .tc-form *, .mr-paper *, .rpt-sheet *)) { box-shadow: var(--fl-over-shadow), 0 0 0 var(--fl-lw) var(--fl-line); }
+
+  /* ── Cards ───────────────────────────────────────────────────────────────── */
+  html:not(#_) body .app-shell :is(.section-card, .kpi-tile, .hero-tile, .premium-card, .dash-tile, .dash-line-stage) {
+    background: var(--fl-surface) !important; border-color: transparent !important; border-radius: var(--fl-r) !important;
+    box-shadow: 0 0 0 var(--fl-lw) var(--fl-line) !important;
+  }
+  html:not(#_) body .app-shell :is(.section-card.dash-line, .dash-tile--sm) { border-radius: var(--fl-r) !important; }
+  html:not(#_) body .app-shell :is(div.bg-white.border, div.bg-white[class*="border-slate"]):is(.rounded-xl, .rounded-2xl):not(:is(.bg-white, .section-card, .modal-backdrop, .rack-set) div) {
+    background: var(--fl-surface) !important; border-color: var(--fl-line) !important; border-radius: var(--fl-r) !important; box-shadow: none !important;
+  }
+  html:not(#_) body .app-shell :is(.hero-tile, .kpi-tile)::before { display: none !important; }
+  @media (hover: hover) and (pointer: fine) {
+    html:not(#_) body .app-shell :is(button.dash-tile, .dash-line-stage, button.kpi-tile, a.kpi-tile) { transition: transform .5s var(--fl-spring), box-shadow .4s var(--fl-out) !important; }
+    html:not(#_) body .app-shell :is(button.dash-tile, .dash-line-stage, button.kpi-tile, a.kpi-tile):hover { transform: translateY(-6px); box-shadow: 0 0 0 var(--fl-lw) var(--fl-line), var(--fl-lift-shadow) !important; }
+    html:not(#_) body .app-shell :is(button.dash-tile, .dash-line-stage, button.kpi-tile, a.kpi-tile):active { transform: scale(.98) !important; transition-duration: .1s !important; }
+  }
+
+  /* ── Fields ──────────────────────────────────────────────────────────────── */
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea, .modal-input, .erp-input):where(:not(.lg-input, .tc-form *, .mr-paper *, .rpt-sheet *)) {
+    background-color: var(--fl-surface) !important; color: var(--fl-ink) !important; border-color: var(--fl-field-line) !important;
+    border-radius: var(--fl-r-sm) !important; box-shadow: none !important;
+    transition: border-color var(--fl-fast) var(--fl-out), box-shadow var(--fl-fast) var(--fl-out) !important;
+  }
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea, .modal-input, .erp-input):where(:not(.lg-input, .tc-form *, .mr-paper *, .rpt-sheet *)):where(:not(:is(.mt-premium, .rcs-view, .tc-form) *)):focus-visible,
+  html:not(#_) body :is(.app-shell, .modal-backdrop, [role="dialog"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="color"]), select, textarea, .modal-input, .erp-input):where(:not(.lg-input, .tc-form *, .mr-paper *, .rpt-sheet *)):focus {
+    background-color: var(--fl-surface) !important; border-color: var(--fl-action) !important; box-shadow: 0 0 0 3px var(--fl-ring) !important; outline: none !important;
+  }
+  html:not(#_) body :is(.app-shell, .modal-backdrop) :is(input, textarea)::placeholder { color: var(--fl-placeholder) !important; opacity: 1; }
+  html:not(#_) body :is(.app-shell, .modal-backdrop) :is(input, select, textarea):disabled:where(:not(.tc-form *, .mr-paper *)) { background-color: var(--fl-sunk) !important; color: var(--fl-muted) !important; }
+  html:not(#_) body :is(.app-shell, .modal-backdrop) :is(input[type="checkbox"], input[type="radio"], input[type="range"], progress) { accent-color: var(--fl-action); }
+
+  /* ── Tables ──────────────────────────────────────────────────────────────── */
+  html:not(#_) body .app-shell table:not(.mr-table):not(.rpt-table):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) thead th {
+    background: var(--fl-s2) !important; color: var(--fl-muted) !important; border-bottom: var(--fl-lw) solid var(--fl-line) !important; box-shadow: none !important; font-weight: 700;
+  }
+  html:not(#_) body .app-shell thead[style*="background: rgb(250, 248, 245)"] { background: var(--fl-s2) !important; box-shadow: none !important; }
+  html:not(#_) body .app-shell table:not(.mr-table):not(.rpt-table):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) tbody tr { border-color: var(--fl-line) !important; transition: background-color var(--fl-fast) var(--fl-out); }
+  @media (hover: hover) and (pointer: fine) {
+    html:not(#_) body .app-shell table:not(.mr-table):not(.rpt-table):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) tbody tr:hover { background: var(--fl-s2) !important; box-shadow: inset 3px 0 0 var(--fl-action) !important; }
+  }
+  html:not(#_) body .app-shell div.flex-1.overflow-y-auto:has(> table.w-full.text-xs > thead[style*="background: rgb(250, 248, 245)"]) {
+    border-radius: var(--fl-r); background: var(--fl-surface); box-shadow: 0 0 0 var(--fl-lw) var(--fl-line);
+  }
+  html:not(#_) body .wu-dt { border-radius: var(--fl-r); box-shadow: 0 0 0 var(--fl-lw) var(--fl-line); background: var(--fl-surface); }
+  html:not(#_) body .wu-dt thead { background: var(--fl-s2) !important; }
+  html:not(#_) body .wu-dt .wu-dt-sort { font-weight: 700; color: var(--fl-muted); border-radius: var(--fl-r-sm); }
+  html:not(#_) body .wu-dt .wu-dt-sort:hover { color: var(--fl-ink); }
+
+  /* ── Dialogs, sheets, drawers ────────────────────────────────────────────── */
+  html:not(#_) body .modal-backdrop { background: var(--fl-scrim) !important; }
+  html:not(#_) body .modal-backdrop > div:not(.tc-form) {
+    background-image: none !important; background-color: var(--fl-surface) !important; border-color: transparent !important;
+    box-shadow: var(--fl-over-shadow) !important;
+  }
+  html:not(#_) body :is(.nav-backdrop) { background: var(--fl-scrim) !important; }
+  @media (min-width: 768px) {
+    html:not(#_) body .modal-backdrop > div:not(.tc-form) { border-radius: var(--fl-r) !important; }
+  }
+  @media (max-width: 767.98px) {
+    html:not(#_) body .modal-backdrop > div:not(.tc-form) { border-radius: var(--fl-r) var(--fl-r) 0 0 !important; }
+  }
+  html:not(#_) body .modal-backdrop :is(h2, h3):first-child, html:not(#_) body [role="dialog"] :is(h2, h3):where(:not(.tc-form *, .mr-paper *, .rpt-sheet *)) { font-family: var(--fl-display); font-weight: 800; letter-spacing: -.015em; }
+
+  /* menus + popovers */
+  html:not(#_) body :is([role="menu"], [role="listbox"]):where(:not(.tc-form *, .mr-paper *)) { border-radius: var(--fl-r) !important; }
+  html:not(#_) body :is([role="menuitem"], [role="option"]):where(:not(.tc-form *, .mr-paper *)) { border-radius: var(--fl-r-sm); }
+
+  /* ── Toasts: an ink slab that rises ──────────────────────────────────────── */
+  html:not(#_) body [data-sonner-toaster] [data-sonner-toast] {
+    background: var(--fl-ink) !important; color: var(--fl-bg) !important; border: 0 !important; border-radius: var(--fl-r) !important;
+    box-shadow: var(--fl-over-shadow) !important; font-weight: 600; font-size: 14px;
+  }
+  html:not(#_) body [data-sonner-toaster] [data-sonner-toast] [data-description] { color: inherit !important; opacity: .82; }
+  html:not(#_) body [data-sonner-toaster] [data-sonner-toast] [data-icon] { color: var(--fl-amber); }
+  html:not(#_)[data-theme=dark] body [data-sonner-toaster] [data-sonner-toast] [data-icon] { color: #0B5D44; }
+  html:not(#_) body [data-sonner-toaster] [data-sonner-toast][data-type="error"] { background: var(--fl-stuck) !important; color: var(--fl-on-stuck) !important; }
+  html:not(#_) body [data-sonner-toaster] [data-sonner-toast][data-type="error"] [data-icon] { color: inherit; }
+  html:not(#_) body [data-sonner-toaster] [data-sonner-toast] [data-button] { background: var(--fl-amber) !important; color: var(--fl-on-amber) !important; border-radius: 3px !important; font-weight: 700; }
+  html:not(#_) body [data-sonner-toaster] [data-sonner-toast] [data-close-button] { border-radius: var(--fl-r-sm) !important; color: inherit !important; background: transparent !important; }
+  html:not(#_) body .toast-container .toast { border-radius: var(--fl-r) !important; box-shadow: var(--fl-over-shadow) !important; background-image: none !important; }
+
+  /* ── Empty states: say what to do next, calmly ───────────────────────────── */
+  html:not(#_) body .wu-empty-in { padding: 48px 24px !important; }
+  html:not(#_) body .wu-empty-in > .wu-empty-icon { opacity: 1 !important; color: var(--fl-muted); width: 64px; height: 64px; display: grid; place-items: center; background: var(--fl-sunk); border-radius: 50% 50% 50% 0; margin-bottom: 18px !important; }
+  html:not(#_) body .wu-empty-in > .wu-empty-icon + div { font-family: var(--fl-display); font-size: 22px !important; font-weight: 800 !important; letter-spacing: -.015em; line-height: 1.1; color: var(--fl-ink) !important; }
+  html:not(#_) body .wu-empty-in > .wu-empty-icon + div + div { font-size: 15px !important; line-height: 1.45 !important; color: var(--fl-muted) !important; max-width: 46ch !important; }
+
+  /* ── Skeletons: a soft pulse on sunk paper (opacity only) ────────────────── */
+  html:not(#_) body :is(.skeleton, .wu-sk) { background: var(--fl-sunk) !important; background-image: none !important; border-radius: var(--fl-r-sm) !important; animation: fl-pulse 1.4s ease-in-out infinite !important; }
+  html:not(#_) body :is(.skeleton, .wu-sk)::after { display: none !important; }
+  @keyframes fl-pulse { 50% { opacity: .5; } }
+  html:not(#_) body :is(.wu-boot, .wu-boot-side) { background: var(--fl-bg) !important; border-color: var(--fl-line) !important; }
+  html:not(#_) body .wu-page-sk-table { background: var(--fl-surface) !important; box-shadow: 0 0 0 var(--fl-lw) var(--fl-line) !important; border-radius: var(--fl-r) !important; }
+
+  /* ── Segmented controls of the older layers: flat track, paper thumb ─────── */
+  html:not(#_) body .app-shell .dash-line-views { background: var(--fl-sunk) !important; border-radius: var(--fl-r-sm) !important; box-shadow: none !important; border-color: transparent !important; padding: 4px; }
+  html:not(#_) body .app-shell .dash-line-views > button { border-radius: 2px !important; font-weight: 650; }
+  html:not(#_) body .app-shell .dash-line-views > button[aria-pressed="true"] { background: var(--fl-surface) !important; color: var(--fl-ink) !important; box-shadow: none !important; }
+  html:not(#_) body .wu-tab-ind--pill { border-radius: 2px !important; background: var(--fl-surface) !important; box-shadow: none !important; transition-timing-function: var(--fl-spring) !important; transition-duration: .5s !important; }
+  html:not(#_) body .wu-tab-ind--line { background: var(--fl-action) !important; height: 3px !important; transition-timing-function: var(--fl-spring) !important; transition-duration: .5s !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not(#_) body :is(.erp-btn, .btn-primary-brand, .btn-secondary, .btn-ghost, .btn-danger, .btn-success, .st-save, .dash-tile, .dash-line-stage, .kpi-tile, .wu-tab-ind) { transition: none !important; }
+  html:not(#_) body :is(.erp-btn, .btn-primary-brand, .btn-secondary, .btn-ghost, .btn-danger, .btn-success, .st-save, .dash-tile, .dash-line-stage, .kpi-tile):is(:hover, :active) { transform: none !important; }
+  html:not(#_) body :is(.skeleton, .wu-sk) { animation: none !important; }
+}
+html.wu-lite:not(#_) body :is(.erp-btn, .btn-primary-brand, .btn-secondary, .btn-ghost, .btn-danger, .btn-success, .st-save, .dash-tile, .dash-line-stage, .kpi-tile, .wu-tab-ind) { transition: none !important; }
+html.wu-lite:not(#_) body :is(.skeleton, .wu-sk) { animation: none !important; }

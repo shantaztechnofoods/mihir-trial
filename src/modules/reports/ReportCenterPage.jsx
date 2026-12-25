@@ -17,6 +17,7 @@ import { STAGE_COLORS } from "../../shared/machineStages.js";
 import { RPT_LEGAL_NAME, rptFmtD } from "../../shared/printFormat.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import "./flow-reports.css";
 
 export function ReportCenterPage({
   allUsers = [],
@@ -402,7 +403,7 @@ export function ReportCenterPage({
   const activeExport = exportable[tab] || { rows: [], file: "shantaz-report" };
 
   return (
-    <div className="flex-1 page-scroll overflow-y-auto">
+    <div className="rc-flow flex-1 page-scroll overflow-y-auto">
       {/* Report-specific print styles. The shell-level rules (unclip the scroll
           containers, hide the nav rail and Topbar) live in index.css under
           @media print — this block only handles ink: force black on white so the
@@ -443,7 +444,7 @@ export function ReportCenterPage({
           </div>
         )}
         {/* Filters */}
-        <div className="rounded-xl p-4 no-print" style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.10)" }}>
+        <div className="rcf-filters rounded-xl p-4 no-print">
           <div className="flex items-end gap-3 flex-wrap">
             <div>
               <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-1">From</div>
@@ -479,45 +480,42 @@ export function ReportCenterPage({
             </div>
             <div className="flex-1" />
             <button onClick={() => { setDateFrom(""); setDateTo(""); setMachineFilter(""); setSerialFilter(""); setDeptFilter(""); }}
-                    className="text-[11px] font-bold text-slate-400 px-3 py-1.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900">
+                    className="rcf-reset text-[11px] font-bold text-slate-400 px-3 py-1.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900">
               Reset filters
             </button>
           </div>
         </div>
 
         {/* Tabs */}
-        <div className="flex items-center gap-2 flex-wrap no-print">
+        <div className="rcf-pick no-print" id="rcf-pick-title">Pick a report</div>
+        <div className="rcf-tabs flex items-center gap-2 flex-wrap no-print" role="group" aria-labelledby="rcf-pick-title">
           {/* Four tabs, each saying in plain words what it answers, so nobody
               has to open all of them to find out which one they wanted. */}
           {tabs.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)}
                     aria-pressed={tab === t.id}
-                    className="text-left px-4 py-2 rounded-xl border transition-all"
-                    style={tab === t.id
-                      ? { background: "rgba(46, 80, 214,0.1)", borderColor: "rgba(46, 80, 214,0.45)", color: "#2640B0" }
-                      : { background: "transparent", borderColor: "rgba(17,24,39,0.12)", color: "#475569" }}>
+                    className={`rcf-tab${tab === t.id ? " is-on" : ""} text-left px-4 py-2 rounded-xl border transition-all`}>
               <div className="text-[12px] font-bold">{t.label}</div>
               <div className="text-[10px] opacity-70">{t.hint}</div>
             </button>
           ))}
           <div className="flex-1" />
-          <div ref={langBarRef} className="flex items-center gap-1 rounded-lg p-0.5" style={{ background: "rgba(17,24,39,0.05)" }} role="group" aria-label="PDF language">
+          <div ref={langBarRef} className="rcf-lang flex items-center gap-1 rounded-lg p-0.5" role="group" aria-label="PDF language">
             {REPORT_LANGS.map(([code, label]) => (
               <button key={code} type="button" onClick={() => setReportLang(code)} aria-pressed={reportLang === code}
-                      className="text-[10.5px] font-bold px-2.5 py-1 rounded-md transition-all"
-                      style={reportLang === code ? { background: "var(--surface-card)", color: "#111827", boxShadow: "0 1px 2px rgba(17,24,39,0.12)" } : { color: "#6b7280" }}>
+                      className="rcf-lang-btn text-[10.5px] font-bold px-2.5 py-1 rounded-md transition-all">
                 {label}
               </button>
             ))}
           </div>
           <button onClick={(e) => (e && e.shiftKey ? exportCSV : exportExcel)(activeExport.rows, activeExport.file)} data-export-excel
-                  className="text-[11px] font-bold px-3 py-1.5 rounded-lg border" style={{ color: "#15803d", borderColor: "rgba(21,128,61,0.35)", background: "rgba(21,128,61,0.08)" }}
+                  className="rcf-quiet text-[11px] font-bold px-3 py-1.5 rounded-lg border"
                   title="Download this report as an Excel file (CSV: hold Shift)"
                   onContextMenu={(e) => { e.preventDefault(); exportCSV(activeExport.rows, activeExport.file); }}>
             ⬇ Excel / CSV
           </button>
           <button onClick={printReport} data-export-pdf
-                  className="text-[11px] font-black px-3 py-1.5 rounded-lg text-white" style={{ background: "#2640B0" }}
+                  className="rcf-primary text-[11px] font-black px-3 py-1.5 rounded-lg text-white"
                   title={tab === "customer" ? "Save the customer PDF to send manually (no link is created)" : "Print or save this report as PDF"}>
             🖨 {tab === "customer" ? "Save customer PDF" : "PDF"}
           </button>

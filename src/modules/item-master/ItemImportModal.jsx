@@ -73,11 +73,11 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
   };
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(14px)" }}
+    <div className="modal-backdrop fk fixed inset-0 z-50 flex items-center justify-center p-4"
+         style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
          onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-full max-w-2xl max-h-[90vh] flex flex-col rounded-2xl overflow-hidden"
-           style={{ background: "var(--surface-elevated)", border: "1px solid rgba(46, 80, 214,0.35)", boxShadow: "0 32px 80px rgba(17,24,39,0.22)", animation: "slideUp 0.2s ease both" }}>
+           style={{ background: "var(--surface-elevated)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 46%, transparent)", boxShadow: "0 32px 80px rgb(var(--fl-shade, 16 35 28) / 0.22)", animation: "slideUp 0.2s ease both" }}>
 
         {/* Header */}
         <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between flex-shrink-0">
@@ -90,7 +90,7 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
 
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {/* Column guide — operator's actual 2-column sheet. Other columns ignored. */}
-          <div className="rounded-xl p-4 space-y-3" style={{ background: "rgba(46, 80, 214,0.06)", border: "1px solid rgba(46, 80, 214,0.15)" }}>
+          <div className="rounded-xl p-4 space-y-3" style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 30%, transparent)" }}>
             <div>
               <div className="text-[11px] font-semibold text-blue-300 mb-1.5">Supported columns — only these two are read</div>
               <div className="grid grid-cols-2 gap-1.5">
@@ -100,18 +100,18 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
                 ].map(({ label, req, hint }) => (
                   <div key={label} className="flex items-center gap-2">
                     <span className="text-[10px] font-mono font-semibold"
-                          style={{ color: req ? "#2640B0" : "#64748b" }}>{label}</span>
+                          style={{ color: req ? "var(--fl-action-ink, #0B5D44)" : "var(--fl-muted, #4C6057)" }}>{label}</span>
                     <span className="text-[9px] px-1.5 py-0.5 rounded-full"
-                          style={{ background: req ? "rgba(46, 80, 214,0.15)" : "rgba(17,24,39,0.04)",
-                                   color: req ? "#2640B0" : "#475569",
-                                   border: req ? "1px solid rgba(46, 80, 214,0.3)" : "1px solid rgba(17,24,39,0.06)" }}>
+                          style={{ background: req ? "color-mix(in srgb, var(--fl-action, #0B5D44) 27%, transparent)" : "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)",
+                                   color: req ? "var(--fl-action-ink, #0B5D44)" : "var(--fl-muted, #4C6057)",
+                                   border: req ? "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 39%, transparent)" : "1px solid var(--fl-line, #C3CFC7)" }}>
                       {hint}
                     </span>
                   </div>
                 ))}
               </div>
             </div>
-            <div className="text-[10px] text-slate-500 pt-1" style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
+            <div className="text-[10px] text-slate-500 pt-1" style={{ borderTop: "1px solid var(--fl-line, #C3CFC7)" }}>
               Only <span className="text-blue-300 font-semibold">Name</span> is required.
               Every other column in the sheet is ignored — defaults are applied
               (Unit = <span className="text-slate-500">Nos</span>, Category = <span className="text-slate-500">Mechanical</span>,
@@ -129,8 +129,8 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
                onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); e.currentTarget.click(); } }}
                className="rounded-xl border-2 border-dashed cursor-pointer flex flex-col items-center justify-center py-10 transition-all"
                style={{ fontWeight: "inherit", borderColor: "var(--border-rim)" }}
-               onMouseEnter={(e) => e.currentTarget.style.borderColor = "rgba(46, 80, 214,0.4)"}
-               onMouseLeave={(e) => e.currentTarget.style.borderColor = "rgba(17,24,39,0.10)"}>
+               onMouseEnter={(e) => e.currentTarget.style.borderColor = "color-mix(in srgb, var(--fl-action, #0B5D44) 30%, transparent)"}
+               onMouseLeave={(e) => e.currentTarget.style.borderColor = "color-mix(in srgb, var(--fl-ink, #10231C) 10%, transparent)"}>
             <input ref={fileRef} type="file" accept=".csv,.xlsx,.xls" className="hidden"
                    onChange={(e) => { const f = e.target.files[0]; if (f) parseFile(f); e.target.value = ""; }} />
             <div className="text-4xl mb-3">{fileName ? "📄" : "📂"}</div>
@@ -140,7 +140,7 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
 
           {error && (
             <div className="text-[11px] text-red-600 px-4 py-3 rounded-xl"
-                 style={{ background: "rgba(239,68,68,0.08)", border: "1px solid rgba(239,68,68,0.2)" }}>{error}</div>
+                 style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" }}>{error}</div>
           )}
 
           {/* Preview table */}
@@ -157,11 +157,11 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
                   {dupCount > 0 && <span className="font-bold text-slate-500">{dupCount} repeated in this sheet — skipped</span>}
                 </div>
               </div>
-              <div className="rounded-xl overflow-hidden" style={{ border: "1px solid rgba(17,24,39,0.08)" }}>
+              <div className="rounded-xl overflow-hidden" style={{ border: "1px solid var(--fl-line, #C3CFC7)" }}>
                 <div className="overflow-x-auto max-h-[40vh]">
                   <table className="w-full">
                     <thead>
-                      <tr style={{ background: "rgba(17,24,39,0.03)" }}>
+                      <tr style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
                         {["Status","Item Name","HSN Code"].map((h) => (
                           <th key={h} className="text-left text-[10px] font-semibold text-slate-500 px-3 py-2 whitespace-nowrap">{h}</th>
                         ))}
@@ -169,13 +169,13 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
                     </thead>
                     <tbody>
                       {rows.map((r, i) => (
-                        <tr key={i} style={{ borderTop: "1px solid rgba(17,24,39,0.04)" }}>
+                        <tr key={i} style={{ borderTop: "1px solid var(--fl-line, #C3CFC7)" }}>
                           <td className="px-3 py-2.5 whitespace-nowrap">
                             {r._status === "duplicate"
-                              ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-slate-500" style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.12)" }}>Repeated — skipped</span>
+                              ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-slate-500" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 4%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>Repeated — skipped</span>
                               : r._status === "ready"
-                              ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-green-700" style={{ background: "rgba(22,163,74,0.08)", border: "1px solid rgba(22,163,74,0.22)" }}>✓ New</span>
-                              : <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-yellow-300" style={{ background: "rgba(234,179,8,0.1)", border: "1px solid rgba(234,179,8,0.25)" }}>↻ Update Existing</span>}
+                              ? <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-green-700" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 14%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" }}>✓ New</span>
+                              : <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full text-yellow-300" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 33%, transparent)" }}>↻ Update Existing</span>}
                           </td>
                           <td className="px-3 py-2.5 text-[11px] font-semibold text-slate-900 whitespace-nowrap max-w-[280px] truncate">{r.name}</td>
                           <td className="px-3 py-2.5 text-[11px] font-mono text-blue-600 whitespace-nowrap">{r.code || <span className="text-slate-700">— auto —</span>}</td>
@@ -202,9 +202,9 @@ export function ItemImportModal({ items, onImport, onClose, busy = false }) {
             <Btn variant="ghost" size="sm" onClick={onClose}>Cancel</Btn>
             <button onClick={handleImport} disabled={busy || !rows || (readyCount + updateCount) === 0} aria-busy={busy}
                     className="text-xs font-black px-5 py-2 rounded-xl text-white transition-opacity"
-                    style={{ background: "#2640B0", boxShadow: "0 1px 2px rgba(17,24,39,0.14)",
+                    style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)",
                              opacity: (busy || !rows || (readyCount + updateCount) === 0) ? 0.4 : 1,
-                             cursor: (busy || !rows || (readyCount + updateCount) === 0) ? "not-allowed" : "pointer", color: "#ffffff" }}>
+                             cursor: (busy || !rows || (readyCount + updateCount) === 0) ? "not-allowed" : "pointer", color: "var(--fl-on-action, #FFFFFF)" }}>
               {busy ? "Importing…" : (() => { const total = readyCount + updateCount; return `Import${total > 0 ? ` ${total} Item${total !== 1 ? "s" : ""}` : ""}`; })()}
             </button>
           </div>

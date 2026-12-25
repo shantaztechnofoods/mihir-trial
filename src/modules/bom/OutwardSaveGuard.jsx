@@ -48,18 +48,18 @@ export function useOutwardSaveGuard(onClose) {
 
 function OutwardNotSavedAlert({ error, busy, canRetry, onRetry, onClose }) {
   return (
-    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4" style={{ background: "rgba(15,23,42,0.55)" }}>
+    <div className="fixed inset-0 z-[95] flex items-center justify-center p-4" style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)" }}>
       <div role="alertdialog" aria-modal="true" aria-labelledby="outward-unsaved-title" data-outward-unsaved
-           className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-card)", border: "2px solid #dc2626" }}>
-        <div id="outward-unsaved-title" className="text-[15px] font-bold" style={{ color: "#b91c1c" }}>Not saved — retry</div>
+           className="w-full max-w-md rounded-2xl p-5" style={{ background: "var(--surface-card)", border: "2px solid var(--fl-stuck, #B93420)" }}>
+        <div id="outward-unsaved-title" className="text-[15px] font-bold" style={{ color: "var(--fl-stuck, #B93420)" }}>Not saved — retry</div>
         <p className="text-[13px] mt-2" style={{ color: "var(--text)" }}>
           The stock has left the store, but the outward record of this issue was not saved. Do not issue this BOM again — tap Retry until it is saved.
         </p>
-        <p className="text-[12px] mt-2 break-words" style={{ color: "#b91c1c" }}>{error}</p>
+        <p className="text-[12px] mt-2 break-words" style={{ color: "var(--fl-stuck, #B93420)" }}>{error}</p>
         <div className="flex justify-end gap-2 mt-4">
           {canRetry ? (
             <button type="button" data-outward-retry onClick={onRetry} disabled={busy} autoFocus
-                    className="px-4 py-2 rounded-xl text-[13px] font-semibold text-white" style={{ background: "#dc2626", minHeight: 44 }}>
+                    className="px-4 py-2 rounded-xl text-[13px] font-semibold text-white" style={{ background: "var(--fl-stuck, #B93420)", minHeight: 44 }}>
               {busy ? "Saving…" : "Retry"}
             </button>
           ) : (

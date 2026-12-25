@@ -10,13 +10,14 @@ import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAll
 import { cleanRows } from "../../utils/safeList.js";
 import { displayDay } from "../../shared/displayDay.js";
 import "./pending-stock.css";
+import "./flow-pending-stock.css";   // Flow redesign (2026-12-24): layout, hierarchy and motion for this page
 import { PartsArrivedPanel } from "./PartsArrivedPanel.jsx";   // 2026-12-16: Parts arrived for machines — Issue now
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";
 import { toastIsBad } from "./toastTone.js";   // 2026-12-21 (owner 17:53, sweep fix 3)   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 
 // Read-only "when will it come" chip on a short line (owner, 5 Dec 2026:
 // show only, never block). Colours: ok = green, warn = amber, bad = red.
-const ORDER_TONE = { ok: "#15803d", warn: "#b45309", bad: "#b91c1c" };
+const ORDER_TONE = { ok: "var(--fl-ok, #0B5D44)", warn: "var(--fl-warn, #8A5A00)", bad: "var(--fl-stuck, #B93420)" };
 function OrderChip({ st }) {
   const { tone, text } = pendingOrderLabel(st);
   const c = ORDER_TONE[tone];
@@ -24,7 +25,7 @@ function OrderChip({ st }) {
     <div className="mt-1">
       <span className="text-[9px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
             data-order-state={st.state}
-            style={{ background: c + "14", color: c, border: `1px solid ${c}35` }}>
+            style={{ background: `color-mix(in srgb, ${c} 11%, transparent)`, color: c, border: `1px solid color-mix(in srgb, ${c} 29%, transparent)` }}>
         {text}
       </span>
     </div>
@@ -331,7 +332,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
     setConfirmFulfill(null);
   });
 
-  const AC = { full: "#22c55e", partial: "#D97706", none: "#ef4444" };
+  const AC = { full: "var(--fl-ok, #0B5D44)", partial: "var(--fl-warn, #8A5A00)", none: "var(--fl-stuck, #B93420)" };
   const AL = { full: "Ready",   partial: "Partial Stock", none: "Waiting" };
 
   // BOM View Modal
@@ -342,12 +343,12 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
       return { code, qty, inv, ok };
     });
     return (
-      <div className="modal-backdrop fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(8px)" }}>
-        <div role="dialog" aria-modal="true" aria-label={`BOM ${viewBOM}`} className="bg-white rounded-2xl w-full max-w-lg mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgba(17,24,39,0.18)", animation: "slideUp 0.25s ease both" }}>
-          <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid rgba(17,24,39,0.08)", background: "rgba(17,24,39,0.03)" }}>
+      <div className="modal-backdrop fk fixed inset-0 z-[80] flex items-center justify-center" style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}>
+        <div role="dialog" aria-modal="true" aria-label={`BOM ${viewBOM}`} className="bg-white rounded-2xl w-full max-w-lg mx-4 overflow-hidden" style={{ border: "1px solid var(--border-rim)", boxShadow: "0 32px 80px rgb(var(--fl-shade, 16 35 28) / 0.18)", animation: "slideUp 0.25s ease both" }}>
+          <div className="flex items-center justify-between px-6 py-4" style={{ borderBottom: "1px solid var(--fl-line, #C3CFC7)", background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)" }}>
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 rounded-lg flex items-center justify-center text-[10px] font-black text-slate-900 flex-shrink-0"
-                   style={{ background: bom.color + "22", border: `1px solid ${bom.color}55` }}>{viewBOM}</div>
+                   style={{ background: `color-mix(in srgb, ${bom.color} 19%, transparent)`, border: `1px solid color-mix(in srgb, ${bom.color} 47%, transparent)` }}>{viewBOM}</div>
               <div>
                 <div className="text-sm font-bold text-slate-900">{viewBOM} — {bom.label}</div>
                 <div className="text-[11px] text-slate-500">{countOf(bomItems.length, "component")}</div>
@@ -359,17 +360,17 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
             <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wide mb-3">Components — live stock</div>
             {bomItems.map(({ code, qty, inv, ok }) => (
               <div key={code} className="flex items-center gap-3 px-3 py-2.5 rounded-lg"
-                   style={{ background: "rgba(17,24,39,0.03)", border: `1px solid ${ok ? "rgba(34,197,94,0.12)" : "rgba(239,68,68,0.15)"}` }}>
+                   style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: `1px solid ${ok ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)"}` }}>
                 <div className="flex-1 min-w-0">
                   <div className="text-[11px] font-semibold text-slate-900 truncate">{inv?.name || code}</div>
                   <div className="text-[9px] font-mono text-slate-500 mt-0.5">{code} · {qty} {inv?.unit || "—"} / unit</div>
                 </div>
                 <div className="text-right flex-shrink-0 mr-2">
-                  <div className="text-[11px] font-bold font-mono tabular-nums" style={{ color: ok ? "#15803d" : "#dc2626" }}>{inv?.stock ?? 0} {inv?.unit || ""}</div>
+                  <div className="text-[11px] font-bold font-mono tabular-nums" style={{ color: ok ? "var(--fl-ok, #0B5D44)" : "var(--fl-stuck, #B93420)" }}>{inv?.stock ?? 0} {inv?.unit || ""}</div>
                   <div className="text-[9px] text-slate-600">in stock</div>
                 </div>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                      style={{ background: ok ? "rgba(34,197,94,0.1)" : "rgba(239,68,68,0.1)", color: ok ? "#15803d" : "#dc2626", border: `1px solid ${ok ? "rgba(34,197,94,0.22)" : "rgba(239,68,68,0.22)"}` }}>
+                      style={{ background: ok ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 18%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 18%, transparent)", color: ok ? "var(--fl-ok, #0B5D44)" : "var(--fl-stuck, #B93420)", border: `1px solid ${ok ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" : "color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)"}` }}>
                   {ok ? "OK" : "Low"}
                 </span>
               </div>
@@ -381,10 +382,10 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
   })() : null;
 
   return (
-    <div className="flex-1 overflow-y-auto">
+    <div className="fk fk-pending flex-1 overflow-y-auto">
       <PageToastLive>{toast && (
         <div className="page-toast fixed bottom-6 right-6 z-[60] flex items-center gap-3 px-5 py-3.5 rounded-2xl"
-             style={{ background: "var(--surface-raised)", border: `1px solid ${toastIsBad(toast.type) ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.45)"}`, boxShadow: "0 20px 60px rgba(17,24,39,0.14)", animation: "slideUp 0.3s ease both" }}
+             style={{ background: "var(--surface-raised)", border: `1px solid ${toastIsBad(toast.type) ? "color-mix(in srgb, var(--fl-stuck, #B93420) 59%, transparent)" : "color-mix(in srgb, var(--fl-ok, #0B5D44) 59%, transparent)"}`, boxShadow: "0 20px 60px rgb(var(--fl-shade, 16 35 28) / 0.14)", animation: "slideUp 0.3s ease both" }}
              data-toast-tone={toastIsBad(toast.type) ? "error" : "success"}>{/* 2026-12-21 (owner 17:53, sweep fix 3): "urgent" / "warning" are errors too (toastTone.js) */}
           <span className="text-lg">{toastIsBad(toast.type) ? "⚠️" : "✅"}</span>
           <div>
@@ -420,18 +421,18 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
           criticalInputs: { ...(prev.criticalInputs || {}), [lineKey]: { ...((prev.criticalInputs || {})[lineKey] || {}), ...patch } },
         } : prev);
         return (
-          <div className="modal-backdrop fixed inset-0 z-[85] flex items-center justify-center p-4"
-               style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+          <div className="modal-backdrop fk fixed inset-0 z-[85] flex items-center justify-center p-4"
+               style={{ background: "rgb(var(--fl-shade, 16 35 28) / .55)", backdropFilter: "none" }}
                onClick={(e) => e.target === e.currentTarget && setConfirmFulfill(null)}>
             <div role="dialog" aria-modal="true" aria-label="Pending Stock Confirmation" className="w-full max-w-2xl rounded-2xl overflow-hidden flex flex-col"
                  style={{ maxHeight: "90vh", background: "var(--surface-elevated)",
-                          border: `1px solid ${criticalRows.length ? "rgba(217, 119, 6,0.5)" : "rgba(34,197,94,0.4)"}`,
-                          boxShadow: "0 40px 100px rgba(17,24,39,0.22)" }}>
+                          border: `1px solid ${criticalRows.length ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 65%, transparent)" : "color-mix(in srgb, var(--fl-ok, #0B5D44) 52%, transparent)"}`,
+                          boxShadow: "0 40px 100px rgb(var(--fl-shade, 16 35 28) / 0.22)" }}>
               {/* Header */}
               <div className="px-6 py-4 border-b border-slate-200 flex items-start justify-between flex-shrink-0"
                    style={{ background: criticalRows.length
-                     ? "linear-gradient(90deg,rgba(217, 119, 6,0.14),rgba(234,88,12,0.06))"
-                     : "linear-gradient(90deg,rgba(34,197,94,0.12),rgba(21,128,61,0.05))" }}>
+                     ? "color-mix(in srgb, var(--fl-amber, #FFB31A) 25%, transparent)"
+                     : "color-mix(in srgb, var(--fl-ok, #0B5D44) 22%, transparent)" }}>
                 <div>
                   <div className="text-sm font-black text-slate-900 flex items-center gap-2">
                     {criticalRows.length ? "🔒" : "✅"} Pending Stock Confirmation
@@ -450,14 +451,14 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
                 {(cf.notes || []).length > 0 && (
                   <div className="rounded-lg px-3 py-2 text-[11px] font-semibold space-y-1" data-testid="pending-serial-note"
-                       style={{ background: "rgba(217,119,6,0.08)", color: "#B45309", border: "1px solid rgba(217,119,6,0.3)" }}>
+                       style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 14%, transparent)", color: "var(--fl-warn, #8A5A00)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" }}>
                     {cf.notes.map((n, i) => <div key={i}>{n}</div>)}
                   </div>
                 )}
                 {/* Critical items — require configured input */}
                 {criticalRows.length > 0 && (
                   <div className="space-y-2">
-                    <div className="text-[10px] font-black uppercase tracking-wider" style={{ color: "#B45309" }}>
+                    <div className="text-[10px] font-black uppercase tracking-wider" style={{ color: "var(--fl-warn, #8A5A00)" }}>
                       Critical items — {criticalRows.length} line{criticalRows.length === 1 ? "" : "s"} need confirmation
                     </div>
                     {criticalRows.map((entry) => {
@@ -468,22 +469,22 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                       return (
                         <div key={`crit-${lineKey}`}
                              className="rounded-xl px-4 py-3"
-                             style={{ background: rowReady ? "rgba(34,197,94,0.06)" : "rgba(217, 119, 6,0.04)",
-                                      border: `1px solid ${rowReady ? "rgba(34,197,94,0.35)" : "rgba(217, 119, 6,0.28)"}` }}>
+                             style={{ background: rowReady ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 11%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 8%, transparent)",
+                                      border: `1px solid ${rowReady ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 46%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 36%, transparent)"}` }}>
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-[12px] font-bold text-slate-900">{entry.name}</span>
                             <span className="text-[10px] font-mono text-slate-500">{entry.code}</span>
-                            <span className="text-[10px] font-bold" style={{ color: rowReady ? "#15803d" : "#B45309" }}>
+                            <span className="text-[10px] font-bold" style={{ color: rowReady ? "var(--fl-ok, #0B5D44)" : "var(--fl-warn, #8A5A00)" }}>
                               {entry.canIssue} {entry.unit}
                             </span>
                             {entry.canIssue < entry.pendingQty && (
                               <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                                    style={{ background: "rgba(217, 119, 6,0.12)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+                                    style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 22%, transparent)", color: "var(--fl-warn, #8A5A00)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" }}>
                                 partial · {roundQty(entry.pendingQty - entry.canIssue)} {entry.unit} will stay pending
                               </span>
                             )}
                             <span className="ml-auto text-[9px] font-black uppercase tracking-wider"
-                                  style={{ color: rowReady ? "#15803d" : "#B45309" }}>
+                                  style={{ color: rowReady ? "var(--fl-ok, #0B5D44)" : "var(--fl-warn, #8A5A00)" }}>
                               {rowReady ? "✓ Confirmed" : type === "serial" ? "Serial Number Entry" : "Checkbox Confirmation"}
                             </span>
                           </div>
@@ -517,7 +518,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                                              placeholder={`Serial no. ${idx + 1}`}
                                              className="bg-slate-50 rounded-md px-2 py-1.5 text-[11px] text-slate-900 outline-none modal-input"
                                              style={{ fontFamily: "'Inter',system-ui,sans-serif",
-                                                      border: (alreadyUsed || dupeInBatch) ? "1px solid rgba(239,68,68,0.7)" : "1px solid rgba(17,24,39,0.10)" }} />
+                                                      border: (alreadyUsed || dupeInBatch) ? "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 70%, transparent)" : "1px solid var(--fl-line, #C3CFC7)" }} />
                                       {alreadyUsed && <span className="text-[9px] text-red-400 font-semibold">Already issued</span>}
                                       {dupeInBatch && !alreadyUsed && <span className="text-[9px] text-amber-700 font-semibold">Duplicate in list</span>}
                                     </div>
@@ -541,12 +542,12 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                     {nonCriticalRows.map((entry) => (
                       <div key={`nc-${pendingLineKey(entry)}`}
                            className="rounded-lg px-3 py-2 flex items-center gap-2 flex-wrap"
-                           style={{ background: "rgba(17,24,39,0.03)", border: "1px solid rgba(17,24,39,0.06)" }}>
+                           style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", border: "1px solid var(--fl-line, #C3CFC7)" }}>
                         <span className="text-[11px] font-semibold text-slate-900">{entry.name}</span>
                         <span className="text-[9px] font-mono text-slate-600">{entry.code}</span>
                         {cf.mode === "all" && (
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                                style={{ background: "rgba(46, 80, 214,0.1)", color: "#2640B0", border: "1px solid rgba(46, 80, 214,0.25)" }}>
+                                style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 18%, transparent)", color: "var(--fl-action-ink, #0B5D44)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 33%, transparent)" }}>
                             {entry.bomKey}{entry.serialNo ? ` · ${entry.serialNo}` : ""}
                           </span>
                         )}
@@ -555,7 +556,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                         </span>
                         {entry.canIssue < entry.pendingQty && (
                           <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full"
-                                style={{ background: "rgba(217, 119, 6,0.1)", color: "#B45309", border: "1px solid rgba(217, 119, 6,0.3)" }}>
+                                style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 18%, transparent)", color: "var(--fl-warn, #8A5A00)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)" }}>
                             partial
                           </span>
                         )}
@@ -566,7 +567,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
                 {cf.err && (
                   <div className="text-[11px] font-bold px-3 py-2 rounded-md"
-                       style={{ background: "rgba(239,68,68,0.08)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.3)" }}>
+                       style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 14%, transparent)", color: "var(--fl-stuck, #B93420)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 39%, transparent)" }}>
                     <LeadIcon e="⚠" />{cf.err}
                   </div>
                 )}
@@ -574,7 +575,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
               {/* Footer */}
               <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between flex-shrink-0"
-                   style={{ background: "#f8f9fb" }}>
+                   style={{ background: "var(--fl-bg, #E9EEEA)" }}>
                 <div className="text-[10px] text-slate-500">
                   {criticalRows.length
                     ? "Non-critical items in this list are issued automatically on confirm."
@@ -587,8 +588,8 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                   </button>
                   <button onClick={commitConfirm} disabled={!ready || issuing}
                           className="text-xs font-black text-slate-900 px-4 py-1.5 rounded-lg transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                          style={{ background: !ready ? "#1f2937" : "#15803d",
-                                   boxShadow: !ready ? "none" : "0 0 14px rgba(34,197,94,0.3)", color: "#ffffff" }}>
+                          style={{ background: !ready ? "var(--fl-muted, #4C6057)" : "var(--fl-action, #0B5D44)",
+                                   boxShadow: !ready ? "none" : "none", color: "var(--fl-on-action, #FFFFFF)" }}>
                     {!ready ? "🔒 Complete Confirmations" : issuing ? "Issuing…" : "✓ Confirm & Issue"}
                   </button>
                 </div>
@@ -600,24 +601,25 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
       <Topbar title="Pending Stock" subtitle="BOM shortfall tracking — linked with Machine Tracker and Item Master" />
 
-      <div className="p-6 space-y-5">
+      <div className="fk-body p-6 space-y-5">
+        <p className="fk-help fk-rise">Parts that machines are still waiting for. When stock arrives, press Give Material to hand it over.</p>
 
         {/* 2026-12-16 — Stores-owed parts that are in stock again, with the existing Issue now (read-only list) */}
         <PartsArrivedPanel jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} />
 
         {/* Summary */}
-        <div className="grid grid-cols-3 gap-4">
-          <div className="pending-kpi p-5 rounded-xl" style={{ background: "rgba(217, 119, 6,0.06)", border: "1px solid rgba(217, 119, 6,0.2)" }}>
+        <div className="fk-pkpis grid grid-cols-3 gap-4">
+          <div className="pending-kpi p-5 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-amber, #FFB31A) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-amber, #FFB31A) 30%, transparent)" }}>
             <div className="text-[9px] font-bold text-amber-600 uppercase tracking-[0.08em] mb-1">Pending Machines</div>
             <div className="text-4xl font-black text-amber-700 mb-1">{groups.length}</div>
             <div className="text-[10px] text-slate-500">builds with shortfalls</div>
           </div>
-          <div className="pending-kpi p-5 rounded-xl" style={{ background: "rgba(239,68,68,0.06)", border: "1px solid rgba(239,68,68,0.2)" }}>
+          <div className="pending-kpi p-5 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-stuck, #B93420) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-stuck, #B93420) 30%, transparent)" }}>
             <div className="text-[9px] font-bold text-red-500 uppercase tracking-[0.08em] mb-1">Missing Items</div>
             <div className="text-4xl font-black text-red-400 mb-1">{enriched.length}</div>
             <div className="text-[10px] text-slate-500">{totalPending} total units pending</div>
           </div>
-          <div className="pending-kpi p-5 rounded-xl" style={{ background: "rgba(34,197,94,0.06)", border: "1px solid rgba(34,197,94,0.2)" }}>
+          <div className="pending-kpi p-5 rounded-xl" style={{ background: "color-mix(in srgb, var(--fl-ok, #0B5D44) 11%, transparent)", border: "1px solid color-mix(in srgb, var(--fl-ok, #0B5D44) 30%, transparent)" }}>
             <div className="text-[9px] font-bold text-green-500 uppercase tracking-[0.08em] mb-1">Can Issue Now</div>
             <div className="text-4xl font-black text-green-400 mb-1">{availN}</div>
             <div className="text-[10px] text-slate-500">items with stock available</div>
@@ -625,14 +627,14 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
         </div>
 
         {groups.length === 0 ? (
-          <div className="bg-white border border-slate-200 rounded-xl py-20 text-center" style={{ animation: "fadeIn 0.4s ease both" }}>
+          <div className="fk-empty fk-rise bg-white border border-slate-200 rounded-xl py-20 text-center">
             <div className="empty-glyph text-5xl mb-4" data-tone="ok"><Glyph e="✅" size={30} /></div>
             <div className="text-sm font-bold text-slate-900 mb-2">No Pending Materials</div>
             <div className="text-[11px] text-slate-500">All BOM issues are fully fulfilled. Issue a BOM from Outward to track shortfalls here.</div>
           </div>
         ) : (
           <>
-            <div className="flex items-center justify-between">
+            <div className="fk-bar fk-rise flex items-center justify-between" style={{ "--n": 2 }}>
               <div className="text-[11px] text-slate-500">
                 <span className="font-bold text-slate-900">{groups.length}</span> machine{groups.length !== 1 ? "s" : ""} waiting ·{" "}
                 <span className="font-bold text-amber-700">{countOf(enriched.length, "item")}</span> pending
@@ -640,8 +642,8 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
               <div className="flex items-center gap-2">
                 {availN > 0 && canDo("pending","fulfill") && (
                   <button onClick={openFulfillAll}
-                          className="text-[11px] font-bold text-slate-900 px-4 py-1.5 rounded-lg transition-all"
-                          style={{ background: "#15803d", boxShadow: "0 1px 2px rgba(17,24,39,0.14)", color: "#ffffff" }}>
+                          className="fk-primary text-[11px] font-bold text-slate-900 px-4 py-1.5 rounded-lg transition-all"
+                          style={{ background: "var(--fl-action, #0B5D44)", boxShadow: "0 1px 2px rgb(var(--fl-shade, 16 35 28) / 0.14)", color: "var(--fl-on-action, #FFFFFF)" }}>
                     ✓ Issue All Available ({availN})
                   </button>
                 )}
@@ -658,22 +660,21 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
               {groups.map((group) => {
                 const gStatus   = getGroupStatus(group);
                 const gCanN     = group.items.filter((e) => e.canIssue > 0).length;
-                const gSC       = gStatus === "ready" ? "#22c55e" : gStatus === "partial" ? "#D97706" : "#ef4444";
+                const gSC       = gStatus === "ready" ? "var(--fl-ok, #0B5D44)" : gStatus === "partial" ? "var(--fl-warn, #8A5A00)" : "var(--fl-stuck, #B93420)";
                 const gLabel    = gStatus === "ready" ? "All Ready" : gStatus === "partial" ? "Partially Available" : "Awaiting Stock";
                 const machine   = machineByIssue[String(group.issueId)] || null;
-                const stageColor = machine ? (STAGE_COLORS[machine.stage] || "#2E50D6") : "#2E50D6";
+                const stageColor = machine ? (STAGE_COLORS[machine.stage] || "var(--fl-info, #0F4C5C)") : "var(--fl-info, #0F4C5C)";
                 const bom        = bomDefs?.[group.bomKey];
 
                 return (
-                  <div key={group.key} className="bg-white border border-slate-200 rounded-xl overflow-hidden"
-                       style={{ animation: "slideUp 0.3s ease both" }}>
+                  <div key={group.key} className="fk-group fk-rise bg-white border border-slate-200 rounded-xl overflow-hidden" style={{ "--n": 3 }}>
 
                     {/* Group header */}
-                    <div className="px-5 py-4" style={{ background: "rgba(17,24,39,0.03)", borderBottom: "1px solid rgba(17,24,39,0.06)" }}>
+                    <div className="px-5 py-4" style={{ background: "color-mix(in srgb, var(--fl-ink, #10231C) 3%, transparent)", borderBottom: "1px solid var(--fl-line, #C3CFC7)" }}>
                       <div className="flex items-center gap-4 flex-wrap">
                         {/* BOM badge */}
-                        <div className="w-11 h-11 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
-                             style={{ background: (bom?.color || "#D97706") + "22", border: `1px solid ${(bom?.color || "#D97706")}50` }}>
+                        <div className="fk-tile w-11 h-11 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
+                             style={{ background: `color-mix(in srgb, ${(bom?.color || "var(--fl-amber, #FFB31A)")} 19%, transparent)`, border: `1px solid color-mix(in srgb, ${(bom?.color || "var(--fl-amber, #FFB31A)")} 44%, transparent)` }}>
                           {group.bomKey}
                         </div>
 
@@ -683,17 +684,17 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                             <span className="text-sm font-bold text-slate-900">{group.bomLabel}</span>
                             {group.serialNo && (
                               <span className="text-[10px] font-bold font-mono px-2 py-0.5 rounded-full"
-                                    style={{ background: "rgba(46, 80, 214,0.12)", color: "#2640B0", border: "1px solid rgba(46, 80, 214,0.25)" }}>
+                                    style={{ background: "color-mix(in srgb, var(--fl-action, #0B5D44) 22%, transparent)", color: "var(--fl-action-ink, #0B5D44)", border: "1px solid color-mix(in srgb, var(--fl-action, #0B5D44) 33%, transparent)" }}>
                                 S/N: {group.serialNo}
                               </span>
                             )}
                             <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                                  style={{ background: gSC + "18", color: gSC, border: `1px solid ${gSC}35` }}>
+                                  style={{ background: `color-mix(in srgb, ${gSC} 13%, transparent)`, color: gSC, border: `1px solid color-mix(in srgb, ${gSC} 29%, transparent)` }}>
                               {gLabel}
                             </span>
                             {machine && (
                               <span className="text-[9px] font-bold px-2 py-0.5 rounded-full"
-                                    style={{ background: stageColor + "18", color: stageColor, border: `1px solid ${stageColor}35` }}>
+                                    style={{ background: `color-mix(in srgb, ${stageColor} 13%, transparent)`, color: stageColor, border: `1px solid color-mix(in srgb, ${stageColor} 29%, transparent)` }}>
                                 <LeadIcon e="🔧" />{machine.stage}
                               </span>
                             )}
@@ -708,7 +709,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                           {gCanN > 0 && canDo("pending","fulfill") && (
                             <button onClick={() => openGiveAllForGroup(group)}
                                     className="text-[10px] font-bold text-slate-900 px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap"
-                                    style={{ background: "#15803d", borderColor: "rgba(34,197,94,0.3)", color: "#ffffff" }}>
+                                    style={{ background: "var(--fl-action, #0B5D44)", borderColor: "color-mix(in srgb, var(--fl-ok, #0B5D44) 39%, transparent)", color: "var(--fl-on-action, #FFFFFF)" }}>
                               Give All ({gCanN})
                             </button>
                           )}
@@ -722,7 +723,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
                     {/* Items table */}
                     <div className="overflow-x-auto">
-                      <table className="w-full">
+                      <table className="fk-table fk-stack w-full">
                         <thead>
                           <tr className="border-b border-slate-200">
                             {["Code", "Missing Item", "Required", "Available", "Pending Qty", "Status", "Action"].map((h) => (
@@ -743,7 +744,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                               </td>
                               <td className="px-4 py-3">
                                 <span className="text-[10px] font-bold font-mono tabular-nums whitespace-nowrap" style={{ color: AC[entry.avail] }}>
-                                  {entry.liveStock} <span style={{ color: AC[entry.avail] + "99", fontWeight: 400 }}>{entry.unit}</span>
+                                  {entry.liveStock} <span style={{ color: `color-mix(in srgb, ${AC[entry.avail]} 84%, transparent)`, fontWeight: 400 }}>{entry.unit}</span>
                                 </span>
                               </td>
                               <td className="px-4 py-3 text-[10px] font-bold font-mono tabular-nums text-amber-700 whitespace-nowrap">
@@ -751,7 +752,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                               </td>
                               <td className="px-4 py-3">
                                 <span className="text-[9px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap"
-                                      style={{ background: AC[entry.avail] + "18", color: AC[entry.avail], border: `1px solid ${AC[entry.avail]}35` }}>
+                                      style={{ background: `color-mix(in srgb, ${AC[entry.avail]} 13%, transparent)`, color: AC[entry.avail], border: `1px solid color-mix(in srgb, ${AC[entry.avail]} 29%, transparent)` }}>
                                   {AL[entry.avail]}
                                 </span>
                                 {entry.avail !== "full" && <OrderChip st={pendingOrderStatus(entry.code, pos)} />}
@@ -761,7 +762,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                                   <button onClick={() => openGiveMaterial({ ...entry, canIssue: entry.ownCanIssue ?? entry.canIssue })}
                                           title={entry.avail === "none" ? "This stock is first in line for an earlier machine. Issue it to this machine instead." : undefined}
                                           className="text-[10px] font-bold text-slate-900 px-3 py-1.5 rounded-lg border whitespace-nowrap transition-all flex items-center gap-1"
-                                          style={{ background: entry.avail === "full" ? "#15803d" : "linear-gradient(135deg,#d97706,#b45309)", borderColor: entry.avail === "full" ? "rgba(34,197,94,0.3)" : "rgba(217,119,6,0.3)", boxShadow: entry.avail === "full" ? "0 0 10px rgba(34,197,94,0.18)" : "0 0 10px rgba(217,119,6,0.15)", color: "#ffffff" }}>
+                                          style={{ background: entry.avail === "full" ? "var(--fl-action, #0B5D44)" : "var(--fl-amber, #FFB31A)", borderColor: entry.avail === "full" ? "color-mix(in srgb, var(--fl-ok, #0B5D44) 39%, transparent)" : "color-mix(in srgb, var(--fl-amber, #FFB31A) 39%, transparent)", boxShadow: entry.avail === "full" ? "none" : "none", color: "var(--fl-on-action, #FFFFFF)" }}>
                                     {entry.isCritical && <span title="Critical item — confirmation required">🔒</span>}
                                     {entry.avail === "full" ? "✓ Give Material" : `Issue ${entry.ownCanIssue ?? entry.canIssue} ${entry.unit}`}
                                   </button>
