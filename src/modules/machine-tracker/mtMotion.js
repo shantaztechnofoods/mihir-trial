@@ -322,9 +322,9 @@ export function useMtMotion(rootRef) {
   // the soft keyboard (mtKeyboard.js). Layout / scroll only, phone only.
   useEffect(() => installKeyboardLift(rootRef.current), [rootRef]);
   // 2026-12-15 (owner item 4) — phone: the top bar collapses to "Machine Tracker + ⋯" on a finger scroll down (mtHeader.js). Display only.
-  useEffect(() => installCompactHeader(rootRef.current), [rootRef]);
+  useLayoutEffect(() => installCompactHeader(rootRef.current), [rootRef]);   // 2026-12-26 (MT CLS): before the first paint, so the header never grows under the finger
   // 2026-12-17 (owner 16:26, MT premium item 1) — header Live / Reconnecting… / Offline pill and phone pull-to-refresh (liveChrome.js). Display only.
-  useEffect(() => installLiveChrome(rootRef.current), [rootRef]);
+  useLayoutEffect(() => installLiveChrome(rootRef.current), [rootRef]);   // 2026-12-26 (MT CLS): before the first paint, so the header never grows under the finger
 
   // After every commit: NO layout read here (it used to force a synchronous
   // layout of the whole page inside the commit).

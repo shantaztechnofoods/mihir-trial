@@ -54,7 +54,7 @@ test("wiring: the realtime hook reports status and registers its catch-up; subsc
   // installed like the compact header (useMtMotion), so MachinePage.jsx does not grow for it
   assert.doesNotMatch(mp, /LiveStatusPill|PullToRefresh|installLiveChrome/);
   const mo = read("src/modules/machine-tracker/mtMotion.js");
-  assert.match(mo, /useEffect\(\(\) => installLiveChrome\(rootRef\.current\), \[rootRef\]\);/);
+  assert.match(mo, /useLayoutEffect\(\(\) => installLiveChrome\(rootRef\.current\), \[rootRef\]\);/);
 });
 
 test("pull-to-refresh: passive listeners, never preventDefault, phones only, reduced motion respected", () => {

@@ -155,6 +155,7 @@
       "utils/imageResize.js",
       "utils/inFlight.js",
       "utils/lazyImport.js",
+      "utils/mtViewMemory.js",
       "utils/online.js",
       "utils/rackSlots.js",
       "utils/ratingLogic.js",

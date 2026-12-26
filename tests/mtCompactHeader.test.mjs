@@ -86,7 +86,7 @@ test("item 4: every top button stays in the page; collapsed ones are hidden, nev
   // the Topbar line is unchanged; the ⋯ goes into the header through a portal (no shared file changed)
   assert.match(MP, /<Topbar title="Machine Tracker" subtitle="Rack → Assembly → Mechanical → Electrical → Trial → Ready">/);
   assert.doesNotMatch(MP, /mtHeader|data-mt-hd/, "MachinePage.jsx is not touched (it is at its line cap)");
-  assert.match(MOTION, /useEffect\(\(\) => installCompactHeader\(rootRef\.current\), \[rootRef\]\);/, "useMtMotion installs it on the scroll box");
+  assert.match(MOTION, /useLayoutEffect\(\(\) => installCompactHeader\(rootRef\.current\), \[rootRef\]\);/, "useMtMotion installs it on the scroll box (before the first paint, 2026-12-26 MT CLS)");
   assert.match(MOTION_CSS, /^@import "\.\/mtHeader\.css";/, "the CSS is the first rule of mtMotion.css");
   assert.match(MORE, /head\.appendChild\(btn\);/);
   // collapsed: hidden with visibility (not display:none, not removed), ⋯ shown
