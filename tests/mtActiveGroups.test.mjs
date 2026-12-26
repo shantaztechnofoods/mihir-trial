@@ -46,7 +46,9 @@ test("fix 13: one heading before the first card of each department (joined group
 });
 
 test("fix 13 wiring: department buttons over Active Builds, default All, every card reachable", () => {
-  assert.match(MP, /const \[deptPick,    setDeptPick\]    = useState\("all"\);/);
+  // 2026-12-26: the department button starts from the session view memory, whose default is still "all" (mtViewMemory.js)
+  assert.match(MP, /const \[deptPick,    setDeptPick\]    = useState\(mtView0\.deptPick\);/);
+  assert.match(read("src/utils/mtViewMemory.js"), /MT_VIEW_DEFAULTS = Object\.freeze\(\{[^}]*deptPick: "all"/);
   assert.match(MP, /const deptGroupOn = !staffMode && mtTab === "production" && filter === "active" && !searchText;/);
   assert.match(MP, /const filtered  = filter === "active" \? \(deptGroupOn \? activeViewList\(active, deptPickOn\) : active\)/);
   assert.match(MP, /data-dept-filter>/);

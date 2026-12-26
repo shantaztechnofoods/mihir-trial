@@ -104,6 +104,8 @@ PATH_MAP = [
     (r"^(src/shared/(inFlightLock|qtyRules|components/BackGuard|components/VendorSearchSelect)|src/modules/outward/issueGuards|src/modules/inward/inwardDraft|tests/e2e/stress-fixes)", ["stress-fixes", "store-audit"]),
     # motion / CSS / dialog shells → the ERP-wide frame budget (2026-11-05)
     (r"^(src/modules/machine-tracker/([Tt]imeRing)|tests/e2e/time-ring)", MT + ["time-ring", "mobile-sweep"]),
+    # 2026-12-26 MT open: no layout jump (CLS < 0.1 at 390, admin / Head / worker) + view remembered in the session
+    (r"^(src/utils/mtViewMemory|src/modules/machine-tracker/(MachinePage|PartsBlockingLazy|dispatchLazy|liveChrome|mtMotion|MyWork)|tests/e2e/mt-open-stable)", ["mt-open-stable", "page-speed", "mt-factory-line", "role-visibility"]),
     # draft code (offline draft of the open popup) → offline-draft
     (r"^src/.*[Dd]raft[^/]*$", ["offline-draft", "offline"] + MT),
     # timer / format helpers → arrival-alert (+ the time ring)

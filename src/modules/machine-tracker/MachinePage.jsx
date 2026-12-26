@@ -45,6 +45,7 @@ import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
 import "../../shared/ui/a11yTouch.css";   // 2026-12-15 (owner 23:37): 44px targets, lite / phone blur off, focus ring, TC check boxes
 import { focusMachineCard } from "../../shared/ui/focusCard.js";   // 2026-12-15 (owner 23:37): focus back on the card after Accept / Finish; 44px targets, lite blur, contrast
 import { Topbar } from "../../shared/ui/Topbar.jsx";
+import { readMtView, saveMtView } from "../../utils/mtViewMemory.js";   // 2026-12-26 (owner 2026-12-25 16:49): MT keeps its place for the session (display only)
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
 import { RaiseIssueModal } from "./RaiseIssueModal.jsx"; import { FillSlotModal, StartProdModal } from "./StartProductionModals.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap)
@@ -215,14 +216,17 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   beginBoardTrack();   // 2026-12-18 (MT phone speed): before the first useState — see boardStamp.js
   // motion3 (visual only): hand-over glide on the card stepper + Ready sparkle
   useEffect(() => { installBigMoments(); }, []);
-  const [filter,   setFilter]   = useState("active");
+  // 2026-12-26 (owner 2026-12-25 16:49): coming back to Machine Tracker in the same browser tab opens the
+  // tab / filter / station / search you left (src/utils/mtViewMemory.js); a Dashboard request still wins.
+  const [mtView0] = useState(() => readMtView(currentUser?.username || currentUser?.id, { filterRequest }));
+  const [filter,   setFilter]   = useState(mtView0.filter);
   // 2026-10-30 — page layout: two tabs (Production / Transfer & Accept), the
   // Departments Called panel behind a header bell, and a collapsible BOM
   // section. Each remembers nothing it shouldn't: the BOM fold is the only
   // per-browser preference.
-  const [mtTab,       setMtTab]       = useState("production");
-  const [searchQ,     setSearchQ]     = useState("");
-  const [deptPick,    setDeptPick]    = useState("all");   // 2026-12-23 (owner 18:22, fix 13): Active Builds department button (activeGroups.js ALL_DEPTS)
+  const [mtTab,       setMtTab]       = useState(mtView0.mtTab);
+  const [searchQ,     setSearchQ]     = useState(mtView0.searchQ);
+  const [deptPick,    setDeptPick]    = useState(mtView0.deptPick);   // 2026-12-23 (owner 18:22, fix 13): Active Builds department button (activeGroups.js ALL_DEPTS)
   useEffect(() => {
     if (!filterRequest || !filterRequest.filter) return;
     setMtTab("production"); setSearchQ(""); setFilter(filterRequest.filter);
@@ -1079,11 +1083,12 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // it from the rack. Derived, so adding a stage ahead of Assembly keeps this
   // correct.
   const FIRST_WORK_DEPARTMENT = DEPARTMENT_SEQUENCE.find((d) => d !== "BOM Issued");
-  const [scope, setScope] = useState(() => ((!isAdminUser && hasDepartments) || isDeptHead) ? "mine" : "all");
+  const [scope, setScope] = useState(() => mtView0.scope || (((!isAdminUser && hasDepartments) || isDeptHead) ? "mine" : "all"));   // 2026-12-26: a scope picked earlier in this tab is kept (mtViewMemory.js)
   // Settings (department heads) can arrive after the first render: a head's
   // default becomes his department once, unless he already picked a scope.
-  const scopeTouchedRef = useRef(false);
+  const scopeTouchedRef = useRef(!!mtView0.scope);
   const pickScope = (v) => { scopeTouchedRef.current = true; setScope(v); };
+  useEffect(() => { saveMtView(currentUser?.username || currentUser?.id, { mtTab, filter, deptPick, searchQ, scope: scopeTouchedRef.current ? scope : "" }); }, [mtTab, filter, deptPick, searchQ, scope, currentUser?.username, currentUser?.id]);   // 2026-12-26 view memory (session only, display / navigation)
   useEffect(() => { if (isDeptHead && hasDepartments && !scopeTouchedRef.current) setScope("mine"); }, [isDeptHead, hasDepartments]);
   const scopeMine = isFloorLogin || (scope === "mine" && hasDepartments);
   // Only office and admin logins get to switch; a floor login has nothing to
@@ -1940,7 +1945,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           <TodayLine counts={todayStats} className={myWorkShown ? "mtx-today-wide" : ""} />
         )}
         <NearLimitStrip rows={nearRows} onDismiss={dismissNear} onOpen={openOwnCard} />
-        {idleReady && (isDeptHead || ownRows.length > 0) && (
+        {(isDeptHead || ownRows.length > 0) && (   /* 2026-12-26 (MT CLS 0.52 → <0.1, owner 2026-12-25 16:49): drawn with the first paint — it sits ABOVE the board, so joining one beat later pushed the whole page down */
           <MyWorkPanel renderJoined={(jm) => <TrialGroupBadge machine={jm} machineLog={machineLog} bomDefs={bomDefs} />} today={<><TodayLine counts={todayStats} omit={todayOmit} merged />{staffMode && <MtJumpChips staff machines={ownRows.length} machineSel=".wu-staff .wu-card" machineFlash={null} rack={idleReady && (isProdHead || isAssemblyFloor)} />}{mwtData && isDeptHead && <MyWorkToday embedded data={mwtData} onGo={goMyWork} role={staffMode ? (isProdHead ? "prodHead" : "staff") : "admin"} />}</>}
                        rows={ownRows} isHead={isDeptHead} depts={myDepartments} summary={ownSummaryHead} sentToday={sentToday} workListed={!!(mwtData && isDeptHead && !mwtData.empty)}
                        phoneOnly={!isDeptHead} topActs={topActs} showToggle={isDeptHead && !staffMode && showScopeSwitch}

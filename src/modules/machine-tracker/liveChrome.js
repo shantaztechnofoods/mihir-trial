@@ -100,7 +100,12 @@ export function installLiveChrome(root) {
   // clear of the sticky header with scroll-margin-top (mtPolish.css: a fixed 140px on a phone), so the
   // real header height is published as --mtl-head-h and mtPremiumLive.css uses it instead (watcher on
   // PR #700: "Completed jobs" ended under the taller header at 360 px).
-  const publishHead = () => { const h = head(); if (h) root.style.setProperty("--mtl-head-h", `${Math.round(h.offsetHeight)}px`); };
+  // 2026-12-26 (MT speed, owner 2026-12-25 16:49): written only when the height really changed, and never inside the
+  // page's first frame — a custom property on the scroll box restyles every card under it (≈40 ms per pass at 4× CPU
+  // on a phone), and the value is only needed later, when a "jump" scrolls. Same value, a beat later.
+  let headPx = ""; let headT = 0;
+  const writeHead = () => { headT = 0; const h = head(); if (!h || !root.isConnected) return; const v = `${Math.round(h.offsetHeight)}px`; if (v !== headPx) { headPx = v; root.style.setProperty("--mtl-head-h", v); } };
+  const publishHead = () => { if (!headT) headT = setTimeout(writeHead, 160); };
   let ro = null;
   const watchSize = () => { if (typeof ResizeObserver === "undefined") return; if (ro) ro.disconnect(); ro = new ResizeObserver(publishHead); const h = head(); if (h) ro.observe(h); };
   publishHead(); watchSize();
@@ -149,6 +154,7 @@ export function installLiveChrome(root) {
     root.removeEventListener("touchend", onEnd); root.removeEventListener("touchcancel", onCancel);
     clearTimeout(s.timer);
     mo.disconnect(); moHead.disconnect(); moRoot2.disconnect(); moSize.disconnect(); if (ro) ro.disconnect();
+    if (headT) clearTimeout(headT);
     root.style.removeProperty("--mtl-head-h");
     offLive(); offOnline();
     pill.remove(); ind.remove();
