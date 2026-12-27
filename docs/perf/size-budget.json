@@ -641,6 +641,16 @@
    "raw": 15120,
    "gz": 4556
   },
+  "src/shared/festive/kiteScene.js": {
+   "kind": "page",
+   "raw": 7266,
+   "gz": 3670
+  },
+  "src/shared/festive/kiteScene.js.css": {
+   "kind": "page-css",
+   "raw": 9163,
+   "gz": 3362
+  },
   "src/shared/sentrySdk.js": {
    "kind": "page",
    "raw": 179880,
