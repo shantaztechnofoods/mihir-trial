@@ -10,12 +10,19 @@ test("1 Dec: Christmas layer with Merry Christmas", () => {
   const f = activeFestival(at("2026-12-01T09:00"));
   assert.equal(f.theme, "xmas"); assert.equal(f.greeting, "Merry Christmas");
 });
-test("31 Dec 23:00: still Christmas, greeting Happy New Year 2027", () => {
+test("31 Dec 23:00: Uttarayan kites (owner 2026-12-27 20:22), greeting Happy New Year 2027", () => {
   const f = activeFestival(at("2026-12-31T23:00"));
-  assert.equal(f.theme, "xmas"); assert.equal(f.greeting, "Happy New Year 2027");
+  assert.equal(f.theme, "kite"); assert.equal(f.greeting, "Happy New Year 2027");
 });
-test("31 Dec 17:00: Merry Christmas (New Year starts at 18:00)", () => {
-  assert.equal(activeFestival(at("2026-12-31T17:00")).greeting, "Merry Christmas");
+test("31 Dec 17:00: Uttarayan is coming (New Year starts at 18:00)", () => {
+  assert.equal(activeFestival(at("2026-12-31T17:00")).greeting, "Uttarayan is coming");
+});
+test("25 Dec 23:59: last minute of Christmas; 26 Dec 00:00: Uttarayan kites", () => {
+  const x = activeFestival(at("2026-12-25T23:59"));
+  assert.equal(x.theme, "xmas"); assert.equal(x.greeting, "Merry Christmas");
+  const k = activeFestival(at("2026-12-26T00:00"));
+  assert.equal(k.theme, "kite"); assert.equal(k.id, "uttarayan"); assert.equal(k.greeting, "Uttarayan is coming");
+  assert.equal(activeFestival(at("2026-12-27T20:30")).theme, "kite");
 });
 test("1 Jan: Uttarayan layer, greeting Happy New Year 2027", () => {
   const f = activeFestival(at("2027-01-01T10:00"));
