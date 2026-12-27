@@ -8,8 +8,11 @@
 import { localIsoDate } from "../../stores/localDate.js";
 
 export const FESTIVALS = [
-  { id: "christmas", theme: "xmas", from: { m: 12, d: 1 }, to: { m: 12, d: 31, h: 24 } },
-  { id: "uttarayan", theme: "kite", from: { m: 1, d: 1 },  to: { m: 1, d: 31, h: 24 } },
+  // Owner 2026-12-27 20:22 IST: "CHRITSMUS KA HATA KAR UTRAYAN KA" — Christmas ends after 25 Dec;
+  // the Uttarayan kite layer runs from 26 Dec through January.
+  { id: "christmas", theme: "xmas", from: { m: 12, d: 1 },  to: { m: 12, d: 25, h: 24 } },
+  { id: "uttarayan", theme: "kite", from: { m: 12, d: 26 }, to: { m: 12, d: 31, h: 24 } },
+  { id: "uttarayan", theme: "kite", from: { m: 1, d: 1 },   to: { m: 1, d: 31, h: 24 } },
 ];
 
 export const GREETINGS = [
@@ -17,7 +20,8 @@ export const GREETINGS = [
   { id: "new-year",     from: { m: 1,  d: 1 },         to: { m: 1,  d: 1,  h: 24 }, text: (y) => `Happy New Year ${y}`,     icon: "spark" },
   { id: "uttarayan",    from: { m: 1,  d: 13 },        to: { m: 1,  d: 15, h: 24 }, text: () => "Happy Uttarayan",           icon: "kite", highlight: true },
   { id: "republic-day", from: { m: 1,  d: 26 },        to: { m: 1,  d: 26, h: 24 }, text: () => "Happy Republic Day",        icon: "flag" },
-  { id: "christmas",    from: { m: 12, d: 1 },         to: { m: 12, d: 31, h: 18 }, text: () => "Merry Christmas",           icon: "star" },
+  { id: "uttarayan",    from: { m: 12, d: 26 },        to: { m: 12, d: 31, h: 18 }, text: () => "Uttarayan is coming",       icon: "kite" },
+  { id: "christmas",    from: { m: 12, d: 1 },         to: { m: 12, d: 25, h: 24 }, text: () => "Merry Christmas",           icon: "star" },
 ];
 
 const key = (m, d, h = 0) => m * 10000 + d * 100 + h;
