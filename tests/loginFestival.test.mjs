@@ -96,3 +96,18 @@ test("typing never competes with the animation: a tap / key ends the flight and 
   assert.match(art, /host\.classList\.add\("fx-quiet"\)/);
   assert.match(css, /\.fx\.fx-quiet \*:not\(\.fx-snow\)[^{]*\{ animation-play-state: paused !important; \}/);
 });
+
+test("premium Uttarayan login (owner 2026-12-27 20:46): dawn sky, 6 proportioned kites with manja + tassel, far birds, phones 3 kites, reduced motion still", () => {
+  const m = festiveMarkup("login", { theme: "kite", greeting: "Uttarayan is coming" });
+  assert.equal((m.match(/class="fx-kite k\d/g) || []).length, 6);
+  assert.equal((m.match(/class="fx-manja"/g) || []).length, 6, "every kite has its thin manja string");
+  assert.match(m, /fx-birds/); assert.doesNotMatch(m, /fx-sleigh|fx-snow/);
+  const prem = css.slice(css.indexOf("Premium Uttarayan login"));
+  assert.match(prem, /\.fx--login\[data-fest="kite"\] > \.fx-sky \{[^}]*mask-image/, "the sky melts into the studio (no hard edge)");
+  assert.match(prem, /\.fx--login \.fx-kite\.k6 \{ display: none; \}/, "phones: k4-k6 hidden (3 kites)");
+  assert.match(prem, /\.fx--card\[data-fest="kite"\] \.fx-greet \{/);
+  assert.doesNotMatch(prem.replace(/@keyframes fx-birds \{[^\n]*\n/, ""), /@keyframes[^{]*\{[^}]*\b(left|top|width|height)\s*:/);
+  assert.match(prem, /@keyframes fx-birds \{ from \{ transform:[^}]*\} to \{ transform:/, "birds drift with transform only");
+  // dashboard strip keeps 3 kites
+  assert.equal((festiveMarkup("dash", { theme: "kite", greeting: null }).match(/class="fx-kite k\d/g) || []).length, 3);
+});
