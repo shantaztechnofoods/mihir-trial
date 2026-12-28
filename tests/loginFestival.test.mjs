@@ -94,7 +94,7 @@ test("typing never competes with the animation: a tap / key ends the flight and 
   assert.match(art, /document\.addEventListener\("keydown", onType, true\)/);
   assert.match(art, /document\.addEventListener\("pointerdown", onType, true\)/);
   assert.match(art, /host\.classList\.add\("fx-quiet"\)/);
-  assert.match(css, /\.fx\.fx-quiet \*:not\(\.fx-snow\)[^{]*\{ animation-play-state: paused !important; \}/);
+  assert.match(css, /\.fx\.fx-quiet:not\(\.fx--login\[data-fest="kite"\]\) \*:not\(\.fx-snow\)[^{]*\{ animation-play-state: paused !important; \}/, "typing rests the scene (the kite login keeps flying, compositor only)");
 });
 
 // Premium Uttarayan scene (owner 2026-12-27 20:46 / 21:02): its own lazy chunk (kiteScene.js/.css), Christmas untouched.
@@ -122,18 +122,19 @@ test("login scene: dawn sky + pre-dawn veil, rising sun, clouds, birds, far kite
   assert.match(ks.kiteMarkup("card", { theme: "kite", greeting: "Uttarayan is coming" }), /fx-bloom[^]*Uttarayan is coming/);
 });
 
-test("motion system: transform/opacity keyframes only (manja draw-in excepted), base = final frame, reduced motion still", () => {
+test("motion system: transform/opacity keyframes only, base = final frame, reduced motion still", () => {
   const frames = [...kcss.matchAll(/@keyframes ([\w-]+) \{([^\n]*)\}\s*$/gm)];
   assert.ok(frames.length >= 10, String(frames.length));
   for (const [, name, body] of frames) {
     const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((x) => x[1]).filter((p) => p !== "animation-timing-function");
-    const allowed = name === "fx-k-draw" ? ["stroke-dashoffset"] : ["transform", "opacity"];
+    const allowed = ["transform", "opacity"];
     props.forEach((p) => assert.ok(allowed.includes(p), `${name} animates ${p}`));
   }
   // entrances fill backwards (base styles are the final frame, so animation: none = the finished scene)
-  for (const k of ["fx-k-dawn", "fx-k-sun", "fx-k-lx", "fx-k-ly", "fx-k-draw", "fx-k-flutter"]) assert.match(kcss, new RegExp(`${k} [^;]*backwards`), k);
-  assert.match(kcss, /\.fx\.fx-k-hold \* \{ animation-play-state: paused !important; \}/);
-  assert.match(kcss, /:not\(\.fx-paused\)/, "typing keeps the kites flying, but a hidden tab still pauses everything");
+  for (const k of ["fx-k-dawn", "fx-k-sun", "fx-k-lx", "fx-k-ly", "fx-k-pay", "fx-k-flutter"]) assert.match(kcss, new RegExp(`${k} [^;]*backwards`), k);
+  assert.match(kcss, /\.fx\.fx--login\.fx-k-hold\[data-fest="kite"\] \*[^{]*\{ animation-play-state: paused; \}/, "the entrance hold pauses by specificity");
+  assert.match(css, /\.fx\.fx-paused \*[^{]*\{ animation-play-state: paused !important; \}/, "a hidden tab still pauses everything");
+  assert.match(kcss, /\.fx\.fx-paused\[data-fest="kite"\] \.fx-orb::before \{ animation-play-state: paused; \}/, "the sun rays (a pseudo-element) pause on a hidden tab too");
   assert.match(kcss.slice(kcss.lastIndexOf("@media (prefers-reduced-motion: reduce)")), /\.fx-kp \{ transform: none; \}/);
 });
 
@@ -149,4 +150,45 @@ test("parallax is capped at ±0.5 of the depth, and the entrance hold gives up a
   assert.deepEqual(ks.parallaxOffset(5000, -90, 1000, 800), [0.5, -0.5]);
   assert.equal(ks.KITE_HOLD_CAP_MS, 6000);
   assert.ok(Math.max(...ks.SCENE_KITES.map((k) => k[8])) * 0.5 <= 12, "no layer moves more than 12 px");
+});
+
+// Silky-smooth pass (owner 2026-12-28 10:44 "smooth nai lag raha he ... mast smooth"). Measured root causes on
+// main (headless Chromium, 1366): every kite drawing was repainted on every frame of the entrance and of the
+// pointer parallax (~2,200 paints in 16 s; the stroke-dashoffset manja + CSS drop-shadow filter inside the
+// moving layers, and --mx/--my inherited by the whole scene), plus a sky veil animating inside a mask.
+test("silky smooth: no per-frame repaint sources in the kite scene (no filter, no dashoffset, no !important, no parallax variable)", () => {
+  const rules = kcss.replace(/\/\*[^]*?\*\//g, "");
+  assert.doesNotMatch(rules, /(^|[;{\s])filter\s*:/, "no CSS filter (shadows / sun glow are baked into the drawings)");
+  assert.doesNotMatch(rules, /stroke-dash/, "the manja pays out with a scaleY, not stroke-dashoffset");
+  assert.doesNotMatch(rules, /!important/, "specificity instead of !important");
+  assert.doesNotMatch(rules, /var\(--m[xy]/, "parallax is not an inherited CSS variable");
+  assert.doesNotMatch(rules, /\.fx-k-sky[^{]*\{[^}]*animation/, "the masked sky itself never animates");
+  assert.match(rules, /\.fx-k-predawn \{ position: absolute;/, "the pre-dawn veil is the sky's sibling layer");
+  // steady flight loops: constant keyframes (no var(): no per-frame style work), sine in-out, two keyframes
+  for (const k of ["fx-k-drift", "fx-k-drift-s", "fx-k-sway", "fx-k-tail", "fx-k-dip", "fx-k-rays"]) {
+    const m = rules.match(new RegExp(`@keyframes ${k} \\{([^\\n]*)\\}\\s*$`, "m"));
+    assert.ok(m, `${k} exists`); assert.doesNotMatch(m[1], /var\(/, `${k} has constant keyframes`);
+  }
+  for (const k of ["fx-k-drift", "fx-k-sway", "fx-k-tail"]) assert.match(rules, new RegExp(`animation: ${k} var\\(--d\\w+\\) var\\(--k-sine\\)[^;]*infinite alternate`), `${k}: sine, alternate (no mid-swing stall)`);
+  const svg = ks.kiteSvg("t", "#000", "#fff", 1, 0);
+  assert.doesNotMatch(svg, /filter|stroke-dash|pathLength/);
+  assert.equal((svg.match(/<svg /g) || []).length, 3, "kite, manja and tassel are three drawings (three layers)");
+  assert.ok(svg.indexOf('class="fx-manja"') > svg.indexOf("</svg>"), "the kite drawing is first (tests read k.querySelector('svg'))");
+});
+
+test("silky smooth: kites never move in sync, parallax writes one transform per layer, every timer is cleared", () => {
+  const m = ks.kiteMarkup("login", { theme: "kite", greeting: null });
+  const styles = [...m.matchAll(/class="fx-kite k\d" style="([^"]+)"/g)].map((x) => x[1]);
+  assert.equal(styles.length, 8);
+  for (const v of ["--dl", "--dl2", "--dl3", "--in"]) {
+    const vals = styles.map((st) => st.match(new RegExp(`${v}:([^;]+)`))[1]);
+    assert.equal(new Set(vals).size, vals.length, `${v} differs for every kite`);
+  }
+  assert.equal(ks.KITE_IN_MS + 7 * ks.KITE_STAGGER_MS + 1800 <= ks.KITE_FLIGHT_AT_MS + 200, true, "the last kite has taken off when the scene reports flight");
+  assert.ok(ks.PARALLAX_EASE > 0 && ks.PARALLAX_EASE < 0.2);
+  assert.match(kjs, /el\.style\.transform = `translate3d\(/);
+  assert.doesNotMatch(kjs, /setProperty\("--m[xy]"/);
+  assert.match(kjs, /settleT = setTimeout\(go, 250\)/);
+  assert.match(kjs, /return \(\) => \{[^}]*clearTimeout\(settleT\)/, "the 250 ms settle timer is cleared on unmount (watcher note)");
+  assert.match(m, /class="fx-k-layer" data-d="3"/); assert.match(m, /class="fx-kp" data-d="22"/);
 });
