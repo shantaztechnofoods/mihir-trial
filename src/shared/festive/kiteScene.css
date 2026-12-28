@@ -16,7 +16,7 @@
 
 /* hold (3D logo compiling): every animation waits at its first frame = pre-dawn, kites below the horizon.
    Specificity (0,4,0) beats every animation rule of the scene, so no !important is needed. */
-.fx.fx--login.fx-k-hold[data-fest="kite"] *, .fx.fx--login.fx-k-hold[data-fest="kite"] .fx-orb::before { animation-play-state: paused; }
+.fx.fx--login.fx-k-hold[data-fest="kite"] *, .fx.fx--login.fx-k-hold[data-fest="kite"] .fx-orb::before, .fx.fx-paused[data-fest="kite"] .fx-orb::before { animation-play-state: paused; }
 
 /* ── sky: dawn (indigo → rose → saffron glow round the sun), melting into the studio below (static: painted
    once); the pre-dawn veil, a sibling layer, fades away (sky brightens to sunrise) ── */

@@ -134,6 +134,7 @@ test("motion system: transform/opacity keyframes only, base = final frame, reduc
   for (const k of ["fx-k-dawn", "fx-k-sun", "fx-k-lx", "fx-k-ly", "fx-k-pay", "fx-k-flutter"]) assert.match(kcss, new RegExp(`${k} [^;]*backwards`), k);
   assert.match(kcss, /\.fx\.fx--login\.fx-k-hold\[data-fest="kite"\] \*[^{]*\{ animation-play-state: paused; \}/, "the entrance hold pauses by specificity");
   assert.match(css, /\.fx\.fx-paused \*[^{]*\{ animation-play-state: paused !important; \}/, "a hidden tab still pauses everything");
+  assert.match(kcss, /\.fx\.fx-paused\[data-fest="kite"\] \.fx-orb::before \{ animation-play-state: paused; \}/, "the sun rays (a pseudo-element) pause on a hidden tab too");
   assert.match(kcss.slice(kcss.lastIndexOf("@media (prefers-reduced-motion: reduce)")), /\.fx-kp \{ transform: none; \}/);
 });
 
