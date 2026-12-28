@@ -94,7 +94,8 @@ html:not([data-theme="dark"]) .fx-zone .fx-snow--near { --fx-sc: rgba(143,166,19
 /* quiet (a login field has focus / a key was pressed): the sleigh is gone and every animation rests except
    the light CSS snow, so typing never competes with the scene */
 .fx--login.fx-settled .fx-sleigh, .fx--login.fx-settled .fx-sleigh-arc { animation: none; }
-.fx.fx-quiet *:not(.fx-snow), .fx.fx-quiet .fx-greet::before, .fx.fx-quiet .fx-greet .shine::after { animation-play-state: paused !important; }
+/* (the Uttarayan login scene keeps flying while typing: compositor-only, owner 2026-12-27 21:02 / 2026-12-28 10:44) */
+.fx.fx-quiet:not(.fx--login[data-fest="kite"]) *:not(.fx-snow), .fx.fx-quiet .fx-greet::before, .fx.fx-quiet .fx-greet .shine::after { animation-play-state: paused !important; }
 .fx.fx-quiet .fx-snow, .fx.fx-quiet .fx-stars, .fx.fx-quiet .fx-sky, .fx.fx-quiet .fx-orb, .fx.fx-quiet .fx-cap, .fx.fx-quiet .fx-greet, .fx.fx-quiet .fx-gifts { opacity: 1; }   /* flown away: no layer left behind */
 @media (max-width: 767.98px) { .fx--login .fx-sleigh { --fx-sw: min(150px, calc(var(--fx-top-h, 90px) * 1.45)); } }
 /* soft entrances: snow fades in while already falling (no pop, no pause) */

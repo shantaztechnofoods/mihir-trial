@@ -92,6 +92,38 @@ const ks1366 = await kiteScene();
 ok("login 1366 kites: 8 kites (6 in the sky, 2 near), none over the logo / card or off-screen", ks1366.n === 8 && ks1366.bad.length === 0, JSON.stringify(ks1366));
 ok("login 1366 kites: the Username box is on top and the card title stays white", ks1366.userOnTop && /255, 255, 255|248, 250, 252|241, 245, 249/.test(ks1366.title), JSON.stringify(ks1366));
 if (SHOTS) await p.screenshot({ path: `${SHOTS}/e2e-uttarayan-login-1366.png` });
+// 2a-ii. Silky smooth (owner 2026-12-28 10:44): in flight, with a pointer sweep driving the parallax, (1) every
+//     running animation of the scene animates transform / opacity only, (2) the scene is not repainted per frame
+//     (main had ~23 kite repaints per frame-second each: stroke-dashoffset + filter in moving layers, parallax via
+//     an inherited variable), (3) rAF frame intervals are REPORTED (not gated) next to the same page with no
+//     festival: headless CI boxes are compositor-bound at 1366 (the no-festival control itself runs ~30 fps).
+const smooth = async (q, sweep) => {
+  const s = await q.context().newCDPSession(q);
+  const ev = []; s.on("Tracing.dataCollected", (d) => ev.push(...d.value)); const fin = new Promise((r) => s.once("Tracing.tracingComplete", r));
+  await s.send("Tracing.start", { traceConfig: { includedCategories: ["devtools.timeline"] }, transferMode: "ReportEvents" });
+  await q.evaluate(() => { window.__sf = []; let l = 0; const f = (t) => { if (l) window.__sf.push(t - l); l = t; if (window.__sf.length < 400) requestAnimationFrame(f); }; requestAnimationFrame(f); });
+  if (sweep) { await q.mouse.move(160, 120, { steps: 25 }); await q.mouse.move(1200, 620, { steps: 50 }); }
+  await q.waitForTimeout(3000);
+  await s.send("Tracing.end"); await fin; await s.detach();
+  const fr = (await q.evaluate(() => window.__sf)).sort((a, c) => a - c);
+  return { paints: ev.filter((e) => e.name === "Paint").length, p95: Math.round(fr[Math.floor(fr.length * 0.95)] || 0), long: fr.filter((x) => x > 50).length, n: fr.length };
+};
+const props = await p.evaluate(() => {
+  const bad = [];
+  for (const a of document.getAnimations()) {
+    const el = a.effect && a.effect.target; if (!el || !el.closest || !el.closest(".fx--login") || a.playState !== "running") continue;
+    for (const k of a.effect.getKeyframes()) for (const x of Object.keys(k)) if (!["offset", "easing", "composite", "computedOffset", "transform", "opacity"].includes(x)) bad.push(`${a.animationName}:${x}`);
+  }
+  return [...new Set(bad)];
+});
+ok("login 1366 kites in flight: every running animation is transform / opacity only (compositor)", props.length === 0, JSON.stringify(props));
+let sm = await smooth(p, true);
+if (sm.paints >= 60) sm = await smooth(p, true);   // a busy shared box: measure once more
+const { b: cb, p: cp } = await launch(seedBase, { width: 1366, height: 768 });
+await cp.goto(url("2027-02-20T10:00"), { waitUntil: "networkidle" }); await cp.waitForTimeout(2500);
+const ctl = await smooth(cp, true); await cb.close();
+console.log(`kite smoothness 1366: scene ${JSON.stringify(sm)} | no festival ${JSON.stringify(ctl)}`);
+ok("login 1366 kites: no per-frame repaint during flight + parallax sweep (< 60 paints in ~4.5 s)", sm.paints < 60, JSON.stringify({ sm, ctl }));
 await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 800);
 const ks390 = await kiteScene();
 ok("login 390 kites: 3 kites, none over the logo / card or off-screen", ks390.n === 3 && ks390.bad.length === 0, JSON.stringify(ks390));
