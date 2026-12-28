@@ -39,7 +39,8 @@ export function FestiveLayer({ place = "dash", mode = "auto", delay = 600, eager
     let cancelled = false;
     let dispose = null, idleId = 0;
     const timer = setTimeout(() => {
-      const go = () => import("./festiveArt.js")
+      // Uttarayan (kite) has its own premium scene chunk (kiteScene.js, owner 2026-12-27 20:46); Christmas as before
+      const go = () => (fest.theme === "kite" ? import("./kiteScene.js") : import("./festiveArt.js"))
         .then((m) => { if (!cancelled && hostRef.current) dispose = m.paintFestive(hostRef.current, place, fest); })
         .catch(() => { /* decoration only: a failed chunk shows nothing */ });
       if (!eager && typeof window.requestIdleCallback === "function") idleId = window.requestIdleCallback(go, { timeout: 1500 });

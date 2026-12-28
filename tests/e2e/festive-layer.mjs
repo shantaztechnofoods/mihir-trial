@@ -68,9 +68,52 @@ await p.goto(url("2027-01-14T10:00"), { waitUntil: "networkidle" });
 await p.locator(".fx--login .fx-kite").first().waitFor({ timeout: 10000 });
 await p.locator(".fx--card .fx-greet").waitFor({ timeout: 10000 });
 ok("login: Uttarayan kites + Happy Uttarayan", (await p.locator(".fx--login .fx-kite").count()) >= 3 && /Happy Uttarayan/.test(await p.locator(".fx--card").innerText()));
+// 2a. Premium kite scene (owner 2026-12-27 21:02): 8 kites at 1366 (6 sky + 2 near), every kite clear of the logo,
+//     the sign-in card and the screen edges at rest; the form stays on top; the card text stays readable.
+const kiteScene = () => p.evaluate(() => {
+  const vis = [...document.querySelectorAll(".fx--login .fx-kite")].filter((k) => k.checkVisibility());
+  const logo = document.querySelector(".lg-poster .lg-logo2d").getBoundingClientRect(), card = document.querySelector(".lg-card").getBoundingClientRect();
+  const hit = (a, c) => a.left < c.right && a.right > c.left && a.top < c.bottom && a.bottom > c.top;
+  const bad = [];
+  for (const k of vis) {
+    const band = k.closest(".fx-band").getBoundingClientRect(), sv = k.querySelector("svg").getBoundingClientRect();
+    const body = { left: sv.left, right: sv.right, top: sv.top, bottom: sv.top + sv.height * 0.45 };   // kite + tassel (the manja fades out)
+    if (body.top < 0 || body.left < 0 || body.right > innerWidth) bad.push(`${k.className} off-screen`);
+    const v = { left: Math.max(body.left, band.left), right: Math.min(body.right, band.right), top: Math.max(body.top, band.top), bottom: Math.min(body.bottom, band.bottom) };
+    if (v.right > v.left && v.bottom > v.top && (hit(v, logo) || hit(v, card))) bad.push(`${k.className} over logo/card`);
+  }
+  const u = document.getElementById("login-username").getBoundingClientRect();
+  const under = document.elementFromPoint(u.x + u.width / 2, u.y + u.height / 2);
+  const t = getComputedStyle(document.querySelector(".lg-title"));
+  return { n: vis.length, bad, userOnTop: !!under && under.id === "login-username", title: t.color, phase: document.querySelector(".fx--login").dataset.fxKites };
+});
+await p.locator(".fx--login[data-fx-kites=flight]").waitFor({ state: "attached", timeout: 20000 });
+const ks1366 = await kiteScene();
+ok("login 1366 kites: 8 kites (6 in the sky, 2 near), none over the logo / card or off-screen", ks1366.n === 8 && ks1366.bad.length === 0, JSON.stringify(ks1366));
+ok("login 1366 kites: the Username box is on top and the card title stays white", ks1366.userOnTop && /255, 255, 255|248, 250, 252|241, 245, 249/.test(ks1366.title), JSON.stringify(ks1366));
+if (SHOTS) await p.screenshot({ path: `${SHOTS}/e2e-uttarayan-login-1366.png` });
 await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 800);
+const ks390 = await kiteScene();
+ok("login 390 kites: 3 kites, none over the logo / card or off-screen", ks390.n === 3 && ks390.bad.length === 0, JSON.stringify(ks390));
 ok("login 390: no sideways scroll", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 await p.setViewportSize({ width: 1366, height: 768 });
+
+// 2b. Reduced motion on a kite date: the finished scene, still (no running animation), kites in place
+{
+  const ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, reducedMotion: "reduce" });
+  const q = await ctx.newPage();
+  await q.goto(url("2027-01-14T10:00"), { waitUntil: "load" });
+  await q.locator(".fx--login[data-fx-kites=flight]").waitFor({ state: "attached", timeout: 15000 });
+  await q.waitForTimeout(500);
+  const r = await q.evaluate(() => {
+    const fx = document.querySelector(".fx--login");
+    const moving = [...fx.querySelectorAll("*")].filter((el) => el.getAnimations().some((a) => a.playState === "running")).map((el) => el.className.baseVal ?? el.className).slice(0, 4);
+    const kites = [...fx.querySelectorAll(".fx-kite")].filter((k) => k.checkVisibility() && k.getBoundingClientRect().width > 10 && Number(getComputedStyle(k).opacity) === 1).length;
+    return { moving, kites };
+  });
+  ok("reduced motion (kites): the finished scene, nothing moves", r.moving.length === 0 && r.kites === 8, JSON.stringify(r));
+  await ctx.close();
+}
 
 // 3. 1 Feb → nothing
 await p.goto(url("2027-02-01T10:00"), { waitUntil: "networkidle" }); await settle(p, 1500);

@@ -85,11 +85,13 @@ function layoutLogin(host) {
 // (a calm ~220 px/s on every screen), then the scene settles (data-fx-phase="settled").
 export const flightSeconds = (width) => Math.min(8, Math.max(4.5, (Number(width) || 0) / 210));
 
-export function paintFestive(host, place, fest) {
+// opts.markup (owner 2026-12-27 20:46): the premium Uttarayan scene (kiteScene.js, its own lazy chunk) draws
+// its own markup and reuses everything else here (bands, typing quiet, hidden-tab pause).
+export function paintFestive(host, place, fest, opts) {
   if (!host || !fest) return () => {};
   const t0 = typeof performance !== "undefined" ? performance.now() : 0;
   const dark = () => document.documentElement.getAttribute("data-theme") === "dark";
-  host.innerHTML = festiveMarkup(place, fest, dark());
+  host.innerHTML = (opts && typeof opts.markup === "function" ? opts.markup : festiveMarkup)(place, fest, dark());
   // login: size the bands from the logo + card rects now, after the card's entrance, and on resize
   let ro = null, settleTimer = 0, phaseTimer = 0, onFlightEnd = null, holdMo = null, holdTimer = 0, capTimer = 0, released = false;
   if (place === "login") {

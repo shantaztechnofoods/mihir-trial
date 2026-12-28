@@ -173,7 +173,11 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
 // now flush first (two frames, then takeRecords() on every observer), so the control and the festival
 // are measured the same way. The limit is unchanged: ≤ max(200, control × 1.5 + 50), long tasks < 200 ms.
 const isInput = /^key|input|pointer|click/;
-async function festivalAlone(w, h) {
+// Uttarayan (owner 2026-12-27 21:02): the same input check on a kite date, typed while the kites launch.
+const KITE_URL = `${BASE}?festive-date=2027-01-14T10:00`;
+const SLEIGH = { url: URL, start: ".fx--login[data-fx-phase=flight]", end: ".fx--login[data-fx-phase=settled]" };
+const KITES = { url: KITE_URL, start: ".fx--login[data-fx-kites=launch], .fx--login[data-fx-kites=flight]", end: ".fx--login[data-fx-kites]" };
+async function festivalAlone(w, h, scene = SLEIGH) {
   const ctx = await b.newContext({ viewport: { width: w, height: h } });
   const q = await ctx.newPage();
   await q.addInitScript(() => {
@@ -198,14 +202,14 @@ async function festivalAlone(w, h) {
   await q.keyboard.type("admin", { delay: 60 });
   await q.evaluate(() => window.__fxFlush());
   const control = await q.evaluate(([c0, src]) => Math.max(0, ...window.__fx.ev.filter(([n, s]) => new RegExp(src).test(n) && s >= c0).map(([, , d]) => d)), [c0, isInput.source]);
-  await q.goto(URL, { waitUntil: "load" });
-  await q.locator(".fx--login[data-fx-phase=flight]").waitFor({ state: "attached", timeout: 15000 });
+  await q.goto(scene.url, { waitUntil: "load" });
+  await q.locator(scene.start).first().waitFor({ state: "attached", timeout: 15000 });
   const t0 = await q.evaluate(() => performance.now());
   const hero = await q.locator(".lg-poster").getAttribute("data-hero");
   await q.waitForTimeout(1500);   // same settle time as the control (the page's own first paints are not the festival's)
   await q.locator("#login-username").click();
   await q.keyboard.type("admin", { delay: 60 });
-  await q.locator(".fx--login[data-fx-phase=settled]").waitFor({ state: "attached", timeout: 15000 });
+  await q.locator(scene.end).first().waitFor({ state: "attached", timeout: 15000 });
   await q.evaluate(() => window.__fxFlush());
   const perf = await q.evaluate(([t0, src]) => {
     const fx = window.__fx, re = new RegExp(src);
@@ -227,6 +231,13 @@ for (const [w, h] of [[390, 844], [1366, 768]]) {
   if (!r.pass) { r = await festivalAlone(w, h); tries = 2; console.log(`perf ${w} (festival + flat logo, try 2): ${JSON.stringify(r)}`); }
   ok(`festival alone ${w} (${r.hero} logo): no long task blocks input from take-off to settled (max ${r.maxLong} ms < ${LONG_MS}, try ${tries})`, r.hero !== "webgl" && r.maxLong < LONG_MS, JSON.stringify(r.longs));
   ok(`festival alone ${w}: tap + typing during the flight respond as fast as without the festival (slowest ${r.maxInput} ms ≤ ${Math.round(r.bar)}: tap ${r.maxTap}, keystroke ${r.maxKey}, control ${r.control} ms, try ${tries})`, r.maxInput <= r.bar && r.typed, JSON.stringify(r.slowest));
+}
+for (const [w, h] of [[390, 844], [1366, 768]]) {   // Uttarayan kites (owner 2026-12-27 21:02)
+  let r = await festivalAlone(w, h, KITES), tries = 1;
+  console.log(`perf ${w} (kites + flat logo, try 1): ${JSON.stringify(r)}`);
+  if (!r.pass) { r = await festivalAlone(w, h, KITES); tries = 2; console.log(`perf ${w} (kites + flat logo, try 2): ${JSON.stringify(r)}`); }
+  ok(`kites alone ${w} (${r.hero} logo): no long task blocks input from take-off to settled (max ${r.maxLong} ms < ${LONG_MS}, try ${tries})`, r.hero !== "webgl" && r.maxLong < LONG_MS, JSON.stringify(r.longs));
+  ok(`kites alone ${w}: tap + typing during the flight respond as fast as without the festival (slowest ${r.maxInput} ms ≤ ${Math.round(r.bar)}: tap ${r.maxTap}, keystroke ${r.maxKey}, control ${r.control} ms, try ${tries})`, r.maxInput <= r.bar && r.typed, JSON.stringify(r.slowest));
 }
 
 // Reduced motion: one still premium frame — the sleigh parked in the sky, snow still, settled at once.

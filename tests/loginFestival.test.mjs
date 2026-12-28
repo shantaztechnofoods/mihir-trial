@@ -96,3 +96,57 @@ test("typing never competes with the animation: a tap / key ends the flight and 
   assert.match(art, /host\.classList\.add\("fx-quiet"\)/);
   assert.match(css, /\.fx\.fx-quiet \*:not\(\.fx-snow\)[^{]*\{ animation-play-state: paused !important; \}/);
 });
+
+// Premium Uttarayan scene (owner 2026-12-27 20:46 / 21:02): its own lazy chunk (kiteScene.js/.css), Christmas untouched.
+const kcss = read("src/shared/festive/kiteScene.css");
+const kjs = read("src/shared/festive/kiteScene.js").replace(/^import "\.\/kiteScene\.css";$/m, "").replace('from "./festiveArt.js"', 'from "./festiveArt.mjs"');
+writeFileSync(join(dir, "kiteScene.mjs"), kjs);
+const ks = await import(pathToFileURL(join(dir, "kiteScene.mjs")).href);
+
+test("kite scene is a separate lazy chunk: FestiveLayer loads kiteScene.js only for the kite theme; festive.css has none of it", () => {
+  assert.match(read("src/shared/festive/FestiveLayer.jsx"), /fest\.theme === "kite" \? import\("\.\/kiteScene\.js"\) : import\("\.\/festiveArt\.js"\)/);
+  assert.doesNotMatch(css, /fx-k-|kiteScene/);
+  assert.match(art, /opts && typeof opts\.markup === "function" \? opts\.markup : festiveMarkup/);
+});
+
+test("login scene: dawn sky + pre-dawn veil, rising sun, clouds, birds, far kite, 6 sky kites + 2 near kites, each with a manja", () => {
+  const m = ks.kiteMarkup("login", { theme: "kite", greeting: "Happy Uttarayan" });
+  assert.match(m, /fx-k-predawn/); assert.match(m, /fx-orb/); assert.match(m, /fx-cloud c1/); assert.match(m, /fx-birds/); assert.match(m, /fx-far/);
+  const top = m.slice(m.indexOf("fx-band--top"), m.indexOf("fx-band--low"));
+  assert.equal((top.match(/class="fx-kite k\d/g) || []).length, ks.TOP_KITES);
+  assert.equal((m.slice(m.indexOf("fx-band--low")).match(/class="fx-kite k\d/g) || []).length, 2, "two near kites live in the low band (under the logo, left of the card)");
+  assert.equal((m.match(/class="fx-manja"/g) || []).length, 8 + 1);
+  assert.equal((m.match(/class="fx-kl"/g) || []).length, 8, "every login kite launches");
+  assert.doesNotMatch(m, /fx-sleigh|fx-snow|fx-gifts/);
+  assert.equal((ks.kiteMarkup("dash", { theme: "kite", greeting: null }).match(/class="fx-kite k\d/g) || []).length, 3);
+  assert.match(ks.kiteMarkup("card", { theme: "kite", greeting: "Uttarayan is coming" }), /fx-bloom[^]*Uttarayan is coming/);
+});
+
+test("motion system: transform/opacity keyframes only (manja draw-in excepted), base = final frame, reduced motion still", () => {
+  const frames = [...kcss.matchAll(/@keyframes ([\w-]+) \{([^\n]*)\}\s*$/gm)];
+  assert.ok(frames.length >= 10, String(frames.length));
+  for (const [, name, body] of frames) {
+    const props = [...body.matchAll(/([a-z-]+)\s*:/g)].map((x) => x[1]).filter((p) => p !== "animation-timing-function");
+    const allowed = name === "fx-k-draw" ? ["stroke-dashoffset"] : ["transform", "opacity"];
+    props.forEach((p) => assert.ok(allowed.includes(p), `${name} animates ${p}`));
+  }
+  // entrances fill backwards (base styles are the final frame, so animation: none = the finished scene)
+  for (const k of ["fx-k-dawn", "fx-k-sun", "fx-k-lx", "fx-k-ly", "fx-k-draw", "fx-k-flutter"]) assert.match(kcss, new RegExp(`${k} [^;]*backwards`), k);
+  assert.match(kcss, /\.fx\.fx-k-hold \* \{ animation-play-state: paused !important; \}/);
+  assert.match(kcss, /:not\(\.fx-paused\)/, "typing keeps the kites flying, but a hidden tab still pauses everything");
+  assert.match(kcss.slice(kcss.lastIndexOf("@media (prefers-reduced-motion: reduce)")), /\.fx-kp \{ transform: none; \}/);
+});
+
+test("phones: 3 kites (k4-k6 hidden below 1024 px, the low band hides there too), kites clear of the top edge", () => {
+  assert.match(kcss, /\.fx-kite\.k4, \.fx--login\[data-fest="kite"\] \.fx-kite\.k5, \.fx--login\[data-fest="kite"\] \.fx-kite\.k6 \{ display: none; \}/);
+  assert.match(css, /@media \(max-width: 1023\.98px\) \{ \.fx-band--low \{ display: none; \} \}/);
+  for (const m of kcss.matchAll(/\.fx-kite\.k[1-6] \{[^}]*--y: ([^;]+);/g)) assert.match(m[1], /\d+px/, `kite top keeps a px margin: ${m[1]}`);
+});
+
+test("parallax is capped at ±0.5 of the depth, and the entrance hold gives up after 6 s", () => {
+  assert.deepEqual(ks.parallaxOffset(0, 0, 1000, 800), [-0.5, -0.5]);
+  assert.deepEqual(ks.parallaxOffset(500, 400, 1000, 800), [0, 0]);
+  assert.deepEqual(ks.parallaxOffset(5000, -90, 1000, 800), [0.5, -0.5]);
+  assert.equal(ks.KITE_HOLD_CAP_MS, 6000);
+  assert.ok(Math.max(...ks.SCENE_KITES.map((k) => k[8])) * 0.5 <= 12, "no layer moves more than 12 px");
+});

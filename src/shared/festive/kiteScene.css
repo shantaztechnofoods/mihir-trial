@@ -1,0 +1,123 @@
+/* src/shared/festive/kiteScene.css — premium Uttarayan scene (owner 2026-12-27 20:46 / 21:02). Own lazy chunk with
+   kiteScene.js; loaded only while the kite festival is active. Christmas (festive.css) is untouched.
+   Motion system: enter = cubic-bezier(.16,1,.3,1) (expo-out), on-screen movement = ease-in-out, ambient loops
+   long and slow; every animated property is transform or opacity (the manja draw-in is one short
+   stroke-dashoffset pass). Base styles are the FINAL frame and entrances only animate FROM a start state
+   (fill: backwards), so prefers-reduced-motion (animation: none) shows the finished scene, still.
+   Depth: --d (px at full pointer offset ±0.5) drives the parallax; --mx / --my come from kiteScene.js. */
+/* the dawn sky reaches ~46% of the screen, fading out behind the top of the logo; it paints UNDER the 3D logo
+   (z-index -1 in the stage; the host is no stacking context here), so the logo keeps its own colours */
+.fx--login[data-fest="kite"] { z-index: auto; container-type: normal; }
+.fx--login[data-fest="kite"] { --sunx: 86%; --k-enter: cubic-bezier(.16, 1, .3, 1); --k-move: cubic-bezier(.45, .05, .55, .95); }
+@media (min-width: 1024px) { .fx--login[data-fest="kite"] { --sunx: 52%; } }
+
+/* hold (3D logo compiling): every animation waits at its first frame = pre-dawn, kites below the horizon */
+.fx.fx-k-hold * { animation-play-state: paused !important; }
+
+/* ── sky: dawn (indigo → rose → saffron glow round the sun), melting into the studio below; the pre-dawn
+   veil fades away over 1.6 s (sky brightens to sunrise) ── */
+.fx--login[data-fest="kite"] > .fx-k-sky { background:
+  radial-gradient(36% 120% at var(--sunx) 58%, rgba(255, 190, 110, .50), rgba(255, 146, 70, .16) 45%, transparent 72%),
+  linear-gradient(180deg, rgba(28, 40, 108, .86) 0%, rgba(84, 70, 150, .50) 36%, rgba(214, 120, 96, .30) 68%, rgba(240, 150, 90, .10) 88%, rgba(240, 150, 90, 0) 100%);
+  -webkit-mask-image: linear-gradient(180deg, #000 34%, rgba(0, 0, 0, .45) 62%, transparent); mask-image: linear-gradient(180deg, #000 34%, rgba(0, 0, 0, .45) 62%, transparent); }
+.fx--login[data-fest="kite"] > .fx-k-sky { z-index: -1; height: max(var(--fx-top-h, 0px), 46%); }
+@media (max-width: 1023.98px) { .fx--login[data-fest="kite"] > .fx-k-sky { height: max(var(--fx-top-h, 0px), 30%); } }
+.fx-k-predawn { position: absolute; inset: 0; opacity: 0; background: linear-gradient(180deg, #060A22 0%, #121532 60%, #1A1636 100%);
+  animation: fx-k-dawn 1600ms cubic-bezier(.4, 0, .2, 1) 150ms backwards; }
+@keyframes fx-k-dawn { from { opacity: 1; } }
+
+/* parallax layers (sun, clouds, birds) and the kites' own parallax wrapper */
+.fx-k-layer { position: absolute; inset: 0; }
+.fx-k-layer, .fx-kp { transform: translate3d(calc(var(--mx, 0) * var(--d, 0) * 1px), calc(var(--my, 0) * var(--d, 0) * .6px), 0); }
+
+/* ── the winter sun rises (from below its place, a little smaller) with a warm bloom ── */
+.fx--login[data-fest="kite"] .fx-orb { --os: min(64px, calc(var(--fx-top-h, 64px) * .6)); opacity: 1; animation: fx-k-sun 2200ms var(--k-enter) 200ms backwards; }
+@media (min-width: 1024px) { .fx--login[data-fest="kite"] .fx-orb { --os: min(96px, calc(var(--fx-top-h, 96px) * .58)); } }
+@keyframes fx-k-sun { from { opacity: 0; transform: translate3d(0, 55%, 0) scale(.82); } }
+.fx--login[data-fest="kite"] .fx-halo { inset: -80%; background: radial-gradient(circle, rgba(255, 220, 150, .72) 0, rgba(255, 176, 86, .28) 20%, rgba(255, 140, 60, .08) 38%, rgba(255, 140, 60, 0) 58%); }
+.fx--login[data-fest="kite"] .fx-orb svg { filter: drop-shadow(0 0 12px rgba(255, 204, 128, .7)); }
+
+/* ── soft clouds, lit warm from below, drifting very slowly ── */
+.fx-cloud { position: absolute; display: block; height: 20%; border-radius: 50%; opacity: .42; will-change: transform;
+  background: radial-gradient(46% 42% at 40% 38%, rgba(255, 236, 214, .55), transparent 72%), radial-gradient(50% 60% at 28% 62%, rgba(255, 196, 150, .5), transparent 70%), radial-gradient(45% 70% at 64% 50%, rgba(255, 214, 176, .5), transparent 72%), radial-gradient(40% 55% at 82% 66%, rgba(236, 160, 130, .4), transparent 70%);
+  animation: fx-k-cloud var(--cd, 80s) var(--k-move) 0s infinite alternate, fx-k-fade 2400ms var(--k-enter) 600ms backwards; }
+.fx-cloud.c1 { left: 8%; top: 46%; width: 22%; --cd: 90s; --cx: 60px; }
+.fx-cloud.c2 { left: 58%; top: 58%; width: 18%; --cd: 70s; --cx: -50px; opacity: .45; }
+.fx-cloud.c3 { left: 76%; top: 24%; width: 14%; --cd: 110s; --cx: 40px; opacity: .35; }
+@keyframes fx-k-cloud { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(var(--cx, 50px), 0, 0); } }
+@keyframes fx-k-fade { from { opacity: 0; } }
+
+/* far birds + a tiny far kite crossing now and then (depth) */
+.fx--login .fx-birds { position: absolute; left: 72%; top: 20%; width: 46px; will-change: transform; animation: fx-k-birds 28s var(--k-move) 0s infinite alternate, fx-k-fade 1600ms var(--k-enter) 1200ms backwards; }
+.fx-birds svg, .fx-far svg { width: 100%; height: auto; display: block; }
+@keyframes fx-k-birds { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-70px, -6px, 0); } }
+.fx-far { position: absolute; left: 0; top: 10%; width: 12px; opacity: .7; }
+.fx-far-x { will-change: transform; transform: translate3d(-40px, 0, 0); animation: fx-k-far 38s linear 7s infinite; }
+@keyframes fx-k-far { 0% { transform: translate3d(calc(var(--fx-fw, 100vw) + 20px), 6px, 0) rotate(-4deg); } 46% { transform: translate3d(-40px, -10px, 0) rotate(5deg); } 46.01%, 100% { transform: translate3d(-40px, -10px, 0); } }
+
+/* ── kites: launch (once) → flight (for ever). Layers: .fx-kite place · .fx-kl launch X (expo-out) ·
+   .fx-kly launch Y + tilt (a slower curve, so the path arcs) · .fx-kp parallax · drift · dip · sway ── */
+.fx--login[data-fest="kite"] .fx-kite { opacity: 1; animation: none; }
+.fx-kl { animation: fx-k-lx 2000ms var(--k-enter) var(--in, 500ms) backwards; }
+.fx-kly { animation: fx-k-ly 2000ms cubic-bezier(.3, .7, .25, 1) var(--in, 500ms) backwards; }
+@keyframes fx-k-lx { from { transform: translate3d(var(--lx, 0px), 0, 0); } }
+@keyframes fx-k-ly { from { transform: translate3d(0, calc(var(--fx-top-h, 160px) + 60px), 0) rotate(var(--lr, 0deg)) scale(.72); } }
+.fx--login[data-fest="kite"] .fx-kite-drift { will-change: transform; animation: fx-k-drift var(--dd, 11s) var(--k-move) var(--dl, 0s) infinite alternate; }
+.fx-kite-dip { animation: fx-k-dip var(--dp, 19s) var(--k-move) var(--dl, 0s) infinite; }
+.fx--login[data-fest="kite"] .fx-kite-dance { transform-origin: 50% 18%; animation: fx-k-sway var(--dn, 4.2s) var(--k-move) var(--dl, 0s) infinite alternate; }
+@keyframes fx-k-drift { from { transform: translate3d(calc(var(--d, 10) * var(--amp, .9) * -1px), calc(var(--d, 10) * .35px), 0); } to { transform: translate3d(calc(var(--d, 10) * var(--amp, .9) * 1px), calc(var(--d, 10) * -.45px), 0); } }
+@media (max-width: 1023.98px) { .fx--login[data-fest="kite"] { --amp: .35; } }   /* phones: a smaller drift keeps the edge kites on screen */
+@keyframes fx-k-sway { from { transform: rotate(-6deg); } 50% { transform: rotate(1deg) translate3d(0, -2px, 0); } to { transform: rotate(7deg); } }
+@keyframes fx-k-dip { 0%, 76%, 100% { transform: none; } 83% { transform: translate3d(0, 12%, 0) rotate(-11deg); } 90% { transform: translate3d(0, -3%, 0) rotate(4deg); } 95% { transform: translate3d(0, 1%, 0) rotate(-1deg); } }
+/* the manja pays out behind the rising kite */
+.fx--login .fx-manja { stroke-dasharray: 1; stroke-dashoffset: 0; animation: fx-k-draw 1800ms var(--k-enter) calc(var(--in, 500ms) + 350ms) backwards; }
+@keyframes fx-k-draw { from { stroke-dashoffset: 1; } }
+.fx--login[data-fest="kite"] .fx-kite svg { filter: drop-shadow(0 4px 5px rgba(8, 6, 28, .38)); }
+
+/* sizes and places — never clipped by the screen edge (14 px clear of the top, more on phones under the
+   build tag); far kites small and high, near ones large and lower; desktop 26-104 px, phones 3 kites */
+.fx--login[data-fest="kite"] .fx-kite { --kh: var(--fx-top-h, 100px); }
+.fx--login[data-fest="kite"] .fx-kite.k1 { --x: 4%; --y: calc(16% + 14px); --k: min(48px, calc(var(--kh) * .52)); }
+.fx--login[data-fest="kite"] .fx-kite.k2 { --x: 60%; --y: calc(10% + 16px); --k: min(34px, calc(var(--kh) * .38)); }
+.fx--login[data-fest="kite"] .fx-kite.k3 { --x: 33%; --y: calc(26% + 16px); --k: min(24px, calc(var(--kh) * .27)); }
+.fx--login[data-fest="kite"] .fx-kite.k4, .fx--login[data-fest="kite"] .fx-kite.k5, .fx--login[data-fest="kite"] .fx-kite.k6 { display: none; }
+@media (max-width: 1023.98px) { .fx-cloud.c3, .fx-far { display: none; } .fx--login .fx-birds { left: 66%; top: 46%; width: 26px; } }
+@media (min-width: 1024px) {
+  .fx--login[data-fest="kite"] .fx-kite.k1 { --x: 3%; --y: calc(14% + 14px); --k: min(96px, calc(var(--kh) * .56)); }
+  .fx--login[data-fest="kite"] .fx-kite.k2 { --x: 24%; --y: calc(26% + 10px); --k: min(58px, calc(var(--kh) * .34)); }
+  .fx--login[data-fest="kite"] .fx-kite.k3 { --x: 37%; --y: 14px; --k: min(38px, calc(var(--kh) * .23)); }
+  .fx--login[data-fest="kite"] .fx-kite.k4 { display: block; --x: 15%; --y: 14px; --k: min(26px, calc(var(--kh) * .16)); }
+  .fx--login[data-fest="kite"] .fx-kite.k5 { display: block; --x: 66%; --y: calc(12% + 12px); --k: min(80px, calc(var(--kh) * .48)); }
+  .fx--login[data-fest="kite"] .fx-kite.k6 { display: block; --x: 82%; --y: 16px; --k: min(54px, calc(var(--kh) * .32)); }
+  /* near kites in the low band (under the logo, left of the card), rising from the bottom of the screen */
+  .fx-k-low .fx-kite { --kh: 180px; }
+  .fx--login[data-fest="kite"] .fx-k-low .fx-kite.k7 { --x: 46%; --y: 16px; --k: min(92px, calc(var(--fx-fw, 1366px) * .07)); }
+  .fx--login[data-fest="kite"] .fx-k-low .fx-kite.k8 { --x: 78%; --y: 34%; --k: min(56px, calc(var(--fx-fw, 1366px) * .042)); }
+}
+.fx-k-low { opacity: .92; }
+/* typing: the scene keeps flying (compositor transforms only; the input test guards it) — but never while the
+   tab is hidden, and never under reduced motion (animation: none there) */
+.fx.fx--login.fx-quiet:not(.fx-paused):not(.fx-k-hold) .fx-kite *, .fx.fx--login.fx-quiet:not(.fx-paused):not(.fx-k-hold) .fx-cloud { animation-play-state: running !important; }
+
+/* ── sign-in card: a faint sunlight rim from the sun's side, after sunrise ── */
+.fx--card[data-fest="kite"] .fx-bloom { position: absolute; inset: 0; border-radius: inherit; display: block; opacity: 1;
+  background: radial-gradient(70% 38% at 0% 0%, rgba(255, 196, 120, .10), transparent 70%);
+  box-shadow: inset 0 1px 0 rgba(255, 206, 140, .32), inset 1px 0 0 rgba(255, 206, 140, .10);
+  animation: fx-k-fade 1800ms var(--fx-ease, ease-out) 1400ms backwards; }
+
+/* ── greeting chip: saffron glass, fine gold rim, warm shadow; its kite flutters once on first show ── */
+.fx--card[data-fest="kite"] .fx-greet { color: #FFE4BC; background: linear-gradient(135deg, rgba(255, 153, 51, .20), rgba(255, 214, 140, .06)); border-color: rgba(255, 184, 100, .5);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .10), 0 6px 18px -8px rgba(255, 140, 40, .55); letter-spacing: .005em; }
+.fx--card[data-fest="kite"] .fx-greet::before { background: radial-gradient(closest-side, rgba(255, 170, 80, .32), rgba(255, 170, 80, 0)); }
+.fx--card[data-fest="kite"] .fx-greet svg { transform-origin: 50% 15%; animation: fx-k-flutter 1100ms var(--k-move, ease-in-out) 1150ms 1 backwards; }
+@keyframes fx-k-flutter { 0% { transform: translate3d(0, 3px, 0) rotate(-16deg); } 30% { transform: translate3d(0, -2px, 0) rotate(12deg); } 55% { transform: rotate(-7deg); } 78% { transform: rotate(3deg); } 100% { transform: none; } }
+
+/* ── Dashboard header strip: same patang drawing, gentle sway (no launch) ── */
+.fx--dash[data-fest="kite"] .fx-kite svg { filter: drop-shadow(0 2px 2px rgba(10, 10, 30, .25)); }
+.fx-zone .fx-kite.k1 { --k: 32px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fx--login[data-fest="kite"] .fx-k-layer, .fx--login[data-fest="kite"] .fx-kp { transform: none; }
+  .fx-cloud, .fx--login .fx-birds { opacity: .55; }
+  .fx-far { display: none; }
+}
