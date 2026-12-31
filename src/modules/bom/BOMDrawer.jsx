@@ -18,7 +18,8 @@ import { OrgStep } from "../../shared/ui/OrgLayout.jsx"; import { BomEditTabs, B
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
-import { applyIssueQtyInput } from "./issueQtyInput.js"; import { IssueQtyStep } from "./IssueQtyStep.jsx"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
+import { IssueQtyStep } from "./IssueQtyStep.jsx";
+import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
 import { issueUnits } from "./issueUnits.js"; import { BomUnitsFixed } from "./BomUnitsFixed.jsx"; import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId, closeBomAttempt } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 
 export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, userKey = "", onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
