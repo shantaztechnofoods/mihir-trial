@@ -1,6 +1,7 @@
 // src/modules/machine-tracker/MachinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useEffect, useRef, useMemo, useDeferredValue } from "react"; import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): safe id compare
+import { pendingHandoverOf, ownerDeptOf, sentAwayFrom, isSentAhead } from "../../utils/ownerDept.js";   // 2026-12-31 (owner 10:13, rule 53): a transferred machine belongs to the receiving department
 import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
 import { Wrench, User, Boxes, AlertOctagon, Trash2, Bell, History } from "lucide-react";
@@ -1121,7 +1122,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const h = (handovers || []).find((x) => sameId(x.id, m.pendingHandoverId) && x.status === "pending");
     return !isAwaitingRelease(h);
   });
-  const myWorking = startedAll.filter((m) => m.status !== "completed" && !m.pendingHandoverId && inMyDept(m));
+  const myWorking = startedAll.filter((m) => m.status !== "completed" && !m.pendingHandoverId && inMyDept(m)
+    && !isSentAhead(pendingHandoverOf(m, handovers), isAwaitingRelease));   // 2026-12-31 (rule 53): a machine sent ahead (also a legacy row with no pending_handover_id) is no longer the sender's work; rack-parked unchanged
   const myToFix   = startedAll.filter((m) => m.status !== "completed" && openItemsFor(m, "fault").length > 0);
   const myOwed    = startedAll.filter((m) => m.status !== "completed" && openItemsFor(m, "owed").length > 0);
   const myMachineIds = new Set([...myTakeIn, ...myWorking, ...myToFix, ...myOwed].map((m) => m.id));
@@ -1154,8 +1156,15 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   });
   // ON HOLD = a hand-over nobody accepted in time (automatic) OR a machine
   // somebody put on hold by hand from its card (2026-11-02, migration 055).
+  // 2026-12-31 (owner 10:13, rule 53): the owner department — a machine sent and waiting to be accepted belongs to the
+  // RECEIVING department (utils/ownerDept.js), for the department buttons, headings, Factory line and Needs action.
+  const ownerOf = (m) => ownerDeptOf(m, machineHandover(m), isAwaitingRelease);
+  // A department login's list may still hold a machine its department SENT (e.g. a job it owes on it): that machine's
+  // hold is the receiver's hold, never counted in the sender's On HOLD.
+  const sentAwayFromMe = (m) => scopeMine && !isAdminUser && sentAwayFrom(m, machineHandover(m), myDepartments, isAwaitingRelease);
   const onHold          = started.filter((m) => {
     if (m.status === "completed") return false;
+    if (sentAwayFromMe(m)) return false;
     if (m.holdActive) return true;
     const h = machineHandover(m);
     return h && !isAwaitingRelease(h) && acceptLateNow(h);
@@ -1308,7 +1317,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const onHoldIds = new Set(onHold.map((m) => String(m.id)));   // 2026-12-25 (owner 10:37): header sentence "N late · N on hold" counts each machine once
   const onRackIds = new Set(onRackMachines.map((m) => String(m.id)));
   const deckOn = !staffMode || isDeptHead;   // 2026-12-25 (coordinator fix 2): Factory line + Needs action for department heads too
-  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate }), late: lateNow.length };
+  const todayStats = { ...todayCounts({ handovers, machines: machineLog, depts: todayScope, now: new Date(nowTick), isLate: todayLate, isParked: isAwaitingRelease }), late: lateNow.length };
   const ownSummaryOne = ownRows.length ? { ...ownSummary, late: lateMachines({ machines: startedAll, depts: myDepartments, isLate: todayLate, handoverOf: machineHandover, isParked: isAwaitingRelease }).length } : ownSummary;
   // 2026-12-24 (owner 10:07, leftovers 2 / MT audit N5): a Ready department login's header counts the machines in Ready
   // with the ONE Ready rule (isReadyNow), like its "Ready machines" list; admin-only Trial → Ready hand-overs = "N coming".
@@ -1504,7 +1513,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // 2026-12-23 (owner 18:22, MT audit fix 13): Active Builds sit under department headings (line order, stable inside a
   // department — not a late-first reorder) with department buttons that filter; default All. activeGroups.js.
   const deptGroupOn = !staffMode && mtTab === "production" && filter === "active" && !searchText;
-  const deptChips = deptGroupOn ? deptCounts(active) : [];
+  const deptChips = deptGroupOn ? deptCounts(active, ownerOf) : [];   // 2026-12-31 (rule 53): owner department
+  // 2026-12-31 (rule 53): the machines of a department heading still waiting to be accepted — INSIDE its count (never added to it)
+  const comingIn = (d) => active.filter((m) => ownerOf(m) === d && isSentAhead(machineHandover(m), isAwaitingRelease)).length;
   const deptPickOn = deptGroupOn && deptPick !== ALL_DEPTS && deptChips.some((c) => c.dept === deptPick) ? deptPick : ALL_DEPTS;
   // ── Summary boxes = the navigation (2026-11-01) ──
   // Each box both counts a bucket and opens the screen where that bucket is worked:
@@ -1533,7 +1544,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     const b = activeBreakdown(active, { held: (m) => hs.has(String(m.id)), release: (m) => rs.has(String(m.id)), accept: (m) => as.has(String(m.id)) });
     return { total: b.total, text: b.text };   // drawn as a VISIBLE line under the band's summary line (MtNavSummary.jsx), every width
   })();
-  const filtered  = filter === "active" ? (deptGroupOn ? activeViewList(active, deptPickOn) : active)
+  const filtered  = filter === "active" ? (deptGroupOn ? activeViewList(active, deptPickOn, ownerOf) : active)
                    : filter === "completed" ? completed
                    : filter === "pendingAccept" ? pendingAccept
                    : filter === "hold" ? onHold
@@ -3533,10 +3544,10 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             ORIGINAL order (Issue a BOM on top, Production Rack View below it, then the rest); the Factory line + Needs action
             are ONE compact block directly above the machine list. Department heads see it too (their own scoped lists). */}
         {deckOn && <div className="mtf-deck" data-mtf-deck>
-        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease}
+        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease} deptOf={ownerOf}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} noData={!dataReady} />
         )} />}
-        {deckOn && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched }} noData={!dataReady} acts={{
+        {deckOn && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched, deptOf: ownerOf }} noData={!dataReady} acts={{
           release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
           canRelease: (m) => canReleaseMachine(m),
           accept: (h) => openAcceptModal(h),   // the open Accept sheet's backdrop covers this row, so no double open
@@ -3552,7 +3563,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               el.classList.add("mt-arrive"); setTimeout(() => el.classList.remove("mt-arrive"), 1400); return true; };
             if (go()) return;
             setSearchQ(""); setMtTab("production");
-            if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(m.currentDepartment || m.stage); }
+            if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(ownerOf(m) || m.currentDepartment || m.stage); }   /* 2026-12-31 (rule 53): the card sits under its owner department */
             setTimeout(go, 160);
           },
         }} />
@@ -4421,7 +4432,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 })()}
               </div>
             );
-          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal })).reduce((acc, el, _i, all) => (_i === all.length - 1 ? (deptGroupOn ? withDeptHeadings(all, tabList.slice(0, cardRows.shown), (d) => <h3 key={`dh-${d}`} className="mt-dept-head" data-dept-head={d}><StageIcon stage={d} size={16} />{d}{(readDepartmentHeads(settings)[d] || {}).name ? <span className="mtf-dept-head-who" data-dept-head-who>Head: {readDepartmentHeads(settings)[d].name}</span> : null}<span className="mt-dept-head-n tabular-nums">{(deptChips.find((c) => c.dept === d) || {}).n || 0}</span>{comingInto(handovers, d, isAwaitingRelease) > 0 && <span className="mtf-coming" data-dept-coming={d}>+{comingInto(handovers, d, isAwaitingRelease)} coming</span>}</h3>) : all) : acc), [])}{/* 2026-12-23 (owner 18:22, fix 13): department headings */}{/* 2026-12-21 13:42 (owner): one card per join group */}
+          }} />).reduce(joinedCardReducer(tabList.slice(0, cardRows.shown)), []).map(joinedCardElement({ bomDefs, canFinish: canFinishTransfer(canDo) && !!onFinishTransfer, onFinishReady: openFinishModal })).reduce((acc, el, _i, all) => (_i === all.length - 1 ? (deptGroupOn ? withDeptHeadings(all, tabList.slice(0, cardRows.shown), (d) => <h3 key={`dh-${d}`} className="mt-dept-head" data-dept-head={d}><StageIcon stage={d} size={16} />{d}{(readDepartmentHeads(settings)[d] || {}).name ? <span className="mtf-dept-head-who" data-dept-head-who>Head: {readDepartmentHeads(settings)[d].name}</span> : null}<span className="mt-dept-head-n tabular-nums">{(deptChips.find((c) => c.dept === d) || {}).n || 0}</span>{comingIn(d) > 0 && <span className="mtf-coming" data-dept-coming={d}>{comingIn(d)} to accept</span>}</h3>, ownerOf) : all) : acc), [])}{/* 2026-12-23 (owner 18:22, fix 13): department headings */}{/* 2026-12-21 13:42 (owner): one card per join group */}
           {cardRows.more > 0 && (
             <div ref={cardRows.sentinelRef} data-more-rows={cardRows.more} className="text-center text-[12px] py-3" style={{ color: "var(--text-dim)" }}>
               <MoreRowsNote rows={cardRows} />

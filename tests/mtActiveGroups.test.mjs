@@ -50,7 +50,7 @@ test("fix 13 wiring: department buttons over Active Builds, default All, every c
   assert.match(MP, /const \[deptPick,    setDeptPick\]    = useState\(mtView0\.deptPick\);/);
   assert.match(read("src/utils/mtViewMemory.js"), /MT_VIEW_DEFAULTS = Object\.freeze\(\{[^}]*deptPick: "all"/);
   assert.match(MP, /const deptGroupOn = !staffMode && mtTab === "production" && filter === "active" && !searchText;/);
-  assert.match(MP, /const filtered  = filter === "active" \? \(deptGroupOn \? activeViewList\(active, deptPickOn\) : active\)/);
+  assert.match(MP, /const filtered  = filter === "active" \? \(deptGroupOn \? activeViewList\(active, deptPickOn, ownerOf\) : active\)/);
   assert.match(MP, /data-dept-filter>/);
   assert.match(MP, /data-dept-chip=\{c\.dept\} aria-pressed=\{deptPickOn === c\.dept\}/);
   assert.match(MP, /\{\[\{ dept: ALL_DEPTS, n: active\.length \}, \.\.\.deptChips\]/);

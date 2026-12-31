@@ -12,6 +12,7 @@ import { readDeptWorkflowSettings, isHoldOverdue, isAcceptOverdue, handoverClock
 import { roundQty } from "../../shared/format.js";
 import { isReadyMachine } from "../../utils/readyPopup.js";
 import { isReadyNow } from "../../utils/readyRule.js";
+import { ownerDeptResolver, pendingHandoverOf, isSentAhead } from "../../utils/ownerDept.js";   // 2026-12-31 (owner 10:13, rule 53): the one owner-department rule
 
 // 2026-12-11 (owner 11:47, numbers audit #5) — the two PO tiles counted one number twice:
 // "Pending POs" (pending/review/draft, captioned "awaiting approval") and "Pending Approvals"
@@ -50,7 +51,8 @@ export function productionOverview({ machineLog = [], handovers = [], pendingHan
   const live = machines.filter((m) => m.status !== "completed");
   const byStage = {};
   ["BOM Issued", "Assembly", "Mechanical", "Electrical", "Trial", "Ready"].forEach((st) => { byStage[st] = 0; });
-  live.forEach((m) => { if (m.stage in byStage) byStage[m.stage] += 1; });
+  // 2026-12-31 (rule 53): a machine sent ahead and waiting to be accepted is counted in the RECEIVING stage (once).
+  live.forEach((m) => { const h = pendingHandoverOf(m, hos); const st = isSentAhead(h) ? h.toDepartment : m.stage; if (st in byStage) byStage[st] += 1; });
 
   const isOnRack = (h) => !!(h.releaseRequired && !h.releasedAt);
   const pendingHo = hos.filter((h) => !isOnRack(h));
@@ -69,10 +71,11 @@ export function productionOverview({ machineLog = [], handovers = [], pendingHan
   const orphanOverdue = new Set(overdueHo.filter((h) => !liveIds.has(String(h.machineId))).map((h) => String(h.machineId))).size;
   const withHandover = new Set(hos.map((h) => String(h.machineId)));
 
+  const ownerOf = ownerDeptResolver(hos);
   const delayed = live.filter((m) => {
     if (!m.departmentEnteredAt || m.stage === "BOM Issued") return false;
     if (holdIds.has(String(m.id)) || withHandover.has(String(m.id))) return false;
-    const dept = m.currentDepartment || m.stage;
+    const dept = ownerOf(m);   // 2026-12-31 (rule 53): owner department (a machine with a hand-over never reaches here: same as before)
     const cfg = (m.deptDurations && m.deptDurations[dept]) || (wf.dept_durations || {})[dept];
     const target = (cfg && cfg.minutes) || 0;
     if (!target) return false;

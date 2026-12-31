@@ -97,7 +97,7 @@ if (process.argv[1] && process.argv[1].endsWith("mt-factory-line.mjs")) {
       ok(`${W} admin: Factory line is one solid track of equal stations`, g.track && Math.max(...g.widths) - Math.min(...g.widths) <= 1, JSON.stringify(g.widths));
       ok(`${W} admin: every station is a 44 px+ tap target`, g.minH >= 44, String(g.minH));
       ok(`${W} admin: status rows start on one line in each row of stations`, g.rows.every((a) => Math.max(...a) - Math.min(...a) <= 1), JSON.stringify(g.rows));
-      ok(`${W} admin: Mechanical shows BOTH "1 on hold" and "1 late" (old circle showed only one) and "+2 coming"`, ["1 on hold", "1 late", "+2 coming"].every((t) => g.mechChips.includes(t)), JSON.stringify(g.mechChips));
+      ok(`${W} admin: Mechanical shows BOTH "1 on hold" and "1 late" (old circle showed only one) and "2 to accept" (2026-12-31 rule 53: incoming is inside the count, was "+2 coming")`, ["1 on hold", "1 late", "2 to accept"].every((t) => g.mechChips.includes(t)), JSON.stringify(g.mechChips));
       ok(`${W} admin: Ready station is distinct (green)`, g.ready !== g.other, `${g.ready} vs ${g.other}`);
       ok(`${W} admin: Factory line text is 12 px or more`, g.small.length === 0, JSON.stringify(g.small));
       ok(`${W} admin: nothing spills out of a station`, g.over === 0, String(g.over));

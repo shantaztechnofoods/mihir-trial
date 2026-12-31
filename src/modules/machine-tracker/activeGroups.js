@@ -15,25 +15,28 @@ export const activeDeptOf = (m) => String((m && (m.currentDepartment || m.stage)
 const rank = (d) => { const i = ACTIVE_DEPTS.indexOf(d); return i >= 0 ? i : ACTIVE_DEPTS.length; };
 
 /** Stable grouping by department in line order (the original order is kept inside each department). */
-export function groupByDept(list) {
+// 2026-12-31 (owner 10:13, rule 53): every helper below takes an optional deptOf (m) => department; the page passes
+// the OWNER department (utils/ownerDept.js: a machine sent and waiting to be accepted sits under the RECEIVING
+// department). Without it the old activeDeptOf grouping is used.
+export function groupByDept(list, deptOf = activeDeptOf) {
   const arr = Array.isArray(list) ? list.filter(Boolean) : [];
-  return arr.map((m, i) => ({ m, i, d: activeDeptOf(m) }))
+  return arr.map((m, i) => ({ m, i, d: deptOf(m) || activeDeptOf(m) }))
     .sort((a, b) => (rank(a.d) - rank(b.d)) || (rank(a.d) === ACTIVE_DEPTS.length ? a.d.localeCompare(b.d) : 0) || (a.i - b.i))
     .map((x) => x.m);
 }
 
 /** [{ dept, n }] for the department buttons, line order, only departments that hold a machine. */
-export function deptCounts(list) {
+export function deptCounts(list, deptOf = activeDeptOf) {
   const counts = new Map();
-  for (const m of groupByDept(list)) { const d = activeDeptOf(m); counts.set(d, (counts.get(d) || 0) + 1); }
+  for (const m of groupByDept(list, deptOf)) { const d = deptOf(m) || activeDeptOf(m); counts.set(d, (counts.get(d) || 0) + 1); }
   return [...counts.entries()].map(([dept, n]) => ({ dept, n }));
 }
 
 /** The list the page draws: grouped, then cut to one department when a department button is on. */
-export function activeViewList(list, dept = ALL_DEPTS) {
-  const g = groupByDept(list);
+export function activeViewList(list, dept = ALL_DEPTS, deptOf = activeDeptOf) {
+  const g = groupByDept(list, deptOf);
   if (!dept || dept === ALL_DEPTS) return g;
-  const one = g.filter((m) => activeDeptOf(m) === dept);
+  const one = g.filter((m) => (deptOf(m) || activeDeptOf(m)) === dept);
   return one.length ? one : g;   // a department that emptied out falls back to All, never a blank list
 }
 
@@ -42,11 +45,12 @@ export function activeViewList(list, dept = ALL_DEPTS) {
  * order (single cards keyed by machine id, joined groups carrying props.members); `list` is the drawn machine list.
  * makeHead(dept, n) returns the heading element. Pure over its inputs.
  */
-export function withDeptHeadings(els, list, makeHead) {
+export function withDeptHeadings(els, list, makeHead, deptOf = activeDeptOf) {
+  const dOf = (m) => deptOf(m) || activeDeptOf(m);
   const arr = (Array.isArray(list) ? list : []).filter(Boolean);
-  const byId = new Map(arr.map((m) => [String(m.id), activeDeptOf(m)]));
+  const byId = new Map(arr.map((m) => [String(m.id), dOf(m)]));
   const pos = new Map(arr.map((m, i) => [String(m.id), i]));
-  const counts = new Map(deptCounts(list).map((c) => [c.dept, c.n]));
+  const counts = new Map(deptCounts(list, deptOf).map((c) => [c.dept, c.n]));
   const out = [];
   const printed = new Set();   // a department heading is drawn once only (no repeated React key)
   let last = null;
@@ -55,7 +59,7 @@ export function withDeptHeadings(els, list, makeHead) {
     const members = el.props && Array.isArray(el.props.members) ? el.props.members : null;
     // A joined card sits where its FIRST member in the list sits, so it takes that member's department.
     const lead = members ? members.filter((m) => m && pos.has(String(m.id))).sort((a, b) => pos.get(String(a.id)) - pos.get(String(b.id)))[0] || members[0] : null;
-    const d = lead ? activeDeptOf(lead) : byId.get(String(el.key)) || last;
+    const d = lead ? dOf(lead) : byId.get(String(el.key)) || last;
     if (d && d !== last && !printed.has(d)) { out.push(makeHead(d, counts.get(d) || 0)); printed.add(d); }
     if (d) last = d;
     out.push(el);

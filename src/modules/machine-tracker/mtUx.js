@@ -16,6 +16,7 @@
 // pass what the user may do (canDo) in.
 
 import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): one safe id compare — number vs string match, null never matches
+import { isSentAhead } from "../../utils/ownerDept.js";   // 2026-12-31 (owner 10:13, rule 53)
 import { localIsoDate } from "../../stores/localDate.js";
 import { formatDuration } from "../../utils/handoverLogic.js";
 import { isReadyNow } from "../../utils/readyRule.js";   // 2026-12-24 (leftovers 2): the ONE Ready rule for the Ready login header
@@ -216,9 +217,11 @@ export function sentTodayCount(handovers, depts, now = new Date()) {
 //   late          machines in the scope that are late right now (isLate),
 //                 not counting ones on hold
 //   on hold       machines in the scope with a manual ON HOLD
-// A machine is in the scope by its current department, or by the pending
-// hand-over that is addressed to the scope.
-export function todayCounts({ handovers, machines, depts = null, now = new Date(), isLate = () => false } = {}) {
+// A machine is in the scope by its OWNER department (owner 2026-12-31 10:13, rule 53, utils/ownerDept.js):
+// the department of the pending hand-over it was sent to (waiting to accept), otherwise its current
+// department. Before, a sent machine was also counted in the SENDER's late / on hold. A hand-over parked
+// on the rack (isParked) has not reached the receiver: the current department, as before.
+export function todayCounts({ handovers, machines, depts = null, now = new Date(), isLate = () => false, isParked = () => false } = {}) {
   const today = localIsoDate(now);
   const all = !Array.isArray(depts);
   const mine = new Set(all ? [] : depts);
@@ -228,12 +231,12 @@ export function todayCounts({ handovers, machines, depts = null, now = new Date(
   const accepted = hs.filter((h) => h.status === "accepted" && isToday(h.acceptedAt) && inScope(h.toDepartment)).length;
   const sent = hs.filter((h) => h.status !== "cancelled" && isToday(h.sentAt) && inScope(h.fromDepartment)).length;
   const pendingTo = new Map();
-  hs.forEach((h) => { if (h.status === "pending" && h.machineId != null) pendingTo.set(String(h.machineId), h.toDepartment); });
+  hs.forEach((h) => { if (h.machineId != null && isSentAhead(h, isParked)) pendingTo.set(String(h.machineId), h.toDepartment); });   // rule 53: working departments only (Trial → Ready stays Trial's)
   let late = 0, held = 0;
   for (const m of machines || []) {
     if (!m || m.status === "completed" || m.stage === "BOM Issued") continue;
     const to = pendingTo.get(String(m.id));
-    if (!(inScope(m.currentDepartment || m.stage) || (to && inScope(to)))) continue;
+    if (!inScope(to || m.currentDepartment || m.stage)) continue;
     if (m.holdActive) held += 1;
     else if (isLate(m)) late += 1;
   }

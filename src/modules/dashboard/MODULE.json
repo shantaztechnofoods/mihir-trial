@@ -39,6 +39,7 @@
       "utils/departmentHeads.js",
       "utils/handoverLogic.js",
       "utils/ownerBrief.js",
+      "utils/ownerDept.js",
       "utils/rackSlots.js",
       "utils/readyPopup.js",
       "utils/readyRule.js",
