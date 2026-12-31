@@ -2415,7 +2415,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <DeptCardHeadLazy kind="work" held={!!m.holdActive} overrun={!!(t && t.isOverrun)} mid={m.id} />{/* 2026-12-31 (owner 11:32): big icon + one word, phone only */}
                           {withPhoto(m, null, <div>
                             <div className="wu-title">{titleOf(m)}</div>
-                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in <span className="whitespace-nowrap"><StageIcon stage={dept} />{dept}</span></div><RackBadgeLazy m={m} row />
+                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in <span className="whitespace-nowrap"><StageIcon stage={dept} />{dept}</span><RackBadgeLazy m={m} inline /></div>{/* 2026-12-31 (owner 16:56): Rack <slot> / Direct — no rack on the meta line (no extra row: the main button stays in the first screen) */}
                             {stageLine(dept)}
                             <div className="flex items-center gap-2 flex-wrap mt-2">
                               {t && (

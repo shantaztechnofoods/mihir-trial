@@ -17,13 +17,13 @@ import "./sonuStaff.css";
 
 const title = (m) => `${m.bomKey || "Machine"}${m.serialNo ? ` · S/N ${m.serialNo}` : ""}`;
 
-export function RackBadge({ m, h = null, row = false }) {
+export function RackBadge({ m, h = null, row = false, inline = false }) {
   const b = rackBadgeOf(m, h);
   if (!b) return null;
   const Icon = b.kind === "rack" ? Layers : Zap;
   const el = (
-    <span className={`snx-badge is-${b.kind}`} data-snx-badge={b.kind} data-snx-mid={m ? m.id : undefined}>
-      <Icon size={14} strokeWidth={2.4} aria-hidden="true" />{b.text}
+    <span className={`snx-badge is-${b.kind}${inline ? " is-inline" : ""}`} data-snx-badge={b.kind} data-snx-mid={m ? m.id : undefined}>
+      <Icon size={inline ? 12 : 14} strokeWidth={2.4} aria-hidden="true" />{b.text}
     </span>
   );
   return row ? <span className="snx-badge-row">{el}</span> : el;
