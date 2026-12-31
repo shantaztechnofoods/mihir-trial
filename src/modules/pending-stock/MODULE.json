@@ -7,10 +7,12 @@
   "requiresShell": 9,
   "exports": [
     "PendingPage",
+    "StoreToGive",
     "isIssuableOwedJob",
     "isStoresOwedPart",
     "partsArrivedForIssue",
-    "partsArrivedIssueBell"
+    "partsArrivedIssueBell",
+    "storeToGiveList"
   ],
   "dependsOn": {},
   "handlers": [

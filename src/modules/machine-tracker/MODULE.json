@@ -37,6 +37,9 @@
       "pendingItemsProblem",
       "pendingJobNeedsClose"
     ],
+    "pending-stock": [
+      "StoreToGive"
+    ],
     "reports": [
       "AtoZMachineReport",
       "CustomerMachineReport",

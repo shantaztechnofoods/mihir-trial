@@ -1,6 +1,7 @@
 // src/modules/machine-tracker/MachinePage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
 import React, { useEffect, useRef, useMemo, useDeferredValue } from "react"; import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): safe id compare
+import { StoreDeskView } from "./storeDeskLazy.jsx";
 import { pendingHandoverOf, ownerDeptOf, sentAwayFrom, isSentAhead } from "../../utils/ownerDept.js";   // 2026-12-31 (owner 10:13, rule 53): a transferred machine belongs to the receiving department
 import { localIsoDate } from "../../stores/localDate.js";
 import { flushSync } from "react-dom";
@@ -955,6 +956,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // Remove stay behind their own permissions there).
   const canStartAsm = canStartAssembly(canDo, myDepartments);
   const isAssemblyFloor = staffMode && !isProdHead && canStartAsm;
+  // 2026-12-31 (owner 10:16 + 10:25, rule 44 reworded): a store login (may issue a BOM, no department, no
+  // accept / finish = not a floor login) gets the view-only store desk (StoreDeskView: To give + machines by
+  // department) instead of "No department assigned", and the Production Rack View with Fill Rack / Direct
+  // Production (Send / Remove stay behind their own permissions; machines.release is not needed).
+  const isStoreDesk = staffMode && !isProdHead && !isFloorLogin && !hasDepartments && canDo("outward", "bom");
   // 2026-11-03 — staff "My Dashboard" panel (read-only; see StaffMyDashboard).
   const [myDashOpen, setMyDashOpen] = useState(false);
   const canReleaseFromRack = canDo("machines", "release") || isAdminUser;
@@ -2162,6 +2168,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const goStep = (sec) => { try { document.querySelector(`[data-staff-section='${sec}']`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } };
           // No department: say so and show nothing else. A Store Manager still
           // keeps the BOM section above when the role may issue a BOM.
+          if (isStoreDesk) return <StoreDeskView machineLog={machineLog} handovers={handovers} jobs={pendingHandoverItems} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} onOpenPending={canView("pending") ? () => onNavigate("pending") : null} />;
           if (!isProdHead && !hasDepartments) {
             return (
               <div className="rounded-2xl p-8 text-center" data-staff-no-dept
@@ -2977,8 +2984,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             first working department's job, so a floor login elsewhere in the
             line has no use for this and it is hidden from them. Staff see it
             as Production Head or as the Assembly floor login (2026-11-04). */}
-        {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
-        {idleReady && (staffMode ? (isProdHead || isAssemblyFloor) : mtTab === "production") && (
+        {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
+        {idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk) : mtTab === "production") && (
         <div data-mt-rack-section>
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">

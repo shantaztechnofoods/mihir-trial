@@ -95,8 +95,9 @@ test("rack release stays gated by canDo('machines','release') || isAdminUser", (
   assert.match(mp, /data-staff-release=\{h\.id\}[\s\S]*?if \(m\.rackSlot\) \{ setRackPanel\(m\.rackSlot\); return; \}/);
   // the rack view in staffMode: Production Head + (2026-11-04, owner) the Assembly
   // floor login, who starts assembly there; Pull Back stays admin
+  // 2026-12-31 (owner 10:16 + 10:25, rule 44): + the store desk (may issue a BOM, no department, no accept / finish): Fill Rack there; Send / Remove keep their own gates
   // 2026-11-27 (perf): the rack view joins on the first idle moment (idleReady), same gate otherwise
-  assert.match(mp, /\{idleReady && \(staffMode \? \(isProdHead \|\| isAssemblyFloor\) : mtTab === "production"\) && \(/);
+  assert.match(mp, /\{idleReady && \(staffMode \? \(isProdHead \|\| isAssemblyFloor \|\| isStoreDesk\) : mtTab === "production"\) && \(/);
   assert.match(mp, /const canStartAsm = canStartAssembly\(canDo, myDepartments\);/);
   assert.match(mp, /const isAssemblyFloor = staffMode && !isProdHead && canStartAsm;/);
   // Assemble on a set rack unit uses the same gate; Fill / Send / Remove keep their own
