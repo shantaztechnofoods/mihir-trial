@@ -44,6 +44,7 @@
   ],
   "stores": [
     "stores/atomicStockLoad.js",
+    "stores/handoverStore.js",
     "stores/machinesStore.js",
     "stores/outwardStore.js",
     "stores/pendingItemsStore.js",
@@ -76,6 +77,7 @@
     ],
     "utils": [
       "utils/archive.js",
+      "utils/directIssue.js",
       "utils/failMessage.js",
       "utils/handoverLogic.js",
       "utils/holdRule.js",

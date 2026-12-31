@@ -48,7 +48,7 @@ test("staff dashboard: department header, the four sections, and no-department m
 });
 
 test("staff actions reuse the existing modals and are permission-gated; buttons are touch sized", () => {
-  const sd = mp.slice(mp.indexOf("{staffMode && <DeferredBoard stamp={boardStamp} render={() => {"), mp.indexOf("data-staff-dashboard") + 25800);   // 2026-12-31: +1400 for the department phone pieces (owner 11:32: tiles, card state, Remarks / Problems); 2026-12-23: +2600 for the Ready login's "Ready machines" list (MT audit M7); 2026-12-15: +500 for the "Only an admin can accept into Ready" note; 2026-12-17: +500 for the one Jobs row (owner 10:56, item 4); +800 for the department icons in the staff header / card lines (owner 16:26, premium item 1)
+  const sd = mp.slice(mp.indexOf("{staffMode && <DeferredBoard stamp={boardStamp} render={() => {"), mp.indexOf("data-staff-dashboard") + 27200);   // 2026-12-31 (owner 16:53 / 16:56): +1400 for the Sonu rack cards + rack badges + one card per joined set; 2026-12-31: +1400 for the department phone pieces (owner 11:32: tiles, card state, Remarks / Problems); 2026-12-23: +2600 for the Ready login's "Ready machines" list (MT audit M7); 2026-12-15: +500 for the "Only an admin can accept into Ready" note; 2026-12-17: +500 for the one Jobs row (owner 10:56, item 4); +800 for the department icons in the staff header / card lines (owner 16:26, premium item 1)
   assert.match(sd, /const canAccept\s*=\s*canAcceptHandover\(canDo\) && !!onAcceptHandover;/);
   assert.match(sd, /const canFinish\s*=\s*canFinishTransfer\(canDo\) && !!onFinishTransfer;/);
   assert.match(sd, /const canReport\s*=\s*!!onRaisePendingItem && canDo\("machines", "accept"\);/);

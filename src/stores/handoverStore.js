@@ -357,3 +357,21 @@ export async function cancelHandover(id, reason, cancelledBy) {
   if (!data)  return { success: false, error: "Only the sender can cancel a pending handover." };
   return { success: true, handover: fromRow(data) };
 }
+
+// 2026-12-31 (owner 16:56, migration 118) — Direct Production: the new machine waits in Assembly's "To accept".
+// Opens the hand-over BOM Issued → Assembly (pending, no rack release) for a machine the store just issued for
+// Direct Production. Supabase: the SECURITY DEFINER function mt_direct_issue_handover (it also sets
+// machine_log.pending_handover_id). Local mode: the same row in localStorage. When the function is missing (the
+// migration is not applied yet) the caller keeps the old behaviour: the machine is workable at once.
+export async function createDirectIssueHandover(machine, { sentBy = null, acceptTimeoutMinutes = 120 } = {}) {
+  if (!machine || machine.id == null) return { success: false, error: "no machine" };
+  const minutes = Math.max(1, Math.floor(Number(acceptTimeoutMinutes) || 120));
+  if (!isSupabaseEnabled()) {
+    return createHandover({ machineId: machine.id, bomKey: machine.bomKey, serialNo: machine.serialNo || "", fromDepartment: "BOM Issued", toDepartment: "Assembly",
+      sentBy, expectedDurationMinutes: 0, actualDurationMinutes: 0, acceptTimeoutMinutes: minutes, status: "pending", releaseRequired: false });
+  }
+  const c = getSupabase(); if (!c) return { success: false, error: "no client" };
+  const { data, error } = await c.rpc("mt_direct_issue_handover", { p_machine_id: Number(machine.id), p_accept_timeout_minutes: minutes });
+  if (error || !data) { console.warn("[handovers:directIssue] not sent", error); return { success: false, error: (error && error.message) || "not sent" }; }
+  return { success: true, handover: fromRow(data) };
+}

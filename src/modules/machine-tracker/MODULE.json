@@ -151,6 +151,7 @@
       "utils/checklistLogic.js",
       "utils/delayReasons.js",
       "utils/departmentHeads.js",
+      "utils/directIssue.js",
       "utils/failMessage.js",
       "utils/handoverLogic.js",
       "utils/haptics.js",

@@ -8,10 +8,9 @@ import { TC_BTN_GHOST, TC_BTN_PRIMARY, TC_CARD, TC_CELL, TC_FRQ_FIELDS, TC_INP, 
 import { SignaturePad } from "../../shared/ui/SignaturePad.jsx";
 import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15 (owner 23:37): every MT / TC pop-up traps Tab and gives focus back
 import { TC_MAIN_SIGNER_TITLE, TC_MAIN_SIGN_TEXT, TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcMainSignMissing, tcNeedsReason, tcStampSigned } from "./certRules.js";
-import { SrmCertFields } from "./SrmCertFields.jsx";
 import { TC_PHONE_CSS, TcPhoneCheckPoints, TcPhoneModeFields, TcPhoneStepBar, tcStepFills, useTcPhone } from "./TcPhoneForm.jsx";
 import { tcClampStep, tcPhoneSteps } from "./tcPhoneSteps.js";
-import { TcJoinedBanner } from "./TcJoinedMachines.jsx"; import { tcWithGroup } from "./trialGroupCert.js";   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)
+import { tcWithGroup } from "./trialGroupCert.js";   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)
 import { TcTemplateFields, TcTemplateSignExtras } from "./TcTemplateFields.jsx";   // 2026-12-14 (owner 14:07): trial report template per BOM (migration 105)
 import { ttCertWithTemplate, ttLabel, ttPhoneSteps, ttSignerOn, ttStepFills, ttTemplateForFill } from "../../utils/trialTemplate.js";
 import { TcVideoGate, TcVideoPanel } from "./TcVideoGate.jsx";   // 2026-12-14 (owner 17:56 / 17:58): trial video (Google Drive) before the certificate
@@ -20,6 +19,7 @@ import { trialVideoServerOn } from "./trialVideoUpload.js";
 import { tcGridKeyDown } from "./tcGridNav.js";
 import { SRM_NG_TEXT, TC_FORM_SRM, clearSrmDraft, readSrmDraft, srmCopyFromLast, srmIncomplete, srmInitialCert, srmMarkAllOk, srmMedians, srmNgMissing, srmPeerCerts, tcFormOf, writeSrmDraft } from "./srmCertRules.js";
 
+const NoBanner = () => null;
 export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClose, onSubmit, initialCert = null, editOnly = false, company = null, bomDef = null, machineLog = [], trialGroup = null, currentUser = null, onSaveTrialVideo = null, onSkipTrialVideo = null, canUploadVideo = null }) {   // canUploadVideo: 2026-12-21 (owner 15:09) Replace video — the upload gate (canFinishTransfer)
   // 2026-12-14 (owner 17:56, approved 17:58) — a NEW Trial → Ready first asks for the trial VIDEO
   // (uploaded to Google Drive); the form opens only after it is saved. A correction (editOnly) shows the
@@ -97,6 +97,14 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
   ezApi.current = { id: machine.id, on: !isSrm && !editOnly, user: currentUser, cert, setCert, dirtyRef, setEz, blank: () => ({ ...mkTrialCert(), ...(initialCert || {}) }), busy, goStep, body: bodyRef, sid, step: pStep, n: pSteps.length, steps: pSteps, video: videoOn, gate, stage, ez, bad: formError === TC_MAIN_SIGN_TEXT };
   const E = phone ? easy : null;
   useEffect(() => { if (phone && !easy) import("./TcPhoneEasy.jsx").then(setEasy).catch(() => {}); }, [phone, easy]);
+  // 2026-12-31 (owner 16:56): a joined set — the banner (same words as TcJoinedMachines.jsx TcJoinedBanner) and one Details block per machine (TcJoinedDetails.jsx, on demand)
+  const [J, setJ] = useState(null);
+  useEffect(() => { if (trialGroup && trialGroup[1]) import("./TcJoinedDetails.jsx").then(setJ, NoBanner); }, [trialGroup]);
+  const TcJoinedBanner = J ? J.JoinedBanner : NoBanner;
+  // 2026-12-31: the SRM form fields (SRM BOMs only) load on demand from their own chunk — room in the certificate chunk for the joined-set blocks
+  const [S, setS] = useState(null);
+  useEffect(() => { if (isSrm) import("./SrmCertFields.jsx").then(setS, NoBanner); }, [isSrm]);
+  const SrmCertFields = S ? S.SrmCertFields : NoBanner;
   useEffect(() => (easy ? easy.mount(ezApi) : undefined), [easy]);
   useEffect(() => { if (easy) easy.save(ezApi.current); }, [easy, cert]);
   useEffect(() => { if (E) E.focusStep(ezApi.current); }, [E, pStep, stage, gate]);
@@ -328,6 +336,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           <button type="button" onClick={discardDraft} className={TC_BTN_GHOST + " !px-3 !py-1"} data-srm-draft-discard>Discard</button>
         </div>
       )}
+      {J && <J.JoinedDetails members={trialGroup} style={ph("details")} />}
       {isSrm && (
         <SrmCertFields machine={machine} cert={cert} upd={upd} medians={medians} last={peers[0] || null} phoneStep={sid}
                        copiedFrom={copiedFrom} onCopy={copyLast} onMarkAllOk={(id) => srmUpdate((prev) => srmMarkAllOk(prev, id))} />

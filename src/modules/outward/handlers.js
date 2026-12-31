@@ -13,6 +13,7 @@ import { rackOfBom, firstFreeSlot, slotLabel, rackKeyNorm, rackViewLog } from ".
 import { getSupabase } from "../../supabase/client.js";
 import { holdBlockMsg } from "../../utils/holdRule.js";
 import { saveWithRetry, idempotentSave } from "../../utils/handoverLogic.js";
+import { sendDirectToAssembly, isDirectIssueHandover } from "./directIssue.js";   // 2026-12-31 (owner 16:56, migration 118): Direct Production waits in Assembly's "To accept"
 import { adoptSavedPendingIds } from "./pendingIdAdopt.js";
 // Hardening 2026-12-14: settle() turns a thrown store call into { success:false } so the
 // existing "not saved" toast shows instead of an unhandled rejection that hid the failure.
@@ -23,7 +24,7 @@ import { pendingToRow, pendingFromRow } from "../../stores/pendingStore.js";
 
 export function createOutwardHandlers(shell) {
   const { authCanDo, currentUser, flashSaveError, handleUpdateStock, handovers, items, logAudit, machineLog, notSaved, outwardLog, pendingLog, rackSlotReservationRef, reconcileItems, saveFailed, setItems, setMachineLog, setOutwardLog, setPendingHandoverItems, setPendingLog,
-    applyServerStock, flashStockError } = shell;
+    applyServerStock, flashStockError, settings, setHandovers } = shell;
 
   // 2026-12-21 (migration 116, weak point 1) — a BOM issue in ONE database save with a retry key
   // (bom_issue_atomic): every line out of stock + the outward_log row + the Pending Stock shortfall
@@ -333,6 +334,7 @@ export function createOutwardHandlers(shell) {
       auditCreated(newMachine.id);
       auditSlot();
       raiseNotIssued(newMachine.id);
+      if (directMode) await sendDirectToAssembly({ machine: newMachine, currentUser, settings, setHandovers, setMachineLog, logAudit });
       return { success: true, machine: newMachine };
     }
     // Adopt the id Postgres assigned.
@@ -359,6 +361,7 @@ export function createOutwardHandlers(shell) {
     auditCreated(realId);
     auditSlot();
     raiseNotIssued(realId);
+    if (directMode) await sendDirectToAssembly({ machine: saved, currentUser, settings, setHandovers, setMachineLog, logAudit });
     return { success: true, machine: saved };
   };
 
@@ -381,6 +384,7 @@ export function createOutwardHandlers(shell) {
     const dropLocal = () => {
       setMachineLog((prev) => prev.filter((m) => String(m.id) !== String(machineId)));
       setPendingHandoverItems((prev) => prev.filter((p) => String(p.machineId) !== String(machineId)));
+      if (!isSupabaseEnabled() && setHandovers) setHandovers((prev) => prev.filter((h) => !(String(h.machineId) === String(machineId) && isDirectIssueHandover(h))));   // 2026-12-31: the Direct Production hand-over of a dropped local machine goes with it
     };
     let persisted = false, how = "", error = "";
     if (!isSupabaseEnabled()) {
