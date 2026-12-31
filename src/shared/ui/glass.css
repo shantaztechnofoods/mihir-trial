@@ -1090,3 +1090,18 @@ html body .app-sidebar nav {
           mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
   padding-top: 14px;
 }
+
+/* 2026-12-31 (bug hunt F, owner 15:08): more menu entries below the fold (Admin at 1366×800) — the bottom
+   28 px of the menu fade out too, a scroll hint that the list goes on. Set by Sidebar.jsx only while there
+   is more to scroll; the top fade above is kept. Mask only: no size or position change. */
+html body .app-sidebar nav[data-more-below] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), rgba(0,0,0,0.25) 100%);
+          mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 calc(100% - 28px), rgba(0,0,0,0.25) 100%);
+}
+
+/* 2026-12-31 (bug hunt F, owner 15:08): the tiny build tag is noise on a phone (it sat over page titles and
+   could be mistaken for a button). Hidden at 600 px and below; desktop keeps it (top edge) and Settings keeps
+   its own build badge at every width. */
+@media (max-width: 600px) {
+  #erp-build-badge { display: none !important; }
+}

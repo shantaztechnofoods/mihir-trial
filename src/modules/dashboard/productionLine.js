@@ -19,6 +19,7 @@ import { readDeptWorkflowSettings, computeOverrun, isHoldOverdue, heldMinutes, i
 import { readyAtOf } from "../../utils/readyPopup.js";
 import { isReadyNow } from "../../utils/readyRule.js";   // 2026-12-23 (owner 18:22): the ONE Ready rule
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
+import { ownerDeptOf } from "../../utils/ownerDept.js";   // 2026-12-31 (rule 53): the one owner-department rule
 
 export const DEFAULT_LINE_TARGET_MINUTES = 24 * 60; // owner: every department = 1 day
 export const NEAR_LIMIT_SHARE = 0.75;                // amber once 75% of the target is used
@@ -152,14 +153,20 @@ export function buildProductionLine({ machines = [], handovers = [], settings = 
       if (!to) continue;
       const st = stages[to];
       st.count += 1; st.incoming += 1;
+      // 2026-12-31 (bug hunt A, owner rule 53): the hold / late accept is counted under the OWNER department
+      // (ownerDeptOf) — the receiver for a hand-over to a working department (unchanged), but Trial for a
+      // Trial → Ready hand-over (it stays Trial's until the admin accepts it; Ready keeps its "+1 coming").
+      // Same owner as Machine Tracker's Today line and late list.
+      const ownerDept = ownerDeptOf(m, h, awaitingRelease) || h.toDepartment;
+      const own = stages[lineStageOf(ownerDept)] || st;   // counts are unchanged: a Trial → Ready machine stays in "toReady"
       const overdue = isAcceptOverdue(h, m, now);   // 2026-12-11 (owner, J3): ON HOLD time is not late
       if (m.holdActive || overdue) {
         const reason = m.holdActive ? (m.holdReason || "") : "Not accepted in time";
-        st.hold += 1;
-        if (!st.holdReason) st.holdReason = reason;
+        own.hold += 1;
+        if (!own.holdReason) own.holdReason = reason;
         // Time shown = how long it has waited for the next department.
         const waited = computeOverrun(handoverClockStart(h), h.acceptTimeoutMinutes, now).actualMinutes;
-        const row = attnRow(m, h.toDepartment, "hold", waited, null, reason, "hold", overdue ? acceptOverdueMinutes(h, m, now) : null);
+        const row = attnRow(m, ownerDept, "hold", waited, null, reason, "hold", overdue ? acceptOverdueMinutes(h, m, now) : null);
         row.waitingAccept = true;
         attention.push(row);
         if (to !== "Rack" && to !== "Ready") placed(m, to, "hold", `On hold${reason ? ` – ${reason}` : ""}`, waited, null);

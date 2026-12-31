@@ -6,6 +6,8 @@ import React, { useEffect, useState } from "react";
 import { LeadIcon } from "../../shared/components/LeadIcon.jsx";
 import { buildReceiveRows, clampReceived, receiveTotals, shortNote, openLines, hasEarlierReceipt } from "../../utils/poReceive.js";
 import { SaveLabel } from "../../shared/ui/primitives.jsx";
+import { receiveRowProblems } from "./receiveQtyCheck.js";   // 2026-12-31 (bug hunt C): whole numbers for "Nos"
+import { qtyStepFor } from "../../shared/qtyRules.js";
 
 const stepBtn = "w-11 h-11 shrink-0 rounded-xl border border-slate-200 bg-slate-50 text-lg font-black text-slate-700 hover:bg-slate-100 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed";
 
@@ -29,13 +31,15 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
   // A PO whose lines all have 0 ordered can still be closed ("Mark received (no quantities)").
   const noQty   = totals.ordered <= 0;
   const nothing = !noQty && totals.received <= 0;
+  const problems = receiveRowProblems(rows);
+  const anyProblem = problems.some(Boolean);
 
   const setVal = (i, v) => setVals((prev) => prev.map((x, j) => (j === i ? v : x)));
   const step = (i, d) => setVal(i, String(clampReceived((Number(vals[i]) || 0) + d, rows[i].ordered)));
   const onBlur = (i) => setVal(i, String(clampReceived(vals[i], rows[i].ordered)));
 
   const confirm = () => {
-    if (busy || nothing) return;
+    if (busy || nothing || anyProblem) return;
     setBusy(true);
     onConfirm(rows.map((r) => r.received));
   };
@@ -76,7 +80,7 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
                   <div className="sm:hidden text-[11px] font-bold text-slate-500 uppercase tracking-[0.06em] mb-1">Received</div>
                   <div className="flex items-center gap-1.5">
                     <button type="button" className={stepBtn} aria-label={`Less ${r.name}`} disabled={busy || r.received <= 0} onClick={() => step(i, -1)}>−</button>
-                    <input type="number" inputMode="decimal" min={0} max={r.ordered} step="any"
+                    <input type="number" inputMode="decimal" min={0} max={r.ordered} step={qtyStepFor(r.unit)} aria-invalid={problems[i] ? true : undefined}
                            aria-label={`Received qty of ${r.name}`}
                            value={vals[i]} disabled={busy}
                            onChange={(e) => setVal(i, e.target.value)} onBlur={() => onBlur(i)}
@@ -87,6 +91,7 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
                   <div className={`mt-1 text-[11px] font-bold text-center ${note.kind === "short" ? "text-amber-700" : "text-green-700"}`} aria-live="polite">
                     {note.kind === "short" ? <>⚠ {note.text}</> : <>✓ {note.text}</>}
                   </div>
+                  {problems[i] && <div data-rcv-qty-err className="mt-1 text-xs font-bold text-center text-red-700" role="alert">{problems[i]}</div>}
                 </div>
               </div>
             );
@@ -104,7 +109,7 @@ export function ReceiveGoodsSheet({ po, onConfirm, onClose }) {
           <div className="flex flex-col-reverse sm:flex-row gap-2 sm:justify-end">
             <button type="button" onClick={onClose} disabled={busy}
                     className="h-11 px-5 rounded-xl text-sm font-bold text-slate-600 bg-slate-50 border border-slate-200 hover:text-slate-900 transition-all">Cancel</button>
-            <button type="button" onClick={confirm} disabled={busy || nothing}
+            <button type="button" onClick={confirm} disabled={busy || nothing || anyProblem}
                     className="h-11 px-5 rounded-xl text-sm font-black text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                     style={{ background: "#15803d", border: "1px solid rgba(34,197,94,0.5)" }}>
               {/* big-ui: spinner + "Receiving…" while busy (the sheet closes when the receive is booked) */}

@@ -9,6 +9,7 @@
 import React, { useMemo, useState } from "react";
 import { StoreToGive } from "../pending-stock/index.js";
 import { ownerDeptResolver, OWNER_DEPTS } from "../../utils/ownerDept.js";
+import { storeDeskDept, storeDeskWaitLabel } from "./storeDeskRows.js";   // 2026-12-31 (bug hunt E)
 import { sameId } from "../../utils/sameId.js";
 
 export function StoreDeskView({ machineLog = [], handovers = [], jobs = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null }) {
@@ -21,13 +22,14 @@ export function StoreDeskView({ machineLog = [], handovers = [], jobs = [], item
       if (!m) continue;
       if (m.stage === "Ready" || m.status === "completed") { if (m.status !== "dispatched") byDept.Ready.push(m); continue; }
       if (m.status && m.status !== "active") continue;
-      const d = ownerOf(m);
+      const d = storeDeskDept(ownerOf(m));   // 2026-12-31 (bug hunt E): a rack machine (BOM Issued) is Assembly's, as in To give
       if (byDept[d]) byDept[d].push(m);
     }
     return byDept;
   }, [machineLog, handovers]);
   const shown = pick ? groups[pick] || [] : [];
   const waitingAccept = (m) => (handovers || []).some((h) => h && h.status === "pending" && sameId(h.machineId, m.id));
+  const waitLabel = (m) => storeDeskWaitLabel(m, handovers);   // 2026-12-31 (bug hunt E)
 
   return (
     <div className="space-y-4" data-store-desk>
@@ -60,7 +62,7 @@ export function StoreDeskView({ machineLog = [], handovers = [], jobs = [], item
                     </div>
                     <div className="parts-arrived__meta">
                       <span>{m.bomLabel || ""}</span>
-                      {pick !== "Ready" && waitingAccept(m) && <><span aria-hidden="true"> · </span><span style={{ color: "#b45309", fontWeight: 700 }}>Waiting to accept</span></>}
+                      {pick !== "Ready" && waitingAccept(m) && waitLabel(m) && <><span aria-hidden="true"> · </span><span style={{ color: "#b45309", fontWeight: 700 }}>{waitLabel(m)}</span></>}
                     </div>
                   </div>
                 </li>

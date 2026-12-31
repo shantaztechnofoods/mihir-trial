@@ -5,10 +5,12 @@
 // (canDo("outward","bom")), with the same two-step Issue now → Confirm issue × qty.
 // No new write, no new permission. Renders nothing when no part is owed at all.
 import React, { useMemo, useState } from "react";
-import { partsArrivedForIssue } from "./partsArrivedIssue.js";
+import { partsArrivedExcept } from "./partsArrivedIssue.js";
 
-export function PartsArrivedPanel({ jobs = [], machines = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {} }) {
-  const { rows, waiting } = useMemo(() => partsArrivedForIssue({ jobs, machines, items }), [jobs, machines, items]);
+// excludeJobIds (2026-12-31, bug hunt B): jobs another list on the same screen already shows (Pending Stock passes
+// the To give list's jobs), left out here so one part never has two "Issue now" buttons.
+export function PartsArrivedPanel({ jobs = [], machines = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, excludeJobIds = null }) {
+  const { rows, waiting } = useMemo(() => partsArrivedExcept({ jobs, machines, items }, excludeJobIds), [jobs, machines, items, excludeJobIds]);
   const [ask, setAsk] = useState(null);
   const [busy, setBusy] = useState(null);
   const canIssue = !!onIssue && canDo("outward", "bom");

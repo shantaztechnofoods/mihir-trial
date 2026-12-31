@@ -82,7 +82,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
     setAdjustQty("");
   };
 
-  const corrPreview = stockCorrectionPreview(item.stock, corrQty, corrReason);
+  const corrPreview = stockCorrectionPreview(item.stock, corrQty, corrReason, item.unit);
   const closeCorrection = () => { setCorrOpen(false); setCorrQty(""); setCorrReason(""); setCorrErr(""); };
   const handleCorrect = async () => {
     if (!onCorrectStock || corrBusy || !corrPreview.valid) return;

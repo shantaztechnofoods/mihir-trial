@@ -47,3 +47,13 @@ export function storeToGiveList({ jobs = [], machines = [], items = {} } = {}) {
     };
   });
 }
+
+// 2026-12-31 (bug hunt B): the empty line says "Nothing is owed to any machine" ONLY when no part is owed at all.
+// When open owed-part jobs exist but none of their machines is in this screen's machine list (a machine not
+// loaded or not visible to this login), it says so instead of claiming nothing is owed.
+export function toGiveEmptyText(jobs = [], rows = []) {
+  if (Array.isArray(rows) && rows.length > 0) return "";
+  const owed = (Array.isArray(jobs) ? jobs : []).filter(isIssuableOwedJob).length;
+  if (owed === 0) return "Nothing is owed to any machine. Parts not issued at BOM Outward show here.";
+  return `${owed} part${owed === 1 ? " is" : "s are"} owed to machines not shown on this screen.`;
+}

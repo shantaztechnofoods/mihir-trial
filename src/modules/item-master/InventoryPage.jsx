@@ -25,6 +25,7 @@ import { localIsoDate } from "../../stores/localDate.js";
 import { IDLE_DAYS, idleStatus, idleSummary, lastMovementByCode } from "../../utils/idleStock.js";
 import { itemVendorName } from "./itemVendor.js";
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
+import { qtyProblem, qtyStepFor } from "../../shared/qtyRules.js";   // 2026-12-31 (bug hunt C)
 import { toast as appToast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
@@ -45,14 +46,16 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
   // Removing more than is on hand used to clamp to 0 silently and log the
   // full (wrong) amount — refuse it instead.
   const overRemove = !isAdd && parsedN > item.stock;
+  // 2026-12-31 (bug hunt C): whole numbers for "Nos" and the same 1,000,000 cap as Inward / Outward (qtyRules).
+  const qtyBad = parsedN > 0 ? qtyProblem(parsedN, item.unit) : "";
   const newStock = (() => {
-    if (!(parsedN > 0) || overRemove) return null;
+    if (!(parsedN > 0) || overRemove || qtyBad) return null;
     return roundQty(Math.max(0, item.stock + (isAdd ? parsedN : -parsedN)));
   })();
   const previewStatus = newStock !== null ? recomputeStatus(newStock, item.min) : null;
 
   const confirm = () => {
-    if (!(parsedN > 0) || overRemove) return;
+    if (!(parsedN > 0) || overRemove || qtyBad) return;
     onConfirm(isAdd ? parsedN : -parsedN);
     onClose();
   };
@@ -111,13 +114,14 @@ export function QuickStockModal({ item, mode, onConfirm, onClose }) {
                  style={{ color: "#2640B0" }}>
               Quantity
             </div>
-            <input ref={inputRef} type="number" min="0" step="any" value={qty}
+            <input ref={inputRef} type="number" min="0" step={qtyStepFor(item.unit)} value={qty} aria-invalid={qtyBad || overRemove ? true : undefined}
                    onChange={(e) => setQty(e.target.value)}
                    onKeyDown={(e) => e.key === "Enter" && confirm()}
                    placeholder="Enter quantity"
                    className="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-bold placeholder-slate-400 outline-none leading-relaxed modal-input"
                    style={{ fontVariantNumeric: "tabular-nums", fontFamily: "'Inter','SF Pro Text',system-ui,sans-serif" }} />
             {overRemove && <div data-qs-err className="text-[10px] text-red-600 mt-1.5">Only {item.stock} {item.unit} in stock — cannot remove {parsedN}.</div>}
+            {!overRemove && qtyBad && <div data-qs-err role="alert" className="text-xs text-red-600 mt-1.5">{qtyBad}</div>}
           </div>
 
           {/* Live preview */}
