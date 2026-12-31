@@ -10,6 +10,7 @@ import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAll
 import { cleanRows } from "../../utils/safeList.js";
 import { displayDay } from "../../shared/displayDay.js";
 import "./pending-stock.css";
+import { StoreToGive } from "./StoreToGive.jsx";
 import { PartsArrivedPanel } from "./PartsArrivedPanel.jsx";   // 2026-12-16: Parts arrived for machines — Issue now
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";
 import { toastIsBad } from "./toastTone.js";   // 2026-12-21 (owner 17:53, sweep fix 3)   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
@@ -604,6 +605,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
         {/* 2026-12-16 — Stores-owed parts that are in stock again, with the existing Issue now (read-only list) */}
         <PartsArrivedPanel jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} />
+        <StoreToGive jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} />{/* 2026-12-31 (owner 10:16): every part the store still owes to a machine */}
 
         {/* Summary */}
         <div className="grid grid-cols-3 gap-4">

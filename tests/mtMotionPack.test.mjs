@@ -95,7 +95,7 @@ test("item 1: the Trial Certificate form leaves through the same exit ghost", ()
 test("item 8: late-joining panels keep their space (pure additions beside the real panels)", () => {
   const page = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(page, /\{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" \/>\}/);
-  assert.match(page, /\{!idleReady && \(staffMode \? \(isProdHead \|\| isAssemblyFloor\) : mtTab === "production"\) && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" \/>\}/);
+  assert.match(page, /\{!idleReady && \(staffMode \? \(isProdHead \|\| isAssemblyFloor \|\| isStoreDesk\) : mtTab === "production"\) && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" \/>\}/);
 });
 
 test("item 5: the list fade is decided after the commit (header + rows can land in one commit or two)", () => {

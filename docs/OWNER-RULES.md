@@ -58,7 +58,7 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 41 | Idle stock = stock > 0 and no movement for 90 days; show-only (2026-12-05) | locked |
 | 42 | Only a Super Admin can Reverse Receive or delete a PO record | locked |
 | 43 | Only Super Admin manages logins (Add, Edit, Reset PW, Disable, Delete) (2026-12-06) | locked |
-| 44 | The store keeper does not see Machine Tracker (2026-11-04) | locked |
+| 44 | The store keeper sees Machine Tracker read-only (browse departments, rack fill / direct-production issue, parts to give); no production actions (2026-12-31) | locked (owner 2026-12-31 10:16 "मशीन ट्रैकर के एक्सेस में ... डिपार्टमेंट पे क्लिक करके देख सकते हैं कितने कितने मशीन है ... कर कुछ नहीं सकता ... इफ कोई मशीन में उसको बात देना बाकी है तो उसको शो होना चाहिए" and 10:25 "उसको रैक व्यू भी होना चाहिए, उसमें फिल रैक वो भी कर सकना चाहिए"; replaces "The store keeper does not see Machine Tracker (2026-11-04)". the page is given in Role Management as on Live (Machine Tracker ON, accept / finish / send-off-rack OFF); the built-in default and migration 092 are unchanged; MachinePage isStoreDesk (may issue a BOM, no department, no accept / finish) shows StoreDeskView + the Production Rack View) |
 | 45 | The Ready popup and the Data health check are for Super Admin / Admin only (2026-12-05) | locked |
 | 46 | ERP screens are English only: the Hindi guard stays in place and is not widened (2026-12-05) | locked |
 | 47 | The Dashboard always opens on the Line view; 3D only when tapped and never remembered (2026-11-06) | locked |
