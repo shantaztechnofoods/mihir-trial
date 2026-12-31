@@ -10,7 +10,7 @@ import { FocusDialog } from "../../shared/ui/useDialogFocus.js";   // 2026-12-15
 import { TC_MAIN_SIGNER_TITLE, TC_MAIN_SIGN_TEXT, TC_REASON_REQUIRED_TEXT, tcConfirmBlock, tcMainSignMissing, tcNeedsReason, tcStampSigned } from "./certRules.js";
 import { TC_PHONE_CSS, TcPhoneCheckPoints, TcPhoneModeFields, TcPhoneStepBar, tcStepFills, useTcPhone } from "./TcPhoneForm.jsx";
 import { tcClampStep, tcPhoneSteps } from "./tcPhoneSteps.js";
-import { tcWithGroup } from "./trialGroupCert.js";   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)
+import { tcWithGroup } from "./trialGroupCert.js";   // 2026-12-14 (owner 13:54 / 13:57): joined trial (migration 104)
 import { TcTemplateFields, TcTemplateSignExtras } from "./TcTemplateFields.jsx";   // 2026-12-14 (owner 14:07): trial report template per BOM (migration 105)
 import { ttCertWithTemplate, ttLabel, ttPhoneSteps, ttSignerOn, ttStepFills, ttTemplateForFill } from "../../utils/trialTemplate.js";
 import { TcVideoGate, TcVideoPanel } from "./TcVideoGate.jsx";   // 2026-12-14 (owner 17:56 / 17:58): trial video (Google Drive) before the certificate

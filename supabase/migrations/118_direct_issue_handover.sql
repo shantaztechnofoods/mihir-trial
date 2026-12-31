@@ -24,7 +24,7 @@
 -- If this migration is not applied, the app keeps the old behaviour (the machine is workable at once) —
 -- src/stores/handoverStore.js createDirectIssueHandover only warns.
 -- Additive: one new function. Rollback (documentation only, never run): 118_direct_issue_handover_rollback.sql
--- Tests: tests/db/118_direct_issue_handover_tests.sql, tests/directIssueHandover.test.mjs
+-- Tests: tests/db/118_direct_issue_handover_tests.sql, tests/sonuRackDirect.test.mjs
 -- ════════════════════════════════════════════════════════════════════════════
 BEGIN;
 
