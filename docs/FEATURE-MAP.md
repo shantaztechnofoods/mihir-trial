@@ -1518,6 +1518,14 @@ See §0. Accounts are created in User Management (no sign-up form on the login p
   Sign out always clears the stored session (`erp_supabase_session`) on the device, even offline. Sign In and its loads time out
   after 15 s with "Network is slow — please try again" and the button comes back. Tests: `tests/phoneSession.test.mjs`.
 
+* **Stay signed in until Logout** (`auth/sessionRecovery.js`, loaded on demand: `runAccountCheck`, `recoverSession`, `isRefreshRejected`;
+  `auth/AuthContext.jsx` `recoverUnexpectedSignOut`; fix/idle-logout-1231, owner 2026-12-31 15:09/15:11): an idle PC / laptop
+  sleep / hidden tab / network drop never brings back the login page. The 5-minute account check refreshes an expired session
+  once before deciding; a SIGNED_OUT that supabase-js fires on its own (one failed refresh) is refreshed again with the last
+  refresh token and, on network / 5xx / 429 trouble, retried quietly while the worker keeps working (typed input kept). Only a
+  refresh token the server rejects (revoked, user banned = disabled, user deleted) or an inactive / deleted row signs out.
+  Logout uses scope "local": it ends this device's session only, not every PC / phone on the same ID. Tests: `tests/idleLogout.test.mjs`.
+
 ---
 
 ## 20. Data flow between modules (one picture in words)

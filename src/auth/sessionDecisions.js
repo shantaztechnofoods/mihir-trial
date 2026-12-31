@@ -143,6 +143,9 @@ export function isDefinitiveAuthRejection(err) {
   return DEFINITIVE_AUTH_CODES.has(String(err.code || ""));
 }
 
+// fix/idle-logout-1231 — refresh-before-verdict helpers live in ./sessionRecovery.js
+// (loaded on demand, so the first page load stays as small as before).
+
 /**
  * Decide the outcome of one account re-check.
  *

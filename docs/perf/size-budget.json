@@ -401,6 +401,11 @@
    "raw": 7862,
    "gz": 4426
   },
+  "src/auth/sessionRecovery.js": {
+   "kind": "page",
+   "raw": 3461,
+   "gz": 2049
+  },
   "src/modules/ai-assistant/index.js": {
    "kind": "page",
    "raw": 8784,
