@@ -4,10 +4,8 @@
 // cost two taps through More. When the bar shows fewer than 4 page tabs, the spare places (up to 4) are filled
 // with these pages, when this login may open them. ADD only: every tab shown before stays, in the same order;
 // a bar with 4+ tabs is unchanged; nothing is hidden. UI only — the same setActivePage as the sidebar.
-import { navItems } from "./navItems.js";
+import { Package, ArrowDownToLine, Hourglass } from "lucide-react";
 
-const SPARE = [["inventory", "Items"], ["inward", "Inward"], ["pending", "Pending"]];
-const ICON = Object.fromEntries(navItems.map((n) => [n.id, n.Icon]));
+const SPARE = [{ id: "inventory", label: "Items", Icon: Package }, { id: "inward", label: "Inward", Icon: ArrowDownToLine }, { id: "pending", label: "Pending", Icon: Hourglass }];
 
-export const withSpareTabs = (tabs, canOpen) =>
-  tabs.concat(SPARE.filter(([id]) => canOpen(id)).map(([id, label]) => ({ id, label, Icon: ICON[id] })).slice(0, Math.max(0, 4 - tabs.length)));
+export const withSpareTabs = (tabs, canOpen) => (tabs.length < 4 ? tabs.concat(SPARE.filter((t) => canOpen(t.id)).slice(0, 4 - tabs.length)) : tabs);
