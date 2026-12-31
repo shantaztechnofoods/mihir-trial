@@ -1,0 +1,100 @@
+/* src/modules/machine-tracker/adminPreview.css — "What to do now" (owner 2026-12-31 15:08). DISPLAY ONLY.
+   Same tile language as the department phone tiles (deptPhone.css): white L1 card, coloured icon chip, big tabular number,
+   one short word. Colour = meaning only: red hold / late / problem · amber waiting part · violet rack · green the main move.
+   Fixed tile heights (84 laptop / 76 phone) so the loading box and the real box are the same size: zero layout shift.
+   Motion: press scale .97 in 120 ms (transform only); prefers-reduced-motion = none. */
+.adp { background: var(--mtf-surface, #fff); border: 1px solid var(--mtf-line, #e2e8f0); border-radius: 16px; padding: 16px; box-shadow: 0 1px 2px rgba(15, 23, 42, .04); color: var(--mtf-ink, #0f172a); }
+.adp-wait { height: 158px; }   /* = 16 + head 28 + 12 + tiles 84 + 16 + 2 border: the real box, so nothing moves when it arrives */
+.adp-head { display: flex; align-items: center; gap: 4px 12px; height: 28px; margin-bottom: 12px; min-width: 0; }
+.adp-h2 { margin: 0; flex: none; display: inline-flex; align-items: center; gap: 8px; height: 24px; font-size: 18px; line-height: 24px; font-weight: 800; letter-spacing: -0.01em; }
+.adp-count { min-width: 26px; height: 24px; padding: 0 8px; border-radius: 999px; background: #b91c1c; color: #fff; font-size: 13px; line-height: 24px; text-align: center; font-weight: 800; }
+.adp-count.is-zero { background: #e5e7eb; color: #374151; }
+.adp-hint { min-width: 0; font-size: 13px; line-height: 18px; color: var(--mtf-ink-2, #475569); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.adp-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.adp-tile {
+  position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ic n" "w w"; align-items: center; align-content: start;
+  column-gap: 8px; row-gap: 4px; height: 84px; padding: 10px 12px; border-radius: 16px; text-align: left; overflow: hidden;
+  background: #fff; border: 1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(17, 24, 39, .06); color: #111827;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; cursor: pointer;
+  transition: transform 120ms cubic-bezier(.2, .8, .2, 1), box-shadow 120ms ease, background-color 120ms ease;
+}
+.adp-tile:hover:not(:disabled) { box-shadow: 0 4px 12px rgba(17, 24, 39, .08); }
+.adp-tile:active:not(:disabled) { transform: scale(.97); }
+.adp-tile:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.adp-tile:disabled { cursor: default; }
+.adp-tile-ic { grid-area: ic; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; background: #f3f4f6; color: #6b7280; }
+.adp-tile-n { grid-area: n; font-size: 28px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.adp-tile-w { grid-area: w; font-size: 14px; line-height: 1.2; font-weight: 700; color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adp-tile:not(.has) .adp-tile-n { color: #6b7280; }   /* zero: quiet grey that still reads (4.8:1 on white, visible-ui-guard) */
+.adp-tile.has.is-bad  .adp-tile-ic { background: #fee2e2; color: #b91c1c; }
+.adp-tile.has.is-wait .adp-tile-ic { background: #fef3c7; color: #b45309; }
+.adp-tile.has.is-rack .adp-tile-ic { background: #ede9fe; color: #6d28d9; }
+.adp-tile.has.is-bad  .adp-tile-n { color: #b91c1c; }
+.adp-tile.has.is-bad  { background: #fffafa; border-color: #fecaca; }
+.adp-tile.has.is-wait { background: #fffbeb; border-color: #fcd34d; }
+.adp-tile.has.is-rack { background: #f5f3ff; border-color: #c4b5fd; }
+.adp-tile[aria-pressed="true"] { box-shadow: 0 0 0 2px currentColor inset, 0 4px 12px rgba(17, 24, 39, .08); }
+.adp-tile.is-bad[aria-pressed="true"]  { color: #b91c1c; }
+.adp-tile.is-wait[aria-pressed="true"] { color: #b45309; }
+.adp-tile.is-rack[aria-pressed="true"] { color: #6d28d9; }
+.adp-tile[aria-pressed="true"] .adp-tile-w { color: inherit; }
+
+/* the list one box opens */
+.adp-panel { margin-top: 12px; border-radius: 14px; border: 1px solid #e5e7eb; background: #f9fafb; overflow: hidden; }
+.adp-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 52px; padding: 4px 4px 4px 14px; background: #111827; color: #fff; font-size: 15px; }
+.adp-panel-head b { font-weight: 800; }
+.adp-close { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 15px; font-weight: 700; touch-action: manipulation; }
+.adp-close:active { opacity: .8; }
+.adp-close:focus-visible, .adp-row-name:focus-visible, .adp-btn:focus-visible, .adp-more:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+.adp-empty { margin: 0; padding: 18px 14px; color: #4b5563; font-size: 15px; text-align: center; }
+.adp-rows { list-style: none; margin: 0; padding: 0; }
+.adp-row { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; align-items: center; padding: 12px 14px; border-top: 1px solid #eef0f3; background: #fff; border-left: 4px solid transparent; }
+.adp-row:first-child { border-top: 0; }
+.adp-row.is-bad  { border-left-color: #dc2626; }
+.adp-row.is-wait { border-left-color: #d97706; }
+.adp-row.is-rack { border-left-color: #7c3aed; }
+.adp-row-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.adp-row-name { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: -8px 0 -6px; padding: 0; background: none; text-align: left; color: #111827; font-size: 16px; line-height: 1.25; touch-action: manipulation; cursor: pointer; flex-wrap: wrap; }
+.adp-row-name b { font-weight: 800; overflow-wrap: anywhere; }
+.adp-row-name:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.adp-row-go { color: #9ca3af; flex: none; }
+.adp-dept { display: inline-flex; align-items: center; min-height: 22px; padding: 0 8px; border-radius: 999px; background: #eef2ff; color: #3730a3; font-size: 12px; font-weight: 700; }
+.adp-what { font-size: 15px; line-height: 1.35; font-weight: 700; color: #111827; overflow-wrap: anywhere; }
+.adp-row.is-bad .adp-what { color: #991b1b; }
+.adp-who { font-size: 13px; line-height: 1.35; color: #4b5563; overflow-wrap: anywhere; }
+.adp-todo { display: flex; align-items: flex-start; gap: 6px; margin-top: 2px; font-size: 14px; line-height: 1.35; font-weight: 600; color: #1e3a8a; }
+.adp-todo svg { flex: none; margin-top: 1px; }
+.adp-row-btn { display: flex; justify-content: flex-end; }
+.adp-act { display: flex; flex-direction: column; align-items: stretch; gap: 4px; width: 100%; }
+.adp-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 14px; border-radius: 12px; font-size: 15px; font-weight: 800; line-height: 1.15; text-align: center; color: #fff; touch-action: manipulation; transition: transform 100ms cubic-bezier(.2, .8, .2, 1), opacity 100ms ease; }
+.adp-btn:active:not(:disabled) { transform: scale(.97); }
+.adp-btn.is-go   { background: #15803d; }
+.adp-btn.is-stop { background: #b91c1c; }
+.adp-btn.is-wait { background: #b45309; }
+.adp-btn.is-rack { background: #6d28d9; }
+.adp-btn.is-tool { background: #fff; color: #1d4ed8; border: 1.5px solid #93c5fd; }
+.adp-btn:disabled { background: #e5e7eb; color: #4b5563; border: 0; cursor: not-allowed; }
+.adp-why { font-size: 12px; line-height: 1.3; color: #4b5563; text-align: center; }
+.adp-more-li { padding: 8px 14px 12px; background: #fff; border-top: 1px solid #eef0f3; }
+.adp-more { width: 100%; min-height: 44px; border-radius: 10px; background: #f3f4f6; color: #111827; font-size: 15px; font-weight: 700; touch-action: manipulation; }
+
+@media (max-width: 767px) {
+  .adp { padding: 12px; border-radius: 16px; }
+  .adp-wait { height: 244px; }   /* = 12 + head 46 + 12 + tiles 160 + 12 + 2 border */
+  .adp-head { flex-wrap: wrap; align-content: flex-start; height: 46px; }
+  .adp-h2 { font-size: 17px; }
+  .adp-hint { flex: 0 0 100%; }
+  .adp-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .adp-tile { height: 76px; padding: 7px 9px; column-gap: 6px; row-gap: 2px; }
+  .adp-tile-ic { width: 28px; height: 28px; }
+  .adp-tile-n { font-size: 26px; }
+  /* two short lines on a narrow phone ("Parts / missing") instead of cutting the word: 7 + 28 + 2 + 2 × 15 + 7 = 74 ≤ 76 */
+  .adp-tile-w { font-size: 13px; line-height: 15px; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .adp-row { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px; }
+  .adp-row-btn { justify-content: stretch; }
+  .adp-btn { width: 100%; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .adp-tile, .adp-tile:active, .adp-btn, .adp-btn:active { transition: none; transform: none; }
+}

@@ -161,6 +161,11 @@
    "raw": 1439,
    "gz": 1340
   },
+  "chunk:cog": {
+   "kind": "vendor",
+   "raw": 1905,
+   "gz": 1478
+  },
   "chunk:copy": {
    "kind": "vendor",
    "raw": 1465,
@@ -215,6 +220,11 @@
    "kind": "shared-css",
    "raw": 1105,
    "gz": 1112
+  },
+  "chunk:layers": {
+   "kind": "vendor",
+   "raw": 1671,
+   "gz": 1402
   },
   "chunk:loadXlsx": {
    "kind": "shared",
@@ -476,6 +486,16 @@
    "raw": 8742,
    "gz": 2961
   },
+  "src/modules/machine-tracker/AdminPreview.jsx": {
+   "kind": "page",
+   "raw": 12623,
+   "gz": 5790
+  },
+  "src/modules/machine-tracker/AdminPreview.jsx.css": {
+   "kind": "page-css",
+   "raw": 7941,
+   "gz": 3033
+  },
   "src/modules/machine-tracker/CalledInSheet.jsx": {
    "kind": "page",
    "raw": 3920,
@@ -560,6 +580,11 @@
    "kind": "page",
    "raw": 5906,
    "gz": 3143
+  },
+  "src/modules/machine-tracker/ReadyMachinesPopup.jsx": {
+   "kind": "page",
+   "raw": 3457,
+   "gz": 2107
   },
   "src/modules/machine-tracker/StoreDeskView.jsx": {
    "kind": "page",

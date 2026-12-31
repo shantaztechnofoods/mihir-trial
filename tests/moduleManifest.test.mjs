@@ -123,7 +123,10 @@ test("src/app and core import module folders only through their index.js", () =>
       for (const imp of parseImports(fs.readFileSync(f, "utf8"))) {
         if (!imp.spec.startsWith(".")) continue;
         const c = classify(resolveRel(ROOT, f, imp.spec));
-        if (c.kind === "module" && c.file !== "index.js" && !(d === "src/app" && f === "src/app/App.jsx" && (c.file === "handlers.js" || c.file === "hooks.js") && !imp.dynamic)) bad.push(`${f} -> ${imp.spec}`);
+        // 2026-12-31: the lazy-page registry may import() one module file directly (a dynamic import keeps it OUT of the main
+        // bundle — the reason for this rule; scripts/health-check.mjs allows dynamic imports too). Used for the Ready popup's own chunk.
+        const lazyRegistry = f === "src/app/lazyPages.js" && imp.dynamic;
+        if (c.kind === "module" && c.file !== "index.js" && !lazyRegistry && !(d === "src/app" && f === "src/app/App.jsx" && (c.file === "handlers.js" || c.file === "hooks.js") && !imp.dynamic)) bad.push(`${f} -> ${imp.spec}`);
         if (c.kind === "module" && !d.startsWith("src/app")) bad.push(`${f} (core) imports a module: ${imp.spec}`);
       }
     }

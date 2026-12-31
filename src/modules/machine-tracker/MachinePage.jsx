@@ -98,6 +98,7 @@ import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMy
 import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:52 (owner): the filter bar above the cards (same on-demand chunk)
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
+import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -2038,6 +2039,28 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             setSearchQ(""); setMtTab("production"); setFilter("partWait");
             setTimeout(() => { try { document.querySelector("[data-view-header]")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } }, 80); }} />}{/* 2026-12-18 (owner 11:14, item 7): which part matters most */}
 
+        {/* 2026-12-31 15:08 (owner): "What to do now" — Admin / Production Head; the same lists + the same openers / gates as Needs action below (display only, own chunk) */}
+        {(!staffMode || isProdHead) && <DeferredBoard stamp={boardStamp} render={() => (<AdminPreview users={allUsers} rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched, deptOf: ownerOf }} noData={!dataReady} acts={{
+          release: (m) => setHoldModal({ machine: m, release: true, reason: "", busy: false, error: "" }),
+          canRelease: (m) => canReleaseMachine(m),
+          accept: (h) => openAcceptModal(h),   // the open Accept sheet's backdrop covers this row, so no double open
+          canAccept: (h, m) => !!h && h.status === "pending" && !m.holdActive && canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover,
+          finish: (m) => openFinishModal(m),
+          canFinish: (m) => { const nx = nextDepartment(m.currentDepartment || m.stage); return !!nx && !m.pendingHandoverId && !m.holdActive && canFinishTransfer(canDo) && !!onFinishTransfer && !(m.trialGroupId && nx === "Ready"); },
+          jobs: (m) => setJobsSheet(m.id),
+          canDispatch: (m) => mayDispatch(m, dispatchApi),
+          dispatch: (m) => openDispatchSheet(m),
+          openCard: (m) => {
+            const go = () => { const el = document.querySelector(`.mt-list-card[data-mt-mid="${m.id}"], [data-mt-group] [data-mt-mid="${m.id}"]`) || document.querySelector(`[data-mt-mid="${m.id}"]`);
+              if (!el) return false; el.scrollIntoView({ behavior: window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" });
+              el.classList.add("mt-arrive"); setTimeout(() => el.classList.remove("mt-arrive"), 1400); return true; };
+            if (go()) return;
+            setSearchQ(""); setMtTab("production");
+            if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(ownerOf(m) || m.currentDepartment || m.stage); }   /* 2026-12-31 (rule 53): the card sits under its owner department */
+            setTimeout(go, 160);
+          },
+        }} />
+        )} />}
         {/* ── BOM Outward (2026-10-30) ──
             The Outward page's own BOM section, embedded: issuing here and
             issuing from Outward are the same component and the same code. */}
