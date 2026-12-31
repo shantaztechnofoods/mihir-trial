@@ -1,0 +1,97 @@
+/* src/modules/machine-tracker/deptPhone.css — department phone screens (owner 2026-12-31 11:30–11:41). DISPLAY ONLY.
+   Phone only (max-width 767px). A laptop / tablet never shows these pieces and keeps today's layout.
+   Size rhythm 4/8; one elevation scale: L1 card = 1px border + 0 1px 2px; pressed = transform/opacity only. */
+.dpx-tiles, .dpx-state, .dpx-rem { display: none; }
+
+@media (max-width: 767px) {
+  .dpx-tiles { display: flex; flex-direction: column; gap: 8px; order: 1; margin: 0; }
+  /* the tiles carry the same numbers as the Rack · Accept · Work · Send strip (every one is a tile), so the strip
+     rests on a phone while the tiles show; a laptop keeps it */
+  .wu-staff-hero > .dpx-tiles ~ .wu-route, .wu-staff-hero > .dpx-hold ~ .wu-route { display: none; }
+
+  .dpx-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .dpx-row[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  .dpx-extra { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .dpx-tile {
+    position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ic n" "w w"; align-items: center; align-content: start;
+    column-gap: 6px; row-gap: 2px; min-height: 68px; padding: 8px 10px 8px; border-radius: 16px; text-align: left;
+    background: #fff; border: 1px solid #e5e7eb; box-shadow: 0 1px 2px rgba(17, 24, 39, .06);
+    color: #111827; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    transition: transform 120ms cubic-bezier(.2, .8, .2, 1), box-shadow 120ms ease, background-color 120ms ease;
+  }
+  .dpx-tile:active { transform: scale(.97); }
+  .dpx-tile:focus-visible { outline: 3px solid #2563eb; outline-offset: 2px; }
+  .dpx-tile-ic { grid-area: ic; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9px; background: #f3f4f6; color: #6b7280; }
+  .dpx-tile-n { grid-area: n; font-size: 26px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+  .dpx-tile-w { grid-area: w; font-size: 14px; line-height: 1.2; font-weight: 700; color: #374151; }
+  .dpx-row[data-n="4"] .dpx-tile { padding: 8px 7px; column-gap: 4px; }
+  .dpx-row[data-n="4"] .dpx-tile-ic { width: 26px; height: 26px; border-radius: 8px; }
+  .dpx-row[data-n="4"] .dpx-tile-n { font-size: 24px; }
+  .dpx-row[data-n="4"] .dpx-tile-w { font-size: 13px; }
+  .dpx-tile:not(.has) .dpx-tile-n { color: #9ca3af; }
+  .dpx-tile.has.is-bad  .dpx-tile-ic { background: #fee2e2; color: #b91c1c; }
+  .dpx-tile.has.is-ok   .dpx-tile-ic { background: #dcfce7; color: #15803d; }
+  .dpx-tile.has.is-info .dpx-tile-ic { background: #dbeafe; color: #1d4ed8; }
+  .dpx-tile.has.is-wait .dpx-tile-ic { background: #fef3c7; color: #b45309; }
+  .dpx-tile.has.is-rack .dpx-tile-ic { background: #ede9fe; color: #6d28d9; }
+  .dpx-tile.has.is-bad .dpx-tile-n { color: #b91c1c; }
+  .dpx-tile[aria-pressed="true"] { border-color: currentColor; box-shadow: 0 0 0 2px currentColor inset, 0 4px 12px rgba(17, 24, 39, .08); }
+  .dpx-tile.is-bad[aria-pressed="true"]  { color: #b91c1c; }
+  .dpx-tile.is-ok[aria-pressed="true"]   { color: #15803d; }
+  .dpx-tile.is-info[aria-pressed="true"] { color: #1d4ed8; }
+  .dpx-tile.is-wait[aria-pressed="true"] { color: #b45309; }
+  .dpx-tile.is-rack[aria-pressed="true"] { color: #6d28d9; }
+  .dpx-tile[aria-pressed="true"] .dpx-tile-w { color: inherit; }
+
+  /* On rack: one wide row — the next thing to do */
+  .dpx-tile.is-wide { grid-template-columns: auto auto 1fr auto; grid-template-areas: "ic n w go"; min-height: 56px; padding: 8px 12px; border-radius: 16px; column-gap: 10px; }
+  .dpx-tile.is-wide .dpx-tile-n { font-size: 24px; }
+  .dpx-tile.is-wide .dpx-tile-w { font-size: 16px; }
+  .dpx-tile.is-wide.has.is-rack { background: #f5f3ff; border-color: #c4b5fd; }
+  .dpx-tile.has.is-wait { background: #fffbeb; border-color: #fcd34d; }
+  .dpx-tile-go { grid-area: go; color: #9ca3af; justify-self: end; }
+
+  .dpx-showing { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; padding: 4px 4px 4px 12px; border-radius: 14px; background: #111827; color: #fff; font-size: 15px; }
+  .dpx-showing b { font-weight: 800; }
+  .dpx-all { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, .14); color: #fff; font-size: 15px; font-weight: 700; touch-action: manipulation; }
+  .dpx-all:active { opacity: .8; }
+  .dpx-empty { padding: 16px 12px; border-radius: 14px; border: 1px dashed #d1d5db; background: #fff; color: #4b5563; font-size: 15px; text-align: center; }
+
+  /* Card head: big icon + one word for the state */
+  .dpx-state { justify-self: start; align-self: flex-start; width: fit-content; display: inline-flex; align-items: center; gap: 8px; min-height: 30px; padding: 3px 12px 3px 3px; margin: 0 0 6px; border-radius: 999px; font-size: 15px; font-weight: 800; line-height: 1.2; }
+  .dpx-state-ic { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 999px; color: #fff; }
+  .dpx-state.is-bad  { background: #fee2e2; color: #991b1b; } .dpx-state.is-bad  .dpx-state-ic { background: #dc2626; }
+  .dpx-state.is-ok   { background: #dcfce7; color: #166534; } .dpx-state.is-ok   .dpx-state-ic { background: #16a34a; }
+  .dpx-state.is-wait { background: #fef3c7; color: #92400e; } .dpx-state.is-wait .dpx-state-ic { background: #d97706; }
+  .dpx-state.is-rack { background: #ede9fe; color: #5b21b6; } .dpx-state.is-rack .dpx-state-ic { background: #7c3aed; }
+
+  /* the "Next job" hero card: its tag already says "waiting for you" on To accept / On rack, so the state word rests
+     there; on the work card it rests too unless the card is On hold / late (then the state word says what the tag cannot) */
+  .mt-premium .mtf-staff .wu-staff[data-now-step="accept"] [data-staff-section="To accept"] .wu-card:first-child > .dpx-state,
+  .mt-premium .mtf-staff .wu-staff[data-now-step="rack"] [data-staff-section="On the rack for you"] .wu-card:first-child > .dpx-state { display: none; }
+  .mt-premium .mtf-staff .wu-staff[data-now-step="work"] [data-staff-section="In your department"] .wu-card:first-child > .dpx-state:not([data-dpx-state="hold"]):not([data-dpx-state="late"]) { display: none; }
+
+  /* Remarks / Problems — always open on the card, plain words */
+  .dpx-rem { display: block; margin-top: 4px; border-radius: 14px; border: 1px solid #e5e7eb; background: #f9fafb; overflow: hidden; }
+  .dpx-rem-head { display: flex; align-items: center; gap: 8px; padding: 10px 12px 6px; font-size: 15px; font-weight: 800; color: #111827; }
+  .dpx-rem-n { margin-left: auto; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; background: #111827; color: #fff; font-size: 13px; line-height: 24px; text-align: center; }
+  .dpx-rem-list { list-style: none; margin: 0; padding: 0 12px 4px; }
+  .dpx-rem-row { display: grid; grid-template-columns: 28px 1fr; gap: 8px; padding: 8px 0; border-top: 1px solid #eef0f3; }
+  .dpx-rem-row:first-child { border-top: 0; }
+  .dpx-rem-ic { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: #e5e7eb; color: #374151; }
+  .dpx-rem-row.is-bad  .dpx-rem-ic { background: #fee2e2; color: #b91c1c; }
+  .dpx-rem-row.is-wait .dpx-rem-ic { background: #fef3c7; color: #b45309; }
+  .dpx-rem-row.is-info .dpx-rem-ic { background: #dbeafe; color: #1d4ed8; }
+  .dpx-rem-body { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .dpx-rem-what { font-size: 15px; line-height: 1.35; font-weight: 700; color: #111827; overflow-wrap: anywhere; }
+  .dpx-rem-who { font-size: 13px; line-height: 1.3; color: #4b5563; overflow-wrap: anywhere; }
+  .dpx-rem-all { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 48px; border-top: 1px solid #e5e7eb; background: #fff; color: #1d4ed8; font-size: 15px; font-weight: 800; touch-action: manipulation; }
+  .dpx-rem-all:active { opacity: .75; }
+  /* the block above lists the hold and the checklist remarks, so their old small boxes rest on a phone
+     (the Release hold line and every button stay) */
+  .wu-card[data-dpx-has~="hold"] .wu-hold-badge { display: none; }
+  .wu-card[data-dpx-has~="rem"] .mjs-rnote { display: none; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .dpx-tile, .dpx-tile:active { transition: none; transform: none; }
+}

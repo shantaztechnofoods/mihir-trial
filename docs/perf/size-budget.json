@@ -471,6 +471,16 @@
    "raw": 3920,
    "gz": 2319
   },
+  "src/modules/machine-tracker/DeptPhone.jsx": {
+   "kind": "page",
+   "raw": 10820,
+   "gz": 4737
+  },
+  "src/modules/machine-tracker/DeptPhone.jsx.css": {
+   "kind": "page-css",
+   "raw": 7208,
+   "gz": 2833
+  },
   "src/modules/machine-tracker/DispatchControls.jsx": {
    "kind": "page",
    "raw": 11360,

@@ -97,6 +97,7 @@ import { MtJumpChips } from "./MtJumpChips.jsx"; import { rackWhyFirst } from ".
 import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMyWorkRow, heldList } from "./mwtBuild.js";   // 2026-12-17 (owner 16:34): "My work today" per role
 import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:52 (owner): the filter bar above the cards (same on-demand chunk)
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
+import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -2204,6 +2205,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     </button>
                   )}
                 </div>
+                {!isProdHead && hasDepartments && <DeptTilesLazy working={myWorking} toAccept={toAccept.filter((h) => !adminOnlyAccept(h))} sentOn={sentOn} rack={rackForMe} machineOf={machineOf} isLate={acceptLateNow} />}{/* 2026-12-31 11:32 (owner): On hold · Working · Sent by me (+ To accept / On rack) — tap shows only those machines; phone only */}
                 {!isProdHead && hasDepartments && (
                   <nav className="wu-route" aria-label="Your work, step by step" data-staff-route>
                     {route.map((r, i) => (
@@ -2299,6 +2301,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const m = machineOf(h);
                       return (
                         <Card key={h.id} tone="rack" mid={(m && m.id) || h.machineId}>
+                          <DeptCardHeadLazy kind="rack" held={!!(m && m.holdActive)} mid={(m && m.id) || h.machineId} />{/* 2026-12-31 (owner 11:32): big icon + one word, phone only */}
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
@@ -2339,6 +2342,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const waited = handoverClockStart(h) ? formatDuration(acceptTiming(h, nowTick, undefined, machineOfHandover(h)).minutes) : "";   // working minutes (review #4)
                       return (
                         <Card key={h.id} tone={late ? "bad" : "wait"} mid={(m && m.id) || h.machineId}>
+                          <DeptCardHeadLazy kind="accept" held={!!(m && m.holdActive)} lateAccept={late} mid={(m && m.id) || h.machineId} />{/* 2026-12-31 (owner 11:32): big icon + one word, phone only */}
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
@@ -2357,6 +2361,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             <NextStepButton data-needs-net step={{ kind: "accept", label: `Accept into ${h.toDepartment}` }} data-staff-accept={h.id}
                                             disabled={!!acceptModal} onClick={() => { if (!acceptModal) openAcceptModal(h); }} />
                           )}
+                          {m && <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={openJobsOf(m)} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />}{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
                     })}
@@ -2378,6 +2383,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const step   = stepForWorking(m);
                       return (
                         <Card key={m.id} mid={m.id}>
+                          <DeptCardHeadLazy kind="work" held={!!m.holdActive} overrun={!!(t && t.isOverrun)} mid={m.id} />{/* 2026-12-31 (owner 11:32): big icon + one word, phone only */}
                           {withPhoto(m, null, <div>
                             <div className="wu-title">{titleOf(m)}</div>
                             <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in <span className="whitespace-nowrap"><StageIcon stage={dept} />{dept}</span></div>
@@ -2445,6 +2451,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               {!m.holdActive && holdBtn(m)}<TrialGroupControls machine={m} machineLog={machineLog} api={trialGroupApi} />
                             </div>
                           </div>
+                          <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={jobs} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
                     }} />)}
