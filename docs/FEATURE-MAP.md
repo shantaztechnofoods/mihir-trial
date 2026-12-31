@@ -1524,7 +1524,12 @@ See §0. Accounts are created in User Management (no sign-up form on the login p
   once before deciding; a SIGNED_OUT that supabase-js fires on its own (one failed refresh) is refreshed again with the last
   refresh token and, on network / 5xx / 429 trouble, retried quietly while the worker keeps working (typed input kept). Only a
   refresh token the server rejects (revoked, user banned = disabled, user deleted) or an inactive / deleted row signs out.
-  Logout uses scope "local": it ends this device's session only, not every PC / phone on the same ID. Tests: `tests/idleLogout.test.mjs`.
+  Logout uses scope "local": it ends this device's session only, not every PC / phone on the same ID, and writes the
+  `erp_logged_out_at` marker so another tab never reuses an older refresh token. While a dropped login is reconnected (one
+  loop per tab) a sticky **"Reconnecting… your work is safe — don't close this page"** bar shows (App.jsx) and every database /
+  storage / Edge Function request WAITS (`supabase/sessionGate.js`, switched on through `sessionHold` in `supabase/client.js`)
+  and is sent with the fresh login — never without it; if the login is gone for good the waiting saves fail unsent.
+  Tests: `tests/idleLogout.test.mjs`, `tests/idleLogoutProvider.test.mjs` (runs the real AuthProvider).
 
 ---
 

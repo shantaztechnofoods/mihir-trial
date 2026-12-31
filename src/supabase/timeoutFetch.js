@@ -34,8 +34,15 @@ export function makeTimeoutError(ms) {
 
 // Returns a fetch that aborts after the limit. A caller's own AbortSignal is
 // still honoured (whichever fires first wins).
+// fix/idle-logout-1231 — `limits.hold()` may return a holder (input, init, send):
+// while a dropped login is reconnected a data request waits there BEFORE its time
+// limit starts, then `send` runs it with the fresh login (supabase/sessionGate.js).
 export function makeTimeoutFetch(baseFetch, limits = {}) {
-  return function timeoutFetch(input, init = {}) {
+  return function heldFetch(input, init = {}) {
+    const hold = limits.hold && limits.hold();
+    return hold ? hold(input, init, timeoutFetch) : timeoutFetch(input, init);
+  };
+  function timeoutFetch(input, init = {}) {
     const f = baseFetch || (typeof fetch === "function" ? fetch : null);
     if (!f) return Promise.reject(new Error("fetch is not available"));
     if (typeof AbortController !== "function") return f(input, init);
@@ -57,5 +64,5 @@ export function makeTimeoutFetch(baseFetch, limits = {}) {
         clearTimeout(timer);
         if (outer && onOuterAbort) outer.removeEventListener("abort", onOuterAbort);
       });
-  };
+  }
 }

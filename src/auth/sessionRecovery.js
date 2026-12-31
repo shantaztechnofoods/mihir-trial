@@ -1,7 +1,9 @@
 // fix/idle-logout-1231 (owner 2026-12-31) — loaded on demand by AuthContext.jsx
 // (dynamic import) so the entry chunk does not grow. Pure: unit-tested in
 // tests/idleLogout.test.mjs with a fake supabase client.
-import { AUTH_TIMEOUT_MS, withTimeout, isDefinitiveAuthRejection } from "./sessionDecisions.js";
+import { AUTH_TIMEOUT_MS, withTimeout, isDefinitiveAuthRejection, LOGGED_OUT_KEY, SESSION_ENDED_MSG } from "./sessionDecisions.js";
+import { sessionGate, holdRequest, isDataRequest } from "../supabase/sessionGate.js";
+export { sessionGate, holdRequest };
 
 // ── Stay signed in until Logout (fix/idle-logout-1231, owner 2026-12-31 15:09/15:11) ──
 // A PC left idle for ~5 min went back to the login page. supabase-js removes the
@@ -56,8 +58,9 @@ export function needsRefresh(err) {
  * more (supabase-js removed it) the last refresh token seen is used.
  * Returns { action: "ok" | "stay" | "signout", error? }.
  */
-export async function recoverSession({ refresh, refreshToken = null, timeoutMs = AUTH_TIMEOUT_MS } = {}) {
+export async function recoverSession({ refresh, refreshToken: given = null, timeoutMs = AUTH_TIMEOUT_MS } = {}) {
   if (typeof refresh !== "function") return { action: "stay" };
+  const refreshToken = pickRefreshToken(given);
   const attempt = async (arg) => {
     try {
       const res = await withTimeout(arg ? refresh(arg) : refresh(), timeoutMs);
@@ -109,4 +112,59 @@ export async function runAccountCheck({ client, uid, fetchProfile, refreshToken 
     failed = true;
   }
   return { loadedUserId: uid, failed, authError, authUserId, profile, profileError };
+}
+
+/**
+ * The reconnect loop for a login supabase-js dropped (AuthContext keeps ONE per tab).
+ * live() — false once the loop must stop (finished, user changed, Logout, unmount).
+ * ok → onOk(); server rejected the refresh token → onSignedOut(); network / 5xx /
+ * 429 → try again after delay(attempt) (5 s … 60 s), the worker stays signed in.
+ */
+export async function runRecoveryLoop({ attempt = 0, live, refresh, refreshToken, timeoutMs = AUTH_TIMEOUT_MS, onOk, onSignedOut, onAbort, schedule, delay }) {
+  if (!live()) { onAbort(); return "abort"; }
+  const rec = await recoverSession({ refresh, refreshToken, timeoutMs });
+  if (!live()) { onAbort(); return "abort"; }
+  if (rec.action === "ok") { onOk(); return "ok"; }
+  if (rec.action === "signout") { onSignedOut(); return "signout"; }
+  schedule(() => runRecoveryLoop({ attempt: attempt + 1, live, refresh, refreshToken, timeoutMs, onOk, onSignedOut, onAbort, schedule, delay }), delay(attempt));
+  return "stay";
+}
+
+/**
+ * A request holder for client.js `sessionHold.wait`: an auth request goes straight
+ * out; a data request waits for the gate and is sent with the fresh token.
+ */
+export const holdFor = (c) => (input, init, send) => (isDataRequest(input)
+  ? holdRequest(sessionGate, input, init, () => c.auth.getSession().then((r) => r?.data?.session?.access_token || null)).then(([i, n]) => send(i, n))
+  : send(input, init));
+
+/**
+ * The refresh token to fall back on: a string, or AuthContext's getter returning
+ * [token, whenSeen]. A token seen BEFORE a manual Logout on this device (the
+ * erp_logged_out_at marker, written by any tab) is never reused.
+ */
+export function pickRefreshToken(v, storage = (typeof localStorage !== "undefined" ? localStorage : null)) {
+  const got = typeof v === "function" ? v() : v;
+  if (!Array.isArray(got)) return got || null;
+  const [token, seenAt] = got;
+  let marker = 0;
+  try { marker = Number(storage?.getItem(LOGGED_OUT_KEY)) || 0; } catch { marker = 0; }
+  return token && Number(seenAt) > marker ? token : null;
+}
+
+/** End the reconnect: waiting saves go out with the fresh login (ok) or fail, unsent. */
+export function endGate(ok) {
+  if (ok) sessionGate.open(); else sessionGate.fail(SESSION_ENDED_MSG);
+}
+
+/**
+ * Start the reconnect for AuthContext: close the gate (saves wait) and run the loop.
+ * h = { c, token(), live(), timer(fn, ms), delay(attempt), onOk, onAbort, onSignedOut }.
+ */
+export function reconnectLoop(h) {
+  sessionGate.close();
+  return runRecoveryLoop({
+    live: h.live, refresh: (a) => h.c.auth.refreshSession(a), refreshToken: h.token,
+    onOk: h.onOk, onSignedOut: h.onSignedOut, onAbort: h.onAbort, schedule: h.timer, delay: h.delay,
+  });
 }

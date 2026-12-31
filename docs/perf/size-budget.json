@@ -301,6 +301,11 @@
    "raw": 1519,
    "gz": 1382
   },
+  "chunk:sessionGate": {
+   "kind": "shared",
+   "raw": 1994,
+   "gz": 1634
+  },
   "chunk:storage": {
    "kind": "shared",
    "raw": 2981,
@@ -403,8 +408,8 @@
   },
   "src/auth/sessionRecovery.js": {
    "kind": "page",
-   "raw": 3461,
-   "gz": 2049
+   "raw": 4760,
+   "gz": 2554
   },
   "src/modules/ai-assistant/index.js": {
    "kind": "page",

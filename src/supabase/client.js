@@ -15,6 +15,10 @@ import { makeTimeoutFetch } from "./timeoutFetch.js";
 import { realtimeReconnectDelay } from "../realtime/scale.js";
 
 let _client = null;
+
+// fix/idle-logout-1231 — `wait` is a function only while a dropped login is
+// reconnected (set by AuthContext): data requests then wait for the login.
+export const sessionHold = { wait: null };
 let _initLogged = false;
 
 export function getSupabase() {
@@ -36,7 +40,10 @@ export function getSupabase() {
       },
       // 2026-12-06 (weak-wifi safety) — a hung request becomes an error after
       // 20 s (uploads 120 s, Edge Functions 60 s) instead of spinning forever.
-      global: { fetch: makeTimeoutFetch(typeof fetch === "function" ? fetch.bind(globalThis) : null) },
+      // fix/idle-logout-1231 — while the login is reconnecting, data requests wait
+      // for it (sessionHold.wait, set by AuthContext; sessionGate.js) instead of
+      // going out without the worker's login. Auth requests never wait.
+      global: { fetch: makeTimeoutFetch(typeof fetch === "function" ? fetch.bind(globalThis) : null, { hold: () => sessionHold.wait }) },
       // 2026-12-17 (scale to 200 users) — the realtime socket's reconnect wait has
       // random jitter (0.5–1.5 × 1 s, 2 s, 5 s, 10 s, 20 s, 30 s), so 200 tablets
       // that lost the socket together do not all reconnect in the same second.

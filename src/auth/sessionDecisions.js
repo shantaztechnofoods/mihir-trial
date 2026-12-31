@@ -12,6 +12,7 @@
 
 export const AUTH_TIMEOUT_MS = 15000;
 export const LOGOUT_TIMEOUT_MS = 5000;
+export const ACCOUNT_LOAD_MSG = "Could not load your account. Check the network and press Retry.";
 export const SLOW_NETWORK_MSG = "Network is slow — please try again";
 export const SUPABASE_SESSION_KEY = "erp_supabase_session";
 
@@ -61,7 +62,7 @@ export function decideSessionLoad({ loadedUserId = null, sessUserId = null, fail
   const transient = (msg) => (sameUserLoaded ? { action: "keep" } : { action: "error", message: msg });
 
   if (failed || profileError) {
-    return transient("Could not load your account. Check the network and press Retry.");
+    return transient(ACCOUNT_LOAD_MSG);
   }
   if (!profile) {
     // The server answered without error and there is no row → user deleted.
@@ -122,6 +123,12 @@ export function rolesUsersReloadDue({ now, lastReload = 0 } = {}) {
 export const DEACTIVATED_MSG = "Your account has been deactivated. Contact your administrator.";
 export const SESSION_ENDED_MSG = "Your session has ended. Please sign in again.";
 export const PROFILE_MISSING_MSG = "User profile missing in database. Contact your administrator.";
+// fix/idle-logout-1231 (watcher round 1) — the "Reconnecting…" bar text is in supabase/sessionGate.js.
+// Written on a manual Logout; a refresh token seen BEFORE it is never reused (another tab).
+export const LOGGED_OUT_KEY = "erp_logged_out_at";
+export function writeLogoutMarker(storage, now = Date.now()) {
+  try { storage?.setItem(LOGGED_OUT_KEY, String(now)); } catch { /* storage blocked */ }
+}
 
 // Supabase Auth error codes that mean "this session / user is gone for good".
 const DEFINITIVE_AUTH_CODES = new Set([
