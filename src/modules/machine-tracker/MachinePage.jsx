@@ -69,7 +69,7 @@ import { TimeRing } from "./TimeRing.jsx";
 import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
 // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell
 import { PhoneCall } from "lucide-react";
-import { calledJobsForMachine, calledScopeDepartments, WorkToComplete, jobByLine, PendingWho } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
+import { calledJobsForMachine, calledScopeDepartments, WorkToComplete, preloadWorkToComplete, jobByLine, PendingWho } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
 import { ClipboardList, ChevronDown } from "lucide-react"; import { usePhoneWidth } from "./usePhoneWidth.js";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
@@ -172,6 +172,8 @@ function LeftToDo({ text, ...rest }) {
 // MT audit 2026-12-23 (M11, owner 11:26): a finger-driven phone / tablet (no hover, coarse pointer) gets no autofocus
 // on open, so the on-screen keyboard does not cover the quick-pick chips / the sheet button. A laptop keeps it.
 const fingerFirst = () => { try { return !!(typeof window !== "undefined" && window.matchMedia && window.matchMedia("(hover: none) and (pointer: coarse)").matches); } catch { return false; } };
+
+if (typeof window !== "undefined") preloadWorkToComplete();   // 2026-12-31: Work to complete is ready before the staff view paints (no layout shift)
 
 export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = null, onUpdateTrialCertificate = null, onSaveTrialVideo = null, onSkipTrialVideo = null, trialGroupApi = null, dispatchApi = null, canView = () => true, onUpdateStage, onNavigate = () => {}, canDo = () => true, bomDefs = {}, onStartProduction, onRemoveRackMachine, onUpdateBOM,
   // 2026-10-30 — the BOM Outward section (an embedded OutwardPage), or null
@@ -2503,8 +2505,6 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </Section>
               )}
 
-              {/* 2026-12-31 (owner 17:23): Work to complete — for me / I raised / on my machines, who put it and when */}
-              <WorkToComplete items={pendingHandoverItems} user={currentUser} machines={machineLog} departments={[...myDepartments, ...headDepartments]} users={allUsers} onOpen={setJobsSheet} />
               {/* Pending jobs for your department */}
               {(!isProdHead || isDeptHead) && (
                 <Section title="Pending jobs for your department" count={myJobs.length} hint="parts and work still open — never blocks a transfer, except Trial → Ready (Ready needs every job closed)">
@@ -2554,6 +2554,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   </div>
                 </Section>
               )}
+              {/* 2026-12-31 (owner 17:23): Work to complete (last, so it never pushes the work above when it loads) — for me / I raised / on my machines, who put it and when */}
+              <WorkToComplete items={pendingHandoverItems} user={currentUser} machines={machineLog} departments={[...myDepartments, ...headDepartments]} users={allUsers} onOpen={setJobsSheet} />
             </div>
           );
         }} />}

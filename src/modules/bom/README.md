@@ -43,6 +43,9 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `handlers.js` | 249 |
 | `index.js` | 9 |
 | `BomChecklistsPanel.jsx` | 285 |
+| `bomWhy.js` (2026-12-31 owner 17:04) — pure: the reasons (Not in stock / Ordered / Wrong part / Other + words) for a short or unticked line when a machine is created, and the lines still missing one; the reason is added after the old automatic remark | 30 |
+| `BomWhyAsk.jsx` (2026-12-31) — "N parts are not issued — why?" popup shown by doIssue before any stock moves; returns code → text | 75 |
+| `bomWhyLazy.jsx` (2026-12-31) — loads BomWhyAsk on demand (React.lazy + importWithReload + SafeBoundary), BOM chunk size budget | 10 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `BomChecklistSlots`, `BomChecklistsPanel`, `BOMDrawer`, `durationsFormFrom`, `durationsStoreFrom`, `validateDurationsForm`, `BomPhotoField`, `BomPhotoThumb`, `DeptDurationFields`, `RackStatusNote`, `BomLineCheckPointsModal`, `BOMPasteLines`

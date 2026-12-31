@@ -110,6 +110,10 @@ await p.locator("[data-pending-item-save]").click(); await p.waitForTimeout(250)
 await p.getByRole("button", { name: /Issue Stock/ }).first().click(); await p.waitForTimeout(1000);
 await p.getByRole("button", { name: /Confirm Issue/ }).click(); await p.waitForTimeout(1000);
 await p.getByRole("button", { name: /Save Durations/ }).click(); await p.waitForTimeout(1500);
+// 2026-12-31 (owner 17:04): every part not issued needs a real reason before anything moves.
+ok("unselected lines ask for a real reason before the issue", await p.locator("[data-bom-why]").count() === 1 && await p.locator("[data-bom-why-save]").isDisabled());
+for (const line of await p.locator("[data-bom-why-line]").all()) await line.locator('[data-bom-why-pick="Not in stock"]').click();
+await p.locator("[data-bom-why-save]").click(); await p.waitForTimeout(1500);
 const ls = (k) => p.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), k);
 const jobs = await ls("erp_pending_handover_items"), machines = await ls("erp_machines"), items = await ls("erp_items"), pstock = await ls("erp_pending");
 const stock = (c) => Object.values(items).flat().find((i) => i.code === c).stock;
@@ -118,7 +122,7 @@ ok("only the selected line left stock (NC-1 50→48); unselected lines untouched
 const manual = jobs.find((j) => j.itemName === "Special coupling");
 const nc2 = jobs.find((j) => j.itemCode === "NC-2"), cr1 = jobs.find((j) => j.itemCode === "CR-1");
 ok("EVERY unselected line became a pending job (non-critical AND critical), none for the selected line", jobs.filter((j) => j.itemCode).length === 2 && nc2 && cr1 && !jobs.some((j) => j.itemCode === "NC-1"));
-ok("job carries item name, quantity, machine, department and reason", nc2.itemName === "Cover sheet" && nc2.qty === 3 && String(nc2.machineId) === String(machines[0].id) && nc2.assignedDepartment === "Stores" && /Not selected at BOM Outward/.test(nc2.reason || "") && /SN-UNSEL-1/.test(nc2.description));
+ok("job carries item name, quantity, machine, department and reason", nc2.itemName === "Cover sheet" && nc2.qty === 3 && String(nc2.machineId) === String(machines[0].id) && nc2.assignedDepartment === "Stores" && /Not selected at BOM Outward — Not in stock/.test(nc2.reason || "") && /SN-UNSEL-1/.test(nc2.description));
 ok("Critical flag follows the Item Master (NC-2 normal, CR-1 critical)", nc2.critical === false && cr1.critical === true && cr1.qty === 1);
 ok("exactly ONE job for the saved item (no duplicates), none for the removed one", jobs.filter((j) => j.itemName === "Special coupling").length === 1 && !jobs.some((j) => j.itemName === "Temp bracket") && jobs.length === 7);
 ok("the saved Add Pending Item is a job on SN-UNSEL-1: name, qty 2, Critical, no serial, no code/reason", manual && manual.qty === 2 && manual.critical === true && !manual.partSerialNo && !manual.itemCode && !manual.reason && String(manual.machineId) === String(machines[0].id) && /SN-UNSEL-1|Special coupling/.test(manual.description));

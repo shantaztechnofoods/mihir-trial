@@ -15,6 +15,6 @@ export { partReceiveRoute, stockOfCode, partInStoreText } from "./partFromStore.
 // 2026-12-31 (owner 17:04 / 17:21 / 17:23): who put a job, from where, when; Stores as an assignee; Work to complete.
 export { jobByLine, jobForText, looksLikePartMissing, dedupeJobs, bellSeesJob, istStamp, STORES, STORES_LABEL } from "./jobByLine.js";
 export { assigneeChoices, workToComplete } from "./jobWork.js";
-export { WorkToComplete } from "./workToCompleteLazy.jsx";
+export { WorkToComplete, preloadWorkToComplete } from "./workToCompleteLazy.jsx";
 export { PendingWho } from "./pendingWhoLazy.jsx";
 export { AssigneeOptions } from "./PendingWho.jsx";

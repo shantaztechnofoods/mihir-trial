@@ -95,3 +95,30 @@ test("wiring: Report Issue offers Stores and is lazy; Finish & Transfer honours 
   assert.match(readSrc("src/modules/pending-stock/StoreFreeParts.jsx"), /onReceive\(p\.id, \{ qty: Number\(p\.qty\) > 0 \? Number\(p\.qty\) : 1, notes: "Given by Stores" \}\)/);
   assert.match(readSrc("src/app/App.jsx"), /onIssuePendingPart=\{handleIssuePendingPart\} onReceivePendingItem=\{handleReceivePendingItem\} allUsers=\{allUsers\}/);
 });
+
+// 2026-12-31 (owner 17:04 "बीओएम आउट ... अगर आइटम नहीं है ... रीजन मांग सकता है"): BOM Outward asks a real reason.
+import { BOM_WHY, bomWhyDone, bomWhyText, bomWhyMissing } from "../src/modules/bom/bomWhy.js";
+test("BOM reason: short + unticked lines need Not in stock / Ordered / Wrong part / Other (+ words); old text stays first", () => {
+  assert.deepEqual(BOM_WHY, ["Not in stock", "Ordered", "Wrong part", "Other"]);
+  assert.equal(bomWhyDone(null), false);
+  assert.equal(bomWhyDone({ reason: "Ordered" }), true);
+  assert.equal(bomWhyDone({ reason: "Other", text: "ok" }), false, "Other needs a few words");
+  assert.equal(bomWhyDone({ reason: "Other", text: "cut wrong size" }), true);
+  assert.equal(bomWhyDone({ reason: "Because" }), false);
+  assert.equal(bomWhyText({ reason: "Ordered", text: " PO 12 " }), " — Ordered: PO 12");
+  assert.equal(bomWhyText({ reason: "Not in stock" }), " — Not in stock");
+  assert.equal(bomWhyText({}), "");
+  const checkedE = [{ code: "A", name: "Bolt", pendingQty: 0 }, { code: "B", name: "Frame", pendingQty: 2 }, { code: "C", name: "Crit", pendingQty: 1 }];
+  const enriched = [...checkedE, { code: "D", name: "Cover", required: 3 }, { code: "E", name: "Zero", required: 0 }];
+  const ticked = new Set(["A", "B", "C"]);
+  const args = { serialNo: "SN-1", checkedE, enriched, isChecked: (c) => ticked.has(c), skip: new Set(["C"]) };
+  assert.deepEqual(bomWhyMissing(args).map((l) => [l.code, l.kind, l.qty]), [["B", "short", 2], ["D", "unticked", 3]]);
+  assert.deepEqual(bomWhyMissing({ ...args, have: { B: " — Ordered" } }).map((l) => l.code), ["D"]);
+  assert.deepEqual(bomWhyMissing({ ...args, serialNo: "" }), [], "no machine (manual outward): no question");
+  const d = readSrc("src/modules/bom/BOMDrawer.jsx");
+  assert.match(d, /"Not selected at BOM Outward" \+ \(whyRef\.current\[item\.code\] \|\| ""\)/);
+  assert.match(d, /`Short in store at BOM Outward \(issued \$\{item\.issueQty\} of \$\{item\.required\}\)`[^\n]*\+ \(whyRef\.current\[item\.code\] \|\| ""\)/);
+  assert.match(d, /if \(whyNeed\) \{[^\n]*setWhyAsk\(/);
+  assert.ok(d.indexOf("if (whyNeed)") < d.indexOf("if (rackZeroGate("), "the reason is asked before any stock moves");
+  assert.match(readSrc("src/modules/pending-jobs/JobDetailLines.jsx"), /data-job-by/);
+});

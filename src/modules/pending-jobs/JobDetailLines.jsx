@@ -7,6 +7,7 @@ import React from "react";
 import { pendingItemRemaining } from "../../stores/pendingItemsStore.js";
 import { CRITICAL_MODES } from "./pendingJobs.js";
 import { JobHistory } from "./JobHistory.jsx";
+import { jobByLine, jobForText } from "./jobByLine.js";   // 2026-12-31 (owner 17:23): whose work, who put it, from where, when
 
 export function JobDetailLines({ p, users = [] }) {
   return (
@@ -33,6 +34,7 @@ export function JobDetailLines({ p, users = [] }) {
             {" — "}{p.criticalChecks.points.map((x) => `${x.ok ? "✓" : "☐"} ${x.text}`).join(" · ")}
           </div>
         )}
+        {(() => { const by = [jobForText(p), jobByLine(p, { users, withMachine: false })].filter(Boolean).join(" · "); return by ? <div className="mt-1 text-[12px] text-slate-500" data-job-by>{by}</div> : null; })()}
         {/* Permanent history: original reason, receive remark, completion. */}
         <JobHistory item={p} users={users} />
     </>

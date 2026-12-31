@@ -41,7 +41,8 @@
       "newReceiptKey",
       "owedPartLines",
       "pendingItemsProblem",
-      "pendingJobNeedsClose"
+      "pendingJobNeedsClose",
+      "preloadWorkToComplete"
     ],
     "pending-stock": [
       "StoreToGive",

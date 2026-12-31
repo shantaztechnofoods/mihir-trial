@@ -43,6 +43,7 @@ const jobsFor = async (m, code) => ((await ls(p, "erp_pending_handover_items")) 
 // durations, destination) until the machine exists or nothing is left to press.
 const finishIssue = async (sn, { dest = null } = {}) => {
   for (let i = 0; i < 8 && !(await machineBy(sn)); i++) {
+    if (await visible(p.locator("[data-bom-why]"))) { for (const l of await p.locator("[data-bom-why-line]").all()) await tap(l.locator('[data-bom-why-pick="Ordered"]')); await tap(p.locator("[data-bom-why-save]")); continue; }   // 2026-12-31 (owner 17:04): a real reason for each short part
     if (dest && await visible(p.locator(`[data-dest="${dest}"]`))) { await tap(p.locator(`[data-dest="${dest}"]`)); continue; }
     if (await visible(p.getByRole("button", { name: /Confirm Issue|Confirm Over-Issue/ }))) { await tap(p.getByRole("button", { name: /Confirm Issue|Confirm Over-Issue/ })); continue; }
     if (await visible(p.getByRole("button", { name: /Save Durations/ }))) { await tap(p.getByRole("button", { name: /Save Durations/ })); continue; }

@@ -201,7 +201,10 @@ test("Owed work stays on the raising department's list after the machine is tran
   // Finish & Transfer raises the owed job against the SENDING department …
   const Hs = readSrc("src/modules/machine-tracker/handlers.js");
   const raise = slice(Hs, "for (const job of [...cleanPendingJobs(owedItems), ...checklistJobs])", "followUps.push({ kind: \"job\"");
-  assert.match(raise, /assignedDepartment: fromDepartment,/);
+  // 2026-12-31 (owner 17:23 "एड पेंडिंग में हम कुछ डालते हैं तब स्टोर का भी ऑप्शन अंदर रख दो"): a row may name another
+  // department or Stores ("Who must do it"); a row that names none is still owed by the SENDING department, as before.
+  assert.match(raise, /owedBy = job\.assignedDepartment \|\| fromDepartment;/);
+  assert.match(raise, /assignedDepartment: owedBy,/);
   assert.match(raise, /kind: "owed",/);
   // … and My Work's "Still owed" bucket lists it by assigned department, wherever the machine is
   const P = readSrc("src/modules/machine-tracker/MachinePage.jsx");
