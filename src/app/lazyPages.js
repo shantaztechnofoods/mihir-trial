@@ -62,7 +62,11 @@ export const SettingsPage      = page("settings", "SettingsPage");
 // screen inside the App chunk, so it loads on demand too (overlay, fallback null),
 // through the same index.js chunk as the Machine Tracker page.
 // Offline: render nothing (it is an overlay) and load when the connection is back.
-export const ReadyMachinesPopup = lazyWithOfflineRetry(() => importWithReload(loaders.machines).then((m) => m.ReadyMachinesPopup), { quiet: true });
+// 2026-12-31 15:08 (owner, "What to do now" for the admin): the popup now loads as its OWN small chunk (a dynamic import of its file,
+// allowed by the health check), so the Ready popup no longer pulls the whole Machine Tracker page and that page chunk stays in budget.
+// One stable loader function, so the offline rule (lazyImport.js loadedLoaders) still knows once it has loaded.
+const loadReadyPopup = () => import("../modules/machine-tracker/ReadyMachinesPopup.jsx");
+export const ReadyMachinesPopup = lazyWithOfflineRetry(() => importWithReload(loadReadyPopup).then((m) => m.ReadyMachinesPopup), { quiet: true });
 
 // 2026-12-24 (owner 10:07, leftover C): the bell panel is its own small chunk (it opens only on a tap), so the App
 // chunk has room for the Ready rule in the popup and the bell can format its Ready dates ("20 Dec 2026") itself.
