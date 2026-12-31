@@ -224,3 +224,12 @@
   .mt-enter .mtf-row, .mtf-sk-bar { animation: none; }
   .mtf-btn:not(:disabled):active { transform: none; }
 }
+
+/* 2026-12-31 15:08 (owner: "कहाँ पे मुझे कौन सी मशीन पे एक्शन लेना है, क्या करना है ... अच्छे से प्रीव्यू"): "What to do now" (AdminPreview.jsx,
+   own chunk). Its loading box has the real box's exact height (16 + head 28 + 12 + tiles 84 + 16 + 2 / phone 12 + 46 + 12 + 160 + 12 + 2)
+   so nothing moves when it arrives; a production head's phone shows it first (his own board keeps its order below it). */
+.adp.adp-wait { height: 158px; border: 1px solid var(--mtf-line, #e2e8f0); border-radius: 16px; background: var(--mtf-surface, #fff); }
+@media (max-width: 767px) {
+  .adp.adp-wait { height: 244px; }
+  .mtf-flow.mtf-staff > .adp { order: 39; }
+}
