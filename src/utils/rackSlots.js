@@ -222,8 +222,19 @@ export function freeSlotsFor(bomKey, machineLog = [], awaitingReleaseIds = new S
 // for a releaser without machines.updateStage, so the released hand-over is
 // the source of truth.
 export function rackViewLog(machineLog = [], handovers = []) {
-  const released = new Set((handovers || [])
-    .filter((h) => h && h.releaseRequired && h.releasedAt && h.status !== "cancelled")
+  // 2026-12-31 (owner 16:53 / 17:58) — a machine put back on its rack after an
+  // earlier rack trip must show on the rack again. Only the machine's LATEST
+  // rack hand-over (highest id) decides "released"; an old, already released
+  // one from an earlier trip no longer hides it.
+  const latestRackHo = new Map();
+  for (const h of handovers || []) {
+    if (!h || !h.releaseRequired) continue;
+    const k = String(h.machineId);
+    const prev = latestRackHo.get(k);
+    if (!prev || Number(h.id) > Number(prev.id)) latestRackHo.set(k, h);
+  }
+  const released = new Set([...latestRackHo.values()]
+    .filter((h) => h.releasedAt && h.status !== "cancelled")
     .map((h) => String(h.machineId)));
   // 2026-11-01 — a machine that has left for production frees its rack on
   // sight, whatever its stored rack_slot still says: a released Assembly
