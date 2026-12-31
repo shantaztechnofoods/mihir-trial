@@ -169,7 +169,7 @@ function BellFallback({ notifications, dismissed, onClose }) {
 
 const NAV_PAGE_IDS = navItems.map((n) => n.id);   // 2026-12-31 (bug hunt F): the pages openPageMemory may reopen
 export default function App() {
-  const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode } = useAuth();
+  const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode, sessionReconnecting } = useAuth();
 
   // Boot mode. In Supabase mode the DB is the single source of truth — state starts EMPTY
   // and is filled by the on-mount hydration, so no demo/stale data is ever shown.
@@ -1799,6 +1799,13 @@ export default function App() {
           jump straight to it. display:contents keeps the page root a direct
           flex child of .app-shell (index.css / world-ui.css size and animate
           it as such; those selectors also accept .app-shell > main > .flex-1). */}
+      {/* fix/idle-logout-1231 — the login is being reconnected: saves wait for it (sessionGate.js). */}
+      {sessionReconnecting && (
+        <div role="status" aria-live="polite" data-testid="session-reconnecting"
+          style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 100000, padding: "8px 12px", background: "#FEF3C7", color: "#78350F", borderBottom: "1px solid #F59E0B", fontWeight: 600, fontSize: 14, textAlign: "center" }}>
+          {"Reconnecting… your work is safe — don't close this page"}
+        </div>
+      )}
       <main id="main-content" className="contents" data-page={activePage}>
       <PageErrorBoundary
         pageId={activePage}
