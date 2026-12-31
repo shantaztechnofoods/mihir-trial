@@ -41,8 +41,6 @@ export function createSessionGate() {
 /** One gate per tab (lives in the on-demand chunk; client.js only holds `sessionHold`). */
 export const sessionGate = createSessionGate();
 
-export const RECONNECTING_MSG = "Reconnecting… your work is safe — don't close this page";
-
 const DATA_URL = /\/(rest|storage|functions|graphql)\/v1\//;
 /** Data requests (database, storage, Edge Functions) wait; auth requests never do. */
 export const isDataRequest = (input) => DATA_URL.test(typeof input === "string" ? input : String((input && input.url) || input || ""));

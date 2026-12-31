@@ -5,7 +5,6 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from "react"
 import { LayoutDashboard, ArrowUpFromLine, RefreshCw, Wrench, Menu, MessageCircle } from "lucide-react";
 import { withSpareTabs } from "./layout/mobileTabs.js";   // 2026-12-31 (owner 09:46): phone bottom bar fills spare places with Items / Inward / Pending
 import { useAuth } from "../auth/AuthContext.jsx";
-import { RECONNECTING_MSG } from "../supabase/sessionGate.js";
 // Migration 029 — list employees + save their department assignments.
 // Migration 030 — fetchDeptRoster reads a minimal view that bypasses the
 // restrictive public.users RLS, so non-super-admin operators actually see
@@ -1804,7 +1803,7 @@ export default function App() {
       {sessionReconnecting && (
         <div role="status" aria-live="polite" data-testid="session-reconnecting"
           style={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 100000, padding: "8px 12px", background: "#FEF3C7", color: "#78350F", borderBottom: "1px solid #F59E0B", fontWeight: 600, fontSize: 14, textAlign: "center" }}>
-          {RECONNECTING_MSG}
+          {"Reconnecting… your work is safe — don't close this page"}
         </div>
       )}
       <main id="main-content" className="contents" data-page={activePage}>

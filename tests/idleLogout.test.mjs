@@ -13,7 +13,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { runAccountCheck, recoverSession, isRefreshRejected, needsRefresh } from "../src/auth/sessionRecovery.js";
 import { decideAccountCheck, SESSION_ENDED_MSG, DEACTIVATED_MSG } from "../src/auth/sessionDecisions.js";
-import { RECONNECTING_MSG } from "../src/supabase/sessionGate.js";
 
 const auth = readFileSync(new URL("../src/auth/AuthContext.jsx", import.meta.url), "utf8");
 const U = "piyush-1";
@@ -162,8 +161,10 @@ test("AuthContext: checkAccount refreshes first; a SIGNED_OUT nobody asked for s
 test("the sticky Reconnecting bar is in the app shell; saves hold in client.js while it shows", () => {
   const app = readFileSync(new URL("../src/app/App.jsx", import.meta.url), "utf8");
   assert.match(app, /\{sessionReconnecting && \(\s*<div role="status" aria-live="polite" data-testid="session-reconnecting"/);
-  assert.match(app, /\{RECONNECTING_MSG\}/);
-  assert.equal(RECONNECTING_MSG, "Reconnecting… your work is safe — don't close this page");
+  // the text lives in App.jsx itself (importing it from sessionGate.js would pull the
+  // on-demand chunk into every page chunk's preload list)
+  assert.match(app, /\{"Reconnecting… your work is safe — don't close this page"\}/);
+  assert.doesNotMatch(app, /from "\.\.\/supabase\/sessionGate\.js"/);
   const client = readFileSync(new URL("../src/supabase/client.js", import.meta.url), "utf8");
   assert.match(client, /global: \{ fetch: makeTimeoutFetch\(typeof fetch === "function" \? fetch\.bind\(globalThis\) : null, \{ hold: \(\) => sessionHold\.wait \}\) \}/);
 });

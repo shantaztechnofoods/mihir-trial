@@ -316,11 +316,6 @@
    "raw": 1519,
    "gz": 1382
   },
-  "chunk:sessionGate": {
-   "kind": "shared",
-   "raw": 1994,
-   "gz": 1634
-  },
   "chunk:storage": {
    "kind": "shared",
    "raw": 2981,
