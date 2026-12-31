@@ -50,7 +50,7 @@ import { Topbar } from "../../shared/ui/Topbar.jsx";
 import { readMtView, saveMtView } from "../../utils/mtViewMemory.js";   // 2026-12-26 (owner 2026-12-25 16:49): MT keeps its place for the session (display only)
 import { VoiceNoteLine, VoiceNoteRecorder, VoicePlayButton } from "../../shared/voice/VoiceNote.jsx";
 import Count from "../../shared/ui/Count.jsx";
-import { RaiseIssueModal } from "./RaiseIssueModal.jsx"; import { FillSlotModal, StartProdModal } from "./StartProductionModals.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap)
+import { RaiseIssueModal } from "./raiseIssueLazy.jsx"; import { FillSlotModal, StartProdModal } from "./StartProductionModals.jsx";   // 2026-12-17: pure move (chaukidar 16 size cap)
 import { toast as sonnerToast } from "../../shared/ui/toast.js";
 import { useMtMotion, leftToDoText } from "./mtMotion.js";
 import "./mtMotion.css";
@@ -69,7 +69,7 @@ import { TimeRing } from "./TimeRing.jsx";
 import { FinishPass, AcceptPass } from "./BoardingPass.jsx";
 // 2026-12-17 (owner 11:15): the "Departments called" button is no longer a second bell
 import { PhoneCall } from "lucide-react";
-import { calledJobsForMachine, calledScopeDepartments } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
+import { calledJobsForMachine, calledScopeDepartments, WorkToComplete, jobByLine, PendingWho } from "../pending-jobs/index.js";   // 2026-12-18 10:59 (owner): Called items on the card sheet
 import { ClipboardList, ChevronDown } from "lucide-react"; import { usePhoneWidth } from "./usePhoneWidth.js";   // 2026-12-17 14:04 (owner, batch 3 item 4): the one checklist icon on every card
 import { useIdleReady } from "./useIdleReady.js";
 import { tapHaptic } from "../../utils/haptics.js";
@@ -2192,7 +2192,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const goStep = (sec) => { try { document.querySelector(`[data-staff-section='${sec}']`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } };
           // No department: say so and show nothing else. A Store Manager still
           // keeps the BOM section above when the role may issue a BOM.
-          if (isStoreDesk) return <StoreDeskView machineLog={machineLog} handovers={handovers} jobs={pendingHandoverItems} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} onOpenPending={canView("pending") ? () => onNavigate("pending") : null} />;
+          if (isStoreDesk) return <StoreDeskView machineLog={machineLog} handovers={handovers} jobs={pendingHandoverItems} items={items} onIssue={onIssuePendingPart} users={allUsers} onReceive={onReceivePendingItem} canDo={canDo} onToast={showToast} onOpenPending={canView("pending") ? () => onNavigate("pending") : null} />;
           if (!isProdHead && !hasDepartments) {
             return (
               <div className="rounded-2xl p-8 text-center" data-staff-no-dept
@@ -2503,6 +2503,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </Section>
               )}
 
+              {/* 2026-12-31 (owner 17:23): Work to complete — for me / I raised / on my machines, who put it and when */}
+              <WorkToComplete items={pendingHandoverItems} user={currentUser} machines={machineLog} departments={[...myDepartments, ...headDepartments]} users={allUsers} onOpen={setJobsSheet} />
               {/* Pending jobs for your department */}
               {(!isProdHead || isDeptHead) && (
                 <Section title="Pending jobs for your department" count={myJobs.length} hint="parts and work still open — never blocks a transfer, except Trial → Ready (Ready needs every job closed)">
@@ -2522,6 +2524,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               {stage === "received" ? " · part received, finish the work" : ""}
                               {stage === "partial" ? ` · ${p.qty != null ? `${p.receivedQty} of ${p.qty}` : p.receivedQty} received · ${pendingItemRemaining(p) ?? 0} still pending` : ""}
                             </div>
+                            <div className="wu-meta" data-job-by>{jobByLine(p, { users: allUsers, withMachine: false })}</div>
                           </div>
                           {canJobs && (
                             <div className="wu-actions">
@@ -5177,7 +5180,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           Raises a pending item against the department that must come and fix
           it. The machine does not move; the responsible department is called
           to it. Tracking only — it never blocks Finish & Transfer. */}
-      {raiseModal && <RaiseIssueModal raiseModal={raiseModal} setRaiseModal={setRaiseModal} raiseText={raiseText} setRaiseText={setRaiseText} raiseDept={raiseDept} setRaiseDept={setRaiseDept} raiseBusy={raiseBusy} setRaiseBusy={setRaiseBusy} raiseErr={raiseErr} setRaiseErr={setRaiseErr} raisePart={raisePart} setRaisePart={setRaisePart} inventoryFlat={inventoryFlat} onRaisePendingItem={onRaisePendingItem} showToast={showToast} />}
+      {raiseModal && <RaiseIssueModal kit={{ ModalX, ReasonChips, VoiceNoteRecorder, FocusDialog }} raiseModal={raiseModal} setRaiseModal={setRaiseModal} raiseText={raiseText} setRaiseText={setRaiseText} raiseDept={raiseDept} setRaiseDept={setRaiseDept} raiseBusy={raiseBusy} setRaiseBusy={setRaiseBusy} raiseErr={raiseErr} setRaiseErr={setRaiseErr} raisePart={raisePart} setRaisePart={setRaisePart} inventoryFlat={inventoryFlat} onRaisePendingItem={onRaisePendingItem} showToast={showToast} />}
 
       {/* ── Start Production Modal ── */}
       {fillSlot && <FillSlotModal fillSlot={fillSlot} setFillSlot={setFillSlot} fillErr={fillErr} setFillErr={setFillErr} rackBomsFor={rackBomsFor} rackView={rackView} canDo={canDo} onAssignRackSlot={onAssignRackSlot} onReserveRackSlot={onReserveRackSlot} bomSection={bomSection} bomOpen={bomOpen} toggleBom={toggleBom} showToast={showToast} />}
@@ -5352,7 +5355,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                   <div className="text-[13px] font-bold text-slate-800 mb-2">
                     Anything still pending from {fromDepartment}?
                   </div>
-                  <PendingJobRows rows={finishModal.owedItems || []} inventory={inventoryFlat} photoFor={partPhotoFor(items)} disabled={transferBusy}
+                  <PendingJobRows rows={finishModal.owedItems || []} inventory={inventoryFlat} photoFor={partPhotoFor(items)} disabled={transferBusy} renderWho={(i, r, set, ui) => <PendingWho r={r} i={i} set={set} here={fromDepartment} disabled={transferBusy} part={r.pendingType !== "comment"} {...ui} />}
                                   addLabel="+ Add Pending Item" mode="item" allowComment
                                   renderVoice={canVoice ? (i, r, setText, field) => <VoiceNoteRecorder place="Pending item" item={r.description} disabled={transferBusy} setText={setText || null}>{field}</VoiceNoteRecorder> : null}
                                   onChange={(rows) => setFinishModal((prev) => prev ? { ...prev, owedItems: rows } : prev)} />

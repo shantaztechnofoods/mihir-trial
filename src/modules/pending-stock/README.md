@@ -18,6 +18,7 @@ Pending Stock: the shortfalls left when a BOM was issued without enough stock �
 | `partsArrivedIssue.js` | pure, read-only (2026-12-16): Stores-owed part jobs whose part is in stock again (`partsArrivedForIssue`) + the `parts_arrived_issue` bell rows (`partsArrivedIssueBell`) |
 | `PartsArrivedPanel.jsx` | "Parts arrived for machines" panel on Pending Stock; Issue now calls the existing `handleIssuePendingPart` (`onIssuePendingPart` prop) behind `canDo("outward","bom")` |
 | `StoreToGive.jsx` + `storeToGive.js` | 2026-12-31 (owner 10:16) the store's "To give" list: every open part owed by Stores on a machine (oldest first, ready when stock covers it after older jobs), existing Issue now behind `canDo("outward","bom")`; on Pending Stock and the Machine Tracker store desk (exported in `index.js`) |
+| `StoreFreeParts.jsx` | 2026-12-31 (owner 17:21 / 17:23) "Part missing — no item code": open jobs assigned to Stores without an Item Master code, with who / from / when / machine; Give / Close = the existing Part received (`handleReceivePendingItem`) for a stock-inward login; loaded on demand from `StoreToGive.jsx` |
 | `toastTone.js` | pure (2026-12-21, owner 17:53): `toastIsBad(type)` — the page toast draws "error", "urgent" and "warning" as the red ⚠️ error look; only a real success stays green ✅ |
 
 `index.js` is the public surface — the app shell imports only from it: `PendingPage`.

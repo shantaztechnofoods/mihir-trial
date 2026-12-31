@@ -647,20 +647,20 @@ export function createMachineTrackerHandlers(shell) {
     const checklistJobs = (checklistTemplate && Array.isArray(checklistAnswers))
       ? incompleteChecklistJobs(checklistAnswers, "Before Transfer") : [];
     for (const job of [...cleanPendingJobs(owedItems), ...checklistJobs]) {
-      const text = job.description;
+      const text = job.description, owedBy = job.assignedDepartment || fromDepartment;   // 2026-12-31 (owner 17:23): Add pending may name another department or Stores; empty = this department (as before)
       // 2026-12-06 — a Retry first looks for this job on the hand-over (a save
       // whose answer was lost may have committed) and adopts it: no duplicate.
       const saveJob = idempotentSave({
         checkFirst: !!res.adopted,
         find: async () => {
           const r = await fetchPendingItemsForHandover(res.handover.id);
-          return r.success ? { success: true, found: findSameJob(r.items, { machineId, raisedInHandoverId: res.handover.id, description: text, kind: "owed", assignedDepartment: fromDepartment, partSerialNo: job.partSerialNo || "", reason: job.reason || "" }) } : r;
+          return r.success ? { success: true, found: findSameJob(r.items, { machineId, raisedInHandoverId: res.handover.id, description: text, kind: "owed", assignedDepartment: owedBy, partSerialNo: job.partSerialNo || "", reason: job.reason || "" }) } : r;
         },
         create: () => createPendingItem({
         machineId,
         raisedInHandoverId: res.handover.id,
         raisedInDepartment: fromDepartment,
-        assignedDepartment: fromDepartment,
+        assignedDepartment: owedBy,
         raisedBy: currentUser.id,
         description: text,
         kind: "owed",
@@ -675,9 +675,9 @@ export function createMachineTrackerHandlers(shell) {
         setPendingHandoverItems((prev) => [pr.item, ...prev.filter((x) => !sameId(x.id, pr.item.id))]);
         logAudit({
           type: "pending_item_raised", module: "Machine",
-          action: `Job owed by ${fromDepartment}: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`,
+          action: `Job owed by ${owedBy}: ${machine.bomKey}${machine.serialNo ? ` [${machine.serialNo}]` : ""}`,
           ref: machine.bomKey, serialNo: machine.serialNo || "",
-          details: { machineId, itemId: pr.item?.id, handoverId: res.handover.id, kind: "owed", assignedDepartment: fromDepartment, description: text, itemCode: job.itemCode || undefined, qty: job.qty ?? undefined, reason: job.reason || undefined },
+          details: { machineId, itemId: pr.item?.id, handoverId: res.handover.id, kind: "owed", assignedDepartment: owedBy, raisedInDepartment: fromDepartment, description: text, itemCode: job.itemCode || undefined, qty: job.qty ?? undefined, reason: job.reason || undefined },
         });
       } else {
         saveFailed("Pending item", pr.error);

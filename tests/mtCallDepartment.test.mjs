@@ -63,10 +63,10 @@ test("main bell: a 'Department called' row per open call, per role (root cause 2
   const machines = [{ id: "7", bomKey: "M-10", serialNo: "SN-7" }];
   const forUser = (user) => C.calledBellNotifications({ items: ITEMS, user, settings: SETTINGS, machines });
   const sa = forUser(SUPER);
-  assert.deepEqual(sa.map((n) => n.id), ["dept_called-1", "dept_called-2", "dept_called-3"], "owed work and closed jobs are not calls");
+  assert.deepEqual(sa.map((n) => n.id), ["dept_called-1", "dept_called-2", "dept_called-3"], "BOM Outward parts (on the store To give list) and closed jobs are not calls");
   assert.ok(sa.every((n) => n.type === "dept_called"));
   assert.equal(sa[0].title, "Electrical called: M-10 · S/N SN-7", "machine found although its id is a string");
-  assert.match(sa[0].desc, /Gearbox noise · from Mechanical/);
+  assert.match(sa[0].desc, /Gearbox noise · From Mechanical/);   // 2026-12-31 (owner 17:23): who / from / when
   assert.equal(forUser(ADMIN_HEAD).length, 3, "Admin head: every department");
   assert.deepEqual(forUser(ELEC_STAFF).map((n) => n.id), ["dept_called-1"]);
   assert.deepEqual(forUser(TRIAL_HEAD_NO_DEPT).map((n) => n.id), ["dept_called-3"]);
@@ -98,6 +98,6 @@ test("wiring: MT bell + panel, staff list and main bell use the shared rule", ()
   assert.match(mt, /const myJobs\s+= calledJobsFor\(/, "staff list: assigned + headed departments");
   assert.ok((mt.match(/calledJobsFor\(/g) || []).length >= 3);
   const app = readSrc("src/app/App.jsx");
-  assert.match(app, /calledBellNotifications\(\{ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines \}\)/);
+  assert.match(app, /calledBellNotifications\(\{ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines, users: allUsers, isStore: [^}]+\}\)/);   // 2026-12-31: raiser names + Stores audience
   assert.match(readSrc("src/app/layout/NotificationPanel.jsx"), /dept_called:\s+\{ label: "Department called"/);
 });

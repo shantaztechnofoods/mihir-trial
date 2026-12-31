@@ -221,6 +221,11 @@
    "raw": 1105,
    "gz": 1112
   },
+  "chunk:jobWork": {
+   "kind": "shared",
+   "raw": 2070,
+   "gz": 1610
+  },
   "chunk:layers": {
    "kind": "vendor",
    "raw": 1671,
@@ -581,6 +586,11 @@
    "raw": 5906,
    "gz": 3143
   },
+  "src/modules/machine-tracker/RaiseIssueModal.jsx": {
+   "kind": "page",
+   "raw": 7447,
+   "gz": 3430
+  },
   "src/modules/machine-tracker/ReadyMachinesPopup.jsx": {
    "kind": "page",
    "raw": 3457,
@@ -635,6 +645,21 @@
    "kind": "page-css",
    "raw": 7122,
    "gz": 2761
+  },
+  "src/modules/pending-jobs/PendingWho.jsx": {
+   "kind": "page",
+   "raw": 2565,
+   "gz": 1810
+  },
+  "src/modules/pending-jobs/WorkToComplete.jsx": {
+   "kind": "page",
+   "raw": 3175,
+   "gz": 2042
+  },
+  "src/modules/pending-stock/StoreFreeParts.jsx": {
+   "kind": "page",
+   "raw": 3919,
+   "gz": 2255
   },
   "src/modules/pending-stock/index.js": {
    "kind": "page",

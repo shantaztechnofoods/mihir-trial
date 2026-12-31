@@ -4,16 +4,22 @@
 // given now. A part in stock has the EXISTING Issue now (onIssue = handleIssuePendingPart, gate canDo("outward","bom"),
 // same confirm step as Parts arrived); nothing is issued without the person pressing Confirm. Reuses the
 // .parts-arrived styles (pending-stock.css), so no new CSS. Show-only otherwise.
-import React, { useMemo, useState } from "react";
+import React, { lazy, Suspense, useMemo, useState } from "react";
 import { storeToGiveList, toGiveEmptyText } from "./storeToGive.js";
+import { isStoresFreeTextJob } from "./partsArrivedIssue.js";
+import { importWithReload } from "../../utils/lazyImport.js";
+import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
+// 2026-12-31 (owner 17:21 / 17:23): jobs assigned to Stores without an item code — own lazy chunk (size budget).
+const StoreFreeParts = lazy(() => importWithReload(() => import("./StoreFreeParts.jsx")).then((m) => ({ default: m.StoreFreeParts })));
 
-export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null }) {
+export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null, users = [], onReceive = null }) {
   const rows = useMemo(() => storeToGiveList({ jobs, machines, items }), [jobs, machines, items]);
   const [ask, setAsk] = useState(null);
   const [busy, setBusy] = useState(null);
   const canIssue = !!onIssue && canDo("outward", "bom");
   const readyN = rows.filter((r) => r.ready).length;
-  const emptyText = useMemo(() => toGiveEmptyText(jobs, rows), [jobs, rows]);   // 2026-12-31 (bug hunt B)
+  const freeN = useMemo(() => (Array.isArray(jobs) ? jobs : []).filter(isStoresFreeTextJob).length, [jobs]);
+  const emptyText = useMemo(() => (freeN && !rows.length ? "Parts asked for without an item code are listed below." : toGiveEmptyText(jobs, rows)), [jobs, rows, freeN]);   // 2026-12-31 (bug hunt B)
 
   const issue = async (r) => {
     setBusy(r.jobId);
@@ -83,6 +89,7 @@ export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = nu
           })}
         </ul>
       )}
+      {freeN > 0 && <SafeBoundary name="store-free-parts" label="Part missing — no item code" render={() => <Suspense fallback={null}><StoreFreeParts jobs={jobs} machines={machines} users={users} onReceive={onReceive} canDo={canDo} onToast={onToast} /></Suspense>} />}
     </section>
   );
 }

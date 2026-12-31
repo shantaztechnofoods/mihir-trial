@@ -4,7 +4,7 @@ import React, { useRef } from "react";
 import { CRITICAL_MODES, critModeOf, emptyPendingJob, flagField, normalizePendingJob, pendingRowIsComment } from "./pendingJobs.js";
 import { PartThumb } from "../../shared/ui/PartThumb.jsx";   // 2026-12-17 (owner 16:26, premium item 2): the owed part's photo on a saved part row
 
-export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b45309", addLabel = "+ Add pending job", disabled = false, mode = "job", renderVoice = null, allowComment = false, photoFor = null }) {
+export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b45309", addLabel = "+ Add pending job", disabled = false, mode = "job", renderVoice = null, allowComment = false, photoFor = null, renderWho = null }) {
   // mode "item" (BOM Outward → Add Pending Item): an item with a name, a
   // pending quantity and a Critical Yes / No choice; the free-text line is a
   // note. mode "job" (Finish & Transfer, Accept, Report Issue): unchanged.
@@ -19,6 +19,9 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
   const listId = "pending-job-codes";
   const inp = "min-w-0 w-full rounded-lg px-2.5 py-2 text-[12px] text-slate-800 outline-none";
   const bd = { background: "var(--surface-elevated)", border: `1px solid ${accent}66` };
+  // 2026-12-31 (owner 17:23) — Finish & Transfer passes renderWho (PendingWho.jsx, own lazy chunk): each pending row
+  // may be given to another department or to Stores. Not passed = no change (BOM Outward, Accept).
+  const whoPick = (r, i) => renderWho ? renderWho(i, r, (patch) => set(i, patch), { codes, inp, bd }) : null;
   // 2026-11-02 — Add Pending Item (BOM Outward) is a deliberately small form:
   // Item Name*, Quantity*, Critical Yes / No, an OPTIONAL part serial (never
   // required, not even for a Critical item) and Save. No item code, inventory
@@ -30,7 +33,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
         {list.map((r, i) => (r.saved && pendingRowIsComment(r)) ? (
           <div key={i} data-pending-item-saved data-pending-saved-type="comment" className="rounded-lg px-2.5 py-2 flex items-center gap-2"
                style={{ background: `${accent}0d`, border: `1px solid ${accent}40` }}>
-            <span className="text-[12.5px] font-bold text-slate-800 min-w-0 break-words">✓ 💬 {r.description.trim()}</span>
+            <span className="text-[12.5px] font-bold text-slate-800 min-w-0 break-words">✓ 💬 {r.description.trim()}{r.assignedDepartment ? ` · for ${r.assignedDepartment}` : ""}</span>
             <span className="ml-auto flex gap-1.5 flex-shrink-0">
               <button type="button" disabled={disabled} data-pending-item-edit onClick={() => set(i, { saved: false })}
                       className="text-[11px] font-bold text-slate-600 px-2 rounded-lg border border-slate-200" style={{ minHeight: 32 }}>Edit</button>
@@ -42,7 +45,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
           <div key={i} data-pending-item-saved data-pending-saved-type="part" className="rounded-lg px-2.5 py-2 flex items-center gap-2 flex-wrap"
                style={{ background: `${accent}0d`, border: `1px solid ${accent}40` }}>
             {photoFor && <PartThumb src={photoFor(r)} size={36} />}
-            <span className="text-[12px] font-bold text-slate-800">✓ {allowComment ? "📦 " : ""}{r.itemName.trim()} × {r.qty}</span>
+            <span className="text-[12px] font-bold text-slate-800">✓ {allowComment ? "📦 " : ""}{r.itemName.trim()} × {r.qty}{r.assignedDepartment ? ` · for ${r.assignedDepartment}` : ""}</span>
             <span className="text-[10px] font-bold px-2 py-0.5 rounded-full"
                   style={r.critical ? { background: "#dc26261a", color: "#dc2626" } : { background: "#15803d1a", color: "#15803d" }}>
               {r.critical ? "Critical" : "Not critical"}
@@ -76,6 +79,7 @@ export function PendingJobRows({ rows, onChange, inventory = [], accent = "#b453
                 })}
               </div>
             )}
+            {whoPick(r, i)}
             {pendingRowIsComment(r) ? (
               <>
                 {(() => {

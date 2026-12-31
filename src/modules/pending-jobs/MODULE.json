@@ -6,6 +6,7 @@
   "requiresCore": 1,
   "requiresShell": 7,
   "exports": [
+    "AssigneeOptions",
     "CRITICAL_MODES",
     "JobChecklistGroup",
     "JobDetailLines",
@@ -14,7 +15,13 @@
     "JobsDrawerHead",
     "MarkSelectedDoneBar",
     "PendingJobRows",
+    "PendingWho",
+    "STORES",
+    "STORES_LABEL",
+    "WorkToComplete",
     "arrivedPartLines",
+    "assigneeChoices",
+    "bellSeesJob",
     "bulkDoneDefaultNote",
     "callDepartmentsFor",
     "calledBellNotifications",
@@ -24,15 +31,20 @@
     "canActOnPendingJob",
     "cleanPendingJobs",
     "dbUnscopedBy",
+    "dedupeJobs",
     "emptyPendingJob",
     "fitToastTitle",
     "flagField",
     "holdingDepartment",
     "isCallAdmin",
+    "istStamp",
+    "jobByLine",
     "jobCanBulkDone",
     "jobCheckMeta",
     "jobCheckTitle",
+    "jobForText",
     "livePicks",
+    "looksLikePartMissing",
     "newReceiptKey",
     "normalizePendingJob",
     "owedPartLines",
@@ -47,7 +59,8 @@
     "runMarkSelectedDone",
     "sameId",
     "stockOfCode",
-    "togglePick"
+    "togglePick",
+    "workToComplete"
   ],
   "dependsOn": {
     "whatsapp": [
@@ -68,6 +81,7 @@
     "stores/pendingItemsStore.js"
   ],
   "shared": [
+    "shared/components/SafeBoundary.jsx",
     "shared/format.js",
     "shared/printFormat.js",
     "shared/ui/PartThumb.jsx"
@@ -80,6 +94,7 @@
       "utils/departmentHeads.js",
       "utils/handoverLogic.js",
       "utils/holdRule.js",
+      "utils/lazyImport.js",
       "utils/rackSlots.js",
       "utils/sameId.js",
       "utils/stockEntryUndo.js"

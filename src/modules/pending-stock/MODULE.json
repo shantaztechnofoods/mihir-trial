@@ -9,12 +9,17 @@
     "PendingPage",
     "StoreToGive",
     "isIssuableOwedJob",
+    "isStoresFreeTextJob",
     "isStoresOwedPart",
     "partsArrivedForIssue",
     "partsArrivedIssueBell",
     "storeToGiveList"
   ],
-  "dependsOn": {},
+  "dependsOn": {
+    "pending-jobs": [
+      "jobByLine"
+    ]
+  },
   "handlers": [
     "goToPage",
     "handleUpdateStock"
@@ -31,6 +36,7 @@
   ],
   "shared": [
     "shared/components/LeadIcon.jsx",
+    "shared/components/SafeBoundary.jsx",
     "shared/displayDay.js",
     "shared/format.js",
     "shared/machineStages.js",
@@ -43,6 +49,7 @@
     ],
     "utils": [
       "utils/inFlight.js",
+      "utils/lazyImport.js",
       "utils/pendingOrderStatus.js",
       "utils/safeList.js",
       "utils/settle.js"

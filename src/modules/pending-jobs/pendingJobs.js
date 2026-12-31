@@ -34,6 +34,7 @@ export const cleanPendingJobs = (rows) => (Array.isArray(rows) ? rows : []).map(
   .map((j) => pendingRowIsComment(j) ? ({
     description: j.description.trim(), itemCode: "", itemName: "", qty: null, reason: "",
     critical: false, partSerialNo: "", criticalChecks: null,
+    ...(j.assignedDepartment ? { assignedDepartment: j.assignedDepartment } : {}),   // 2026-12-31 (owner 17:23): who must do it
   }) : ({
     description: j.description.trim() || `Missing part: ${j.itemName.trim() || j.itemCode.trim()}${j.qty ? ` × ${j.qty}` : ""}`,
     itemCode: j.itemCode.trim(), itemName: j.itemName.trim(),
@@ -45,6 +46,7 @@ export const cleanPendingJobs = (rows) => (Array.isArray(rows) ? rows : []).map(
     criticalChecks: j.critical
       ? { mode: critModeOf(j), points: critModeOf(j) === "serial" ? [] : ((j.criticalChecks && Array.isArray(j.criticalChecks.points)) ? j.criticalChecks.points : []) }
       : null,
+    ...(j.assignedDepartment ? { assignedDepartment: j.assignedDepartment } : {}),   // 2026-12-31 (owner 17:23): who must do it
   }));
 
 // 2026-11-03 — Finish & Transfer and Accept use the same small Add Pending Item
