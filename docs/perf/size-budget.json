@@ -236,6 +236,11 @@
    "raw": 1346,
    "gz": 1287
   },
+  "chunk:ownerDept": {
+   "kind": "shared",
+   "raw": 5295,
+   "gz": 2575
+  },
   "chunk:phone-call": {
    "kind": "vendor",
    "raw": 4529,
