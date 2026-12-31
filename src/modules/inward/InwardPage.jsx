@@ -323,7 +323,7 @@ export function InwardPage({ items, handleUpdateStock, vendorList, onInwardCompl
                 )}
               </div>
               <div className="overflow-x-auto">
-                <table className="w-full">
+                <table className="w-full m-stack m-stack--inward">
                   <thead>
                     <tr className="border-b border-slate-200">
                       {["Date","Vendor","Code","Item","Qty","Notes"].map((h) => (

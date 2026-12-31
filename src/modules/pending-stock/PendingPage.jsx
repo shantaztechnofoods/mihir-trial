@@ -10,6 +10,7 @@ import { allocateStock, pendingLineKey, wholeUnitsForSerial } from "./pendingAll
 import { cleanRows } from "../../utils/safeList.js";
 import { displayDay } from "../../shared/displayDay.js";
 import "./pending-stock.css";
+import "./pendingPhone.css";   // 2026-12-31 (owner 09:46): missing-item rows as cards on a phone (UI only)
 import { PartsArrivedPanel } from "./PartsArrivedPanel.jsx";   // 2026-12-16: Parts arrived for machines — Issue now
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";
 import { toastIsBad } from "./toastTone.js";   // 2026-12-21 (owner 17:53, sweep fix 3)   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
@@ -670,7 +671,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
                     {/* Group header */}
                     <div className="px-5 py-4" style={{ background: "rgba(17,24,39,0.03)", borderBottom: "1px solid rgba(17,24,39,0.06)" }}>
-                      <div className="flex items-center gap-4 flex-wrap">
+                      <div className="ps-group-head flex items-center gap-4 flex-wrap">
                         {/* BOM badge */}
                         <div className="w-11 h-11 rounded-xl flex items-center justify-center text-[11px] font-black text-slate-900 flex-shrink-0"
                              style={{ background: (bom?.color || "#D97706") + "22", border: `1px solid ${(bom?.color || "#D97706")}50` }}>
@@ -678,7 +679,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                         </div>
 
                         {/* Machine identity */}
-                        <div className="flex-1 min-w-0">
+                        <div className="ps-ident flex-1 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-sm font-bold text-slate-900">{group.bomLabel}</span>
                             {group.serialNo && (
@@ -704,7 +705,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
                         </div>
 
                         {/* Actions */}
-                        <div className="flex items-center gap-2 flex-shrink-0">
+                        <div className="ps-actions flex items-center gap-2 flex-shrink-0">
                           {gCanN > 0 && canDo("pending","fulfill") && (
                             <button onClick={() => openGiveAllForGroup(group)}
                                     className="text-[10px] font-bold text-slate-900 px-3 py-1.5 rounded-lg border transition-all whitespace-nowrap"
@@ -722,7 +723,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
 
                     {/* Items table */}
                     <div className="overflow-x-auto">
-                      <table className="w-full">
+                      <table className="w-full m-stack m-stack--pending">
                         <thead>
                           <tr className="border-b border-slate-200">
                             {["Code", "Missing Item", "Required", "Available", "Pending Qty", "Status", "Action"].map((h) => (

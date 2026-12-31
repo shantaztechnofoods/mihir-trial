@@ -18,7 +18,7 @@ import { OrgStep } from "../../shared/ui/OrgLayout.jsx"; import { BomEditTabs, B
 import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
-import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
+import { applyIssueQtyInput } from "./issueQtyInput.js"; import { IssueQtyStep } from "./IssueQtyStep.jsx"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
 import { issueUnits } from "./issueUnits.js"; import { BomUnitsFixed } from "./BomUnitsFixed.jsx"; import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId, closeBomAttempt } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 
 export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, userKey = "", onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
@@ -259,7 +259,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
   const rightCats = categories.filter((c) => c === "Electrical");
 
   const colHeader = (
-    <div className="sticky top-0 z-10 grid gap-0 px-3 sm:px-6 py-2.5 text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] sm:tracking-[0.16em]"
+    <div className="bom-colhead sticky top-0 z-10 grid gap-0 px-3 sm:px-6 py-2.5 text-[10px] font-medium text-slate-500 uppercase tracking-[0.08em] sm:tracking-[0.16em]"
          style={{ gridTemplateColumns: "var(--bom-cols)", background: "#f8f9fb", borderBottom: "1px solid rgba(17,24,39,0.08)" }}>
       <div /><div>Item / Code</div>
       <div className="text-right">Have</div>
@@ -295,10 +295,10 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
           const partialFill = item.available > 0 && item.available < item.required ? (item.available / item.required) * 100 : 0;
           return (
             <div key={item.code}
-                 className={`grid gap-0 items-center px-3 sm:px-6 py-2 border-b border-slate-200 transition-all hover:bg-transparent ${!rowChecked ? "opacity-35" : ""}`}
+                 data-status={item.status} className={`bom-line grid gap-0 items-center px-3 sm:px-6 py-2 border-b border-slate-200 transition-all hover:bg-transparent ${!rowChecked ? "opacity-35" : ""}`}
                  style={{ gridTemplateColumns: "var(--bom-cols)", background: rowChecked && item.status !== "green" ? `${sc}07` : "" }}>
-              <div><input type="checkbox" checked={rowChecked} onChange={(e) => setChecked((p) => ({ ...p, [item.code]: e.target.checked }))} className="accent-blue-500 w-3.5 h-3.5" /></div>
-              <div className="min-w-0 pr-3">
+              <label className="bom-chk"><input type="checkbox" aria-label={`Issue ${item.name}`} checked={rowChecked} onChange={(e) => setChecked((p) => ({ ...p, [item.code]: e.target.checked }))} className="accent-blue-500 w-3.5 h-3.5" /></label>
+              <div className="bom-name min-w-0 pr-3">
                 <div className="flex items-center gap-1.5">
                   <div className="w-1.5 h-1.5 rounded-full flex-shrink-0" style={{ background: sc }} />
                   <span className="text-[11px] font-semibold text-slate-900 truncate">{item.name}</span>
@@ -312,15 +312,15 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
                   )}
                 </div>
               </div>
-              <div className="text-right">
+              <div className="bom-have text-right" data-label="Have">
                 <span className="text-[11px] font-bold font-mono" style={{ color: sc, fontFamily:"'Inter',system-ui,sans-serif" }}>{item.available}</span>
                 <div className="text-[9px] text-slate-600">{item.unit}</div>
               </div>
-              <div className="text-right">
+              <div className="bom-need text-right" data-label="Need">
                 <span className="text-[11px] font-bold font-mono text-slate-500" style={{ fontFamily:"'Inter',system-ui,sans-serif" }}>{item.required}</span>
                 <div className="text-[9px] text-slate-600">{item.unit}</div>
               </div>
-              <div className="flex justify-end pr-2">
+              <div className="bom-qty flex justify-end pr-2">
                 {/* onWheel blurs on purpose. A focused number input changes its
                     value on wheel scroll, and this one sits in a long scrolling
                     list, under modals that do not trap focus, on tablets where
@@ -328,16 +328,16 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
                     away without anyone touching it, and `parseInt("") || 0`
                     turns an emptied field into a committed zero. Blurring means
                     scrolling scrolls and typing types. */}
-                <div data-issue-qty={item.code} className="flex flex-col items-end">
-                <input type="number" min="0" step="any" max={item.available} value={item.issueQty}
+                <div data-issue-qty={item.code} className="flex flex-col items-end"><div className="bom-qty-row"><IssueQtyStep dir={-1} item={item} on={rowChecked} setQ={setIssueQtys} setErr={setIssueQtyErr} />
+                <input type="number" inputMode="decimal" min="0" step="any" max={item.available} value={item.issueQty}
                        onChange={(e) => applyIssueQtyInput(e.target.value, item, setIssueQtys, setIssueQtyErr)}
                        onWheel={(e) => e.currentTarget.blur()}
                        disabled={!rowChecked}
                        className="w-full max-w-[58px] bg-slate-50 border rounded-lg px-2 py-1 text-xs text-slate-900 outline-none text-right modal-input disabled:opacity-30 transition-colors"
                        style={{ fontFamily:"'Inter',system-ui,sans-serif", borderColor: rowChecked && item.overQty > 0 ? "rgba(251,191,36,0.55)" : rowChecked && item.issueQty < item.required ? "rgba(217, 119, 6,0.45)" : "rgba(17,24,39,0.10)" }} />
-                {issueQtyErr[item.code] && <div role="alert" className="text-[9px] font-semibold text-red-600 mt-0.5 text-right leading-tight max-w-[140px]">{issueQtyErr[item.code]}</div>}</div>
+                <IssueQtyStep dir={1} item={item} on={rowChecked} setQ={setIssueQtys} setErr={setIssueQtyErr} /></div>{issueQtyErr[item.code] && <div role="alert" className="text-[9px] font-semibold text-red-600 mt-0.5 text-right leading-tight max-w-[140px]">{issueQtyErr[item.code]}</div>}</div>
               </div>
-              <div className="text-right pr-4">
+              <div className="bom-pend text-right pr-4">
                 {item.overQty > 0
                   ? <><span className="text-[11px] font-bold font-mono" style={{color:"#b45309",fontFamily:"'Inter',system-ui,sans-serif"}}>+{item.overQty}</span><div className="text-[9px] font-bold" style={{color:"#b45309"}}>over</div></>
                   : item.pendingQty > 0
@@ -799,7 +799,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
             </span>
           )}
           {/* Units stepper — a machine set is always one machine. */}
-          {serialUnitsFixed && <BomUnitsFixed />}{!rackSet && !serialUnitsFixed && (
+          <div className="bom-head-acts contents">{serialUnitsFixed && <BomUnitsFixed />}{!rackSet && !serialUnitsFixed && (
           <div className="flex items-center gap-2 px-3 py-2 rounded-xl" style={{ background: "rgba(17,24,39,0.04)", border: "1px solid rgba(17,24,39,0.10)" }}>
             <span className="text-[10px] text-slate-400 mr-1">Units</span>
             <button onClick={() => onUnitsChange(Math.max(1, units - 1))} className="w-6 h-6 rounded text-sm font-bold text-slate-600 hover:text-slate-900 hover:bg-white/10 transition-all">−</button>
@@ -825,7 +825,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
             {editMode ? "✕ Cancel" : "✏️ Edit BOM"}
           </button>
           )}
-          <button onClick={closeDrawer} className="text-slate-500 hover:text-slate-900 text-[11px] font-bold px-3 py-1.5 rounded-lg hover:bg-slate-50 border border-slate-200 transition-all">✕ Close</button>
+          <button onClick={closeDrawer} className="text-slate-500 hover:text-slate-900 text-[11px] font-bold px-3 py-1.5 rounded-lg hover:bg-slate-50 border border-slate-200 transition-all">✕ Close</button></div>
         </div>
 
         {showCostPanel && (
@@ -836,13 +836,13 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
 
         {/* Search + filter bar */}
         {!editMode && (
-          <div className="flex items-center gap-2 px-4 sm:px-6 pb-4 flex-wrap">
+          <div className="bom-filter-bar flex items-center gap-2 px-4 sm:px-6 pb-4 flex-wrap">
             <div className="relative flex-1 min-w-[180px]">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-600 text-xs"><Glyph e="🔍" size={14} /></span>
               <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search items, codes..."
                      className="w-full bg-slate-50 border border-slate-200 rounded-lg pl-7 pr-3 py-1.5 text-xs text-slate-700 placeholder-slate-400 outline-none focus:border-blue-500/30" />
             </div>
-            {["all","green","orange","red"].map((f) => (
+            <div className="bom-chips contents">{["all","green","orange","red"].map((f) => (
               <button key={f} onClick={() => setFilterStatus(f)}
                       className="text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all"
                       style={ filterStatus === f
@@ -852,7 +852,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
               </button>
             ))}
             <button onClick={() => { const all = {}; enriched.forEach(i => { all[i.code] = true; }); setChecked(all); }} className="text-[10px] text-blue-400 font-bold px-2 py-1.5 hover:text-blue-300 transition-all">✓ All</button>
-            <button onClick={() => setChecked({})} className="text-[10px] text-slate-500 font-bold px-2 py-1.5 hover:text-slate-500 transition-all">✗ None</button>
+            <button onClick={() => setChecked({})} className="text-[10px] text-slate-500 font-bold px-2 py-1.5 hover:text-slate-500 transition-all">✗ None</button></div>
           </div>
         )}
       </div>
@@ -1239,7 +1239,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
               inline panel that used to live here was moved out so the
               confirmation is impossible to miss and the summary bar stays
               focused on quantities + the issue action. */}
-          <div className="px-4 sm:px-6 pt-3">
+          <div className="bom-sum-top px-4 sm:px-6 pt-3">
             <input value={issueNote} onChange={(e) => setIssueNote(e.target.value)}
                    placeholder="Issue reference / note (optional)..."
                    className="w-full bg-slate-50 border border-slate-200 rounded-lg px-4 py-2 text-xs text-slate-700 placeholder-slate-400 outline-none focus:border-blue-500/30" />
@@ -1294,9 +1294,9 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
               </div>
             </div>
           )}
-          <div className="flex items-center gap-x-4 gap-y-2.5 px-4 sm:px-6 py-3 flex-wrap">
+          <div className="bom-sum-row flex items-center gap-x-4 gap-y-2.5 px-4 sm:px-6 py-3 flex-wrap">
             {/* Pills */}
-            <div className="flex items-center gap-x-3 gap-y-1 flex-1 basis-full sm:basis-auto flex-wrap text-[11px]">
+            <div className="bom-sum-pills flex items-center gap-x-3 gap-y-1 flex-1 basis-full sm:basis-auto flex-wrap text-[11px]">
               <span className="text-slate-500"><span className="font-black text-slate-900">{checkedE.length}</span> selected</span>
               <span className="text-slate-700">·</span>
               <span className="text-slate-400">Issuing <span className="font-black text-green-400">{totalIssuing}</span> units</span>
@@ -1313,7 +1313,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
                 <span className="text-red-400 font-bold">{countOf(missingN, "item")} fully missing</span></>
               )}
             </div>
-            <button onClick={closeDrawer} className="text-xs font-bold text-slate-500 px-4 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Cancel</button>
+            <button onClick={closeDrawer} className="bom-sum-cancel text-xs font-bold text-slate-500 px-4 py-2.5 rounded-xl border border-slate-200 hover:text-slate-900 hover:border-white/20 transition-all">Cancel</button>
             {!canIssueStock ? (
               <span data-issue-locked className="text-[11px] font-bold text-slate-500">
                 {canDo("outward", "bom") ? "To issue stock, close this and use Open BOM (Issue) with a serial number." : "You do not have permission to issue stock."}
@@ -1331,12 +1331,12 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
                         }
                       }}
                       disabled={!canSubmit}
-                      className="text-xs font-black px-6 py-2.5 rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                      className="bom-sum-issue text-xs font-black px-6 py-2.5 rounded-xl border transition-all disabled:opacity-40 disabled:cursor-not-allowed"
                       style={{ background: canSubmit ? "#2640B0" : "#9ca3af", color: "#ffffff", boxShadow: canSubmit ? "0 1px 2px rgba(17,24,39,0.14)" : "none", borderColor: "transparent" }}>
                 <LeadIcon e="📤" />Issue Stock
               </button>
             ) : (
-              <div className="flex items-center gap-2">
+              <div className="bom-sum-confirm flex items-center gap-2">
                 {hasOverIssue
                   ? <span className="text-[10px] font-bold" style={{color:"#b45309"}}><LeadIcon e="⚠" />Confirm over-issue?</span>
                   : <span className="text-[10px] font-bold text-amber-700">Confirm issue?</span>

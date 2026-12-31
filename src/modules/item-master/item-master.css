@@ -118,3 +118,19 @@ html[data-theme="dark"] .im-idle { background: rgba(148, 163, 184, .12); color: 
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+
+/* 2026-12-31 (owner 09:46, mobile-friendly operators): on a phone the five summary tiles took almost two
+   screens before the first item. Same five tiles, same numbers, same tap on Idle stock — just compact:
+   three per row, smaller padding, so the item list and search start on the first screen. UI only. */
+@media (max-width: 767.98px) {
+  .im-metrics { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: 8px !important; }
+  .im-metrics .kpi-tile { padding: 10px 10px 10px 12px !important; border-radius: 16px !important; min-height: 0 !important; }
+  .im-metrics .kpi-tile > div:first-child { margin-bottom: 4px; gap: 4px; }
+  .im-metrics .kpi-tile > div:first-child > div:first-child { font-size: 12px !important; letter-spacing: 0.02em !important; line-height: 1.25; text-transform: none !important; }
+  .im-metrics .kpi-tile > div:first-child > div:last-child { width: 26px !important; height: 26px !important; border-radius: 8px !important; }
+  .im-metrics .kpi-tile > div:first-child > div:last-child svg { width: 14px; height: 14px; }
+  .im-metrics .kpi-value { font-size: 22px !important; }
+  .im-metrics .kpi-tile > div:nth-child(3) { font-size: 12px !important; margin-top: 2px; }
+  .im-metrics .kpi-tile > div:last-child:not(:first-child):not(.kpi-value) { margin-top: 6px !important; }
+  .im-metrics > button { min-height: 44px; }
+}

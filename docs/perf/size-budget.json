@@ -561,6 +561,16 @@
    "raw": 89225,
    "gz": 20617
   },
+  "src/modules/outward/outwardPhone.js": {
+   "kind": "page",
+   "raw": 1068,
+   "gz": 1088
+  },
+  "src/modules/outward/outwardPhone.js.css": {
+   "kind": "page-css",
+   "raw": 7122,
+   "gz": 2761
+  },
   "src/modules/pending-stock/index.js": {
    "kind": "page",
    "raw": 34967,

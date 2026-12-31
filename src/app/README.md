@@ -9,6 +9,7 @@ The shell every module plugs into. Full map and rules: `docs/ARCHITECTURE.md`.
 | `loadApp.js` | `loadApp()` / `prefetchApp()` — the signed-in app (`App.jsx` + every module) is one on-demand chunk; `src/main.jsx` shows the login without it |
 | `loginBoot.jsx` | build-time only: renders `LoginPage` to static HTML for `index.html` (`scripts/vite-login-boot.mjs`) |
 | `layout/navItems.js` | the sidebar nav ids (the regression test checks all 16) |
+| `layout/mobileTabs.js` | 2026-12-31 — `withSpareTabs`: the phone bottom bar fills spare places (fewer than 4 page tabs) with Items / Inward / Pending for pages the login may open; add only |
 | `layout/Sidebar.jsx`, `layout/GlobalSearch.jsx`, `layout/NotificationPanel.jsx` | the frame around every page |
 | `constants.js` | `ROLE_CONFIG` |
 | `demoData.js` | local-mode demo data (only with `VITE_ALLOW_DEMO=true` and no Supabase) |

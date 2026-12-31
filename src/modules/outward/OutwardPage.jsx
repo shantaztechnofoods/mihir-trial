@@ -21,6 +21,7 @@ import { archivedBomEntries } from "../../utils/archive.js";
 import { failReason } from "../../utils/failMessage.js";
 import SuccessTick from "../../shared/ui/SuccessTick.jsx";
 import "./outward.css";
+import("./outwardPhone.js");   // 2026-12-31 (owner 09:46): phone-only styles, loaded on demand as their own small CSS file (UI only)
 import UndoEntryControl, { UndoneNote } from "../../shared/components/UndoEntryControl.jsx";
 import { isEntryUndone } from "../../utils/stockEntryUndo.js";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
@@ -1312,7 +1313,7 @@ export function OutwardPage({ items, handleUpdateStock, bomDefs, onUpdateBOM, on
           <div className="section-card p-5">
             <SectionHeader><LeadIcon e="📋" />Outward History</SectionHeader>
             <div className="overflow-x-auto">
-              <table className="w-full">
+              <table className="w-full m-stack m-stack--outward">
                 <thead><tr className="border-b border-slate-200">
                   {["Date","Type","Ref","Details","Qty","Note"].map((h) => (
                     <th key={h} className="text-left text-[10px] font-bold text-slate-600 uppercase tracking-wide px-4 py-2">{h}</th>

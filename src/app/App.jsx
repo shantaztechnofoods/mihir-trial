@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from "react";
 // Navigation icons. Named imports so the bundler keeps only these sixteen.
 import { LayoutDashboard, ArrowUpFromLine, RefreshCw, Wrench, Menu, MessageCircle } from "lucide-react";
+import { withSpareTabs } from "./layout/mobileTabs.js";   // 2026-12-31 (owner 09:46): phone bottom bar fills spare places with Items / Inward / Pending
 import { useAuth } from "../auth/AuthContext.jsx";
 // Migration 029 — list employees + save their department assignments.
 // Migration 030 — fetchDeptRoster reads a minimal view that bypasses the
@@ -2033,18 +2034,18 @@ export default function App() {
       {navItems.filter((item) => canOpenPage(item.id)).length > 1 && (
       <nav aria-label="Quick navigation" className="mobile-tabbar md:hidden fixed bottom-0 left-0 right-0 z-50 flex items-stretch justify-around pt-1.5 px-1 no-print"
            style={{ background: "var(--surface-card)", borderTop: "1px solid var(--border-subtle)", boxShadow: "0 -2px 8px rgba(0,0,0,0.06)" }}>
-        {[
+        {withSpareTabs([
           { id: "dashboard", Icon: LayoutDashboard, label: "Home" },
           { id: "machines",  Icon: Wrench,          label: "Machines" },
           { id: "outward",   Icon: ArrowUpFromLine, label: "Outward" },
           { id: "pipeline",  Icon: RefreshCw,       label: "Pipeline" },
           { id: "whatsapp",  Icon: MessageCircle,   label: "WhatsApp" },
-        ].filter((item) => canOpenPage(item.id)).map((item) => {
+        ].filter((item) => canOpenPage(item.id)), canOpenPage).map((item) => {   /* 2026-12-31: withSpareTabs adds Items / Inward / Pending when the bar has spare room (mobileTabs.js) */
           const on = activePage === item.id;
           return (
             <button key={item.id} onClick={() => { setActivePage(item.id); setMobileNavOpen(false); }}
               aria-current={on ? "page" : undefined}
-              className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10.5px] font-semibold transition-colors"
+              className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[12px] font-semibold transition-colors"
               style={{ color: on ? "var(--brand)" : "var(--text-dim)", background: on ? "rgba(var(--brand-rgb), 0.06)" : "transparent", minHeight: 48 }}>
               <item.Icon size={20} strokeWidth={on ? 2.4 : 2} aria-hidden="true" />
               <span>{item.label}</span>
@@ -2053,7 +2054,7 @@ export default function App() {
         })}
         {/* fix/ui-a11y-hunt-17dec (WCAG 2.5.3): the name starts with the visible word "More" (was "All pages"). */}
         <button onClick={() => setMobileNavOpen(true)} aria-label="More pages" data-nav-more=""
-          className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10.5px] font-semibold"
+          className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[12px] font-semibold"
           style={{ color: "var(--text-dim)", minHeight: 48 }}>
           <Menu size={20} aria-hidden="true" />
           <span>More</span>

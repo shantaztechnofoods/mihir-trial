@@ -23,6 +23,7 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `atomicIssue.js` | 32 — BOM issue as ONE atomic database save with a retry key (migration 116, 2026-12-21): stock + outward row + shortfall rows together; false = local / no 116 → the old one-by-one moves |
 | `issueUnits.js` + `BomUnitsFixed.jsx` | 15 + 18 — 1 serial = 1 machine (2026-12-24, owner ~15:40): with a serial or a rack set the issue units are 1 (required = qty × units); the drawer shows "Units 1 · 1 serial = 1 machine" in place of the stepper; planning without a serial keeps the stepper |
 | `issueQtyInput.js` | 20 — BOM issue box: negative / decimal-Nos / too-large value → inline error instead of a silent 0 (2026-12-07) |
+| `issueQtyStep.js` | 2026-12-31 — pure maths of the phone - / + steppers: step 1, never below 0, capped at stock (decimal units too); tested in `tests/issueQtyStep.test.mjs` |
 | `rackZeroLines.js` | 41 — rack BOM issue: in-stock parts typed as 0 are listed before confirming (`rackZeroLines`, `rackZeroGate`, owner 2026-12-11 11:47, item 8) |
 | `RackZeroWarn.jsx` | 36 — the "parts set to 0" warning shown by `doIssue` (Go back and fix / Issue anyway) |
 | `pickList.js` | 76 — READ-ONLY pick list rules: `buildPickList` (qty × units, photo, location), `splitLocation`, natural rack → place → code order, `groupByRack` (idea 6, 2026-12-11) |
@@ -35,6 +36,7 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `BomJoinPairField.jsx` | `BomJoinPairSelect` (Create BOM picker) and `BomJoinPairStep` (BOM edit → Linked machines, "Save pairing"). |
 | `SerialBackGuard.jsx` | `SerialBackGuard` — phone Back on Outward's "Enter serial" sheet (shared `useBackGuard` + `DiscardEntryConfirm`), loaded through `outward/lazyBom.jsx` so BackGuard stays out of the Outward page chunk (MT audit M1, 2026-12-23). |
 | `BomPickList.jsx` | 90 — "Pick list" button in the BOM drawer header + overlay (portal on body): photo, code, name, qty, location, tap to tick (local only, never saved); `bomPickList.css` prints only the list |
+| `IssueQtyStep.jsx` | 2026-12-31 (owner 09:46, mobile-friendly) — phone-only - / + button beside a BOM issue line's Issue box; same `applyIssueQtyInput` as typing; `src/modules/outward/bomIssuePhone.css` (imported by `OutwardPage.jsx`, the only page that opens the drawer) draws the lines as cards below 768 px and the two-row sticky footer |
 | `bomCostText.js` | `pricesMissingText` — the drawer cost button says "₹… · N prices missing" (amber), 2026-12-17 owner 14:04 (layout batch 3 item 5; same batch: "Save trial report" right after step 3, one close control in edit mode — `tests/e2e/bom-trial-phone.mjs`) |
 | `OutwardSaveGuard.jsx` | 74 — 2026-12-07 guard (hunt finding 1): BOMDrawer waits for the outward_log save and stays open with a red "Not saved — retry" until it is saved |
 | `handlers.js` | 249 |
