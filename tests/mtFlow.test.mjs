@@ -115,7 +115,7 @@ test("Factory line v2: one solid track, every non-zero problem chip, same counts
   assert.match(src, /if \(b\.late\) chips\.push\(\["late"/, "late chip — shown next to on hold, not instead of it");
   assert.match(src, /mtl-chip is-coming/, "+N coming beside the count");
   assert.match(src, /data-mtf-stage=\{b\.key\} data-mtf-n=\{b\.n\} data-dept-chip=\{chip && b\.dept \? b\.dept : undefined\} aria-pressed=\{on\}/, "same data hooks + aria-pressed");
-  assert.match(src, /factoryStages\(\{ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease \}\)/, "counts from the same rule");
+  assert.match(src, /factoryStages\(\{ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, deptOf \}\)/, "counts from the same rule (2026-12-31 rule 53: + the owner department)");
   assert.match(src, /IntersectionObserver/, "the flow pauses off screen");
   assert.match(src, /moving && visible && inView/);
   assert.ok(!/mtl-st-load/.test(src + css), "no per-station load bars (simpler variant shipped)");

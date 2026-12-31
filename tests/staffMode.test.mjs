@@ -42,7 +42,7 @@ test("staff dashboard: department header, the four sections, and no-department m
   // strict filter: my departments only; a rack-parked hand-over is not mine to accept
   assert.match(mp, /const toAccept\s*=\s*askableHandovers\.filter\(\(h\) => myDepartments\.includes\(h\.toDepartment\)\);/);
   assert.match(mp, /const askableHandovers\s*=\s*pendingHandovers\.filter\(\(h\) => !isAwaitingRelease\(h\)\);/);
-  assert.match(mp, /const myWorking = startedAll\.filter\(\(m\) => m\.status !== "completed" && !m\.pendingHandoverId && inMyDept\(m\)\);/);
+  assert.match(mp, /const myWorking = startedAll\.filter\(\(m\) => m\.status !== "completed" && !m\.pendingHandoverId && inMyDept\(m\)\n    && !isSentAhead\(pendingHandoverOf\(m, handovers\), isAwaitingRelease\)\);/);
   // 2026-12-14 (owner 11:57): the same open-job + my-department rule, now shared (calledJobs.js), plus headed departments.
   assert.match(mp, /const myJobs\s*=\s*calledJobsFor\(\{ items: pendingHandoverItems, user: currentUser, departments: \[\.\.\.myDepartments, \.\.\.headDepartments\] \}\);/);
 });

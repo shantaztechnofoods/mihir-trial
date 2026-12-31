@@ -29,6 +29,7 @@ import { readyAtOf, isReadyMachine } from "./readyPopup.js";
 import { isReadyNow } from "./readyRule.js";   // 2026-12-24 (leftovers 3): the ONE Ready rule
 import { readDeptWorkflowSettings, machineDeptTimer, localDateKey } from "./handoverLogic.js";
 import { toIstIsoDate } from "./vendorOnTime.js";
+import { ownerDeptResolver } from "./ownerDept.js";   // 2026-12-31 (owner 10:13, rule 53): the one owner-department rule
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const list = (v) => (Array.isArray(v) ? v.filter(Boolean) : null);
@@ -84,8 +85,9 @@ export function lateNow({ machineLog, handovers, pendingHandoverItems, settings,
   const { delayed } = productionOverview({ machineLog, handovers, pendingHandoverItems, settings, now, isOpenJob });
   const wf = readDeptWorkflowSettings(settings || {});
   const byDept = new Map();
+  const ownerOf = ownerDeptResolver(handovers);   // 2026-12-31 (rule 53): the worst department is the OWNER department
   for (const m of delayed) {
-    const dept = m.currentDepartment || m.stage;
+    const dept = ownerOf(m);
     const cfg = (m.deptDurations && m.deptDurations[dept]) || (wf.dept_durations || {})[dept];
     const over = machineDeptTimer(m, (cfg && cfg.minutes) || 0, now).overrunMinutes || 0;
     const row = byDept.get(dept) || { dept, count: 0, overrun: 0 };
