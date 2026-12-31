@@ -381,6 +381,11 @@
    "raw": 470617,
    "gz": 83604
   },
+  "src/app/layout/GlobalSearch.jsx": {
+   "kind": "page",
+   "raw": 14543,
+   "gz": 6116
+  },
   "src/app/layout/NotificationPanel.jsx": {
    "kind": "page",
    "raw": 5387,

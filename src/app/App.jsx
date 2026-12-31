@@ -64,13 +64,12 @@ import { loadCharts } from "../shared/components/LazyCharts.jsx";
 import { importWithReload } from "../utils/lazyImport.js";
 import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
 import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inventoryData, vendors } from "./demoData.js";
-import { GlobalSearch } from "./layout/GlobalSearch.jsx";
 import { navItems } from "./layout/navItems.js";
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
-import { AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, NotificationPanel, prefetchPage, prefetchPagesWhenIdle, saveDataConnection } from "./lazyPages.js";   // NotificationPanel: lazy since 2026-12-24 (leftover C)
+import { GlobalSearch, AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, NotificationPanel, prefetchPage, prefetchPagesWhenIdle, saveDataConnection } from "./lazyPages.js";   // NotificationPanel: lazy since 2026-12-24 (leftover C)
 import { waDispatch, waReadSeen, waUnreadCount } from "../modules/whatsapp/index.js";
 import { createSettingsHandlers } from "../modules/settings/handlers.js";
 import { createOrderPipelineHandlers } from "../modules/order-pipeline/handlers.js";
@@ -1814,6 +1813,7 @@ export default function App() {
       {/* ── Global overlays ── */}
       {showSearch && (
         <SafeBoundary name="global-search" label="search" overlay onClose={() => setShowSearch(false)}>
+        <React.Suspense fallback={null}>
         <GlobalSearch
           items={items} pos={pos} vendorList={vendorList} machineLog={machineLog}
           canOpen={canOpenPage} currency={settings?.currency}
@@ -1827,6 +1827,7 @@ export default function App() {
           onClose={() => setShowSearch(false)}
           onNavigate={(page) => { openPageIfAllowed(page); setMobileNavOpen(false); }}
         />
+        </React.Suspense>
         </SafeBoundary>
       )}
       {showNotifs && (
