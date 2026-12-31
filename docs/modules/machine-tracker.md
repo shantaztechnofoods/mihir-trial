@@ -7,6 +7,7 @@ line numbers drift — re-check with `scripts/code-map.sh --handlers`. Anything 
 - Production flow after BOM issue: Production Rack View, Active Builds, stages Rack → Assembly → Mechanical → Electrical → Trial → Ready.
 - Finish & Transfer, Accept (signature + team), ON HOLD, sender pull-back, during-work checklists, attachments, ratings.
 - Trial groups and paired-BOM joins, Dispatch + gate pass, critical-serial correction, staff My Dashboard / My work today, Ready popup.
+- "What to do now" for Admin / Production Head (2026-12-31, owner 15:08; display only): six boxes On hold · Accept late · On rack · Problems · Parts missing · Late from the page's own lists; each machine with what / who / since / what to do + one button to the existing sheet (`adminPreview.js`, `AdminPreview.jsx`, own chunk via `mtFlowLazy.jsx`).
 
 ## Key files
 124 tracked files (largest and rule/handler files shown; full list in the folder README):
@@ -90,6 +91,8 @@ From MODULE.json: `src/stores/attachmentsStore.js`, `src/stores/checklistsStore.
 - "Part received" on a Stores part is shown to the department HOLDING the machine too — that is the server rule
   `pending_can_act` (058) and the owner's 2026-12-07 restore; pinned by `tests/mtPartReceivedOwner.test.mjs` (audit m11).
 - The BOM "Enter serial" sheet (Outward, embedded here) closes on Esc / backdrop / phone Back (`tests/e2e/bom-serial-sheet.mjs`, audit M1).
+
+- The Machine Tracker page chunk is at its gzip budget: new screens go in their own lazy chunk; the Ready popup is its own chunk since 2026-12-31 (`src/app/lazyPages.js`) — do not import it back through `index.js` in the app shell. "What to do now" duplicates Needs action's `acts` text on purpose (same openers, same gates).
 
 ## Common mistakes
 - Editing any line without the owner's quoted yes.

@@ -172,5 +172,8 @@ test("offline: a loader that already loaded (shared chunk) is still tried; an un
   const pages = read("src/app/lazyPages.js");
   assert.match(pages, /history:\s+loadReportsModule,/);
   assert.match(pages, /reports:\s+loadReportsModule,/);
-  assert.match(pages, /ReadyMachinesPopup = lazyWithOfflineRetry\(\(\) => importWithReload\(loaders\.machines\)/);
+  // 2026-12-31: the Ready popup is its own chunk; its loader is still ONE module-level function (never an inline arrow),
+  // so once it has loaded the offline rule above still tries it
+  assert.match(pages, /^const loadReadyPopup = \(\) => import\("\.\.\/modules\/machine-tracker\/ReadyMachinesPopup\.jsx"\);$/m);
+  assert.match(pages, /ReadyMachinesPopup = lazyWithOfflineRetry\(\(\) => importWithReload\(loadReadyPopup\)/);
 });

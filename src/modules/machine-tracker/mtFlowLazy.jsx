@@ -41,3 +41,13 @@ export function FilterBar(props) {
     <Suspense fallback={<div className="mtf-fbar mtf-wait" aria-hidden="true" />}><LazyFilterBar {...props} /></Suspense>
   )} />;
 }
+// 2026-12-31 15:08 (owner: "कहाँ पे मुझे कौन सी मशीन पे एक्शन लेना है, क्या करना है ... अच्छे से प्रीव्यू"): "What to do now" for Admin /
+// Production Head — its own on-demand chunk (AdminPreview.jsx), fetched at once so it paints with the board; the same-size
+// placeholder (.adp-wait, src/mt-flow.css) holds its place while it loads (no layout shift). Same props as Needs action.
+const adpLoad = () => importWithReload(() => import("./AdminPreview.jsx")); adpLoad().catch(() => null);
+const LazyAdp = lazy(adpLoad);
+export function AdminPreview(props) {
+  return <SafeBoundary name="mt-admin-preview" label="What to do now" render={() => (
+    <Suspense fallback={<section className="adp adp-wait" aria-busy="true" aria-label="What to do now loading" />}><LazyAdp {...props} /></Suspense>
+  )} />;
+}
