@@ -1,20 +1,22 @@
 // SHANTAZ ERP — "Why is this part not issued?" (owner 2026-12-31 17:04). Shown by BOMDrawer's doIssue before any
 // stock moves when a short or unticked line has no reason yet (bomWhy.js). Each line: Not in stock / Ordered /
-// Wrong part / Other (+ words). "Go back" closes it; "Save reasons and issue" hands the reasons back and doIssue
-// runs again unchanged. Loaded on demand (bomWhyLazy.jsx) so the BOM chunk stays inside its size budget; the reason
+// Wrong part / Other (+ words). "Go back" closes it; "Save reasons and issue" stores the reasons in the drawer's
+// ref (ask.ref) and runs the drawer's doIssue (ask.run) again, unchanged. Loaded on demand (bomWhyLazy.jsx) so the BOM chunk stays inside its size budget; the reason
 // rules (bomWhy.js) live only in this chunk. onDone gets code → text to add after the old automatic remark.
 import React, { useMemo, useState } from "react";
 import { BOM_WHY, bomWhyDone, bomWhyMissing, bomWhyText } from "./bomWhy.js";
 
-export function BomWhyAsk({ ask, issuing, onClose, onDone }) {
-  const lines = useMemo(() => (ask ? bomWhyMissing(ask) : []), [ask]);
+export function BomWhyAsk({ ask, issuing }) {
+  const onClose = () => ask.close(null);
+  const onDone = (texts) => { ask.ref.current = { ...ask.ref.current, ...texts }; ask.close(null); ask.run(ask.dest, { durationConfirmed: true, slot: ask.slot, zeroConfirmed: ask.zeroConfirmed }); };
+  const lines = useMemo(() => (ask ? bomWhyMissing({ ...ask, have: ask.ref.current }) : []), [ask]);
   const [why, setWhy] = useState({});
   if (!ask) return null;
   const set = (code, patch) => setWhy((prev) => ({ ...prev, [code]: { ...(prev[code] || {}), ...patch } }));
   const ready = lines.length > 0 && lines.every((l) => bomWhyDone(why[l.code]));
   return (
-    <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
-         style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
+    <div className="modal-backdrop fixed inset-0 z-[95] flex items-center justify-center p-4"
+         style={{ zIndex: 95, background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
          onClick={(e) => e.target === e.currentTarget && !issuing && onClose()}>
       <div role="dialog" aria-modal="true" aria-label="Why are these parts not issued" data-bom-why
            className="w-full max-w-lg rounded-2xl p-5 space-y-3 overflow-y-auto"

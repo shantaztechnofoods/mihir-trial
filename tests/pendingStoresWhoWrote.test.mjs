@@ -118,7 +118,7 @@ test("BOM reason: short + unticked lines need Not in stock / Ordered / Wrong par
   const d = readSrc("src/modules/bom/BOMDrawer.jsx");
   assert.match(d, /"Not selected at BOM Outward" \+ \(whyRef\.current\[item\.code\] \|\| ""\)/);
   assert.match(d, /`Short in store at BOM Outward \(issued \$\{item\.issueQty\} of \$\{item\.required\}\)`[^\n]*\+ \(whyRef\.current\[item\.code\] \|\| ""\)/);
-  assert.match(d, /if \(whyNeed\) \{[^\n]*setWhyAsk\(/);
-  assert.ok(d.indexOf("if (whyNeed)") < d.indexOf("if (rackZeroGate("), "the reason is asked before any stock moves");
+  assert.match(d, /if \(serialNo && enriched\.some\([^\n]*!whyRef\.current\[i\.code\]\)\) \{ setWhyAsk\(/);
+  assert.ok(d.indexOf("{ setWhyAsk(") < d.indexOf("if (rackZeroGate("), "the reason is asked before any stock moves");
   assert.match(readSrc("src/modules/pending-jobs/JobDetailLines.jsx"), /data-job-by/);
 });

@@ -538,7 +538,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
       setShowCPBrief(true);
       return;
     }
-    if (whyRef.current.__sn !== serialNo) whyRef.current = { __sn: serialNo }; const whyNeed = serialNo && [...checkedE.filter((i) => i.pendingQty > 0), ...enriched.filter((i) => !isItemChecked(i.code) && i.required > 0)].some((i) => !skippedCodes.has(i.code) && !whyRef.current[i.code]); if (whyNeed) { setShowDestChoice(false); setShowCPBrief(false); setWhyAsk({ serialNo, checkedE, enriched, isChecked: isItemChecked, skip: skippedCodes, have: whyRef.current, dest: chosenDest || finalDest, slot, zeroConfirmed }); return; }   // 2026-12-31 (owner 17:04): every short / unticked line needs a real reason before anything is issued; reasons belong to this one machine (code → text)
+    if (serialNo && enriched.some((i) => (isItemChecked(i.code) ? i.pendingQty : i.required) > 0 && !skippedCodes.has(i.code) && !whyRef.current[i.code])) { setWhyAsk({ serialNo, checkedE, enriched, isChecked: isItemChecked, skip: skippedCodes, ref: whyRef, run: doIssue, close: setWhyAsk, dest: chosenDest || finalDest, slot, zeroConfirmed }); return; }   // 2026-12-31 (owner 17:04): every short / unticked line needs a real reason before anything is issued; whyRef: code → reason text, for this drawer
     if (rackZeroGate({ zeroConfirmed, finalDest, serialNo, rackSet, checkedE, skippedCodes, chosenDest, slot, setZeroWarn, closeOthers: () => { setShowDestChoice(false); setShowCPBrief(false); } }) || !issueLock.tryAcquire()) return;
     setShowDestChoice(false);
     setDestError("");
@@ -1607,7 +1607,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
           modal. Triggered by doIssue() when there's a serial number and no
           destination has been chosen yet. Either button commits the issue
           with the chosen destination. */}
-      {whyAsk && <BomWhyAsk ask={whyAsk} issuing={issuing} onClose={() => setWhyAsk(null)} onDone={(why) => { whyRef.current = { ...whyRef.current, ...why }; const a = whyAsk; setWhyAsk(null); doIssue(a.dest, { durationConfirmed: true, slot: a.slot, zeroConfirmed: a.zeroConfirmed }); }} />}<RackZeroWarn warn={zeroWarn} issuing={issuing} onClose={() => setZeroWarn(null)} onConfirm={() => doIssue(zeroWarn.dest, { durationConfirmed: true, slot: zeroWarn.slot, zeroConfirmed: true })} />{showDestChoice && (
+      {whyAsk && <BomWhyAsk ask={whyAsk} issuing={issuing} />}<RackZeroWarn warn={zeroWarn} issuing={issuing} onClose={() => setZeroWarn(null)} onConfirm={() => doIssue(zeroWarn.dest, { durationConfirmed: true, slot: zeroWarn.slot, zeroConfirmed: true })} />{showDestChoice && (
         <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={(e) => e.target === e.currentTarget && !issuing && setShowDestChoice(false)}>
