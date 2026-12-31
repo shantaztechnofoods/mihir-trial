@@ -719,3 +719,27 @@ test("Every LIVE deployment needs the owner's separate, explicit approval for th
   // 2026-12-24 (owner 10:07, leftovers 5b): ERP LIVE has no scripts/logic-lock.mjs; this line runs wherever the file exists (always in Trial).
   if (existsSync(new URL("../scripts/logic-lock.mjs", import.meta.url))) for (const f of ["scripts/promote-to-live.sh", "tests/permanentStandards.test.mjs"]) assert.match(readSrc("scripts/logic-lock.mjs"), new RegExp(`"${f.replace(/[./]/g, "\\$&")}"`));
 });
+
+test("A machine sent by Finish & Transfer belongs to the receiving department until it is accepted: it is counted and listed as the receiver's incoming (waiting to accept), a late accept is the receiver's ON HOLD, never the sender's; a rack-parked hand-over is unchanged, and pull-back returns it to the sender (2026-12-31)", async () => {
+  // Owner in chat 2026-12-31 10:13 (docs/OWNER-RULES.md rule 53). Behaviour: tests/ownerDept.test.mjs, tests/e2e/mt-receiver-owns.mjs.
+  const OD = await import("../src/utils/ownerDept.js");
+  const FL = await import("../src/modules/machine-tracker/mtFlow.js");
+  const m = { id: 7, status: "active", stage: "Electrical", currentDepartment: "Electrical", pendingHandoverId: 71 };
+  const h = { id: 71, machineId: 7, status: "pending", fromDepartment: "Electrical", toDepartment: "Trial", sentAt: "2026-12-31T00:00:00Z" };
+  assert.equal(OD.ownerDeptOf(m, h), "Trial");
+  assert.equal(OD.ownerDeptOf(m, { ...h, releaseRequired: true }), "Electrical", "rack-parked: unchanged");
+  assert.equal(OD.ownerDeptResolver([{ ...h, status: "cancelled" }])(m), "Electrical", "pull-back: the sender's again");
+  const boxes = FL.factoryStages({ active: [m], lateNow: [m], handovers: [h], machineHandover: () => h, deptOf: OD.ownerDeptResolver([h]) });
+  assert.equal(boxes.find((b) => b.dept === "Electrical").hold, 0);
+  assert.equal(boxes.find((b) => b.dept === "Trial").hold, 1, "rule 33 ON HOLD, under the receiver");
+  assert.equal(UX.todayCounts({ handovers: [h], machines: [{ ...m, holdActive: true }], depts: ["Electrical"] }).held, 0);
+  assert.equal(UX.todayCounts({ handovers: [h], machines: [{ ...m, holdActive: true }], depts: ["Trial"] }).held, 1);
+  const P = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  assert.match(P, /const ownerOf = \(m\) => ownerDeptOf\(m, machineHandover\(m\), isAwaitingRelease\);/);
+  assert.match(P, /deptCounts\(active, ownerOf\)/); assert.match(P, /activeViewList\(active, deptPickOn, ownerOf\)/);
+  assert.match(P, /isAwaitingRelease=\{isAwaitingRelease\} deptOf=\{ownerOf\}/); assert.match(P, /machineHandover, isDispatched, deptOf: ownerOf \}/);
+  assert.match(P, /if \(sentAwayFromMe\(m\)\) return false;/);
+  assert.match(P, /!m\.pendingHandoverId && inMyDept\(m\)\n    && !isSentAhead\(pendingHandoverOf\(m, handovers\), isAwaitingRelease\)\);/);
+  assert.ok(OD.OWNER_DEPTS.every((d) => d !== "Ready"), "Trial → Ready stays Trial's until the admin accepts it");
+  assert.match(readSrc("docs/OWNER-RULES.md"), /\| 53 \| A machine sent by Finish & Transfer belongs to the receiving department.*\(2026-12-31\) \| locked \|/);
+});

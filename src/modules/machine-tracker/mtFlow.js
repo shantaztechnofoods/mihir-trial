@@ -49,13 +49,19 @@ export function comingInto(handovers, dept, isAwaitingRelease = () => false) {
  * key = the filter the tap sets ("onRack" | "completed") or `dept:<name>` (filter "active" + that department).
  * n = the length of exactly that list. late / hold / coming are the dots.
  */
-export function factoryStages({ active = [], completed = [], onRackMachines = [], lateNow = [], handovers = [], machineHandover = () => null, isAwaitingRelease = () => false } = {}) {
+// 2026-12-31 (owner 10:13, rule 53): deptOf = the OWNER department (utils/ownerDept.js). A machine sent and waiting to be
+// accepted is counted in the RECEIVING department's box, and its accept-overdue ON HOLD dot is the receiver's, never the sender's.
+// With deptOf given, `coming` on a working station is the SUBSET of its n still waiting to be accepted (comingIncl: true),
+// so one machine is never counted twice (n AND "+N coming"). Ready keeps "+N coming" (a Trial → Ready machine stays Trial's).
+export function factoryStages({ active = [], completed = [], onRackMachines = [], lateNow = [], handovers = [], machineHandover = () => null, isAwaitingRelease = () => false, deptOf = null } = {}) {
+  const owner = typeof deptOf === "function";
+  const dOf = owner ? (m) => deptOf(m) || activeDeptOf(m) : activeDeptOf;
   const lateIds = new Set((lateNow || []).map((m) => sid(m.id)));
   const rackIds = new Set((onRackMachines || []).map((m) => sid(m.id)));
   const rack = { key: "onRack", filter: "onRack", stage: "Rack", label: "On rack", n: onRackMachines.length, late: 0, hold: onRackMachines.filter((m) => m.holdActive).length, coming: 0,
     note: onRackMachines.length ? "assembled · to release" : "empty" };
   const depts = FLOW_DEPTS.map((d) => {
-    const ms = (active || []).filter((m) => activeDeptOf(m) === d);
+    const ms = (active || []).filter((m) => dOf(m) === d);
     let late = 0; let hold = 0;
     for (const m of ms) {
       const h = machineHandover(m);
@@ -63,8 +69,10 @@ export function factoryStages({ active = [], completed = [], onRackMachines = []
       if (m.holdActive || accOverdue) hold += 1;          // rule 33: an accept past its time shows ON HOLD
       else if (lateIds.has(sid(m.id))) late += 1;
     }
-    const coming = comingInto(handovers, d, isAwaitingRelease);
-    return { key: `dept:${d}`, filter: "active", dept: d, stage: d, label: d, n: ms.length, late, hold, coming,
+    const coming = owner
+      ? ms.filter((m) => { const h = machineHandover(m); return !!h && h.status === "pending" && h.toDepartment === d && !isAwaitingRelease(h); }).length
+      : comingInto(handovers, d, isAwaitingRelease);
+    return { key: `dept:${d}`, filter: "active", dept: d, stage: d, label: d, n: ms.length, late, hold, coming, comingIncl: owner,
       note: ms.length ? (late || hold ? "" : "on time") : "empty" };
   });
   const ready = { key: "completed", filter: "completed", stage: "Ready", label: "Ready", n: completed.length, late: 0, hold: 0, coming: comingInto(handovers, "Ready", isAwaitingRelease),
@@ -88,11 +96,11 @@ const tsOf = (x) => { const t = x ? new Date(x).getTime() : NaN; return Number.i
  * act: "release" (Release hold sheet) · "accept" (Accept sheet) · "finish" (Finish sheet) · "jobs" (Pending jobs
  * sheet) · "dispatch" (Dispatch sheet). Order: kind, then oldest first; stable for equal times.
  */
-export function needsActionRows({ active = [], completed = [], lateNow = [], onHold = [], pendingAccept = [], onRackMachines = [], pendingItems = [], machineHandover = () => null, isDispatched = () => false } = {}) {
+export function needsActionRows({ active = [], completed = [], lateNow = [], onHold = [], pendingAccept = [], onRackMachines = [], pendingItems = [], machineHandover = () => null, isDispatched = () => false, deptOf: ownerOf = activeDeptOf } = {}) {
   const seen = new Set(); const rows = [];
   const rackIds = new Set((onRackMachines || []).map((m) => sid(m.id)));
   const add = (m, row) => { const k = sid(m.id); if (seen.has(k)) return; seen.add(k); rows.push({ m, ...row, i: rows.length }); };
-  const deptOf = (m) => activeDeptOf(m);
+  const deptOf = (m) => ownerOf(m) || activeDeptOf(m);   // 2026-12-31 (rule 53): a sent machine's manual hold reads "ON HOLD in <receiver>"
   for (const m of onHold || []) {
     if (m.holdActive) { add(m, { kind: "hold", text: `ON HOLD in ${deptOf(m)}${m.holdReason ? ` · ${m.holdReason}` : ""}`, act: "release", since: m.holdAt, dept: deptOf(m) }); continue; }
     const h = machineHandover(m);
@@ -114,7 +122,7 @@ export function needsActionRows({ active = [], completed = [], lateNow = [], onH
   }
   for (const m of pendingAccept || []) {
     const h = machineHandover(m);
-    if (h) add(m, { kind: "accept", text: `Waiting for ${h.toDepartment} to accept · from ${h.fromDepartment || deptOf(m)}`, act: "accept", since: h.sentAt, handover: h, dept: h.toDepartment });
+    if (h) add(m, { kind: "accept", text: `Waiting for ${h.toDepartment} to accept · from ${h.fromDepartment || activeDeptOf(m)}`, act: "accept", since: h.sentAt, handover: h, dept: h.toDepartment });
   }
   for (const m of completed || []) {
     if (isDispatched(m)) continue;

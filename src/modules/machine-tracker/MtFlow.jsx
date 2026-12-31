@@ -68,7 +68,7 @@ function useTabVisible() {
 export function stationCaption(b) {
   if (b.hold > 0) return { text: `${b.hold} on hold`, dot: "stop" };
   if (b.late > 0) return { text: `${b.late} late`, dot: "stop" };
-  if (b.coming > 0) return { text: `+${b.coming} coming`, dot: "wait" };
+  if (b.coming > 0) return { text: b.comingIncl ? `${b.coming} to accept` : `+${b.coming} coming`, dot: "wait" };   // 2026-12-31 (rule 53): a receiver's incoming machines are INSIDE its count
   if (!b.n) return { text: "empty", dot: "" };
   if (b.key === "onRack") return { text: "waiting", dot: "wait" };
   if (b.key === "completed") return { text: "to dispatch", dot: "" };
@@ -90,12 +90,12 @@ function StageBox({ b, on, onTap, i = 0, last = false, chip = false }) {
   return (
     <button type="button" className={`mtl-st${on ? " is-on" : ""}${tone ? ` t-${tone}` : ""}${glow ? " is-arrive" : ""}${b.key === "completed" ? " is-ready" : ""}`}
             data-mtf-stage={b.key} data-mtf-n={b.n} data-dept-chip={chip && b.dept ? b.dept : undefined} aria-pressed={on} aria-disabled={empty || undefined}
-            aria-label={`${b.label}: ${b.n} machine${b.n === 1 ? "" : "s"}${b.late ? `, ${b.late} late` : ""}${b.hold ? `, ${b.hold} on hold` : ""}${b.coming ? `, ${b.coming} coming` : ""}${empty ? "" : on ? ". Tap to show all machines" : ". Tap to show them in the list"}`}
+            aria-label={`${b.label}: ${b.n} machine${b.n === 1 ? "" : "s"}${b.late ? `, ${b.late} late` : ""}${b.hold ? `, ${b.hold} on hold` : ""}${b.coming ? (b.comingIncl ? `, ${b.coming} of them to accept` : `, ${b.coming} coming`) : ""}${empty ? "" : on ? ". Tap to show all machines" : ". Tap to show them in the list"}`}
             style={{ "--mtf-i": i }} onClick={() => { if (!empty) { tapHaptic(); onTap(b); } }}>
       <span className="mtl-st-l">{b.label}</span>
       <span className="mtl-st-nr">
         <span className="mtl-st-n"><Count value={b.n} /></span>
-        {b.coming > 0 && <span className="mtl-chip is-coming">+{b.coming} coming</span>}
+        {b.coming > 0 && <span className="mtl-chip is-coming" data-mtf-coming-incl={b.comingIncl ? "" : undefined}>{b.comingIncl ? `${b.coming} to accept` : `+${b.coming} coming`}</span>}{/* 2026-12-31 (owner 10:13, rule 53): "N to accept" is part of the count, never added to it */}
       </span>
       <span className="mtl-st-s">
         {chips.length ? chips.map(([k, t]) => <span key={k} className={`mtl-chip is-${k}`}>{t}</span>) : <span className="mtl-st-cap">{cap.text}</span>}
@@ -135,9 +135,9 @@ export function LineSummary({ s }) {
 
 /* 2026-12-25 15:04 (owner "decision aap lo"): the six summary boxes as ONE tappable line in the band (MtNavSummary.jsx, its own
    small on-demand chunk, handed in by setUi as NavSummary — this chunk keeps its size budget). */
-export function FactoryLine({ nav = null, active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching, jump = null, noData = false, staff = false, summary = null }) {
+export function FactoryLine({ nav = null, active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, deptOf = undefined, filter, mtTab, deptPick, allDepts, setFilter, setMtTab, setDeptPick, setSearchQ, searching, jump = null, noData = false, staff = false, summary = null }) {
   const loading = useFirstLoad(noData);
-  const boxes = factoryStages({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease });
+  const boxes = factoryStages({ active, completed, onRackMachines, lateNow, handovers, machineHandover, isAwaitingRelease, deptOf });   // 2026-12-31 (rule 53): owner department
   const visible = useTabVisible();
   const isOn = (b) => !staff && !searching && mtTab === "production" && (b.dept ? (filter === "active" && deptPick === b.dept) : filter === b.filter);
   const tap = (b) => {
