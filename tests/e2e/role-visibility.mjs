@@ -196,7 +196,7 @@ const E = [
   ["mt.fill-rack", "Machine Tracker", /Fill Rack$/],
   ["mt.report-issue", "Machine Tracker", /^Report Issue$/],
   ["mt.hold", "Machine Tracker", /^(ON HOLD|Put on hold)$/],
-  ["mt.finish-transfer", "Machine Tracker", /^Finish (& Transfer|→)/],
+  ["mt.finish-transfer", "Machine Tracker", /^(Finish (& Transfer|→)|Done — put back on rack )/],   // 2026-12-31 (owner 14:16 / 16:53): an Assembly rack machine's finish reads "Done — put back on rack <slot>" (same button, same modal)
   ["mt.accept", "Machine Tracker", /^(✓ Accept Machine|Accept into )/],
   ["mt.delete-machine", "Machine Tracker", /^Delete$/],
   ["mt.customer-report", "Machine Tracker", /^Customer report$/],

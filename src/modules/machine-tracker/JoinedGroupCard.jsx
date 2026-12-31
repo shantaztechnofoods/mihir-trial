@@ -121,6 +121,6 @@ const CSS = `
 .mjg-member + .mjg-member{border-top:1px dashed rgba(79,70,229,.3)}
 .mt-join-group [data-trial-joined]{display:none!important}
 .mjg-member + .mjg-member [data-trial-join]{display:none!important}
-.mt-join-group .mjg-member .mt-list-card{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;background:transparent!important}
+.mt-join-group .mjg-member .mt-list-card,.mt-join-group .mjg-member .wu-card{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;background:transparent!important}
 @media (prefers-reduced-motion:no-preference){.mjg-finish{transition:transform .1s ease}.mjg-finish:not(:disabled):active{transform:scale(.97)}}
 `;

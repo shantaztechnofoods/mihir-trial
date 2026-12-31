@@ -601,6 +601,21 @@
    "raw": 3457,
    "gz": 2107
   },
+  "src/modules/machine-tracker/SonuStaff.jsx": {
+   "kind": "page",
+   "raw": 4756,
+   "gz": 2719
+  },
+  "src/modules/machine-tracker/SonuStaff.jsx.css": {
+   "kind": "page-css",
+   "raw": 2529,
+   "gz": 1693
+  },
+  "src/modules/machine-tracker/StaffMyDashboard.jsx": {
+   "kind": "page",
+   "raw": 6396,
+   "gz": 3102
+  },
   "src/modules/machine-tracker/StoreDeskView.jsx": {
    "kind": "page",
    "raw": 3928,
@@ -685,6 +700,16 @@
    "kind": "page-css",
    "raw": 2465,
    "gz": 1629
+  },
+  "src/modules/trial-certificate/SrmCertFields.jsx": {
+   "kind": "page",
+   "raw": 11870,
+   "gz": 4140
+  },
+  "src/modules/trial-certificate/TcJoinedDetails.jsx": {
+   "kind": "page",
+   "raw": 3920,
+   "gz": 2259
   },
   "src/modules/trial-certificate/TcPhoneEasy.jsx": {
    "kind": "page",

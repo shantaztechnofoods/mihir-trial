@@ -54,7 +54,7 @@ test("item 1: the icon sits BESIDE the name on the boarding pass, stepper, staff
   assert.match(st, /\{heldHere \? "ON HOLD" : <><StageIcon stage=\{stage\} size=\{14\}[^>]*\/>\{stage\}<\/>\}/, "the word stays; ON HOLD keeps its words");
   const mp = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(mp, /in <span className="whitespace-nowrap"><StageIcon stage=\{dept\} \/>\{dept\}<\/span>/);
-  assert.match(mp, /from <span className="whitespace-nowrap"><StageIcon stage=\{h\.fromDepartment\} \/>\{h\.fromDepartment\}<\/span>/);
+  assert.match(mp, /from <span className="whitespace-nowrap"><StageIcon stage=\{h\.fromDepartment\} \/>\{(h\.fromDepartment|fromDeptWord\(h\))\}<\/span>/);
   assert.match(mp, /<StageIcon stage="Rack" \/>\{m\?\.rackSlot \?/);
   assert.match(mp, /<StageIcon stage=\{d\} size=\{16\} \/>\{d\}<\/span>/, "staff header: each of my departments");
   // 2026-12-25 15:04 (owner "decision aap lo"): the summary boxes are one line in the Factory line band; the icon stays beside the label.

@@ -21,7 +21,7 @@ import { rackOfBom, firstFreeSlot, canAssignSlot, slotLabel, rackViewLog, bomFil
 import { cleanPendingJobs } from "../pending-jobs/index.js";
 import { acceptExtrasDone, markAcceptExtrasDone } from "./mtDraft.js";
 import { mayAdoptAfterCreateFailure, adoptedAlreadyLinked, SENT_ELSEWHERE_MSG, followUpRetryGate, RETRY_CANCELLED_TEXT, holdAllowedByDb } from "./mtSafety.js";
-import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js"; import { readyAcceptNewJobsError } from "./readyRules.js";
+import { readyCertificateCheck, isOtherAcceptorResume, alreadyAcceptedText, mayRepairCancelledLink, repairCancelledLink, refuseIfHeld, releaseRefusal, staleDepartmentMsg, attemptedSends, acceptMoveReplies, acceptHistoryEntry, trialToReadyBlock } from "./mtGuards.js"; import { readyAcceptNewJobsError } from "./readyRules.js"; import { isDirectIssueAccept } from "../../utils/directIssue.js";
 export { findStuckCancelled } from "./mtGuards.js";   // for the App.jsx stuck-repair effect (finding 3)
 import { waAlertTime } from "../whatsapp/index.js";
 import { fmtDate } from "../../shared/format.js"; import { BUSY_RESULT, settleError, rollbackStageRow, restoreRackRows, claimStart } from "./mtReliability.js";   // 2026-12-15 (owner 23:27): reliability fixes, no logic change
@@ -893,7 +893,7 @@ export function createMachineTrackerHandlers(shell) {
 
     // 2026-12-09 — a stale hand-over (the machine left its sending department)
     // is refused before any write; finishing a half-saved accept is not.
-    if (!resumeAccept && handover.fromDepartment !== (machine.currentDepartment || machine.stage)) {
+    if (!resumeAccept && handover.fromDepartment !== (machine.currentDepartment || machine.stage) && !isDirectIssueAccept(handover, machine)) {   // 2026-12-31 (owner 16:56, migration 118): a Direct Production machine waits in Assembly for its BOM Issued → Assembly accept
       rtMach();
       return { success: false, error: staleDepartmentMsg(machine.currentDepartment || machine.stage) };
     }

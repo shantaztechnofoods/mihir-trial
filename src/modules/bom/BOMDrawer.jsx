@@ -1616,27 +1616,27 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
             <div className="px-6 py-5 border-b border-slate-200"
                  style={{ background: "linear-gradient(90deg,rgba(46, 80, 214,0.10),rgba(38, 64, 176,0.05))" }}>
               <div className="text-sm font-black text-slate-900">Where should this build go?</div>
-              <div className="text-[11px] text-slate-500 mt-0.5">
+              <div className="text-[12px] text-slate-600 mt-0.5">
                 {bomKey}{serialNo ? ` · S/N ${serialNo}` : ""}
               </div>
             </div>
             {destError && (
-              <div className="mx-5 mt-4 px-3 py-2 rounded-lg text-[11px] font-semibold"
+              <div className="mx-5 mt-4 px-3 py-2 rounded-lg text-[12px] font-semibold"
                    style={{ background: "rgba(239,68,68,0.08)", color: "#dc2626", border: "1px solid rgba(239,68,68,0.3)" }}>
                 <LeadIcon e="⚠" />{destError}
               </div>
             )}
             <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-xl p-4 border" style={{ background: "rgba(34,197,94,0.06)", borderColor: "rgba(34,197,94,0.4)" }}>
-                <div className="text-2xl mb-1.5">📦</div>
-                <div className="text-sm font-black text-emerald-300 mb-1">Empty Rack</div>
-                <div className="text-[10px] text-slate-400 leading-relaxed mb-2">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#15803d" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mb-1.5"><path d="M12 3 3 8l9 5 9-5-9-5Z" /><path d="m3 13 9 5 9-5" /></svg>
+                <div className="text-[15px] font-black text-emerald-800 mb-1">Put on rack</div>
+                <div className="text-[12px] text-slate-600 leading-snug mb-2">
                   {rackTracked ? (rackFreeSlots.length ? "Pick the rack this machine goes into:" : `No empty ${bomKey} rack — start assembly or send a machine on to free one.`) : "This BOM has no rack."}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {rackTracked && rackFreeSlots.map((id, i) => (
                     <button key={id} data-dest="rack" data-slot-choice={id} onClick={() => doIssue("rack", { durationConfirmed: true, slot: id })} disabled={issuing} autoFocus={i === 0}
-                            className="text-[12px] font-black px-3 py-2 rounded-lg text-white disabled:opacity-50" style={{ background: "#15803d" }}>
+                            className="text-[13px] font-black px-3 min-h-[44px] rounded-lg text-white disabled:opacity-50" style={{ background: "#15803d" }}>
                       {slotLabel(id)}
                     </button>
                   ))}
@@ -1644,20 +1644,20 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
               </div>
               <button data-dest="direct" onClick={() => doIssue("direct", { durationConfirmed: true })} disabled={issuing}
                       title={checkedE.some((i) => i.pendingQty > 0 && !skippedCodes.has(i.code)) ? "Short components go to Pending Jobs (Stores) on this machine" : undefined}
-                      className="text-left rounded-xl p-4 transition-all border disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ background: "rgba(139,92,246,0.08)", borderColor: "rgba(139,92,246,0.4)" }}>
-                <div className="text-2xl mb-1.5">▶</div>
-                <div className="text-sm font-black text-purple-300 mb-1">Direct Production</div>
-                <div className="text-[10px] text-slate-400 leading-relaxed">
-                  Skips rack — machine appears in Active Builds at the Assembly stage immediately. For R&D, prototype, custom builds.
+                      className="text-left rounded-xl p-4 transition-all border disabled:opacity-50 disabled:cursor-not-allowed min-h-[44px]"
+                      style={{ background: "rgba(37,99,235,0.06)", borderColor: "rgba(37,99,235,0.4)" }}>
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mb-1.5"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z" /></svg>
+                <div className="text-[15px] font-black text-blue-800">Start now (no rack)</div><div className="text-[12px] font-bold text-blue-700 mb-1">Direct Production</div>
+                <div className="text-[12px] text-slate-600 leading-snug">
+                  Goes to Assembly. Assembly accepts it, then starts work.
                 </div>
               </button>
             </div>
             <div className="px-5 py-3 border-t border-slate-200 flex items-center justify-between"
                  style={{ background: "#f8f9fb" }}>
-              <div className="text-[10px] text-slate-500">Choose a destination to commit the issue.</div>
+              <div className="text-[12px] text-slate-600">Tap one to issue the stock.</div>
               <button onClick={() => !issuing && setShowDestChoice(false)} disabled={issuing}
-                      className="text-[11px] font-bold px-3 py-1.5 rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all disabled:opacity-50">
+                      className="text-[12px] font-bold px-4 min-h-[44px] rounded-lg text-slate-400 border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:text-slate-900 transition-all disabled:opacity-50">
                 Cancel
               </button>
             </div>

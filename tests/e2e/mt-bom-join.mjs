@@ -144,7 +144,9 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
     ok(tag + "both serials (and names) under the title", ser.length === 2 && ser.some((t) => /TM15 · THEPLA MAKING MACHINE · S\/N SZTM6000625/.test(t)) && ser.some((t) => /TR15 · THEPLA ROASTING MACHINE · S\/N SZTM6000625/.test(t)), JSON.stringify(ser));
     ok(tag + "same department → the normal step bar", await g.locator("[data-mt-group-stepper]").count() === 1 && await g.locator("[data-mt-group-depts]").count() === 0);
     ok(tag + "paired machines have NO Join machine / Unjoin button", (await p.locator(`[data-trial-join="${a.id}"], [data-trial-join="${c.id}"], [data-trial-unjoin="${a.id}"], [data-trial-unjoin="${c.id}"]`).count()) === 0);
-    ok(tag + "each member keeps its own Finish for its own department (Assembly → Mechanical)", (await g.locator('button[data-act="main"]').allTextContents()).filter((t) => /Finish → Mechanical/.test(t)).length === 2);
+    // 2026-12-31 (owner 16:56, migration 118): a Direct Production machine first waits for Assembly's Accept — each member keeps its OWN main button (Accept into Assembly; after the accept, Finish → Mechanical)
+    const mains = await Promise.all([a.id, c.id].map((id) => g.locator(`[data-mt-mid="${id}"] button`).allTextContents()));
+    ok(tag + "each member keeps its own main button for its own department (Accept into Assembly / Finish → Mechanical)", mains.every((ts) => ts.filter((t) => /Finish → Mechanical|Accept into Assembly/.test(t)).length === 1), JSON.stringify(mains.map((ts) => ts.filter((t) => /→|Accept/.test(t)))));
     ok(tag + "each member keeps History / Edit serials / Customer report", await g.locator(`[data-mt-mid="${a.id}"] [data-card-history]`).count() === 1 && await g.locator(`[data-mt-mid="${c.id}"] [data-machine-serials-btn]`).count() === 1 && await g.locator(`[data-mt-mid="${c.id}"] [data-card-customer-report]`).count() === 1);
     ok(tag + "merged card text is 12 px or larger (header)", (await smallText(p, `[data-mt-group]:has([data-mt-group-member="${a.id}"]) .mjg-head`)).length === 0, JSON.stringify(await smallText(p, `[data-mt-group]:has([data-mt-group-member="${a.id}"]) .mjg-head`)));
   }
@@ -211,23 +213,20 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   ok(tag + "no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));
   await b.close();
 
-  // ── Trial staff: "Joined with: … — now in …" on the department card; a tap shows the partner card ──
+  // ── Trial staff: a joined set is ONE card with ONE Finish → Ready (owner 2026-12-31 16:56 "एक जॉइंट हो गई मशीन का एक ही कार्ड होना चाहिए");
+  //    the "Joined with: … — now in …" line for a partner in ANOTHER department is covered by tests/e2e/trial-join-card.mjs ──
   {
     const st = `[${W} trial staff] `;
     const { b: b2, p: q, errs: e2 } = await launch(seed, { width: 1200, height: 1000 });
     await login(q, "trial", "trial123");
     await goto(q, /^Machine Tracker/, ".mt-premium");
     await q.setViewportSize({ width: W, height: H }); await settle(q, 900); await showAll(q);
-    const line = q.locator('[data-trial-joined-partner="25"]:visible').first();
-    await line.scrollIntoViewIfNeeded().catch(() => {});
-    const txt = ((await line.textContent().catch(() => "")) || "").replace(/\s+/g, " ");
-    ok(st + "joined card says: Joined with: M-10 · KHAKHRA MAKING (SZKM10B) — now in Trial", /Joined with: M-10 · KHAKHRA MAKING \(SZKM10B\) — now in Trial/.test(txt), txt);
-    const lb = await line.boundingBox().catch(() => null);
-    ok(st + "joined line is >= 44 px tall and fits the screen", !!lb && lb.height >= 44 && lb.x >= 0 && lb.x + lb.width <= W + 1, JSON.stringify(lb));
-    ok(st + "joined line text is 12 px or larger", await line.evaluate((e) => [...e.querySelectorAll("span")].every((x) => !x.textContent.trim() || parseFloat(getComputedStyle(x).fontSize) >= 12)).catch(() => false));
-    await line.click().catch(() => {});
-    const fl = await q.waitForFunction(() => { const e = document.querySelector("[data-join-flash]"); if (!e) return null; const r = e.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight ? [...e.attributes].filter((a) => /^data-/.test(a.name)).map((a) => a.value).join(",") : null; }, null, { timeout: 2500 }).then((h) => h.jsonValue()).catch(() => null);
-    ok(st + "tapping it scrolls to and highlights the partner card (25)", !!fl && /(^|,)25(,|$)/.test(fl), String(fl));
+    const sg = q.locator('[data-mt-group]:has([data-mt-group-member="24"]):has([data-mt-group-member="25"])');
+    ok(st + "the joined pair (24 + 25) is ONE card", (await sg.count()) === 1);
+    ok(st + "ONE Finish → Ready for the pair", (await sg.getByRole("button", { name: /Finish → Ready/ }).count()) === 1);
+    ok(st + "the card names both machines and serials", /SZKM10B/.test((await sg.textContent().catch(() => "")) || "") && /SZKR10B/.test((await sg.textContent().catch(() => "")) || ""));
+    const fb2 = await sg.locator("[data-mt-group-finish]").boundingBox().catch(() => null);
+    ok(st + "Finish → Ready is >= 44 px tall and fits the screen", !!fb2 && fb2.height >= 44 && fb2.x >= 0 && fb2.x + fb2.width <= W + 1, JSON.stringify(fb2));
     ok(st + "no sideways scroll", await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     ok(st + "no page errors", e2.length === 0, e2.slice(0, 3).join(" | "));
     await b2.close();
