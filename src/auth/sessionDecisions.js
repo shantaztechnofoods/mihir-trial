@@ -126,9 +126,6 @@ export const PROFILE_MISSING_MSG = "User profile missing in database. Contact yo
 // fix/idle-logout-1231 (watcher round 1) — the "Reconnecting…" bar text is in supabase/sessionGate.js.
 // Written on a manual Logout; a refresh token seen BEFORE it is never reused (another tab).
 export const LOGGED_OUT_KEY = "erp_logged_out_at";
-export function writeLogoutMarker(storage, now = Date.now()) {
-  try { storage?.setItem(LOGGED_OUT_KEY, String(now)); } catch { /* storage blocked */ }
-}
 
 // Supabase Auth error codes that mean "this session / user is gone for good".
 const DEFINITIVE_AUTH_CODES = new Set([

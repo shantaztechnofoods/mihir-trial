@@ -134,7 +134,7 @@ export async function runRecoveryLoop({ attempt = 0, live, refresh, refreshToken
  * A request holder for client.js `sessionHold.wait`: an auth request goes straight
  * out; a data request waits for the gate and is sent with the fresh token.
  */
-export const holdFor = (c) => (input, init, send) => (isDataRequest(input)
+export const hold = (c, input, init, send) => (isDataRequest(input)
   ? holdRequest(sessionGate, input, init, () => c.auth.getSession().then((r) => r?.data?.session?.access_token || null)).then(([i, n]) => send(i, n))
   : send(input, init));
 
@@ -145,7 +145,7 @@ export const holdFor = (c) => (input, init, send) => (isDataRequest(input)
  */
 export function pickRefreshToken(v, storage = (typeof localStorage !== "undefined" ? localStorage : null)) {
   const got = typeof v === "function" ? v() : v;
-  if (!Array.isArray(got)) return got || null;
+  if (!Array.isArray(got)) return typeof got === "string" ? got : null;
   const [token, seenAt] = got;
   let marker = 0;
   try { marker = Number(storage?.getItem(LOGGED_OUT_KEY)) || 0; } catch { marker = 0; }

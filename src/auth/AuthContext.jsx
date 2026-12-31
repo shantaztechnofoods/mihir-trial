@@ -13,7 +13,7 @@ import {
   withTimeout, isAuthTimeout, clearStoredSupabaseSession,
   decideAccountCheck, ACCOUNT_RECHECK_MS, profileRefresh, accountCheckDue, rolesUsersReloadDue,
   reloadRolesAndUsers, sameData,
-  SESSION_ENDED_MSG, writeLogoutMarker, ACCOUNT_LOAD_MSG,
+  SESSION_ENDED_MSG, ACCOUNT_LOAD_MSG,
 } from "./sessionDecisions.js";
 
 // fix/idle-logout-1231 — refresh-before-verdict helpers, loaded on demand (entry chunk stays small).
@@ -60,13 +60,11 @@ export function AuthProvider({ children }) {
   // same id may never sign them out on a network failure (fix/phone-session).
   const loadedUserId = useRef(null);
   const retryTimer = useRef(null);
-  // fix/idle-logout-1231 — the last refresh token supabase-js gave us, so a session
+  // fix/idle-logout-1231 — [the last refresh token supabase-js gave us, when], so a session
   // the SDK dropped after one failed refresh (idle PC, sleep, weak wifi) can be
-  // refreshed again instead of showing the login page. `signingOut` > 0 while WE
-  // sign out (Logout button, disabled / deleted account), so that SIGNED_OUT is final.
+  // refreshed again instead of showing the login page. When WE sign out (Logout,
+  // disabled / deleted account) loadedUserId is cleared FIRST, so that SIGNED_OUT is final.
   const lastRefreshToken = useRef(null);
-  const lastRefreshTokenAt = useRef(0);
-  const signingOut = useRef(0);
   const recoverTimer = useRef(null);
   // { ready } while a dropped login is reconnected — ONE per tab (watcher round 1).
   const reconnect = useRef(null);
@@ -84,7 +82,7 @@ export function AuthProvider({ children }) {
   };
   // The last refresh token, unless a manual Logout on this device (any tab) came after it.
   // ([token, when seen] — sessionRecovery.js pickRefreshToken checks the Logout marker.)
-  const usableRefreshToken = () => [lastRefreshToken.current, lastRefreshTokenAt.current];
+  const usableRefreshToken = () => lastRefreshToken.current;
   const retryAttempt = useRef(0);
   const loadRef = useRef(null);   // loadFromSession, shared with retryAuthLoad
   const accountCheckRef = useRef(null); // checkAccount, shared with recheckAccount
@@ -179,8 +177,8 @@ export function AuthProvider({ children }) {
       if (decision.action === "signout") {
         clearTimeout(retryTimer.current);
         retryAttempt.current = 0;
-        signingOut.current += 1;
-        try { await c.auth.signOut({ scope: "local" }); } catch {} finally { signingOut.current -= 1; }
+        loadedUserId.current = null;   // first: the SIGNED_OUT this causes is ours, so it is final
+        try { await c.auth.signOut({ scope: "local" }); } catch {}
         clearStoredSupabaseSession(safeLocalStorage());
         loadedUserId.current = null;
         lastRefreshToken.current = null;
@@ -272,8 +270,8 @@ export function AuthProvider({ children }) {
       clearTimeout(retryTimer.current);
       retryAttempt.current = 0;
       loadSeq++; // drop any reload still in flight
-      signingOut.current += 1;
-      try { await c.auth.signOut({ scope: "local" }); } catch {} finally { signingOut.current -= 1; }
+      loadedUserId.current = null;   // first: the SIGNED_OUT this causes is ours, so it is final
+      try { await c.auth.signOut({ scope: "local" }); } catch {}
       clearStoredSupabaseSession(safeLocalStorage());
       loadedUserId.current = null;
       lastRefreshToken.current = null;
@@ -319,7 +317,6 @@ export function AuthProvider({ children }) {
       // the network / a server error (supabase-js keeps it stored): offer Retry,
       // do not drop the worker on the login form as if they were signed out.
       if (!data?.session && /Retryable/.test(error?.name)) {
-        if (cancelled) return;
         setAuthLoadError(ACCOUNT_LOAD_MSG);
         setIsLoading(false);
         return;
@@ -366,23 +363,22 @@ export function AuthProvider({ children }) {
       const uid = loadedUserId.current;
       const ready = loadRecovery();
       const r = (reconnect.current = { ready });
-      sessionHold.wait = (i, n, s) => ready.then((m) => m.holdFor(c)(i, n, s));
+      sessionHold.wait = (i, n, s) => ready.then((m) => m.hold(c, i, n, s));
       setSessionReconnecting(true);
       ready.then((m) => m.reconnectLoop({
         c, token: usableRefreshToken, delay: quietRetryDelay,
-        live: () => reconnect.current === r && !cancelled && loadedUserId.current === uid && !signingOut.current,
+        live: () => reconnect.current === r && !cancelled && loadedUserId.current === uid,
         timer: (fn, ms) => { recoverTimer.current = setTimeout(fn, ms); },
         onOk: () => endReconnect(true), onAbort: () => endReconnect(false), onSignedOut: endSignedOut,
-      }), () => { recoverTimer.current = setTimeout(() => { if (reconnect.current === r) { reconnect.current = null; recoverUnexpectedSignOut(); } }, 5000); });
+      }), () => {});   // chunk failed: held saves fail unsent; vite:preloadError self-heals; the 5-min check reconnects
     };
 
     const { data: listener } = c.auth.onAuthStateChange((event, sess) => {
       if (sess?.refresh_token) {
-        lastRefreshToken.current = sess.refresh_token;
-        lastRefreshTokenAt.current = Date.now();
+        lastRefreshToken.current = [sess.refresh_token, Date.now()];
         if (loadedUserId.current === sess.user?.id) endReconnect(true);   // same worker → reconnected
       }
-      if (event === "SIGNED_OUT" && loadedUserId.current && signingOut.current === 0 && loginBusy.current === 0) {
+      if (event === "SIGNED_OUT" && loadedUserId.current && loginBusy.current === 0) {
         recoverUnexpectedSignOut();
         return;
       }
@@ -585,11 +581,11 @@ export function AuthProvider({ children }) {
         // also threw every other PC / phone signed in with the same ID back to the
         // login page at its next 5-minute account check.
         // A failed / hung call still ends here: the stored session is cleared below.
-        signingOut.current += 1;
-        try { await withTimeout(c.auth.signOut({ scope: "local" }), LOGOUT_TIMEOUT_MS); } catch {} finally { signingOut.current -= 1; }
+        loadedUserId.current = null;   // first: the SIGNED_OUT this causes is ours, so it is final
+        try { await withTimeout(c.auth.signOut({ scope: "local" }), LOGOUT_TIMEOUT_MS); } catch {}
       }
       clearStoredSupabaseSession(safeLocalStorage());
-      writeLogoutMarker(safeLocalStorage());   // other tabs: never bring this login back
+      try { localStorage.setItem("erp_logged_out_at", Date.now()); } catch {}   // other tabs: never bring this login back (LOGGED_OUT_KEY)
       loadedUserId.current = null;
       lastRefreshToken.current = null;
       endReconnect(false);

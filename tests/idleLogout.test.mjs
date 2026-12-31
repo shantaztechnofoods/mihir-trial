@@ -139,22 +139,23 @@ test("AuthContext: checkAccount refreshes first; a SIGNED_OUT nobody asked for s
   assert.match(chk, /runAccountCheck\(\{ client: c, uid, fetchProfile: fetchUserProfile, refreshToken: usableRefreshToken/);
   assert.doesNotMatch(chk, /withTimeout\(c\.auth\.getUser\(\)/, "no raw getUser verdict any more");
   // listener: remembers the refresh token (+ when) and recovers an unexpected SIGNED_OUT
-  assert.match(auth, /lastRefreshToken\.current = sess\.refresh_token;\s*lastRefreshTokenAt\.current = Date\.now\(\);/);
-  assert.match(auth, /if \(event === "SIGNED_OUT" && loadedUserId\.current && signingOut\.current === 0 && loginBusy\.current === 0\) \{\s*recoverUnexpectedSignOut\(\);/);
+  assert.match(auth, /lastRefreshToken\.current = \[sess\.refresh_token, Date\.now\(\)\];/);
+  assert.match(auth, /if \(event === "SIGNED_OUT" && loadedUserId\.current && loginBusy\.current === 0\) \{\s*recoverUnexpectedSignOut\(\);/);
   const rec = auth.slice(auth.indexOf("const recoverUnexpectedSignOut"), auth.indexOf("const { data: listener }"));
   assert.match(rec, /if \(reconnect\.current\) return;/, "single flight");
-  assert.match(rec, /sessionHold\.wait = \(i, n, s\) => ready\.then\(\(m\) => m\.holdFor\(c\)\(i, n, s\)\);/, "saves wait from the first moment");
+  assert.match(rec, /sessionHold\.wait = \(i, n, s\) => ready\.then\(\(m\) => m\.hold\(c, i, n, s\)\);/, "saves wait from the first moment");
   assert.match(rec, /setSessionReconnecting\(true\);/);
   assert.match(rec, /m\.reconnectLoop\(\{/);
   // our own sign-outs are marked, so their SIGNED_OUT stays final
-  assert.ok((auth.match(/signingOut\.current \+= 1;/g) || []).length >= 3);
+  // (loadedUserId is cleared BEFORE each of our own auth.signOut calls)
+  assert.equal((auth.match(/loadedUserId\.current = null;   \/\/ first: the SIGNED_OUT this causes is ours, so it is final\s*try \{ await (withTimeout\()?c\.auth\.signOut\(\{ scope: "local" \}\)/g) || []).length, 3);
   // a page load whose refresh hit the network shows Retry, not the bare login form
   assert.match(auth, /if \(!data\?\.session && \/Retryable\/\.test\(error\?\.name\)\) \{/);
   assert.match(auth, /const loadRecovery = \(\) => import\("\.\/sessionRecovery\.js"\);/);
   // The on-demand chunk failing to load (stale deploy / weak wifi): Vite 5's preload
   // wrapper fires vite:preloadError (utils/selfHeal.js reloads, unsaved-input guard);
-  // here the reconnect retries every 5 s, held saves fail UNSENT, nobody is signed out.
-  assert.match(rec, /\(\) => \{ recoverTimer\.current = setTimeout\(\(\) => \{ if \(reconnect\.current === r\) \{ reconnect\.current = null; recoverUnexpectedSignOut\(\); \} \}, 5000\); \}\);/);
+  // held saves fail UNSENT, nobody is signed out, and the next 5-minute check reconnects.
+  assert.match(rec, /\}\), \(\) => \{\}\);   \/\/ chunk failed: held saves fail unsent; vite:preloadError self-heals; the 5-min check reconnects/);
   assert.match(chk, /\} catch \{\s*checked = \{ loadedUserId: uid, failed: true \};/, "a failed load of the check = stay");
 });
 
@@ -172,5 +173,5 @@ test("Logout ends only THIS device's session (scope local), never every PC on th
   assert.match(lo, /withTimeout\(c\.auth\.signOut\(\{ scope: "local" \}\), LOGOUT_TIMEOUT_MS\)/);
   assert.doesNotMatch(lo, /c\.auth\.signOut\(\)/, "default scope is global");
   assert.match(lo, /clearStoredSupabaseSession\(safeLocalStorage\(\)\)/, "the shared-phone guard stays");
-  assert.match(lo, /writeLogoutMarker\(safeLocalStorage\(\)\);/, "other tabs never bring this login back");
+  assert.match(lo, /localStorage\.setItem\("erp_logged_out_at", Date\.now\(\)\)/, "other tabs never bring this login back");
 });
