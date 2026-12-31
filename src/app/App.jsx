@@ -66,6 +66,7 @@ import { importWithReload } from "../utils/lazyImport.js";
 import { lazyWithOfflineRetry } from "../shared/components/OfflineRetry.jsx";
 import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inventoryData, vendors } from "./demoData.js";
 import { navItems } from "./layout/navItems.js";
+import { initialOpenPage, readOpenPage, rememberedFor, rememberedForOtherUser, writeOpenPage } from "./openPageMemory.js";   // 2026-12-31 (bug hunt F)
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
@@ -167,6 +168,7 @@ function BellFallback({ notifications, dismissed, onClose }) {
   );
 }
 
+const NAV_PAGE_IDS = navItems.map((n) => n.id);   // 2026-12-31 (bug hunt F): the pages openPageMemory may reopen
 export default function App() {
   const { currentUser, canDo: authCanDo, canView, isLoading: authLoading, authLoadError, retryAuthLoad, recheckAccount, supabaseMode, sessionReconnecting } = useAuth();
 
@@ -176,7 +178,7 @@ export default function App() {
   const SUPA      = isSupabaseEnabled();
   const SEED_DEMO = ALLOW_DEMO && !SUPA;
 
-  const [activePage,    setActivePage]    = useState("dashboard");
+  const [activePage,    setActivePage]    = useState(() => initialOpenPage(NAV_PAGE_IDS));   // 2026-12-31 (bug hunt F): the open page survives a refresh (this tab, this user)
   useEffect(() => { setSentryPage(activePage); }, [activePage]);   // Sentry tag only (src/shared/sentry.js)
   // Everyone landed on "dashboard" after signing in, including the department
   // logins that have no permission to open it. On a laptop that was a stumble —
@@ -217,10 +219,16 @@ export default function App() {
     const prev = bellPrevUser.current;
     bellPrevUser.current = uid;
     if (prev !== undefined && prev !== uid) {
-      setActivePage("dashboard"); setShowSearch(false); setShowNotifs(false);
+      // 2026-12-31 (bug hunt F): signing in (from no user) reopens the page this user had open in this tab
+      // (openPageMemory.js); a different user, or signing out, starts on the Dashboard as before.
+      const back = prev == null && uid != null ? readOpenPage(NAV_PAGE_IDS) : null;
+      setActivePage(back && rememberedFor(uid, back.page, NAV_PAGE_IDS) ? back.page : "dashboard"); setShowSearch(false); setShowNotifs(false);
+    } else if (prev === undefined && uid != null && rememberedForOtherUser(uid, NAV_PAGE_IDS)) {
+      setActivePage("dashboard");
     }
     setDismissedIds(loadDismissed(uid));
   }, [currentUser?.id]);
+  useEffect(() => { if (currentUser?.id != null) writeOpenPage(currentUser.id, activePage); }, [activePage, currentUser?.id]);   // 2026-12-31 (bug hunt F)
   // 2026-12-17 (owner 14:04) — "Use my saved signature": the signature pad offers
   // only the signed-in user's own saved signature; signing out (or switching user)
   // clears the previous user's one from this device.

@@ -26,6 +26,7 @@ The Order Pipeline (create / edit / receive / delete POs, GST lines, follow-ups,
 | `handlers.js` | `createOrderPipelineHandlers(shell)` — the PO / receive / follow-up writes |
 | `index.js` | public surface: `OrderPipelinePage`, `POSettings` |
 | `MODULE.json` | manifest (derived fields kept in step by `node scripts/module-manifest.mjs --write`) |
+| `receiveQtyCheck.js` | 2026-12-31 (bug hunt C) — `receiveRowProblems`: a decimal received qty for a "Nos" item is refused with a row message (qtyRules); tested in `tests/bughunt1231.test.mjs` |
 | `ReceiveGoodsSheet.jsx` | "Receive goods" sheet opened by every Mark Received: received qty per PO line (clamped 0..ordered), Short / Full note |
 | `lazyPOModal.jsx` | the PO wizard (`POModal`) loads from its own chunk after the page draws, same props (perf WP8, 2026-12-11) |
 | `receiveMath.js` | pure receive / Reverse Receive maths: per-item Pending Stock fill, net to stock, inward rows |

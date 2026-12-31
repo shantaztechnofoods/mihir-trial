@@ -14,19 +14,33 @@ import { createTemplate, updateTemplate } from "../../stores/checklistsStore.js"
 export function createBomHandlers(shell) {
   const { bomDefs, call, logAudit, machineLog, notSaved, saveFailed, setBomDefs, setChecklistTemplates, setMachineLog, setOutwardLog, setPendingLog } = shell;
   const handleRemoveRackMachine = (...args) => call("inventory.removeRackMachine", ...args);
+  // 2026-12-31 (bug hunt D): in-handler permission check, same pattern as the vendors / PO handlers.
+  const bomDenied = () => typeof shell.canDo === "function" && !shell.canDo("outward", "editBOM");
+  const bomRefuse = (what, error) => { notSaved(what, error); return { success: false, error }; };
+  const dropKey = (obj, k) => { const next = { ...obj }; delete next[k]; return next; };
 
   // Returns a promise of the store result, so a caller that must write again
   // (BOM edit + rename in one Save) can wait for this write to land first.
   // Callers that ignore the return value behave exactly as before.
+  //
+  // 2026-12-31 (bug hunt D, owner 15:08): the Outward → Edit BOM permission is checked here too (same gate as the
+  // Edit button, canDo("outward","editBOM")); without a canDo function (unit-test harnesses) nothing is refused.
+  // When the Supabase save fails the screen goes back to the BOM it had before (functional setState, only if
+  // nothing newer replaced it) and the audit row is written only after the save landed — a failed save no longer
+  // leaves "BOM Updated" in the audit trail.
   const handleUpdateBOM  = (key, newBom) => {
+    if (bomDenied()) return Promise.resolve(bomRefuse("BOM update", "you do not have permission to edit BOMs."));
+    const before = bomDefs[key];
+    const audit = () => logAudit({ type: "bom_updated", module: "BOM", action: `BOM Updated: ${key}`, ref: key, details: { items: (newBom.items || []).length, trialCertForm: newBom.trialCertForm === "srm" ? "srm" : "standard" } });
     setBomDefs((prev) => ({ ...prev, [key]: newBom }));
-    logAudit({ type: "bom_updated", module: "BOM", action: `BOM Updated: ${key}`, ref: key, details: { items: (newBom.items || []).length, trialCertForm: newBom.trialCertForm === "srm" ? "srm" : "standard" } });
-    if (!isSupabaseEnabled()) return Promise.resolve({ success: true });
-    return bomUpdate(key, newBom).then((r) => { if (!r?.success) notSaved("BOM update", r?.error); return r || { success: false }; },
-                                       (e) => { notSaved("BOM update", e); return { success: false, error: e?.message || String(e) }; });
+    if (!isSupabaseEnabled()) { audit(); return Promise.resolve({ success: true }); }
+    const rollBack = () => setBomDefs((prev) => (prev[key] !== newBom ? prev : before === undefined ? dropKey(prev, key) : { ...prev, [key]: before }));
+    return bomUpdate(key, newBom).then((r) => { if (!r?.success) { rollBack(); notSaved("BOM update", r?.error); return r || { success: false }; } audit(); return r; },
+                                       (e) => { rollBack(); notSaved("BOM update", e); return { success: false, error: e?.message || String(e) }; });
   };
 
   const handleCreateBOM = (key, def) => {
+    if (bomDenied()) return bomRefuse("BOM create", "you do not have permission to create BOMs.");   // 2026-12-31 (bug hunt D)
     const k = (key || "").trim();
     if (!k) return { success: false, error: "BOM Key is required" };
     if (bomDefs[k]) return { success: false, error: isBomArchived(bomDefs[k]) ? `BOM ${k} is archived — restore it from Archived (below the BOM list)` : "A BOM with this key already exists" };
@@ -52,13 +66,17 @@ export function createBomHandlers(shell) {
       photoUrl: typeof def.photoUrl === "string" && def.photoUrl ? def.photoUrl : null,
     };
     setBomDefs((prev) => ({ ...prev, [k]: newBom }));
-    if (isSupabaseEnabled()) bomCreate(k, newBom).then((r) => { if (!r?.success) notSaved("BOM create", r?.error); }, (e) => notSaved("BOM create", e));
-    logAudit({
+    const audit = () => logAudit({
       type: "bom_created", module: "BOM",
       action: `BOM Created: ${k} — ${newBom.label}`,
       ref: k,
       newValue: { key: k, label: newBom.label, items: newBom.items.length, rackCapacity: newBom.rackCapacity },
     });
+    // 2026-12-31 (bug hunt D): a failed Supabase create takes the new BOM off the screen again (only if it is still
+    // the one we added) and writes no "BOM Created" audit row; the audit is written once the save landed.
+    const rollBack = () => setBomDefs((prev) => (prev[k] === newBom ? dropKey(prev, k) : prev));
+    if (isSupabaseEnabled()) bomCreate(k, newBom).then((r) => { if (!r?.success) { rollBack(); notSaved("BOM create", r?.error); } else audit(); }, (e) => { rollBack(); notSaved("BOM create", e); });
+    else audit();
     return { success: true };
   };
 

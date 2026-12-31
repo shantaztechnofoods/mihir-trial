@@ -5,7 +5,7 @@
 // same confirm step as Parts arrived); nothing is issued without the person pressing Confirm. Reuses the
 // .parts-arrived styles (pending-stock.css), so no new CSS. Show-only otherwise.
 import React, { useMemo, useState } from "react";
-import { storeToGiveList } from "./storeToGive.js";
+import { storeToGiveList, toGiveEmptyText } from "./storeToGive.js";
 
 export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null }) {
   const rows = useMemo(() => storeToGiveList({ jobs, machines, items }), [jobs, machines, items]);
@@ -13,6 +13,7 @@ export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = nu
   const [busy, setBusy] = useState(null);
   const canIssue = !!onIssue && canDo("outward", "bom");
   const readyN = rows.filter((r) => r.ready).length;
+  const emptyText = useMemo(() => toGiveEmptyText(jobs, rows), [jobs, rows]);   // 2026-12-31 (bug hunt B)
 
   const issue = async (r) => {
     setBusy(r.jobId);
@@ -33,7 +34,7 @@ export function StoreToGive({ jobs = [], machines = [], items = {}, onIssue = nu
             {rows.length > 0 && <span className="parts-arrived__count" data-store-to-give-count>{rows.length}</span>}
           </h2>
           <p className="parts-arrived__sub">
-            {rows.length === 0 ? "Nothing is owed to any machine. Parts not issued at BOM Outward show here."
+            {rows.length === 0 ? emptyText
               : `Parts the store still owes to machines${readyN ? ` · ${readyN} in stock now` : ""}.`}
           </p>
         </div>

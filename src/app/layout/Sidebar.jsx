@@ -28,6 +28,23 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
   // and the screen reader); open = focus the current page's entry, Tab stays inside,
   // closing gives focus back to the button that opened it. Desktop / tablet unchanged.
   const asideRef = React.useRef(null);
+  // 2026-12-31 (bug hunt F, owner 15:08): on a short screen (Admin at 1366×800) the last menu entries sit below
+  // the fold with nothing to say so. While more entries are below, the bottom edge of the menu fades
+  // (glass.css, nav[data-more-below]) as a scroll hint. Display only: no entry is removed or moved; the fade is
+  // a mask on the existing box, so nothing shifts (no layout change).
+  const navRef = React.useRef(null);
+  const [moreBelow, setMoreBelow] = React.useState(false);
+  React.useEffect(() => {
+    const n = navRef.current;
+    if (!n) return undefined;
+    const check = () => setMoreBelow(n.scrollTop + n.clientHeight < n.scrollHeight - 4);
+    check();
+    n.addEventListener("scroll", check, { passive: true });
+    let ro = null;
+    try { if (typeof ResizeObserver !== "undefined") { ro = new ResizeObserver(check); ro.observe(n); } } catch { ro = null; }
+    window.addEventListener("resize", check);
+    return () => { n.removeEventListener("scroll", check); window.removeEventListener("resize", check); if (ro) ro.disconnect(); };
+  }, [visible.length, collapsed]);
   const [isPhone, setIsPhone] = React.useState(() => typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(max-width: 767.98px)").matches);
   React.useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return undefined;
@@ -151,7 +168,7 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
       </div>
 
       {/* ── Nav (filtered by role) ── */}
-      <nav className="flex-1 py-2 overflow-y-auto px-2 space-y-0.5">
+      <nav ref={navRef} data-more-below={moreBelow ? "1" : undefined} className="flex-1 py-2 overflow-y-auto px-2 space-y-0.5">
         {visible.map((item) => {
           const isActive = shownPage === item.id;
           return (

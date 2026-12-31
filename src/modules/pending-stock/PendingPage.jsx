@@ -12,6 +12,7 @@ import { displayDay } from "../../shared/displayDay.js";
 import "./pending-stock.css";
 import "./pendingPhone.css";   // 2026-12-31 (owner 09:46): missing-item rows as cards on a phone (UI only)
 import { StoreToGive } from "./StoreToGive.jsx";
+import { storeToGiveList } from "./storeToGive.js";   // 2026-12-31 (bug hunt B): its job ids, so Parts arrived does not repeat them
 import { PartsArrivedPanel } from "./PartsArrivedPanel.jsx";   // 2026-12-16: Parts arrived for machines — Issue now
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";
 import { toastIsBad } from "./toastTone.js";   // 2026-12-21 (owner 17:53, sweep fix 3)   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
@@ -37,6 +38,7 @@ function OrderChip({ st }) {
 
 export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFulfillGroup, items, bomDefs, machineLog = [], handleUpdateStock, onNavigate = () => {}, canDo = () => true, outwardLog = [], pos = [], pendingJobs = [], onIssuePendingPart = null }) {
   const [viewBOM,  setViewBOM]  = useState(null);
+  const toGiveIds = useMemo(() => storeToGiveList({ jobs: pendingJobs, machines: machineLog, items }).map((r) => r.jobId), [pendingJobs, machineLog, items]);   // 2026-12-31 (bug hunt B)
   const [toast,    setToast]    = useState(null);
   // Pending-fulfill confirmation modal (2026-10-20). All three issue actions
   // — single row's "Give Material", a group's "Give All", and the global
@@ -605,7 +607,8 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
       <div className="p-6 space-y-5">
 
         {/* 2026-12-16 — Stores-owed parts that are in stock again, with the existing Issue now (read-only list) */}
-        <PartsArrivedPanel jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} />
+        {/* 2026-12-31 (bug hunt B): a part owed to a machine shows ONCE — in To give below; Parts arrived keeps any other row */}
+        <PartsArrivedPanel jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} excludeJobIds={toGiveIds} />
         <StoreToGive jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} />{/* 2026-12-31 (owner 10:16): every part the store still owes to a machine */}
 
         {/* Summary */}

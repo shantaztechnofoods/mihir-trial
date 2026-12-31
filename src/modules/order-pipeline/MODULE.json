@@ -40,6 +40,7 @@
     "shared/components/SafeBoundary.jsx",
     "shared/format.js",
     "shared/motion/useRowMotion.js",
+    "shared/qtyRules.js",
     "shared/rowKeys.js",
     "shared/ui/ConfirmDialogLazy.jsx",
     "shared/ui/EmptyArt.jsx",
