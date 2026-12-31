@@ -26,6 +26,10 @@ Shared pieces for pending jobs / issues (kinds fault and owed): the editable row
 | `JobChecklist.jsx` (2026-12-15 owner item 5: the Mark jobs done drawer as a checklist — header with machine + serial once, rows, sticky bar wiring) | 120 |
 | `JobDetailLines.jsx` (2026-12-15 owner item 5: one job's detail lines — part × qty, critical option, Outward check points, history; moved unchanged from MachinePage.jsx) | 40 |
 | `MarkSelectedDoneBar.jsx` + `jobChecklist.css` (2026-12-15 owner item 5: sticky "Mark selected done" bar with one remark) | 75 |
+| `jobByLine.js` (2026-12-31 owner 17:04 / 17:21 / 17:23: one "From Mechanical · name · 31 Dec 16:40 · S/N" line for every pending job, Stores constants, "part missing" hint, display de-duplication, bell audience) | 70 |
+| `jobWork.js` (2026-12-31 owner 17:23: assignee choices with "Stores (part needed)" and the per-login Work to complete split — For me / I raised / On my machines) | 40 |
+| `WorkToComplete.jsx` + `workToCompleteLazy.jsx` (2026-12-31 owner 17:23: Work to complete list on the department Machine Tracker; tap opens the machine's Pending jobs sheet; own lazy chunk + SafeBoundary) | 60 + 12 |
+| `PendingWho.jsx` + `pendingWhoLazy.jsx` (2026-12-31 owner 17:23: "Who must do it" on a Finish & Transfer pending row — this department, another department or Stores with an Item Master code; `AssigneeOptions` is also used by Report Issue; own lazy chunk) | 40 + 12 |
 
 `index.js` is the public surface — the app shell and other modules import only from it:
 `JobHistory`, `PendingJobRows`, `cleanPendingJobs`, `CRITICAL_MODES`, `emptyPendingJob`, `flagField`, `normalizePendingJob`, `pendingItemsProblem`

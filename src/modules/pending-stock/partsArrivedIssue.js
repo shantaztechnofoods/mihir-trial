@@ -30,7 +30,16 @@ const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 export function isStoresOwedPart(p) {
   if (!p || !String(p.itemCode || "").trim()) return false;
   if (p.source === "not_issued" || NOT_ISSUED_RE.test(String(p.description || ""))) return true;
-  return p.kind === "owed" && p.assignedDepartment === "Stores";
+  // 2026-12-31 (owner 17:23 "पतरा है नहीं, स्टोर के पास ही जाना चाहिए"): a Report Issue call (kind fault) assigned
+  // to Stores with an Item Master code is a part owed by Stores too, so it shows in To give with Issue now.
+  return (p.kind === "owed" || p.kind === "fault") && p.assignedDepartment === "Stores";
+}
+
+// 2026-12-31 — an open job assigned to Stores WITHOUT an item code (free text such as "sheet missing"): the
+// store sees it in To give under "Part missing — no item code". Pure.
+export function isStoresFreeTextJob(p) {
+  return !!p && p.assignedDepartment === "Stores" && !String(p.itemCode || "").trim()
+    && p.status === "open" && pendingItemIsOpen(p) && !p.receivedAt;
 }
 
 // Open, never received, has an item and a qty: what handleIssuePendingPart will try to issue.

@@ -14,6 +14,7 @@
       "BomPhotoThumb"
     ],
     "pending-jobs": [
+      "AssigneeOptions",
       "CRITICAL_MODES",
       "JobChecklistGroup",
       "JobDetailLines",
@@ -21,6 +22,9 @@
       "JobsDrawerDoneBar",
       "JobsDrawerHead",
       "PendingJobRows",
+      "PendingWho",
+      "STORES",
+      "WorkToComplete",
       "arrivedPartLines",
       "calledJobsFor",
       "calledJobsForMachine",
@@ -31,14 +35,18 @@
       "emptyPendingJob",
       "fitToastTitle",
       "flagField",
+      "jobByLine",
       "jobCanBulkDone",
+      "looksLikePartMissing",
       "newReceiptKey",
       "owedPartLines",
       "pendingItemsProblem",
-      "pendingJobNeedsClose"
+      "pendingJobNeedsClose",
+      "preloadWorkToComplete"
     ],
     "pending-stock": [
-      "StoreToGive"
+      "StoreToGive",
+      "storeToGiveList"
     ],
     "reports": [
       "AtoZMachineReport",

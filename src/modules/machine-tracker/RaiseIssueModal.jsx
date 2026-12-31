@@ -3,28 +3,32 @@
 // unchanged (pure move, 2026-12-17, chaukidar 16 size cap): same JSX, classes, data attributes, text and
 // handlers. MachinePage passes its own state and handlers under the same names. No store call lives here;
 // onRaisePendingItem is the App.jsx handler, as before.
-import React from "react";
-import { DEPARTMENT_SEQUENCE } from "../../utils/handoverLogic.js";
-import { cleanPendingJobs } from "../pending-jobs/index.js";
-import { FocusDialog } from "../../shared/ui/useDialogFocus.js";
-import { VoiceNoteRecorder } from "../../shared/voice/VoiceNote.jsx";
-import { ModalX } from "./parts.jsx";
-import { ReasonChips } from "./ReasonChips.jsx";   // 2026-12-18 (owner 11:04): quick reason chips
-
-export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaiseText, raiseDept, setRaiseDept, raiseBusy, setRaiseBusy, raiseErr, setRaiseErr, raisePart, setRaisePart, inventoryFlat, onRaisePendingItem, showToast }) {
+import React, { useEffect } from "react";
+// 2026-12-31 (owner 17:21 / 17:23): Stores is a choice ("Stores (part needed)"); "Part missing" or a part code picks
+// it, the part comes from the Item Master so the store's Issue now can close it; free text still allowed. This file
+// loads on demand (raiseIssueLazy.jsx) so the Machine Tracker chunk stays inside its size budget.
+import { looksLikePartMissing, STORES, AssigneeOptions, cleanPendingJobs } from "../pending-jobs/index.js";   // AssigneeOptions: the same list as Add pending
+// 2026-12-31: the shared pieces this popup draws (ModalX, ReasonChips, VoiceNoteRecorder, FocusDialog) come in as the
+// `kit` prop from MachinePage (the same components as before), so this lazy chunk never imports the Machine Tracker
+// page chunk (that import made the page chunk lose its own name and size budget).
+export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaiseText, raiseDept, setRaiseDept, raiseBusy, setRaiseBusy, raiseErr, setRaiseErr, raisePart, setRaisePart, inventoryFlat, onRaisePendingItem, showToast, kit }) {
+        const { ModalX, ReasonChips, VoiceNoteRecorder, FocusDialog } = kit;   // eslint-disable-line no-unused-vars
         const m = raiseModal.machine;
         const here = m.currentDepartment || m.stage;
         // Any production department except the one reporting — you do not call
         // yourself. "BOM Issued" and "Ready" are not departments that do work.
-        const deptChoices = DEPARTMENT_SEQUENCE.filter(
-          (d) => d !== "BOM Issued" && d !== "Ready" && d !== here
-        );
+        const toStores = raiseDept === STORES;
+        const codeHit = !!String(raisePart.itemCode || "").trim() && inventoryFlat.some((it) => String(it.code).toLowerCase() === String(raisePart.itemCode).trim().toLowerCase());
+        useEffect(() => { if (!raiseDept && (looksLikePartMissing(raiseText) || codeHit)) setRaiseDept(STORES); }, [raiseText, codeHit]);   // eslint-disable-line react-hooks/exhaustive-deps
         const submit = async () => {
           const desc = raiseText.trim();
           if (!desc)      { setRaiseErr("Describe the issue."); return; }
           if (!raiseDept) { setRaiseErr("Choose the department that must fix it."); return; }
           setRaiseBusy(true); setRaiseErr("");
           const part = cleanPendingJobs([{ ...raisePart, description: desc }])[0] || {};
+          // A Stores call without an Item Master code keeps what is missing as the part name, so the store can
+          // Give / Close it from To give (Part received); nothing moves in stock without a code.
+          if (raiseDept === STORES && !part.itemName) part.itemName = desc.slice(0, 120);
           const r = await onRaisePendingItem({
             machineId: m.id, description: desc,
             assignedDepartment: raiseDept, raisedInDepartment: here,
@@ -33,7 +37,7 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
           setRaiseBusy(false);
           if (r && r.success === false) { setRaiseErr(r.error || "Could not save the issue."); return; }
           setRaiseModal(null);
-          showToast(`${m.bomKey}${m.serialNo ? ` — ${m.serialNo}` : ""}`, `${raiseDept} called · issue is tracked in Pending Jobs`, "urgent");
+          showToast(`${m.bomKey}${m.serialNo ? ` — ${m.serialNo}` : ""}`, raiseDept === STORES ? "Stores called · the part is on the store's To give list" : `${raiseDept} called · issue is tracked in Pending Jobs`, "urgent");
         };
         return (
         <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4"
@@ -64,7 +68,7 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
             })()}
 
             {/* 2026-10-30 — optional missing part, so the job is traceable. */}
-            <div className="block text-[11px] font-bold text-slate-600 mt-4 mb-1.5">Missing part (optional)</div>
+            <div className="block text-[12px] font-bold text-slate-600 mt-4 mb-1.5" data-raise-part-head>{toStores ? "Part needed — pick the code from Item Master, or type what is missing above" : "Missing part (optional)"}</div>
             <div className="grid grid-cols-[1fr_72px] sm:grid-cols-[150px_72px_1fr] gap-1.5">
               {inventoryFlat.length > 0 && (
                 <datalist id="raise-part-codes">
@@ -94,14 +98,14 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
             {raisePart.itemName && <div className="text-[10px] text-slate-500 mt-1">{raisePart.itemName}</div>}
 
             <label htmlFor="raise-dept" className="block text-[11px] font-bold text-slate-600 mt-4 mb-1.5">
-              Which department must fix it
+              Who must do it
             </label>
             <select id="raise-dept" value={raiseDept} disabled={raiseBusy}
                     onChange={(e) => setRaiseDept(e.target.value)}
                     className="w-full rounded-lg px-3 h-11 text-[13px] text-slate-800 outline-none"
                     style={{ background: "var(--surface-elevated)", border: "2px solid rgba(239,68,68,0.45)" }}>
               <option value="">— choose —</option>
-              {deptChoices.map((d) => <option key={d} value={d}>{d}</option>)}
+              <AssigneeOptions here={here} />
             </select>
 
             <p className="text-[11px] text-slate-500 mt-3">

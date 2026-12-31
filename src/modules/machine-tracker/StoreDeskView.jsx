@@ -7,12 +7,13 @@
 // finish, send, hold or stage button here. The Production Rack View (Fill Rack / Direct Production) shows below
 // it, behind its own permissions. Counts use the same owner rule as the Factory line (ownerDeptResolver, rule 53).
 import React, { useMemo, useState } from "react";
-import { StoreToGive } from "../pending-stock/index.js";
+import { StoreToGive, storeToGiveList } from "../pending-stock/index.js";
+import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";   // 2026-12-31 (owner 17:04): open jobs per machine
 import { ownerDeptResolver, OWNER_DEPTS } from "../../utils/ownerDept.js";
 import { storeDeskDept, storeDeskWaitLabel } from "./storeDeskRows.js";   // 2026-12-31 (bug hunt E)
 import { sameId } from "../../utils/sameId.js";
 
-export function StoreDeskView({ machineLog = [], handovers = [], jobs = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null }) {
+export function StoreDeskView({ machineLog = [], handovers = [], jobs = [], items = {}, onIssue = null, canDo = () => false, onToast = () => {}, onOpenPending = null, users = [], onReceive = null }) {
   const [pick, setPick] = useState(null);
   const groups = useMemo(() => {
     const ownerOf = ownerDeptResolver(handovers);
@@ -30,10 +31,15 @@ export function StoreDeskView({ machineLog = [], handovers = [], jobs = [], item
   const shown = pick ? groups[pick] || [] : [];
   const waitingAccept = (m) => (handovers || []).some((h) => h && h.status === "pending" && sameId(h.machineId, m.id));
   const waitLabel = (m) => storeDeskWaitLabel(m, handovers);   // 2026-12-31 (bug hunt E)
+  // 2026-12-31 (owner 17:04 "एक पार्ट पेंडिंग है तो पार्ट वहाँ पे डाल सकना चाहिए"): open jobs per machine (view only) and,
+  // when a part owed to it is in stock, a jump to its existing Issue now in To give (same confirm step).
+  const openN = (m) => jobs.filter((p) => sameId(p?.machineId, m.id) && pendingItemIsOpen(p)).length;
+  const ready = useMemo(() => storeToGiveList({ jobs, machines: machineLog, items }).filter((r) => r.ready), [jobs, machineLog, items]);
+  const jumpIssue = (id) => { const el = document.querySelector(`[data-store-to-give-row="${id}"]`); el?.scrollIntoView({ block: "center" }); el?.querySelector("[data-store-give]")?.click(); };
 
   return (
     <div className="space-y-4" data-store-desk>
-      <StoreToGive jobs={jobs} machines={machineLog} items={items} onIssue={onIssue} canDo={canDo} onToast={onToast} onOpenPending={onOpenPending} />
+      <StoreToGive jobs={jobs} machines={machineLog} items={items} onIssue={onIssue} canDo={canDo} onToast={onToast} onOpenPending={onOpenPending} users={users} onReceive={onReceive} />
       <section className="parts-arrived" style={{ borderLeftColor: "#2640B0", borderColor: "rgba(38,64,176,0.22)" }} aria-labelledby="store-desk-depts">
         <header className="parts-arrived__head">
           <div className="min-w-0">
@@ -63,8 +69,12 @@ export function StoreDeskView({ machineLog = [], handovers = [], jobs = [], item
                     <div className="parts-arrived__meta">
                       <span>{m.bomLabel || ""}</span>
                       {pick !== "Ready" && waitingAccept(m) && waitLabel(m) && <><span aria-hidden="true"> · </span><span style={{ color: "#b45309", fontWeight: 700 }}>{waitLabel(m)}</span></>}
+                      {openN(m) > 0 && <span data-store-machine-jobs> · Open jobs: {openN(m)}</span>}
                     </div>
                   </div>
+                  {onIssue && canDo("outward", "bom") && ready.filter((r) => sameId(r.machine.id, m.id)).slice(0, 1).map((r) => (
+                    <button key={r.key} type="button" data-store-machine-issue={r.jobId} className="parts-arrived__btn parts-arrived__btn--issue" onClick={() => jumpIssue(r.jobId)}>Issue {r.name} × {r.qty}</button>
+                  ))}
                 </li>
               ))}
             </ul>

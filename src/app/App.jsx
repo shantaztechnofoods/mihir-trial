@@ -1149,7 +1149,7 @@ export default function App() {
     }),
     // 2026-12-14 (owner 11:57) — "Department called": every open Report Issue call to my
     // departments (assigned + headed); Admin / Super Admin see every department's calls.
-    ...calledBellNotifications({ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines }),
+    ...calledBellNotifications({ items: pendingHandoverItems, user: currentUser, settings, machines: safeMachines, users: allUsers, isStore: !!authCanDo("inward", "submit") }),   // 2026-12-31 (owner 17:21): who / when + Stores
     // 2026-12-14 17:58 (owner) — a part owed to a machine is in stock now: tell the department holding it (+ Admin).
     ...partArrivedBellNotifications({ items: pendingHandoverItems, pendingLog: safePending, machines: safeMachines, stockItems: allItemsForNotif, user: currentUser, settings }),
     // 2026-12-16 — a Stores-owed part is in stock again: tell whoever can Issue now (Outward → BOM), opens Pending Stock.
@@ -1662,7 +1662,7 @@ export default function App() {
                               onClearPending={handleClearPending}
                               outwardLog={outwardLog}
                               onNavigate={goToPage} canDo={canDo}
-                              pendingJobs={pendingHandoverItems} onIssuePendingPart={handleIssuePendingPart} />,
+                              pendingJobs={pendingHandoverItems} onIssuePendingPart={handleIssuePendingPart} onReceivePendingItem={handleReceivePendingItem} allUsers={allUsers} />,
     pipeline:  <OrderPipelinePage
                               items={items} pos={pos} vendorList={vendorList} followUps={followUps}
                               onUpdatePO={handleUpdatePO} onCreatePO={handleCreatePO}

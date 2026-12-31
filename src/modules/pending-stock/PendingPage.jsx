@@ -36,7 +36,7 @@ function OrderChip({ st }) {
 
 // ─── PENDING PAGE ────────────────────────────────────────────────────────────
 
-export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFulfillGroup, items, bomDefs, machineLog = [], handleUpdateStock, onNavigate = () => {}, canDo = () => true, outwardLog = [], pos = [], pendingJobs = [], onIssuePendingPart = null }) {
+export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFulfillGroup, items, bomDefs, machineLog = [], handleUpdateStock, onNavigate = () => {}, canDo = () => true, outwardLog = [], pos = [], pendingJobs = [], onIssuePendingPart = null, onReceivePendingItem = null, allUsers = [] }) {
   const [viewBOM,  setViewBOM]  = useState(null);
   const toGiveIds = useMemo(() => storeToGiveList({ jobs: pendingJobs, machines: machineLog, items }).map((r) => r.jobId), [pendingJobs, machineLog, items]);   // 2026-12-31 (bug hunt B)
   const [toast,    setToast]    = useState(null);
@@ -609,7 +609,7 @@ export function PendingPage({ pendingLog, onClearPending, onFulfillPending, onFu
         {/* 2026-12-16 — Stores-owed parts that are in stock again, with the existing Issue now (read-only list) */}
         {/* 2026-12-31 (bug hunt B): a part owed to a machine shows ONCE — in To give below; Parts arrived keeps any other row */}
         <PartsArrivedPanel jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} excludeJobIds={toGiveIds} />
-        <StoreToGive jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} />{/* 2026-12-31 (owner 10:16): every part the store still owes to a machine */}
+        <StoreToGive jobs={pendingJobs} machines={machineLog} items={items} onIssue={onIssuePendingPart} canDo={canDo} onToast={showToast} users={allUsers} onReceive={onReceivePendingItem} />{/* 2026-12-31 (owner 10:16): every part the store still owes to a machine */}
 
         {/* Summary */}
         <div className="grid grid-cols-3 gap-4">

@@ -19,7 +19,7 @@ import { Btn } from "../../shared/ui/primitives.jsx";
 import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { IssueQtyStep } from "./IssueQtyStep.jsx";
-import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
+import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js"; import { BomWhyAsk } from "./bomWhyLazy.jsx";   // 2026-12-11 item 8; 2026-12-31 (owner 17:04) a real reason for every part not issued (own chunk)
 import { qtyProblem, qtyStepFor, wholeDefaultQty } from "../../shared/qtyRules.js"; import { bomLineWholeProblems } from "./bomLineQty.js"; import { issueUnits } from "./issueUnits.js"; import { BomUnitsFixed } from "./BomUnitsFixed.jsx"; import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId, closeBomAttempt } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, userKey = "", onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
@@ -56,7 +56,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
   const canIssueStock = canDo("outward", "bom") && !!(serialNo && String(serialNo).trim());
   const [editSaving,    setEditSaving]    = useState(false);
   const [showCostPanel, setShowCostPanel] = useState(false);
-  const [materialBlock, setMaterialBlock] = useState(false); const [zeroWarn, setZeroWarn] = useState(null);   // zeroWarn: rack issue with parts at 0 (item 8)
+  const [materialBlock, setMaterialBlock] = useState(false); const [zeroWarn, setZeroWarn] = useState(null); const [whyAsk, setWhyAsk] = useState(null); const whyRef = useRef({});   // 2026-12-31 (owner 17:04): reasons for parts not issued   // zeroWarn: rack issue with parts at 0 (item 8)
   // Pre-issue check — which rows have their checklist / serials open, and
   // whether only the items still to resolve are listed.
   const [cpOpen, setCpOpen] = useState({});
@@ -538,7 +538,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
       setShowCPBrief(true);
       return;
     }
-
+    if (serialNo && enriched.some((i) => (isItemChecked(i.code) ? i.pendingQty : i.required) > 0 && !skippedCodes.has(i.code) && !whyRef.current[i.code])) { setWhyAsk({ serialNo, checkedE, enriched, isChecked: isItemChecked, skip: skippedCodes, ref: whyRef, run: doIssue, close: setWhyAsk, dest: chosenDest || finalDest, slot, zeroConfirmed }); return; }   // 2026-12-31 (owner 17:04): every short / unticked line needs a real reason before anything is issued; whyRef: code → reason text, for this drawer
     if (rackZeroGate({ zeroConfirmed, finalDest, serialNo, rackSet, checkedE, skippedCodes, chosenDest, slot, setZeroWarn, closeOthers: () => { setShowDestChoice(false); setShowCPBrief(false); } }) || !issueLock.tryAcquire()) return;
     setShowDestChoice(false);
     setDestError("");
@@ -594,7 +594,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
         const type = item.inv?.outwardInputType === "serial" ? "serial" : "checkbox";
         issued.push({ ...item, issueQty: 0, pendingQty: 0,
           criticalInput: { type, confirmed: false, notIssued: true, short: true, critical: !!item.inv?.isCritical,
-            remark: item.inv ? `Short in store at BOM Outward (issued ${item.issueQty} of ${item.required})` : "Not in Item Master at BOM Outward",
+            remark: (item.inv ? `Short in store at BOM Outward (issued ${item.issueQty} of ${item.required})` : "Not in Item Master at BOM Outward") + (whyRef.current[item.code] || ""),
             requiredQty: item.pendingQty } });
         return;
       }
@@ -611,7 +611,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
       const type = item.inv?.outwardInputType === "serial" ? "serial" : "checkbox";
       issued.push({ ...item, issueQty: 0, pendingQty: 0,
         criticalInput: { type, confirmed: false, notIssued: true, unselected: true, critical: !!item.inv?.isCritical,
-          remark: criticalRemark(item) || "Not selected at BOM Outward", requiredQty: item.required } });
+          remark: criticalRemark(item) || "Not selected at BOM Outward" + (whyRef.current[item.code] || ""), requiredQty: item.required } });
     });
 
     // Migration 027 — carry the per-machine duration overrides into the issue
@@ -1607,7 +1607,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
           modal. Triggered by doIssue() when there's a serial number and no
           destination has been chosen yet. Either button commits the issue
           with the chosen destination. */}
-      <RackZeroWarn warn={zeroWarn} issuing={issuing} onClose={() => setZeroWarn(null)} onConfirm={() => doIssue(zeroWarn.dest, { durationConfirmed: true, slot: zeroWarn.slot, zeroConfirmed: true })} />{showDestChoice && (
+      {whyAsk && <BomWhyAsk ask={whyAsk} issuing={issuing} />}<RackZeroWarn warn={zeroWarn} issuing={issuing} onClose={() => setZeroWarn(null)} onConfirm={() => doIssue(zeroWarn.dest, { durationConfirmed: true, slot: zeroWarn.slot, zeroConfirmed: true })} />{showDestChoice && (
         <div className="modal-backdrop fixed inset-0 z-[90] flex items-center justify-center p-4"
              style={{ background: "rgba(17,24,39,0.45)", backdropFilter: "blur(12px)" }}
              onClick={(e) => e.target === e.currentTarget && !issuing && setShowDestChoice(false)}>

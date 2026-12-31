@@ -34,6 +34,12 @@ for (const SHORT of [false, true]) {
   ok(tag + "the Rack vs Direct Production popup is shown (rack full)", await direct.count() === 1, await p.evaluate(() => document.body.innerText.match(/Materials short[^\n]*|Rack is full[^\n]*/)?.[0] || ""));
   ok(tag + "Direct Production is clickable", (await direct.count()) === 1 && await direct.isEnabled());
   if (await direct.count() && await direct.isEnabled()) { await direct.click(); await p.waitForTimeout(1800); }
+  // 2026-12-31 (owner 17:04): the short part needs a real reason before anything is issued.
+  if (SHORT) {
+    ok(tag + "the short part asks for a real reason first", await p.locator("[data-bom-why-line]").count() === 1);
+    await p.locator('[data-bom-why-pick="Ordered"]').click(); await p.locator("[data-bom-why-text]").fill("PO 77");
+    await p.locator("[data-bom-why-save]").click(); await p.waitForTimeout(1800);
+  }
   const ms = (await ls(p, "erp_machines")) || [];
   const mm = ms.find((x) => x.serialNo === "SN-DIRECT-1");
   ok(tag + "machine SN-DIRECT-1 is created in production (no rack slot)", !!mm && !mm.rackSlot && mm.stage !== "BOM Issued", JSON.stringify(mm && [mm.stage, mm.rackSlot, mm.destination]));
@@ -44,7 +50,7 @@ for (const SHORT of [false, true]) {
     // unified path: one not-issued pending job on THIS machine, no Pending Stock row
     const jobs = ((await ls(p, "erp_pending_handover_items")) || []).filter((j) => j.itemCode === "FRM-10");
     const job = jobs[0];
-    ok(tag + "short part is ONE not-issued pending job on the machine (Stores, owed, qty 1)", jobs.length === 1 && !!mm && String(job.machineId) === String(mm.id) && job.source === "not_issued" && job.assignedDepartment === "Stores" && job.kind === "owed" && Number(job.qty) === 1 && /^Part not issued at BOM Outward/.test(job.description || ""), JSON.stringify(jobs));
+    ok(tag + "short part is ONE not-issued pending job on the machine (Stores, owed, qty 1)", jobs.length === 1 && !!mm && String(job.machineId) === String(mm.id) && job.source === "not_issued" && job.assignedDepartment === "Stores" && job.kind === "owed" && Number(job.qty) === 1 && /^Part not issued at BOM Outward/.test(job.description || "") && /— Ordered: PO 77/.test(job.reason || ""), JSON.stringify(jobs));
     const ps = ((await ls(p, "erp_pending")) || []).filter((x) => x.code === "FRM-10" || x.item === "Frame 10kg" || x.name === "Frame 10kg");
     ok(tag + "no Pending Stock row for the short part (not counted twice)", ps.length === 0, JSON.stringify(ps));
     const items = (await ls(p, "erp_items")).Mechanical;

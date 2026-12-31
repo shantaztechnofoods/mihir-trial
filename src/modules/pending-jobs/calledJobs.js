@@ -14,6 +14,7 @@
 import { pendingItemIsOpen } from "../../stores/pendingItemsStore.js";
 import { readDepartmentHeads } from "../../utils/departmentHeads.js";
 import { isAdminUser } from "../../utils/stockEntryUndo.js";
+import { bellSeesJob, dedupeJobs, jobByLine } from "./jobByLine.js";
 
 export const isCallAdmin = (user) => isAdminUser(user);
 
@@ -49,15 +50,22 @@ export function calledJobsFor({ items, user, departments = [], onlyCalls = false
 }
 
 // Main app bell rows: one per call, the id is the job id (dismissal is per job).
-export function calledBellNotifications({ items, user, settings, machines = [] } = {}) {
-  const calls = calledJobsFor({ items, user, departments: callDepartmentsFor(user, settings), onlyCalls: true });
+// 2026-12-31 (owner 17:21 / 17:23): owed items are included; the audience is the assigned department, the person
+// who raised it, Stores (a Stores job or "part missing") and Admin / Super Admin (bellSeesJob, jobByLine.js); the
+// text says who raised it, from where and when. The same complaint twice shows once (dedupeJobs).
+export function calledBellNotifications({ items, user, settings, machines = [], users = [], isStore = false } = {}) {
+  if (!user) return [];
+  const departments = callDepartmentsFor(user, settings);
+  const ctx = { user, departments, isAdmin: isCallAdmin(user), isStore };
+  const calls = dedupeJobs((Array.isArray(items) ? items : []).filter((p) => pendingItemIsOpen(p) && bellSeesJob(p, ctx)));
   return calls.map((p) => {
     const m = (Array.isArray(machines) ? machines : []).find((x) => x && sameId(x.id, p.machineId)) || null;
     const machine = `${(m && m.bomKey) || "Machine"}${m && m.serialNo ? ` · S/N ${m.serialNo}` : ""}`;
+    const by = jobByLine(p, { users, withMachine: false });
     return {
       id: `dept_called-${p.id}`, type: "dept_called",
       title: `${p.assignedDepartment} called: ${machine}`,
-      desc: `${p.description || "Issue"}${p.raisedInDepartment ? ` · from ${p.raisedInDepartment}` : ""}`,
+      desc: `${p.description || "Issue"}${by ? ` · ${by}` : ""}`,
     };
   });
 }

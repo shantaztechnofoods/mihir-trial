@@ -180,6 +180,8 @@ PATH_MAP = [
     (r"^(src/modules/bom/(BOMDrawer\.jsx|IssueQtyStep\.jsx|issueQtyStep\.js|issueQtyInput\.js)|src/modules/outward/(bomIssuePhone\.css|outwardPhone\.(js|css))|src/modules/pending-stock/pendingPhone\.css|src/modules/(inward|outward|pending-stock|item-master)/|src/app/layout/mobileTabs\.js|src/app/App\.jsx|tests/e2e/mobile-operator)", ["mobile-operator", "role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
     # 2026-12-31 store desk + To give (owner 10:16 + 10:25, rule 44 reworded)
     (r"^(src/modules/machine-tracker/(StoreDeskView\.jsx|MachinePage\.jsx)|src/modules/pending-stock/|tests/e2e/store-desk)", ["store-desk", "role-visibility", "staff-hold", "go-live-workflows"]),
+    # 2026-12-31 (owner 17:04 / 17:21 / 17:23): Stores as an assignee, who wrote each job, Work to complete, BOM why-not-issued
+    (r"^(src/modules/machine-tracker/(RaiseIssueModal|raiseIssueLazy|StoreDeskView|MachinePage)|src/modules/pending-jobs/|src/modules/pending-stock/|src/modules/bom/(BOMDrawer|BomWhyAsk|bomWhy)|tests/e2e/pending-stores)", ["pending-stores", "bom-unselected", "fill-rack-shortage", "direct-production-rack-full", "admin-action-preview", "store-desk"]),
     # 2026-12-17 shell-guards: one bell on screen, sidebar menu top fade, build tag clear of the panel (owner 11:15)
     (r"^(src/shared/ui/glass\.css|src/app/layout/|src/modules/machine-tracker/MachinePage\.jsx|tests/e2e/shell-guards)", ["shell-guards", "role-visibility"]),
     (r"^src/shared/(ui/motion4\.css|ui/Count\.jsx|motion/)", ["motion4-mt-lock", "motion3-moments", "dashboard-line"]),
