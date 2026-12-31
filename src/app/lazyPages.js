@@ -70,6 +70,11 @@ export const ReadyMachinesPopup = lazyWithOfflineRetry(() => importWithReload(lo
 let bellStarted = null;
 const loadBell = () => bellStarted || (bellStarted = importWithReload(() => import("./layout/NotificationPanel.jsx")).catch((e) => { bellStarted = null; throw e; }));
 export const NotificationPanel = lazyWithOfflineRetry(() => loadBell().then((m) => m.NotificationPanel), { quiet: true });
+// 2026-12-31 (speed guard, owner 2026-12-17 16:32): the search overlay opens only on a tap, so it is its own small chunk
+// like the bell, warmed once the app is idle; this keeps the App chunk inside its gzip budget with room to spare.
+let searchStarted = null;
+const loadSearch = () => searchStarted || (searchStarted = importWithReload(() => import("./layout/GlobalSearch.jsx")).catch((e) => { searchStarted = null; throw e; }));
+export const GlobalSearch = lazyWithOfflineRetry(() => loadSearch().then((m) => m.GlobalSearch), { quiet: true });
 
 /** Start downloading a page's code (no-op if unknown or already started). Never throws. */
 export function prefetchPage(id) {
@@ -94,5 +99,5 @@ export function prefetchPagesWhenIdle(order, canOpen) {
   // Paused while offline, resumed after "online" (utils/lazyImport.js runPrefetchQueue).
   const next = runPrefetchQueue(queue, { load: roleAwareLoad(load, canOpen), idle: (cb) => idle(cb, { timeout: 1000 }) });
   setTimeout(() => idle(next, { timeout: 1000 }), 300);
-  setTimeout(() => idle(() => { if (!browserSaysOffline()) loadBell().catch(() => {}); }, { timeout: 1000 }), 300);
+  setTimeout(() => idle(() => { if (!browserSaysOffline()) loadBell().catch(() => {}); loadSearch().catch(() => {}); }, { timeout: 1000 }), 300);
 }

@@ -795,7 +795,7 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
 
       <div className="p-6 space-y-4">
         {/* Metric cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="im-metrics grid grid-cols-2 lg:grid-cols-5 gap-4">
           <MetricCard label="Total SKUs"    value={totalSKUs.toLocaleString("en-IN")} barPct={totalSKUs ? Math.round((safeCount / totalSKUs) * 100) : 0} barColor="#2E50D6" icon="📦" />
           <MetricCard label="Critical"      value={String(criticalCount)} valueColor="#dc2626" icon="🚨"
                       barPct={totalSKUs ? Math.round((criticalCount / totalSKUs) * 100) : 0} barColor="#ef4444" />

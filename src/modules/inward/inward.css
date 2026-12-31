@@ -6,3 +6,17 @@
 @media screen {
   html[data-theme="dark"] body .sp-pill-green { background: var(--p-okBg); color: var(--p-okTx); }
 }
+
+/* 2026-12-31 (owner 09:46: operators will run the ERP from phones, "easy to operate mobile friendly").
+   Phone only: the Inward Log table (Date, Vendor, Code, Item, Qty, Notes) becomes one card per row, so
+   nothing scrolls sideways: item + qty on top, code + date, then vendor and notes. Desktop unchanged. UI only. */
+@media (max-width: 767.98px) {
+  .m-stack--inward, .m-stack--inward tbody { display: block; }
+  .m-stack--inward thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .m-stack--inward tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; padding: 12px 4px; border-bottom: 1px solid var(--border-subtle, #e5e7eb); }
+  .m-stack--inward td { display: block; padding: 0 !important; font-size: 13px !important; min-width: 0; overflow-wrap: anywhere; }
+  .m-stack--inward td[colspan], .m-stack--inward td:nth-child(n+6), .m-stack--inward td:nth-child(2) { grid-column: 1 / -1; }
+  .m-stack--inward td:nth-child(4) { grid-area: 1 / 1; font-size: 15px !important; font-weight: 600; }
+  .m-stack--inward td:nth-child(5) { grid-area: 1 / 2; font-size: 16px !important; }
+  .m-stack--inward td:nth-child(2)::before { content: "Vendor "; font-weight: 600; color: var(--text-dim, #64748b); }
+}

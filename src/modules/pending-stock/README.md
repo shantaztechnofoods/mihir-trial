@@ -22,6 +22,7 @@ Pending Stock: the shortfalls left when a BOM was issued without enough stock �
 
 `index.js` is the public surface — the app shell imports only from it: `PendingPage`.
 
+`pendingPhone.css` (2026-12-31, owner 09:46 mobile-friendly; imported by `PendingPage.jsx`) draws the missing-items table as cards on a phone and gives the machine name its own row with 48 px Give All / View BOM; desktop unchanged.
 `pending-stock.css` holds the Pending Stock-only styles (the three summary tiles `.pending-kpi` and the empty-state glyph
 `.empty-glyph`), moved from `src/shared/ui/glass.css` (modules/pending-stock-css) and imported by `PendingPage.jsx`. The
 grouped `:is(… .pending-kpi …)` tabular-numbers rule stays shared in glass.css.

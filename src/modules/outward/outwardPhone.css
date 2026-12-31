@@ -1,0 +1,20 @@
+/* 2026-12-31 (owner 09:46: operators will run the ERP from phones, "easy to operate mobile friendly").
+   Phone only (below 768px): the wide table marked .m-stack becomes one card per row, so nothing scrolls
+   sideways and every value has its label. Same cells, same order, same buttons; desktop unchanged. UI only. */
+/* Loaded on demand with the Outward page (outwardPhone.js), so the app shell and the page CSS do not grow. */
+@media (max-width: 767.98px) {
+  .m-stack, .m-stack tbody { display: block; width: 100%; }
+  /* the header names move into each card; kept for screen readers */
+  .m-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .m-stack tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 4px; padding: 12px 4px; border-bottom: 1px solid var(--border-subtle, #e5e7eb); }
+  .m-stack td { display: block; padding: 0 !important; font-size: 14px !important; line-height: 1.4; min-width: 0; overflow-wrap: anywhere; white-space: normal !important; }
+  .m-stack td[colspan] { grid-column: 1 / -1; text-align: center; }
+  .m-stack td:empty { display: none; }
+  /* Outward History: Date, Type, Ref, Details, Qty, Note */
+  .m-stack--outward td:nth-child(4) { grid-area: 1 / 1; font-size: 15px !important; font-weight: 600; }
+  .m-stack--outward td:nth-child(5) { grid-area: 1 / 2; font-size: 15px !important; text-align: right; }
+  .m-stack--outward td:nth-child(3) { grid-area: 2 / 1; font-size: 13px !important; }
+  .m-stack--outward td:nth-child(2) { grid-area: 2 / 2; text-align: right; }
+  .m-stack--outward td:nth-child(2) > span { font-size: 12px !important; }
+  .m-stack--outward td:nth-child(1), .m-stack--outward td:nth-child(6) { grid-column: 1 / -1; font-size: 13px !important; }
+}
