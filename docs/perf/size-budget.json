@@ -266,6 +266,11 @@
    "raw": 2402,
    "gz": 1759
   },
+  "chunk:qtyRules": {
+   "kind": "shared",
+   "raw": 1876,
+   "gz": 1444
+  },
   "chunk:react-vendor": {
    "kind": "vendor",
    "raw": 229310,

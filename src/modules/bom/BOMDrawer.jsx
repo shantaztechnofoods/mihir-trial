@@ -20,7 +20,7 @@ import { useInFlightLock } from "../../shared/inFlightLock.js";
 import { useBackGuard, DiscardEntryConfirm } from "../../shared/components/BackGuard.jsx";
 import { IssueQtyStep } from "./IssueQtyStep.jsx";
 import { applyIssueQtyInput } from "./issueQtyInput.js"; import { RackZeroWarn } from "./RackZeroWarn.jsx"; import { rackZeroGate } from "./rackZeroLines.js";   // 2026-12-11 item 8
-import { issueUnits } from "./issueUnits.js"; import { BomUnitsFixed } from "./BomUnitsFixed.jsx"; import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId, closeBomAttempt } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
+import { qtyProblem, qtyStepFor, wholeDefaultQty } from "../../shared/qtyRules.js"; import { bomLineWholeProblems } from "./bomLineQty.js"; import { issueUnits } from "./issueUnits.js"; import { BomUnitsFixed } from "./BomUnitsFixed.jsx"; import { useOutwardSaveGuard } from "./OutwardSaveGuard.jsx"; import { BomPickListButton } from "./BomPickList.jsx"; import { pricesMissingText } from "./bomCostText.js"; import { tryAtomicIssue, bomSaveAttempt, bomAttemptId, closeBomAttempt } from "./atomicIssue.js";   // 2026-12-07 guard (finding 1): wait for the outward row; 2026-12-11 idea 6 read-only pick list; 2026-12-17 (owner 14:04) "2 prices missing"
 export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, handleUpdateStock, onClose, onIssue, onIssueAtomic = null, userKey = "", onCreateMachineFirst = null, onAbortMachine = null, onUpdateBOM, onRenameBOM, allBomKeys = [], onAfterRename, serialNo = "", rackReady = 0, settings = {}, checklistTemplates = [], onCreateChecklistTemplate, onUpdateChecklistTemplate, onDeleteChecklistTemplate, onSaveBomChecklist = null, canConfigChecklist = false,
   // Feature 2 — Req 2: history of outward issues for serial-number deduplication.
   outwardLog = [], bomDefs = {}, onSaveTrialTemplate = null, onSetTrialLinks = null, onSetJoinPair = null,   // 2026-12-14 (owner 14:07): + BOM edit → Trial report / Linked machines (migration 105)
@@ -166,7 +166,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
                      : (Array.isArray(inv?.checkPoints) ? inv.checkPoints : []);
     const required = roundQty(qty * units);
     const available = inv?.stock ?? 0;
-    const maxIssue  = Math.min(required, available);
+    const maxIssue  = wholeDefaultQty(Math.min(required, available), inv?.unit);   // 2026-12-31 (bug hunt C): a "Nos" default is a whole number
     const userQty   = issueQtys[code];
     const issueQty  = userQty !== undefined ? Math.max(0, Math.min(userQty, available)) : maxIssue;
     const pendingQty = roundQty(Math.max(0, required - issueQty));
@@ -684,7 +684,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
   const addItemToBOM = () => {
     const inv = findInv(addCode); const qty = parseFloat(addBaseQty);
     if (!inv)           { setAddErr("Select a valid item"); return; }
-    if (!qty || qty<=0) { setAddErr("Enter valid quantity"); return; }
+    if (!qty || qty<=0) { setAddErr("Enter valid quantity"); return; } { const bad = qtyProblem(qty, inv.unit); if (bad) { setAddErr(bad); return; } }   // 2026-12-31 (bug hunt C): whole numbers for "Nos" (qtyRules)
     if (editItems.some((i) => i.code === addCode)) { setAddErr("Item already in BOM"); return; }
     setAddErr(""); setEditItems((p) => [...p, { code: addCode, qty }]);
     setAddCode(""); setAddBaseQty("1");
@@ -732,7 +732,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
     setEditDurErr("");
     // 2026-10-31 — duplicate lines and zero quantities never reach the store.
     const v = validateBomLines(editItems, findInv);
-    if (!v.ok) { setEditValidationErr(v.errors.join(" ")); return; }
+    if (!v.ok) { setEditValidationErr(v.errors.join(" ")); return; } { const bad = bomLineWholeProblems(editItems, findInv); if (bad) { setEditValidationErr(bad); return; } }   // 2026-12-31 (bug hunt C): whole numbers for "Nos"
     setEditValidationErr("");
     // First save items + rack capacity + durations under the existing key,
     // and WAIT for it; then rename using this freshly saved BOM, so the
@@ -1045,7 +1045,7 @@ export function BOMDrawer({ bomKey, bom, units: unitsIn, onUnitsChange, items, h
                     </div>
                     <div className="text-[10px] text-slate-500 text-center">{inv?.category || "—"}</div>
                     <div className="flex items-center gap-1.5 justify-center">
-                      <input type="number" min="0.1" step="0.1" value={ei.qty}
+                      <input type="number" min={qtyStepFor(inv?.unit, "0.1")} step={qtyStepFor(inv?.unit, "0.1")} value={ei.qty}
                              onChange={(e) => setEditItems((p) => p.map((i) => i.code === ei.code ? { ...i, qty: parseFloat(e.target.value) || 0 } : i))}
                              className="w-16 bg-slate-50 border border-slate-200 rounded px-2 py-1 text-xs text-slate-900 outline-none text-right modal-input"
                              style={{ fontFamily: "'Inter',system-ui,sans-serif" }} />

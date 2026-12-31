@@ -88,6 +88,24 @@ export function partsArrivedForIssue({ jobs = [], machines = [], items = {} } = 
   return { rows, waiting };
 }
 
+// 2026-12-31 (bug hunt B): Pending Stock shows a Stores-owed part ONCE. The "To give" list (StoreToGive) is the
+// single home for parts owed to machines, so Parts arrived leaves out every job To give already lists (its row,
+// its "Issue now" and its waiting count): the same stock units are never offered as "ready" in two places.
+// Every other row stays. Stock is still shared out over ALL jobs first (oldest first, partsArrivedForIssue), so
+// leaving rows out never lets a younger job jump the queue. excludeIds: job ids (compared as strings).
+export function partsArrivedExcept({ jobs = [], machines = [], items = {} } = {}, excludeIds = null) {
+  const all = partsArrivedForIssue({ jobs, machines, items });
+  const skip = new Set((excludeIds ? [...excludeIds] : []).map((x) => String(x)));
+  if (!skip.size) return all;
+  const ms = Array.isArray(machines) ? machines : [];
+  const listed = new Set(all.rows.map((r) => String(r.jobId)));
+  // Every owed job with a known machine is either a row or waiting (partsArrivedForIssue).
+  const waiting = (Array.isArray(jobs) ? jobs : [])
+    .filter((p) => isIssuableOwedJob(p) && ms.some((x) => x && sameId(x.id, p.machineId)))
+    .filter((p) => !listed.has(String(p.id)) && !skip.has(String(p.id))).length;
+  return { rows: all.rows.filter((r) => !skip.has(String(r.jobId))), waiting };
+}
+
 const shortHash = (str) => {
   let h = 5381;
   for (let i = 0; i < str.length; i++) h = ((h * 33) ^ str.charCodeAt(i)) >>> 0;

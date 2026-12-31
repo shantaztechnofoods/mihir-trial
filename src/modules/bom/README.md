@@ -23,6 +23,7 @@ BOM lifecycle and editors: the BOM drawer (create / duplicate / rename / safe de
 | `atomicIssue.js` | 32 — BOM issue as ONE atomic database save with a retry key (migration 116, 2026-12-21): stock + outward row + shortfall rows together; false = local / no 116 → the old one-by-one moves |
 | `issueUnits.js` + `BomUnitsFixed.jsx` | 15 + 18 — 1 serial = 1 machine (2026-12-24, owner ~15:40): with a serial or a rack set the issue units are 1 (required = qty × units); the drawer shows "Units 1 · 1 serial = 1 machine" in place of the stepper; planning without a serial keeps the stepper |
 | `issueQtyInput.js` | 20 — BOM issue box: negative / decimal-Nos / too-large value → inline error instead of a silent 0 (2026-12-07) |
+| `bomLineQty.js` | 2026-12-31 (bug hunt C) — `bomLineWholeProblems`: a BOM line of a "Nos" item takes a whole number; message names the lines; tested in `tests/bughunt1231.test.mjs` |
 | `issueQtyStep.js` | 2026-12-31 — pure maths of the phone - / + steppers: step 1, never below 0, capped at stock (decimal units too); tested in `tests/issueQtyStep.test.mjs` |
 | `rackZeroLines.js` | 41 — rack BOM issue: in-stock parts typed as 0 are listed before confirming (`rackZeroLines`, `rackZeroGate`, owner 2026-12-11 11:47, item 8) |
 | `RackZeroWarn.jsx` | 36 — the "parts set to 0" warning shown by `doIssue` (Go back and fix / Issue anyway) |
