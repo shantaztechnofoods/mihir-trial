@@ -26,7 +26,7 @@
 .adp-tile-ic { grid-area: ic; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; background: #f3f4f6; color: #6b7280; }
 .adp-tile-n { grid-area: n; font-size: 28px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .adp-tile-w { grid-area: w; font-size: 14px; line-height: 1.2; font-weight: 700; color: #374151; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.adp-tile:not(.has) .adp-tile-n { color: #9ca3af; }
+.adp-tile:not(.has) .adp-tile-n { color: #6b7280; }   /* zero: quiet grey that still reads (4.8:1 on white, visible-ui-guard) */
 .adp-tile.has.is-bad  .adp-tile-ic { background: #fee2e2; color: #b91c1c; }
 .adp-tile.has.is-wait .adp-tile-ic { background: #fef3c7; color: #b45309; }
 .adp-tile.has.is-rack .adp-tile-ic { background: #ede9fe; color: #6d28d9; }
