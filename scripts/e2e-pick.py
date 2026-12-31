@@ -172,7 +172,9 @@ PATH_MAP = [
     # 2026-12-11 phone audit 01: phone fit (keyboard scroll-padding, title wrap, header height, 44px targets, badge)
     (r"^(src/shared/ui/phone-fit\.css|tests/e2e/phone-fit)", ["phone-fit", "mobile-sweep", "big-ui", "ui-polish-phone", "overlap-guard", "visible-ui-guard", "role-visibility"]),
     # 2026-12-31 mobile-friendly operator screens phase 1 (owner 09:46): BOM issue cards + steppers, log rows as cards, spare bottom-bar tabs
-    (r"^(src/modules/bom/(BOMDrawer\.jsx|IssueQtyStep\.jsx|bomIssuePhone\.css|issueQtyInput\.js)|src/shared/ui/mobileStack\.css|src/modules/(inward|outward|pending-stock|item-master)/|src/app/layout/mobileTabs\.js|src/app/App\.jsx|tests/e2e/mobile-operator)", ["mobile-operator", "role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
+    (r"^(src/modules/bom/(BOMDrawer\.jsx|IssueQtyStep\.jsx|issueQtyStep\.js|issueQtyInput\.js)|src/modules/outward/(bomIssuePhone\.css|outwardPhone\.(js|css))|src/modules/pending-stock/pendingPhone\.css|src/modules/(inward|outward|pending-stock|item-master)/|src/app/layout/mobileTabs\.js|src/app/App\.jsx|tests/e2e/mobile-operator)", ["mobile-operator", "role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
+    # 2026-12-31 store desk + To give (owner 10:16 + 10:25, rule 44 reworded)
+    (r"^(src/modules/machine-tracker/(StoreDeskView\.jsx|MachinePage\.jsx)|src/modules/pending-stock/|tests/e2e/store-desk)", ["store-desk", "role-visibility", "staff-hold", "go-live-workflows"]),
     # 2026-12-17 shell-guards: one bell on screen, sidebar menu top fade, build tag clear of the panel (owner 11:15)
     (r"^(src/shared/ui/glass\.css|src/app/layout/|src/modules/machine-tracker/MachinePage\.jsx|tests/e2e/shell-guards)", ["shell-guards", "role-visibility"]),
     (r"^src/shared/(ui/motion4\.css|ui/Count\.jsx|motion/)", ["motion4-mt-lock", "motion3-moments", "dashboard-line"]),

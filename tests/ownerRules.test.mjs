@@ -627,8 +627,20 @@ test("Only Super Admin manages logins (Add, Edit, Reset PW, Disable, Delete) (20
   assert.match(U, /const canManage = canManageLogins\(\{ supabase: isSupabaseEnabled\(\), isSuperAdmin \}\);/);
 });
 
-test("The store keeper does not see Machine Tracker (2026-11-04)", () => {
-  assert.equal(DEFAULT_ROLES["Store Manager"].pages.includes("machines"), false);
+test("The store keeper sees Machine Tracker read-only (browse departments, rack fill / direct-production issue, parts to give); no production actions (2026-12-31)", () => {
+  // owner 2026-12-31 10:16 + 10:25 (replaces 2026-11-04 "does not see Machine Tracker")
+  // The page is given to the role in Role Management (Live's Store Manager has it, with accept / finish / release
+  // off); the built-in default and migration 092's row are unchanged. With no production action the view is read-only.
+  const sm = DEFAULT_ROLES["Store Manager"];
+  assert.equal(sm.actions.outward.bom, true, "BOM issue / Fill Rack / Direct Production stay");
+  assert.equal(sm.actions.machines.updateStage, false);
+  assert.ok(!sm.actions.machines.release, "no rack release for the store");
+  const MP = readSrc("src/modules/machine-tracker/MachinePage.jsx");
+  assert.match(MP, /const isStoreDesk = staffMode && !isProdHead && !isFloorLogin && !hasDepartments && canDo\("outward", "bom"\);/);
+  assert.match(MP, /if \(isStoreDesk\) return <StoreDeskView /);
+  assert.equal((MP.match(/isProdHead \|\| isAssemblyFloor \|\| isStoreDesk/g) || []).length, 2, "the store sees the Production Rack View");
+  const SD = readSrc("src/modules/machine-tracker/StoreDeskView.jsx");
+  for (const word of ["onAcceptHandover", "onFinishTransfer", "onUpdateStage", "onPutOnHold"]) assert.ok(!SD.includes(word), `store desk has no ${word}`);
 });
 
 test("The Ready popup and the Data health check are for Super Admin / Admin only (2026-12-05)", () => {

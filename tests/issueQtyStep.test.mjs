@@ -30,3 +30,13 @@ test("stepper: buttons disabled at the limits or when the line is unticked", () 
   assert.equal(canStepIssueQty(2, -1, 5), true);
   assert.equal(canStepIssueQty(2, 1, 5, false), false);
 });
+test("stepper: a whole-number unit (Nos) steps to whole numbers only, capped at the floored stock", () => {
+  assert.equal(stepIssueQty(4, 1, 4.5, "Nos"), 4);
+  assert.equal(stepIssueQty(3, 1, 4.5, "Nos"), 4);
+  assert.equal(stepIssueQty(2.5, 1, 10, "Nos"), 3);
+  assert.equal(stepIssueQty(2.5, -1, 10, "Nos"), 2);
+  assert.equal(stepIssueQty(0.4, -1, 10, "nos"), 0);
+  assert.equal(canStepIssueQty(4, 1, 4.5, true, "Nos"), false);
+  assert.equal(canStepIssueQty(3, 1, 4.5, true, "Nos"), true);
+  assert.equal(stepIssueQty(2, 1, 2.5, "Meter"), 2.5, "decimal units keep the exact cap");
+});
