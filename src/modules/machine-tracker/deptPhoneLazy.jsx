@@ -13,10 +13,15 @@ let Mod = null;
 const pending = load().then((m) => { Mod = m; return m; }).catch(() => null);
 const lazyOf = (name) => lazy(() => (Mod ? Promise.resolve(Mod) : importWithReload(load)).then((m) => ({ default: m[name] })));
 const LAZY = { DeptTiles: lazyOf("DeptTiles"), DeptCardHead: lazyOf("DeptCardHead"), DeptRemarks: lazyOf("DeptRemarks") };
+// 2026-12-31 (owner 14:16 / 16:53): the Assembly staff rack cards + badges (SonuStaff.jsx), same early download
+const loadS = () => import("./SonuStaff.jsx");
+let ModS = null;
+loadS().then((m) => { ModS = m; }).catch(() => null);
+for (const n of ["RackStart", "RackBadge"]) LAZY[n] = lazy(() => (ModS ? Promise.resolve(ModS) : importWithReload(loadS)).then((m) => ({ default: m[n] })));
 
 function piece(name, fallback = null) {
   return function DeptPiece(props) {
-    const [C] = useState(() => (Mod ? Mod[name] : LAZY[name]));   // chosen once per mount: never remounts mid-visit
+    const [C] = useState(() => (Mod && Mod[name]) || (ModS && ModS[name]) || LAZY[name]);   // chosen once per mount: never remounts mid-visit
     return <SafeBoundary name={`dept-phone-${name}`} label="this part"><Suspense fallback={fallback}><C {...props} /></Suspense></SafeBoundary>;
   };
 }
@@ -26,3 +31,5 @@ export const DeptTilesLazy = piece("DeptTiles", TilesHold);
 export const DeptCardHeadLazy = piece("DeptCardHead");
 export const DeptRemarksLazy = piece("DeptRemarks");
 export const deptPhoneReady = () => pending;
+export const RackStartLazy = piece("RackStart");
+export const RackBadgeLazy = piece("RackBadge");

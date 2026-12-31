@@ -31,7 +31,10 @@ import { MT_FILTER_LABELS, RACK_UNIT_COLORS, RACK_UNIT_STATUS, RACK_UNIT_STATUS_
 import { DelayReasonsCard, rackFillShortWhy } from "./DelayReasonsCard.jsx"; import { RackEmptyAge } from "./RackEmptyAge.jsx";   // 2026-12-14 17:58 (owner): empty > 48 h → red "Not filled for N days"
 import { AttachmentLink, ModalX, SenderUndoButton } from "./parts.jsx";
 import { FinishPhotoPicker, FinishPhotoThumb, FinishPhotoHistory, saveFinishPhoto } from "./lazyFinishPhoto.jsx";   // 2026-12-18 (owner item 4, 11:13): optional photo at Finish & Transfer (loads on demand)
-import { StaffMyDashboard } from "./StaffMyDashboard.jsx";
+import { importWithReload } from "../../utils/lazyImport.js";
+// 2026-12-31: "My Dashboard" (opened by a tap, read-only) loads in its own chunk — room in the tracker chunk for the Sonu rack cards
+const StaffMyDashLazy = React.lazy(() => importWithReload(() => import("./StaffMyDashboard.jsx")).then((m) => ({ default: m.StaffMyDashboard })));
+const StaffMyDashboard = (p) => <React.Suspense fallback={null}><StaffMyDashLazy {...p} /></React.Suspense>;
 import { StaffEmpty } from "./StaffEmpty.jsx";
 import { MtLoadingCards } from "./MtLoadingCards.jsx"; import { pushBanner, shiftBanner } from "./bannerQueue.js";   // 2026-12-24 (owner 15:40, MT bugs B fixes 1 + 5)
 import { CRITICAL_MODES, JobHistory, PendingJobRows, cleanPendingJobs, emptyPendingJob, flagField, pendingItemsProblem, canActOnPendingJob, dbUnscopedBy, pendingJobNeedsClose, fitToastTitle, newReceiptKey, calledJobsFor } from "../pending-jobs/index.js";
@@ -98,6 +101,7 @@ import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMy
 import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:52 (owner): the filter bar above the cards (same on-demand chunk)
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
+import { RackStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -1249,11 +1253,11 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   const heldMsgById = (id) => holdBlockMsg((machineLog || []).find((x) => sameId(x.id, id)));
   const duringTemplateOf = (m) => (onSubmitDuringWorkChecklist ? pickTemplate(checklistTemplates, m.bomKey, m.currentDepartment || m.stage, "during_work") : null);
   const checklistLeftOf = (m) => checklistLeftFor(duringTemplateOf(m), checklistResponses, m);
-  const stepForWorking = (m) => nextStepFor({
+  const stepForWorking = (m) => rackBackStep(m, nextStepFor({
     held: !!m.holdActive, canResume: canReleaseMachine(m),
     checklistLeft: checklistLeftOf(m),
     nextDept: nextDepartment(m.currentDepartment || m.stage), canFinish: canFinishTransfer(canDo) && !!onFinishTransfer,
-  });
+  }));
   const stepForAccept = (m, h) => nextStepFor({
     held: !!(m && m.holdActive), canResume: canReleaseMachine(m),
     toAccept: true, canAccept: canAcceptHandover(canDo, h.toDepartment) && !!onAcceptHandover, acceptDept: h.toDepartment,
@@ -2344,7 +2348,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               <LeadLabel text={rackTakeBusy === h.id ? "⏳ Please wait…" : "📥 Take from Rack"} />
                             </button>
                           ) : (
-                            <div className="wu-note wu-note-rack">Waiting for your head to take it</div>
+                            <div className="wu-note wu-note-rack">Waiting for your head to take it — your head or admin sends it from the rack</div>
                           )}
                           {m && m.holdActive && holdBtn(m)}
                         </Card>
@@ -2354,6 +2358,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </Section>
               )}
 
+              {isAssemblyFloor && <RackStartLazy log={machineLog} pend={pendingForMachine} held={holdBlockMsg} start={startWithChecklist} notify={showToast} fail={failText} bomDefs={bomDefs} ready={dataReady} />}{/* 2026-12-31 (owner 16:53): rack machines for Assembly as cards, "Start assembly" = the crate's Assemble */}
               {/* To accept */}
               {!isProdHead && (
                 <Section title="To accept" count={toAccept.length} hint="handed to your department">
@@ -2369,8 +2374,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {withPhoto(m, h, <div>
                             <div className="wu-title">{titleOf(m, h)}</div>
                             <div className="wu-meta">
-                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}from <span className="whitespace-nowrap"><StageIcon stage={h.fromDepartment} />{h.fromDepartment}</span>{waited ? ` · waiting ${waited}` : ""}
-                            </div>
+                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}from <span className="whitespace-nowrap"><StageIcon stage={h.fromDepartment} />{fromDeptWord(h)}</span>{waited ? ` · waiting ${waited}` : ""}
+                            </div><RackBadgeLazy m={m} h={h} row />
                             {stageLine(h.toDepartment)}
                             {late && <div className="wu-note wu-note-bad"><LeadIcon e="🚦" />ON HOLD — accept deadline passed</div>}
                             {holdBadge(m)}
@@ -2404,12 +2409,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       const jobs   = openJobsOf(m);
                       const during = !!onSubmitDuringWorkChecklist && !!pickTemplate(checklistTemplates, m.bomKey, dept, "during_work");
                       const step   = stepForWorking(m);
+                      const grpHide = memberHidesReadyFinish(mergedGroupOf(myWorking, m), next);   // 2026-12-31 (owner 16:56): a joined set has ONE Finish → Ready (JoinedGroupCard)
                       return (
                         <Card key={m.id} mid={m.id}>
                           <DeptCardHeadLazy kind="work" held={!!m.holdActive} overrun={!!(t && t.isOverrun)} mid={m.id} />{/* 2026-12-31 (owner 11:32): big icon + one word, phone only */}
                           {withPhoto(m, null, <div>
                             <div className="wu-title">{titleOf(m)}</div>
-                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in <span className="whitespace-nowrap"><StageIcon stage={dept} />{dept}</span></div>
+                            <div className="wu-meta">{m.bomLabel || ""}{m.bomLabel ? " · " : ""}in <span className="whitespace-nowrap"><StageIcon stage={dept} />{dept}</span></div><RackBadgeLazy m={m} row />
                             {stageLine(dept)}
                             <div className="flex items-center gap-2 flex-wrap mt-2">
                               {t && (
@@ -2444,13 +2450,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                             {!m.holdActive && step && step.kind === "checklist" && (
                               <NextStepButton step={step} data-staff-during={m.id} onClick={() => openDuringWorkModal(m)} />
                             )}
-                            {!m.holdActive && step && step.kind === "finish" && (
+                            {!m.holdActive && step && step.kind === "finish" && !grpHide && (
                               <NextStepButton data-needs-net step={step} data-staff-finish={m.id} onClick={() => openFinishModal(m)} />
                             )}
                             <div className="mtx-sec-row">
-                              {next && canFinish && !m.holdActive && (!step || step.kind !== "finish") && (
+                              {next && canFinish && !m.holdActive && !grpHide && (!step || step.kind !== "finish") && (
                                 <button data-needs-net type="button" data-staff-finish={m.id} className="mtx-sec" onClick={() => openFinishModal(m)}>
-                                  Finish → {next}
+                                  {rackBackLabel(m) || <>Finish → {next}</>}
                                 </button>
                               )}
                               {during && (!step || step.kind !== "checklist") && (
@@ -2477,7 +2483,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={jobs} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
-                    }} />)}
+                    }} />).reduce(joinedCardReducer(myWorking), []).map(joinedCardElement({ bomDefs, canFinish, onFinishReady: openFinishModal }))}{/* 2026-12-31 (owner 16:56): a joined set is ONE card for the Trial login too */}
                   </div>
                 </Section>
               )}
@@ -2492,7 +2498,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                       return (
                       <div key={m.id} data-sent-on={m.id} data-mt-mid={m.id} className="wu-sent">
                         <div className="flex-1 min-w-0">
-                          <span className="font-black">{titleOf(m, h)}</span> <span style={{ color: "var(--text-dim)" }}>→ {h.toDepartment} · awaiting accept</span>
+                          <span className="font-black">{titleOf(m, h)}</span> <span style={{ color: "var(--text-dim)" }}>{sentOnText(m, h, isAwaitingRelease(h))}</span>
                         </div>
                         {canFinish && onPullBackHandover && (
                           <SenderUndoButton handover={h} user={currentUser} heldMsg={holdBlockMsg(m)} onUndo={(ho) => setUndoAsk({ handover: ho, busy: false })} />

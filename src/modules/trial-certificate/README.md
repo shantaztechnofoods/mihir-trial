@@ -29,6 +29,7 @@ The Trial department's certificate: the fill-in modal (steps, speeds, timings, c
 | `TcTemplateFields.jsx` (2026-12-14 owner 14:07: the Standard form drawn from the BOM's trial report template — only enabled fields, custom labels and custom fields; desktop tables + phone steps) | 175 |
 | `TcTemplateSheet.jsx` (2026-12-14 owner 14:07: the A4 sheet of a templated certificate, rendered from its own `templateSnapshot`) | 160 |
 | `TcJoinedMachines.jsx` (2026-12-14: `TcJoinedMachines` line on the sheet / print / reports, `TcJoinedBanner` on the form) | 30 |
+| `TcJoinedDetails.jsx` (2026-12-31 owner 16:56: on a joined set the form's banner + one Details block per machine — BOM, serial, where it is, Trial time target; loaded on demand by TrialCertificateModal; `SrmCertFields.jsx` is loaded on demand the same way since 2026-12-31) | 70 |
 | `SrmCertFields.jsx` — SRM fill step (fields only) | 195 |
 | `SrmCertificateSheet.jsx` — SRM 3-page A4 print / preview / report sheet | 206 |
 | `srmCertRules.js` — SRM rules (pure): form choice, lists, completeness, NG reasons, copy-from-last, medians, draft | 259 |

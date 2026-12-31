@@ -1,0 +1,21 @@
+/* src/modules/machine-tracker/sonuStaff.css — 2026-12-31 (owner 16:53): Assembly staff rack cards + badges.
+   Loaded with SonuStaff.jsx in its own chunk. Colour = meaning: violet rack, blue direct (info). */
+.snx-badge { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 4px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; line-height: 1.2; white-space: nowrap; border: 1px solid transparent; }
+.snx-badge.is-rack { color: #5b21b6; background: rgba(124, 58, 237, .09); border-color: rgba(124, 58, 237, .32); }
+.snx-badge.is-direct { color: #1d4ed8; background: rgba(37, 99, 235, .08); border-color: rgba(37, 99, 235, .3); }
+.snx-badge-row { display: block; margin-top: 6px; min-height: 28px; }
+.snx-top { display: flex; gap: 12px; align-items: flex-start; }
+.snx-ph { width: 56px; height: 56px; border-radius: 14px; object-fit: cover; flex-shrink: 0; }
+.snx-ph-ic { display: inline-flex; align-items: center; justify-content: center; color: #6d28d9; background: rgba(124, 58, 237, .08); border: 1px solid rgba(124, 58, 237, .2); }
+.snx-start { width: 100%; min-height: 56px; margin-top: 12px; }
+.snx-start:disabled { background: #e2e8f0 !important; color: #334155 !important; box-shadow: none !important; cursor: not-allowed; }
+.snx-why { margin-top: 6px; font-size: 12px; font-weight: 600; color: #475569; line-height: 1.35; }
+@media (prefers-reduced-motion: no-preference) { .snx-start { transition: transform .1s ease; } .snx-start:not(:disabled):active { transform: scale(.97); } }
+/* the card's finish button never cuts its words ("Done — put back on rack M-10 (2)"): it wraps to a 2nd line instead */
+.wu-card .mtx-next.mtx-next-finish { white-space: normal; height: auto; }
+.wu-card .mtx-next.mtx-next-finish > span { white-space: normal; overflow: visible; text-overflow: clip; text-align: center; line-height: 1.2; padding: 8px 0; }
+/* one card per joined set on the staff screen (JoinedGroupCard): its members are rows of that card — no "Next job" tag
+   on each row, and no scroll-reveal fade (the group card itself reveals) */
+.mt-join-group .mjg-member .wu-card::before { content: none !important; display: none !important; }
+.mt-join-group .mjg-member .wu-reveal { opacity: 1 !important; transform: none !important; }

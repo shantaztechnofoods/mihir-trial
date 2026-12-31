@@ -16,6 +16,7 @@ Stock movements: Outward (manual issue and BOM issue to a rack or straight to pr
 | `handlers.js` | 479 |
 | `index.js` | 5 |
 | `outwardPhone.js` | 2026-12-31 (owner 09:46, mobile-friendly) — loaded with `import()` by `OutwardPage.jsx`: pulls in `outwardPhone.css` (Outward History rows as cards on a phone) and `bomIssuePhone.css` (BOM issue / Fill Rack / Direct Production drawer on a phone: lines as cards, - / + steppers, header actions and filter chips in one swipe row, compact sticky footer) as their own small CSS file; desktop unchanged |
+| `directIssue.js` | 35 — 2026-12-31 (owner 16:56, migration 118): a Direct Production issue opens the BOM Issued → Assembly hand-over (Assembly accepts it before work); `sendDirectToAssembly` |
 | `abortMachine.js` | 19 — pure helpers used by `handleAbortMachineCreate`: how a half-created machine is taken back out (rack RPC or hold + ask Super Admin) |
 | `historyQty.js` | 19 — Outward History "Qty" cell: never adds different units together (`historyQtyLabel`) |
 | `toastDuration.js` | 7 — how long an Outward toast stays: only a finite number above 0 sets it, else 3.5 s (`toastDurationMs`) |
