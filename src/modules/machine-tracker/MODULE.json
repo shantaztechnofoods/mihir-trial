@@ -37,12 +37,14 @@
       "flagField",
       "jobByLine",
       "jobCanBulkDone",
+      "jobForText",
       "looksLikePartMissing",
       "newReceiptKey",
       "owedPartLines",
       "pendingItemsProblem",
       "pendingJobNeedsClose",
-      "preloadWorkToComplete"
+      "preloadWorkToComplete",
+      "workToComplete"
     ],
     "pending-stock": [
       "StoreToGive",

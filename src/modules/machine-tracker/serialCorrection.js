@@ -14,14 +14,16 @@ import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): o
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getAuditLog } from "../../auth/auditStore.js";
 import { correctCriticalSerial, addCriticalSerial, changeMachineSerial } from "../../stores/outwardStore.js";
+import { isStorePartSerialEditor } from "./storePartSerials.js";   // 2027-01-01 (owner 10:34): the store corrects / adds PART serials (DB 121)
 import { locateSerial, findSerialElsewhere, serialCorrectionError, applyOutwardSerialFix, applyPendingSerialFix, canEditMachineSerials, serialAddTarget, serialAddError, applyOutwardSerialAdd, machineSerialError, machineSerialClash, applyMachineSerialChange } from "./rackSerials.js";
 
 export function createSerialCorrectionHandler(shell) {
   const { currentUser, machineLog, outwardLog, pendingHandoverItems, setOutwardLog, setPendingHandoverItems, logAudit, items = {}, pendingLog = [], setMachineLog, setPendingLog } = shell;
-  const byWho = currentUser?.role === "super_admin" ? "Super Admin" : "Admin";   // 2026-12-14 11:49 IST (owner): Admin too (DB 103)
+  const byWho = currentUser?.role === "super_admin" ? "Super Admin" : currentUser?.role === "Admin" ? "Admin" : "Stores";   // 2026-12-14 11:49 IST (owner): Admin too (DB 103); 2027-01-01 10:34 the store (DB 121)
+  const canPartSerials = () => canEditMachineSerials(currentUser) || isStorePartSerialEditor(currentUser, shell.canDo);   // PART serials only — the main serial stays Admin / Super Admin
 
   const handleCorrectCriticalSerial = async ({ machineId, itemCode, itemName = "", oldSerial, newSerial, reason, reasonKind = "" }) => {
-    if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can correct a serial number." };
+    if (!canPartSerials()) return { success: false, error: "Only an Admin or Super Admin (or the store) can correct a serial number." };
     const m = (machineLog || []).find((x) => x && sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const oldS = String(oldSerial || "").trim(), newS = String(newSerial || "").trim(), why = String(reason || "").trim();
@@ -56,7 +58,7 @@ export function createSerialCorrectionHandler(shell) {
   // machine's BOM issue row. Supabase: add_critical_serial (migration 103) is the
   // authority and writes the audit row; local mode writes it here.
   const handleAddCriticalSerial = async ({ machineId, itemCode, itemName = "", newSerial, reason, reasonKind = "" }) => {
-    if (!canEditMachineSerials(currentUser)) return { success: false, error: "Only an Admin or Super Admin can add a serial number." };
+    if (!canPartSerials()) return { success: false, error: "Only an Admin or Super Admin (or the store) can add a serial number." };
     const m = (machineLog || []).find((x) => x && sameId(x.id, machineId));
     if (!m) return { success: false, error: "Machine not found" };
     const newS = String(newSerial || "").trim(), why = String(reason || "").trim();

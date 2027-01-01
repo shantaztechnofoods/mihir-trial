@@ -10,6 +10,7 @@ import { canFinishTransfer } from "../../utils/handoverLogic.js";
 import { slotLabel } from "../../utils/rackSlots.js";
 import { refuseIfHeld } from "../../utils/holdRule.js";
 import { returnIssuedStock } from "./pendingStockSafety.js";
+import { storeRaisePendingItem } from "../../stores/pendingItemsStore.js";   // 2027-01-01 (owner 09:54): the store desk's Add pending (DB 121)
 import { createPendingItem, resolvePendingItem, receivePendingItem, receivePendingPart, fitPendingPart, pendingItemIsPart } from "../../stores/pendingItemsStore.js";
 import { canActOnPendingJob, pendingJobActorDepartment, planFitOnReceipt, fitCanIssue, fitRpcErrorMessage, fitAllowedByDb, dbUnscopedBy } from "./pendingJobs.js";
 import { waAlertTime } from "../whatsapp/index.js";
@@ -24,14 +25,14 @@ export function createPendingJobsHandlers(shell) {
   // Distinct from the Accept-time pending items: those blame the previous
   // department at handover, this one calls any department back to a machine
   // that is already being worked on. The machine never moves backwards.
-  const handleRaisePendingItem = async ({ machineId, description, assignedDepartment, raisedInDepartment, itemCode = "", itemName = "", qty = null, reason = "" }) => {
+  const handleRaisePendingItem = async ({ machineId, description, assignedDepartment, raisedInDepartment, itemCode = "", itemName = "", qty = null, reason = "", viaStore = false }) => {
     if (!currentUser?.id) return { success: false, error: "You are signed out. Sign in again." };
     const desc = String(description || "").trim();
     if (!desc) return { success: false, error: "Describe the issue." };
     const machine = machineLog.find((m) => sameId(m.id, machineId));   // 2026-12-14 (owner 11:57): bigint vs string id
     if (!machine) return { success: false, error: "Machine not found" };
     const heldRaise = refuseIfHeld(machine); if (heldRaise) return heldRaise;   // 2026-12-09 12:09 IST (owner): a held machine also refuses Report Issue (utils/holdRule.js)
-    const res = await createPendingItem({
+    const res = await (viaStore ? storeRaisePendingItem : createPendingItem)({   // viaStore: the store desk's Add pending goes through DB 121
       machineId,
       raisedInHandoverId: null,
       raisedInDepartment: raisedInDepartment || machine.currentDepartment || machine.stage || "",
