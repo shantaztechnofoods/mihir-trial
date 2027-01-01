@@ -390,7 +390,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   useEffect(() => {
     if (!finishModal || !finishModal.machine) return;
     const m = finishModal.machine;
-    const d = pickDraft("finish", finishModal, `${m.currentDepartment || m.stage}|${m.departmentEnteredAt || ""}`);
+    const d = pickDraft("finish", finishModal, `${m.currentDepartment || m.stage}|${m.departmentEnteredAt || ""}`, currentUser?.id);
     if (draftHasInput(d, draftFreshRef.current.finish)) writeDraft(draftStorage(), "finish", m.id, d);
   }, [finishModal]); // eslint-disable-line react-hooks/exhaustive-deps
   // Popup closed in this session (saved or cancelled) → its draft goes.
@@ -537,7 +537,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
     // 2026-11-06 (worker-ease) — an entry kept while offline comes back
     // (display only; nothing is submitted until the worker presses the button).
     const finishDraft = readDraft(draftStorage(), "finish", machine.id, `${fromDepartment}|${machine.departmentEnteredAt || ""}`);
-    const { state: finishState, restored: finishRestored } = applyDraft("finish", freshFinish, finishDraft);
+    const { state: finishState, restored: finishRestored } = applyDraft("finish", freshFinish, finishDraft, currentUser?.id);
     draftFreshRef.current.finish = freshFinish;
     setFinishModal({ ...finishState, draftRestored: finishRestored });
   };

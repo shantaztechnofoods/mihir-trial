@@ -151,11 +151,34 @@ test("signature check rejects a wrong or missing signature", () => {
   assert.equal(signatureValid(raw, undefined, secret), false);
 });
 
-test("signature check is a no-op until a secret is configured", () => {
-  // Without a secret in the environment the endpoint must still accept calls,
-  // otherwise enabling the webhook before setting the secret breaks everything.
+test("signature check REJECTS every call while no secret is configured (fails on main 1ca2f611)", () => {
+  // fix/session-user-race-0101 (security audit 2027-01-01, owner 10:15): an endpoint
+  // without CHAKRA_WEBHOOK_SECRET accepted ANY unsigned POST, so anyone could make
+  // the ERP's WhatsApp number answer. No secret → nothing is verified → 401.
   const raw = Buffer.from("{}");
-  assert.equal(signatureValid(raw, undefined, ""), true);
+  assert.equal(signatureValid(raw, undefined, ""), false);
+  assert.equal(signatureValid(raw, "deadbeef", ""), false);
+  assert.equal(signatureValid(raw, "sha256=" + "a".repeat(64), undefined), false);
+});
+
+test("webhook handler answers 401 to a POST when CHAKRA_WEBHOOK_SECRET is missing", async () => {
+  const { default: handler } = await import("../api/whatsapp-webhook.js");
+  const { EventEmitter } = await import("node:events");
+  const prev = process.env.CHAKRA_WEBHOOK_SECRET;
+  delete process.env.CHAKRA_WEBHOOK_SECRET;
+  try {
+    const req = new EventEmitter();
+    req.method = "POST";
+    req.headers = {};
+    const res = { code: 0, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; }, setHeader() {}, end() {} };
+    const p = handler(req, res);
+    req.emit("data", Buffer.from(JSON.stringify({ event: "message", payload: { message: { from: "910000000000", type: "text", text: { body: "hi" } } } })));
+    req.emit("end");
+    await p;
+    assert.equal(res.code, 401, "an unsigned call is rejected while no secret is set");
+  } finally {
+    if (prev === undefined) delete process.env.CHAKRA_WEBHOOK_SECRET; else process.env.CHAKRA_WEBHOOK_SECRET = prev;
+  }
 });
 
 // ── Loop safety, stated as one explicit case ──────────────────────────────

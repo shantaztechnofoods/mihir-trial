@@ -166,7 +166,10 @@ test("the sticky Reconnecting bar is in the app shell; saves hold in client.js w
   assert.match(app, /\{"Reconnecting… your work is safe — don't close this page"\}/);
   assert.doesNotMatch(app, /from "\.\.\/supabase\/sessionGate\.js"/);
   const client = readFileSync(new URL("../src/supabase/client.js", import.meta.url), "utf8");
-  assert.match(client, /global: \{ fetch: makeTimeoutFetch\(typeof fetch === "function" \? fetch\.bind\(globalThis\) : null, \{ hold: \(\) => sessionHold\.wait \}\) \}/);
+  // fix/session-user-race-0101 — the user-switch guard (sessionUserGuard.guardFetch) runs first and
+  // itself passes every request through sessionHold.wait, so saves still hold while reconnecting
+  // (proven end to end in tests/sessionUserSwitch.test.mjs).
+  assert.match(client, /global: \{ fetch: makeTimeoutFetch\(typeof fetch === "function" \? fetch\.bind\(globalThis\) : null, \{ hold: \(\) => sessionHold\.guard \|\| sessionHold\.wait \}\) \}/);
 });
 
 test("Logout ends only THIS device's session (scope local), never every PC on the same ID", () => {

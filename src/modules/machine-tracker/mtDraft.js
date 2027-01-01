@@ -87,6 +87,9 @@ export function applyDraft(action, fresh, draft, userId = null) {
   const out = { ...fresh };
   let restored = false;
   const sameUser = !!draft.by && userId != null && String(draft.by) === String(userId);
+  // fix/session-user-race-0101 (owner 2027-01-01 10:15) — drafts are per user: a draft
+  // another signed-in user made (shared PC / phone, or a login switch) is never restored.
+  if (draft.by && userId != null && !sameUser) return { state: fresh, restored: false };
   for (const f of DRAFT_FIELDS[action] || []) {
     if (!(f in draft.data)) continue;
     if (DRAFT_PERSONAL_FIELDS.includes(f) && !sameUser) continue;

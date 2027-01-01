@@ -4,6 +4,10 @@
 import { AUTH_TIMEOUT_MS, withTimeout, isDefinitiveAuthRejection, LOGGED_OUT_KEY, SESSION_ENDED_MSG } from "./sessionDecisions.js";
 import { sessionGate, holdRequest, isDataRequest } from "../supabase/sessionGate.js";
 export { sessionGate, holdRequest };
+// fix/session-user-race-0101 (owner 2027-01-01 10:15) — one browser, one worker at a time:
+// sessionUserGuard.js (its own on-demand chunk). One install per tab (uid ref); a failed load is retried next call.
+let watching = null;
+export const watchUser = (...a) => (watching && watching.r === a[1] ? watching.p : (watching = { r: a[1], p: import("./sessionUserGuard.js").then((m) => m.watchUser(...a), (e) => { watching = null; throw e; }) }).p);
 
 // ── Stay signed in until Logout (fix/idle-logout-1231, owner 2026-12-31 15:09/15:11) ──
 // A PC left idle for ~5 min went back to the login page. supabase-js removes the

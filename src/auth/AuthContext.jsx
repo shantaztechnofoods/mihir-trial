@@ -389,6 +389,13 @@ export function AuthProvider({ children }) {
       loadFromSession(sess);
     });
     unsub = () => { try { listener?.subscription?.unsubscribe(); } catch {} };
+    // fix/session-user-race-0101 (owner 2027-01-01 10:15) — one worker per browser
+    // (sessionUserGuard.js): another worker signing in here → this tab's saves are
+    // refused / fail unsent, then a full reload with "Now signed in as <name>".
+    // Never fails open: until the guard is installed every request WAITS for it
+    // (a failed chunk load → that request fails unsent; the next one tries again).
+    // Started by the first request (the session load reads the profile at once); one install per tab.
+    sessionHold.guard = (i, n, s) => loadRecovery().then((m) => m.watchUser(c, loadedUserId, sessionHold, () => cancelled)).then(() => (sessionHold.guard || s)(i, n, s));
 
     return () => { cancelled = true; clearTimeout(initialTimeout); clearTimeout(retryTimer.current); endReconnect(false); loadRef.current = null; stopAccountCheck(); unsub(); };
   }, [SUPA]);

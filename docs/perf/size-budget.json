@@ -431,6 +431,11 @@
    "raw": 4760,
    "gz": 2554
   },
+  "src/auth/sessionUserGuard.js": {
+   "kind": "page",
+   "raw": 4672,
+   "gz": 2793
+  },
   "src/modules/ai-assistant/index.js": {
    "kind": "page",
    "raw": 8784,
