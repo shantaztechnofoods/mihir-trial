@@ -167,7 +167,11 @@ test("01 signature: a draft's signature is restored only for the same signed-in 
   assert.equal(d.by, "u-ravi");
   const other = applyDraft("accept", fresh, d, "u-sonu");
   assert.equal(other.state.sigSvg, null, "Sonu never gets Ravi's signature");
-  assert.equal(other.state.holdReason, "No crane", "the rest of the entry still comes back");
+  // fix/session-user-race-0101 (owner 2027-01-01 10:15): drafts are per user now — nothing of
+  // Ravi's entry comes back for Sonu (was: everything but the signature).
+  assert.equal(other.state.holdReason, "", "another user's draft is not restored at all");
+  assert.equal(other.restored, false);
+  assert.equal(applyDraft("accept", fresh, { ...d, by: "" }, "u-sonu").state.holdReason, "No crane", "an old draft without an owner: as before");
   assert.equal(applyDraft("accept", fresh, d, "u-ravi").state.sigSvg, "<svg>ravi</svg>");
   assert.equal(applyDraft("accept", fresh, { ...d, by: "" }, "u-ravi").state.sigSvg, null, "an old draft without an owner: no signature");
   assert.match(P, /pickDraft\("accept", acceptModal, acceptModal\.handover\.id, currentUser\?\.id\)/);

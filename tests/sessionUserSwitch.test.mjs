@@ -79,49 +79,142 @@ async function fetchPath() {
   return { holder, sent, f };
 }
 
-test("idle tab: while A is on screen a save carrying B's token is NOT sent (fails, A's tab signs out)", async () => {
+const envFor = () => {
+  const store = new Map();
+  const listeners = {};
+  const env = {
+    store: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
+    win: { addEventListener: (k, fn) => { listeners[k] = fn; }, removeEventListener: (k) => { delete listeners[k]; } },
+    reloads: 0,
+  };
+  env.reload = () => { env.reloads += 1; };
+  return { env, store, listeners };
+};
+
+test("idle tab: while A is on screen a save carrying B's token is NOT sent; the tab reloads with a notice", async () => {
   const g = await import("../src/auth/sessionUserGuard.js");
   const { holder, sent, f } = await fetchPath();
   const br = browser();
   const ref = { current: A };
-  const switches = [];
-  const stop = g.watchUser(br.client, ref, (m) => { switches.push(m); ref.current = null; }, holder, null);
+  const { env, store } = envFor();
+  const stop = g.watchUser(br.client, ref, holder, () => false, env);
   assert.equal(typeof holder.guard, "function", "the request check is installed");
   await f(REST, { method: "POST", headers: new Headers({ Authorization: `Bearer ${jwt(A)}` }) });
   assert.equal(sent.length, 1, "A's own save goes out");
   await assert.rejects(f(REST, { method: "POST", headers: new Headers({ Authorization: `Bearer ${jwt(B)}` }) }), MSG_RE);
   assert.equal(sent.length, 1, "B's token never leaves the browser for A's save");
-  assert.equal(switches.length, 1, "A's tab is signed out once");
+  await tick(2);
+  assert.equal(env.reloads, 1, "A's tab does a full reload (never an in-place load)");
+  assert.match(store.get(g.SWITCH_NOTICE_KEY), /^Now signed in as /);
+  stop();
+  assert.equal(holder.guard, null, "stop() removes the check");
   // With nobody on screen (login page) requests behave exactly as before.
+  ref.current = null;
+  const s2 = g.watchUser(br.client, ref, holder, () => false, envFor().env);
   await f(REST, { method: "GET", headers: new Headers({ Authorization: `Bearer ${jwt(B)}` }) });
   await f("https://x.supabase.co/auth/v1/token?grant_type=password", { method: "POST" });
   assert.equal(sent.length, 3);
-  stop();
-  assert.equal(holder.guard, null, "stop() removes the check");
+  s2();
 });
 
-test("auth event / storage event for another user → A's tab signs out; same user or Logout → nothing", async () => {
+test("auth / storage event for another user → realtime dropped, notice 'Now signed in as <name>', full reload; same user or Logout → nothing", async () => {
   const g = await import("../src/auth/sessionUserGuard.js");
   const br = browser();
-  const listeners = {};
-  const win = { addEventListener: (k, fn) => { listeners[k] = fn; }, removeEventListener: (k) => { delete listeners[k]; } };
+  let channelsRemoved = 0;
+  br.client.removeAllChannels = () => { channelsRemoved += 1; };
+  const { env, store, listeners } = envFor();
   const ref = { current: A };
-  const seen = [];
-  const stop = g.watchUser(br.client, ref, (m) => seen.push(m), { wait: null }, win);
+  const stop = g.watchUser(br.client, ref, { wait: null }, () => false, env);
   br.emit("SIGNED_IN", { user: { id: A } });          // tab refocus, same worker
   br.emit("TOKEN_REFRESHED", { user: { id: A } });
   listeners.storage({ key: g.SESSION_STORAGE_KEY, newValue: JSON.stringify({ access_token: jwt(A), user: { id: A } }) });
   listeners.storage({ key: g.SESSION_STORAGE_KEY, newValue: null });   // a Logout in another tab (handled elsewhere)
   listeners.storage({ key: "something_else", newValue: JSON.stringify({ user: { id: B } }) });
-  assert.deepEqual(seen, [], "no false alarm");
-  br.emit("SIGNED_IN", { user: { id: B } });          // supabase-js BroadcastChannel from B's tab
-  assert.equal(seen.length, 1);
-  assert.match(seen[0], MSG_RE);
-  listeners.storage({ key: g.SESSION_STORAGE_KEY, newValue: JSON.stringify({ access_token: jwt(B), user: { id: B } }) });
-  assert.equal(seen.length, 2, "the storage event is caught too (browsers without BroadcastChannel)");
+  await tick(2);
+  assert.equal(env.reloads, 0, "no false alarm");
+  assert.equal(channelsRemoved, 0);
+  br.emit("SIGNED_IN", { user: { id: B, email: "ravi@users.shantaz.local" } });   // BroadcastChannel from B's tab
+  assert.equal(channelsRemoved, 1, "realtime channels are removed at once (the socket is not fetch)");
+  await tick(2);
+  assert.equal(env.reloads, 1);
+  assert.equal(store.get(g.SWITCH_NOTICE_KEY), g.switchNotice("ravi"));
+  assert.match(g.switchNotice("ravi"), /^Now signed in as ravi\./);
+  br.emit("SIGNED_IN", { user: { id: B } });          // a second event for the same switch: one reload only
+  await tick(2);
+  assert.equal(env.reloads, 1);
   stop();
   assert.equal(listeners.storage, undefined, "stop() removes the storage listener");
   assert.equal(br.st.cbs.length, 0, "stop() removes the auth listener");
+  // storage-event path (browsers without BroadcastChannel)
+  const e2 = envFor();
+  const s2 = g.watchUser(browser().client, { current: A }, { wait: null }, () => false, e2.env);
+  e2.listeners.storage({ key: g.SESSION_STORAGE_KEY, newValue: JSON.stringify({ access_token: jwt(B), user: { id: B, user_metadata: { full_name: "Ravi Kumar" } } }) });
+  await tick(2);
+  assert.equal(e2.env.reloads, 1);
+  assert.equal(e2.store.get(g.SWITCH_NOTICE_KEY), g.switchNotice("Ravi Kumar"));
+  s2();
+});
+
+test("dead(): once AuthContext's effect is gone the guard switches itself off", async () => {
+  const g = await import("../src/auth/sessionUserGuard.js");
+  const br = browser();
+  const { env } = envFor();
+  let dead = false;
+  const holder = { wait: null };
+  g.watchUser(br.client, { current: A }, holder, () => dead, env);
+  dead = true;
+  br.emit("SIGNED_IN", { user: { id: B } });
+  await tick(2);
+  assert.equal(env.reloads, 0);
+  assert.equal(holder.guard, null, "removed itself");
+  assert.equal(br.st.cbs.length, 0);
+});
+
+test("A's old-token refresh finishing after B signed in never overwrites B's stored login (B is not thrown out)", async () => {
+  const g = await import("../src/auth/sessionUserGuard.js");
+  const KEY = "erp_supabase_session";
+  const shared = new Map();                             // the browser's localStorage
+  const broadcasts = [];
+  let release;
+  const auth = {
+    storageKey: KEY,
+    storage: { getItem: (k) => (shared.has(k) ? shared.get(k) : null), setItem: (k, v) => shared.set(k, v), removeItem: (k) => shared.delete(k) },
+    broadcastChannel: { postMessage: (m) => broadcasts.push(m) },
+    async refreshSession(arg) {                          // auth-js-like: slow network, then save + broadcast
+      await new Promise((r) => { release = r; });
+      const s = { access_token: jwt(A, 9), refresh_token: "rt-a2", user: { id: A } };
+      await this.storage.setItem(this.storageKey, JSON.stringify(s));
+      if (this.broadcastChannel) this.broadcastChannel.postMessage({ event: "TOKEN_REFRESHED", session: s });
+      return { data: { session: s }, error: null };
+    },
+    onAuthStateChange() { return { data: { subscription: { unsubscribe() {} } } }; },
+  };
+  const c = { auth, removeAllChannels() {} };
+  const { env } = envFor();
+  g.watchUser(c, { current: A }, { wait: null }, () => false, env);
+  const p = c.auth.refreshSession({ refresh_token: "rt-a1" });   // this tab had no stored login
+  await tick(2);
+  const bSess = JSON.stringify({ access_token: jwt(B), refresh_token: "rt-b1", user: { id: B } });
+  shared.set(KEY, bSess);                               // B signs in in another tab meanwhile
+  release();
+  const res = await p;
+  assert.equal(shared.get(KEY), bSess, "B's stored login is untouched");
+  assert.equal(broadcasts.length, 0, "nothing was broadcast to B's tab");
+  assert.equal(res.data.session, null, "A's tab does not get a login");
+  assert.equal(res.error?.code, "user_switched");
+  await tick(2);
+  assert.equal(env.reloads, 1, "A's tab reloads (now B's computer login)");
+  // No one signed in meanwhile → A's refreshed login is saved exactly as before.
+  shared.delete(KEY);
+  const p2 = c.auth.refreshSession({ refresh_token: "rt-a1" });
+  await tick(2); release();
+  const r2 = await p2;
+  assert.equal(r2.data.session.user.id, A);
+  assert.equal(JSON.parse(shared.get(KEY)).user.id, A, "saved to storage");
+  // A refresh of the stored login (no explicit token) is unchanged.
+  const p3 = c.auth.refreshSession();
+  await tick(2); release();
+  assert.equal((await p3).data.session.user.id, A);
 });
 
 // ── the audited race, with the REAL reconnect loop + gate + hold ─────────────────────────────
@@ -138,8 +231,9 @@ async function raceSetup({ emitsRefresh = true } = {}) {
   br.st.session = br.mint(A);
   const ref = { current: A };
   const events = [];
-  const onSwitch = (m) => { events.push(["switch", m]); ref.current = null; };
-  const stop = g.watchUser(br.client, ref, onSwitch, holder, null);
+  const e = envFor();
+  e.env.reload = () => { events.push(["switch"]); ref.current = null; };   // the reload ends this tab
+  const stop = g.watchUser(br.client, ref, holder, () => false, e.env);
   // AuthContext.recoverUnexpectedSignOut: close the gate, hold saves, run the loop.
   holder.wait = (i, n, s) => rec.hold(br.client, i, n, s);
   const loop = (uid) => rec.reconnectLoop({
@@ -252,45 +346,67 @@ function providerSupa() {
   br.client.from = query;
   return br;
 }
-async function mountProvider() {
+let reloads = 0;
+async function mountProvider(opts = {}) {
   globalThis.localStorage = memStorage();
   globalThis.sessionStorage = memStorage();
+  globalThis.window = { location: { reload: () => { reloads += 1; } }, addEventListener() {}, removeEventListener() {} };
+  reloads = 0;
   globalThis.__sessionHold = globalThis.__sessionHold || { wait: null };
   globalThis.__sessionHold.wait = null;
+  globalThis.__sessionHold.guard = null;
   const br = providerSupa();
+  let channelsRemoved = 0;
+  br.client.removeAllChannels = () => { channelsRemoved += 1; };
   globalThis.__fakeSupa = br.client;
-  const mod = await loadAuthContext();
+  const mod = await loadAuthContext(opts);
   const value = globalThis.__mount(mod.AuthProvider, { children: null });
   await tick(60);
-  return { br, value };
+  // In the app the session load itself reads the profile through supabase-js fetch, which
+  // passes sessionHold.guard and starts the guard. The fake client's from() does not fetch,
+  // so make that first request here.
+  if (!opts.failGuard) {
+    const { f } = await clientFetch();
+    await f(REST, { method: "GET", headers: new Headers({ Authorization: `Bearer ${br.st.session.access_token}` }) });
+    await tick(5);
+  }
+  return { br, value, channels: () => channelsRemoved };
+}
+async function clientFetch() {
+  const { makeTimeoutFetch } = await import("../src/supabase/timeoutFetch.js");
+  const sent = [];
+  // exactly client.js: hold: () => sessionHold.guard || sessionHold.wait
+  const f = makeTimeoutFetch(async (input, init) => { sent.push(new Headers(init?.headers).get("Authorization")); return { ok: true }; },
+    { hold: () => globalThis.__sessionHold.guard || globalThis.__sessionHold.wait });
+  return { f, sent };
 }
 
-test("AuthProvider: B signs in on this browser → A's tab goes to the login page with the message, B is NOT signed out (fails on main)", async () => {
-  const { br, value } = await mountProvider();
+test("AuthProvider: B signs in on this browser → realtime dropped, full reload with 'Now signed in as', never an in-place load, B NOT signed out (fails on main)", async () => {
+  const { br, value, channels } = await mountProvider();
   assert.equal(value()?.currentUser?.id, A, "A is signed in");
-  br.emit("SIGNED_IN", br.otherTabSignsIn(B));         // B's tab signs in; supabase-js broadcasts it here
-  await tick(60);
-  assert.equal(value()?.currentUser, null, "A's tab must NOT silently become B's (and must not keep A's screen)");
-  assert.match(String(value()?.authLoadError || ""), MSG_RE);
+  br.emit("SIGNED_IN", { ...br.otherTabSignsIn(B), user: { id: B, email: "ravi@users.shantaz.local" } });
+  await tick(5);
+  assert.equal(reloads, 1, "A's tab does a FULL reload");
+  assert.equal(channels(), 1, "A's realtime channels are removed at once");
+  assert.match(String(globalThis.sessionStorage.getItem("erp_user_switched_notice")), /^Now signed in as ravi\./);
+  assert.notEqual(value()?.currentUser?.id, B, "never loaded B in place into A's screen");
   assert.ok(!br.st.log.includes("signOut"), "B's stored session is not signed out by A's tab");
   assert.equal(br.st.session?.user?.id, B, "B stays signed in");
 });
 
-test("AuthProvider: tab refocus for the SAME worker (SIGNED_IN for A) keeps A signed in", async () => {
+test("AuthProvider: tab refocus for the SAME worker (SIGNED_IN for A) keeps A signed in, no reload", async () => {
   const { br, value } = await mountProvider();
   br.emit("SIGNED_IN", br.st.session);
   await tick(40);
   assert.equal(value()?.currentUser?.id, A);
   assert.equal(value()?.authLoadError, null);
+  assert.equal(reloads, 0);
   assert.equal(typeof globalThis.__sessionHold.guard, "function", "the request check is on while A is signed in");
 });
 
-test("AuthProvider RACE: A reconnecting, B signs in elsewhere, refresh returns B → A's held save fails unsent, A's tab signs out (fails on main)", async () => {
+test("AuthProvider RACE: A reconnecting, B signs in elsewhere, refresh returns B → A's held save fails unsent, tab reloads (fails on main)", async () => {
   const { br, value } = await mountProvider();
-  const { makeTimeoutFetch } = await import("../src/supabase/timeoutFetch.js");
-  const sent = [];
-  const f = makeTimeoutFetch(async (input, init) => { sent.push(new Headers(init?.headers).get("Authorization")); return { ok: true }; },
-    { hold: () => globalThis.__sessionHold.guard || globalThis.__sessionHold.wait });
+  const { f, sent } = await clientFetch();
   // The reconnect loop waits 5 s between tries (quietRetryDelay): run those waits fast here.
   const realSetTimeout = globalThis.setTimeout;
   globalThis.setTimeout = (fn, ms, ...a) => realSetTimeout(fn, ms >= 5000 && ms <= 60000 ? 5 : ms, ...a);
@@ -308,10 +424,46 @@ test("AuthProvider RACE: A reconnecting, B signs in elsewhere, refresh returns B
   await tick(400);                                     // the loop's next attempt refreshes the stored (B's) session
   assert.ok(err, "A's held save failed");
   assert.match(err.message, MSG_RE);
-  assert.ok(!sent.some((a) => a && /Bearer /.test(a) && a !== "Bearer anon"), "never sent with B's login");
-  assert.equal(value()?.currentUser, null, "A's tab shows the login page");
-  assert.match(String(value()?.authLoadError || ""), MSG_RE);
+  assert.ok(!sent.some((a) => a && a !== "Bearer anon"), "never sent with B's login");
+  assert.equal(reloads, 1, "A's tab reloads");
   assert.equal(br.st.session?.user?.id, B, "B stays signed in");
+  globalThis.setTimeout = realSetTimeout;
+});
+
+test("AuthProvider: the guard chunk FAILS to load → requests are refused, never sent unchecked (fail closed), retried per request", async () => {
+  if (globalThis.__unmount) globalThis.__unmount();   // the other bundle's provider (its own hook runtime)
+  const { br, value } = await mountProvider({ failGuard: true });
+  assert.equal(value()?.currentUser?.id, A, "A signed in (the login itself does not need the guard chunk in this fake)");
+  const { f, sent } = await clientFetch();
+  br.otherTabSignsIn(B);
+  await assert.rejects(f(REST, { method: "POST", headers: new Headers({ Authorization: `Bearer ${jwt(B)}` }) }));
+  await assert.rejects(f(REST, { method: "POST", headers: new Headers({ Authorization: `Bearer ${jwt(A)}` }) }));
+  assert.equal(sent.length, 0, "nothing goes out without the check");
+  globalThis.__unmount();
 });
 
 after(() => { if (globalThis.__unmount) globalThis.__unmount(); });
+
+// ── (c) Machine Tracker drafts are per user; the reloaded tab says who is signed in ─────────
+test("MT drafts are per user: A's Accept / Finish draft is never restored for B (fails on main)", async () => {
+  const { pickDraft, applyDraft } = await import("../src/modules/machine-tracker/mtDraft.js");
+  const fresh = { narration: "", answers: [], owedItems: [] };
+  const d = pickDraft("finish", { ...fresh, narration: "Motor fitted, wiring left" }, "Assembly|t1", A);
+  assert.equal(d.by, A);
+  assert.equal(applyDraft("finish", fresh, d, B).restored, false, "B gets nothing of A's draft");
+  assert.equal(applyDraft("finish", fresh, d, B).state.narration, "");
+  assert.equal(applyDraft("finish", fresh, d, A).state.narration, "Motor fitted, wiring left", "A gets it back");
+  const { readFileSync } = await import("node:fs");
+  const P = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
+  assert.match(P, /pickDraft\("finish", finishModal, `\$\{m\.currentDepartment \|\| m\.stage\}\|\$\{m\.departmentEnteredAt \|\| ""\}`, currentUser\?\.id\)/);
+  assert.match(P, /applyDraft\("finish", freshFinish, finishDraft, currentUser\?\.id\)/);
+});
+
+test("after the reload, the app shows the 'Now signed in as' notice once", async () => {
+  const { readFileSync } = await import("node:fs");
+  const app = readFileSync(new URL("../src/app/App.jsx", import.meta.url), "utf8");
+  const g = await import("../src/auth/sessionUserGuard.js");
+  assert.equal(g.SWITCH_NOTICE_KEY, "erp_user_switched_notice");
+  assert.match(app, /sessionStorage\.getItem\("erp_user_switched_notice"\); if \(note\) sessionStorage\.removeItem\("erp_user_switched_notice"\)/);
+  assert.match(app, /toast\.warning\(note, \{ duration: 15000 \}\)/);
+});

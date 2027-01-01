@@ -54,6 +54,7 @@ import { adoptShared } from "../realtime/shareStructure.js";
 import { isoToDisplayDate } from "../utils/parseDate.js";
 import { isReadyPopupRole, newReadySince, readyAtOf, trialSignedBy, readLastSeenReady } from "../utils/readyPopup.js";
 import { isReadyNow } from "../utils/readyRule.js";   // 2026-12-23 (owner 18:22, MT audit fix 6 / 2): one Ready rule, one Ready date
+import { toast } from "../shared/ui/toast.js";   // fix/session-user-race-0101: the "Now signed in as" notice
 import { isReadyCardClaimed } from "../shared/readyCardClaim.js";   // 2026-12-16 (owner): one Machine Ready card, not two toasts
 import { runHealthChecks } from "../utils/dataHealth.js";
 import { backupAlert } from "../utils/backupHealth.js";
@@ -179,6 +180,16 @@ export default function App() {
 
   const [activePage,    setActivePage]    = useState(() => initialOpenPage(NAV_PAGE_IDS));   // 2026-12-31 (bug hunt F): the open page survives a refresh (this tab, this user)
   useEffect(() => { setSentryPage(activePage); }, [activePage]);   // Sentry tag only (src/shared/sentry.js)
+  // fix/session-user-race-0101 (owner 2027-01-01 10:15) — another worker signed in on this
+  // computer, so this tab did a full reload (auth/sessionUserGuard.js): say so once.
+  useEffect(() => {
+    if (!currentUser) return undefined;
+    let note = null;
+    try { note = sessionStorage.getItem("erp_user_switched_notice"); if (note) sessionStorage.removeItem("erp_user_switched_notice"); } catch { note = null; }
+    if (!note) return undefined;
+    const t = setTimeout(() => { toast.warning(note, { duration: 15000 }); }, 1200);   // after the lazy toaster is mounted
+    return () => clearTimeout(t);
+  }, [currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // Everyone landed on "dashboard" after signing in, including the department
   // logins that have no permission to open it. On a laptop that was a stumble —
   // you saw Access Denied and clicked Machine Tracker in the sidebar. On a

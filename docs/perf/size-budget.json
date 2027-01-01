@@ -428,8 +428,8 @@
   },
   "src/auth/sessionUserGuard.js": {
    "kind": "page",
-   "raw": 2888,
-   "gz": 2055
+   "raw": 4672,
+   "gz": 2793
   },
   "src/modules/ai-assistant/index.js": {
    "kind": "page",

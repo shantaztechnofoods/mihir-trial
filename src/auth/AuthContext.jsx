@@ -351,16 +351,12 @@ export function AuthProvider({ children }) {
     // sticky "Reconnecting…" bar shows (App.jsx). A token seen before a manual Logout
     // on this device (another tab) is never reused (usableRefreshToken). The loop
     // (sessionRecovery.js reconnectLoop) is loaded on demand; a failed load retries.
-    // fix/session-user-race-0101 (owner 2027-01-01 10:15) — with `msg`: another worker
-    // signed in on this browser (sessionUserGuard.watchUser). This tab goes back to the
-    // login page with msg; the stored session (now theirs) is NOT cleared, so they stay
-    // signed in; this tab's saves were refused / fail unsent (never sent with their login).
-    const endSignedOut = (msg) => {
+    const endSignedOut = () => {
       endReconnect(false);
-      if (!msg) clearStoredSupabaseSession(safeLocalStorage());
+      clearStoredSupabaseSession(safeLocalStorage());
       lastRefreshToken.current = null;
       loadFromSession(null);   // clears the user on screen (runs at once: no session → no await)
-      setAuthLoadError(msg || SESSION_ENDED_MSG);
+      setAuthLoadError(SESSION_ENDED_MSG);
     };
     const recoverUnexpectedSignOut = () => {
       if (reconnect.current) return;   // single flight: a second SIGNED_OUT joins the running loop
@@ -393,11 +389,16 @@ export function AuthProvider({ children }) {
       loadFromSession(sess);
     });
     unsub = () => { try { listener?.subscription?.unsubscribe(); } catch {} };
-    // After our own listener, so it runs second on the same event (see watchUser).
-    let stopWatch = () => {};
-    loadRecovery().then((m) => m.watchUser(c, loadedUserId, endSignedOut, sessionHold)).then((s) => { if (cancelled) s(); else stopWatch = s; }, () => {});
+    // fix/session-user-race-0101 (owner 2027-01-01 10:15) — one worker per browser
+    // (sessionUserGuard.js): another worker signing in here → this tab's saves are
+    // refused / fail unsent, then a full reload with "Now signed in as <name>".
+    // Never fails open: until the guard is installed every request WAITS for it
+    // (a failed chunk load → that request fails unsent; the next one tries again).
+    const watch = () => loadRecovery().then((m) => m.watchUser(c, loadedUserId, sessionHold, () => cancelled));
+    let ready;   // started by the first request (the session load reads the profile at once)
+    sessionHold.guard = (i, n, s) => (ready = ready ? ready.catch(watch) : watch()).then(() => (sessionHold.guard || s)(i, n, s));
 
-    return () => { cancelled = true; clearTimeout(initialTimeout); clearTimeout(retryTimer.current); endReconnect(false); loadRef.current = null; stopAccountCheck(); stopWatch(); unsub(); };
+    return () => { cancelled = true; clearTimeout(initialTimeout); clearTimeout(retryTimer.current); endReconnect(false); loadRef.current = null; stopAccountCheck(); unsub(); };
   }, [SUPA]);
 
   // ── login ──────────────────────────────────────────────────────────────────

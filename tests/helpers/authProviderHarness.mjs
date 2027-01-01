@@ -47,18 +47,22 @@ globalThis.__mount = (Comp, props) => { unmount(); st.comp = Comp; st.props = pr
 export default { useState, useRef, useMemo, useCallback, useEffect, createContext, useContext, createElement, Fragment };
 `;
 
-let bundled = null;
-export async function loadAuthContext() {
-  if (bundled) return bundled;
+const bundled = {};
+// opts.failGuard — the on-demand src/auth/sessionUserGuard.js chunk fails to load (import rejects).
+export async function loadAuthContext(opts = {}) {
+  const key = opts.failGuard ? "failGuard" : "plain";
+  if (bundled[key]) return bundled[key];
   const envPath = join(ROOT, "src/config/env.js");
   const plugin = {
     name: "fakes",
     setup(b) {
       b.onResolve({ filter: /^react$/ }, () => ({ path: "react", namespace: "fake" }));
+      if (opts.failGuard) b.onResolve({ filter: /sessionUserGuard\.js$/ }, () => ({ path: "guardfail", namespace: "fake" }));
       b.onResolve({ filter: /supabase\/client\.js$/ }, () => ({ path: "client", namespace: "fake" }));
       b.onResolve({ filter: /config\/env\.js$/ }, (a) => (a.namespace === "fake" ? undefined : { path: "env", namespace: "fake" }));
       b.onLoad({ filter: /.*/, namespace: "fake" }, (a) => {
         if (a.path === "react") return { contents: FAKE_REACT, loader: "js" };
+        if (a.path === "guardfail") return { contents: "throw new TypeError('Failed to fetch dynamically imported module');", loader: "js" };
         if (a.path === "client") return { contents: "export const getSupabase = () => globalThis.__fakeSupa; export const sessionHold = (globalThis.__sessionHold = globalThis.__sessionHold || { wait: null });", loader: "js" };
         return { contents: `export * from ${JSON.stringify(envPath)}; export const isSupabaseEnabled = () => true;`, loader: "js", resolveDir: ROOT };
       });
@@ -68,12 +72,12 @@ export async function loadAuthContext() {
     entryPoints: [join(ROOT, "src/auth/AuthContext.jsx")], bundle: true, write: false, format: "esm", platform: "node",
     jsx: "transform", plugins: [plugin], logLevel: "silent", absWorkingDir: ROOT,
   });
-  const dir = mkdtempSync(join(tmpdir(), "authctx-"));
+  const dir = mkdtempSync(join(tmpdir(), `authctx-${key}-`));
   // the fake react module is bundled too; it puts __mount / __unmount on globalThis
   const code = out.outputFiles[0].text;
   const file = join(dir, "auth.mjs");
   writeFileSync(file, code);
-  bundled = await import(pathToFileURL(file).href);
-  return bundled;
+  bundled[key] = await import(pathToFileURL(file).href);
+  return bundled[key];
 }
 

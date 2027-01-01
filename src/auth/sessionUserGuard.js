@@ -18,9 +18,11 @@
 //  2. Another user signing in on this browser is detected — an auth event in this
 //     tab (supabase-js forwards another tab's SIGNED_IN over its BroadcastChannel,
 //     and a reconnect refresh that returns B's session fires TOKEN_REFRESHED for B),
-//     or the stored session changing (the `storage` event) — and A's tab goes back to
-//     the login page with USER_SWITCHED_MSG. Saves still waiting fail with it too.
-//  3. B's stored session is NOT cleared, so B stays signed in in B's tab.
+//     or the stored session changing (the `storage` event) — saves still waiting fail
+//     with USER_SWITCHED_MSG, the realtime channels are dropped and A's tab does a FULL
+//     reload with the notice "Now signed in as <name>" (never an in-place load).
+//  3. B's stored session is NOT cleared, so B stays signed in in B's tab. A reconnect
+//     refresh with A's old token never overwrites B's stored login (guardRefresh).
 
 export const USER_SWITCHED_MSG = "Not saved — another user signed in on this computer. Please sign in again to continue.";
 export const SESSION_STORAGE_KEY = "erp_supabase_session";   // client.js auth.storageKey
@@ -103,31 +105,103 @@ export function guardFetch(getUid, onSwitch, state, holder) {
 }
 
 /**
+ * auth.refreshSession with an explicit refresh token (the reconnect's fallback when
+ * this browser had no stored login) can take up to 20 s. If another worker signs in
+ * meanwhile, the normal call would then SAVE this tab's refreshed login over theirs
+ * (and broadcast it), throwing them out. This wrapper runs that call without
+ * touching the shared storage or the other tabs, and saves the result only if the
+ * stored login is still empty or still this worker's; otherwise it keeps theirs and
+ * answers with a non-rejection error (this tab then signs out via onForeign).
+ * Calls without an explicit token (refresh the stored login) are unchanged.
+ */
+export function guardRefresh(auth, onForeign) {
+  const orig = auth && auth.refreshSession;
+  if (!auth) return;
+  auth.onForeignLogin = onForeign;   // the latest watcher signs this tab out
+  if (typeof orig !== "function" || orig.guarded) return;
+  const wrapped = async function (arg) {
+    if (!arg || !arg.refresh_token || !auth.storage || !auth.storageKey) return orig.call(auth, arg);
+    const real = auth.storage, bc = auth.broadcastChannel, mem = new Map();
+    auth.storage = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { mem.set(k, v); }, removeItem: (k) => { mem.delete(k); } };
+    auth.broadcastChannel = null;
+    let res;
+    try { res = await orig.call(auth, arg); } finally { auth.storage = real; auth.broadcastChannel = bc; }
+    const got = res && res.data && res.data.session && res.data.session.user && res.data.session.user.id;
+    if (!got) return res;
+    let now = null;
+    try { now = storedSessionUserId(await real.getItem(auth.storageKey)); } catch { now = null; }
+    if (isUserSwitch(got, now)) {                       // another worker's login is stored now: keep it
+      try { auth.onForeignLogin(); } catch { /* still refuse */ }
+      return { data: { session: null, user: null }, error: switchedError() };
+    }
+    for (const [k, v] of mem) await real.setItem(k, v);
+    return res;
+  };
+  wrapped.guarded = true;
+  auth.refreshSession = wrapped;   // stays installed: it only ever protects the stored login
+}
+
+const switchedError = () => Object.assign(new Error(USER_SWITCHED_MSG), { name: "UserSwitchedError", status: 409, code: "user_switched" });
+
+/** Key of the one-time notice the reloaded tab shows (App.jsx reads and removes it). */
+export const SWITCH_NOTICE_KEY = "erp_user_switched_notice";
+
+/** A readable name for the login that took over: full name, else the user name. */
+export function loginName(sess) {
+  const u = (sess && sess.user) || {};
+  const md = u.user_metadata || {};
+  return String(md.full_name || md.fullName || md.username || String(u.email || "").split("@")[0] || "another user");
+}
+
+/** What the reloaded tab says (owner 2027-01-01: one worker per browser). */
+export const switchNotice = (name) => `Now signed in as ${name}. Another user signed in on this computer — the previous login's unsaved work was NOT saved.`;
+
+/**
  * Watch this tab for another user signing in while uidRef.current is on screen, and
- * install the request check (client.js sessionHold.guard). onSwitch(USER_SWITCHED_MSG)
- * signs this tab out. Added AFTER AuthContext's own auth listener, so on the same
- * event it runs second: onSwitch's loadFromSession(null) drops the other user's
- * load AuthContext has just started and clears the refresh token it just stored.
+ * install the request check (client.js sessionHold.guard). On a switch: saves still
+ * waiting fail with USER_SWITCHED_MSG, this tab's realtime channels are dropped (the
+ * socket does not go through fetch), a one-time notice "Now signed in as <name>" is
+ * kept in sessionStorage and the tab does a FULL reload — never an in-place load, so
+ * nothing of the previous worker's screen (open page, popups, typed input) carries
+ * over to the new login. The other worker's stored login is never touched.
+ * dead() — true once AuthContext's effect is gone: everything switches itself off.
+ * env = { win, store (sessionStorage), reload() } — injectable for tests.
  * Returns stop().
  */
-export function watchUser(c, uidRef, onSwitch, holder, win = typeof window !== "undefined" ? window : null) {
-  const getUid = () => uidRef.current;   // AuthContext's loadedUserId ref
+export function watchUser(c, uidRef, holder, dead = () => false, env = {}) {
+  const win = env.win !== undefined ? env.win : (typeof window !== "undefined" ? window : null);
+  const store = env.store !== undefined ? env.store : (typeof sessionStorage !== "undefined" ? sessionStorage : null);
+  const reload = env.reload || (() => { try { win.location.reload(); } catch { /* not a browser */ } });
+  const getUid = () => (dead() ? null : uidRef.current);   // AuthContext's loadedUserId ref
   const state = { switches: 0 };
-  const switched = () => {
-    if (!getUid()) return;
+  let gone = false;
+  const switched = (sess) => {
+    if (gone || !getUid()) return;
+    gone = true;
     state.switches += 1;
-    onSwitch(USER_SWITCHED_MSG);
+    try { c.removeAllChannels(); } catch { /* no realtime */ }
+    try { if (store) store.setItem(SWITCH_NOTICE_KEY, switchNotice(loginName(sess))); } catch { /* still reload */ }
+    Promise.resolve().then(reload);   // after the refused / failed saves have settled
   };
-  const check = (sessUid) => { if (isUserSwitch(getUid(), sessUid)) switched(); };
+  const check = (sess) => { if (isUserSwitch(getUid(), sess && sess.user && sess.user.id)) switched(sess); };
   let sub = null;
-  try { sub = c.auth.onAuthStateChange((_e, sess) => check(sess && sess.user && sess.user.id)).data.subscription; } catch { sub = null; }
-  const onStorage = (e) => { if (e && e.key === SESSION_STORAGE_KEY && e.newValue) check(storedSessionUserId(e.newValue)); };
+  const onAuth = (_event, sess) => { if (dead()) { stop(); return; } check(sess); };
+  try { sub = c.auth.onAuthStateChange(onAuth).data.subscription; } catch { sub = null; }
+  const onStorage = (e) => {
+    if (!e || e.key !== SESSION_STORAGE_KEY || !e.newValue) return;
+    let sess = null;
+    try { const v = JSON.parse(e.newValue); sess = (v && (v.currentSession || v)) || null; } catch { sess = null; }
+    if (sess && !(sess.user && sess.user.id)) sess = { ...sess, user: { id: tokenUserId(sess.access_token) } };
+    check(sess);
+  };
   if (win && win.addEventListener) win.addEventListener("storage", onStorage);
-  const guard = guardFetch(getUid, switched, state, holder);
+  guardRefresh(c.auth, () => switched(null));
+  const guard = guardFetch(getUid, () => switched(null), state, holder);
   holder.guard = guard;
-  return () => {
+  function stop() {
     try { if (sub) sub.unsubscribe(); } catch { /* already gone */ }
     if (win && win.removeEventListener) win.removeEventListener("storage", onStorage);
     if (holder.guard === guard) holder.guard = null;
-  };
+  }
+  return stop;
 }
