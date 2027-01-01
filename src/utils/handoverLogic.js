@@ -621,16 +621,12 @@ export function shouldAutoRepairStuckAccept(user, handover, canDoFn) {
 // Runs follow-up saves (pending jobs, checklist) one by one and returns the
 // ones that failed, each still holding its `run` so the same task can be
 // retried later. Never throws.
-// 2027-01-01 (owner 16:08, fast buttons) — a task list marked `together = true` (a FIRST send: nothing adopted,
-// each row has its own key and none reads another) is saved at the same time, not one after another; the answers
-// are read in the same order, so `failed` keeps the task order.
 export async function runPendingSaves(tasks) {
-  const together = Array.isArray(tasks) && tasks.together === true ? tasks.map((t) => t && typeof t.run === "function" && Promise.resolve().then(t.run).catch((e) => ({ success: false, error: (e && e.message) || String(e) }))) : null;
   const failed = [];
-  for (const [i, t] of (Array.isArray(tasks) ? tasks : []).entries()) {
+  for (const t of Array.isArray(tasks) ? tasks : []) {
     if (!t || typeof t.run !== "function") continue;
     let r;
-    try { r = await (together ? together[i] : t.run()); } catch (e) { r = { success: false, error: (e && e.message) || String(e) }; }
+    try { r = await t.run(); } catch (e) { r = { success: false, error: (e && e.message) || String(e) }; }
     if (!r || !r.success) failed.push({ ...t, error: (r && r.error) || "unknown error" });
   }
   return { ok: failed.length === 0, failed };

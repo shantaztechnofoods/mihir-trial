@@ -108,3 +108,20 @@ export function fastFinishAnswer(res, { machine, fromDepartment, toDepartment, s
   });
   return "saved";
 }
+
+// 2027-01-01 (owner 16:08, fast buttons) — a task list marked `together = true` (a FIRST send: nothing adopted, each
+// row has its own key and none reads another) is saved at the same time, not one after another; the answers are read
+// in the same order, so `failed` keeps the task order. Unmarked lists go to the shared one-by-one runPendingSaves.
+// Lives here (own lazy chunk), not in utils/handoverLogic.js, to keep the shared App chunk inside its budget.
+export async function runSaves(tasks, runOneByOne) {
+  if (!(Array.isArray(tasks) && tasks.together === true)) return runOneByOne(tasks);
+  const started = tasks.map((t) => t && typeof t.run === "function" && Promise.resolve().then(t.run).catch((e) => ({ success: false, error: (e && e.message) || String(e) })));
+  const failed = [];
+  for (const [i, t] of tasks.entries()) {
+    if (!t || typeof t.run !== "function") continue;
+    let r;
+    try { r = await started[i]; } catch (e) { r = { success: false, error: (e && e.message) || String(e) }; }
+    if (!r || !r.success) failed.push({ ...t, error: (r && r.error) || "unknown error" });
+  }
+  return { ok: failed.length === 0, failed };
+}

@@ -19,7 +19,9 @@ mock.module(new URL("../src/modules/whatsapp/index.js", import.meta.url).href, {
 
 const F = await import("../src/modules/machine-tracker/fastSave.js");
 const C = await import("../src/modules/machine-tracker/fastCore.js");
-const { runPendingSaves } = await import("../src/utils/handoverLogic.js");
+const { runPendingSaves: runOneByOne } = await import("../src/utils/handoverLogic.js");
+const { runSaves } = await import("../src/modules/machine-tracker/fastSave.js");
+const runPendingSaves = (t) => runSaves(t, runOneByOne);
 const { createMachineTrackerHandlers } = await import("../src/modules/machine-tracker/handlers.js");
 
 const quiet = async (fn) => {
@@ -261,5 +263,5 @@ test("wiring: Ready is never fast, drafts are kept until the save answers, the p
   assert.match(hs, /const saveAcceptExtras = async \(together = !resumeAccept\) =>/);
   assert.match(hs, /if \(!accRes\.success\) \{ if \(undoFast\) undoFast\(\); return accRes; \}/);
   assert.match(hs, /await saveAcceptExtras\(\);/);
-  assert.match(hs, /const saved = await runPendingSaves\(followUps\);/);
+  assert.match(hs, /const saved = await runPendingSaves\(followUps\);/); assert.match(hs, /const runPendingSaves = \(t\) => \(t && t\.together \? loadFast\(\)\.then\(\(f\) => f\.runSaves\(t, runPendingSavesOneByOne\)/);
 });

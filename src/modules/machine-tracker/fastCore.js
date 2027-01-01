@@ -34,3 +34,4 @@ export function prefetchOnIdle(load) {
   const t = setTimeout(() => { Promise.resolve().then(load).catch(() => {}); }, 2000);
   return () => clearTimeout(t);
 }
+
