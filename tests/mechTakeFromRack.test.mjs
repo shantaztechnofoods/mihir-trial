@@ -108,3 +108,15 @@ test("source: Take from rack opens the SAME Accept popup; release only on Confir
   assert.match(A, /takeFromRack: {6}G\.guard\(\(id\) => `take:\$\{id\}`, handleTakeFromRack\)/);
   assert.match(A, /onTakeFromRack=\{guarded\.takeFromRack\}/);
 });
+
+test("owner 11:05: Work to complete shows each job once on the department board (not the ones already on my machine cards)", async () => {
+  const { onceLists } = await import("../src/modules/pending-jobs/jobWork.js");
+  const j = (id) => ({ id });
+  const all = { forMe: [j(1), j(2)], iRaised: [j(2), j(3)], onMine: [j(2), j(4)] };
+  assert.deepEqual(onceLists(all, false), all, "other places unchanged");
+  assert.deepEqual(onceLists(all, true), { forMe: [j(1)], iRaised: [j(3)], onMine: [] });
+  const W = readSrc("src/modules/pending-jobs/WorkToComplete.jsx");
+  assert.match(W, /const lists = useMemo\(\(\) => onceLists\(all, once\), \[all, once\]\);/);
+  assert.match(W, /TABS\.filter\(\(\[k\]\) => !once \|\| k !== "onMine"\)/);
+  assert.match(readSrc("src/modules/machine-tracker/MachinePage.jsx"), /<WorkToComplete once items=\{pendingHandoverItems\}/);
+});

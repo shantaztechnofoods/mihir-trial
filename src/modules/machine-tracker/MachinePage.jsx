@@ -101,7 +101,7 @@ import { MyWorkToday } from "./MyWorkToday.jsx"; import { buildMyWorkToday, goMy
 import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:52 (owner): the filter bar above the cards (same on-demand chunk)
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
-import { RackStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
+import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
 import { useDeptTake, takeAcceptTitle, DeptTakeButton, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 
@@ -2364,7 +2364,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </Section>
               )}
 
-              {isAssemblyFloor && <RackStartLazy log={machineLog} pend={pendingForMachine} held={holdBlockMsg} start={startWithChecklist} notify={showToast} fail={failText} bomDefs={bomDefs} ready={dataReady} />}{/* 2026-12-31 (owner 16:53): rack machines for Assembly as cards, "Start assembly" = the crate's Assemble */}
+              {isAssemblyFloor && <RackJumpLazy log={machineLog} pend={pendingForMachine} held={holdBlockMsg} ready={dataReady} />}{/* 2027-01-01 (owner 11:05): no Start assembly cards here — one Go to rack line; Start assembly is on the crate */}
               {/* To accept */}
               {!isProdHead && (
                 <Section title="To accept" count={toAccept.length} hint="handed to your department">
@@ -2565,7 +2565,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                 </Section>
               )}
               {/* 2026-12-31 (owner 17:23): Work to complete (last, so it never pushes the work above when it loads) — for me / I raised / on my machines, who put it and when */}
-              <WorkToComplete items={pendingHandoverItems} user={currentUser} machines={machineLog} departments={[...myDepartments, ...headDepartments]} users={allUsers} onOpen={setJobsSheet} />
+              <WorkToComplete once items={pendingHandoverItems} user={currentUser} machines={machineLog} departments={[...myDepartments, ...headDepartments]} users={allUsers} onOpen={setJobsSheet} />{/* 2027-01-01 (owner 11:05): each job shown once */}
             </div>
           );
         }} />}
@@ -3154,6 +3154,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                               <>
                                 <div className="text-[11px] font-mono font-black mt-1.5 truncate" style={{ color: "var(--text-strong)" }}
                                      title={m.serialNo || "(no serial)"}>{m.serialNo || "(no serial)"}</div>
+                                {sl.status === "set" && <div data-rack-todo={sl.id} className="text-[12px] font-black mt-1" style={{ color: "#b45309" }}>To assemble</div>}{/* 2027-01-01 (owner 11:05): the rack says it */}
+                                {sl.status === "set" && isAssemblyFloor && <CrateStartLazy m={m} pend={pendingForMachine} held={holdBlockMsg} start={startWithChecklist} notify={showToast} fail={failText} />}
                                 {/* Assembly progress — the rack's own work, not
                                     the production stages, which belong to the
                                     machine card. */}

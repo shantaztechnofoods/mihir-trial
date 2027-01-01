@@ -1,6 +1,6 @@
 // 2026-12-31 (owner 14:16 / 16:53 / 16:56 IST) — Sonu (Assembly) on a phone (360 / 390) and a laptop (1366):
-//   1. rack machines for Assembly are cards on the FIRST screen with "Start assembly" (1 tap after login, the
-//      crate's Assemble handler); 2. the card then reads "Done — put back on rack <slot>"; the confirm popup keeps the
+//   1. (since 2027-01-01 11:05) no first-screen cards: a Go to rack line near the top; the crate says To assemble and
+//      carries Start assembly (the crate's Assemble handler); 2. the card then reads "Done — put back on rack <slot>"; the confirm popup keeps the
 //      slot; 3. after the return the Sent on row reads "On rack <slot> — waiting for Mechanical", Mechanical has its own
 //      Take from rack (2027-01-01); 4. badges "Rack <slot>" / "Direct — no rack"; the store popup in plain words;
 //   5. a Direct Production issue arrives in Assembly's "To accept" (BOM Issued → Assembly hand-over), not workable
@@ -50,23 +50,29 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
 
 for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
   const tag = `${W}: `;
-  // ── Sonu: first screen, 1 tap to start ──
+  // ── Sonu: 2027-01-01 (owner 11:05) no Start assembly cards on the first screen; a Go to rack line near the top,
+  //    the crate says "To assemble" and Start assembly is tapped ON the rack crate ──
   let { b, p, errs } = await launch(seed, { width: W, height: H });
   await login(p, "sonu", "sonu123"); await gotoMT(p); await settle(p, 1200);
   await p.evaluate(() => window.scrollTo(0, 0)); await settle(p, 300);
-  const card = p.locator('[data-snx-rack-card="72"]');
-  const start = p.locator('[data-snx-start="72"]');
-  ok(tag + "rack machine is a card for Assembly with Start assembly", await card.count() === 1 && /Start assembly/.test(await start.innerText()));
-  ok(tag + "the card shows its rack: Rack M-10 (2)", /Rack M-10 \(2\)/.test(await card.innerText()));
-  const sb = await start.boundingBox();
-  ok(tag + "Start assembly is on the first screen (no scroll), ≥ 44 px", !!sb && sb.y + sb.height <= H && sb.height >= 44, sb ? `y=${Math.round(sb.y)} h=${Math.round(sb.height)}` : "none");
+  ok(tag + "no first-screen Ready to assemble cards", await p.locator('[data-snx-rack-card]').count() === 0 && await p.locator("[data-staff-section='Ready to assemble']").count() === 0);
+  const jump = p.locator("[data-snx-go-rack]");
+  const jb = await jump.boundingBox().catch(() => null);
+  ok(tag + 'Go to rack line on the first screen: "1 to assemble on the rack", ≥ 44 px', /1 to assemble on the rack/.test(await jump.innerText().catch(() => "")) && !!jb && jb.y + jb.height <= H && jb.height >= 44, jb ? `y=${Math.round(jb.y)} h=${Math.round(jb.height)}` : "none");
   ok(tag + "no horizontal scroll", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
-  ok(tag + "no emoji in the new card", !/[\u{1F300}-\u{1FAFF}]/u.test(await card.innerText()));
+  ok(tag + "no emoji in the Go to rack line", !/[\u{1F300}-\u{1FAFF}]/u.test(await jump.innerText().catch(() => "")));
   await shot(p, `${W}-01-first-screen`);
+  await jump.click(); await settle(p, 900);
+  const start = p.locator('[data-snx-start="72"]');
+  const todo = p.locator('[data-rack-todo="M-10-1#2"]');
+  ok(tag + "the rack crate says To assemble and has Start assembly", await todo.count() === 1 && /To assemble/.test(await todo.innerText()) && /Start assembly/.test(await start.innerText().catch(() => "")));
+  const sb = await start.boundingBox().catch(() => null);
+  ok(tag + "after Go to rack, Start assembly on the crate is on screen, ≥ 44 px", !!sb && sb.y >= 0 && sb.y + sb.height <= H && sb.height >= 44, sb ? `y=${Math.round(sb.y)} h=${Math.round(sb.height)}` : "none");
   await start.click(); await settle(p, 1500);
+  ok(tag + "the crate tap did not open the rack panel instead", await p.locator(".rack-panel").count() === 0);
   let m72 = (await ls(p, "erp_machines")).find((x) => x.id === 72);
-  ok(tag + "ONE tap started assembly (stage Assembly, rack kept)", m72.stage === "Assembly" && m72.rackSlot === "M-10-1#2");
-  ok(tag + "the rack card is gone from Ready to assemble", await card.count() === 0);
+  ok(tag + "ONE tap on the crate started assembly (stage Assembly, rack kept)", m72.stage === "Assembly" && m72.rackSlot === "M-10-1#2");
+  ok(tag + "the crate no longer says To assemble", await todo.count() === 0);
   // ── the card's finish words ──
   const fin = p.locator('[data-staff-finish="72"]').first();
   ok(tag + 'card button reads "Done — put back on rack M-10 (2)" (not Finish → Mechanical)', /Done — put back on rack M-10 \(2\)/.test(await fin.innerText()) && !/Finish → Mechanical/.test(await fin.innerText()));

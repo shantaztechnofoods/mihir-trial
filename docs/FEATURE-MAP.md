@@ -1075,6 +1075,12 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Gate: `mayTakeFromRack` (`src/utils/rackTake.js`, mirrors the DB function). Without migration 119 the button hides for the tab
   (`mt_take_rpc_off`) and the old "Waiting for your head to take it" note returns. Production Head / Admin **Send off rack** unchanged.
   Tests: `tests/mechTakeFromRack.test.mjs`, `tests/db/119_mt_take_from_rack_tests.sql`, e2e `mech-take-from-rack` (390 + 1366).
+* **Assembly rack start on the crate** (owner 2027-01-01 11:05): the first-screen "Ready to assemble" cards (#756) are removed;
+  the Assembly floor gets one **Go to rack** line near the top ("N to assemble on the rack", `RackJump`, `data-snx-go-rack`), every
+  filled crate says **To assemble** (`data-rack-todo`) and carries **Start assembly** (`CrateStart`, `data-snx-start`, same
+  `startWithChecklist` handler as the crate's Assemble) — `SonuStaff.jsx`. **Work to complete** on the department board shows each
+  job once (`onceLists`, `jobWork.js`): jobs on machines in my department stay on their card only. Tests: `tests/sonuRackDirect.test.mjs`,
+  `tests/mechTakeFromRack.test.mjs`, e2e `sonu-rack-direct`, `pending-stores`.
 * **Change stage (admin correction)** `MachinePage.jsx:3569` (`handleStageUpdate` `MachinePage.jsx:1653` → `handleUpdateMachineStage` `handlers.js:42`).
 * **Delete machine** (Super Admin only) `MachinePage.jsx:3664`, `:4439` → `handleDeleteMachine` `handlers.js:1304` (migration 060).
 * **Certificate** buttons on Trial machines `MachinePage.jsx:2201`, `MachinePage.jsx:3780`, `MachinePage.jsx:3788` (§11).
