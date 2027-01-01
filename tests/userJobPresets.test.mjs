@@ -62,6 +62,7 @@ test("the new-user form never starts as Admin and starts on the job question", (
   assert.match(line, /role:\s*""/);
   assert.match(line, /kind:\s*GUIDED_KIND/);
   assert.equal(GUIDED_KIND, "job");
+  assert.ok(src.includes(`const GUIDED_KIND = "${GUIDED_KIND}";`), "page and jobPresets agree on the guided kind");
   // Other role path, Department Staff path, Copy / Preview in Role Management stay.
   assert.ok(src.includes('["department", "Department Staff"], ["other", "Other role"]'));
 });

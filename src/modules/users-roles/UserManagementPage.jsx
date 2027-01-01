@@ -18,6 +18,8 @@ import { importWithReload } from "../../utils/lazyImport.js";
 import SafeBoundary from "../../shared/components/SafeBoundary.jsx";
 import { ROLE_PAGE_ROWS, pageSummary } from "../../utils/roleEditor.js";
 import { actionLabel, orderedActions } from "../../auth/permissionCatalog.js";
+import { Search, UserPlus, KeyRound, Pencil, Ban, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Users } from "lucide-react";
+import { failMessage } from "../../utils/failMessage.js";
 
 // Guided Add user cards + summary load on demand (page chunk size budget); warmed up when
 // the page opens so the cards are there by the time Add User is pressed (no layout jump).
@@ -27,8 +29,6 @@ const GUIDED_KIND = "job";   // = jobPresets.GUIDED_KIND (tests/userJobPresets.t
 const loadGuided = () => importWithReload(() => import("./GuidedJobFields.jsx"));
 const GuidedJobFields = lazy(loadGuided);
 const GUIDED_CATALOG = Object.freeze({ ROLE_PAGE_ROWS, pageSummary, actionLabel, orderedActions });
-import { Search, UserPlus, KeyRound, Pencil, Ban, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Users } from "lucide-react";
-import { failMessage } from "../../utils/failMessage.js";
 
 function genId() {
   return "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
