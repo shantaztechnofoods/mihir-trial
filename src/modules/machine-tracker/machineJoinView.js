@@ -107,3 +107,24 @@ export function mergedGroupOf(list, m) {
   const n = (list || []).filter((x) => x && sameId(x.trialGroupId, m.trialGroupId)).length;
   return n > 1 ? { groupId: String(m.trialGroupId) } : null;
 }
+
+/**
+ * 2027-01-01 (owner 13:13 "जब हम जॉइन करते हैं मशीन ... उसका एक ही कार्ड बना दो ... रेडी में भी वैसे ही कर दो"): the
+ * "To accept" list of a department login shows a joined set as ONE card too. Returns the machines of `handovers` in the
+ * SAME order (one entry per hand-over, null when its machine is not found), ready for joinedCardReducer: machines of one
+ * join group handed to the SAME department (2+ in the list) carry a display-only group key "<group>><department>", so
+ * they merge; a joined machine alone in the list, or going to another department, stays its own card. DISPLAY ONLY —
+ * returns copies, never changes a machine, a hand-over or a group. Pure — tests/mtJoinedOneCard.test.mjs.
+ */
+export function joinedAcceptList(handovers, machineOf) {
+  const list = (handovers || []).map((h) => ({ h, m: h && typeof machineOf === "function" ? machineOf(h) || null : null }));
+  const keyOf = ({ h, m }) => (m && m.trialGroupId ? `${m.trialGroupId}>${(h && h.toDepartment) || ""}` : "");
+  const count = new Map();
+  for (const x of list) { const k = keyOf(x); if (k) count.set(k, (count.get(k) || 0) + 1); }
+  return list.map((x) => {
+    const k = keyOf(x);
+    if (!x.m) return null;
+    if (k && count.get(k) > 1) return { ...x.m, trialGroupId: k };
+    return x.m.trialGroupId ? { ...x.m, trialGroupId: null } : x.m;
+  });
+}

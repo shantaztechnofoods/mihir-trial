@@ -57,6 +57,7 @@ export function JoinedGroupCard({ groupId, members, bomDefs = null, canFinish = 
   const title = members.map((m) => m.bomKey || "Machine").join(" + ");
   return (
     <section data-mt-group={groupId} data-mt-group-size={members.length} className="mt-card mt-join-group overflow-hidden"
+             data-mt-group-same={sameDept ? "" : undefined}
              aria-label={`Joined machines ${title}`}>
       <style>{CSS}</style>
       <header className="mjg-head">
@@ -121,6 +122,10 @@ const CSS = `
 .mjg-member + .mjg-member{border-top:1px dashed rgba(79,70,229,.3)}
 .mt-join-group [data-trial-joined]{display:none!important}
 .mjg-member + .mjg-member [data-trial-join]{display:none!important}
+/* 2027-01-01 (owner 13:13, "card kam jagah rukega"): all machines of a joined card in ONE department (e.g. all in Ready) -> the
+   header's step bar is the card's step bar; a member's own step bar repeats it, so it rests. Only a bar with no button
+   in it and no own hold / stuck pill (those keep showing), so nothing a user can press or must see disappears. */
+.mt-join-group[data-mt-group-same] .mjg-member .mt-card-stages:not(:has(button)):not(:has(.mt-tl-pills)):not(:has([data-stage-held])){display:none!important}
 .mt-join-group .mjg-member .mt-list-card,.mt-join-group .mjg-member .wu-card{border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;background:transparent!important}
 @media (prefers-reduced-motion:no-preference){.mjg-finish{transition:transform .1s ease}.mjg-finish:not(:disabled):active{transform:scale(.97)}}
 `;
