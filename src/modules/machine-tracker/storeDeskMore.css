@@ -1,0 +1,57 @@
+/* src/modules/machine-tracker/storeDeskMore.css — store desk Work to complete + department dashboard
+   (StoreDeskMore.jsx, owner 2027-01-01 09:54). Builds on the .parts-arrived card (pending-stock.css). Colour =
+   meaning only: blue = selected / action, red = on hold or late, amber = waiting / parts pending. Text >= 12px,
+   touch targets >= 44px. Tiles keep a fixed height (no layout shift when counts change). */
+.sdm-card { margin-top: 0; }
+.sdm-num { font-variant-numeric: tabular-nums; }
+.sdm-bad { color: #b91c1c; font-weight: 800; }
+.sdm-warn { color: #b45309; font-weight: 700; }
+.sdm-tabs { display: flex; gap: 8px; margin-top: 12px; }
+.sdm-tab { min-height: 44px; padding: 0 14px; border-radius: 10px; font-size: 13px; font-weight: 800; color: var(--text-strong, #111827);
+  background: var(--surface-card, #fff); border: 1px solid rgba(17, 24, 39, .14); transition: background-color .15s ease-out, border-color .15s ease-out; }
+.sdm-tab[aria-pressed="true"] { color: #2640B0; background: rgba(38, 64, 176, .08); border-color: #2640B0; }
+.sdm-tab:focus-visible, .sdm-tile:focus-visible { outline: 2px solid #2640B0; outline-offset: 2px; }
+.sdm-pill { display: inline-flex; align-items: center; min-height: 28px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.sdm-pill--wait { color: #92400e; background: rgba(245, 158, 11, .14); }
+.sdm-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.sdm-tile { display: flex; flex-direction: column; gap: 3px; min-height: 112px; padding: 10px 12px; border-radius: 14px; text-align: left;
+  background: var(--surface-card, #fff); border: 1px solid rgba(17, 24, 39, .14); color: var(--text-strong, #111827);
+  transition: transform .12s ease-out, border-color .15s ease-out, background-color .15s ease-out; }
+.sdm-tile:hover { border-color: rgba(38, 64, 176, .5); }
+.sdm-tile:active { transform: scale(.98); }
+.sdm-tile[aria-pressed="true"] { border: 2px solid #2640B0; background: rgba(38, 64, 176, .06); padding: 9px 11px; }
+.sdm-tile__top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; }
+.sdm-tile__name { font-size: 14px; font-weight: 800; }
+.sdm-tile__n { font-size: 24px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; color: #2640B0; }
+.sdm-tile__line { font-size: 12px; color: var(--text-dim, #45505f); font-variant-numeric: tabular-nums; }
+.sdm-dept { margin-top: 14px; }
+.sdm-dept__title { margin: 0; font-size: 15px; font-weight: 800; color: var(--text-strong, #111827); }
+.sdm-note { margin: 6px 0 0; font-size: 12.5px; font-weight: 700; color: #92400e; }
+.sdm-machine { list-style: none; padding: 12px; border-radius: 12px; background: var(--surface-elevated, #f8fafc); border: 1px solid rgba(17, 24, 39, .08); }
+.sdm-machine__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.sdm-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 6px 14px; margin: 8px 0 0; }
+.sdm-facts > div { min-width: 0; }
+.sdm-facts dt { font-size: 12px; font-weight: 700; color: var(--text-dim, #45505f); }
+.sdm-facts dd { margin: 0; font-size: 13px; font-weight: 700; color: var(--text-strong, #111827); overflow-wrap: anywhere; }
+.sdm-jobs { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(17, 24, 39, .08); }
+.sdm-jobs__head { font-size: 12.5px; font-weight: 800; color: var(--text-strong, #111827); }
+.sdm-jobs ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.sdm-jobs li { display: flex; flex-direction: column; }
+.sdm-jobs__what { font-size: 13px; font-weight: 700; color: var(--text-strong, #111827); overflow-wrap: anywhere; }
+.sdm-jobs__by { font-size: 12px; color: var(--text-dim, #45505f); overflow-wrap: anywhere; }
+.sdm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.sdm-actions:empty { display: none; }
+.sdm-serials .rcs-card-btn { min-height: 44px; }
+.sdm-serials:empty { display: none; }
+.sdm-btn-add { color: #2640B0; background: rgba(38, 64, 176, .08); border: 1px solid rgba(38, 64, 176, .35); }
+.sdm-btn-add:hover { background: rgba(38, 64, 176, .14); }
+html[data-theme="dark"] .sdm-tile__n, html[data-theme="dark"] .sdm-tab[aria-pressed="true"], html[data-theme="dark"] .sdm-btn-add { color: #93a8ff; }
+@media (max-width: 1100px) { .sdm-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .sdm-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .sdm-tabs > .sdm-tab { flex: 1 1 0; }
+  .sdm-facts { grid-template-columns: 1fr; }
+  .sdm-actions > .parts-arrived__btn, .sdm-serials { flex: 1 1 100%; }
+  .sdm-serials .rcs-card-btn { width: 100%; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) { .sdm-tile, .sdm-tab { transition: none; } .sdm-tile:active { transform: none; } }

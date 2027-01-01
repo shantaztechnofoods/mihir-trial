@@ -103,6 +103,7 @@ import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand }
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
 import { RackStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
+import { isStorePartSerialEditor } from "./storePartSerials.js";
 
 // Staff view building blocks (phone first). Defined once at module level so a
 // re-render (the 60 s timer tick, a toast, a dialog opening) updates the cards
@@ -257,6 +258,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   // row). It stays for admins to correct mistakes and is hidden from operators,
   // who use Finish & Transfer. Role keys mirror authStore.DEFAULT_ROLES.
   const isAdminUser = currentUser?.role === "super_admin" || currentUser?.role === "Admin";
+  const canStorePartSerials = isStorePartSerialEditor(currentUser, canDo);   // 2027-01-01 (owner 13:04): the store (Piyush) edits PART serials from any department card and from the rack; main serial stays Admin
   // 2026-11-24 — Report Master (Settings → Report Master) decides who may open each report.
   const canOpenRep = (kind) => canOpenReport(resolveReportMaster(settings?.report || {}), kind, currentUser?.role);
   // Phase 1 — raise-issue modal: { machine } while open.
@@ -2198,7 +2200,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           const goStep = (sec) => { try { document.querySelector(`[data-staff-section='${sec}']`)?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } };
           // No department: say so and show nothing else. A Store Manager still
           // keeps the BOM section above when the role may issue a BOM.
-          if (isStoreDesk) return <StoreDeskView machineLog={machineLog} handovers={handovers} jobs={pendingHandoverItems} items={items} onIssue={onIssuePendingPart} users={allUsers} onReceive={onReceivePendingItem} canDo={canDo} onToast={showToast} onOpenPending={canView("pending") ? () => onNavigate("pending") : null} />;
+          if (isStoreDesk) return <StoreDeskView machineLog={machineLog} handovers={handovers} jobs={pendingHandoverItems} items={items} onIssue={onIssuePendingPart} users={allUsers} onReceive={onReceivePendingItem} canDo={canDo} onToast={showToast} onOpenPending={canView("pending") ? () => onNavigate("pending") : null} currentUser={currentUser} isLate={todayLate} timerOf={deptTimerOf} SerialsButton={MachineSerialsButton} serialData={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrectSerial={onCorrectCriticalSerial} onAddSerial={onAddCriticalSerial} canAddPending={dbUnscopedBy(canDo)} onAddPending={onRaisePendingItem ? (m, o = {}) => { setRaiseModal({ machine: m, from: "Stores", viaStore: !!o.viaStore }); setRaiseText(""); setRaiseDept(""); setRaiseErr(""); setRaisePart(emptyPendingJob()); } : null} />;   // 2027-01-01 (owner 09:54): store desk Work to complete + department dashboard (StoreDeskMore.jsx)
           if (!isProdHead && !hasDepartments) {
             return (
               <div className="rounded-2xl p-8 text-center" data-staff-no-dept
@@ -3420,7 +3422,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           )}
                         </div>
                       )}
-                      {rackPanelTab === "serials" && <RackSerialsPanel machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />}{rackPanelTab === "history" && (
+                      {rackPanelTab === "serials" && <RackSerialsPanel machine={m} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={(isAdminUser || canStorePartSerials) ? onCorrectCriticalSerial : null} onAdd={(isAdminUser || canStorePartSerials) ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />}{rackPanelTab === "history" && (
                         <div className="py-2">
                           {history.length === 0 ? <div className="py-6 text-center text-[12px]" style={{ color: "var(--text-muted)" }}>No history for this rack yet.</div> : (
                             <ol className="space-y-1.5">
@@ -4103,7 +4105,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                         </button>
                       )}
                       {isComplete && <JourneyRow placement="docs" machine={machine} handovers={handovers} nowMs={nowTick} canPdf={isAdminUser || isDeptHead || !!canDo("machines", "release")} pdfData={{ pendingHandoverItems, checklistResponses, attachments, auditLog, allUsers, settings, generatedBy: currentUser?.fullName || currentUser?.name || currentUser?.username || "" }} />}{/* 2026-12-24 (owner 10:07, leftovers 1): Ready card — History PDF in the grey "Documents" row (same button, same gate) */}
-                      <MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={isAdminUser ? onCorrectCriticalSerial : null} onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
+                      <MachineSerialsButton machine={machine} data={{ outwardLog, auditLog, items, pendingItems: pendingHandoverItems, allUsers, machineLog }} onCorrect={(isAdminUser || canStorePartSerials) ? onCorrectCriticalSerial : null} onAdd={(isAdminUser || canStorePartSerials) ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null} />
                       <button onClick={() => setExpanded(isExpanded ? null : machine.id)} data-card-history={machine.id} data-act="records"
                               className="text-[10px] font-bold text-slate-500 hover:text-slate-700 px-2 py-1.5 rounded-lg border border-slate-200 hover:border-white/20 transition-all">
                         <History size={16} aria-hidden="true" />{isExpanded ? "Hide" : "History"}
