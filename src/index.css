@@ -2545,6 +2545,16 @@ html, body, #root { background: var(--surface-page); font-feature-settings: "cv1
 .sidebar-slate .sb-item        { color: #B9C3D6; border-radius: 8px; }
 .sidebar-slate .sb-item:not(.is-active):hover { background: rgba(255, 255, 255, 0.05); color: #F1F5FB; }
 .sidebar-slate .sb-item.is-active { background: rgba(90, 120, 234, 0.16); color: #fff; font-weight: 600; }
+/* 2027-01-01 (owner 12:15): department switch for a worker with 2+ departments (Sidebar.jsx, data-work-dept-switch) */
+.app-sidebar .sb-workdept-label { font-size: 12px; font-weight: 700; padding: 0 6px 6px; color: var(--g-side-tx2, #94A3B8); }
+.app-sidebar .sb-workdept-list { display: flex; flex-direction: column; gap: 6px; }
+.app-sidebar .sb-workdept-btn { min-height: 44px; width: 100%; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 12px; font-size: 14px; font-weight: 600; text-align: left;
+  color: inherit; background: color-mix(in srgb, currentColor 7%, transparent); border: 1px solid color-mix(in srgb, currentColor 18%, transparent); cursor: pointer; }
+.app-sidebar .sb-workdept-btn.is-on { background: #2640B0; border-color: #2640B0; color: #fff; }
+.app-sidebar .sb-workdept-btn:focus-visible { outline: 2px solid #5A78EA; outline-offset: 2px; }
+.app-sidebar .sb-workdept-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.app-sidebar .sb-workdept-count { min-width: 22px; height: 22px; padding: 0 6px; border-radius: 999px; background: #F59E0B; color: #111827; font-size: 12px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; }
+.app-sidebar.w-16 .sb-workdept-btn { justify-content: center; padding: 0; }
 .sidebar-slate .sb-indicator   { background: #7C93FF; box-shadow: none; }
 .sidebar-slate .sb-icon        { color: #8793AE; }
 .sidebar-slate .sb-icon.is-active { background: rgba(124, 147, 255, 0.18); border: 1px solid rgba(124, 147, 255, 0.35); color: #B7C5FF; }

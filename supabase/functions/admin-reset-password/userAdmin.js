@@ -72,7 +72,7 @@ export function departmentRuleError(roleKey, departments) {
   const list = Array.isArray(departments) ? departments : [];
   const bad = list.find((d) => !WORK_DEPTS.includes(d));
   if (bad !== undefined) return `Unknown department "${bad}"`;
-  if (roleKey === DEPT_STAFF_ROLE && list.length !== 1) return "Pick exactly one department for Department Staff";
+  if (roleKey === DEPT_STAFF_ROLE && list.length < 1) return "Pick at least one department for Department Staff";   // owner 2027-01-01 12:15: a worker may have 2+ departments
   return null;
 }
 

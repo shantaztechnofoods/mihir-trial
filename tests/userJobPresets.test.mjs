@@ -31,16 +31,20 @@ test("Admin card only for a Super Admin; a job whose role was deleted is not off
 
 test("picking a job fills role + departments from the role definition", () => {
   const w = formForJob("worker", { username: "ramu", departments: ["Mechanical", "Trial"] });
-  assert.equal(w.role, "dept_staff"); assert.deepEqual(w.departments, ["Mechanical"]); assert.equal(w.username, "ramu");
-  assert.equal(departmentRuleError(w.role, w.departments, WORK), null, "worker = exactly one department (server rule)");
+  // owner 2027-01-01 12:15: a Department worker may have 2+ departments (he picks one at a time in the left menu)
+  assert.equal(w.role, "dept_staff"); assert.deepEqual(w.departments, ["Mechanical", "Trial"]); assert.equal(w.username, "ramu");
+  assert.equal(departmentRuleError(w.role, w.departments, WORK), null, "worker = one or more departments (server rule)");
+  assert.equal(departmentRuleError(w.role, ["Mechanical"], WORK), null, "one department still fine");
+  assert.match(departmentRuleError(w.role, [], WORK), /at least one department/, "none is refused");
   const h = formForJob("head", { departments: ["Assembly", "Mechanical"] });
   assert.equal(h.role, "Production"); assert.deepEqual(h.departments, ["Assembly", "Mechanical"]);
   assert.deepEqual(formForJob("store", { departments: ["Trial"] }).departments, []);
   assert.deepEqual(formForJob("bogus", { role: "Admin" }), { role: "", job: "", departments: [] });
 });
 
-test("department chips: worker keeps exactly one, head toggles many, office jobs none", () => {
-  assert.deepEqual(toggleJobDepartment("worker", ["Assembly"], "Mechanical"), ["Mechanical"]);
+test("department chips: worker and head toggle many (owner 2027-01-01 12:15), office jobs none", () => {
+  assert.deepEqual(toggleJobDepartment("worker", ["Electrical"], "Trial"), ["Electrical", "Trial"]);
+  assert.deepEqual(toggleJobDepartment("worker", ["Electrical", "Trial"], "Electrical"), ["Trial"]);
   assert.deepEqual(toggleJobDepartment("head", ["Assembly"], "Mechanical"), ["Assembly", "Mechanical"]);
   assert.deepEqual(toggleJobDepartment("head", ["Assembly", "Mechanical"], "Assembly"), ["Mechanical"]);
   assert.deepEqual(toggleJobDepartment("store", [], "Trial"), []);
