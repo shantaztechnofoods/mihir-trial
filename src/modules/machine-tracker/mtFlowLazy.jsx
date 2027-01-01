@@ -48,6 +48,13 @@ const adpLoad = () => importWithReload(() => import("./AdminPreview.jsx")); adpL
 const LazyAdp = lazy(adpLoad);
 export function AdminPreview(props) {
   return <SafeBoundary name="mt-admin-preview" label="What to do now" render={() => (
-    <Suspense fallback={<section className="adp adp-wait" aria-busy="true" aria-label="What to do now loading" />}><LazyAdp {...props} /></Suspense>
+    <Suspense fallback={<section className="adp adp-wait" aria-busy="true" aria-label="What to do now loading" style={{ marginBottom: 60 }} />}><LazyAdp {...props} /></Suspense>
   )} />;
+}
+
+// 2027-01-01 (owner 18:39): the Departments Called "Issue Detail" popup — its own on-demand chunk (IssueDetailPopup.jsx), now
+// with who raised / who completed each issue. Opens on tap only, so nothing is fetched before it is needed.
+const LazyIssue = lazy(() => importWithReload(() => import("./IssueDetailPopup.jsx")));
+export function IssueDetail(props) {
+  return <SafeBoundary name="mt-issue-detail" label="the issue detail" render={() => <Suspense fallback={null}><LazyIssue {...props} /></Suspense>} />;
 }

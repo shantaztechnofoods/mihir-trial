@@ -14,6 +14,7 @@ export { calledJobsForMachine, calledScopeDepartments } from "./calledForMachine
 export { partReceiveRoute, stockOfCode, partInStoreText } from "./partFromStore.js";
 // 2026-12-31 (owner 17:04 / 17:21 / 17:23): who put a job, from where, when; Stores as an assignee; Work to complete.
 export { jobByLine, jobForText, looksLikePartMissing, dedupeJobs, bellSeesJob, istStamp, STORES, STORES_LABEL } from "./jobByLine.js";
+export { userNameOf } from "./jobByLine.js";   // 2027-01-01 (owner 18:39): who called / completed a job (machine-tracker/jobWho.js)
 export { assigneeChoices, workToComplete } from "./jobWork.js";
 export { WorkToComplete, preloadWorkToComplete } from "./workToCompleteLazy.jsx";
 export { PendingWho } from "./pendingWhoLazy.jsx";

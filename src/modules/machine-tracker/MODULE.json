@@ -35,6 +35,7 @@
       "emptyPendingJob",
       "fitToastTitle",
       "flagField",
+      "istStamp",
       "jobByLine",
       "jobCanBulkDone",
       "jobForText",
@@ -44,6 +45,7 @@
       "pendingItemsProblem",
       "pendingJobNeedsClose",
       "preloadWorkToComplete",
+      "userNameOf",
       "workToComplete"
     ],
     "pending-stock": [

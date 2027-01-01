@@ -105,6 +105,7 @@ import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLaz
 import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
 import { useDeptTake, takeAcceptTitle, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
+import { IssueDetail } from "./mtFlowLazy.jsx";   // 2027-01-01 (owner 18:39): the Issue Detail popup, own chunk, + who raised / completed
 import { isStorePartSerialEditor } from "./storePartSerials.js";
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -2073,7 +2074,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             if (m.status === "completed") { setDeptPick(ALL_DEPTS); setFilter("completed"); } else { setFilter("active"); setDeptPick(ownerOf(m) || m.currentDepartment || m.stage); }   /* 2026-12-31 (rule 53): the card sits under its owner department */
             setTimeout(go, 160);
           },
-        }} />
+        }} ph={isProdHead} all={machineLog} />
         )} />}
         {/* ── BOM Outward (2026-10-30) ──
             The Outward page's own BOM section, embedded: issuing here and
@@ -2939,54 +2940,8 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           </div>
         )}
 
-        {/* ── Issue detail popup ── */}
-        {issuePopup && (() => {
-          const items = issuePopup._showAll || [issuePopup];
-          const fmtTime = (t) => { if (!t) return "—"; try { const d = new Date(t); return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" }) + " " + d.toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }); } catch { return "—"; } };
-          return (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4" onClick={() => setIssuePopup(null)}>
-              <div className="absolute inset-0" style={{ background: "rgba(0,0,0,0.4)" }} />
-              <FocusDialog aria-label="Issue detail" className="relative w-full max-w-md max-h-[80vh] overflow-y-auto rounded-2xl p-5"
-                   style={{ background: "var(--surface-card)", border: "1px solid var(--border-subtle)", boxShadow: "0 20px 60px rgba(0,0,0,0.25)" }}
-                   onClick={(e) => e.stopPropagation()}>
-                <div className="flex items-center justify-between mb-4">
-                  <span className="text-[13px] font-bold" style={{ color: "var(--text-strong)" }}>
-                    {items.length === 1 ? "Issue Detail" : `${items.length} Open Issues`}
-                  </span>
-                  <button onClick={() => setIssuePopup(null)} className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:text-slate-700 transition-all"
-                          style={{ background: "rgba(0,0,0,0.05)" }}>✕</button>
-                </div>
-                <div className="space-y-3">
-                  {items.map((p, idx) => {
-                    const mm = p._machine;
-                    return (
-                      <div key={p.id || idx} className="rounded-xl p-3.5"
-                           style={{ background: "rgba(239,68,68,0.04)", border: "1px solid rgba(239,68,68,0.2)" }}>
-                        <div className="text-[12px] font-bold text-slate-800 mb-2">{p.description || "No description"}</div>
-                        <div className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px]">
-                          <div><span className="text-slate-500">Machine:</span> <span className="font-semibold text-slate-800">{mm ? mm.bomKey : `#${p.machineId}`}</span></div>
-                          {mm?.serialNo && <div><span className="text-slate-500">S/N:</span> <span className="font-mono text-slate-700">{mm.serialNo}</span></div>}
-                          <div><span className="text-slate-500">To solve:</span> <span className="font-bold" style={{ color: "#b91c1c" }}>{p.assignedDepartment || "—"}</span></div>
-                          <div><span className="text-slate-500">Reported by:</span> <span className="text-slate-700">{p.raisedInDepartment || "—"}</span></div>
-                          <div><span className="text-slate-500">When:</span> <span className="text-slate-700">{fmtTime(p.raisedAt)}</span></div>
-                          {mm?.currentDepartment && <div><span className="text-slate-500">Now at:</span> <span className="text-slate-700">{mm.currentDepartment}</span></div>}
-                          {p.priority && <div><span className="text-slate-500">Priority:</span> <span className="font-bold text-slate-800">{p.priority}</span></div>}
-                        </div>
-                        <button type="button"
-                                onClick={() => { if (mm) { setFilter("active"); setExpanded(mm.id); setIssuePopup(null); } }}
-                                className="mt-3 w-full text-center text-[11px] font-bold py-2 rounded-lg transition-all"
-                                style={{ background: "rgba(46, 80, 214,0.1)", color: "#2640B0", border: "1px solid rgba(46, 80, 214,0.3)" }}>
-                          View machine →
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              </FocusDialog>
-            </div>
-          );
-        })()}
-
+        {/* ── Issue detail popup ── moved to its own on-demand chunk (IssueDetailPopup.jsx, 2027-01-01: + who raised / completed) */}
+        {issuePopup && <IssueDetail p0={issuePopup} users={allUsers} onClose={() => setIssuePopup(null)} onView={(mm) => { setFilter("active"); setExpanded(mm.id); setIssuePopup(null); }} />}
         {/* 2026-12-25 15:04 (owner "decision aap lo" on "every count shows in ONE place"): the six summary boxes are the
             tappable summary line of the Factory line band (mtNavCards below → FactoryLine nav); same lists, same taps. */}
         {/* 2026-11-03 — admin-only, read-only: why machines got delayed. */}{isAdminUser && !staffMode && !idleReady && <div className="mt-idle-slot mt-idle-delay wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8: space kept until it joins */}
@@ -3587,7 +3542,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
             ORIGINAL order (Issue a BOM on top, Production Rack View below it, then the rest); the Factory line + Needs action
             are ONE compact block directly above the machine list. Department heads see it too (their own scoped lists). */}
         {deckOn && <div className="mtf-deck" data-mtf-deck>
-        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease} deptOf={ownerOf}
+        {deckOn && <DeferredBoard stamp={boardStamp} urgent={[filter, mtTab, deptPick, searchText]} render={() => (<FactoryLine staff={staffMode} nav={staffMode ? null : { cards: mtNavCards, tap: mtNavTap, breakdown: mtNavBreakdown, all: machineLog }} summary={{ inProd: active.length, late: lateNow.filter((m) => !onHoldIds.has(String(m.id))).length, hold: onHold.length, ready: completed.length }} active={active} completed={completed} onRackMachines={onRackMachines} lateNow={lateNow} handovers={handovers} machineHandover={machineHandover} isAwaitingRelease={isAwaitingRelease} deptOf={ownerOf}
                                     filter={filter} mtTab={mtTab} deptPick={deptPick} allDepts={ALL_DEPTS} setFilter={setFilter} setMtTab={setMtTab} setDeptPick={setDeptPick} setSearchQ={setSearchQ} searching={!!searchText} noData={!dataReady} />
         )} />}
         {deckOn && <DeferredBoard stamp={boardStamp} render={() => (<NeedsAction rowsInput={{ active, completed, lateNow, onHold, pendingAccept, onRackMachines, pendingItems: pendingHandoverItems, machineHandover, isDispatched, deptOf: ownerOf }} noData={!dataReady} acts={{

@@ -226,6 +226,11 @@
    "raw": 21186,
    "gz": 8425
   },
+  "chunk:jobWho": {
+   "kind": "shared",
+   "raw": 2209,
+   "gz": 1583
+  },
   "chunk:jobWork": {
    "kind": "shared",
    "raw": 2070,
@@ -591,6 +596,11 @@
    "raw": 5744,
    "gz": 2494
   },
+  "src/modules/machine-tracker/IssueDetailPopup.jsx": {
+   "kind": "page",
+   "raw": 4897,
+   "gz": 2361
+  },
   "src/modules/machine-tracker/JourneyBar.jsx": {
    "kind": "page",
    "raw": 8112,
@@ -605,6 +615,16 @@
    "kind": "page",
    "raw": 6575,
    "gz": 3365
+  },
+  "src/modules/machine-tracker/MtDesk.jsx": {
+   "kind": "page",
+   "raw": 16738,
+   "gz": 6676
+  },
+  "src/modules/machine-tracker/MtDesk.jsx.css": {
+   "kind": "page-css",
+   "raw": 8256,
+   "gz": 3078
   },
   "src/modules/machine-tracker/MtFilterBar.jsx": {
    "kind": "page",
@@ -625,6 +645,11 @@
    "kind": "page",
    "raw": 1895,
    "gz": 1504
+  },
+  "src/modules/machine-tracker/NavDispatched.jsx": {
+   "kind": "page",
+   "raw": 3256,
+   "gz": 2221
   },
   "src/modules/machine-tracker/PartsBlockingPanel.jsx": {
    "kind": "page",
