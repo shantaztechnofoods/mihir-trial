@@ -89,20 +89,7 @@
 .dsk .dsk-field input, .dsk .dsk-field select { height: 44px; box-sizing: border-box; }
 .dsk .dsk-field.dsk-search input[type="search"] { height: 44px; min-height: 44px; }
 
-/* 2027-01-01 19:39 Production Head audit (owner: "audit the Production Head UI on phone 390 and laptop 1366"). Scoped to the
-   Production Head page (MtDesk marks its flow with data-ph-desk); workers and Admin are untouched.
-   * 1366: the avatar letter stood bare under the heading (no circle; its style existed only on a phone) */
-.mtf-flow[data-ph-desk] .wu-hero-row { display: flex; align-items: flex-start; gap: 12px; }
-.mtf-flow[data-ph-desk] .mtf-ava { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 2px; }
 @media (max-width: 767px) {
-  /* * 390: "My work today" and the Today line sat at the very bottom (below all 12 rack crates) and the row was cut
-       ("Assembled — s…"): for the Production Head they come first, as on the laptop, and the rows wrap */
-  .mtf-flow.mtf-staff[data-ph-desk] > [data-my-work-today], .mtf-flow.mtf-staff[data-ph-desk] > :has(> [data-my-work-today]),
-  .mtf-flow.mtf-staff[data-ph-desk] > [data-today-line] { order: 5; }
-  .mtf-flow[data-ph-desk] .mwt:not(.is-embedded) { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-  .mtf-flow[data-ph-desk] .mwt:not(.is-embedded) > .mwt-body { flex-wrap: wrap; overflow: visible; }
-  .mtf-flow[data-ph-desk] .mwt-row { max-width: 100%; height: auto; min-height: 44px; }
-  .mtf-flow[data-ph-desk] .mwt-row .mwt-text, .mtf-flow[data-ph-desk] .mwt-row .mwt-label { white-space: normal; overflow: visible; text-overflow: clip; }
   /* * 390: the bar's count sits as a corner badge so "Dispatched" / "Operate" are never cut */
   .dsk-bar { margin-top: 12px; }
   .dsk-bar .dsk-tab { position: relative; justify-content: center; overflow: visible; }
