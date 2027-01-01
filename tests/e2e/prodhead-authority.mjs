@@ -36,6 +36,7 @@ const seed = () => {
   ]));
   localStorage.setItem("erp_pending_handover_items", JSON.stringify([
     { id: 5, machineId: 7, description: "Belt loose", assignedDepartment: "Assembly", raisedInDepartment: "Electrical", raisedBy: "u_mech", kind: "fault", status: "open", raisedAt: h(1), receivedQty: 0, receipts: [] },
+    { id: 6, machineId: 7, description: "Bolt set", itemCode: "BLT-1", itemName: "Bolt set", qty: 2, assignedDepartment: "Assembly", raisedInDepartment: "Electrical", raisedBy: "u_mech", kind: "owed", status: "open", raisedAt: h(1), receivedQty: 0, receipts: [] },
   ]));
   for (const k of ["erp_checklist_responses", "erp_dept_ratings", "erp_attachments", "erp_pending", "erp_outward", "erp_checklist_templates"]) localStorage.setItem(k, "[]");
   const s = JSON.parse(localStorage.getItem("erp_settings") || "{}");
@@ -101,6 +102,26 @@ for (const [W, H] of [[1366, 900], [390, 844]]) {
   await p.keyboard.press("Escape"); await settle(p, 400); await p.keyboard.press("Escape"); await settle(p, 400);
   await p.locator('[data-dsk-job-filter="done"]').click().catch(() => {}); await settle(p, 300);
   ok(tag + "the jobs list says Completed by Prakash (Head)", /^Completed by Prakash \(Head\)/.test(await p.locator('[data-dsk-done="5"]').innerText().catch(() => "")), await p.locator('[data-dsk-done="5"]').innerText().catch(() => "none"));
+  // ── Review B1: Part received by the head = in then out (fitted to the machine), stock net 0 ──
+  const stock0 = (await ls(p, "erp_items")).Mechanical.find((i) => i.code === "BLT-1").stock;
+  if (!(await p.locator("[data-dsk-card='jobs']").count())) { await p.locator('[data-dsk-tab="jobs"]').click(); await settle(p, 300); }
+  await p.locator('[data-dsk-job-filter="open"]').click(); await settle(p, 300);
+  await p.locator('[data-dsk-job="6"] [data-dsk-job-machine]').click(); await settle(p, 1200);
+  const recv = p.locator('[data-sheet-receive="6"]');
+  ok(tag + "B1: Part received is ON for the head on Assembly's part", await recv.count() === 1);
+  await recv.click(); await settle(p, 900);
+  const rs = p.locator("[data-job-action-sheet]");
+  if (await rs.locator("[data-receive-from-supplier]").count()) { await rs.locator("[data-receive-from-supplier]").check(); await settle(p, 300); }
+  if (await rs.locator("[data-receive-by]").count() && !(await rs.locator("[data-receive-by]").inputValue())) await rs.locator("[data-receive-by]").fill("Prakash");
+  const rc = rs.locator("[data-receive-signature] canvas").first();
+  if (await rc.count()) { await rc.scrollIntoViewIfNeeded(); await draw(p, rc); await rs.getByRole("button", { name: "Save Signature" }).click(); await settle(p, 300); }
+  for (const cb of await rs.locator('input[type="checkbox"]:not([data-receive-from-supplier])').all()) { if (!(await cb.isChecked())) await cb.check().catch(() => {}); }
+  await rs.locator("[data-job-submit]").click(); await settle(p, 2000);
+  const j6 = (await ls(p, "erp_pending_handover_items")).find((j) => j.id === 6);
+  const stock1 = (await ls(p, "erp_items")).Mechanical.find((i) => i.code === "BLT-1").stock;
+  const out = (await ls(p, "erp_outward")).filter((o) => (o.items || []).some((x) => x.code === "BLT-1"));
+  ok(tag + "B1: the part is received (by the head) and fitted to the machine — stock net 0, one outward row", !!j6 && !!j6.receivedAt && stock1 === stock0 && out.length >= 1, JSON.stringify({ rec: j6 && j6.receivedAt, stock0, stock1, out: out.length }));
+  await p.keyboard.press("Escape"); await settle(p, 400); await p.keyboard.press("Escape"); await settle(p, 400);
   // ── Ready: Dispatch for the head; Accept into Ready stays admin-only ──
   await openDept(p, "Ready");
   const dsp = p.locator('[data-dsk-mid="30"] [data-dsk-act="dispatch"]');

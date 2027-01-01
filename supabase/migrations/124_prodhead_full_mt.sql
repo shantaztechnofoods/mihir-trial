@@ -4,7 +4,8 @@
 --   18:37 "production head me rack view sab me he vesa hi hona chahie" (Fill Rack / Direct Production like Admin / Store / Assembly)
 --
 -- Departments keep doing their own accept / finish / job work; ONLY "who may" widens, for the role 'Production Head':
---   1. roles 'Production Head': machines.accept, machines.finishTransfer, pending.fulfill, outward.bom = true
+--   1. roles 'Production Head': machines.accept, machines.finishTransfer, outward.bom = true (NOT pending.fulfill: that is
+--      Pending Stock give-material / fulfil / pending_log delete — review 2027-01-01; outward.bom covers the Machine Tracker need)
 --      (machines.release and machines.dispatch were already true; updateStage (stage jump), configDept (department set-up,
 --      admin pull-back / cancel), acceptReady (owner rule 15: Accept into Ready is admin-only by default) stay as they are).
 --      The Production Head is already unscoped in the database (dept_unscoped(): machines.release), so with these keys every
@@ -12,18 +13,18 @@
 --      acceptReady — restrictive policy 110 untouched), pending_handover_items_resolve / _receive / _insert,
 --      machine_update, machine_hold_guard (hold), checklist_responses, department_ratings, machine_attachments,
 --      receive_pending_part (dept_unscoped branch), mt_take_from_rack, machine_insert / Fill Rack (outward.bom).
---   2. fit_pending_part(): one added OR branch — finishTransfer + dept_unscoped() — because its department check reads
---      users.departments only (empty for a Production Head). Every other line of the function is unchanged.
+--   2. fit_pending_part(): one added OR branch — finishTransfer + dept_unscoped() + NO department of one's own — because its
+--      department check reads users.departments only (empty for a Production Head). A departmented login given release keeps
+--      its department rule. Every other line of the function is unchanged.
 -- Process rules are unchanged: signature on Accept, checklist + reasons on Finish & Transfer, hold blocks, Ready only through
 -- the Trial Certificate, open jobs block Trial → Ready. Every row the Production Head writes carries his own user id
 -- (sent_by / accepted_by / resolved_by / received_by / fitted_by) and the audit log records his name and role.
 -- No policy, constraint, column or existing data row other than the one roles row is changed. Rollback file kept as documentation.
 
 UPDATE public.roles
-   SET actions = jsonb_set(jsonb_set(jsonb_set(jsonb_set(COALESCE(actions, '{}'::jsonb),
+   SET actions = jsonb_set(jsonb_set(jsonb_set(COALESCE(actions, '{}'::jsonb),
          '{machines,accept}', 'true'::jsonb, true),
          '{machines,finishTransfer}', 'true'::jsonb, true),
-         '{pending,fulfill}', 'true'::jsonb, true),
          '{outward,bom}', 'true'::jsonb, true)
  WHERE key = 'Production Head';
 
@@ -87,7 +88,7 @@ BEGIN
     v_ok := (public.has_permission('machines', 'finishTransfer')
              AND v_owner IS NOT NULL AND public.eff_dept(v_owner) = ANY (v_depts))
          -- 124 (owner 2027-01-01 18:39): the Production Head (unscoped, no department of his own) fits a part for any department
-         OR (public.has_permission('machines', 'finishTransfer') AND public.dept_unscoped())
+         OR (public.has_permission('machines', 'finishTransfer') AND public.dept_unscoped() AND cardinality(v_depts) = 0)
          OR (COALESCE(v_job.assigned_department, '') = 'Stores' AND public.has_permission('inward', 'submit'));
   END IF;
   IF NOT v_ok THEN

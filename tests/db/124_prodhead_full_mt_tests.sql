@@ -29,7 +29,8 @@ END $$;
 \set ELE  '''e0000000-0000-0000-0000-000000000006'''
 \set OFF  '''e0000000-0000-0000-0000-000000000007'''
 \set PROD '''e0000000-0000-0000-0000-000000000010'''
-INSERT INTO auth.users (id, email) VALUES (:SA,'sa@t'),(:PH,'ph@t'),(:ASM,'asm@t'),(:MEC,'mec@t'),(:ELE,'ele@t'),(:OFF,'off@t'),(:PROD,'prod@t');
+\set MREL '''e0000000-0000-0000-0000-000000000011'''
+INSERT INTO auth.users (id, email) VALUES (:SA,'sa@t'),(:PH,'ph@t'),(:ASM,'asm@t'),(:MEC,'mec@t'),(:ELE,'ele@t'),(:OFF,'off@t'),(:PROD,'prod@t'),(:MREL,'mrel@t');
 UPDATE public.users SET role_key='super_admin',     status='active' WHERE id=:SA;
 UPDATE public.users SET role_key='Production Head', status='active', departments='{}' WHERE id=:PH;
 UPDATE public.users SET role_key='dept_staff',      status='active', departments='{Assembly}' WHERE id=:ASM;
@@ -37,10 +38,14 @@ UPDATE public.users SET role_key='dept_staff',      status='active', departments
 UPDATE public.users SET role_key='dept_staff',      status='active', departments='{Electrical}' WHERE id=:ELE;
 UPDATE public.users SET role_key='Production Head', status='disabled', departments='{}' WHERE id=:OFF;
 UPDATE public.users SET role_key='Production',      status='active', departments='{Mechanical}' WHERE id=:PROD;
+-- a Mechanical login given release + Finish & Transfer (review L1): keeps its department rule in fit_pending_part
+UPDATE public.users SET role_key='Production',      status='active', departments='{Mechanical}', overrides=jsonb_build_object('actions', jsonb_build_object('machines', jsonb_build_object('release', true))) WHERE id=:MREL;
 
 -- The role row after 124
-SELECT pg_temp.chk('role: Production Head may accept, finish & transfer, fulfil jobs and issue a rack BOM',
-  (SELECT (actions->'machines'->>'accept')::boolean AND (actions->'machines'->>'finishTransfer')::boolean AND (actions->'pending'->>'fulfill')::boolean AND (actions->'outward'->>'bom')::boolean FROM public.roles WHERE key='Production Head'));
+SELECT pg_temp.chk('role: Production Head may accept, finish & transfer and issue a rack BOM',
+  (SELECT (actions->'machines'->>'accept')::boolean AND (actions->'machines'->>'finishTransfer')::boolean AND (actions->'outward'->>'bom')::boolean FROM public.roles WHERE key='Production Head'));
+SELECT pg_temp.chk('role: NOT given pending.fulfill (Pending Stock give-material / fulfil / pending_log delete — review L2)',
+  (SELECT coalesce((actions->'pending'->>'fulfill')::boolean,false) = false FROM public.roles WHERE key='Production Head'));
 SELECT pg_temp.chk('role: release + dispatch kept', (SELECT (actions->'machines'->>'release')::boolean AND (actions->'machines'->>'dispatch')::boolean FROM public.roles WHERE key='Production Head'));
 SELECT pg_temp.chk('role: NOT given stage jump / department set-up / accept into Ready (owner rule 15)',
   (SELECT coalesce((actions->'machines'->>'updateStage')::boolean,false) = false AND coalesce((actions->'machines'->>'configDept')::boolean,false) = false AND coalesce((actions->'machines'->>'acceptReady')::boolean,false) = false FROM public.roles WHERE key='Production Head'));
@@ -81,6 +86,8 @@ SELECT pg_temp.chk('fit_pending_part: the Production Head passes the department 
   pg_temp.q_user(:PH, $q$SELECT public.fit_pending_part(12403, 1)::text$q$) = 'ERR 22023');
 SELECT pg_temp.chk('fit_pending_part: Assembly staff is still refused on an Electrical job',
   pg_temp.q_user(:ASM, $q$SELECT public.fit_pending_part(12403, 1)::text$q$) = 'ERR 42501');
+SELECT pg_temp.chk('fit_pending_part: a DEPARTMENTED login with Finish & Transfer + release is still refused on another department''s job (review L1)',
+  pg_temp.q_user(:MREL, $q$SELECT public.fit_pending_part(12403, 1)::text$q$) = 'ERR 42501');
 SELECT pg_temp.chk('fit_pending_part: a disabled Production Head is refused',
   pg_temp.q_user(:OFF, $q$SELECT public.fit_pending_part(12403, 1)::text$q$) = 'ERR 42501');
 -- Production Head puts a machine ON HOLD (reason still required) and may release it

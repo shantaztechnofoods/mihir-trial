@@ -129,7 +129,7 @@ export const DEFAULT_ROLES = {
       machines:  { updateStage: false, finishTransfer: true, accept: true, configDept: false, release: true, dispatch: true },   // dispatch: 2026-12-18 (owner 11:18) Dispatch + gate pass; finishTransfer + accept: 2027-01-01 (owner 18:39, migration 124)
       vendors:   { add: false, edit: false, delete: false },
       inward:    { submit: false },
-      pending:   { fulfill: true,  clear: false },   // fulfill: 2027-01-01 (owner 18:39) Part received / Work completed for any department
+      pending:   { fulfill: false, clear: false },
       users:     { view: false, create: false, edit: false, delete: false },
       roles:     { view: false, create: false, edit: false, delete: false },
     },
