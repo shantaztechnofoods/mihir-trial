@@ -27,6 +27,7 @@ import { itemVendorName } from "./itemVendor.js";
 import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: toast announced (aria-live) + above the phone bottom bar
 import { qtyProblem, qtyStepFor } from "../../shared/qtyRules.js";   // 2026-12-31 (bug hunt C)
 import { toast as appToast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
+import { itemMasterTransferAllowed } from "./itemMasterAccess.js";
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -769,15 +770,17 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
         {canDo("pipeline","approve") && (
           <Btn variant="ghost" size="sm" onClick={() => setShowPriceChanges(true)}><LineChart size={14} aria-hidden style={{ marginRight: 4 }} />Price changes</Btn>
         )}
-        <Btn variant="ghost" size="sm" onClick={async () => {
+        {/* 2027-01-01 (owner 09:57): a store login (issues BOMs, no purchase approval, no item add) may not
+            export or import the Item Master. itemMasterTransferAllowed in ./itemMasterAccess.js. */}
+        {itemMasterTransferAllowed(canDo) && <Btn variant="ghost" size="sm" onClick={async () => {
           // Was a dead button. Exports what the table shows (filters + sort applied).
           if (!sorted.length) { appToast.info("Nothing to export for current filters."); return; }
           const XLSX = await loadXLSX();
           const ws = XLSX.utils.json_to_sheet(sorted.map((i) => ({ Code: i.code, Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })));
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Items");
           XLSX.writeFile(wb, `item-master-${localIsoDate()}.xlsx`);
-        }}><LeadIcon e="⬇️" />Export</Btn>
-        {canDo("inventory","add") && (
+        }}><LeadIcon e="⬇️" />Export</Btn>}
+        {canDo("inventory","add") && itemMasterTransferAllowed(canDo) && (
           <button onClick={() => setShowImport(true)} disabled={importBusy} aria-busy={importBusy}
                   className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-all flex items-center gap-1.5">
             <LeadIcon e="⬆" />{importBusy ? "Importing…" : "Import Items"}

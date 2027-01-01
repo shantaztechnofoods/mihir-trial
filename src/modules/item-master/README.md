@@ -13,6 +13,7 @@ Item Master: the item list, quick stock change, item detail with history, add / 
 |---|---|
 | `AddItemModal.jsx` | 732 |
 | `InventoryPage.jsx` | 1019 |
+| `itemMasterAccess.js` (2027-01-01 owner 09:57) — `itemMasterTransferAllowed(canDo)`: a store login (issues BOMs, no purchase approval, no item add) gets no Export / Import | 10 |
 | `ItemDetailModal.jsx` | 684 |
 | `ItemImportModal.jsx` | 207 |
 | `handlers.js` | 293 |
