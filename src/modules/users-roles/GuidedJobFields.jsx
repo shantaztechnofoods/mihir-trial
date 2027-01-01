@@ -6,10 +6,10 @@
 import React from "react";
 import { Wrench, HardHat, Package, ShoppingCart, Factory, ShieldAlert, ListChecks, UserCog } from "lucide-react";
 import { loginAbilities } from "./loginAbilities.js";
-import { jobChoices, jobById, formForJob, toggleJobDepartment, jobFormError } from "./jobPresets.js";
+import { jobChoices, jobById, formForJob, toggleJobDepartment, jobFormError, isFullAccessRole } from "./jobPresets.js";
 
 // The page reads the job logic from here once this chunk has loaded (keeps it out of the page chunk).
-export const api = Object.freeze({ jobChoices, jobById, formForJob, toggleJobDepartment, jobFormError });
+export const api = Object.freeze({ jobChoices, jobById, formForJob, toggleJobDepartment, jobFormError, isFullAccessRole });
 
 // ── Guided Add user (owner 2027-01-01 09:59): "What is this person's job?" ──────
 // Big cards; the page fills role + departments from the existing role (jobPresets.js).
@@ -82,7 +82,7 @@ export default function GuidedJobFields({ jobs, job, form, errors, roles, roleLa
           {errors.department && <div role="alert" className="um-err">{errors.department}</div>}
         </div>
       )}
-      {job && <AbilitiesSummary abilities={abilities} fullAccess={!!job.fullAccess} roleLabel={roleLabel} />}
+      {job && <AbilitiesSummary abilities={abilities} fullAccess={!!job.fullAccess || !!abilities?.full} roleLabel={roleLabel} />}
     </>
   );
 }

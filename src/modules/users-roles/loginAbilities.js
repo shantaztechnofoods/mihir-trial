@@ -4,7 +4,9 @@
 // (GuidedJobFields.jsx) so the User Management page chunk stays inside its size budget.
 // The catalog (ROLE_PAGE_ROWS, pageSummary, actionLabel, orderedActions) is PASSED IN by the
 // page: importing roleEditor / permissionCatalog here would make Rollup split them out of the
-// page chunk (it would lose its name and its budget). Pure: no React, no Supabase, no imports.
+// page chunk (it would lose its name and its budget). jobPresets.js is lazy-only too.
+// Pure: no React, no Supabase.
+import { isFullAccessRole } from "./jobPresets.js";
 
 const joinAnd = (list) => (list.length <= 1 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
 
@@ -49,6 +51,6 @@ export function loginAbilities(roleKey, roles, departments = [], catalog) {
     for (const a of orderedActions(row.module)) if (m[a]) lines.push(actionLabel(row.module, a));
   }
   const uniq = [...new Set(lines)];
-  const full = role.badge === "Full Access" || ROLE_PAGE_ROWS.every((r) => pages.includes(r.page));
+  const full = isFullAccessRole(role, ROLE_PAGE_ROWS.map((r) => r.page));   // same rule as the cards
   return { full, lines: uniq, pagesText: pageSummary(role).text };
 }

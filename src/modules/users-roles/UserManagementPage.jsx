@@ -29,6 +29,7 @@ const GUIDED_KIND = "job";   // = jobPresets.GUIDED_KIND (tests/userJobPresets.t
 const loadGuided = () => importWithReload(() => import("./GuidedJobFields.jsx"));
 const GuidedJobFields = lazy(loadGuided);
 const GUIDED_CATALOG = Object.freeze({ ROLE_PAGE_ROWS, pageSummary, actionLabel, orderedActions });
+const ALL_PAGES = Object.freeze(ROLE_PAGE_ROWS.map((r) => r.page));   // "every page" for the full-access rule
 
 function genId() {
   return "u_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -142,6 +143,7 @@ export default function UserManagementPage({ canDo }) {
   }, [showModal]);
 
   const isSuperAdmin = currentUser?.role === "super_admin";
+  const guidedOpts = { isSuperAdmin, allPages: ALL_PAGES };   // full-access jobs: Super Admin only
   // With Supabase on, the admin-* Edge Functions and the users_update policy
   // refuse everyone but a Super Admin, so only a Super Admin sees the login buttons.
   const canManage = canManageLogins({ supabase: isSupabaseEnabled(), isSuperAdmin });
@@ -199,7 +201,7 @@ export default function UserManagementPage({ canDo }) {
     if (dup) e.username = `Username "${u}" is already taken. Choose another username.`;
     if (!editUser && form.kind === "department" && (form.departments || []).length !== 1) e.department = "Pick a department";
     if (!editUser && form.kind === GUIDED_KIND) {
-      const jErr = guided ? guided.jobFormError(form, roles) : { field: "job", text: "Pick what this person does" };
+      const jErr = guided ? guided.jobFormError(form, roles, guidedOpts) : { field: "job", text: "Pick what this person does" };
       if (jErr) e[jErr.field] = jErr.text;
     }
     if (editUser || form.kind === "other" || (form.kind === GUIDED_KIND && !e.job)) {
@@ -557,16 +559,16 @@ export default function UserManagementPage({ canDo }) {
   const canEditLogins = canManage && (isSuperAdmin || !!canDo?.("users", "edit"));
 
   // Guided Add user (owner 2027-01-01 09:59 / 10:34). Display + form fill only.
-  const guidedJobs = guided ? guided.jobChoices(roles, { isSuperAdmin }) : [];
+  const guidedJobs = guided ? guided.jobChoices(roles, guidedOpts) : [];
   const guidedOn = !editUser && form.kind === GUIDED_KIND;
-  const guidedJob = guidedOn && guided ? guided.jobById(form.job, roles) : null;
+  const guidedJob = guidedOn && guided ? guided.jobById(form.job, roles, guidedOpts) : null;
   const guidedWaiting = guidedOn && !guidedJob;
   // Picking a job fills role + departments; an empty password gets a strong one
   // (shown, with Copy), so a floor login is: job · department · username · Create.
   const pickJob = (id) => {
     const g = generatePassword();
     setForm((f) => {
-      const next = guided.formForJob(id, f, roles);
+      const next = guided.formForJob(id, f, roles, guidedOpts);
       return next.password || next.confirm ? next : { ...next, password: g, confirm: g };
     });
     setShowPw(true);
@@ -752,7 +754,7 @@ export default function UserManagementPage({ canDo }) {
                       <GuidedJobFields jobs={guidedJobs} job={guidedJob} form={form} errors={errors} roles={roles}
                         roleLabel={guidedJob ? getRoleLabel({ role: guidedJob.role }, roles) : ""}
                         workDepartments={WORK_DEPARTMENTS} deptHelp={DEPT_HELP} onPick={pickJob} catalog={GUIDED_CATALOG}
-                        onToggleDept={(d) => { setForm((f) => ({ ...f, departments: guided.toggleJobDepartment(f.job, f.departments, d, roles) })); setErrors((x) => ({ ...x, department: undefined })); }} />
+                        onToggleDept={(d) => { setForm((f) => ({ ...f, departments: guided.toggleJobDepartment(f.job, f.departments, d, roles, guidedOpts) })); setErrors((x) => ({ ...x, department: undefined })); }} />
                     </Suspense>
                   </SafeBoundary>
                 </>

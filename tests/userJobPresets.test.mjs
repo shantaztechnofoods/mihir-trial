@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { DEFAULT_ROLES } from "../src/auth/authStore.js";
-import { JOBS, jobChoices, formForJob, toggleJobDepartment, jobFormError, GUIDED_KIND } from "../src/modules/users-roles/jobPresets.js";
+import { JOBS, jobChoices, jobById, formForJob, toggleJobDepartment, jobFormError, GUIDED_KIND, isFullAccessRole } from "../src/modules/users-roles/jobPresets.js";
 import { loginAbilities as rawAbilities } from "../src/modules/users-roles/loginAbilities.js";
 import { ROLE_PAGE_ROWS, pageSummary } from "../src/utils/roleEditor.js";
 import { actionLabel, orderedActions } from "../src/auth/permissionCatalog.js";
@@ -115,4 +115,35 @@ test("owner 11:01: every saved role is a card — custom roles too, department-w
   assert.equal(jobFormError({ job: "role:gone" }, roles).field, "job");
   assert.deepEqual(loginAbilities("qc", roles, ["Trial"]).lines, ["See Trial machines", "Accept", "Report issue"]);
   assert.deepEqual(toggleJobDepartment("role:qc", ["Trial"], "Mechanical", roles), ["Trial", "Mechanical"]);
+});
+
+test("review-council: one full-access rule for cards and summary; full-access jobs are Super Admin only everywhere", () => {
+  const ALL = ROLE_PAGE_ROWS.map((r) => r.page);
+  const everyPage = { label: "Everything", pages: [...ALL], actions: {} };              // no badge, every page
+  const everyAction = { label: "All switches", pages: ["dashboard"], actions: { inventory: { add: true, edit: true }, users: { view: true, create: true }, roles: { view: true, edit: true } } };
+  const almost = { label: "Almost", pages: ["dashboard"], actions: { users: { view: true, create: false }, roles: { edit: true } } };
+  assert.equal(isFullAccessRole(DEFAULT_ROLES.Admin, ALL), true);
+  for (const k of ["Purchase Manager", "Store Manager", "Production", "dept_staff", "Production Head"]) assert.equal(isFullAccessRole(DEFAULT_ROLES[k], ALL), false, k);
+  assert.equal(isFullAccessRole(everyPage, ALL), true);
+  assert.equal(isFullAccessRole(everyAction, ALL), true);
+  assert.equal(isFullAccessRole(almost, ALL), false);
+  const roles = { ...DEFAULT_ROLES, ep: everyPage, ea: everyAction, al: almost };
+  const opts = (sa) => ({ isSuperAdmin: sa, allPages: ALL });
+  // cards
+  const saIds = jobChoices(roles, opts(true)).map((j) => j.id), adIds = jobChoices(roles, opts(false)).map((j) => j.id);
+  assert.ok(saIds.includes("role:ep") && saIds.includes("role:ea") && saIds.includes("role:al"));
+  assert.ok(!adIds.includes("role:ep") && !adIds.includes("role:ea") && !adIds.includes("admin") && adIds.includes("role:al"));
+  assert.equal(jobById("role:ep", roles, opts(true)).fullAccess, true, "red warning on the card");
+  // summary uses the same rule
+  assert.equal(loginAbilities("ep", roles).full, true);
+  assert.equal(loginAbilities("ea", roles).full, true);
+  assert.equal(loginAbilities("al", roles).full, false);
+  // jobById / formForJob / jobFormError refuse a Super-Admin-only job for anyone else
+  for (const id of ["admin", "role:ep", "role:ea"]) {
+    assert.equal(jobById(id, roles, opts(false)), null, id);
+    assert.equal(formForJob(id, { role: "x" }, roles, opts(false)).role, "", id);
+    assert.equal(jobFormError({ job: id, departments: [] }, roles, opts(false)).field, "job", id);
+    assert.ok(jobById(id, roles, opts(true)), id);
+  }
+  assert.equal(jobById("admin", roles), null, "no opts = not a Super Admin");
 });
