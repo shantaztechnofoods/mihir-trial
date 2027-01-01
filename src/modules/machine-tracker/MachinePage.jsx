@@ -2999,6 +2999,13 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
         {!idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk || rackOnlyView) : mtTab === "production") && <div className="mt-idle-slot mt-idle-rack wu-sk" aria-hidden="true" />}{/* 2026-12-15 motion pack item 8 */}
         {idleReady && (staffMode ? (isProdHead || isAssemblyFloor || isStoreDesk || rackOnlyView) : mtTab === "production") && (
         <div data-mt-rack-section data-staff-section={rackOnlyView ? "On the rack for you" : undefined}>{/* 2027-01-01 (owner 12:13): Mechanical's rack = this view; the section name keeps My work today / bell jumps */}
+          {rackOnlyView && (handovers || []).filter((h) => isAwaitingRelease(h) && myDepartments.includes(h.toDepartment)).map((h) => ({ h, m: (machineLog || []).find((x) => sameId(x.id, h.machineId)) || null })).filter(({ m }) => !m || !m.rackSlot).map(({ h, m }) => (   /* a parked machine with no rack unit recorded (old data) still shows, so it can be taken */
+            <div key={h.id} className="mt-card no-lift wu-card mb-2 p-3" data-rack-loose={h.id} data-mt-mid={(m && m.id) || h.machineId}>
+              <div className="text-[14px] font-black">{(m && m.bomKey) || h.bomKey}{(m && m.serialNo) || h.serialNo ? ` · S/N ${(m && m.serialNo) || h.serialNo}` : ""}</div>
+              <div className="text-[12px] font-bold" style={{ color: "#15803d" }}>On the rack · Assembled</div>
+              {m && m.holdActive ? <div className="text-[12px] font-semibold mt-1" style={{ color: "#b91c1c" }}>{holdBlockMsg(m)}</div> : deptTake.mayTake(h) ? <CrateTakeButton slotId={`loose-${h.id}`} h={h} machine={m} held={holdBlockMsg(m)} disabled={!!acceptModal} onOpen={(x) => openAcceptModal({ ...x, takeFromRack: true })} /> : <div data-rack-head-note={`loose-${h.id}`} className="text-[12px] font-semibold mt-1.5" style={{ color: "#334155" }}>Your head sends it from the rack</div>}
+            </div>
+          ))}
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2.5">
               <div className="sec-icon" style={{ background: "rgba(37,99,235,0.08)", color: "#2563eb" }}>

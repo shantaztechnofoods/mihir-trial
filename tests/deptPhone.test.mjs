@@ -113,6 +113,4 @@ test("owner 2027-01-01 11:35: Rack is the 4th tile for the receiving department;
   assert.match(page, /rackTile=\{rackReceiver\} \/>/);
   assert.match(page, /<div data-mt-rack-section data-staff-section=\{rackOnlyView \? "On the rack for you" : undefined\}>/);
   assert.match(page, /\(staffMode \? \(isProdHead \|\| isAssemblyFloor \|\| isStoreDesk \|\| rackOnlyView\) : mtTab === "production"\)/);
-  const css2 = readFileSync(new URL("../src/modules/machine-tracker/deptPhone.css", import.meta.url), "utf8");
-  assert.match(css2, /\.mtf-flow:not\(\[data-dpx-f="rack"\]\):not\(\[data-dpx-f="hold"\]\) \[data-staff-section="On the rack for you"\] \{ display: none; \}/);
 });

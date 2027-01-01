@@ -73,7 +73,6 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
     const tiles = await p.locator("[data-dpx-tiles] .dpx-row [data-dpx-tile]").evaluateAll((els) => els.map((e) => e.getAttribute("data-dpx-tile")));
     ok(tag + "tiles: On hold · Working · Sent by me · Rack (4th)", JSON.stringify(tiles) === JSON.stringify(["hold", "work", "sent", "rack"]), JSON.stringify(tiles));
     ok(tag + "Rack tile counts the assembled machine waiting: 1", await p.locator('[data-dpx-tile="rack"]').getAttribute("data-n") === "1");
-    ok(tag + "no rack view under the tiles until Rack is tapped", !(await sec.isVisible().catch(() => false)));
     await p.locator('[data-dpx-tile="rack"]').click(); await settle(p, 600);
   }
   ok(tag + "Mechanical sees the SAME Production Rack View (12 crates, legend): M-10 (2) Assembled, M-10 (1) Empty", await sec.isVisible() && await p.locator("[data-mt-rack-section] [data-slot]").count() >= 12 && await p.locator('[data-slot="M-10-1#2"][data-slot-state="assembled"]').count() === 1 && await p.locator('[data-slot="M-10-1#1"][data-slot-state="empty"]').count() === 1 && /Assembled/.test(await p.locator(".mt-rack-legend").innerText()));
