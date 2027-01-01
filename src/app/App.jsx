@@ -69,7 +69,7 @@ import { initialOpenPage, readOpenPage, rememberedFor, rememberedForOtherUser, w
 import { workDeptView, workDeptMemory } from "./workDepartment.js";   // 2027-01-01 (owner 12:15): multi-department worker
 import { sameId as sameWorkUser } from "../utils/sameId.js";   // review-council #769: compare user ids safely
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
-import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
+const WorkDaySheet = React.lazy(() => import("./layout/WorkDaySheet.jsx").then((m) => ({ default: m.WorkDaySheet })));   // 2027-01-01: rare admin sheet in its own chunk (App chunk size budget)
 import { Sidebar } from "./layout/Sidebar.jsx";
 // perf/lazy-pages (2026-11-27) — every page screen is its own on-demand chunk (src/app/lazyPages.js).
 import { GlobalSearch, AIPage, AnalyticsPage, DashboardPage, InventoryPage, InwardPage, OutwardPage, PendingPage, MachinePage, OrderPipelinePage, VendorsPage, HistoryPage, ReportCenterPage, SettingsPage, WhatsAppPage, ReadyMachinesPopup, NotificationPanel, prefetchPage, prefetchPagesWhenIdle, saveDataConnection } from "./lazyPages.js";   // NotificationPanel: lazy since 2026-12-24 (leftover C)
@@ -1877,10 +1877,10 @@ export default function App() {
 
       {workDaySheet && (
         <SafeBoundary name="work-day-sheet" label="working day" overlay onClose={() => setWorkDaySheet(null)}>
-        <WorkDaySheet reminder={workDaySheet}
+        <React.Suspense fallback={null}><WorkDaySheet reminder={workDaySheet}
           onClose={() => setWorkDaySheet(null)}
           onMakeWorking={async () => { const r = workDaySheet; const res = await handleSetWorkingDay(r.date, true, `bell-${r.kind}`); if (res.success) { dismissNotif(reminderId(r)); setWorkDaySheet(null); } }}
-          onKeepOff={() => { dismissNotif(reminderId(workDaySheet)); setWorkDaySheet(null); }} />
+          onKeepOff={() => { dismissNotif(reminderId(workDaySheet)); setWorkDaySheet(null); }} /></React.Suspense>
         </SafeBoundary>
       )}
 
