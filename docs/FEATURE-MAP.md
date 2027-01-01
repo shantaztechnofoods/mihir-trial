@@ -1496,6 +1496,26 @@ Tabs (`SettingsPage`, `SettingsPage.jsx:244-256`):
   `PasswordRules` in `UserMgmtParts.jsx`). The Add / Edit form forgets a typed password when it closes. `admin-create-user` now
   creates a **Disabled** login already banned from signing in (Enable lifts it). Tests `tests/passwordKit.test.mjs`,
   `tests/userAdminHandlers.test.mjs`.
+* **Add user by job** (feat/user-role-easy-0101, owner 2027-01-01 09:59 / 10:34 "यूज़र रोल में अच्छे से क्रिएट कर पाऊँ"; form fill
+  + display only, no permission logic, no DB change): Add new user opens on the **By job** tab (`GUIDED_KIND`) with ONE question,
+  **What is this person's job?** — big cards **Department worker** (Department Staff, one department), **Department head**
+  (Production, one or more departments), **Store** (Store Manager), **Purchase** (Purchase Manager), **Production Head**, and
+  **Admin** (Super Admin only, red **Full access** warning) (`JobPicker`, `jobChoices` / `formForJob` / `toggleJobDepartment` in
+  `modules/users-roles/jobPresets.js`; a card shows only if its role exists). **Every other saved role** — custom roles made in
+  Role Management included — is a card too, with its own name and description (owner 11:01 "sabkeme jo bhi role k banana chahu id
+  vo id me aasani se bana sakta hu"); a role that can Accept / Finish & Transfer asks for one or more departments, a custom
+  full-access role is Super Admin only. The cards + summary load on demand (`GuidedJobFields.jsx`, React.lazy, warmed up when
+  User Management opens) so the page chunk stays inside its size budget. Department jobs then show the department chips.
+  A read-only **This login will be able to:** box (`AbilitiesSummary`, `loginAbilities` in `loginAbilities.js`) reads the role's SAVED pages + actions
+  (e.g. "See Mechanical machines · Accept · Report issue · Finish & Transfer · Hold", "Sees 1 of 17 pages"), so a Role
+  Management change shows here too. Picking a job fills a strong password (shown, Copy) when the box is empty, so a Mechanical
+  worker = Add User · Department worker · Mechanical · type username · Create (4 taps). **Create User** stays grey
+  (`aria-disabled`) until a job is picked; a tap then says "Pick what this person does" at the cards (`jobFormError`).
+  The role never starts as Admin (`EMPTY_FORM.role` = ""; Other role opens on "Pick a role…"). Saving is the existing
+  `handleSave` path: a worker is saved exactly as the Department Staff form (`isStaffForm`), other jobs as Other role.
+  **Department Staff** and **Other role** tabs, Role Management, Copy from role and Preview as role are unchanged. Password rules
+  show only once typing starts; tabs, department chips and **Generate strong password** are ≥ 44 px. Tests
+  `tests/userJobPresets.test.mjs`, browser `tests/e2e/user-create-guided.mjs` (1366 + 390).
 * Owner rule: never create users or change permissions without the owner's clear yes.
 
 ---
