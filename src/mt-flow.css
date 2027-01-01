@@ -240,10 +240,7 @@
 [data-staff-hero-ph] .wu-hero-row { display: flex; align-items: flex-start; gap: 12px; }
 [data-staff-hero-ph] .mtf-ava { flex: 0 0 auto; width: 40px; height: 40px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 17px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; margin-top: 2px; }
 @media (max-width: 767px) {
-  /* phone: "My work today" + Today sat under all 12 rack crates and the row was cut ("Assembled — s…") — first, rows wrap */
+  /* phone: "My work today" + Today sat under all 12 rack crates — for the Production Head they come first (the one chip line
+     with its sideways scroll stays, owner 2026-12-21 sweep fix 4) */
   .mtf-flow.mtf-staff > [data-my-work-today="prodHead"], .mtf-flow.mtf-staff > [data-my-work-today="prodHead"] + [data-today-line] { order: 5; }
-  .mtf-flow.mtf-staff > .mwt[data-my-work-today="prodHead"] { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-  .mwt[data-my-work-today="prodHead"] > .mwt-body { flex-wrap: wrap; overflow: visible; }
-  [data-my-work-today="prodHead"] .mwt-row { max-width: 100%; height: auto; min-height: 44px; }
-  [data-my-work-today="prodHead"] .mwt-text, [data-my-work-today="prodHead"] .mwt-label { white-space: normal; overflow: visible; text-overflow: clip; }
 }

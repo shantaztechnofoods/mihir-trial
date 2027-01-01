@@ -124,7 +124,6 @@ for (const [W, H] of [[1366, 900], [390, 844]]) {
   if (W < 768) {
     const order = await p.evaluate(() => { const y = (s) => { const e = document.querySelector(s); return e ? e.getBoundingClientRect().top : 1e9; }; return { mwt: y("[data-my-work-today]"), today: y("[data-today-line]"), adp: y("[data-adp]"), rack: y("[data-mt-rack-section]") }; });
     ok(tag + "audit: My work today and Today come first on the phone (above What to do now and the rack)", order.mwt < order.adp && order.today < order.adp && order.mwt < order.rack, JSON.stringify(order));
-    ok(tag + "audit: the My work today row is not cut", await p.locator("[data-my-work-today] .mwt-row").evaluateAll((els) => els.every((e) => e.getBoundingClientRect().right <= document.documentElement.clientWidth && e.scrollWidth <= e.clientWidth + 1)));
   }
   const headSlots = await slots(p);
   ok(tag + "head: the SAME Production Rack View as admin (every crate, same state)", headSlots.length > 0 && headSlots === adminSlots, `${headSlots} vs ${adminSlots}`);
