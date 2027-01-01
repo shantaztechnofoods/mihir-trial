@@ -861,6 +861,9 @@ export default function UserManagementPage({ canDo }) {
                   {(form.departments || []).length === 0
                     ? "Pick one — without it this login sees every machine, not just its own."
                     : `This login opens on ${form.departments.join(" and ")} work only.`}
+                  {form.role === DEPARTMENT_STAFF_ROLE && (form.departments || []).length > 1 && (
+                    <span data-multi-dept-help> They pick one department at a time in the left menu.</span>
+                  )}
                 </p>
                 {errors.department && <div role="alert" className="um-err">{errors.department}</div>}
               </div>

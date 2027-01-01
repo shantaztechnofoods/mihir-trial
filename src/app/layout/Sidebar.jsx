@@ -7,10 +7,12 @@ import BrandLogo from "../../shared/components/BrandLogo.jsx";
 import UserProfileMenu from "../../shared/components/UserProfileMenu.jsx";
 import { navItems } from "./navItems.js";
 import { SETTINGS_DEFAULTS } from "../../shared/settingsDefaults.js";
+// 2027-01-01 (owner 12:15): the Department switch loads only for a worker with 2+ departments (own chunk).
+const WorkDeptSwitch = React.lazy(() => import("./WorkDeptSwitch.jsx"));
 
 // ─── SIDEBAR ─────────────────────────────────────────────────────────────────
 
-export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, badges = {}, canView, onSearchOpen, onNotifsOpen, notifCount = 0, settings = SETTINGS_DEFAULTS, mobileOpen = false, onMobileClose = () => {} }) {
+export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, badges = {}, canView, onSearchOpen, onNotifsOpen, notifCount = 0, settings = SETTINGS_DEFAULTS, mobileOpen = false, onMobileClose = () => {}, workDeptSwitch = null }) {
   const visible = navItems.filter((item) => canView ? canView(item.id) : true);
   // perf/inp-nav (2026-11-27): a tap highlights the page (and slides the phone
   // drawer away) in the very next frame — only this sidebar re-renders for that;
@@ -166,6 +168,15 @@ export function Sidebar({ activePage, setActivePage, collapsed, setCollapsed, ba
           </div>
         )}
       </div>
+
+      {/* ── Department switch (owner 2027-01-01 12:15 / 12:18): a Department worker with 2+ departments picks the
+          department he works in now; every page then shows that department only, exactly as for a one-department
+          worker. Shown to nobody else (workDeptSwitch is null), so every other menu is unchanged. ── */}
+      {workDeptSwitch && (
+        <React.Suspense fallback={null}>
+          <WorkDeptSwitch {...workDeptSwitch} collapsed={collapsed} />
+        </React.Suspense>
+      )}
 
       {/* ── Nav (filtered by role) ── */}
       <nav ref={navRef} data-more-below={moreBelow ? "1" : undefined} className="flex-1 py-2 overflow-y-auto px-2 space-y-0.5">

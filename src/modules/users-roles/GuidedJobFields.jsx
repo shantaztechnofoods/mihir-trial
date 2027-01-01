@@ -76,9 +76,10 @@ export default function GuidedJobFields({ jobs, job, form, errors, roles, roleLa
               );
             })}
           </div>
-          <p className="um-help">{job.depts === "one"
+          <p className="um-help">{(job.depts === "one" || (job.role === "dept_staff" && depts.length === 1))
             ? (depts[0] ? `${deptHelp[depts[0]] || ""} This login opens on ${depts[0]} work only.`.trim() : "Choose the one department this person works in.")
-            : (depts.length ? `This login opens on ${depts.join(" and ")} work.` : "Choose the department(s) this person works in or leads.")}</p>
+            : (depts.length ? `This login opens on ${depts.join(" and ")} work.` : "Choose the department(s) this person works in or leads.")}
+            {job.role === "dept_staff" && depts.length > 1 && <span data-multi-dept-help> They pick one department at a time in the left menu.</span>}</p>
           {errors.department && <div role="alert" className="um-err">{errors.department}</div>}
         </div>
       )}
