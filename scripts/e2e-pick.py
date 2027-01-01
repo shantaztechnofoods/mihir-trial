@@ -179,7 +179,9 @@ PATH_MAP = [
     (r"^src/shared/components/(LazyCharts|useProgressiveCount|MoreRowsNote|DebouncedSearchInput)", ["perf-budget"]),
     # 2026-12-09 motion4: the shared motion layer must never change a Machine Tracker animation
     # 2026-12-11 phone audit 01: phone fit (keyboard scroll-padding, title wrap, header height, 44px targets, badge)
-    (r"^(src/shared/ui/phone-fit\.css|tests/e2e/phone-fit)", ["phone-fit", "mobile-sweep", "big-ui", "ui-polish-phone", "overlap-guard", "visible-ui-guard", "role-visibility"]),
+    # 2027-01-01 (owner 19:21 / 19:23): Admin / Super Admin phone — taps ≥ 44, text ≥ 12, no sideways scroll on the admin pages
+    (r"^(src/modules/machine-tracker/mtPolish1225\.css|tests/e2e/admin-phone)", ["admin-phone", "mt-card-guards-3", "mobile-sweep", "role-visibility", "overlap-guard"]),
+    (r"^(src/shared/ui/phone-fit\.css|tests/e2e/phone-fit)", ["admin-phone", "phone-fit", "mobile-sweep", "big-ui", "ui-polish-phone", "overlap-guard", "visible-ui-guard", "role-visibility"]),
     # 2026-12-31 mobile-friendly operator screens phase 1 (owner 09:46): BOM issue cards + steppers, log rows as cards, spare bottom-bar tabs
     (r"^(src/modules/bom/(BOMDrawer\.jsx|IssueQtyStep\.jsx|issueQtyStep\.js|issueQtyInput\.js)|src/modules/outward/(bomIssuePhone\.css|outwardPhone\.(js|css))|src/modules/pending-stock/pendingPhone\.css|src/modules/(inward|outward|pending-stock|item-master)/|src/app/layout/mobileTabs\.js|src/app/App\.jsx|tests/e2e/mobile-operator)", ["mobile-operator", "role-visibility", "mobile-sweep", "overlap-guard", "visible-ui-guard"]),
     # 2026-12-31 store desk + To give (owner 10:16 + 10:25, rule 44 reworded)

@@ -76,3 +76,11 @@
     top: max(1px, env(safe-area-inset-top)) !important; bottom: auto !important;
   }
 }
+
+/* 7 · Admin / Super Admin phone (owner 2027-01-01 19:21): the last taps under 44 px on the admin pages —
+   the menu's "Collapse sidebar" (231x28) and the User Management search box (42 px). Size only. */
+@media screen and (max-width: 767.98px) {
+  html body .app-sidebar .sb-collapse { min-height: 44px; }
+  html body .um-searchbox { height: auto; min-height: 44px; }
+  html body .um-searchbox .um-search { min-height: 44px; }
+}

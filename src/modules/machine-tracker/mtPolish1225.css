@@ -60,3 +60,12 @@
   .mtf-fbar, .mtf-fbar-x { transition: none; }
   .mtf-fbar-x:active { transform: none; }
 }
+
+/* 2027-01-01 19:21 (owner: "admin super admin ka mobile view ... oprate karne me bahot dikkat", 19:23 "organise or accha hoga").
+   Admin board card on a phone, LAYOUT ONLY: the Jobs row's two buttons (Mark jobs done · N, View pending (N)) share the
+   row evenly with tighter padding, so "Mark jobs done · 1" no longer breaks onto a second line at 390.
+   The one-row Records strip and the 28 px stepper chip stay as pinned by tests/e2e/mt-card-guards-3.mjs (owner batch 3).
+   Tested by tests/e2e/admin-phone.mjs. */
+@media (max-width: 767.98px) {
+  html body .mt-premium .mt-list-card .mt-card-actions:not(#_) > .mt-jobs-row > button { flex: 1 1 0 !important; min-width: 0 !important; padding-left: 6px !important; padding-right: 6px !important; gap: 4px; font-size: 12.5px !important; line-height: 1.15 !important; text-wrap: balance; }
+}
