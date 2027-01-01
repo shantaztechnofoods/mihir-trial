@@ -91,6 +91,8 @@
      (the Release hold line and every button stay) */
   .wu-card[data-dpx-has~="hold"] .wu-hold-badge { display: none; }
   .wu-card[data-dpx-has~="rem"] .mjs-rnote { display: none; }
+  /* 2027-01-01 (owner 11:35): on a phone the rack view opens from the Rack tile (no second list below the tiles) */
+  .mtf-flow:not([data-dpx-f="rack"]):not([data-dpx-f="hold"]) [data-staff-section="On the rack for you"] { display: none; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .dpx-tile, .dpx-tile:active { transition: none; transform: none; }

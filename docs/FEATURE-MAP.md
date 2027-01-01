@@ -1075,6 +1075,11 @@ Stages: `shared/machineStages.js:7`; department order: `utils/handoverLogic.js:7
   Gate: `mayTakeFromRack` (`src/utils/rackTake.js`, mirrors the DB function). Without migration 119 the button hides for the tab
   (`mt_take_rpc_off`) and the old "Waiting for your head to take it" note returns. Production Head / Admin **Send off rack** unchanged.
   Tests: `tests/mechTakeFromRack.test.mjs`, `tests/db/119_mt_take_from_rack_tests.sql`, e2e `mech-take-from-rack` (390 + 1366).
+* **Rack tile + rack view for the receiving department** (owner 2027-01-01 11:35): Mechanical's phone tiles are On hold · Working ·
+  Sent by me · **Rack** (`DeptTiles rackTile`, `filterCss("rack")` keeps every crate); the "On the rack for you" section is now the rack
+  view `RackMini` (`deptTake.jsx`, `data-rack-mini`, `data-mini-slot` / `data-mini-state`) — Empty / Filled / In assembly / Assembled,
+  Take from rack only on an assembled crate waiting for this department. Phone: opens from the Rack tile (`deptPhone.css`); laptop: in place.
+  Tests: `tests/deptPhone.test.mjs`, e2e `mech-take-from-rack`, `dept-phone`.
 * **Assembly rack start on the crate** (owner 2027-01-01 11:05): the first-screen "Ready to assemble" cards (#756) are removed;
   the Assembly floor gets one **Go to rack** line near the top ("N to assemble on the rack", `RackJump`, `data-snx-go-rack`), every
   filled crate says **To assemble** (`data-rack-todo`) and carries **Start assembly** (`CrateStart`, `data-snx-start`, same

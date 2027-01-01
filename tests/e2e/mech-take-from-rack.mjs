@@ -68,7 +68,16 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   await login(p, "mstaff", "mstaff123"); await gotoMT(p);
   const sec = p.locator("[data-staff-section='On the rack for you']");
   const take = p.locator(`[data-dept-take="${h.id}"]`);
-  ok(tag + "Mechanical sees the machine On the rack for you", await sec.count() === 1);
+  if (W < 768) {
+    // owner 11:35: phone — Rack is the 4th tile next to On hold / Working / Sent by me; no second list below the tiles
+    const tiles = await p.locator("[data-dpx-tiles] .dpx-row [data-dpx-tile]").evaluateAll((els) => els.map((e) => e.getAttribute("data-dpx-tile")));
+    ok(tag + "tiles: On hold · Working · Sent by me · Rack (4th)", JSON.stringify(tiles) === JSON.stringify(["hold", "work", "sent", "rack"]), JSON.stringify(tiles));
+    ok(tag + "Rack tile counts the assembled machine waiting: 1", await p.locator('[data-dpx-tile="rack"]').getAttribute("data-n") === "1");
+    ok(tag + "no rack list under the tiles until Rack is tapped", !(await sec.isVisible().catch(() => false)));
+    await p.locator('[data-dpx-tile="rack"]').click(); await settle(p, 600);
+  }
+  ok(tag + "Mechanical sees the rack view (crates): Empty / Filled / In assembly / Assembled", await sec.isVisible() && await p.locator("[data-rack-mini] [data-mini-slot]").count() >= 12 && await p.locator('[data-mini-slot="M-10-1#2"][data-mini-state="assembled"]').count() === 1 && /Assembled/.test(await p.locator('[data-mini-slot="M-10-1#2"]').innerText()) && /Empty/.test(await p.locator('[data-mini-slot="M-10-1#1"]').innerText()));
+  ok(tag + "only the assembled crate for Mechanical has Take from rack", await p.locator("[data-rack-mini] [data-dept-take]").count() === 1 && await p.locator('[data-mini-slot="M-10-1#2"] [data-dept-take]').count() === 1);
   ok(tag + 'a big "Take from rack" button, no "Waiting for your head" note', await take.count() === 1 && /^Take from rack$/.test((await take.innerText()).trim()) && await p.locator("text=Waiting for your head to take it").count() === 0);
   await take.scrollIntoViewIfNeeded();
   const tb = await take.boundingBox();
@@ -97,6 +106,7 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   const m72 = (await ls(p, "erp_machines")).find((m) => m.id === 72);
   ok(tag + "Confirm: released from the rack by Mechanical, then accepted", !!h.releasedAt && h.releasedBy === "u_mst" && h.status === "accepted");
   ok(tag + "machine now in Mechanical, rack unit empty, not waiting on anything", m72 && m72.stage === "Mechanical" && !m72.rackSlot && !m72.pendingHandoverId);
+  if (W < 768 && await p.locator("[data-dpx-all]").count()) { await p.locator("[data-dpx-all]").click(); await settle(p, 500); }
   ok(tag + "popup closed; machine In your department", await p.locator("#mt-accept-title").count() === 0 && await p.locator("[data-staff-section='In your department']").locator('[data-staff-finish="72"]').count() >= 1);
   ok(tag + "the rack list is empty for Mechanical", await p.locator(`[data-dept-take="${h.id}"]`).count() === 0);
   const audit = (await ls(p, "erp_audit")) || [];
@@ -108,6 +118,7 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   ({ b, p, errs } = await launch(withState(state), { width: W, height: H }));
   await p.evaluate(() => sessionStorage.setItem("mt_take_rpc_off", "1"));
   await login(p, "mstaff", "mstaff123"); await gotoMT(p);
+  if (W < 768) { await p.locator('[data-dpx-tile="rack"]').click(); await settle(p, 600); }
   ok(tag + "without migration 119: no Take button, the old wait note", await p.locator("[data-dept-take]").count() === 0 && await p.locator("text=Waiting for your head to take it").count() === 1);
   ok(tag + "no page errors (fallback)", errs.length === 0, errs.join(" | "));
   await b.close();

@@ -85,7 +85,7 @@ test("ago text and card state words", () => {
   assert.equal(cardStateOf({ kind: "accept" }).word, "To accept");
   assert.equal(cardStateOf({ kind: "accept", lateAccept: true }).key, "hold", "rule 33 wording family: a late accept reads as on hold");
   assert.equal(cardStateOf({ kind: "rack" }).word, "On rack");
-  assert.deepEqual(Object.values(TILE_WORD), ["On hold", "Working", "Sent by me", "To accept", "On rack"]);
+  assert.deepEqual(Object.values(TILE_WORD), ["On hold", "Working", "Sent by me", "To accept", "Rack"]);   // Rack: owner 2027-01-01 11:35
 });
 
 test("MachinePage wires the pieces through the lazy chunk only (Machine Tracker chunk stays in budget)", () => {
@@ -94,10 +94,24 @@ test("MachinePage wires the pieces through the lazy chunk only (Machine Tracker 
   assert.ok(!/from "\.\/DeptPhone\.jsx"|from "\.\/deptPhone\.js"/.test(page), "never imported statically");
   assert.match(page, /<DeptTilesLazy working=\{myWorking\} toAccept=\{toAccept\.filter\(\(h\) => !adminOnlyAccept\(h\)\)\} sentOn=\{sentOn\} rack=\{rackForMe\}/);
   assert.equal((page.match(/<DeptRemarksLazy /g) || []).length, 2, "To accept + working cards");
-  assert.equal((page.match(/<DeptCardHeadLazy /g) || []).length, 3, "rack + To accept + working cards");
+  assert.equal((page.match(/<DeptCardHeadLazy /g) || []).length, 2, "To accept + working cards (the rack is crates since 2027-01-01 11:35)");
   const lazy = readFileSync(new URL("../src/modules/machine-tracker/deptPhoneLazy.jsx", import.meta.url), "utf8");
   assert.match(lazy, /import\("\.\/DeptPhone\.jsx"\)/);
   const css = readFileSync(new URL("../src/modules/machine-tracker/deptPhone.css", import.meta.url), "utf8");
   assert.match(css, /^\.dpx-tiles, \.dpx-state, \.dpx-rem \{ display: none; \}/m, "a laptop never shows them");
   assert.match(css, /@media \(max-width: 767px\)/);
+});
+
+test("owner 2027-01-01 11:35: Rack is the 4th tile for the receiving department; its tap shows the whole rack view", () => {
+  const css = filterCss("rack", []);
+  assert.match(css, /\[data-staff-section\]:not\(\[data-staff-section="On the rack for you"\]\)\{display:none!important\}/);
+  assert.doesNotMatch(css, /data-mt-mid/, "every crate stays, empty ones too");
+  assert.match(filterCss("hold", ["7"]), /\.dtk-crate:not\(\[data-mt-mid="7"\]\)/);
+  const T = readFileSync(new URL("../src/modules/machine-tracker/DeptPhone.jsx", import.meta.url), "utf8");
+  assert.match(T, /if \(rackTile\) \{ main\.splice\(0, main\.length, "hold", "work", "sent", "rack"\);/);
+  const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
+  assert.match(page, /rackTile=\{rackReceiver\} \/>/);
+  assert.match(page, /<RackMini families=\{physicalFamilies\} forMe=\{rackForMe\} action=/);
+  const css2 = readFileSync(new URL("../src/modules/machine-tracker/deptPhone.css", import.meta.url), "utf8");
+  assert.match(css2, /\.mtf-flow:not\(\[data-dpx-f="rack"\]\):not\(\[data-dpx-f="hold"\]\) \[data-staff-section="On the rack for you"\] \{ display: none; \}/);
 });

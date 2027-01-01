@@ -35,7 +35,7 @@ const TILE_ICON = { hold: CirclePause, work: Wrench, sent: Send, accept: Inbox, 
 const TILE_TONE = { hold: "bad", work: "ok", sent: "info", accept: "wait", rack: "rack" };
 const EMPTY = { hold: "No machine is on hold.", work: "No machine is being worked on.", sent: "Nothing sent is waiting.", accept: "Nothing to accept.", rack: "Nothing on the rack for you." };
 
-export function DeptTiles({ working, toAccept, sentOn, rack, machineOf, isLate }) {
+export function DeptTiles({ working, toAccept, sentOn, rack, machineOf, isLate, rackTile = false }) {
   const sets = deptTileSets({ working, toAccept, sentOn, rack, machineOf, isLate });
   const [f, setF] = useState("");
   const ref = useRef(null);
@@ -54,6 +54,9 @@ export function DeptTiles({ working, toAccept, sentOn, rack, machineOf, isLate }
   // To accept joins the row when there is something to accept (4 tiles); On rack (Assembly only, rare) gets a wide row
   const main = ["hold", "work", "sent", ...((sets.accept || []).length > 0 || f === "accept" ? ["accept"] : [])];
   const extra = ["rack"].filter((k) => (sets[k] || []).length > 0 || f === k);
+  // 2027-01-01 (owner 11:35): the department that takes machines off the rack (Mechanical) gets Rack as the 4th tile next
+  // to On hold / Working / Sent by me; its tap shows the rack view (crates). To accept then moves to the wide row.
+  if (rackTile) { main.splice(0, main.length, "hold", "work", "sent", "rack"); extra.splice(0, extra.length, ...((sets.accept || []).length > 0 || f === "accept" ? ["accept"] : [])); }
   const tile = (k, wide = false) => {
     const Icon = TILE_ICON[k]; const n = (sets[k] || []).length;
     return (

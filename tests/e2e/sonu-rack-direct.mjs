@@ -99,6 +99,7 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
   // ── Mechanical staff: takes it from the rack itself (owner 2027-01-01 09:43; tests/e2e/mech-take-from-rack.mjs) ──
   ({ b, p, errs } = await launch(withState(state), { width: W, height: H }));
   await login(p, "mstaff", "mstaff123"); await gotoMT(p);
+  if (W < 768) { await p.locator('[data-dpx-tile="rack"]').click(); await settle(p, 600); }   // owner 2027-01-01 11:35: phone rack view opens from the Rack tile
   ok(tag + "Mechanical sees it on the rack with its own Take from rack", /Take from rack/.test(await p.locator("[data-staff-section='On the rack for you']").innerText().catch(() => "")) && await p.locator("[data-dept-take]").count() === 1);
   ok(tag + "Mechanical has no Accept for the rack machine yet", await p.locator("[data-staff-accept]").count() === 0);
   await b.close();

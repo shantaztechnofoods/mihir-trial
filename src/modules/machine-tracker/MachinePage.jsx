@@ -102,7 +102,7 @@ import { FilterBar as MtFilterBar } from "./mtFlowLazy.jsx";   // 2026-12-25 11:
 import { FactoryLine, NeedsAction } from "./mtFlowLazy.jsx"; import { CardBand } from "./MtCardBand.jsx"; import { comingInto, FLOW_DEPTS } from "./mtFlow.js";   // 2026-12-24 16:30 (owner: MT A to Z, world-class P1): Factory line · Needs action · card band · one page order (UI only; styles in src/mt-flow.css, entry CSS like mt-rows.css)
 import { DeptTilesLazy, DeptCardHeadLazy, DeptRemarksLazy } from "./deptPhoneLazy.jsx";   // 2026-12-31 11:32 (owner): department phone screens — my tiles, card state, Remarks / Problems (display only, own chunk)
 import { RackJumpLazy, CrateStartLazy, RackBadgeLazy } from "./deptPhoneLazy.jsx"; import { rackBackStep, rackBackLabel, sentOnText, fromDeptWord } from "./sonuStaffView.js";   // 2026-12-31 (owner 14:16 / 16:53 / 16:56): Sonu rack cards + badges (own chunk), rack-return words
-import { useDeptTake, takeAcceptTitle, DeptTakeButton, CrateTakeButton } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
+import { useDeptTake, takeAcceptTitle, DeptTakeButton, CrateTakeButton, RackMini } from "./deptTake.jsx";   // 2027-01-01 (owner 09:43 / 09:51, migration 119): Take from rack = the Accept popup, release + accept on confirm
 import { AdminPreview } from "./mtFlowLazy.jsx";   // 2026-12-31 15:08 (owner): "What to do now" for Admin / Production Head (display only, own chunk)
 
 // Staff view building blocks (phone first). Defined once at module level so a
@@ -2120,6 +2120,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
           // rack itself: release + Accept (people, signature, checklist) in one go.
           const rackForMe  = (handovers || []).filter((h) => h.status === "pending" && isAwaitingRelease(h) && myDepartments.includes(h.toDepartment));
           const canTakeFromRack = canReleaseFromRack && !!onReleaseHandover;
+          const rackReceiver = myDepartments.some((d) => isRackReleaseHop("Assembly", d));   // 2027-01-01 (owner 11:35): Mechanical gets the Rack tile + rack view
           const sentOn     = startedAll.filter((m) => { if (m.status === "completed") return false; const h = machineHandover(m); return h && myDepartments.includes(h.fromDepartment) && !myDepartments.includes(h.toDepartment); });
           // 2026-12-14 (owner 11:57): also the departments this login heads (Settings → Department heads).
           const myJobs     = calledJobsFor({ items: pendingHandoverItems, user: currentUser, departments: [...myDepartments, ...headDepartments] });
@@ -2237,7 +2238,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                     </button>
                   )}
                 </div>
-                {!isProdHead && hasDepartments && <DeptTilesLazy working={myWorking} toAccept={toAccept.filter((h) => !adminOnlyAccept(h))} sentOn={sentOn} rack={rackForMe} machineOf={machineOf} isLate={acceptLateNow} />}{/* 2026-12-31 11:32 (owner): On hold · Working · Sent by me (+ To accept / On rack) — tap shows only those machines; phone only */}
+                {!isProdHead && hasDepartments && <DeptTilesLazy working={myWorking} toAccept={toAccept.filter((h) => !adminOnlyAccept(h))} sentOn={sentOn} rack={rackForMe} machineOf={machineOf} isLate={acceptLateNow} rackTile={rackReceiver} />}{/* 2026-12-31 11:32 (owner): On hold · Working · Sent by me (+ To accept / On rack) — tap shows only those machines; phone only */}
                 {!isProdHead && hasDepartments && (
                   <nav className="wu-route" aria-label="Your work, step by step" data-staff-route>
                     {route.map((r, i) => (
@@ -2326,22 +2327,9 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
               )}
 
               {/* On the rack for my department: take it myself */}
-              {!isProdHead && rackForMe.length > 0 && (
+              {!isProdHead && (rackForMe.length > 0 || rackReceiver) && (   /* 2027-01-01 (owner 11:35): the rack view (crates) instead of a card list; on a phone it opens from the Rack tile */
                 <Section title="On the rack for you" count={rackForMe.length}>
-                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-                    {rackForMe.map((h) => {
-                      const m = machineOf(h);
-                      return (
-                        <Card key={h.id} tone="rack" mid={(m && m.id) || h.machineId}>
-                          <DeptCardHeadLazy kind="rack" held={!!(m && m.holdActive)} mid={(m && m.id) || h.machineId} />{/* 2026-12-31 (owner 11:32): big icon + one word, phone only */}
-                          {withPhoto(m, h, <div>
-                            <div className="wu-title">{titleOf(m, h)}</div>
-                            <div className="wu-meta">
-                              {m?.bomLabel ? `${m.bomLabel} · ` : ""}<span className="whitespace-nowrap"><StageIcon stage="Rack" />{m?.rackSlot ? `Rack ${slotLabel(m.rackSlot)}` : "on the rack"}</span>
-                            </div>
-                            {holdBadge(m)}
-                          </div>)}
-                          {m && m.holdActive ? heldNote(m, "take it") : canTakeFromRack && canAccept ? (
+                  <RackMini families={physicalFamilies} forMe={rackForMe} action={(h, m) => (m && m.holdActive ? <>{heldNote(m, "take it")}{holdBtn(m)}</> : canTakeFromRack && canAccept ? (
                             <button data-needs-net type="button" data-staff-take={h.id} className={`${btn} wu-rack`}
                                     disabled={!!acceptModal || rackTakeBusy === h.id}
                                     onClick={async () => {
@@ -2355,12 +2343,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           ) : deptTake.mayTake(h) ? (<DeptTakeButton h={h} cls={btn} disabled={!!acceptModal} onOpen={(x) => openAcceptModal({ ...x, takeFromRack: true })} />
                           ) : (
                             <div className="wu-note wu-note-rack">Waiting for your head to take it — your head or admin sends it from the rack</div>
-                          )}
-                          {m && m.holdActive && holdBtn(m)}
-                        </Card>
-                      );
-                    })}
-                  </div>
+                          ))} />
                 </Section>
               )}
 

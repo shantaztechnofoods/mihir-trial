@@ -13,7 +13,7 @@ const sid = (x) => (x == null ? "" : String(x));
 const uniq = (a) => [...new Set(a.map(sid).filter(Boolean))];
 
 export const TILE_KEYS = Object.freeze(["hold", "work", "sent", "accept", "rack"]);
-export const TILE_WORD = Object.freeze({ hold: "On hold", work: "Working", sent: "Sent by me", accept: "To accept", rack: "On rack" });
+export const TILE_WORD = Object.freeze({ hold: "On hold", work: "Working", sent: "Sent by me", accept: "To accept", rack: "Rack" });   // rack: "Rack" since 2027-01-01 (owner 11:35: a 4th tile named Rack)
 // Which board sections a filtered tile keeps (data-staff-section titles in MachinePage).
 export const TILE_SECTIONS = Object.freeze({
   hold: ["In your department", "To accept", "On the rack for you"],
@@ -59,6 +59,13 @@ export function filterCss(key, ids = []) {
   const root = `.mtf-flow[data-dpx-f="${key}"]`;
   const keep = TILE_SECTIONS[key].map((t) => `:not([data-staff-section="${esc(t)}"])`).join("");
   const mids = (ids || []).map((id) => `:not([data-mt-mid="${esc(id)}"])`).join("");
+  // 2027-01-01 (owner 11:35): Rack shows the whole rack view (every crate, empty ones too), not only its machines
+  if (key === "rack") return [
+    `${root} > :not(:has(.wu-staff)):not(.wu-staff){display:none!important}`,
+    `${root} .wu-staff > :not([data-staff-hero]):not(.wu-staff-hero):not([data-staff-section]):not(.dpx-keep){display:none!important}`,
+    `${root} [data-staff-section]${keep}{display:none!important}`,
+    `${root} [data-staff-section] .wu-section-head{display:none!important}`,
+  ].join("\n");
   return [
     // everything that is not the board itself (My work today, Today line, near-limit strip, Factory line…)
     `${root} > :not(:has(.wu-staff)):not(.wu-staff){display:none!important}`,
@@ -66,7 +73,7 @@ export function filterCss(key, ids = []) {
     `${root} .wu-staff > :not([data-staff-hero]):not(.wu-staff-hero):not([data-staff-section]):not(.dpx-keep){display:none!important}`,
     `${root} [data-staff-section]${keep}{display:none!important}`,
     // cards of other machines inside the kept sections
-    `${root} [data-staff-section] .wu-card${mids},${root} [data-staff-section] .wu-sent${mids}{display:none!important}`,
+    `${root} [data-staff-section] .wu-card${mids},${root} [data-staff-section] .wu-sent${mids},${root} [data-staff-section] .dtk-crate${mids}{display:none!important}`,
     `${root} [data-staff-section] .wu-empty{display:none!important}`,
     // the "Showing … · N" bar names the list, so section headings (with their full counts) rest, and a kept section
     // with none of these machines is not drawn at all
