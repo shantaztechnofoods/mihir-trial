@@ -288,3 +288,30 @@ test("5000-row timing: plan + local apply + undo", () => {
   console.log(`  [timing] 5000 rows: plan ${Math.round(t1 - t0)} ms · local apply ${Math.round(t2 - t1)} ms · re-plan 5000 updates ${Math.round(t3 - t2)} ms · undo ${Math.round(t4 - t3)} ms`);
   assert.ok(t1 - t0 < 1000 && t3 - t2 < 1000);
 });
+
+// review-council #768 (coordinator 2027-01-01): a clean preview must never fail at apply
+test("preview: a nickname held by an ARCHIVED item is an error (the unique index covers archived rows)", () => {
+  const archived = [{ category: "Mechanical", item: item({ code: "OLDX", nickname: "Gear Z", name: "Old gear" }) }];
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["gear  z", 1] }], mapping: { 0: "nickname", 1: "stock" }, items: {}, archived });
+  assert.equal(p.rows[0].status, "error");
+  assert.match(p.rows[0].errors.map((e) => e.message).join(" "), /archived item/);
+});
+
+test("preview: two NEW rows that would get the same code are both errors", () => {
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["Pin A", "C-1"] }, { rowNo: 3, cells: ["Pin B", "c-1"] }, { rowNo: 4, cells: ["Pin C", ""] }], mapping: { 0: "nickname", 1: "code" }, items: {} });
+  assert.deepEqual(p.rows.map((r) => r.status), ["error", "error", "new"]);
+});
+
+test("local undo of a created item: archived with stock back to 0 and a history row; trend follows stock", () => {
+  const p = buildImportPlan({ rows: [{ rowNo: 2, cells: ["New D", 6] }], mapping: { 0: "nickname", 1: "stock" }, items: {} });
+  const { grouped, batch } = applyPlanLocal({}, p, { batchId: "b" });
+  const u = undoBatchLocal(grouped, batch);
+  assert.equal(u.ok, true);
+  const a = u.archivedRows[0].item;
+  assert.deepEqual([a.stock, a.history[0].event, a.history[0].change], [0, "Import undone (item archived)", -6]);
+  const items = { Mechanical: [item({ code: "T1", nickname: "T1", stock: 2, trend: [2, 2, 2, 2, 2] })] };
+  const q = buildImportPlan({ rows: [{ rowNo: 2, cells: ["T1", 9] }], mapping: { 0: "nickname", 1: "stock" }, items });
+  const ap = applyPlanLocal(items, q, { batchId: "c" });
+  assert.equal(flattenItems(ap.grouped)[0].trend.at(-1), 9);
+  assert.equal(flattenItems(undoBatchLocal(ap.grouped, ap.batch).grouped)[0].trend.at(-1), 2);
+});

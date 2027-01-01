@@ -230,7 +230,14 @@ export function buildImportPlan(opts) {
     for (const k of [looseKey(it.nickname), looseKey(it.name)]) if (k && !byLoose.has(k)) byLoose.set(k, it);
     if (it.code) codes.add(String(it.code).trim().toUpperCase());
   }
-  for (const a of archived || []) { const c = a?.item?.code || a?.code; if (c) codes.add(String(c).trim().toUpperCase()); }
+  // archived items: their codes AND nicknames stay taken (the database's unique indexes cover archived rows too)
+  const archivedNick = new Map();
+  for (const a of archived || []) {
+    const it = a?.item || a; const c = it?.code; if (c) codes.add(String(c).trim().toUpperCase());
+    const n = normNickname(it?.nickname); if (n && !byNick.has(n)) archivedNick.set(n, it);
+  }
+  // codes the NEW rows would get (file Code, else the nickname): a code used by two new rows is an error on both
+  const newCodeRows = new Map();
 
   const colsByField = {};
   for (const [col, key] of Object.entries(mapping)) if (key && FIELD_BY_KEY[key] && !FIELD_BY_KEY[key].exportOnly) colsByField[key] = Number(col);
@@ -264,6 +271,12 @@ export function buildImportPlan(opts) {
     if (same.length > 1) p.errors.push({ field: keyField, message: `Duplicate ${FIELD_BY_KEY[keyField].label} in this file (rows ${same.join(", ")})`, dupRows: same });
     const near = (rowsByLoose.get(looseKey(p.keyRaw)) || []).filter((o) => o.key !== p.key);
     if (near.length) p.warnings.push({ field: keyField, message: `Looks like ${near.slice(0, 3).map((o) => `row ${o.rowNo} ("${o.keyRaw}")`).join(", ")} — check it is a different item` });
+  }
+
+  for (const p of pre) {
+    if (skips.has(p.rowNo) || !p.key || byNick.has(p.key) || sameAs[p.rowNo]) continue;
+    const c = (cellText(p.vals.code) || cellText(p.keyRaw)).toUpperCase();
+    (newCodeRows.get(c) || newCodeRows.set(c, []).get(c)).push(p.rowNo);
   }
 
   const out = []; const claimed = new Map();
@@ -318,6 +331,10 @@ export function buildImportPlan(opts) {
       row.changes.nickname = p.keyRaw;
       if (!("stock" in row.changes)) row.changes.stock = 0;
       const code = cellText(row.changes.code) || cellText(p.keyRaw);
+      const arch = archivedNick.get(p.key);
+      if (arch) row.errors.push({ field: "nickname", message: `Nickname "${p.keyRaw}" belongs to an archived item (${arch.name || arch.code}) — restore it from Archived or use another nickname` });
+      const sameCode = newCodeRows.get(code.toUpperCase()) || [];
+      if (sameCode.length > 1) row.errors.push({ field: "code", message: `Code "${code}" would be given to rows ${sameCode.join(", ")} — codes must be unique` });
       if (codes.has(code.toUpperCase())) row.errors.push({ field: "code", message: row.changes.code ? `Code ${code} is already used by another item` : `Code "${code}" (the nickname, used as the item code) is already used by another item — add a Code column or mark as same` });
       // near-duplicates against the ERP: same item name without nickname, or loosely equal nickname / name
       const byNm = byName.get(normNickname(p.vals.name || p.keyRaw));
@@ -366,14 +383,18 @@ export function applyPlanLocal(grouped, plan, { batchId, fileName = "", now = ne
   const next = {};
   for (const [c, l] of Object.entries(grouped || {})) next[c] = (l || []).slice();
   const batch = { id: batchId, fileName, appliedAt: now.toISOString(), user, status: "applied", rows: [] };
+  // one lookup map (no per-row scan of 5000 items); moved / replaced rows are fixed up once at the end
+  const pos = new Map();
+  for (const [c, l] of Object.entries(next)) l.forEach((x, i) => { if (x) pos.set(itemKeyOf(x), { c, i }); });
+  const moved = [];
   const stockEvents = [];
   const dateStr = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   for (const r of plan?.rows || []) {
     if (r.status === "update") {
       const keys = Object.keys(r.changes).filter((k) => !FIELD_BY_KEY[k]?.createOnly);
-      let cat = null, idx = -1;
-      for (const [c, l] of Object.entries(next)) { const i = l.findIndex((x) => sameId(itemKeyOf(x), itemKeyOf(r.item))); if (i >= 0) { cat = c; idx = i; break; } }
-      if (idx < 0) throw new Error(`Item ${r.item?.name || r.key} is no longer in the list — nothing was applied`);
+      const at = pos.get(itemKeyOf(r.item));
+      const cat = at ? at.c : null, idx = at ? at.i : -1;
+      if (idx < 0 || !next[cat][idx]) throw new Error(`Item ${r.item?.name || r.key} is no longer in the list — nothing was applied`);
       const before = next[cat][idx];
       if ("stock" in r.changes && r.expectedStock != null && Number(before.stock) !== Number(r.expectedStock)) throw new Error(`STALE: stock of ${before.nickname || before.name} changed after the preview — nothing was applied`);
       const previous = pick(before, keys);
@@ -388,8 +409,8 @@ export function applyPlanLocal(grouped, plan, { batchId, fileName = "", now = ne
         after.trend = [...(before.trend || []).slice(-4), Number(after.stock)];
         stockEvents.push({ code: before.code, name: before.name, nickname: after.nickname || before.nickname || "", label, before: Number(before.stock) || 0, after: Number(after.stock), change });
       }
-      next[cat].splice(idx, 1);
-      (next[newCat] || (next[newCat] = [])).push(after);
+      if (newCat === cat) next[cat][idx] = after;
+      else { next[cat][idx] = null; moved.push([newCat, after]); }
       batch.rows.push({ action: "update", code: before.code, category: cat, newCategory: newCat, previous, applied: pick(after, keys) });
     } else if (r.status === "new") {
       const c = r.changes;
@@ -408,6 +429,8 @@ export function applyPlanLocal(grouped, plan, { batchId, fileName = "", now = ne
       batch.rows.push({ action: "create", code: item.code, category: cat, previous: { _created: true }, applied: { stock, nickname: item.nickname } });
     }
   }
+  for (const [c, it] of moved) (next[c] || (next[c] = [])).push(it);
+  if (moved.length) for (const c of Object.keys(next)) next[c] = next[c].filter(Boolean);
   batch.counts = { created: batch.rows.filter((x) => x.action === "create").length, updated: batch.rows.filter((x) => x.action === "update").length, stock: stockEvents.length };
   return { grouped: next, batch, stockEvents };
 }
@@ -419,10 +442,12 @@ export function undoBatchLocal(grouped, batch, { now = new Date() } = {}) {
   if (now - new Date(batch.appliedAt) > UNDO_WINDOW_MS) return { ok: false, error: "Undo is possible only within 24 hours of the import" };
   const next = {};
   for (const [c, l] of Object.entries(grouped || {})) next[c] = (l || []).slice();
-  const find = (code) => { for (const [c, l] of Object.entries(next)) { const i = l.findIndex((x) => x.code === code); if (i >= 0) return { c, i }; } return null; };
+  // one lookup map by code (no per-row scan of 5000 items)
+  const pos = new Map();
+  for (const [c, l] of Object.entries(next)) l.forEach((x, i) => { if (x && x.code != null && !pos.has(x.code)) pos.set(x.code, { c, i }); });
   const conflicts = [];
   for (const row of batch.rows) {
-    const at = find(row.code);
+    const at = pos.get(row.code);
     if (!at) { conflicts.push(`${row.code} [missing]`); continue; }
     const cur = next[at.c][at.i];
     for (const [k, v] of Object.entries(row.applied || {})) {
@@ -432,25 +457,31 @@ export function undoBatchLocal(grouped, batch, { now = new Date() } = {}) {
   }
   if (conflicts.length) return { ok: false, conflicts, error: `These items changed after the import, so nothing was undone: ${conflicts.slice(0, 8).join(", ")}` };
   const archivedRows = [];
+  const moved = [];
   const dateStr = now.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
   for (const row of batch.rows.slice().reverse()) {
-    const at = find(row.code);
+    const at = pos.get(row.code);
     const cur = next[at.c][at.i];
+    next[at.c][at.i] = null;
     if (row.action === "create") {
-      next[at.c].splice(at.i, 1);
-      archivedRows.push({ category: at.c, item: { ...cur, nickname: "", archived: true, archivedAt: now.toISOString() } });
+      // archived, never deleted; its stock goes back to 0 with a history row, as the database does
+      const stock = Number(cur.stock) || 0;
+      const history = stock ? [{ date: dateStr, event: "Import undone (item archived)", change: -stock, qty: 0 }, ...(cur.history || [])] : (cur.history || []);
+      archivedRows.push({ category: at.c, item: { ...cur, stock: 0, status: statusFor(0, cur.min), history, nickname: "", archived: true, archivedAt: now.toISOString() } });
       continue;
     }
     const back = { ...cur, ...row.previous };
     if ("stock" in row.previous && Number(cur.stock) !== Number(row.previous.stock)) {
       const change = Math.round((Number(row.previous.stock) - Number(cur.stock)) * 1000) / 1000;
       back.history = [{ date: dateStr, event: "Import undone", change, qty: Number(row.previous.stock) }, ...(cur.history || [])];
+      back.trend = [...(cur.trend || []).slice(-4), Number(row.previous.stock)];
     }
     if ("stock" in row.previous || "min" in row.previous) back.status = statusFor(back.stock, back.min);
-    next[at.c].splice(at.i, 1);
     const cat = row.category || at.c;
-    (next[cat] || (next[cat] = [])).push(back);
+    if (cat === at.c) next[at.c][at.i] = back; else moved.push([cat, back]);
   }
+  for (const c of Object.keys(next)) next[c] = next[c].filter(Boolean);
+  for (const [c, it] of moved) (next[c] || (next[c] = [])).push(it);
   return { ok: true, grouped: next, archivedRows };
 }
 

@@ -513,8 +513,8 @@
   },
   "src/modules/item-master/ItemSheetIO.jsx.css": {
    "kind": "page-css",
-   "raw": 6957,
-   "gz": 2677
+   "raw": 10008,
+   "gz": 3131
   },
   "src/modules/item-master/importApply.js": {
    "kind": "page",

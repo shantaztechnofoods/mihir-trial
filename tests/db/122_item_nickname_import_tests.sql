@@ -166,5 +166,42 @@ UPDATE public.items SET min_stock = 8 WHERE code='OLD-1';
 SELECT pg_temp.chk('undo refused after 24 hours',
   pg_temp.q_user(:AD, format($q$SELECT public.item_import_undo(%L)::text$q$, :B6)) LIKE 'ERR 22023%24 hours%');
 
+-- review-council #768: stricter commit checks, trend, undo of a created item with stock
+\set B7 '''aaaaaaaa-0000-0000-0000-000000000007'''
+SELECT pg_temp.q_user(:AD, format($q$SELECT public.item_import_stage(%L, '{}', %L)::text$q$, :B7,
+    (SELECT jsonb_build_array(jsonb_build_object('row_no',1,'action','update','item_id',(SELECT id FROM items WHERE code='OLD-2'),'changes','{"stock":5}'::jsonb))::text)));
+SELECT pg_temp.chk('stock change without expected_stock refused',
+  pg_temp.q_user(:AD, format($q$SELECT public.item_import_commit(%L)::text$q$, :B7)) LIKE 'ERR 22023%preview stock%');
+\set B8 '''aaaaaaaa-0000-0000-0000-000000000008'''
+SELECT pg_temp.q_user(:AD, format($q$SELECT public.item_import_stage(%L, '{}', %L)::text$q$, :B8,
+    (SELECT jsonb_build_array(jsonb_build_object('row_no',1,'action','create','changes','{"nickname":"  ","stock":1}'::jsonb))::text)));
+SELECT pg_temp.chk('create without nickname refused',
+  pg_temp.q_user(:AD, format($q$SELECT public.item_import_commit(%L)::text$q$, :B8)) LIKE 'ERR 22023%no nickname%');
+\set B9 '''aaaaaaaa-0000-0000-0000-000000000009'''
+SELECT pg_temp.q_user(:AD, format($q$SELECT public.item_import_stage(%L, '{}', %L)::text$q$, :B9,
+    (SELECT jsonb_build_array(jsonb_build_object('row_no',1,'action','update','item_id',(SELECT id FROM items WHERE code='OLD-2'),'changes','{"min_stock":"abc"}'::jsonb))::text)));
+SELECT pg_temp.chk('text number refused (any JSON type)',
+  pg_temp.q_user(:AD, format($q$SELECT public.item_import_commit(%L)::text$q$, :B9)) LIKE 'ERR 22023%not a number%');
+\set B10 '''aaaaaaaa-0000-0000-0000-000000000010'''
+SELECT pg_temp.q_user(:AD, format($q$SELECT public.item_import_stage(%L, '{}', %L)::text$q$, :B10,
+    (SELECT jsonb_build_array(jsonb_build_object('row_no',1,'action','update','item_id',(SELECT id FROM items WHERE code='OLD-2'),'changes','{"gst_rate":150}'::jsonb))::text)));
+SELECT pg_temp.chk('GST over 100 refused',
+  pg_temp.q_user(:AD, format($q$SELECT public.item_import_commit(%L)::text$q$, :B10)) LIKE 'ERR 22023%');
+\set B11 '''aaaaaaaa-0000-0000-0000-000000000011'''
+SELECT pg_temp.q_user(:AD, format($q$SELECT public.item_import_stage(%L, '{}', %L)::text$q$, :B11,
+    (SELECT jsonb_build_array(
+      jsonb_build_object('row_no',1,'action','update','item_id',(SELECT id FROM items WHERE code='OLD-2'),'changes','{"stock":7}'::jsonb,'expected_stock',0),
+      jsonb_build_object('row_no',2,'action','create','changes','{"nickname":"New E","stock":6}'::jsonb))::text)));
+SELECT pg_temp.chk('commit B11 ok', pg_temp.q_user(:AD, format($q$SELECT public.item_import_commit(%L)->>'stock'$q$, :B11)) = '2');
+SELECT pg_temp.chk('trend follows the imported stock (last value 7, at most 5 values)',
+  (SELECT (trend->>(jsonb_array_length(trend)-1))::numeric = 7 AND jsonb_array_length(trend) <= 5 FROM items WHERE code='OLD-2'));
+SELECT pg_temp.chk('undo B11 ok', pg_temp.q_user(:AD, format($q$SELECT public.item_import_undo(%L)->>'archived'$q$, :B11)) = '1');
+SELECT pg_temp.chk('undo: OLD-2 stock back to 0 and trend ends with 0',
+  (SELECT stock = 0 AND (trend->>(jsonb_array_length(trend)-1))::numeric = 0 FROM items WHERE code='OLD-2'));
+SELECT pg_temp.chk('undo: created item archived with stock 0 and a reversing movement + history row',
+  (SELECT stock = 0 AND is_active = false FROM items WHERE code='New E')
+  AND EXISTS (SELECT 1 FROM stock_movements WHERE item_code='New E' AND qty = -6 AND after_stock = 0)
+  AND EXISTS (SELECT 1 FROM item_history WHERE item_code='New E' AND event_type='Import undone (item archived)' AND quantity_change = -6));
+
 SELECT 'PASSED ' || count(*) FILTER (WHERE ok) FROM t_results;
 SELECT 'FAILED ' || count(*) FILTER (WHERE NOT ok) FROM t_results;

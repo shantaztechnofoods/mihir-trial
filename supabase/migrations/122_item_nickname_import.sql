@@ -30,6 +30,9 @@
 --    ARCHIVES (never deletes) the items the import created, clearing their nickname. audit item_import_undone.
 -- Additive: one nullable column, one index, two new tables, four new functions. No existing table,
 -- policy, trigger or function is changed; no existing row is changed by applying this file.
+-- Re-apply note (2027-01-01 review-council #768): only item_import_commit and item_import_undo changed after the first
+-- Trial apply (CREATE OR REPLACE — safe to run again): stricter number / GST / expected-stock / nickname checks,
+-- items.trend kept like the stock engine, and undo zeroes an archived new item's stock with a movement + history row.
 -- Rollback (documentation only, never run): 122_item_nickname_import_rollback.sql
 -- Tests: tests/db/122_item_nickname_import_tests.sql, tests/itemSheetIO.test.mjs
 -- ════════════════════════════════════════════════════════════════════════════
@@ -190,10 +193,23 @@ BEGIN
     FROM public.item_import_batch_rows r, jsonb_object_keys(r.changes) k
    WHERE r.batch_id = p_batch_id AND (NOT (k = ANY (v_fields)) OR (k = 'code' AND r.action = 'update'));
   IF v_bad IS NOT NULL THEN RAISE EXCEPTION 'Import refused: field(s) not allowed: %', v_bad USING ERRCODE = '22023'; END IF;
+  -- numbers: any JSON type (number or text) must read as a number >= 0; GST 0–100 (the items check allows 0/5/12/18/28)
   IF EXISTS (SELECT 1 FROM public.item_import_batch_rows r, jsonb_each(r.changes) e
-              WHERE r.batch_id = p_batch_id AND e.key IN ('stock','min_stock','reorder_level','max_stock','last_purchase_rate','default_purchase_rate')
-                AND jsonb_typeof(e.value) = 'number' AND (e.value)::text::numeric < 0) THEN
-    RAISE EXCEPTION 'Import refused: a stock or number is negative' USING ERRCODE = '22023';
+              WHERE r.batch_id = p_batch_id
+                AND e.key IN ('stock','min_stock','reorder_level','max_stock','last_purchase_rate','default_purchase_rate','gst_rate')
+                AND jsonb_typeof(e.value) <> 'null'
+                AND CASE WHEN (e.value #>> '{}') ~ '^\s*-?[0-9]+(\.[0-9]+)?\s*$'
+                         THEN (e.value #>> '{}')::numeric < 0 OR (e.key = 'gst_rate' AND (e.value #>> '{}')::numeric > 100)
+                         ELSE true END) THEN
+    RAISE EXCEPTION 'Import refused: a stock or number is not a number of 0 or more (GST 0-100)' USING ERRCODE = '22023';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.item_import_batch_rows WHERE batch_id = p_batch_id AND action = 'update'
+              AND changes ? 'stock' AND expected_stock IS NULL) THEN
+    RAISE EXCEPTION 'Import refused: a stock change has no preview stock to check against' USING ERRCODE = '22023';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.item_import_batch_rows WHERE batch_id = p_batch_id AND action = 'create'
+              AND public.item_nickname_norm(changes->>'nickname') IS NULL) THEN
+    RAISE EXCEPTION 'Import refused: a new item has no nickname' USING ERRCODE = '22023';
   END IF;
   IF EXISTS (SELECT 1 FROM public.item_import_batch_rows WHERE batch_id = p_batch_id AND action = 'update'
               GROUP BY item_id HAVING count(*) > 1 OR item_id IS NULL) THEN
@@ -241,6 +257,11 @@ BEGIN
     default_purchase_rate = CASE WHEN r.changes ? 'default_purchase_rate' THEN (r.changes->>'default_purchase_rate')::numeric ELSE i.default_purchase_rate END,
     gst_rate  = CASE WHEN r.changes ? 'gst_rate' THEN (r.changes->>'gst_rate')::numeric ELSE i.gst_rate END,
     stock     = CASE WHEN r.changes ? 'stock' THEN (r.changes->>'stock')::numeric ELSE i.stock END,
+    trend     = CASE WHEN r.changes ? 'stock' THEN
+                  (SELECT coalesce(jsonb_agg(v ORDER BY o), '[]'::jsonb) FROM (
+                     SELECT v, o FROM jsonb_array_elements(coalesce(i.trend, '[]'::jsonb) || jsonb_build_array((r.changes->>'stock')::numeric))
+                       WITH ORDINALITY t(v, o) ORDER BY o DESC LIMIT 5) last5)
+                ELSE i.trend END,
     status    = CASE WHEN r.changes ? 'stock' OR r.changes ? 'min_stock' THEN
                   (SELECT CASE WHEN s <= 0 THEN 'critical' WHEN s <= m AND s / GREATEST(1, m) < 0.15 THEN 'critical'
                                WHEN s <= m THEN 'warning' ELSE 'safe' END
@@ -402,6 +423,11 @@ BEGIN
     default_purchase_rate = CASE WHEN r.previous ? 'default_purchase_rate' THEN (r.previous->>'default_purchase_rate')::numeric ELSE i.default_purchase_rate END,
     gst_rate  = CASE WHEN r.previous ? 'gst_rate' THEN (r.previous->>'gst_rate')::numeric ELSE i.gst_rate END,
     stock     = CASE WHEN r.previous ? 'stock' THEN (r.previous->>'stock')::numeric ELSE i.stock END,
+    trend     = CASE WHEN r.previous ? 'stock' AND i.stock IS DISTINCT FROM (r.previous->>'stock')::numeric THEN
+                  (SELECT coalesce(jsonb_agg(v ORDER BY o), '[]'::jsonb) FROM (
+                     SELECT v, o FROM jsonb_array_elements(coalesce(i.trend, '[]'::jsonb) || jsonb_build_array((r.previous->>'stock')::numeric))
+                       WITH ORDINALITY t(v, o) ORDER BY o DESC LIMIT 5) last5)
+                ELSE i.trend END,
     status    = CASE WHEN r.previous ? 'stock' OR r.previous ? 'min_stock' THEN
                   (SELECT CASE WHEN s <= 0 THEN 'critical' WHEN s <= m AND s / GREATEST(1, m) < 0.15 THEN 'critical'
                                WHEN s <= m THEN 'warning' ELSE 'safe' END
@@ -412,11 +438,29 @@ BEGIN
    WHERE r.batch_id = p_batch_id AND r.action = 'update' AND i.id = r.item_id;
   GET DIAGNOSTICS v_upd = ROW_COUNT;
 
-  -- created items: archived (restorable), nickname cleared so it can be used again; never deleted
-  UPDATE public.items i SET is_active = false, deactivated_at = now(), deactivated_by = v_uid, nickname = NULL
+  -- created items: archived (restorable), nickname cleared so it can be used again; never deleted. Their stock goes
+  -- back to 0 through a reversing movement + history row, so totals and history agree.
+  CREATE TEMP TABLE IF NOT EXISTS t_item_import_undo_new (item_id uuid, code text, name text, category text, before numeric) ON COMMIT DROP;
+  TRUNCATE t_item_import_undo_new;
+  INSERT INTO t_item_import_undo_new
+  SELECT i.id, i.code, i.name, i.category, coalesce(i.stock, 0)
+    FROM public.item_import_batch_rows r JOIN public.items i ON i.id = r.item_id
+   WHERE r.batch_id = p_batch_id AND r.action = 'create';
+  UPDATE public.items i SET is_active = false, deactivated_at = now(), deactivated_by = v_uid, nickname = NULL,
+         stock = 0, status = 'critical',
+         trend = CASE WHEN coalesce(i.stock, 0) <> 0 THEN
+                   (SELECT coalesce(jsonb_agg(v ORDER BY o), '[]'::jsonb) FROM (
+                      SELECT v, o FROM jsonb_array_elements(coalesce(i.trend, '[]'::jsonb) || jsonb_build_array(0))
+                        WITH ORDINALITY t(v, o) ORDER BY o DESC LIMIT 5) last5)
+                 ELSE i.trend END
     FROM public.item_import_batch_rows r
    WHERE r.batch_id = p_batch_id AND r.action = 'create' AND i.id = r.item_id;
   GET DIAGNOSTICS v_arch = ROW_COUNT;
+  INSERT INTO public.stock_movements (item_id, item_code, item_name, movement_type, qty, before_stock, after_stock,
+                                      reference_type, reference_id, notes, created_by, created_by_name)
+  SELECT item_id, code, name, 'manual_adjustment', -before, before, 0, 'item_import_undo', v_ref, 'Import undone (item archived)', v_uid, v_name
+    FROM t_item_import_undo_new WHERE before <> 0;
+  v_stock := v_stock + (SELECT count(*) FROM t_item_import_undo_new WHERE before <> 0);
 
   INSERT INTO public.stock_movements (item_id, item_code, item_name, movement_type, qty, before_stock, after_stock,
                                       reference_type, reference_id, notes, created_by, created_by_name)
@@ -428,9 +472,8 @@ BEGIN
     FROM t_item_import_undo;
   INSERT INTO public.item_history (item_id, item_code, item_name, category, event_type, quantity_change,
                                    stock_before, stock_after, reference_number, notes, created_by, created_by_name)
-  SELECT i.id, i.code, i.name, i.category, 'Import undone (item archived)', 0, i.stock, i.stock, v_ref, 'Import undone', v_uid, v_name
-    FROM public.item_import_batch_rows r JOIN public.items i ON i.id = r.item_id
-   WHERE r.batch_id = p_batch_id AND r.action = 'create';
+  SELECT item_id, code, name, category, 'Import undone (item archived)', -before, before, 0, v_ref, 'Import undone', v_uid, v_name
+    FROM t_item_import_undo_new;
 
   UPDATE public.item_import_batches SET status = 'undone', undone_at = now(), undone_by = v_uid WHERE id = p_batch_id;
   INSERT INTO public.audit_log (ts, user_id, user_name, type, module, action, ref, qty, details)

@@ -81,3 +81,41 @@
   .isio-map-row { grid-template-columns: 1fr; gap: 4px; }
   .isio-diff { display: none; }
 }
+
+/* Dark theme (visible-ui-guard: every text >= 3:1 on its own background; body text AA). Values = the world-ui.css
+   dark palette (--p-s1 #0E1E21, --p-s2 #132629, text #E7F0F1 / #AFC3C6 / #89A3A7, lines #1B3236 / #335057). */
+:root[data-theme="dark"] .isio-dialog { background: #0E1E21; border-color: #335057; color-scheme: dark; }
+:root[data-theme="dark"] .isio-head, :root[data-theme="dark"] .isio-foot { border-color: #1B3236; }
+:root[data-theme="dark"] .isio-title, :root[data-theme="dark"] .isio-body, :root[data-theme="dark"] .isio-drop-title,
+:root[data-theme="dark"] .isio-strong { color: #E7F0F1; }
+:root[data-theme="dark"] .isio-sub, :root[data-theme="dark"] .isio-muted, :root[data-theme="dark"] .isio-rowno { color: #AFC3C6; }
+:root[data-theme="dark"] .isio-label, :root[data-theme="dark"] .isio-field, :root[data-theme="dark"] .isio-diff { color: #C9D8DA; }
+:root[data-theme="dark"] .isio-x { color: #AFC3C6; }
+:root[data-theme="dark"] .isio-x:hover { color: #E7F0F1; background: rgba(231,240,241,0.06); }
+:root[data-theme="dark"] .isio-drop { border-color: #335057; color: #E7F0F1; background: #0E1E21; }
+:root[data-theme="dark"] .isio-drop:hover, :root[data-theme="dark"] .isio-drop:focus-visible { border-color: #7F9BFF; }
+:root[data-theme="dark"] .isio-input { background: #132629; border-color: #335057; color: #E7F0F1; }
+:root[data-theme="dark"] .isio-input.is-bad { background: rgba(239,68,68,0.14); border-color: #F87171; }
+:root[data-theme="dark"] .isio-btn { background: #132629; border-color: #335057; color: #E7F0F1; }
+:root[data-theme="dark"] .isio-btn:hover:not(:disabled) { border-color: #5E7A80; color: #FFFFFF; }
+:root[data-theme="dark"] .isio-primary, :root[data-theme="dark"] .isio-primary:hover:not(:disabled) { background: #3651C9; border-color: #3651C9; color: #FFFFFF; }
+:root[data-theme="dark"] .isio-warn { border-color: rgba(251,191,36,0.5); color: #FCD34D; }
+:root[data-theme="dark"] .isio-link, :root[data-theme="dark"] .isio-chip-main { color: #9DB2FF; }
+:root[data-theme="dark"] .isio-chip { background: rgba(127,155,255,0.10); border-color: rgba(127,155,255,0.35); }
+:root[data-theme="dark"] .isio-chip-x { color: #AFC3C6; }
+:root[data-theme="dark"] .isio-error { color: #FCA5A5; background: rgba(239,68,68,0.12); border-color: rgba(248,113,113,0.35); }
+:root[data-theme="dark"] .isio-recent, :root[data-theme="dark"] .isio-map, :root[data-theme="dark"] .isio-vlist { border-color: #1B3236; }
+:root[data-theme="dark"] .isio-map-head { background: #132629; color: #C9D8DA; }
+:root[data-theme="dark"] .isio-map-row, :root[data-theme="dark"] .isio-prow { border-color: #1B3236; }
+:root[data-theme="dark"] .isio-pill, :root[data-theme="dark"] .isio-badge { background: #1A3236; color: #E7F0F1; }
+:root[data-theme="dark"] .isio-pill.is-new, :root[data-theme="dark"] .isio-badge.is-new { background: rgba(34,197,94,0.16); color: #86EFAC; }
+:root[data-theme="dark"] .isio-pill.is-update, :root[data-theme="dark"] .isio-badge.is-update { background: rgba(127,155,255,0.16); color: #B4C3FF; }
+:root[data-theme="dark"] .isio-pill.is-error, :root[data-theme="dark"] .isio-badge.is-error { background: rgba(239,68,68,0.18); color: #FCA5A5; }
+:root[data-theme="dark"] .isio-pill.is-warn { background: rgba(234,179,8,0.16); color: #FCD34D; }
+:root[data-theme="dark"] .isio-tab { color: #AFC3C6; }
+:root[data-theme="dark"] .isio-tab.is-on { background: rgba(127,155,255,0.16); color: #C7D2FF; }
+:root[data-theme="dark"] .isio-prow.is-error { background: rgba(239,68,68,0.10); }
+:root[data-theme="dark"] .isio-prow.has-warn:not(.is-error) { background: rgba(234,179,8,0.08); }
+:root[data-theme="dark"] .isio-msg { color: #FCD34D; }
+:root[data-theme="dark"] .isio-prow.is-error .isio-msg { color: #FCA5A5; }
+:root[data-theme="dark"] .isio-editor { background: rgba(127,155,255,0.06); border-color: rgba(127,155,255,0.3); }

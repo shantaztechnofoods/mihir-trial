@@ -181,6 +181,27 @@ const r9 = await importFile(p, new URL("start_5000.csv", FX).pathname, { expect:
 console.log(`[timing] 5000-row CSV round 2: read+map ${r9.parseMs} ms · preview ${r9.previewMs} ms; header-offset: read+map ${r8.parseMs} ms · preview ${r8.previewMs} ms`);
 await closeDialog(p);
 
+// dark theme: preview rows (errors + warnings), tabs, pills and buttons keep readable contrast (>= 3:1)
+await p.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+await importFile(p, new URL("errors_mix.xlsx", FX).pathname);
+const lowDark = await p.evaluate(() => {
+  const rgb = (s) => (s.match(/[\d.]+/g) || []).map(Number);
+  const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+  const bgOf = (el) => { let c = [14, 30, 33]; const stack = []; for (let e = el; e; e = e.parentElement) stack.unshift(getComputedStyle(e).backgroundColor); for (const s of stack) { const [r, g, b, a = 1] = rgb(s); if (a > 0) c = c.map((v, i) => v * (1 - a) + [r, g, b][i] * a); } return c; };
+  const bad = [];
+  for (const el of document.querySelectorAll(".isio-dialog *")) {
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const fg = rgb(getComputedStyle(el).color); const bg = bgOf(el);
+    const [a, b] = [lum(fg) + 0.05, lum(bg) + 0.05]; const r = Math.max(a, b) / Math.min(a, b);
+    if (r < 3) bad.push(`${el.className || el.tagName}: ${r.toFixed(2)}`);
+  }
+  return bad;
+});
+ok("dark theme: every text in the import preview >= 3:1", lowDark.length === 0, lowDark.slice(0, 5).join(" | "));
+await p.screenshot({ path: `${shots}/item-sheet-preview-dark-1366.png` });
+await closeDialog(p);
+await p.evaluate(() => document.documentElement.removeAttribute("data-theme"));
+
 // phone width: dialog fits, no side scroll
 await p.setViewportSize({ width: 390, height: 844 }); await settle(p, 600);
 await p.getByRole("button", { name: "Import sheet", exact: true }).click().catch(() => {});
