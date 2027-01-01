@@ -249,9 +249,9 @@ $fn$;
 REVOKE ALL ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) TO authenticated;
 
-DROP POLICY IF EXISTS machine_select_store_desk ON public.machine_log;
-DROP POLICY IF EXISTS handover_events_select_store_desk ON public.handover_events;
-DROP POLICY IF EXISTS pending_handover_items_select_store_desk ON public.pending_handover_items;
+DROP POLICY IF EXISTS machine_log_store_read ON public.machine_log;
+DROP POLICY IF EXISTS handover_events_store_read ON public.handover_events;
+DROP POLICY IF EXISTS pending_handover_items_store_read ON public.pending_handover_items;
 DROP FUNCTION IF EXISTS public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text);
 DROP FUNCTION IF EXISTS public.store_part_serial_editor();
 

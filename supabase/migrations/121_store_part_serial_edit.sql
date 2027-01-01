@@ -28,8 +28,10 @@
 --    in Assembly / Mechanical / ... or its hand-overs (machine_select / handover_events_select_authenticated are
 --    department-scoped), so an Assembled rack machine showed EMPTY in the Production Rack View and the store desk
 --    tiles were empty. Three NEW permissive SELECT-only policies for a store_part_serial_editor() caller:
---      machine_select_store_desk ON machine_log, handover_events_select_store_desk ON handover_events,
---      pending_handover_items_select_store_desk ON pending_handover_items (receipts follow through their own policy).
+--      machine_log_store_read ON machine_log, handover_events_store_read ON handover_events,
+--      pending_handover_items_store_read ON pending_handover_items (receipts follow through their own policy);
+--    USING has_permission('outward','bom') AND (has_permission('inward','submit') OR 'Stores' in my_departments()) —
+--    the same names / expression the owner's emergency fix put on Live at 12:33 (this file re-creates them).
 --    READ ONLY: no INSERT / UPDATE / DELETE policy is added or changed; every existing policy is left as it is.
 --    This is an RLS change (CLAUDE.md §5) — it needs the owner's / a human review before it is applied.
 -- NOT changed: change_machine_serial (the machine's MAIN serial, BOM, identity) stays
@@ -364,14 +366,19 @@ REVOKE ALL ON FUNCTION public.store_raise_pending_item(bigint, text, text, text,
 GRANT EXECUTE ON FUNCTION public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text) TO authenticated;
 
 -- 4. Read access for the store desk (see the header). SELECT only; OR-ed with the existing policies.
-DROP POLICY IF EXISTS machine_select_store_desk ON public.machine_log;
-CREATE POLICY machine_select_store_desk ON public.machine_log
-  FOR SELECT TO authenticated USING ((SELECT public.store_part_serial_editor()));
-DROP POLICY IF EXISTS handover_events_select_store_desk ON public.handover_events;
-CREATE POLICY handover_events_select_store_desk ON public.handover_events
-  FOR SELECT TO authenticated USING ((SELECT public.store_part_serial_editor()));
-DROP POLICY IF EXISTS pending_handover_items_select_store_desk ON public.pending_handover_items;
-CREATE POLICY pending_handover_items_select_store_desk ON public.pending_handover_items
-  FOR SELECT TO authenticated USING ((SELECT public.store_part_serial_editor()));
+-- Same names and expression as the emergency fix applied on Live on 2027-01-01 12:33 (owner), so this file is
+-- idempotent there: DROP IF EXISTS, then CREATE.
+DROP POLICY IF EXISTS machine_log_store_read ON public.machine_log;
+CREATE POLICY machine_log_store_read ON public.machine_log
+  FOR SELECT TO authenticated
+  USING (public.has_permission('outward','bom') AND (public.has_permission('inward','submit') OR 'Stores' = ANY(public.my_departments())));
+DROP POLICY IF EXISTS handover_events_store_read ON public.handover_events;
+CREATE POLICY handover_events_store_read ON public.handover_events
+  FOR SELECT TO authenticated
+  USING (public.has_permission('outward','bom') AND (public.has_permission('inward','submit') OR 'Stores' = ANY(public.my_departments())));
+DROP POLICY IF EXISTS pending_handover_items_store_read ON public.pending_handover_items;
+CREATE POLICY pending_handover_items_store_read ON public.pending_handover_items
+  FOR SELECT TO authenticated
+  USING (public.has_permission('outward','bom') AND (public.has_permission('inward','submit') OR 'Stores' = ANY(public.my_departments())));
 
 COMMIT;
