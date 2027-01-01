@@ -1983,3 +1983,7 @@ name (`handleSave`, `handleDelete`, `handleSubmit`…); the sections above say w
 | `UserManagementPage` | `src/modules/users-roles/UserManagementPage.jsx:31` |
 | `VendorsPage` | `src/modules/vendors/VendorsPage.jsx:21` |
 | `WhatsAppPage` | `src/modules/whatsapp/WhatsAppPage.jsx:25` |
+
+* **Item Master — no Export / Import for a store login** (2027-01-01, owner 09:57 "स्टोर वाले से ऑथोरिटी ले लो कि वो इंपोर्ट एक्सपोर्ट नहीं कर सकता है"):
+  `src/modules/item-master/itemMasterAccess.js` `itemMasterTransferAllowed(canDo)` hides the Export and Import Items buttons for a
+  login that issues BOMs but cannot approve purchases or add items. Every other login keeps them. Test: `tests/storeNoItemExport.test.mjs`.
