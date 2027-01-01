@@ -31,6 +31,7 @@ import { itemMasterTransferAllowed } from "./itemMasterAccess.js";
 import { importWithReload } from "../../utils/lazyImport.js";
 import { createItemImportHandlers } from "./importHandlers.js";
 // 2027-01-01 (owner 15:16–15:37): Admin "Export sheet" / "Import sheet" — own lazy chunk, loaded on first tap.
+const isLiveSheetHold = () => { try { return String(import.meta.env.VITE_SUPABASE_URL || "").includes("nwjlbrwqwdmrijnqeojy"); } catch { return false; } };   // ERP LIVE Supabase ref
 const ItemSheetDialog = lazy(() => importWithReload(() => import("./ItemSheetIO.jsx")));
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
@@ -464,8 +465,11 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const [showClearDemo, setShowClearDemo] = useState(false);
   const [sheetDialog,   setSheetDialog]   = useState(null);   // "export" | "import" (Admin sheet import / export)
   // 2027-01-01 (owner 15:16–15:37): Admin sheet import / export writes (own in-flight lock; DB 122 checks the role again).
-  const { handleApplyItemImport, handleUndoItemImport, handleListItemImports, itemSheetAllowed } =
+  const { handleApplyItemImport, handleUndoItemImport, handleListItemImports, itemSheetAllowed: itemSheetRoleAllowed } =
     createItemImportHandlers({ canDo, currentUser, items, logAudit: onLogAudit, setItems, setArchivedItems });
+  // 2027-01-01 18:43 (owner 17:43 "import excel live me mat dalo abhi me check karunga khud"): the sheet Import / Export
+  // stays OFF on the ERP LIVE build until the owner approves it (Live also has no migration 122 yet). Trial + local keep it.
+  const itemSheetAllowed = itemSheetRoleAllowed && !isLiveSheetHold();
   const [toast,         setToast]         = useState(null);
   const [lastAddedCode, setLastAddedCode] = useState(null);
   const [selectedItem,  setSelectedItem]  = useState(null);
