@@ -49,12 +49,13 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'Hand-over % not found', p_handover_id USING ERRCODE = 'P0002';
   END IF;
-  IF NOT (
+  -- COALESCE: fail closed. "x = ANY(arr)" is NULL (not false) when arr holds a NULL and x is not in it.
+  IF NOT COALESCE((
        (public.eff_dept(h.to_department) = ANY (public.my_departments()) AND public.has_permission('machines', 'accept'))
     OR public.has_permission('machines', 'release')
     OR public.has_permission('machines', 'configDept')
     OR EXISTS (SELECT 1 FROM public.users WHERE id = v_uid AND status = 'active' AND role_key IN ('super_admin', 'Admin'))
-  ) THEN
+  ), false) THEN
     RAISE EXCEPTION 'Only the % department can take this machine from the rack', h.to_department USING ERRCODE = '42501';
   END IF;
   IF h.status IS DISTINCT FROM 'pending' OR h.release_required IS NOT TRUE OR h.released_at IS NOT NULL THEN

@@ -29,7 +29,8 @@ END $$;
 \set ELE  '''e0000000-0000-0000-0000-000000000006'''
 \set OFF  '''e0000000-0000-0000-0000-000000000007'''
 \set STO  '''e0000000-0000-0000-0000-000000000008'''
-INSERT INTO auth.users (id, email) VALUES (:SA,'sa@t'),(:PH,'ph@t'),(:ASM,'asm@t'),(:MEC,'mec@t'),(:MEC2,'mec2@t'),(:ELE,'ele@t'),(:OFF,'off@t'),(:STO,'sto@t');
+\set NUL  '''e0000000-0000-0000-0000-000000000009'''
+INSERT INTO auth.users (id, email) VALUES (:SA,'sa@t'),(:PH,'ph@t'),(:ASM,'asm@t'),(:MEC,'mec@t'),(:MEC2,'mec2@t'),(:ELE,'ele@t'),(:OFF,'off@t'),(:STO,'sto@t'),(:NUL,'nul@t');
 UPDATE public.users SET role_key='super_admin',     status='active' WHERE id=:SA;
 UPDATE public.users SET role_key='Production Head', status='active', departments='{}' WHERE id=:PH;
 UPDATE public.users SET role_key='dept_staff',      status='active', departments='{Assembly}' WHERE id=:ASM;
@@ -38,6 +39,7 @@ UPDATE public.users SET role_key='dept_staff',      status='active', departments
 UPDATE public.users SET role_key='dept_staff',      status='active', departments='{Electrical}' WHERE id=:ELE;
 UPDATE public.users SET role_key='dept_staff',      status='disabled', departments='{Mechanical}' WHERE id=:OFF;
 UPDATE public.users SET role_key='Store Manager',   status='active', departments='{}' WHERE id=:STO;
+UPDATE public.users SET role_key='dept_staff',      status='active', departments=ARRAY[NULL,'Electrical']::text[] WHERE id=:NUL;
 
 -- Machines assembled and put back on their rack (Assembly → Mechanical, waiting for release).
 INSERT INTO public.machine_log (id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department,rack_slot) VALUES
@@ -68,6 +70,7 @@ SELECT pg_temp.chk('Electrical staff (not the receiving department) is refused',
 SELECT pg_temp.chk('Assembly staff (the sender) is refused', pg_temp.take(:ASM, 11910) LIKE 'ERR 42501');
 SELECT pg_temp.chk('a disabled Mechanical login is refused', pg_temp.take(:OFF, 11910) LIKE 'ERR 42501');
 SELECT pg_temp.chk('a store keeper is refused', pg_temp.take(:STO, 11910) LIKE 'ERR 42501');
+SELECT pg_temp.chk('a login whose departments hold a NULL entry (not Mechanical) is refused — fails closed', pg_temp.take(:NUL, 11910) LIKE 'ERR 42501');
 SELECT pg_temp.chk('a machine ON HOLD is refused', pg_temp.take(:MEC, 11930) LIKE 'ERR 42501');
 SELECT pg_temp.chk('a hand-over that does not need a rack release is refused', pg_temp.take(:MEC, 11940) LIKE 'ERR 22023');
 SELECT pg_temp.chk('an unknown hand-over is refused', pg_temp.take(:MEC, 999999) LIKE 'ERR P0002');
