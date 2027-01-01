@@ -8,9 +8,9 @@
 //  b. six tiles Rack · Assembly · Mechanical · Electrical · Trial · Ready with counts; tap Mechanical → its machines with
 //     where / now / open jobs (who raised, for whom); Electrical shows the hold reason; Rack shows the rack machine.
 //  c. Serials opens the existing serial sheet; the store corrects a PART serial (owner 10:34), audit "by Stores"; no main-serial edit.
-//  d. Add pending: this login is refused by the database → no button, the reason shows. With an unscoped store role
-//     (Change stage ON — the database accepts it) Add pending opens Report an issue raised from Stores; it saves a job
-//     for Mechanical (1366) / Stores (390) and it shows in I raised. No button on the held machine.
+//  d. Add pending for the store (DB 121 store_raise_pending_item — no Change stage, no RLS change): opens Report an issue
+//     raised from Stores, saves a job for Mechanical (1366) / Stores (390), shows in I raised; an unscoped store role too;
+//     no button on the held machine.
 //  e. no production button; no sideways scroll; every new control >= 44 px; text >= 12 px; layout shift of the
 //     store desk <= 0.02; no page errors.
 // SHOT_DIR=dir saves screenshots; VIDEO_DIR=dir records the 390 run.
@@ -121,9 +121,18 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   ok(`${W}: b. open jobs with for whom + who raised`, mrows.some((r) => r.id === "1" && /Open jobs: 3/.test(r.t) && /Belt guard rattles/.test(r.t) && /For Mechanical · From Trial/.test(r.t)));
   ok(`${W}: b. Issue for the part in stock on the machine row`, await p.locator('[data-store-machine="1"] [data-store-machine-issue="31"]').isVisible());
   await shot(p, `store-desk-mechanical-${W}`, '[data-store-dept-open="Mechanical"]');
-  // d. Add pending refused for this login
-  ok(`${W}: d. no Add pending (database refuses this login) — the reason shows`, (await p.locator("[data-store-add-pending]").count()) === 0 && /Add pending is off for this login — ask an admin\./.test(await p.locator("[data-store-add-pending-off]").first().innerText().catch(() => "")));
-  // c. serials: view + correct PART serials (owner 10:34; local mode = the app's rule, DB 119 on Supabase), never the main serial
+  // d. Add pending for the store login (DB 121 store_raise_pending_item; local mode = the local insert)
+  ok(`${W}: d. Add pending shows for the store (no Change stage needed)`, await p.locator('[data-store-add-pending="1"]').isVisible() && (await p.locator("[data-store-add-pending-off]").count()) === 0);
+  await p.locator('[data-store-add-pending="1"]').click(); await settle(p, 800);
+  ok(`${W}: d. the existing Report an issue popup opens`, await p.locator("#mt-raise-title").isVisible().catch(() => false));
+  const to = W < 768 ? "Stores" : "Mechanical";
+  await p.locator("#raise-desc").fill(`Store job ${W}`); await p.locator("#raise-dept").selectOption(to);
+  await p.locator("[data-raise-send]").click(); await settle(p, 1200);
+  const sj = (await jobsLS(p)).find((x) => x.description === `Store job ${W}`);
+  ok(`${W}: d. store job saved for ${to}, raised from Stores by the store`, !!sj && sj.assignedDepartment === to && sj.raisedInDepartment === "Stores" && String(sj.raisedBy) === "u_store", JSON.stringify(sj && { a: sj.assignedDepartment, r: sj.raisedInDepartment, by: sj.raisedBy }));
+  await p.locator('[data-store-dept="Mechanical"]').click(); await settle(p, 300);
+  if (!(await p.locator('[data-store-dept-list="Mechanical"]').isVisible().catch(() => false))) { await p.locator('[data-store-dept="Mechanical"]').click(); await settle(p, 300); }
+  // c. serials: view + correct PART serials (owner 10:34; local mode = the app's rule, DB 121 on Supabase), never the main serial
   const sbtn = p.locator('[data-store-serials="1"] [data-machine-serials-btn]');
   ok(`${W}: c. Serials button on SN-101`, await sbtn.isVisible().catch(() => false));
   if (await sbtn.isVisible().catch(() => false)) {

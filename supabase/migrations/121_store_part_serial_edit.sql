@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- 119 — The store may correct / add PART serial numbers (critical parts)
+-- 121 — The store may correct / add PART serial numbers (critical parts) and add a pending job
 -- ════════════════════════════════════════════════════════════════════════════
 -- Owner, chat 2027-01-01 10:34: "सीरियल भी देख सकना चाहिए वो ... तो सीरियल में एडिट भी कर सकना
 -- चाहिए। ठीक है, वो पुराने गलत डाले थे ना, वो नए वाले उनसे डलवाऊंगा तो वो भी कर सकना चाहिए।"
@@ -14,20 +14,29 @@
 --    caller check also lets a store_part_serial_editor() in. Every duplicate rule
 --    (critical_serial_holder / the 084 checks), the stale-screen check, the reason rule
 --    and the audit row stay; the audit line names "Stores" for a store login.
+-- 3. store_raise_pending_item(...)  NEW (owner 2027-01-01 09:54: "ऐड पेंडिंग और जो काम बाकी वो दिखेंगे"). The store
+--    desk's Add pending: inserts ONE open pending job on a machine for the caller who passes
+--    store_part_serial_editor() (active; outward.bom AND inward.submit / Stores department). raised_by =
+--    the caller, raised_in_department = 'Stores', no hand-over id; kind fault / owed only; assigned to
+--    Assembly / Mechanical / Electrical / Trial / Stores; the machine must exist, be active (not Ready,
+--    completed or dispatched) and not ON HOLD (the app's refuseIfHeld rule). Description required
+--    (1000 chars at most), qty >= 0. Returns the new row (jsonb). The app writes its usual
+--    pending_item_raised audit row after it, as for every other job. The RLS insert policies are NOT
+--    changed: this is the only new way in, and only for a Stores-side login.
 -- NOT changed: change_machine_serial (the machine's MAIN serial, BOM, identity) stays
 -- Admin / Super Admin only; machine_log_update_guard is untouched.
--- Additive: one new function + two function bodies replaced. No table, policy or trigger
+-- Additive: two new functions + two function bodies replaced. No table, policy or trigger
 -- change; no row is changed by applying this file.
 -- Guard: aborts, applying nothing, when 103 is not applied (critical_serial_holder missing).
--- Rollback (documentation only, never run): 119_store_part_serial_edit_rollback.sql
--- Tests: tests/db/119_store_part_serial_edit_tests.sql, tests/storeDeskDepts.test.mjs
+-- Rollback (documentation only, never run): 121_store_part_serial_edit_rollback.sql
+-- Tests: tests/db/121_store_part_serial_edit_tests.sql, tests/storeDeskDepts.test.mjs
 -- ════════════════════════════════════════════════════════════════════════════
 BEGIN;
 
 DO $$
 BEGIN
   IF to_regprocedure('public.critical_serial_holder(text,text)') IS NULL THEN
-    RAISE EXCEPTION '119 aborted: migration 103 is not applied (critical_serial_holder missing) — nothing was applied.';
+    RAISE EXCEPTION '121 aborted: migration 103 is not applied (critical_serial_holder missing) — nothing was applied.';
   END IF;
 END $$;
 
@@ -288,5 +297,61 @@ END;
 $fn$;
 REVOKE ALL ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) TO authenticated;
+
+-- 3. The store desk's Add pending (see the header).
+CREATE OR REPLACE FUNCTION public.store_raise_pending_item(
+  p_machine_id          bigint,
+  p_description         text,
+  p_assigned_department text,
+  p_kind                text    DEFAULT 'fault',
+  p_item_code           text    DEFAULT NULL,
+  p_item_name           text    DEFAULT NULL,
+  p_qty                 numeric DEFAULT NULL,
+  p_reason              text    DEFAULT NULL
+) RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_temp
+AS $fn$
+DECLARE
+  v_uid  uuid := auth.uid();
+  v_m    record;
+  v_desc text := btrim(coalesce(p_description, ''));
+  v_to   text := btrim(coalesce(p_assigned_department, ''));
+  v_kind text := coalesce(nullif(btrim(coalesce(p_kind, '')), ''), 'fault');
+  v_row  public.pending_handover_items;
+BEGIN
+  IF v_uid IS NULL THEN RAISE EXCEPTION 'Not authenticated' USING ERRCODE = '42501'; END IF;
+  IF NOT public.store_part_serial_editor() THEN
+    RAISE EXCEPTION 'Only the store can add a pending job from the store desk' USING ERRCODE = '42501';
+  END IF;
+  IF v_desc = '' THEN RAISE EXCEPTION 'Describe the issue.' USING ERRCODE = '22023'; END IF;
+  IF length(v_desc) > 1000 THEN RAISE EXCEPTION 'The description is too long (1000 characters at most)' USING ERRCODE = '22023'; END IF;
+  IF v_kind NOT IN ('fault', 'owed') THEN RAISE EXCEPTION 'Unknown job kind' USING ERRCODE = '22023'; END IF;
+  IF v_to NOT IN ('Assembly', 'Mechanical', 'Electrical', 'Trial', 'Stores') THEN
+    RAISE EXCEPTION 'Choose the department that must do it.' USING ERRCODE = '22023';
+  END IF;
+  IF p_qty IS NOT NULL AND p_qty < 0 THEN RAISE EXCEPTION 'Quantity cannot be negative' USING ERRCODE = '22023'; END IF;
+
+  SELECT id, status, stage, hold_active INTO v_m FROM public.machine_log WHERE id = p_machine_id;
+  IF v_m.id IS NULL THEN RAISE EXCEPTION 'Machine not found' USING ERRCODE = 'P0002'; END IF;
+  IF coalesce(v_m.status, 'active') <> 'active' OR v_m.stage = 'Ready' THEN
+    RAISE EXCEPTION 'This machine is finished — no new job can be added' USING ERRCODE = '22023';
+  END IF;
+  IF coalesce(v_m.hold_active, false) THEN
+    RAISE EXCEPTION 'This machine is ON HOLD — release the hold first' USING ERRCODE = '22023';
+  END IF;
+
+  INSERT INTO public.pending_handover_items
+    (machine_id, raised_in_handover_id, raised_in_department, raised_by, description, assigned_department, kind, item_code, item_name, qty, reason)
+  VALUES
+    (v_m.id, NULL, 'Stores', v_uid, v_desc, v_to, v_kind,
+     nullif(btrim(coalesce(p_item_code, '')), ''), nullif(btrim(coalesce(p_item_name, '')), ''), p_qty, nullif(btrim(coalesce(p_reason, '')), ''))
+  RETURNING * INTO v_row;
+  RETURN to_jsonb(v_row);
+END;
+$fn$;
+REVOKE ALL ON FUNCTION public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text) TO authenticated;
 
 COMMIT;

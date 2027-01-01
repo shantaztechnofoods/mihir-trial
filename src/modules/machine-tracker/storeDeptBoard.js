@@ -93,10 +93,12 @@ export function storeMachineState({ m, tile = "", handovers = [], isLate = () =>
 // May this login add a pending job on this machine from the store desk? Mirrors the database insert policies
 // (pending_handover_items_insert: machines.accept + machine in scope; _insert_outward, migration 077: outward.bom +
 // unscoped caller or machine in my departments). A store-desk login has no department and no accept, so only an
-// unscoped one (machines updateStage / configDept / release — dbUnscopedBy) passes. A held machine refuses it in the
-// handler (refuseIfHeld). Returns { ok, reason } — the reason is shown instead of the button.
-export function storeAddPendingState({ machine = null, allowed = false, hasHandler = false } = {}) {
-  if (!hasHandler || !allowed) return { ok: false, reason: "Add pending is off for this login — ask an admin." };
+// unscoped one (machines updateStage / configDept / release — dbUnscopedBy) passes those policies. 2027-01-01: a
+// Stores-side login (isStorePartSerialEditor) also passes through store_raise_pending_item (migration 121) once the
+// database answers yes (allowed is worked out by StoreDeskMore). A held machine refuses it in the handler (refuseIfHeld)
+// and in that function. Returns { ok, reason } — the reason is shown instead of the button.
+export function storeAddPendingState({ machine = null, allowed = false, hasHandler = false, offReason = "" } = {}) {
+  if (!hasHandler || !allowed) return { ok: false, reason: offReason || "Add pending is off for this login — ask an admin." };
   if (!machine || machine.status === "completed" || machine.stage === "Ready") return { ok: false, reason: "" };
   if (machine.holdActive) return { ok: false, reason: "On hold — no new job until the hold is released." };
   return { ok: true, reason: "" };

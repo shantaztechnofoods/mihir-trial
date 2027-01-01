@@ -14,12 +14,12 @@ import { sameId } from "../../utils/sameId.js";   // 2026-12-14 (owner 17:58): o
 import { isSupabaseEnabled } from "../../config/env.js";
 import { getAuditLog } from "../../auth/auditStore.js";
 import { correctCriticalSerial, addCriticalSerial, changeMachineSerial } from "../../stores/outwardStore.js";
-import { isStorePartSerialEditor } from "./storePartSerials.js";   // 2027-01-01 (owner 10:34): the store corrects / adds PART serials (DB 119)
+import { isStorePartSerialEditor } from "./storePartSerials.js";   // 2027-01-01 (owner 10:34): the store corrects / adds PART serials (DB 121)
 import { locateSerial, findSerialElsewhere, serialCorrectionError, applyOutwardSerialFix, applyPendingSerialFix, canEditMachineSerials, serialAddTarget, serialAddError, applyOutwardSerialAdd, machineSerialError, machineSerialClash, applyMachineSerialChange } from "./rackSerials.js";
 
 export function createSerialCorrectionHandler(shell) {
   const { currentUser, machineLog, outwardLog, pendingHandoverItems, setOutwardLog, setPendingHandoverItems, logAudit, items = {}, pendingLog = [], setMachineLog, setPendingLog } = shell;
-  const byWho = currentUser?.role === "super_admin" ? "Super Admin" : currentUser?.role === "Admin" ? "Admin" : "Stores";   // 2026-12-14 11:49 IST (owner): Admin too (DB 103); 2027-01-01 10:34 the store (DB 119)
+  const byWho = currentUser?.role === "super_admin" ? "Super Admin" : currentUser?.role === "Admin" ? "Admin" : "Stores";   // 2026-12-14 11:49 IST (owner): Admin too (DB 103); 2027-01-01 10:34 the store (DB 121)
   const canPartSerials = () => canEditMachineSerials(currentUser) || isStorePartSerialEditor(currentUser, shell.canDo);   // PART serials only — the main serial stays Admin / Super Admin
 
   const handleCorrectCriticalSerial = async ({ machineId, itemCode, itemName = "", oldSerial, newSerial, reason, reasonKind = "" }) => {

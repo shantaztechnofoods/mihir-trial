@@ -1,9 +1,9 @@
--- Tests for migration 119: the store may correct / add PART serial numbers (owner 2027-01-01 10:34
+-- Tests for migration 121: the store may correct / add PART serial numbers and add a pending job (store_raise_pending_item) (owner 2027-01-01 10:34
 -- "सीरियल में एडिट भी कर सकना चाहिए ... वो पुराने गलत डाले थे ना, वो नए वाले उनसे डलवाऊंगा"). Runs against a
--- database built with 001..119:
---   ERP_TEST_DB=erp_t119 bash tests/db/build_local_db.sh 119
---   su postgres -c "psql -q -d erp_t119 -f tests/db/119_store_part_serial_edit_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'
--- On a 118 build the Store checks fail (store refused, store_part_serial_editor missing).
+-- database built with 001..121:
+--   ERP_TEST_DB=erp_t121 bash tests/db/build_local_db.sh 121
+--   su postgres -c "psql -q -d erp_t121 -f tests/db/121_store_part_serial_edit_tests.sql" 2>&1 | grep -E 'FAIL|PASSED|FAILED'
+-- On a 120 build the Store checks fail (store refused, store_part_serial_editor missing).
 \set ON_ERROR_STOP off
 \pset format unaligned
 \pset tuples_only on
@@ -92,5 +92,26 @@ SELECT pg_temp.chk('store cannot change the machine main serial (42501)', pg_tem
 SELECT pg_temp.chk('main serial unchanged', (SELECT serial_no='SN-M20-1401' FROM public.machine_log WHERE id=401));
 SELECT pg_temp.chk('store cannot write machine_log.serial_no directly', pg_temp.as_user(:SH,$q$UPDATE public.machine_log SET serial_no='SN-X' WHERE id=401$q$) <> '00000' OR (SELECT serial_no='SN-M20-1401' FROM public.machine_log WHERE id=401));
 SELECT pg_temp.chk('stock never touched', (SELECT sm = (SELECT count(*) FROM public.stock_movements) AND plc = (SELECT stock FROM public.items WHERE code='PLC-9') FROM before_cnt));
+
+-- ── 4. store_raise_pending_item: the store desk's Add pending (owner 09:54 "ऐड पेंडिंग") ─────────────────────
+INSERT INTO public.machine_log (id,issue_id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department,hold_active,hold_reason) VALUES
+ (403,9403,'M-20','K','SN-M20-1403','Electrical','active',current_date,'[]','Electrical',true,'motor bracket');
+SELECT pg_temp.chk('store adds a pending job for Mechanical', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(401,'Tighten the belt guard','Mechanical')$q$) = '00000');
+SELECT pg_temp.chk('row: open, raised in Stores by the store, fault, no hand-over', (SELECT status='open' AND raised_in_department='Stores' AND raised_by=:SH::uuid AND kind='fault' AND raised_in_handover_id IS NULL AND assigned_department='Mechanical' FROM public.pending_handover_items WHERE description='Tighten the belt guard'));
+SELECT pg_temp.chk('store adds an owed part for Stores with code / qty / reason', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(401,'Cover plate missing','Stores','owed','PLC-9','PLC unit',1,'not in store')$q$) = '00000');
+SELECT pg_temp.chk('owed row keeps the part fields', (SELECT kind='owed' AND item_code='PLC-9' AND item_name='PLC unit' AND qty=1 AND reason='not in store' FROM public.pending_handover_items WHERE description='Cover plate missing'));
+SELECT pg_temp.chk('Production refused (42501) — 077 gap stays closed', pg_temp.as_user(:PRD,$q$SELECT public.store_raise_pending_item(401,'x job','Mechanical')$q$) LIKE '42501%');
+SELECT pg_temp.chk('Purchase refused (42501)', pg_temp.as_user(:PUR,$q$SELECT public.store_raise_pending_item(401,'x job','Mechanical')$q$) LIKE '42501%');
+SELECT pg_temp.chk('disabled store refused (42501)', pg_temp.as_user(:DIS,$q$SELECT public.store_raise_pending_item(401,'x job','Mechanical')$q$) LIKE '42501%');
+SELECT pg_temp.chk('anon cannot call it (42501)', pg_temp.as_anon($q$SELECT public.store_raise_pending_item(401,'x job','Mechanical')$q$) = '42501');
+SELECT pg_temp.chk('Ready machine refused', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(402,'x job','Mechanical')$q$) LIKE '22023%');
+SELECT pg_temp.chk('held machine refused', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(403,'x job','Electrical')$q$) LIKE '22023%');
+SELECT pg_temp.chk('unknown machine refused', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(999,'x job','Electrical')$q$) LIKE 'P0002%');
+SELECT pg_temp.chk('bad department refused', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(401,'x job','Ready')$q$) LIKE '22023%');
+SELECT pg_temp.chk('bad kind refused', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(401,'x job','Mechanical','resolved')$q$) LIKE '22023%');
+SELECT pg_temp.chk('empty description refused', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(401,'   ','Mechanical')$q$) LIKE '22023%');
+SELECT pg_temp.chk('negative qty refused', pg_temp.as_user(:SH,$q$SELECT public.store_raise_pending_item(401,'x job','Stores','owed','PLC-9','PLC unit',-1,'')$q$) LIKE '22023%');
+SELECT pg_temp.chk('RLS unchanged: the store still cannot insert a fault row directly', pg_temp.as_user(:SH,$q$INSERT INTO public.pending_handover_items (machine_id, raised_in_department, raised_by, description, assigned_department, kind) VALUES (401,'Stores','b1190000-0000-0000-0000-000000000005','direct try','Mechanical','fault')$q$) <> '00000');
+SELECT pg_temp.chk('only the 2 store jobs were written', (SELECT count(*) = 2 FROM public.pending_handover_items WHERE machine_id IN (401,402,403)));
 
 SELECT CASE WHEN bool_and(ok) THEN 'ALL ' || count(*) || ' PASSED' ELSE 'FAILED: ' || string_agg(name, ' | ') FILTER (WHERE NOT ok) END FROM t_results;

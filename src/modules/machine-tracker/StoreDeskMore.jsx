@@ -9,7 +9,7 @@
 //   Machines by department — one tile per department (Rack, Assembly, Mechanical, Electrical, Trial, Ready) with
 //     working / to accept / on hold / late and open parts; tap a tile to see its machines: where it is, what is
 //     happening (stage, how long, hold reason, late), its open jobs (who raised, for whom), Serials (the existing
-//     serial sheet; the store may correct / add PART serials when migration 119 allows it — owner 10:34 — never the
+//     serial sheet; the store may correct / add PART serials when migration 121 allows it — owner 10:34 — never the
 //     machine's main serial: no change handler is passed), Add pending (the existing Report an
 //     issue popup, only where the database accepts it — storeAddPendingState) and Issue now for a part in stock.
 // No accept, finish, hold, send or stage button. Loaded on demand together with StoreDeskView.jsx (storeDeskLazy.jsx),
@@ -106,16 +106,19 @@ export function StoreDeskMore({ machineLog = [], handovers = [], jobs = [], item
   isLate = () => false, timerOf = null, SerialsButton = null, serialData = null, canAddPending = false, onAddPending = null, onCorrectSerial = null, onAddSerial = null }) {
   const [pick, setPick] = useState(null);
   // 2027-01-01 (owner 10:34): the store corrects / adds PART serials in the same serial sheet (never the main serial:
-  // no onChangeMain). The database must allow it (migration 119, store_part_serial_editor); until it answers yes the
+  // no onChangeMain). The database must allow it (migration 121, store_part_serial_editor); until it answers yes the
   // sheet stays read-only, with a note when the database has not been updated.
-  const serialEditor = isStorePartSerialEditor(currentUser, canDo) && !!onCorrectSerial;
+  // The same migration (121) also lets a Stores-side login Add pending (store_raise_pending_item), so one answer
+  // from the database covers both.
+  const storeSide = isStorePartSerialEditor(currentUser, canDo);
+  const serialEditor = storeSide && !!onCorrectSerial;
   const [dbSerial, setDbSerial] = useState(undefined);
   useEffect(() => {
-    if (!serialEditor) return undefined;
+    if (!storeSide) return undefined;
     let on = true;
     storePartSerialEditReady().then((v) => { if (on) setDbSerial(v); });
     return () => { on = false; };
-  }, [serialEditor]);
+  }, [storeSide]);
   const serialEdit = serialEditor && dbSerial === true ? { onCorrect: onCorrectSerial, onAdd: onAddSerial } : {};
   const serialNote = !serialEditor || dbSerial === undefined || dbSerial === true ? ""
     : dbSerial === null ? "Serials are view only until the database is updated — ask the admin." : "Serials are view only for this login.";
@@ -126,7 +129,10 @@ export function StoreDeskMore({ machineLog = [], handovers = [], jobs = [], item
   const waitIds = useMemo(() => new Set(give.filter((r) => !r.ready).map((r) => String(r.jobId))), [give]);
   const canIssue = !!onIssue && canDo("outward", "bom");
   const canGive = !!onReceive && (canDo("inward", "submit") || canDo("outward", "bom"));
-  const loginAdd = storeAddPendingState({ machine: { status: "active" }, allowed: canAddPending, hasHandler: !!onAddPending });
+  const viaStore = storeSide && dbSerial === true;   // 2027-01-01: Add pending through DB 121 (no Change stage, no RLS change)
+  const addAllowed = canAddPending || viaStore;
+  const addOff = storeSide && dbSerial === null ? "Add pending is off until the database is updated — ask the admin." : "";
+  const loginAdd = storeAddPendingState({ machine: { status: "active" }, allowed: addAllowed, hasHandler: !!onAddPending, offReason: addOff });
   const shown = pick ? groups[pick] || [] : [];
   const waitLabel = (m) => storeDeskWaitLabel(m, handovers);
 
@@ -155,7 +161,7 @@ export function StoreDeskMore({ machineLog = [], handovers = [], jobs = [], item
                 {shown.map((m) => {
                   const st = storeMachineState({ m, tile: pick, handovers, isLate, timerOf });
                   const open = openJobsOf(m, jobs);
-                  const add = storeAddPendingState({ machine: m, allowed: canAddPending, hasHandler: !!onAddPending });
+                  const add = storeAddPendingState({ machine: m, allowed: addAllowed, hasHandler: !!onAddPending, offReason: addOff });
                   const ready = canIssue ? give.filter((r) => r.ready && sameId(r.machine.id, m.id)) : [];
                   return (
                     <li key={m.id} className="sdm-machine" data-store-machine={m.id}>
@@ -188,7 +194,7 @@ export function StoreDeskMore({ machineLog = [], handovers = [], jobs = [], item
                       )}
                       <div className="sdm-actions">
                         {SerialsButton && serialData && <span className="sdm-serials" data-store-serials={m.id}><SerialsButton machine={m} data={serialData} {...serialEdit} /></span>}
-                        {add.ok && <button type="button" className="parts-arrived__btn sdm-btn-add" data-store-add-pending={m.id} onClick={() => onAddPending(m)}>Add pending</button>}
+                        {add.ok && <button type="button" className="parts-arrived__btn sdm-btn-add" data-store-add-pending={m.id} onClick={() => onAddPending(m, { viaStore })}>Add pending</button>}
                         {!add.ok && loginAdd.ok && add.reason && <span className="sdm-note" data-store-add-pending-off={m.id}>{add.reason}</span>}
                         {ready.slice(0, 1).map((r) => (
                           <button key={r.key} type="button" data-store-machine-issue={r.jobId} className="parts-arrived__btn parts-arrived__btn--issue" onClick={() => jumpIssue(r.jobId)}>Issue {r.name} × {r.qty}</button>

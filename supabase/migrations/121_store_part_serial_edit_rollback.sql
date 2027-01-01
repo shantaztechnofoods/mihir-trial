@@ -1,5 +1,5 @@
--- 119 rollback — DOCUMENTATION ONLY, never run it yourself (CLAUDE.md §5): puts back the 103 bodies of
--- correct_critical_serial / add_critical_serial (Admin / Super Admin only) and drops store_part_serial_editor().
+-- 121 rollback — DOCUMENTATION ONLY, never run it yourself (CLAUDE.md §5): puts back the 103 bodies of
+-- correct_critical_serial / add_critical_serial (Admin / Super Admin only) and drops store_raise_pending_item() + store_part_serial_editor().
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.correct_critical_serial(
@@ -249,6 +249,7 @@ $fn$;
 REVOKE ALL ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) TO authenticated;
 
+DROP FUNCTION IF EXISTS public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text);
 DROP FUNCTION IF EXISTS public.store_part_serial_editor();
 
 COMMIT;

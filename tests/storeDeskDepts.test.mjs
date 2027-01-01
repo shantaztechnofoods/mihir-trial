@@ -108,7 +108,7 @@ test("source guards: no production action, read-only serials, own lazy chunk, Ad
   const more = read("src/modules/machine-tracker/StoreDeskMore.jsx");
   assert.ok(!/onAccept|onFinish|setHoldModal|onUpdateStage|Put on hold|Finish &|Accept into/.test(more), "no accept / finish / hold / stage on the store desk");
   assert.match(more, /<SerialsButton machine=\{m\} data=\{serialData\} \{\.\.\.serialEdit\} \/>/);
-  assert.match(more, /serialEditor && dbSerial === true \? \{ onCorrect: onCorrectSerial, onAdd: onAddSerial \} : \{\}/, "PART serials only when the database (119) says yes");
+  assert.match(more, /serialEditor && dbSerial === true \? \{ onCorrect: onCorrectSerial, onAdd: onAddSerial \} : \{\}/, "PART serials only when the database (121) says yes");
   assert.ok(!/onChangeMain/.test(more.replace(/\/\/.*$/gm, "")), "never the machine's main serial");
   assert.ok(!/from "\.\/MachinePage\.jsx"|from "\.\/RackCriticalSerials\.jsx"|from "\.\/index\.js"/.test(more), "never imports the Machine Tracker page chunk");
   const lazy = read("src/modules/machine-tracker/storeDeskLazy.jsx");
@@ -117,11 +117,12 @@ test("source guards: no production action, read-only serials, own lazy chunk, Ad
   assert.match(page, /SerialsButton=\{MachineSerialsButton\} serialData=/);
   assert.match(page, /canAddPending=\{dbUnscopedBy\(canDo\)\}/);
   assert.match(page, /onCorrectSerial=\{onCorrectCriticalSerial\} onAddSerial=\{onAddCriticalSerial\}/);
-  assert.match(page, /setRaiseModal\(\{ machine: m, from: "Stores" \}\)/);
+  assert.match(page, /setRaiseModal\(\{ machine: m, from: "Stores", viaStore: !!o\.viaStore \}\)/);
   const raise = read("src/modules/machine-tracker/RaiseIssueModal.jsx");
   assert.match(raise, /const from = raiseModal\.from \|\| here;/);
   assert.match(raise, /raisedInDepartment: from,/);
   assert.match(raise, /<AssigneeOptions here=\{from\} \/>/);
+  assert.match(raise, /\.\.\.\(raiseModal\.viaStore \? \{ viaStore: true \} : \{\}\)/);
   const view = read("src/modules/machine-tracker/StoreDeskView.jsx");
   assert.match(view, /<StoreToGive /, "To give stays on top");
   assert.match(view, /\{More && <More /);
@@ -139,20 +140,20 @@ test("store part-serial editor: Store Manager (outward.bom + inward.submit) yes;
   assert.equal(isStorePartSerialEditor(null, can({})), false);
 });
 
-test("serial handlers: correct / add accept the store; main serial stays admin-only; DB 119 probe + migration guard", () => {
+test("serial handlers: correct / add accept the store; main serial stays admin-only; DB 121 probe + migration guard", () => {
   const h = read("src/modules/machine-tracker/serialCorrection.js");
   assert.match(h, /const canPartSerials = \(\) => canEditMachineSerials\(currentUser\) \|\| isStorePartSerialEditor\(currentUser, shell\.canDo\);/);
   assert.equal((h.match(/if \(!canPartSerials\(\)\)/g) || []).length, 2, "correct + add");
   assert.match(h, /if \(!canEditMachineSerials\(currentUser\)\) return \{ success: false, error: "Only an Admin or Super Admin can change a machine serial number\." \};/);
   const st = read("src/stores/outwardStore.js");
   assert.match(st, /c\.rpc\("store_part_serial_editor"\)/);
-  const mig = read("supabase/migrations/119_store_part_serial_edit.sql");
+  const mig = read("supabase/migrations/121_store_part_serial_edit.sql");
   assert.match(mig, /AND NOT public\.store_part_serial_editor\(\)\) THEN/);
-  assert.equal((mig.match(/NOT public\.store_part_serial_editor\(\)/g) || []).length, 2, "correct + add only");
+  assert.equal((mig.match(/AND NOT public\.store_part_serial_editor\(\)\) THEN/g) || []).length, 2, "correct + add only (plus store_raise_pending_item's own check)");
   assert.ok(!/FUNCTION public\.change_machine_serial/.test(mig), "main serial function untouched");
   assert.match(mig, /critical_serial_holder\(v_code, v_new\)/, "duplicate rule kept");
-  assert.ok(fs.existsSync(new URL("../supabase/migrations/119_store_part_serial_edit_rollback.sql", import.meta.url)));
-  assert.ok(fs.existsSync(new URL("../tests/db/119_store_part_serial_edit_tests.sql", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../supabase/migrations/121_store_part_serial_edit_rollback.sql", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../tests/db/121_store_part_serial_edit_tests.sql", import.meta.url)));
 });
 
 test("serial handler (local mode): the store corrects a PART serial (audit by Stores); the main serial stays refused", async () => {
@@ -173,4 +174,28 @@ test("serial handler (local mode): the store corrects a PART serial (audit by St
   const prod = createSerialCorrectionHandler({ ...shell, currentUser: { role: "Production" }, canDo: (mm, a) => mm === "outward" && a === "bom" });
   const p = await prod.handleCorrectCriticalSerial({ machineId: 1, itemCode: "GBX", oldSerial: "GB-1", newSerial: "GB-2", reason: "typo by staff" });
   assert.equal(p.success, false, "Production (no inward.submit) still refused");
+});
+
+// 2027-01-01 (owner 09:54 "ऐड पेंडिंग"): the store's Add pending goes through store_raise_pending_item (DB 121), never a
+// Change stage grant or an RLS change; hidden with a reason until the database answers yes.
+test("store Add pending: DB 121 function, handler route, off-reason until the database is updated", () => {
+  assert.deepEqual(storeAddPendingState({ machine: machines[0], allowed: false, hasHandler: true, offReason: "Add pending is off until the database is updated — ask the admin." }),
+    { ok: false, reason: "Add pending is off until the database is updated — ask the admin." });
+  const more = read("src/modules/machine-tracker/StoreDeskMore.jsx");
+  assert.match(more, /const viaStore = storeSide && dbSerial === true;/);
+  assert.match(more, /const addAllowed = canAddPending \|\| viaStore;/);
+  assert.match(more, /onAddPending\(m, \{ viaStore \}\)/);
+  const h = read("src/modules/pending-jobs/handlers.js");
+  assert.match(h, /await \(viaStore \? storeRaisePendingItem : createPendingItem\)\(\{/);
+  const st = read("src/stores/pendingItemsStore.js");
+  assert.match(st, /c\.rpc\("store_raise_pending_item"/);
+  assert.match(st, /if \(!isSupabaseEnabled\(\)\) return createPendingItem\(\{ \.\.\.p, raisedInDepartment: "Stores" \}\);/);
+  const mig = read("supabase/migrations/121_store_part_serial_edit.sql");
+  assert.match(mig, /CREATE OR REPLACE FUNCTION public\.store_raise_pending_item\(/);
+  assert.match(mig, /IF NOT public\.store_part_serial_editor\(\) THEN\s+RAISE EXCEPTION 'Only the store can add a pending job/);
+  assert.match(mig, /SECURITY DEFINER\s+SET search_path = public, pg_temp\s+AS \$fn\$\s+DECLARE\s+v_uid  uuid := auth\.uid\(\);\s+v_m    record;/);
+  assert.match(mig, /v_kind NOT IN \('fault', 'owed'\)/);
+  assert.match(mig, /\(v_m\.id, NULL, 'Stores', v_uid,/);
+  assert.ok(!/ALTER POLICY|CREATE POLICY|DROP POLICY/.test(mig), "no RLS policy change");
+  assert.match(mig, /REVOKE ALL ON FUNCTION public\.store_raise_pending_item\(bigint, text, text, text, text, text, numeric, text\) FROM PUBLIC, anon;/);
 });

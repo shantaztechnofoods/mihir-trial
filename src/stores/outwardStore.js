@@ -196,8 +196,8 @@ export async function addCriticalSerial({ machineId, recordId, itemCode, newSeri
   return { success: true, result: data || null };
 }
 // 2027-01-01 (owner 10:34): may this login (the store) correct / add PART serials? Asks the database function
-// store_part_serial_editor (migration 119). true / false = the database answer; null = the function is missing
-// (119 not applied) or the call failed — the store desk then keeps the serial sheet read-only with a note.
+// store_part_serial_editor (migration 121). true / false = the database answer; null = the function is missing
+// (121 not applied) or the call failed — the store desk then keeps the serial sheet read-only with a note.
 // Local mode: true (the app's own rule, isStorePartSerialEditor, already decided).
 export async function storePartSerialEditReady() {
   if (!isSupabaseEnabled()) return true;

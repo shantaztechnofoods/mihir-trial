@@ -34,6 +34,7 @@ export function RaiseIssueModal({ raiseModal, setRaiseModal, raiseText, setRaise
             machineId: m.id, description: desc,
             assignedDepartment: raiseDept, raisedInDepartment: from,
             itemCode: part.itemCode || "", itemName: part.itemName || "", qty: part.qty ?? null, reason: part.reason || "",
+            ...(raiseModal.viaStore ? { viaStore: true } : {}),   // 2027-01-01: the store desk's Add pending (DB 121)
           });
           setRaiseBusy(false);
           if (r && r.success === false) { setRaiseErr(r.error || "Could not save the issue."); return; }
