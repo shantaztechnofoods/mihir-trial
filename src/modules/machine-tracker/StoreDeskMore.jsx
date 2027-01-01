@@ -9,16 +9,19 @@
 //   Machines by department — one tile per department (Rack, Assembly, Mechanical, Electrical, Trial, Ready) with
 //     working / to accept / on hold / late and open parts; tap a tile to see its machines: where it is, what is
 //     happening (stage, how long, hold reason, late), its open jobs (who raised, for whom), Serials (the existing
-//     serial sheet, read-only: no correct / add / change handler is passed), Add pending (the existing Report an
+//     serial sheet; the store may correct / add PART serials when migration 119 allows it — owner 10:34 — never the
+//     machine's main serial: no change handler is passed), Add pending (the existing Report an
 //     issue popup, only where the database accepts it — storeAddPendingState) and Issue now for a part in stock.
 // No accept, finish, hold, send or stage button. Loaded on demand together with StoreDeskView.jsx (storeDeskLazy.jsx),
 // so the store desk and Machine Tracker chunks stay inside their size budgets and nothing shifts when it appears.
 // Components of the Machine Tracker page chunk (the serial sheet) come in as props, so this chunk never imports it.
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { jobByLine, jobForText, workToComplete } from "../pending-jobs/index.js";
 import { storeToGiveList } from "../pending-stock/index.js";
 import { storeDeskWaitLabel } from "./storeDeskRows.js";
 import { STORE_BOARD_DEPTS, storeBoardGroups, storeTileCounts, storeMachineState, storeAddPendingState, storeWorkAction, openJobsOf, isPartJob } from "./storeDeptBoard.js";
+import { isStorePartSerialEditor } from "./storePartSerials.js";
+import { storePartSerialEditReady } from "../../stores/outwardStore.js";
 import "./storeDeskMore.css";
 
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
@@ -100,8 +103,22 @@ function Tile({ d, c, on, onPick }) {
 }
 
 export function StoreDeskMore({ machineLog = [], handovers = [], jobs = [], items = {}, canDo = () => false, users = [], currentUser = null, onIssue = null, onReceive = null,
-  isLate = () => false, timerOf = null, SerialsButton = null, serialData = null, canAddPending = false, onAddPending = null }) {
+  isLate = () => false, timerOf = null, SerialsButton = null, serialData = null, canAddPending = false, onAddPending = null, onCorrectSerial = null, onAddSerial = null }) {
   const [pick, setPick] = useState(null);
+  // 2027-01-01 (owner 10:34): the store corrects / adds PART serials in the same serial sheet (never the main serial:
+  // no onChangeMain). The database must allow it (migration 119, store_part_serial_editor); until it answers yes the
+  // sheet stays read-only, with a note when the database has not been updated.
+  const serialEditor = isStorePartSerialEditor(currentUser, canDo) && !!onCorrectSerial;
+  const [dbSerial, setDbSerial] = useState(undefined);
+  useEffect(() => {
+    if (!serialEditor) return undefined;
+    let on = true;
+    storePartSerialEditReady().then((v) => { if (on) setDbSerial(v); });
+    return () => { on = false; };
+  }, [serialEditor]);
+  const serialEdit = serialEditor && dbSerial === true ? { onCorrect: onCorrectSerial, onAdd: onAddSerial } : {};
+  const serialNote = !serialEditor || dbSerial === undefined || dbSerial === true ? ""
+    : dbSerial === null ? "Serials are view only until the database is updated — ask the admin." : "Serials are view only for this login.";
   const groups = useMemo(() => storeBoardGroups({ machines: machineLog, handovers }), [machineLog, handovers]);
   const counts = useMemo(() => Object.fromEntries(STORE_BOARD_DEPTS.map((d) => [d, storeTileCounts({ list: groups[d], handovers, jobs, isLate })])), [groups, handovers, jobs, isLate]);
   const give = useMemo(() => storeToGiveList({ jobs, machines: machineLog, items }), [jobs, machineLog, items]);
@@ -130,6 +147,7 @@ export function StoreDeskMore({ machineLog = [], handovers = [], jobs = [], item
           <div className="sdm-dept" data-store-dept-open={pick}>
             <h3 className="sdm-dept__title">{pick} <span className="sdm-num">· {shown.length} machine{shown.length === 1 ? "" : "s"}</span></h3>
             {pick !== "Ready" && !loginAdd.ok && loginAdd.reason && shown.length > 0 && <p className="sdm-note" data-store-add-pending-off>{loginAdd.reason}</p>}
+            {serialNote && shown.length > 0 && <p className="sdm-note" data-store-serial-note>{serialNote}</p>}
             {shown.length === 0 ? (
               <div className="parts-arrived__sub" data-store-dept-empty style={{ marginTop: 8 }}>No machines in {pick} right now.</div>
             ) : (
@@ -169,7 +187,7 @@ export function StoreDeskMore({ machineLog = [], handovers = [], jobs = [], item
                         </div>
                       )}
                       <div className="sdm-actions">
-                        {SerialsButton && serialData && <span className="sdm-serials" data-store-serials={m.id}><SerialsButton machine={m} data={serialData} /></span>}
+                        {SerialsButton && serialData && <span className="sdm-serials" data-store-serials={m.id}><SerialsButton machine={m} data={serialData} {...serialEdit} /></span>}
                         {add.ok && <button type="button" className="parts-arrived__btn sdm-btn-add" data-store-add-pending={m.id} onClick={() => onAddPending(m)}>Add pending</button>}
                         {!add.ok && loginAdd.ok && add.reason && <span className="sdm-note" data-store-add-pending-off={m.id}>{add.reason}</span>}
                         {ready.slice(0, 1).map((r) => (

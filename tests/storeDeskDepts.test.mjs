@@ -5,6 +5,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { isStorePartSerialEditor } from "../src/modules/machine-tracker/storePartSerials.js";
 import {
   STORE_BOARD_DEPTS, storeBoardGroups, storeTileCounts, storeMachineState, storeAddPendingState, storeWorkAction, minutesText, isPartJob, openJobsOf,
 } from "../src/modules/machine-tracker/storeDeptBoard.js";
@@ -106,13 +107,16 @@ test("Work to complete actions: Issue now (in stock) · Waiting for stock · Giv
 test("source guards: no production action, read-only serials, own lazy chunk, Add pending from Stores", () => {
   const more = read("src/modules/machine-tracker/StoreDeskMore.jsx");
   assert.ok(!/onAccept|onFinish|setHoldModal|onUpdateStage|Put on hold|Finish &|Accept into/.test(more), "no accept / finish / hold / stage on the store desk");
-  assert.match(more, /<SerialsButton machine=\{m\} data=\{serialData\} \/>/, "serial sheet gets no correct / add / change handler = read-only");
+  assert.match(more, /<SerialsButton machine=\{m\} data=\{serialData\} \{\.\.\.serialEdit\} \/>/);
+  assert.match(more, /serialEditor && dbSerial === true \? \{ onCorrect: onCorrectSerial, onAdd: onAddSerial \} : \{\}/, "PART serials only when the database (119) says yes");
+  assert.ok(!/onChangeMain/.test(more.replace(/\/\/.*$/gm, "")), "never the machine's main serial");
   assert.ok(!/from "\.\/MachinePage\.jsx"|from "\.\/RackCriticalSerials\.jsx"|from "\.\/index\.js"/.test(more), "never imports the Machine Tracker page chunk");
   const lazy = read("src/modules/machine-tracker/storeDeskLazy.jsx");
   assert.match(lazy, /import\("\.\/StoreDeskMore\.jsx"\)/);
   const page = read("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(page, /SerialsButton=\{MachineSerialsButton\} serialData=/);
   assert.match(page, /canAddPending=\{dbUnscopedBy\(canDo\)\}/);
+  assert.match(page, /onCorrectSerial=\{onCorrectCriticalSerial\} onAddSerial=\{onAddCriticalSerial\}/);
   assert.match(page, /setRaiseModal\(\{ machine: m, from: "Stores" \}\)/);
   const raise = read("src/modules/machine-tracker/RaiseIssueModal.jsx");
   assert.match(raise, /const from = raiseModal\.from \|\| here;/);
@@ -121,4 +125,52 @@ test("source guards: no production action, read-only serials, own lazy chunk, Ad
   const view = read("src/modules/machine-tracker/StoreDeskView.jsx");
   assert.match(view, /<StoreToGive /, "To give stays on top");
   assert.match(view, /\{More && <More /);
+});
+
+// 2027-01-01 (owner 10:34): "सीरियल में एडिट भी कर सकना चाहिए ... वो पुराने गलत डाले थे ना, वो नए वाले उनसे डलवाऊंगा"
+test("store part-serial editor: Store Manager (outward.bom + inward.submit) yes; Production / Purchase / admin path / disabled no", () => {
+  const can = (perms) => (mod, act) => !!perms[`${mod}.${act}`];
+  assert.equal(isStorePartSerialEditor({ role: "Store Manager", status: "active" }, can({ "outward.bom": true, "inward.submit": true })), true);
+  assert.equal(isStorePartSerialEditor({ role: "Custom", departments: ["Stores"] }, can({ "outward.bom": true })), true, "Stores department counts as inward side");
+  assert.equal(isStorePartSerialEditor({ role: "Production" }, can({ "outward.bom": true })), false);
+  assert.equal(isStorePartSerialEditor({ role: "Purchase Manager" }, can({ "inward.submit": true })), false);
+  assert.equal(isStorePartSerialEditor({ role: "Store Manager", status: "disabled" }, can({ "outward.bom": true, "inward.submit": true })), false);
+  assert.equal(isStorePartSerialEditor({ role: "Admin" }, can({ "outward.bom": true, "inward.submit": true })), false, "admins use their own path");
+  assert.equal(isStorePartSerialEditor(null, can({})), false);
+});
+
+test("serial handlers: correct / add accept the store; main serial stays admin-only; DB 119 probe + migration guard", () => {
+  const h = read("src/modules/machine-tracker/serialCorrection.js");
+  assert.match(h, /const canPartSerials = \(\) => canEditMachineSerials\(currentUser\) \|\| isStorePartSerialEditor\(currentUser, shell\.canDo\);/);
+  assert.equal((h.match(/if \(!canPartSerials\(\)\)/g) || []).length, 2, "correct + add");
+  assert.match(h, /if \(!canEditMachineSerials\(currentUser\)\) return \{ success: false, error: "Only an Admin or Super Admin can change a machine serial number\." \};/);
+  const st = read("src/stores/outwardStore.js");
+  assert.match(st, /c\.rpc\("store_part_serial_editor"\)/);
+  const mig = read("supabase/migrations/119_store_part_serial_edit.sql");
+  assert.match(mig, /AND NOT public\.store_part_serial_editor\(\)\) THEN/);
+  assert.equal((mig.match(/NOT public\.store_part_serial_editor\(\)/g) || []).length, 2, "correct + add only");
+  assert.ok(!/FUNCTION public\.change_machine_serial/.test(mig), "main serial function untouched");
+  assert.match(mig, /critical_serial_holder\(v_code, v_new\)/, "duplicate rule kept");
+  assert.ok(fs.existsSync(new URL("../supabase/migrations/119_store_part_serial_edit_rollback.sql", import.meta.url)));
+  assert.ok(fs.existsSync(new URL("../tests/db/119_store_part_serial_edit_tests.sql", import.meta.url)));
+});
+
+test("serial handler (local mode): the store corrects a PART serial (audit by Stores); the main serial stays refused", async () => {
+  const { createSerialCorrectionHandler } = await import("../src/modules/machine-tracker/serialCorrection.js");
+  const outward = [{ id: 9101, issueId: 9101, ref: "M-20", serialNo: "SN-1", items: [{ code: "GBX", name: "Gearbox", issueQty: 1, criticalInput: { type: "serial", serials: ["0000"] } }] }];
+  const machines = [{ id: 1, bomKey: "M-20", serialNo: "SN-1", issueId: 9101, stage: "Mechanical", status: "active" }];
+  const state = { outward }; const log = [];
+  const perms = { "outward.bom": true, "inward.submit": true };
+  const shell = { currentUser: { role: "Store Manager", fullName: "Store Keeper" }, canDo: (m, a) => !!perms[`${m}.${a}`], machineLog: machines, outwardLog: outward, pendingHandoverItems: [], items: {}, pendingLog: [],
+    setOutwardLog: (f) => { state.outward = f(state.outward); }, setPendingHandoverItems: () => {}, setMachineLog: () => {}, setPendingLog: () => {}, logAudit: (e) => log.push(e) };
+  const h = createSerialCorrectionHandler(shell);
+  const r = await h.handleCorrectCriticalSerial({ machineId: 1, itemCode: "GBX", oldSerial: "0000", newSerial: "GB-1", reason: "old wrong serial" });
+  assert.equal(r.success, true, JSON.stringify(r));
+  assert.deepEqual(state.outward[0].items[0].criticalInput.serials, ["GB-1"]);
+  assert.match(log[0].action, /^Serial corrected by Stores: GBX 0000 → GB-1/);
+  const m = await h.handleChangeMachineSerial({ machineId: 1, newSerial: "SN-9", reason: "store try" });
+  assert.equal(m.success, false); assert.match(m.error, /Admin or Super Admin/);
+  const prod = createSerialCorrectionHandler({ ...shell, currentUser: { role: "Production" }, canDo: (mm, a) => mm === "outward" && a === "bom" });
+  const p = await prod.handleCorrectCriticalSerial({ machineId: 1, itemCode: "GBX", oldSerial: "GB-1", newSerial: "GB-2", reason: "typo by staff" });
+  assert.equal(p.success, false, "Production (no inward.submit) still refused");
 });

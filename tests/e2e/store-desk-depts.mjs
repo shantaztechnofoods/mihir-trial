@@ -7,7 +7,7 @@
 //     I raised lists the job the store raised.
 //  b. six tiles Rack · Assembly · Mechanical · Electrical · Trial · Ready with counts; tap Mechanical → its machines with
 //     where / now / open jobs (who raised, for whom); Electrical shows the hold reason; Rack shows the rack machine.
-//  c. Serials opens the existing serial sheet READ-ONLY (serial visible, no correct / add / edit control).
+//  c. Serials opens the existing serial sheet; the store corrects a PART serial (owner 10:34), audit "by Stores"; no main-serial edit.
 //  d. Add pending: this login is refused by the database → no button, the reason shows. With an unscoped store role
 //     (Change stage ON — the database accepts it) Add pending opens Report an issue raised from Stores; it saves a job
 //     for Mechanical (1366) / Stores (390) and it shows in I raised. No button on the held machine.
@@ -123,18 +123,35 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   await shot(p, `store-desk-mechanical-${W}`, '[data-store-dept-open="Mechanical"]');
   // d. Add pending refused for this login
   ok(`${W}: d. no Add pending (database refuses this login) — the reason shows`, (await p.locator("[data-store-add-pending]").count()) === 0 && /Add pending is off for this login — ask an admin\./.test(await p.locator("[data-store-add-pending-off]").first().innerText().catch(() => "")));
-  // c. serials read-only
+  // c. serials: view + correct PART serials (owner 10:34; local mode = the app's rule, DB 119 on Supabase), never the main serial
   const sbtn = p.locator('[data-store-serials="1"] [data-machine-serials-btn]');
   ok(`${W}: c. Serials button on SN-101`, await sbtn.isVisible().catch(() => false));
   if (await sbtn.isVisible().catch(() => false)) {
     await sbtn.click(); await settle(p, 500);
     const sheet = p.locator('[data-machine-serials-sheet="1"]');
-    ok(`${W}: c. serial sheet opens with the serial`, await sheet.isVisible() && /GBX-0001/.test(await sheet.innerText()));
-    const edits = await sheet.evaluate((el) => [...el.querySelectorAll("button, input, select, textarea")].filter((e) => !/^(Close|✕)$/.test((e.getAttribute("aria-label") || e.innerText || "").trim()) && e.type !== "search" && !/Find|Search/i.test(e.getAttribute("placeholder") || e.getAttribute("aria-label") || "")).map((e) => (e.getAttribute("aria-label") || e.innerText || e.tagName).trim().slice(0, 30)));
-    ok(`${W}: c. read-only: no correct / add / edit control`, !edits.some((t) => /correct|edit|add|change|save|fix/i.test(t)), JSON.stringify(edits));
-    ok(`${W}: c. title says Critical serials (not Edit)`, /Critical serials/.test(await sheet.innerText()));
+    const oldS = "GBX-0001";
+    ok(`${W}: c. serial sheet opens with the serial`, await sheet.isVisible() && new RegExp(oldS).test(await sheet.innerText()));
+    ok(`${W}: c. title says Critical serials (no main-serial edit)`, /Critical serials/.test(await sheet.innerText()) && !/Edit serial numbers|Change machine serial/.test(await sheet.innerText()));
     await shot(p, `store-desk-serials-${W}`);
-    await p.locator('[data-machine-serials-sheet="1"] [aria-label="Close"]').click(); await settle(p, 300);
+    const pencil = sheet.locator(`[data-serial-fix="${oldS}"]`);
+    ok(`${W}: c. the store can correct a part serial (pencil shown)`, await pencil.isVisible().catch(() => false));
+    if (await pencil.isVisible().catch(() => false)) {
+      await pencil.click(); await settle(p, 400);
+      const newS = `GBX-09${W}`;
+      await p.locator("#rcs-fix-serial").fill(newS);
+      await p.locator("[data-fix-reason-kind]").first().click();
+      await p.locator("[data-fix-review]").click(); await settle(p, 300);
+      await shot(p, `store-desk-serial-edit-${W}`);
+      await p.locator("[data-serial-fix-sheet] button", { hasText: /^Save correction$/ }).click(); await settle(p, 1200);
+      const saved = await p.evaluate(() => (JSON.parse(localStorage.getItem("erp_outward") || "[]").find((o) => o.id === "OUT-SN101") || {}).items?.[0]?.criticalInput?.serials || []);
+      ok(`${W}: c. corrected serial saved`, JSON.stringify(saved) === JSON.stringify([newS]), JSON.stringify(saved));
+      const aud = await p.evaluate(() => JSON.parse(localStorage.getItem("erp_audit") || "[]").filter((a) => a.type === "critical_serial_corrected").map((a) => a.action));
+      ok(`${W}: c. audit says corrected by Stores`, aud.some((t) => /^Serial corrected by Stores: GBX GBX-0001 → /.test(t)), JSON.stringify(aud));
+    }
+    await p.keyboard.press("Escape").catch(() => {}); await settle(p, 300);
+    if (await p.locator('[data-machine-serials-sheet="1"]').isVisible().catch(() => false)) await p.locator('[data-machine-serials-sheet="1"] [aria-label="Close"]').click();
+    await settle(p, 300);
+    ok(`${W}: c. no view-only note (local mode allows it)`, (await p.locator("[data-store-serial-note]").count()) === 0);
   }
   await p.locator('[data-store-dept="Electrical"]').click(); await settle(p, 400);
   ok(`${W}: b. Electrical shows the hold reason`, /ON HOLD · Motor bracket not fitting/.test(await p.locator('[data-store-machine="3"]').innerText().catch(() => "")));
