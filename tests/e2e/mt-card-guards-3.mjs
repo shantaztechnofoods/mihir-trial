@@ -222,6 +222,7 @@ for (const [W, H] of [[390, 844], [768, 1024], [1366, 900], [1920, 1080]]) {
       ok(tag + "staff: no card Pull back", (await p.locator("[data-card-pullback]").count()) === 0);
       const names = await p.locator("[data-staff-during]").allInnerTexts();
       ok(tag + "staff: every checklist button reads 'Fill checklist (N left)' / 'Fill checklist'", names.length >= 2 && names.every((t) => /^Fill checklist( \(\d+ left\))?$/.test(t.trim())), JSON.stringify(names));
+      await p.mouse.move(1, 1); await p.waitForTimeout(250);   // 2027-01-01: the rack view moved the layout; read the resting colour, not a hover
       const bgs = await p.locator("[data-staff-during]").evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor));
       ok(tag + "staff: checklist buttons are the same green (#12804A)", bgs.length >= 2 && bgs.every((c) => /rgb\(18, 128, 74\)/.test(c)), JSON.stringify(bgs));
     }
