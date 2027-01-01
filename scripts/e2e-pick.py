@@ -123,7 +123,7 @@ PATH_MAP = [
     (r"^src/(utils/poReceive|stores/posStore|modules/order-pipeline/(ReceiveGoods|PODetail|handlers))", ["po-receive-local", "po-full-cycle", "po-reverse-receive", "part-received-completes", "store-audit"]),
     (r"^src/modules/machine-tracker/mtMotion", MT + ["ready-popup", "delay-reasons", "compact-checklist", "mobile-sweep"]),
     (r"^src/shared/(theme\.js|theme-inline-dark\.css|ui/ThemeSwitch)", ["inp-guard", "theme-petrol"]),
-    (r"^src/(world-ui\.css|index\.css|utils/worldMotion|shared/(ui/Count|motion/))", ["frame-budget", "inp-guard"] + SMOKE),
+    (r"^src/(world-ui\.css|index\.css|utils/(worldMotion|scrollReveal)|shared/(ui/Count|motion/))", ["frame-budget", "inp-guard", "scroll-no-blank"] + SMOKE),
     (r"^(src/main\.jsx|src/app/(LoginPage|loginBoot|loadApp)|src/shared/components/(LoginBrand3D|shantazLogo)|src/auth/AuthContext|scripts/vite-login-boot|index\.html|vite\.config)", ["login-speed", "login-ease"] + SMOKE),
     (r"^tests/e2e/lib/", SMOKE),
     (r"^src/realtime/|liveSync", ["live-sync", "hidden-tab-catchup"]),

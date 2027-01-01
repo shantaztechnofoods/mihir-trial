@@ -178,58 +178,14 @@ export function installSheetGestures() {
   document.addEventListener("pointercancel", end, { passive: true });
 }
 
-// installScrollReveal()  cards below the fold rise in once as they scroll into
-//                    view (≤40ms stagger per batch). Anything already on screen
-//                    is left alone, so nothing a worker can see is ever hidden,
-//                    and a click is never delayed. Reduced motion: off.
+// installScrollReveal()  cards below the fold rise in once as they scroll into view. The code lives in
+//                    ./scrollReveal.js and loads right after the first paint (fix/scroll-blank-0101: kept out of the
+//                    entry chunk so the first-open size budget holds). Reduced motion: never loaded.
 // installHeaderCompact()  the sticky page header gets a soft shadow once the page scrolls
 //                    (shadow only — no size change, so it can never oscillate).
-const REVEAL = ".section-card, .kpi-tile, .hero-tile, .wu-card, .wu-tile, .rack-crate, .wu-sent";
-// frame-budget (2026-11-05): no layout reads. The first version called
-// getBoundingClientRect on every new card from a document-wide MutationObserver
-// (a forced synchronous layout right after every React commit that added a
-// card) and sorted the batch by rect. Now the IntersectionObserver's own first
-// report decides: on screen → left alone; off screen → hidden instantly (it is
-// off screen, nobody sees that) and revealed when it scrolls in. Order comes
-// from the observer's entry rects (computed by the browser, free).
 export function installScrollReveal() {
   if (typeof window === "undefined" || window.__wuReveal || !("IntersectionObserver" in window) || reduced()) return;
-  window.__wuReveal = true;
-  let batch = [];
-  let flushT = 0;
-  const flush = () => {
-    flushT = 0;
-    batch.sort((a, b) => a.top - b.top)
-      .forEach(({ el }, i) => { el.style.transitionDelay = el.closest(".mt-premium") ? `${Math.min(i, 8) * 40}ms` : `${Math.min(i, 3) * 30}ms`; /* motion v2: ≤90 ms stagger outside MT */ el.classList.add("wu-in"); });
-    batch = [];
-  };
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => {
-      const el = e.target;
-      if (!el.__wuArmed) {                       // first report for this element
-        el.__wuArmed = true;
-        if (e.isIntersecting) { io.unobserve(el); return; }   // already visible: never hide it
-        el.classList.add("wu-reveal");
-        return;
-      }
-      if (!e.isIntersecting) return;
-      io.unobserve(el); batch.push({ el, top: e.boundingClientRect.top });
-      if (!flushT) flushT = requestAnimationFrame(flush);
-    });
-  }, { threshold: 0 });
-  const consider = (el) => {
-    if (el.__wuSeen || el.closest(".modal-backdrop, [data-my-dashboard], .rp-backdrop, .tc-form, .app-sidebar, .mr-paper, .rpt-sheet")) return;
-    el.__wuSeen = true;
-    io.observe(el);
-  };
-  const scan = (root) => {
-    if (!root || root.nodeType !== 1) return;
-    if (root.matches && root.matches(REVEAL)) consider(root);
-    if (root.firstElementChild && root.querySelectorAll) root.querySelectorAll(REVEAL).forEach(consider);
-  };
-  const mo = new MutationObserver((muts) => muts.forEach((m) => m.addedNodes.forEach(scan)));
-  const start = () => { scan(document.body); mo.observe(document.body, { childList: true, subtree: true }); };
-  if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
+  import("./scrollReveal.js").then((m) => m.installScrollReveal()).catch(() => {});
 }
 
 export function installHeaderCompact() {

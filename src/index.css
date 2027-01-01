@@ -4228,3 +4228,13 @@ html[data-theme="dark"] .po-attach-on { color: #c4b5fd; }
   .bcl-icon-move { display: inline-flex; }
   .bcl-points .bcl-icon { border: 1px solid rgba(17,24,39,0.12); }
 }
+
+/* fix/scroll-blank-0101 (owner 2027-01-01 12:16 + 12:47: scrolling too far leaves half the page blank / keeps going into an empty area):
+   an absolutely positioned piece deep inside a page's scroll box (e.g. a screen-reader-only count, .sr-only) had no
+   positioned ancestor, so it hung off the whole document and made the DOCUMENT thousands of px tall. Scrolling past
+   the end of the page then scrolled the whole app (sidebar, header, page) off the screen: a blank page. The shell is
+   exactly the screen's size at (0,0), so making it the containing block moves nothing and its overflow:hidden now
+   clips those pieces — the document can never scroll. Screen only; print keeps its own rules above. */
+@media screen {
+  .app-shell { position: relative; }
+}
