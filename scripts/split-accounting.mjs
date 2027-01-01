@@ -406,7 +406,7 @@ function moveMode(baseSha) {
 
 // Lines that carry code: not part of an import statement, and not a one-line re-export
 // `export { a, b } from "./x.js";` (a binding like an import — no logic; module-move mode only).
-const REEXPORT = /^export \{[^}]*\} from ["'][^"']+["'];?(\s*\/\*.*?\*\/)*\s*(\/\/.*)?$/;   // 2027-01-01: a trailing /* … */ comment too
+const REEXPORT = /^export \{[^}]*\} from ["'][^"']+["'];?(\s*\/\*(?:(?!\*\/).)*\*\/)*\s*(\/\/.*)?$/;   // 2027-01-01: a trailing /* … */ comment too
 function codeLinesOf(code) {
   return nonImportLines(code).filter((l) => !REEXPORT.test(l));
 }

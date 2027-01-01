@@ -173,3 +173,16 @@ test("a re-export line with a trailing /* … */ comment counts like an import (
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /BAD:/);
 });
+
+// review-council #771: a re-export line that hides real code between two block comments is NOT a plain re-export
+import test2 from "node:test";
+import assert2 from "node:assert/strict";
+import { readFileSync as rf2 } from "node:fs";
+test2("split-accounting re-export filter does not swallow code between two block comments", () => {
+  const src = rf2(new URL("../scripts/split-accounting.mjs", import.meta.url), "utf8");
+  const m = src.match(/const REEXPORT = (\/.*\/);/);
+  assert2.ok(m, "REEXPORT regex present");
+  const R = eval(m[1]);
+  assert2.equal(R.test('export { a } from "./x.js"; /* c */'), true);
+  assert2.equal(R.test('export { a } from "./x.js"; /* c */ runSomething(); /* d */'), false);
+});
