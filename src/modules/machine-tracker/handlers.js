@@ -278,7 +278,7 @@ export function createMachineTrackerHandlers(shell) {
     });
     return r;
   };
-
+  const handleTakeFromRack = async (id) => (await import("./takeFromRack.js")).createTakeFromRack(shell, { clearRackSlot })(id);   // 2027-01-01 (owner 09:43, migration 119): own chunk, loaded on the first Take from rack
   //
   // Finish & Transfer creates a handover_events row with status='pending' and
   // writes machine_log.pending_handover_id. The machine stays in its current
@@ -1491,7 +1491,7 @@ export function createMachineTrackerHandlers(shell) {
     return res;
   };
 
-  return { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink };
+  return { handleUpdateMachineStage, handleStartProduction, handleReserveRackSlot, handleFillRack, handleAssignRackSlot, handleFinishTransfer, acceptHistoryEntry, promoteAcceptedMachine, handleAcceptHandover, handleSubmitDuringWorkChecklist, handlePullBackHandover, handleSetMachineHold, handleDeleteMachine, handleReleaseHandover, handleTakeFromRack, handleUploadAttachment, handleDeleteAttachment, handleOverrideRating, repairCancelledHandoverLink };
 }
 // 2026-12-10 (owner 14:35 IST) — Super Admin corrects a critical serial; lives in its own file, re-exported here because the app shell imports module handlers only from handlers.js.
 export { createSerialCorrectionHandler } from "./serialCorrection.js";

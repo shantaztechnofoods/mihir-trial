@@ -7,13 +7,17 @@
 // Loaded on demand (workToCompleteLazy.jsx) so the Machine Tracker chunk stays inside its size budget.
 import React, { useMemo, useState } from "react";
 import { jobByLine, jobForText } from "./jobByLine.js";
-import { workToComplete } from "./jobWork.js";
+import { workToComplete, onceLists } from "./jobWork.js";
 
 const TABS = [["forMe", "For me"], ["iRaised", "I raised"], ["onMine", "On my machines"]];
 const sameId = (a, b) => a != null && b != null && String(a) === String(b);
 
-export function WorkToComplete({ items = [], user = null, machines = [], departments = [], users = [], isStore = false, onOpen = null }) {
-  const lists = useMemo(() => workToComplete({ items, user, machines, departments, isStore }), [items, user, machines, departments, isStore]);
+export function WorkToComplete({ items = [], user = null, machines = [], departments = [], users = [], isStore = false, onOpen = null, once = false }) {
+  const all = useMemo(() => workToComplete({ items, user, machines, departments, isStore }), [items, user, machines, departments, isStore]);
+  // 2027-01-01 (owner 11:05 IST): "वर्क टू कंप्लीट में भी वो ही हो रहा है विथ टाइम एंड सीरियल। सो 2 टाइम शो करने का मतलब नहीं".
+  // once: the department board already shows every job on a machine in my department (its card's jobs button), so here
+  // only what is NOT on those cards: jobs for me on machines elsewhere, and jobs I raised on other machines.
+  const lists = useMemo(() => onceLists(all, once), [all, once]);
   const [tab, setTab] = useState("forMe");
   const total = lists.forMe.length + lists.iRaised.length + lists.onMine.length;
   if (!user || total === 0) return null;
@@ -24,7 +28,7 @@ export function WorkToComplete({ items = [], user = null, machines = [], departm
         <h2 className="wu-section-title">Work to complete</h2>
       </div>
       <div className="seg2" role="group" aria-label="Work to complete">
-        {TABS.map(([k, label]) => (
+        {TABS.filter(([k]) => !once || k !== "onMine").map(([k, label]) => (
           <button key={k} type="button" className="seg2-btn" data-work-tab={k} aria-pressed={tab === k} onClick={() => setTab(k)}>
             {label} · {lists[k].length}
           </button>

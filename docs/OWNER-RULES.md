@@ -68,6 +68,7 @@ Sources: `docs/FEATURE-MAP.md`, the module READMEs, the owner profile and the ow
 | 51 | No mistake may reach Live. Every change must pass the static safety check (undefined names), unit tests, build, and a smoke e2e that opens every main page and every Machine Tracker card for each role, BEFORE Live promotion. Fast mode may skip waiting for the full e2e only for the Trial merge — never for Live. (2026-12-14) | locked |
 | 52 | Every LIVE deployment needs the owner's separate, explicit approval for that one release: the promote script refuses unless LIVE_APPROVAL holds the owner's dated words and LIVE_APPROVAL_SHA is the exact Trial main commit approved; the protection is permanent (2026-12-21) | locked |
 | 53 | A machine sent by Finish & Transfer belongs to the receiving department until it is accepted: it is counted and listed as the receiver's incoming (waiting to accept), a late accept is the receiver's ON HOLD, never the sender's; a rack-parked hand-over is unchanged, and pull-back returns it to the sender (2026-12-31) | locked |
+| 54 | The receiving department takes its own machine off the rack: any login of the hand-over's department (staff and heads, with Accept machine) taps Take from rack, which opens the same Accept popup; only Confirm Acceptance releases it from the rack and accepts it, Cancel changes nothing; the Production Head / Admin Send off rack stays (2027-01-01) | locked |
 
 Rule 51 source: owner in chat, 2026-12-14 14:40 (after the 14:39 Live incident, PR #617 "TrialGroupControls is not
 defined"): "गलती हो ही ना वैसा काम करो, गलती तो करनी ही नहीं है, और कभी हो ही ना सके उसके लिए काम कर लो। ओनर एमडी में डाल दो, आपको ये पढ़ के ही काम करना है".
@@ -75,6 +76,15 @@ Enforced by: `scripts/check-undefined.mjs` (step "Static safety check" in the `c
 `tests/checkUndefined.test.mjs` inside `npm test`, so the Live repo's `npm test` runs it on every promotion),
 `npm test`, `npm run build`, and `tests/e2e/page-smoke.mjs` (always picked by `scripts/e2e-pick.py` for any app-code change;
 every main page + every Machine Tracker card list for admin, production head and staff).
+
+Rule 54 source: owner in chat, 2027-01-01 09:43: "मैकेनिकल का जो भी स्टाफ है ना, बराबर, वो रैक से मशीन ले सकना चाहिए, वो सिस्टम बोला रहा वो क्यों है नहीं, वो कर दो"
+and 09:51: "टेक फ्रॉम रैक रहेगा तब उसका एक पॉपअप दे देना तभी फिर से कंफर्म है ना ... एक्सेप्ट वाला ही ... एक्सेप्ट करते उस समय जो प्रोसेस करता है ना मैकेनिकल वाला, वो हो जाना चाहिए".
+Before this, only machines.release (Production Head / Admin) could release a rack machine; the department saw "Waiting for your head to take it".
+Enforced by: `supabase/migrations/119_mt_take_from_rack.sql` (`mt_take_from_rack`: active caller in the hand-over's to_department with
+machines.accept, or machines.release / configDept / Admin; pending, rack release needed, not released, not ON HOLD; no policy widened),
+`src/utils/rackTake.js` (`mayTakeFromRack`), `src/modules/machine-tracker/deptTake.jsx` (button + Accept popup, release on confirm),
+`src/modules/machine-tracker/takeFromRack.js` (`handleTakeFromRack`). Tests: `tests/mechTakeFromRack.test.mjs`,
+`tests/db/119_mt_take_from_rack_tests.sql`, `tests/e2e/mech-take-from-rack.mjs`.
 
 Rule 53 source: owner in chat, 2026-12-31 10:13: "इलेक्ट्रिकल वाला ने अपना काम कर दिया, वो आगे ट्रांसफर कर दिया है ... ट्रायल वाला ने
 एक्सेप्ट नहीं किया है, तो भी इलेक्ट्रिकल में शो होते हैं, या इलेक्ट्रिकल में होल्ड में या कुछ होता है, तो ट्रायल के होल्ड में चले जाने चाहिए ... एक डिपार्टमेंट

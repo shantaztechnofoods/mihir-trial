@@ -82,7 +82,7 @@ test("Rack View untouched: mt-flow.css never styles or moves the rack (2026-12-2
 // order is the ORIGINAL one in the source (Issue a BOM → Production Rack View → Factory line + Needs action → machine list).
 test("Page structure: Issue a BOM above the Production Rack View; the Factory line block sits directly above the list", () => {
   const MP = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
-  const at = ['id="mt-bom-section"', "<div data-mt-rack-section>", "data-mtf-deck>", "<FactoryLine ", "<NeedsAction ", "data-view-header>"].map((k) => MP.indexOf(k));
+  const at = ['id="mt-bom-section"', "<div data-mt-rack-section", "data-mtf-deck>", "<FactoryLine ", "<NeedsAction ", "data-view-header>"].map((k) => MP.indexOf(k));
   assert.ok(at.every((x) => x > 0) && at.every((x, i) => i === 0 || x > at[i - 1]), JSON.stringify(at));
 });
 

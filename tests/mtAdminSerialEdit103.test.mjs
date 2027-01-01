@@ -137,7 +137,8 @@ test("wiring: App passes the three handlers; MachinePage gives them to admins on
   const app = readSrc("src/app/App.jsx");
   assert.ok(app.includes("onCorrectCriticalSerial={handleCorrectCriticalSerial} onAddCriticalSerial={handleAddCriticalSerial} onChangeMachineSerial={handleChangeMachineSerial}"));
   const mp = readSrc("src/modules/machine-tracker/MachinePage.jsx");
-  assert.equal(mp.split("onAdd={isAdminUser ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null}").length - 1, 2, "card button and rack panel");
+  // 2027-01-01 (owner 13:04): the store may also correct / add PART serials; the main machine serial stays admin only
+  assert.equal(mp.split("onAdd={(isAdminUser || canStorePartSerials) ? onAddCriticalSerial : null} onChangeMain={isAdminUser ? onChangeMachineSerial : null}").length - 1, 2, "card button and rack panel");
   const v = readSrc("src/modules/machine-tracker/RackCriticalSerials.jsx");
   for (const t of ["Edit serial numbers", "Machine serial number", "+ Add serial", "Change machine serial number", "Add serial number", "Save new serial", "Save serial", "data-machine-serial-change", "data-serial-add"]) assert.ok(v.includes(t), t);
   assert.match(v, /\{onAdd && r\.status !== "not_issued" && serialAddTarget\(/, "+ Add serial only for admins and only where a serial is missing");

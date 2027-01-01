@@ -1,8 +1,8 @@
 // 2026-12-31 (owner 14:16 / 16:53 / 16:56 IST) — Sonu (Assembly) on a phone (360 / 390) and a laptop (1366):
-//   1. rack machines for Assembly are cards on the FIRST screen with "Start assembly" (1 tap after login, the
-//      crate's Assemble handler); 2. the card then reads "Done — put back on rack <slot>"; the confirm popup keeps the
-//      slot; 3. after the return the Sent on row reads "On rack <slot> — waiting for Mechanical", Mechanical's note says
-//      the head / admin sends it; 4. badges "Rack <slot>" / "Direct — no rack"; the store popup in plain words;
+//   1. (since 2027-01-01 11:05) no first-screen cards: a Go to rack line near the top; the crate says To assemble and
+//      carries Start assembly (the crate's Assemble handler); 2. the card then reads "Done — put back on rack <slot>"; the confirm popup keeps the
+//      slot; 3. after the return the Sent on row reads "On rack <slot> — assembled" (2027-01-01 12:08; not counted as Sent by me), Mechanical has its own
+//      Take from rack (2027-01-01); 4. badges "Rack <slot>" / "Direct — no rack"; the store popup in plain words;
 //   5. a Direct Production issue arrives in Assembly's "To accept" (BOM Issued → Assembly hand-over), not workable
 //      until accepted; the rack flow is unchanged.
 // Run: E2E_BASE=http://localhost:5183/ node tests/e2e/sonu-rack-direct.mjs   (dist built with VITE_USE_SUPABASE=false)
@@ -50,23 +50,29 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: `${SHOTS
 
 for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
   const tag = `${W}: `;
-  // ── Sonu: first screen, 1 tap to start ──
+  // ── Sonu: 2027-01-01 (owner 11:05) no Start assembly cards on the first screen; a Go to rack line near the top,
+  //    the crate says "To assemble" and Start assembly is tapped ON the rack crate ──
   let { b, p, errs } = await launch(seed, { width: W, height: H });
   await login(p, "sonu", "sonu123"); await gotoMT(p); await settle(p, 1200);
   await p.evaluate(() => window.scrollTo(0, 0)); await settle(p, 300);
-  const card = p.locator('[data-snx-rack-card="72"]');
-  const start = p.locator('[data-snx-start="72"]');
-  ok(tag + "rack machine is a card for Assembly with Start assembly", await card.count() === 1 && /Start assembly/.test(await start.innerText()));
-  ok(tag + "the card shows its rack: Rack M-10 (2)", /Rack M-10 \(2\)/.test(await card.innerText()));
-  const sb = await start.boundingBox();
-  ok(tag + "Start assembly is on the first screen (no scroll), ≥ 44 px", !!sb && sb.y + sb.height <= H && sb.height >= 44, sb ? `y=${Math.round(sb.y)} h=${Math.round(sb.height)}` : "none");
+  ok(tag + "no first-screen Ready to assemble cards", await p.locator('[data-snx-rack-card]').count() === 0 && await p.locator("[data-staff-section='Ready to assemble']").count() === 0);
+  const jump = p.locator("[data-snx-go-rack]");
+  const jb = await jump.boundingBox().catch(() => null);
+  ok(tag + 'Go to rack line on the first screen: "1 to assemble on the rack", ≥ 44 px', /1 to assemble on the rack/.test(await jump.innerText().catch(() => "")) && !!jb && jb.y + jb.height <= H && jb.height >= 44, jb ? `y=${Math.round(jb.y)} h=${Math.round(jb.height)}` : "none");
   ok(tag + "no horizontal scroll", await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 2));
-  ok(tag + "no emoji in the new card", !/[\u{1F300}-\u{1FAFF}]/u.test(await card.innerText()));
+  ok(tag + "no emoji in the Go to rack line", !/[\u{1F300}-\u{1FAFF}]/u.test(await jump.innerText().catch(() => "")));
   await shot(p, `${W}-01-first-screen`);
+  await jump.click(); await settle(p, 900);
+  const start = p.locator('[data-snx-start="72"]');
+  const todo = p.locator('[data-rack-todo="M-10-1#2"]');
+  ok(tag + "the rack crate says To assemble and has Start assembly", await todo.count() === 1 && /To assemble/.test(await todo.innerText()) && /Start assembly/.test(await start.innerText().catch(() => "")));
+  const sb = await start.boundingBox().catch(() => null);
+  ok(tag + "after Go to rack, Start assembly on the crate is on screen, ≥ 44 px", !!sb && sb.y >= 0 && sb.y + sb.height <= H && sb.height >= 44, sb ? `y=${Math.round(sb.y)} h=${Math.round(sb.height)}` : "none");
   await start.click(); await settle(p, 1500);
+  ok(tag + "the crate tap did not open the rack panel instead", await p.locator(".rack-panel").count() === 0);
   let m72 = (await ls(p, "erp_machines")).find((x) => x.id === 72);
-  ok(tag + "ONE tap started assembly (stage Assembly, rack kept)", m72.stage === "Assembly" && m72.rackSlot === "M-10-1#2");
-  ok(tag + "the rack card is gone from Ready to assemble", await card.count() === 0);
+  ok(tag + "ONE tap on the crate started assembly (stage Assembly, rack kept)", m72.stage === "Assembly" && m72.rackSlot === "M-10-1#2");
+  ok(tag + "the crate no longer says To assemble", await todo.count() === 0);
   // ── the card's finish words ──
   const fin = p.locator('[data-staff-finish="72"]').first();
   ok(tag + 'card button reads "Done — put back on rack M-10 (2)" (not Finish → Mechanical)', /Done — put back on rack M-10 \(2\)/.test(await fin.innerText()) && !/Finish → Mechanical/.test(await fin.innerText()));
@@ -85,15 +91,20 @@ for (const [W, H] of [[360, 780], [390, 844], [1366, 900]]) {
   const hs = await ls(p, "erp_handovers");
   ok(tag + "returned to the rack: hand-over Assembly → Mechanical waits on the rack", hs.some((h) => String(h.machineId) === "72" && h.toDepartment === "Mechanical" && h.releaseRequired && !h.releasedAt && h.status === "pending"));
   const sent = p.locator('[data-sent-on="72"]');
-  ok(tag + 'Sent on reads "On rack M-10 (2) — waiting for Mechanical"', /On rack M-10 \(2\) — waiting for Mechanical/.test(await sent.innerText()) && !/awaiting accept/.test(await sent.innerText()));
+  ok(tag + 'Sent on reads "On rack M-10 (2) — assembled"', /On rack M-10 \(2\) — assembled/.test(await sent.innerText()) && !/awaiting accept/.test(await sent.innerText()));
+  // 2027-01-01 (owner 12:08, Live): put back on the rack ≠ sent. Not in "Sent by me"; Sonu's rack view shows EVERY slot with its state.
+  if (W < 768) ok(tag + "the rack machine does not count as Sent by me (tile 0)", await p.locator('[data-dpx-tile="sent"]').getAttribute("data-n") === "0");
+  ok(tag + "Sent on never says → Mechanical · awaiting accept for it", !/→ Mechanical · awaiting accept/.test(await sent.innerText()));
+  ok(tag + "Sonu's rack view shows all 12 slots with their state; M-10 (2) Assembled", await p.locator("[data-mt-rack-section] [data-slot]").count() === 12 && await p.locator('[data-slot="M-10-1#2"][data-slot-state="assembled"]').count() === 1 && await p.locator('[data-mt-rack-section] [data-slot-state="empty"]').count() === 11);
   await sent.scrollIntoViewIfNeeded(); await shot(p, `${W}-04-sent-on-rack`);
   ok(tag + "no page errors (Sonu)", errs.length === 0, errs.join(" | "));
   let state = await snap(p); await b.close();
 
-  // ── Mechanical staff: the note says the head / admin sends it ──
+  // ── Mechanical staff: takes it from the rack itself (owner 2027-01-01 09:43; tests/e2e/mech-take-from-rack.mjs) ──
   ({ b, p, errs } = await launch(withState(state), { width: W, height: H }));
   await login(p, "mstaff", "mstaff123"); await gotoMT(p);
-  ok(tag + "Mechanical sees it on the rack: your head or admin sends it", /your head or admin sends it from the rack/.test(await p.locator("[data-staff-section='On the rack for you']").innerText().catch(() => "")));
+  if (W < 768) { await p.locator('[data-dpx-tile="rack"]').click(); await settle(p, 600); }   // owner 2027-01-01 11:35: phone rack view opens from the Rack tile
+  ok(tag + "Mechanical sees it on the rack with its own Take from rack", /Take from rack/.test(await p.locator("[data-staff-section='On the rack for you']").innerText().catch(() => "")) && await p.locator("[data-rack-take]").count() === 1);
   ok(tag + "Mechanical has no Accept for the rack machine yet", await p.locator("[data-staff-accept]").count() === 0);
   await b.close();
 
