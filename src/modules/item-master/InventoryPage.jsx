@@ -33,6 +33,8 @@ import { createItemImportHandlers } from "./importHandlers.js";
 // 2027-01-01 (owner 15:16–15:37): Admin "Export sheet" / "Import sheet" — own lazy chunk, loaded on first tap.
 const isLiveSheetHold = () => { try { return String(import.meta.env.VITE_SUPABASE_URL || "").includes("nwjlbrwqwdmrijnqeojy"); } catch { return false; } };   // ERP LIVE Supabase ref
 const ItemSheetDialog = lazy(() => importWithReload(() => import("./ItemSheetIO.jsx")));
+// 2027-01-01 (owner 18:11): the ONE Export dialog (presets) — own lazy chunk too.
+const ItemExportDialog = lazy(() => importWithReload(() => import("./ItemExportDialog.jsx")));
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -784,27 +786,28 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           <Btn variant="ghost" size="sm" onClick={() => setShowPriceChanges(true)}><LineChart size={14} aria-hidden style={{ marginRight: 4 }} />Price changes</Btn>
         )}
         {/* 2027-01-01 (owner 09:57): a store login (issues BOMs, no purchase approval, no item add) may not
-            export or import the Item Master. itemMasterTransferAllowed in ./itemMasterAccess.js. */}
+            export or import the Item Master. itemMasterTransferAllowed in ./itemMasterAccess.js.
+            2027-01-01 (owner 18:08–18:11 "ek import or ek export"): ONE Export and ONE Import, same gates as before.
+            Export = every login that had the old Export. Super Admin / Admin get the Export dialog (presets; its
+            "Full item list" is the old Export, and the rest is the former "Export sheet"); every other login keeps the
+            old one-tap Export below, unchanged.
+            Import = every login that had the old "Import Items" or the Admin "Import sheet": Admin opens the sheet
+            import (with an "Old format import" link to the old Import Items); any other login with item add opens
+            the old Import Items directly, exactly as before. */}
         {itemMasterTransferAllowed(canDo) && <Btn variant="ghost" size="sm" onClick={async () => {
-          // Was a dead button. Exports what the table shows (filters + sort applied).
+          // Super Admin / Admin: the Export dialog (presets; "Full item list" = this same old export).
+          if (itemSheetAllowed) { setSheetDialog("export"); return; }
+          // Every other login: the old one-tap Export, unchanged. Exports what the table shows (filters + sort applied).
           if (!sorted.length) { appToast.info("Nothing to export for current filters."); return; }
           const XLSX = await loadXLSX();
           const ws = XLSX.utils.json_to_sheet(sorted.map((i) => ({ Code: i.code, Name: i.name, Category: i.category, Unit: i.unit, Stock: i.stock, Min: i.min, "Rate ₹": i.lastPurchaseRate || 0, Status: i.status, Critical: i.isCritical ? "Yes" : "", Vendor: i.vendor || "", Location: i.location || "" })));
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Items");
           XLSX.writeFile(wb, `item-master-${localIsoDate()}.xlsx`);
         }}><LeadIcon e="⬇️" />Export</Btn>}
-        {/* 2027-01-01 (owner 15:16–15:37): Admin only (Super Admin / Admin, never a store login). The old Export /
-            Import Items buttons above and below are unchanged. */}
-        {itemSheetAllowed && (
-          <>
-            <Btn variant="ghost" size="sm" onClick={() => setSheetDialog("export")}>Export sheet</Btn>
-            <Btn variant="ghost" size="sm" onClick={() => setSheetDialog("import")}>Import sheet</Btn>
-          </>
-        )}
-        {canDo("inventory","add") && itemMasterTransferAllowed(canDo) && (
-          <button onClick={() => setShowImport(true)} disabled={importBusy} aria-busy={importBusy}
+        {(itemSheetAllowed || (canDo("inventory","add") && itemMasterTransferAllowed(canDo))) && (
+          <button onClick={() => (itemSheetAllowed ? setSheetDialog("import") : setShowImport(true))} disabled={importBusy} aria-busy={importBusy}
                   className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-all flex items-center gap-1.5">
-            <LeadIcon e="⬆" />{importBusy ? "Importing…" : "Import Items"}
+            <LeadIcon e="⬆" />{importBusy ? "Importing…" : "Import"}
           </button>
         )}
         {/* Trial AND Live, Super Admin / Admin only. Archives (restorable), never deletes;
@@ -1073,8 +1076,13 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
       {sheetDialog && itemSheetAllowed && (
         <SafeBoundary name="item-sheet-io" overlay message="Something went wrong, close and try again" onClose={() => setSheetDialog(null)}>
           <Suspense fallback={null}>
+            {sheetDialog === "export" ? (
+              <ItemExportDialog items={items} tableItems={sorted} onClose={() => setSheetDialog(null)} onDone={appToast.info} canSheet={itemSheetAllowed} />
+            ) : (
             <ItemSheetDialog mode={sheetDialog} items={items} tableItems={sorted} archivedItems={archivedItems} onApply={handleApplyItemImport} onUndo={handleUndoItemImport}
-                             onListImports={handleListItemImports} onClose={() => setSheetDialog(null)} onDone={appToast.info} />
+                             onListImports={handleListItemImports} onClose={() => setSheetDialog(null)} onDone={appToast.info}
+                             onOldImport={canDo("inventory","add") && itemMasterTransferAllowed(canDo) ? () => { setSheetDialog(null); setShowImport(true); } : null} />
+            )}
           </Suspense>
         </SafeBoundary>
       )}
