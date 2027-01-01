@@ -46,9 +46,13 @@ export function createItemImportHandlers(shell) {
       if (!saveLocalBatch(batch)) return { success: false, error: "Could not save the import record on this device — nothing was applied." };
       setItems(() => grouped);
       const ref = `IMPORT-${batchId.slice(0, 8)}`;
-      for (const e of stockEvents) {
-        logAudit({ type: "stock_import_correction", module: "Inventory", action: `${e.label}: ${e.nickname || e.name} ${e.before} → ${e.after}`,
-          ref, itemCode: e.code, itemName: e.name, qty: e.change, oldValue: { stock: e.before }, newValue: { stock: e.after }, details: { batchId, label: e.label, nickname: e.nickname } });
+      // Local mode: ONE stock_import_correction entry for the whole import (5000 separate local audit writes would
+      // rewrite the stored audit list 5000 times); each item's History still gets its own row. Supabase writes one per item.
+      if (stockEvents.length) {
+        logAudit({ type: "stock_import_correction", module: "Inventory",
+          action: `Stock set by import: ${stockEvents.length} item${stockEvents.length === 1 ? "" : "s"} (${stockEvents.filter((e) => e.label === "Opening stock").length} opening stock, ${stockEvents.filter((e) => e.label !== "Opening stock").length} corrections)`,
+          ref, qty: stockEvents.length,
+          details: { batchId, changes: stockEvents.slice(0, 500).map((e) => ({ code: e.code, nickname: e.nickname, label: e.label, before: e.before, after: e.after })), more: Math.max(0, stockEvents.length - 500) } });
       }
       logAudit({ type: "item_import_applied", module: "Inventory",
         action: `Item import applied: ${batch.counts.created} new · ${batch.counts.updated} updated · ${batch.counts.stock} stock changes${fileName ? ` (${fileName})` : ""}`,

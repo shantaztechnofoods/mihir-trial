@@ -49,9 +49,10 @@ export const STAGE_CHUNK = 2000;
 export function normNickname(v) {
   return String(v ?? "").trim().replace(/\s+/g, " ").toLowerCase();
 }
-// Loose (near-duplicate warning only): letters and digits only. "SS Bolt 10" ~ "ss bolt-10".
+// Loose (near-duplicate warning only): punctuation counts as a space. "SS Bolt 10" ~ "ss bolt-10" ~ "ss_bolt 10",
+// but "Wire 2.5" and "Wire 25" stay different (a dot between digits is not removed, it separates them).
 export function looseKey(v) {
-  return String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  return String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
 const canon = (s) => String(s ?? "").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9%]+/g, "");
 const cellText = (v) => (v == null ? "" : String(v).trim());

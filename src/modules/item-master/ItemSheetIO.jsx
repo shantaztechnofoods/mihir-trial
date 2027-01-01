@@ -340,7 +340,13 @@ export function ItemSheetImportWizard({ items, archivedItems = [], onApply, onUn
           {c.skipped > 0 && <span className="isio-pill">Skipped: {c.skipped}</span>}
           {c.stale > 0 && <span className="isio-pill is-warn" data-testid="item-import-stale">Stock changed after export: {c.stale}</span>}
         </div>
-        {c.error > 0 && <div className="isio-error" role="alert">Fix or skip the {c.error} error row{c.error === 1 ? "" : "s"} to apply. Nothing is saved until every error is fixed or skipped.</div>}
+        {c.error > 0 && (
+          <div className="isio-error isio-row" role="alert">
+            <span>Fix or skip the {c.error} error row{c.error === 1 ? "" : "s"} to apply. Nothing is saved until every error is fixed or skipped.</span>
+            <button type="button" className="isio-btn" data-testid="item-import-skip-errors"
+                    onClick={() => setSkips((prev) => { const n = new Set(prev); for (const r of plan.rows) if (r.status === "error") n.add(r.rowNo); return n; })}>Skip all error rows</button>
+          </div>
+        )}
         {error && <div className="isio-error" role="alert" data-testid="item-import-error">{error}</div>}
         <div className="isio-tabs" role="tablist">
           {TABS.map(([k, label]) => (
