@@ -459,7 +459,7 @@ if (ONLY.includes("bundle")) {
       if (existsSync(assetDir)) for (const f of readdirSync(assetDir)) if (f.endsWith(".js")) jsFiles[f] = readFileSync(join(assetDir, f), "utf8");
       const mt = mtReportsCheck(jsFiles);
       report("bundle", "Machine Tracker report screens load on demand (not in its static chunks)",
-        !mt ? ["Machine Tracker chunk not found (marker data-report-doc-print)"] : mt.leaked.map((l) => `${l.chunk} (statically loaded with ${mt.mtChunk}) holds report screen text "${l.marker}"`),
+        !mt ? ["Machine Tracker chunk not found (marker data-report-machine-pick)"] : mt.leaked.map((l) => `${l.chunk} (statically loaded with ${mt.mtChunk}) holds report screen text "${l.marker}"`),
         { detail: mt ? `${mt.mtChunk}: ${mt.closure.length} static chunks, ${kb(mt.raw)} raw / ${kb(mt.gz)} gzip` : "" });
     }
   }
