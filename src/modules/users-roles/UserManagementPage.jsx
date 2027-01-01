@@ -13,7 +13,8 @@ import { sanitizeUserAudit, userCreatedAudit, userDeletedAudit, userStatusAudit,
 import { isSupabaseEnabled } from "../../config/env.js";
 import { adminCreateUser, adminDeactivateUser, adminDeleteUser, adminResetPassword } from "../../stores/adminApi.js";
 import { generatePassword, loginShareText, lastLoginText, filterUsers } from "../../auth/passwordKit.js";
-import { UmDialog, UsernameRules, PasswordFields, CopyButton, LoginDetails, StatusChip, roleHelp, DEPT_HELP } from "./UserMgmtParts.jsx";
+import { UmDialog, UsernameRules, PasswordFields, CopyButton, LoginDetails, StatusChip, roleHelp, DEPT_HELP, JobPicker, AbilitiesSummary } from "./UserMgmtParts.jsx";
+import { GUIDED_KIND, jobChoices, jobById, formForJob, toggleJobDepartment, jobFormError, loginAbilities } from "./jobPresets.js";
 import { Search, UserPlus, KeyRound, Pencil, Ban, RotateCcw, Trash2, CheckCircle2, AlertTriangle, Users } from "lucide-react";
 import { failMessage } from "../../utils/failMessage.js";
 
@@ -30,9 +31,15 @@ const WORK_DEPARTMENTS = DEPARTMENT_SEQUENCE.filter((d) => d !== "BOM Issued" &&
 // Work Completed — without issuing BOMs, and nothing administrative.
 export const DEPARTMENT_STAFF_ROLE = "dept_staff";
 
-// `kind` is only used when adding: "department" is the short Department Staff
-// form (username, password, department); "other" is the full form with a Role.
-const EMPTY_FORM = { kind: "department", mobile: "", fullName: "", username: "", password: "", confirm: "", role: "Admin", status: "active", departments: [] };
+// `kind` is only used when adding: "job" (the default since 2027-01-01, owner 09:59) asks
+// "What is this person's job?" and fills role + departments from the existing roles
+// (jobPresets.js); "department" is the short Department Staff form (username, password,
+// department); "other" is the full form with a Role. The role never starts as Admin:
+// one careless save must not make a full-access login (owner 2027-01-01 09:59).
+const EMPTY_FORM = { kind: GUIDED_KIND, job: "", mobile: "", fullName: "", username: "", password: "", confirm: "", role: "", status: "active", departments: [] };
+
+// A guided "Department worker" is saved exactly like the Department Staff form.
+const isStaffForm = (f) => f.kind === "department" || (f.kind === GUIDED_KIND && f.role === DEPARTMENT_STAFF_ROLE);
 
 export default function UserManagementPage({ canDo }) {
   const { currentUser, users, setUsers, roles } = useAuth();
@@ -165,7 +172,11 @@ export default function UserManagementPage({ canDo }) {
     const dup = users.find((x) => String(x.username || "").toLowerCase() === u && x.id !== editUser?.id);
     if (dup) e.username = `Username "${u}" is already taken. Choose another username.`;
     if (!editUser && form.kind === "department" && (form.departments || []).length !== 1) e.department = "Pick a department";
-    if (editUser || form.kind === "other") {
+    if (!editUser && form.kind === GUIDED_KIND) {
+      const jErr = jobFormError(form, roles);
+      if (jErr) e[jErr.field] = jErr.text;
+    }
+    if (editUser || form.kind === "other" || (form.kind === GUIDED_KIND && !e.job)) {
       if (!roleOptions.some((r) => r.value === form.role)) e.role = "Pick a role from the list";
       else {
         const deps = (form.role === "super_admin" || !roleWorksOnFloor) ? [] : (form.departments || []);
@@ -204,7 +215,13 @@ export default function UserManagementPage({ canDo }) {
 
   const saveForm = async () => {
     const e = validate();
-    if (Object.keys(e).length) { setErrors(e); return; }
+    if (Object.keys(e).length) {
+      setErrors(e);
+      // Guided form: bring the job cards / department chips into view so the grey tap is never a silent no-op.
+      const spot = e.job ? "[data-job-picker]" : (e.department && form.kind === GUIDED_KIND ? "[data-job-depts]" : null);
+      if (spot) { try { document.querySelector(spot)?.scrollIntoView({ block: "center", behavior: "smooth" }); } catch { /* ignore */ } }
+      return;
+    }
     setErrors({});
     setSubmitting(true);
     try {
@@ -268,7 +285,7 @@ export default function UserManagementPage({ canDo }) {
         showToast(`Updated ${username}`);
       } else if (isSupabaseEnabled()) {
         const username = normalizeUsername(form.username);
-        const staff = form.kind === "department";
+        const staff = isStaffForm(form);
         const sentDepartments = staff ? form.departments : (roleWorksOnFloor ? form.departments : []);   // what the server gets (and the audit logs)
         const res = await adminCreateUser({
           username, password: form.password,
@@ -303,7 +320,7 @@ export default function UserManagementPage({ canDo }) {
         // then is this second write needed (it is skipped when they match).
         const created = (list || []).find((u) => u.username === username) || (res.user ? mapSupabaseUser(res.user) : null);
         const savedDepts = [...(created?.departments || [])].sort().join("|");
-        if (created && form.departments.length && (form.kind === "department" || roleWorksOnFloor) && savedDepts !== [...form.departments].sort().join("|")) {
+        if (created && form.departments.length && (isStaffForm(form) || roleWorksOnFloor) && savedDepts !== [...form.departments].sort().join("|")) {
           await persistDepartments(created.id, form.departments);
           writeUserAudit({
             type: "user_create", module: "User Mgmt",
@@ -317,7 +334,7 @@ export default function UserManagementPage({ canDo }) {
         return;
       } else {
         const username = normalizeUsername(form.username);
-        const staff = form.kind === "department";
+        const staff = isStaffForm(form);
         const newUser = {
           id: genId(), username, fullName: username,
           mobile: staff ? "" : form.mobile.trim(), password: hashPassword(form.password),
@@ -513,6 +530,24 @@ export default function UserManagementPage({ canDo }) {
   const closeAdd = () => { setShowModal(false); setCreated(null); };
   const canEditLogins = canManage && (isSuperAdmin || !!canDo?.("users", "edit"));
 
+  // Guided Add user (owner 2027-01-01 09:59 / 10:34). Display + form fill only.
+  const guidedJobs = jobChoices(roles, { isSuperAdmin });
+  const guidedOn = !editUser && form.kind === GUIDED_KIND;
+  const guidedJob = guidedOn ? jobById(form.job, roles) : null;
+  const guidedAbilities = guidedJob ? loginAbilities(guidedJob.role, roles, form.departments) : null;
+  const guidedWaiting = guidedOn && !guidedJob;
+  // Picking a job fills role + departments; an empty password gets a strong one
+  // (shown, with Copy), so a floor login is: job · department · username · Create.
+  const pickJob = (id) => {
+    const g = generatePassword();
+    setForm((f) => {
+      const next = formForJob(id, f, roles);
+      return next.password || next.confirm ? next : { ...next, password: g, confirm: g };
+    });
+    setShowPw(true);
+    setErrors((e) => ({ ...e, job: undefined, department: undefined, role: undefined, password: undefined }));
+  };
+
   return (
     <div className="um-page flex-1 flex flex-col overflow-hidden">
       {/* Toast */}
@@ -671,21 +706,54 @@ export default function UserManagementPage({ canDo }) {
               {!editUser && (
                 <div className="um-field">
                   <div className="um-tabs" role="tablist" aria-label="Type of login">
-                    {[["department", "Department Staff"], ["other", "Other role"]].map(([k, label]) => (
-                      <button key={k} type="button" role="tab" aria-selected={form.kind === k}
-                        onClick={() => setForm((f) => ({ ...f, kind: k, departments: [] }))} className="um-tab">
+                    {[[GUIDED_KIND, "By job"], ["department", "Department Staff"], ["other", "Other role"]].map(([k, label]) => (
+                      <button key={k} type="button" role="tab" aria-selected={form.kind === k} data-kind={k}
+                        onClick={() => setForm((f) => (f.kind === k ? f : { ...f, kind: k, job: "", role: "", departments: [] }))} className="um-tab">
                         {label}
                       </button>
                     ))}
                   </div>
-                  <p className="um-help">{form.kind === "department"
+                  <p className="um-help">{form.kind === GUIDED_KIND
+                    ? "Pick the job. The role and what this login can do fill in by themselves."
+                    : form.kind === "department"
                     ? "For a floor worker. They see only the machines of their department."
                     : "For office staff and heads: Admin, Purchase, Store, Production and others."}</p>
                 </div>
               )}
+              {!editUser && form.kind === GUIDED_KIND && (
+                <>
+                  <JobPicker jobs={guidedJobs} value={form.job} onPick={pickJob} invalid={!!errors.job} />
+                  {errors.job && <div role="alert" className="um-err">{errors.job}</div>}
+                  {guidedJob && guidedJob.depts !== "none" && (
+                    <div className="um-field" data-job-depts>
+                      <span className="um-label" id="um-jdept-label">{guidedJob.depts === "one" ? "Which department? *" : "Which departments? *"}</span>
+                      <div className="um-chips" role={guidedJob.depts === "one" ? "radiogroup" : "group"} aria-labelledby="um-jdept-label">
+                        {WORK_DEPARTMENTS.map((d) => {
+                          const on = (form.departments || []).includes(d);
+                          return (
+                            <button key={d} type="button" className="um-chip" data-job-dept={d}
+                              {...(guidedJob.depts === "one" ? { role: "radio", "aria-checked": on } : { "aria-pressed": on })}
+                              onClick={() => { setForm((f) => ({ ...f, departments: toggleJobDepartment(f.job, f.departments, d, roles) })); setErrors((x) => ({ ...x, department: undefined })); }}>
+                              {d}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="um-help">{guidedJob.depts === "one"
+                        ? ((form.departments || [])[0] ? `${DEPT_HELP[form.departments[0]] || ""} This login opens on ${form.departments[0]} work only.`.trim() : "Choose the one department this person works in.")
+                        : ((form.departments || []).length ? `This login opens on ${form.departments.join(" and ")} work.` : "Choose the department(s) this person leads.")}</p>
+                      {errors.department && <div role="alert" className="um-err">{errors.department}</div>}
+                    </div>
+                  )}
+                  {guidedJob && (
+                    <AbilitiesSummary abilities={guidedAbilities} fullAccess={!!guidedJob.fullAccess}
+                      roleLabel={getRoleLabel({ role: guidedJob.role }, roles)} />
+                  )}
+                </>
+              )}
               <div className="um-field">
                 <label htmlFor="um-username" className="um-label">Username{editUser ? "" : " *"}</label>
-                <input id="um-username" value={form.username} autoFocus={!editUser}
+                <input id="um-username" value={form.username} autoFocus={!editUser && form.kind !== GUIDED_KIND}
                   onChange={(e) => setForm((f) => ({ ...f, username: cleanUsernameInput(e.target.value) }))}
                   placeholder="e.g. ramesh or ramesh.p" className="um-input um-mono"
                   aria-invalid={!!errors.username} autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -809,7 +877,10 @@ export default function UserManagementPage({ canDo }) {
                 <button type="button" onClick={() => setShowModal(false)} disabled={submitting} className="um-btn um-btn-ghost">
                   Cancel
                 </button>
-                <button type="submit" disabled={submitting} className="um-btn um-btn-pri" aria-busy={submitting}>
+                {/* Guided: grey until a job is picked (aria-disabled, still tappable: a tap
+                    shows "Pick what this person does" at the job cards instead of doing nothing). */}
+                <button type="submit" disabled={submitting} className={`um-btn um-btn-pri${guidedWaiting ? " is-waiting" : ""}`} aria-busy={submitting}
+                  aria-disabled={guidedWaiting || undefined} data-create-user>
                   {submitting && <span className="um-spin" aria-hidden="true" />}
                   {submitting ? "Saving…" : (editUser ? "Save Changes" : "Create User")}
                 </button>

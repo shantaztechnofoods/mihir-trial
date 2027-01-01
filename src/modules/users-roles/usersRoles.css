@@ -171,16 +171,16 @@ select.um-input { padding-right: 32px; }
 .um-callout { font-size: 13px; line-height: 1.45; color: var(--um-tx2); background: var(--um-s2); border: 1px solid var(--um-line); border-radius: 10px; padding: 10px 12px; }
 .um-err { font-size: 12.5px; font-weight: 600; color: var(--um-badTx); line-height: 1.45; margin: 0; }
 .um-err-box { background: var(--um-badBg); border: 1px solid var(--um-badLine); border-radius: 10px; padding: 10px 12px; }
-.um-link { display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 8px; margin-right: -8px; border-radius: 8px; border: 0; background: transparent;
+.um-link { display: inline-flex; align-items: center; gap: 5px; height: 28px; min-height: 44px; padding: 0 10px; margin-right: -10px; border-radius: 8px; border: 0; background: transparent;
   font-size: 12.5px; font-weight: 600; color: var(--um-pri); cursor: pointer; }
 .um-link:hover:not(:disabled) { background: var(--um-priWash); }
 
 /* Login type tabs + department chips */
-.um-tabs { display: grid; grid-template-columns: 1fr 1fr; padding: 3px; gap: 3px; border-radius: 11px; background: var(--um-s3); }
-.um-tab { height: 38px; border-radius: 8px; border: 0; background: transparent; font-size: 13.5px; font-weight: 600; color: var(--um-tx2); transition: background-color 150ms ease, color 150ms ease; }
+.um-tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; padding: 3px; gap: 3px; border-radius: 11px; background: var(--um-s3); }
+.um-tab { height: 38px; min-height: 44px; padding: 0 6px; line-height: 1.2; border-radius: 8px; border: 0; background: transparent; font-size: 13.5px; font-weight: 600; color: var(--um-tx2); transition: background-color 150ms ease, color 150ms ease; }
 .um-tab[aria-selected="true"] { background: var(--um-s1); color: var(--um-pri); box-shadow: var(--um-shadow); }
 .um-chips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
-.um-chip { height: 42px; padding: 0 8px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: var(--um-tx2); background: var(--um-s1); border: 1px solid var(--um-line2);
+.um-chip { height: 42px; min-height: 44px; padding: 0 8px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: var(--um-tx2); background: var(--um-s1); border: 1px solid var(--um-line2);
   transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease; }
 .um-chip:hover { border-color: var(--um-priLine); }
 .um-chip[aria-checked="true"], .um-chip[aria-pressed="true"] { color: var(--um-pri); background: var(--um-priWash); border-color: var(--um-pri); box-shadow: inset 0 0 0 1px var(--um-pri); }
@@ -504,3 +504,35 @@ html:not([data-theme="dark"]) body .um-page .rm-grid span.text-pink-300 { color:
    --um-line2 edge measured 1.3-1.6:1. Same field token as every other input; focus keeps --um-pri. */
 .um-page .um-searchbox { border-color: var(--g-field-line, rgba(20, 40, 50, .52)); }
 .um-page .um-searchbox:focus-within { border-color: var(--um-pri); }
+
+/* ══ Guided Add user (owner 2027-01-01 09:59 / 10:34) ═══════════════════════
+   "What is this person's job?" cards + the read-only "This login will be able to:" box.
+   Cards >= 56 px, 2 columns on a laptop and phone, 12 px minimum text. */
+.um-jobs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.um-job { display: flex; align-items: flex-start; gap: 10px; min-height: 60px; padding: 10px 12px; text-align: left; border-radius: 12px;
+  background: var(--um-s1); border: 1px solid var(--um-line2); color: var(--um-tx2); cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease; }
+.um-job > svg { flex: none; margin-top: 2px; color: var(--um-pri); }
+.um-job-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.um-job-text b { font-size: 14px; font-weight: 700; color: var(--um-tx1); line-height: 1.25; }
+.um-job-text span { font-size: 12px; line-height: 1.35; color: var(--um-tx3); }
+.um-job:hover { border-color: var(--um-priLine); }
+.um-job:active { transform: scale(0.98); }
+.um-job:focus-visible { outline: 2px solid var(--um-pri); outline-offset: 2px; }
+.um-job[aria-checked="true"] { background: var(--um-priWash); border-color: var(--um-pri); box-shadow: inset 0 0 0 1px var(--um-pri); }
+.um-job.is-danger > svg { color: var(--um-badTx); }
+.um-job.is-danger[aria-checked="true"] { background: var(--um-badBg); border-color: var(--um-badSolid); box-shadow: inset 0 0 0 1px var(--um-badSolid); }
+.um-field.is-bad .um-jobs { border-radius: 14px; box-shadow: 0 0 0 2px var(--um-badSolid); animation: um-shake 320ms ease; }
+@keyframes um-shake { 0%, 100% { transform: none; } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.um-can { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 12px; background: var(--um-okBg); border: 1px solid var(--um-okLine); }
+.um-can-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13px; color: var(--um-okTx); }
+.um-can-head b { font-weight: 700; }
+.um-can-role { font-size: 12px; font-weight: 600; color: var(--um-tx2); }
+.um-can-list { margin: 0; font-size: 14px; line-height: 1.5; color: var(--um-tx1); font-weight: 600; }
+.um-can.is-danger { background: var(--um-badBg); border-color: var(--um-badLine); }
+.um-can.is-danger .um-can-head { color: var(--um-badTx); }
+.um-can-warn { display: flex; align-items: flex-start; gap: 6px; margin: 0; font-size: 13px; line-height: 1.45; color: var(--um-badTx); }
+.um-can-warn svg { flex: none; margin-top: 1px; }
+.um-btn-pri.is-waiting { opacity: 0.55; }
+@media (max-width: 380px) { .um-jobs { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .um-field.is-bad .um-jobs { animation: none; } .um-job:active { transform: none; } }

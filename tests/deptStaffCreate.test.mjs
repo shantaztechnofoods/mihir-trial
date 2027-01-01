@@ -26,8 +26,12 @@ test("existing roles are unchanged", () => {
   assert.ok(DEFAULT_ROLES["Production Head"]);
 });
 
-test("Add New User defaults to the short Department Staff form", () => {
-  assert.match(page, /kind: "department"/);
+// 2027-01-01 (owner 09:59 / 11:01): Add New User opens on "By job" (tests/userJobPresets.test.mjs);
+// the short Department Staff form stays one tap away and saves exactly as before.
+test("Add New User keeps the short Department Staff form (By job is the default)", () => {
+  assert.match(page, /kind: GUIDED_KIND/);
+  assert.match(page, /\["department", "Department Staff"\]/);
+  assert.match(page, /const isStaffForm = \(f\) => f\.kind === "department"/);
   assert.match(page, /DEPARTMENT_STAFF_ROLE = "dept_staff"/);
   assert.match(page, /roleKey: staff \? DEPARTMENT_STAFF_ROLE : form\.role/);
   // role dropdown only for editing or the "Other role" tab
