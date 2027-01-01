@@ -67,6 +67,7 @@ import { bomDefinitions, buildInitialHistory, initialFollowUps, initialPOs, inve
 import { navItems } from "./layout/navItems.js";
 import { initialOpenPage, readOpenPage, rememberedFor, rememberedForOtherUser, writeOpenPage } from "./openPageMemory.js";   // 2026-12-31 (bug hunt F)
 import { workDeptView, workDeptMemory } from "./workDepartment.js";   // 2027-01-01 (owner 12:15): multi-department worker
+import { sameId as sameWorkUser } from "../utils/sameId.js";   // review-council #769: compare user ids safely
 import { visibleNotifications, activeNotifications, loadDismissed, saveDismissed, stockAlertId, pendingAlertId, followUpAlertId } from "./layout/notifAccess.js";
 import { WorkDaySheet } from "./layout/WorkDaySheet.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
@@ -174,8 +175,10 @@ export default function App() {
   // Owner 2027-01-01 12:15 / 12:18 (multi-department worker): a Department worker with 2+ departments picks ONE in
   // the left menu and every page sees him as a worker of that department only (never a merged screen). View only:
   // the database still scopes him by all his departments. Anyone else: currentUser === authUser (untouched).
-  const [workDeptPick, setWorkDeptPick] = useState(() => workDeptMemory(authUser?.id));
-  const [currentUser, workDepts] = useMemo(() => workDeptView(authUser, workDeptPick), [authUser, workDeptPick]);
+  const [workDeptPick, setWorkDeptPick] = useState(null);   // { uid, dept } — the pick made in this tab; keyed by user so it never leaks to the next login
+  // review-council #769: read the remembered department once the user is KNOWN (in Supabase mode authUser is null on the first render)
+  const workDeptWanted = workDeptPick && sameWorkUser(workDeptPick.uid, authUser?.id) ? workDeptPick.dept : (authUser?.id ? workDeptMemory(authUser.id) : null);
+  const [currentUser, workDepts] = useMemo(() => workDeptView(authUser, workDeptWanted), [authUser, workDeptWanted]);
   const workDept = workDepts.length ? currentUser.departments[0] : null;
 
   // Boot mode. In Supabase mode the DB is the single source of truth — state starts EMPTY
@@ -1799,7 +1802,7 @@ export default function App() {
           onNotifsOpen={() => setShowNotifs((v) => !v)}
           notifCount={activeNotifs.length}
           settings={settings}
-          workDeptSwitch={workDept && { depts: workDepts, value: workDept, handovers, onPick: (d) => { setWorkDeptPick(workDeptMemory(authUser?.id, d)); setMobileNavOpen(false); } }}
+          workDeptSwitch={workDept && { depts: workDepts, value: workDept, handovers, onPick: (d) => { setWorkDeptPick({ uid: authUser?.id, dept: workDeptMemory(authUser?.id, d) }); setMobileNavOpen(false); } }}
         />
       </PageErrorBoundary>
 

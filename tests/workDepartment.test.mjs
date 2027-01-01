@@ -66,7 +66,7 @@ test("the pick is remembered per user for this tab (sessionStorage); blocked sto
 test("App gives every page the department view; the Sidebar shows the switch; the server allows 2+ departments", () => {
   const app = readFileSync(new URL("../src/app/App.jsx", import.meta.url), "utf8");
   assert.match(app, /const \{ currentUser: authUser, canDo: authCanDo/);
-  assert.match(app, /const \[currentUser, workDepts\] = useMemo\(\(\) => workDeptView\(authUser, workDeptPick\)/);
+  assert.match(app, /const \[currentUser, workDepts\] = useMemo\(\(\) => workDeptView\(authUser, workDeptWanted\)/);
   assert.match(app, /workDeptSwitch=\{workDept && \{ depts: workDepts, value: workDept/);
   const sb = readFileSync(new URL("../src/app/layout/WorkDeptSwitch.jsx", import.meta.url), "utf8");
   assert.match(readFileSync(new URL("../src/app/layout/Sidebar.jsx", import.meta.url), "utf8"), /React\.lazy\(\(\) => import\("\.\/WorkDeptSwitch\.jsx"\)\)/);
