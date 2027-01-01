@@ -394,9 +394,8 @@ export function AuthProvider({ children }) {
     // refused / fail unsent, then a full reload with "Now signed in as <name>".
     // Never fails open: until the guard is installed every request WAITS for it
     // (a failed chunk load → that request fails unsent; the next one tries again).
-    const watch = () => loadRecovery().then((m) => m.watchUser(c, loadedUserId, sessionHold, () => cancelled));
-    let ready;   // started by the first request (the session load reads the profile at once)
-    sessionHold.guard = (i, n, s) => (ready = ready ? ready.catch(watch) : watch()).then(() => (sessionHold.guard || s)(i, n, s));
+    // Started by the first request (the session load reads the profile at once); one install per tab.
+    sessionHold.guard = (i, n, s) => loadRecovery().then((m) => m.watchUser(c, loadedUserId, sessionHold, () => cancelled)).then(() => (sessionHold.guard || s)(i, n, s));
 
     return () => { cancelled = true; clearTimeout(initialTimeout); clearTimeout(retryTimer.current); endReconnect(false); loadRef.current = null; stopAccountCheck(); unsub(); };
   }, [SUPA]);
