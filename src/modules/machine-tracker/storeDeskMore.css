@@ -42,6 +42,7 @@
 .sdm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
 .sdm-actions:empty { display: none; }
 .sdm-serials .rcs-card-btn { min-height: 44px; }
+.sdm-serials:empty { display: none; }
 .sdm-btn-add { color: #2640B0; background: rgba(38, 64, 176, .08); border: 1px solid rgba(38, 64, 176, .35); }
 .sdm-btn-add:hover { background: rgba(38, 64, 176, .14); }
 html[data-theme="dark"] .sdm-tile__n, html[data-theme="dark"] .sdm-tab[aria-pressed="true"], html[data-theme="dark"] .sdm-btn-add { color: #93a8ff; }
