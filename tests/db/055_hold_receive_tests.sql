@@ -32,6 +32,20 @@ BEGIN
   RESET ROLE; PERFORM set_config('request.jwt.claim.sub', '', true); PERFORM set_config('request.jwt.claim.role', '', true);
   RETURN v;
 END $$;
+-- 124 (owner 2027-01-01 18:39, full Machine Tracker authority for the Production Head): run a write as a user and roll it back,
+-- so the Production Head's new rights are proved without changing the rows the later checks use.
+CREATE OR REPLACE FUNCTION pg_temp.rb(p_kind text, p_uid text, p_sql text) RETURNS text LANGUAGE plpgsql AS $$
+DECLARE v text;
+BEGIN
+  BEGIN
+    IF p_kind = 'as' THEN v := pg_temp.as_user(p_uid, p_sql); ELSE v := pg_temp.q_user(p_uid, p_sql); END IF;
+    RAISE EXCEPTION 'rollback-only';
+  EXCEPTION WHEN raise_exception THEN NULL;
+  END;
+  RESET ROLE;
+  RETURN v;
+END $$;
+
 
 -- ── fixtures ────────────────────────────────────────────────────────────────
 \set SA   '''a0000000-0000-0000-0000-000000000001'''
@@ -74,7 +88,8 @@ SELECT pg_temp.chk('Admin receives any department''s job', pg_temp.as_user(:ADM,
 SELECT pg_temp.chk('super admin receives any job', pg_temp.as_user(:SA, 'SELECT public.receive_pending_part(2, 1)') = '00000');
 SELECT pg_temp.chk('Store Manager receives a Stores job', pg_temp.as_user(:STO, 'SELECT public.receive_pending_part(3, 2)') = '00000');
 SELECT pg_temp.chk('Store Manager cannot receive a Mechanical job', pg_temp.as_user(:STO, 'SELECT public.receive_pending_part(2, 1)') LIKE '42501%');
-SELECT pg_temp.chk('Production Head (release-only role, no Finish & Transfer) still cannot receive', pg_temp.as_user(:PH, 'SELECT public.receive_pending_part(4, 1)') LIKE '42501%');
+-- 124 (owner 2027-01-01 18:39): the Production Head now has Finish & Transfer (full Machine Tracker authority) — was "still cannot receive"
+SELECT pg_temp.chk('Production Head CAN receive a part for any department (124; rolled back)', pg_temp.rb('as', :PH, 'SELECT public.receive_pending_part(4, 1)') = '00000');
 SELECT pg_temp.chk('disabled user and anon refused', pg_temp.as_user(:DIS, 'SELECT public.receive_pending_part(4, 1)') LIKE '42501%' AND pg_temp.as_user('', 'SELECT public.receive_pending_part(4, 1)') LIKE '42501%');
 SELECT pg_temp.chk('every accepted receipt moved exactly its quantity into stock (10+4+6+1+3+2+1+2 = 29; refused calls moved nothing)', (SELECT stock=29 FROM public.items WHERE code='GBX-T') );
 UPDATE public.machine_log SET current_department='Assembly' WHERE id=101;
