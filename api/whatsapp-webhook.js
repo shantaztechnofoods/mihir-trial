@@ -25,10 +25,13 @@
 // because they are what lets this function read that row:
 //   SUPABASE_URL                (or VITE_SUPABASE_URL)
 //   SUPABASE_SERVICE_ROLE_KEY   (or VITE_SUPABASE_ANON_KEY if RLS allows reads)
-// Optional:
+// Required (fix/session-user-race-0101, security audit 2027-01-01):
 //   CHAKRA_WEBHOOK_SECRET       HMAC secret from Chakra Admin > Team > Secrets.
-//                               When set, every call must carry a valid
-//                               X-Chakra-Signature-256 or it is rejected.
+//                               Every call must carry a valid
+//                               X-Chakra-Signature-256 or it is rejected (401).
+//                               While the secret is NOT set, every POST is
+//                               rejected (401): an unsigned endpoint would let
+//                               anyone make the ERP's WhatsApp number reply.
 
 import crypto from "node:crypto";
 
@@ -94,7 +97,9 @@ function readRawBody(req) {
 }
 
 export function signatureValid(raw, header, secret) {
-  if (!secret) return true;                       // verification not configured
+  // fix/session-user-race-0101 (security audit 2027-01-01) — no secret configured =
+  // nothing can be verified, so nothing is accepted (was: every call accepted).
+  if (!secret) return false;
   if (!header) return false;
   try {
     const expected = crypto.createHmac("sha256", secret).update(raw).digest("hex");

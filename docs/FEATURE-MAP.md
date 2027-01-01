@@ -1530,6 +1530,17 @@ See §0. Accounts are created in User Management (no sign-up form on the login p
   storage / Edge Function request WAITS (`supabase/sessionGate.js`, switched on through `sessionHold` in `supabase/client.js`)
   and is sent with the fresh login — never without it; if the login is gone for good the waiting saves fail unsent.
   Tests: `tests/idleLogout.test.mjs`, `tests/idleLogoutProvider.test.mjs` (runs the real AuthProvider).
+* **One worker per browser** (`auth/sessionUserGuard.js` — its own on-demand chunk, started through
+  `auth/sessionRecovery.js` `watchUser`; `auth/AuthContext.jsx` `endSignedOut(msg)`; `supabase/client.js` `sessionHold.guard`;
+  fix/session-user-race-0101, owner 2027-01-01 10:15, security audit): all tabs of one browser share one stored login. When
+  another worker signs in on the same browser (another tab), the first worker's open tab never saves with the new login: every
+  database / storage / Edge Function request is checked just before it is sent (`guardFetch`: its token must belong to the worker
+  on screen; a request held while reconnecting captures that worker's id and goes out only if the login that came back is still
+  theirs). Such saves fail unsent with **"Not saved — another user signed in on this computer. Please sign in again to
+  continue."** and the tab goes back to the login page with that message (detected from the auth event supabase-js forwards
+  from the other tab, the `storage` event, or the refused request). The new worker's stored login is NOT cleared, so they stay
+  signed in. Same-worker reconnects work exactly as before. Tests: `tests/sessionUserSwitch.test.mjs` (real reconnect loop,
+  gate, fetch path and AuthProvider).
 
 ---
 

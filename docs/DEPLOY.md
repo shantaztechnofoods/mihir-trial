@@ -79,7 +79,7 @@ to Edge Functions by Supabase automatically.
 | `VITE_ENABLED_MODULES` | ERP LIVE e.g. `machines,reports,settings,users,roles`; unset on Trial | ceiling for Settings → Modules (`src/utils/modules.js`) |
 | `SUPABASE_URL` | Project URL | for `api/whatsapp-*.js` serverless functions |
 | `SUPABASE_SERVICE_ROLE_KEY` | service-role key | **secret**, serverless functions only |
-| `CHAKRA_WEBHOOK_SECRET` | from the WhatsApp provider | only if WhatsApp is used |
+| `CHAKRA_WEBHOOK_SECRET` | from the WhatsApp provider | **required** for the WhatsApp webhook: without it every webhook POST is rejected (401) |
 | `VITE_SENTRY_DSN` | the instance's own Sentry project DSN (see §7) | public client key, Vercel env only, never in git |
 | `VITE_SENTRY_DISABLED` | `true` to switch error reporting off | optional |
 
