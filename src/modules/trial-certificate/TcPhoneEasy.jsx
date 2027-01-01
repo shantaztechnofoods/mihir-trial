@@ -3,8 +3,8 @@
 // TrialCertificateModal only on a phone (< 640 px), so the desktop form and the trial-certificate chunk keep
 // their size. Layout and flow only:
 //   * one thin progress bar for the whole job (video → report steps → review);
-//   * the keyboard's Next key walks box to box, and from the last box to the next step; the first box of a
-//     typing step gets the keyboard by itself (no aiming at small boxes, no scrolling to find them);
+//   * the keyboard's Next key walks box to box, and from the last box into the next step's first box (no aiming at
+//     small boxes); a step opened by a tap does not pop the keyboard (owner 2027-01-01 11:35);
 //   * a draft kept on this phone when the worker leaves (Draft restored · Discard);
 //   * the main signer's name offered from the login (the worker can change it);
 //   * a clear review list before Confirm (every step, how full, Edit jumps back);
@@ -26,7 +26,8 @@ export const TC_EASY_CSS = [
   ".tc-form [data-tc-nav] [data-tc-next]{min-height:52px;font-size:16px !important;border-radius:14px;letter-spacing:.01em}",
   ".tc-form [data-tc-nav] [data-tc-back]{min-height:52px;border-radius:14px}",
   ".tc-form [data-tc-nav] [data-tc-save]{font-size:13px !important}",
-  ".tc-form [data-tc-phone-checks] label{border-radius:12px;padding:0 10px;margin:0 -10px;transition:background-color .16s ease}",
+  ".tc-form [data-tc-phone-checks] label{border-radius:12px;transition:background-color .16s ease,border-color .16s ease}",
+  ".tc-form [data-tc-phone-checks] label:has(input:checked){border-color:#059669}",
   ".tc-form [data-tc-phone-checks] label:has(input:checked){background:#ecfdf5}",
   ".tc-form [data-tc-phone-checks] label:has(input:checked) span{color:#065f46}",
   ".tc-form [data-tc-main-sign] button{min-height:56px;width:100%;font-size:15px !important;border-style:dashed;border-radius:14px}",
@@ -44,6 +45,8 @@ export const TC_EASY_CSS = [
   ".tc-form [data-tv-upload]{min-height:76px;font-size:17px !important;border-radius:16px}",
   ".tc-form [data-tv-upload] svg{width:26px !important;height:26px !important}",
   ".tc-form [data-tv-gallery]{min-height:52px;border-radius:14px}",
+  ".tc-form .tcj-banner{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:8px 16px 0 !important;font-size:13px !important;background:#eef2ff !important}",
+  ".tc-form .tcj-long{display:none}",
   ".tc-easy-bar{height:4px;border-radius:99px;background:#e2e8f0;overflow:hidden}",
   ".tc-easy-bar>i{display:block;height:100%;border-radius:99px;background:#047857;transform-origin:left center}",
   ".tc-easy-err{display:flex;align-items:center;gap:6px;margin-top:4px;font-size:13px;font-weight:700;color:#b91c1c}",
@@ -100,13 +103,17 @@ function typedBoxes(body) {
     && el.inputMode === "decimal");
 }
 
-/** When a step opens: the keyboard's Enter key says "next"; a typing step puts the cursor in its first box. */
+// 2027-01-01 (owner 11:35, "ट्रायल वाला पार्ट बहुत इजी टू ऑपरेट होना चाहिए"): a step opened by a TAP (Next, a step chip) never
+// pops the keyboard by itself; only the keyboard's own Next key, typing on from the last box, carries the cursor on.
+let kbCarry = false;
+/** When a step opens: the keyboard's Enter key says "next"; the cursor moves on only when the worker was already typing. */
 export function focusStep(a) {
   if (a.stage !== "edit" || a.gate) return false;
   const sid = a.sid;
   const boxes = typedBoxes(a.body.current);
   for (const el of boxes) el.setAttribute("enterkeyhint", "next");
-  if (!tcTypingStep(sid) || !boxes.length) return false;
+  const carry = kbCarry; kbCarry = false;
+  if (!carry || !tcTypingStep(sid) || !boxes.length) return false;
   const first = boxes.find((el) => !String(el.value || "").trim()) || boxes[0];
   try { first.focus({ preventScroll: true }); first.scrollIntoView({ block: "center" }); } catch { /* focus is a nicety */ }
   return true;
@@ -126,7 +133,7 @@ export function onEnterKey(e, a) {
   const n = tcNextBox(idx, boxes.length);
   if (n >= 0) { boxes[n].focus({ preventScroll: true }); boxes[n].scrollIntoView({ block: "center" }); return true; }
   t.blur();
-  if (goNextStep) goNextStep();
+  if (goNextStep) { kbCarry = true; goNextStep(); }
   return true;
 }
 
