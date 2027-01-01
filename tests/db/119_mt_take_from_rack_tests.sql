@@ -89,6 +89,9 @@ SELECT pg_temp.chk('an accepted hand-over cannot be taken again', pg_temp.take(:
 -- The Production Head / super admin keep their own path and may also use the function
 SELECT pg_temp.chk('Production Head (machines.release) may still release directly (Send off rack unchanged)',
   pg_temp.q_user(:PH, $q$WITH u AS (UPDATE public.handover_events SET released_at=now(), released_by=auth.uid() WHERE id=11920 AND released_at IS NULL RETURNING id) SELECT count(*)::text FROM u$q$) = '1');
+SELECT pg_temp.chk('Production Head (release, no department / no accept) cannot use the take function — it could not accept', pg_temp.take(:PH, 11950) LIKE 'ERR 42501');
+UPDATE public.users SET overrides = jsonb_build_object('actions', jsonb_build_object('machines', jsonb_build_object('configDept', true, 'accept', true))) WHERE id = :ELE;
+SELECT pg_temp.chk('configDept + accept but NOT in Mechanical is refused (no release without a possible accept)', pg_temp.take(:ELE, 11950) LIKE 'ERR 42501');
 SELECT pg_temp.chk('super admin may take through the function', pg_temp.take(:SA, 11950) = trim(both '''' from :SA));
 SELECT pg_temp.chk('the held machine is still on its rack and unreleased', (SELECT h.released_at IS NULL AND m.rack_slot = 'M-15-1#1' FROM public.handover_events h JOIN public.machine_log m ON m.id=h.machine_id WHERE h.id=11930));
 SELECT 'FAILED: ' || count(*) FROM t_results WHERE NOT ok;

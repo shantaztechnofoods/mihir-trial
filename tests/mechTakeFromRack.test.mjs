@@ -27,7 +27,9 @@ test("gate: the receiving department (own department + Accept machine) may take;
   assert.equal(RT.mayTakeFromRack({ canDo: can(["accept"]), departments: ["Electrical"], handover: parked }), false);
   assert.equal(RT.mayTakeFromRack({ canDo: can(["accept"]), departments: ["Assembly"], handover: parked }), false, "the sender cannot");
   assert.equal(RT.mayTakeFromRack({ canDo: can(["finishTransfer"]), departments: ["Mechanical"], handover: parked }), false, "no Accept machine");
-  assert.equal(RT.mayTakeFromRack({ canDo: can(["release"]), departments: [], handover: parked }), true, "release holders keep it");
+  assert.equal(RT.mayTakeFromRack({ canDo: can(["release"]), departments: [], handover: parked }), false, "release alone: Send off rack only (it could not accept)");
+  assert.equal(RT.mayTakeFromRack({ canDo: can(["configDept", "accept"]), departments: ["Electrical"], handover: parked }), false, "configDept outside the department: no take (crate too)");
+  assert.equal(RT.mayTakeFromRack({ canDo: can(["configDept", "accept"]), departments: ["Mechanical"], handover: parked }), true);
   assert.equal(RT.mayTakeFromRack({ canDo: can([]), departments: [], isAdmin: true, handover: parked }), true, "admin");
   for (const h of [{ ...parked, releasedAt: "2027-01-01T04:00:00Z" }, { ...parked, status: "accepted" }, { ...parked, releaseRequired: false }, null])
     assert.equal(RT.mayTakeFromRack({ canDo: can(["accept"]), departments: ["Mechanical"], handover: h }), false);
@@ -92,7 +94,9 @@ test("source: Take from rack opens the SAME Accept popup; release only on Confir
   assert.match(P, /handover\.takeFromRack \? takeAcceptTitle\(handover, /);
   assert.match(P, /<>Accept into \{handover\.toDepartment\}<\/>/);
   assert.match(D, /return `Take from rack\$\{slot\} and accept into /);
-  assert.match(D, /await latest\.current\.submit\(\);/, "the same confirm runs again with the released hand-over");
+  assert.match(D, /resumingRef\.current = true;\n    try \{ await latest\.current\.submit\(\); \} finally \{ resumingRef\.current = false; \}/, "the same confirm runs again with the released hand-over");
+  assert.doesNotMatch(D, /busy: false \} : prev\)\);\n    \/\/ The sheet|\{ \.\.\.prev, busy: false \} : prev\)\);\n    for \(/, "busy is NOT turned off between the release and the accept (Cancel stays disabled)");
+  assert.match(P, /if \(!acceptModal \|\| \(acceptModal\.busy && !deptTake\.resuming\(\)\)\) return;/);
   assert.doesNotMatch(D, /[\u{1F300}-\u{1FAFF}]/u, "no emoji");
   assert.match(D, /min-h-\[44px\]/);
   // Production Head / Admin path untouched

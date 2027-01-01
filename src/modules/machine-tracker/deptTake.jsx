@@ -24,6 +24,10 @@ export function useDeptTake({ onTakeFromRack, onAcceptHandover, canDo, canAccept
   const [off, setOff] = useState(() => takeRpcOff());
   // Latest render: the release changes `handovers`, and only the Accept submit of a LATER render sees it.
   const latest = useRef({}); latest.current = { handovers, acceptModal, submit };
+  // true from the release until the re-run confirm starts its accept: the sheet stays busy (Cancel disabled), and only
+  // that re-run may pass the confirm's busy check — so Cancel can never leave a machine released but not accepted.
+  const resumingRef = useRef(false);
+  const resuming = () => resumingRef.current;
   const liveOf = (h) => (latest.current.handovers || []).find((x) => sameId(x.id, h && h.id)) || null;
   const mayTake = (h) => !off && !!onTakeFromRack && !!onAcceptHandover && canAcceptHandover(canDo, h && h.toDepartment)
     && mayTakeFromRack({ canDo, departments: myDepartments, isAdmin: isAdminUser, handover: h });
@@ -43,18 +47,20 @@ export function useDeptTake({ onTakeFromRack, onAcceptHandover, canDo, canAccept
     try { r = await onTakeFromRack(h.id); } catch (e) { r = { success: false, error: (e && e.message) || "Could not take." }; }
     if (r && r.missing) { markTakeRpcOff(); setOff(true); showToast("Your head sends it from the rack", failText(r), "warning"); return { ok: false, error: failText(r), close: true }; }
     if (!r || r.success === false) return { ok: false, error: failText(r) || "Could not take it from the rack." };
-    setAcceptModal((prev) => (prev ? { ...prev, busy: false } : prev));
-    for (let i = 0; i < 100; i++) {   // max ~3 s: the released hand-over and the idle sheet have reached the page
-      const l = liveOf(h); const am = latest.current.acceptModal;
-      if (l && l.releasedAt && am && !am.busy && Date.now() - t0 >= 160) break;
+    // The sheet stays busy (Cancel / close disabled) until the accept below finishes or fails.
+    for (let i = 0; i < 100; i++) {   // max ~3 s: the released hand-over has reached the page
+      const l = liveOf(h);
+      if (l && l.releasedAt && Date.now() - t0 >= 160) break;
       await tick();
     }
     const am = latest.current.acceptModal;
-    if (!am || !sameId(am.handover && am.handover.id, h.id)) return { ok: true };   // sheet closed meanwhile: released, now in To accept
-    await latest.current.submit();
+    if (!am || !sameId(am.handover && am.handover.id, h.id)) return { ok: true };   // sheet gone (page left): released, now in To accept
+    resumingRef.current = true;
+    try { await latest.current.submit(); } finally { resumingRef.current = false; }
+    setAcceptModal((prev) => (prev && prev.busy ? { ...prev, busy: false } : prev));   // never leave the sheet stuck busy
     return { ok: true };
   };
-  return { mayTake, parked, releaseThenAccept };
+  return { mayTake, parked, releaseThenAccept, resuming };
 }
 
 // Big button on the staff "On the rack for you" card.

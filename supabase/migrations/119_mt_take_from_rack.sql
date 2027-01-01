@@ -13,8 +13,9 @@
 -- It releases exactly one rack-parked hand-over, and only when ALL hold:
 --   * the caller is an active user;
 --   * the caller is in the hand-over's to_department (public.my_departments(), the same membership in_dept()
---     uses) AND may accept (machines.accept) — OR the caller may already release (machines.release /
---     machines.configDept, the same switches policy handover_events_release accepts) or is super_admin / Admin;
+--     uses) AND may accept (machines.accept) — OR is super_admin / Admin. A release / configDept switch alone is NOT
+--     enough: such a login could release but not accept (the accept policy needs in_dept + accept), leaving the
+--     machine released and not accepted. Those logins keep their own Send off rack (policy handover_events_release);
 --   * the hand-over is pending, release_required = true, released_at IS NULL;
 --   * the machine is not ON HOLD (machine_log.hold_active, owner rule 17).
 -- It then does what the app's release path does: released_at = now(), released_by = caller, and empties the
@@ -52,8 +53,6 @@ BEGIN
   -- COALESCE: fail closed. "x = ANY(arr)" is NULL (not false) when arr holds a NULL and x is not in it.
   IF NOT COALESCE((
        (public.eff_dept(h.to_department) = ANY (public.my_departments()) AND public.has_permission('machines', 'accept'))
-    OR public.has_permission('machines', 'release')
-    OR public.has_permission('machines', 'configDept')
     OR EXISTS (SELECT 1 FROM public.users WHERE id = v_uid AND status = 'active' AND role_key IN ('super_admin', 'Admin'))
   ), false) THEN
     RAISE EXCEPTION 'Only the % department can take this machine from the rack', h.to_department USING ERRCODE = '42501';

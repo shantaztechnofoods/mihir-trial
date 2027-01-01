@@ -16,7 +16,8 @@ const seed = () => {
     { id: "super_admin_001", username: "admin", password: pw("admin123"), fullName: "Super Admin", role: "super_admin", status: "active" },
     { id: "u_sonu", username: "sonu", password: pw("sonu123"), fullName: "Sonu (Assembly)", role: "dept_staff", status: "active", departments: ["Assembly"] },
     { id: "u_mst", username: "mstaff", password: pw("mstaff123"), fullName: "Raju (Mechanical)", role: "dept_staff", status: "active", departments: ["Mechanical"] },
-    { id: "u_both", username: "both", password: pw("both123"), fullName: "Vijay (Assembly + Mechanical)", role: "dept_staff", status: "active", departments: ["Assembly", "Mechanical"] }]));
+    { id: "u_both", username: "both", password: pw("both123"), fullName: "Vijay (Assembly + Mechanical)", role: "dept_staff", status: "active", departments: ["Assembly", "Mechanical"] },
+    { id: "u_cfg", username: "asmcfg", password: pw("asmcfg123"), fullName: "Asm head (Department setup)", role: "dept_staff", status: "active", departments: ["Assembly"], overrides: { actions: { machines: { configDept: true } } } }]));
   const it = (id, code, name, stock) => ({ id, code, name, unit: "Nos", stock, min: 0, status: "safe", trend: [stock], history: [], isCritical: false, outwardInputType: "checkbox", checkPoints: [] });
   localStorage.setItem("erp_items", JSON.stringify({ Mechanical: [it(1, "BLT-1", "Bolt set", 20), it(2, "FRM-10", "Frame 10kg", 5)] }));
   const dur = { Assembly: { minutes: 2880 }, Mechanical: { minutes: 480 }, Electrical: { minutes: 480 }, Trial: { minutes: 240 } };
@@ -88,7 +89,10 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   await take.click(); await settle(p, 1000);
   await p.getByRole("button", { name: "Save Signature" }).waitFor({ timeout: 5000 }).catch(() => {});
   await draw(p, p.locator("[data-accept-signature] canvas").first()); await p.getByRole("button", { name: "Save Signature" }).click(); await settle(p, 500);
-  await p.getByRole("button", { name: /Confirm Acceptance|Verify & Accept/ }).click(); await settle(p, 2500);
+  await p.getByRole("button", { name: /Confirm Acceptance|Verify & Accept/ }).click();
+  const cancelLocked = await p.locator("[role=dialog]").last().getByRole("button", { name: "Cancel" }).isDisabled().catch(() => true);
+  ok(tag + "from Confirm until the accept ends the sheet is locked (Cancel disabled)", cancelLocked);
+  await settle(p, 2500);
   h = await h72(p);
   const m72 = (await ls(p, "erp_machines")).find((m) => m.id === 72);
   ok(tag + "Confirm: released from the rack by Mechanical, then accepted", !!h.releasedAt && h.releasedBy === "u_mst" && h.status === "accepted");
@@ -120,6 +124,12 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
       ok(tag + "crate popup writes nothing until confirmed", !(await h72(p)).releasedAt);
     }
     ok(tag + "no page errors (crate)", errs.length === 0, errs.join(" | "));
+    await b.close();
+    // Department setup (configDept) + accept, but NOT in Mechanical: no Take on the crate (it could not accept)
+    ({ b, p, errs } = await launch(withState(state), { width: W, height: H }));
+    await login(p, "asmcfg", "asmcfg123"); await gotoMT(p);
+    ok(tag + "configDept login outside Mechanical: no Take from rack on the crate", await p.locator("[data-rack-take]").count() === 0 && await p.locator("[data-dept-take]").count() === 0);
+    ok(tag + "no page errors (configDept)", errs.length === 0, errs.join(" | "));
     await b.close();
   }
 }

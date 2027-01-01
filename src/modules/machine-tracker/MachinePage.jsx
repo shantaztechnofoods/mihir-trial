@@ -808,7 +808,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
   };
 
   const submitAcceptHandover = async () => {
-    if (!acceptModal || acceptModal.busy) return;
+    if (!acceptModal || (acceptModal.busy && !deptTake.resuming())) return;   // 2027-01-01 (owner 09:51): only the Take from rack re-run passes a busy sheet
     const painted = paintOnce(`accept:${acceptModal.handover?.id}`); if (!painted) return;   // 2026-12-18 (MT phone speed): taps in the same task as this one are ignored (one accept)
     // A hand-over accepted meanwhile (other device, double click) is refused
     // before any write.

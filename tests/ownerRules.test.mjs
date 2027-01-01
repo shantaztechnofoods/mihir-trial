@@ -767,7 +767,8 @@ test("The receiving department takes its own machine off the rack: any login of 
   assert.equal(RT.mayTakeFromRack({ canDo: can(["accept"]), departments: ["Mechanical"], handover: h }), true, "Mechanical staff");
   assert.equal(RT.mayTakeFromRack({ canDo: can(["accept"]), departments: ["Electrical"], handover: h }), false, "another department");
   assert.equal(RT.mayTakeFromRack({ canDo: can([]), departments: ["Mechanical"], handover: h }), false, "no Accept machine");
-  assert.equal(RT.mayTakeFromRack({ canDo: can(["release"]), departments: [], handover: h }), true, "Production Head keeps it");
+  assert.equal(RT.mayTakeFromRack({ canDo: can(["release"]), departments: [], handover: h }), false, "Production Head keeps Send off rack, not the take (it could not accept)");
+  assert.equal(RT.mayTakeFromRack({ canDo: can(["configDept", "accept"]), departments: ["Electrical"], handover: h }), false, "configDept outside the department: no take");
   assert.equal(RT.mayTakeFromRack({ canDo: can(["accept"]), departments: ["Mechanical"], handover: { ...h, releasedAt: "x" } }), false, "already released");
   const P = readSrc("src/modules/machine-tracker/MachinePage.jsx");
   assert.match(P, /if \(handover\.takeFromRack && deptTake\.parked\(handover\)\) return deptTake\.releaseThenAccept\(handover, setAcceptModal\);/);
@@ -776,5 +777,8 @@ test("The receiving department takes its own machine off the rack: any login of 
   const M = readSrc("supabase/migrations/119_mt_take_from_rack.sql");
   assert.match(M, /public\.eff_dept\(h\.to_department\) = ANY \(public\.my_departments\(\)\) AND public\.has_permission\('machines', 'accept'\)/);
   assert.doesNotMatch(M, /CREATE POLICY|DROP POLICY|ALTER POLICY/, "no policy widened");
+  assert.match(M, /IF NOT COALESCE\(\(/, "fails closed");
+  assert.doesNotMatch(M, /has_permission\('machines', '(release|configDept)'\)/, "release / configDept alone never takes");
+  assert.match(P, /if \(!acceptModal \|\| \(acceptModal\.busy && !deptTake\.resuming\(\)\)\) return;/, "the sheet stays locked until the accept ends");
   assert.match(readSrc("docs/OWNER-RULES.md"), /\| 54 \| The receiving department takes its own machine off the rack:.*\(2027-01-01\) \| locked \|/);
 });

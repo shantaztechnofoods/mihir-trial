@@ -1,8 +1,9 @@
 // 2027-01-01 (owner 09:43 IST, migration 119) — "मैकेनिकल का जो भी स्टाफ है ना, बराबर, वो रैक से मशीन ले सकना चाहिए".
 // Any login of the RECEIVING department (the hand-over's toDepartment, normally Mechanical — staff and heads) may
 // take its own machine off the rack: release + Accept (signature, team) in one go. Mirrors the database check in
-// public.mt_take_from_rack: in the department (users.departments) AND may accept — or may already release
-// (machines.release / configDept) or is super_admin / Admin. The database is the authority; this only decides
+// public.mt_take_from_rack: in the department (users.departments) AND may accept — or super_admin / Admin. A release /
+// configDept switch alone is NOT enough (it could release but not accept: the machine would be left released and
+// not accepted); those logins keep their own Send off rack. The database is the authority; this only decides
 // whether the button is shown. The Production Head / Admin "Send off rack" path is separate and unchanged.
 // Pure: no React, no store.
 
@@ -21,7 +22,6 @@ export function mayTakeFromRack({ canDo, departments, isAdmin = false, handover 
   if (!isParkedOnRack(handover)) return false;
   if (isAdmin) return true;
   const can = typeof canDo === "function" ? canDo : () => false;
-  if (can("machines", "release") || can("machines", "configDept")) return true;
   const to = handover.toDepartment === "BOM Issued" ? "Assembly" : handover.toDepartment;
   return !!to && Array.isArray(departments) && departments.includes(to) && !!can("machines", "accept");
 }
