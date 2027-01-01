@@ -16,6 +16,9 @@ User Management (create users incl. Department Staff, reset password, deactivate
 | `UserManagementPage.jsx` | 941 |
 | `UserMgmtParts.jsx` | 164 (dialog shell, username rules, strength bar, password fields, copy button, login details card) |
 | `index.js` | 7 |
+| `jobPresets.js` | Guided Add user (owner 2027-01-01 09:59): job cards → existing role + departments (`JOBS`, `jobChoices`, `formForJob`, `toggleJobDepartment`, `jobFormError`) (`jobChoices` also gives one card per other saved role, custom roles included — owner 11:01). Display / form fill only |
+| `GuidedJobFields.jsx` | On-demand chunk (React.lazy, warmed up when the page opens): job cards (`JobPicker`), department chips, "This login will be able to:" box (`AbilitiesSummary`); exports `api` (the jobPresets functions the page uses) |
+| `loginAbilities.js` | "This login will be able to:" lines, read from the role's saved pages + actions; the catalog is passed in by the page |
 | `userAudit.js` | Audit rows for every User Management write (create, edit status / password, delete, disable / enable, reset), written in BOTH modes; never a password value (`sanitizeUserAudit`, data-safety hunt #1, 2026-12-17) |
 | `usersRoles.css` | User Management look (light blue / petrol dark), phone cards + bottom sheets, role editor |
 
@@ -74,8 +77,8 @@ code and database already checked but the editor never showed: `machines.accept`
 Every audit type is also listed in `AUDIT_EVENT_TYPES` in `tests/regression.test.mjs` when it must never disappear.
 
 ## Tests
-Unit / static tests that read this module: `tests/permissionCatalog.test.mjs`, `tests/roleEditor.test.mjs`, `tests/userAdminHandlers.test.mjs`, `tests/departmentRls.test.mjs`, `tests/deptStaffCreate.test.mjs`, `tests/passwordKit.test.mjs`, `tests/userMgmtClient.test.mjs`, `tests/userEditSave.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
-Browser suites (`tests/e2e/`): `dept-staff-create`, `user-lifecycle`
+Unit / static tests that read this module: `tests/permissionCatalog.test.mjs`, `tests/roleEditor.test.mjs`, `tests/userAdminHandlers.test.mjs`, `tests/departmentRls.test.mjs`, `tests/deptStaffCreate.test.mjs`, `tests/passwordKit.test.mjs`, `tests/userMgmtClient.test.mjs`, `tests/userEditSave.test.mjs`, `tests/userJobPresets.test.mjs`; plus `tests/regression.test.mjs` (inventory + size floor for this folder).
+Browser suites (`tests/e2e/`): `dept-staff-create`, `user-lifecycle`, `user-create-guided`
 
 ## How to verify it
 As Super Admin open Users: the list loads; open Add New User → Department Staff (do not create real users on production).

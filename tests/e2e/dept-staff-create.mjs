@@ -15,7 +15,10 @@ await login(p, "admin", "admin123");
 await p.locator("button, a").filter({ hasText: /User Management|Users/ }).first().click(); await p.waitForTimeout(800);
 await p.getByRole("button", { name: /Add (New )?User|\+ Add/ }).first().click(); await p.waitForTimeout(400);
 const m = p.locator("form");
-ok("Department Staff form is the default", await m.getByRole("tab", { name: "Department Staff" }).getAttribute("aria-selected") === "true");
+// 2027-01-01 (owner 09:59): the form opens on "By job" (tests/e2e/user-create-guided.mjs); the Department Staff tab stays.
+ok("By job tab is the default, Department Staff tab still offered", await m.getByRole("tab", { name: "By job" }).getAttribute("aria-selected") === "true" && await m.getByRole("tab", { name: "Department Staff" }).count() === 1);
+await m.getByRole("tab", { name: "Department Staff" }).click();
+ok("Department Staff tab opens the Department Staff form", await m.getByRole("tab", { name: "Department Staff" }).getAttribute("aria-selected") === "true");
 ok("no Role dropdown in the Department Staff form", (await m.locator("select").count()) === 0);
 ok("no mobile / status fields", (await m.getByText(/Mobile Number|Status/).count()) === 0);
 ok("exactly four departments offered", (await m.locator('[role=radio]').allInnerTexts()).join(",") === "Assembly,Mechanical,Electrical,Trial");
@@ -31,6 +34,7 @@ for (const d of ["Assembly", "Mechanical", "Electrical", "Trial"]) {
   const u = "stf_" + d.toLowerCase();
   await p.getByRole("button", { name: /Add (New )?User|\+ Add/ }).first().click(); await p.waitForTimeout(300);
   const f = p.locator("form");
+  await f.getByRole("tab", { name: "Department Staff" }).click();
   await f.locator("input").first().fill(u); for (const pw of await f.locator('input[type=password]').all()) await pw.fill("pw-" + d);
   await f.locator('[role=radio]', { hasText: new RegExp("^" + d + "$") }).click();
   await f.getByRole("button", { name: "Create User" }).click(); await p.waitForTimeout(500);
