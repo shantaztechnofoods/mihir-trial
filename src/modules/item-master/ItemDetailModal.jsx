@@ -128,6 +128,7 @@ export function ItemDetailModal({ item, category, onClose, onDelete, onUpdateSto
             )}
             <div className="flex-1 min-w-0">
               <div className="text-[15px] font-semibold text-slate-900 leading-snug truncate">{item.name}</div>
+              {item.nickname ? <div className="text-[12px] font-semibold text-slate-600 truncate" data-testid="item-nickname">Nickname: {item.nickname}</div> : null}
               <div className="flex items-center gap-2 mt-1.5 flex-wrap">
                 <span className="text-[10px] font-mono font-bold text-blue-400">{item.code}</span>
                 <span className="text-slate-700">·</span>

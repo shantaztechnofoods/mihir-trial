@@ -53,6 +53,7 @@ export const EXPECTED_TABLES = Object.freeze([
   "pending_receipt_requests", "mt_emergency_imports",
   "machine_dispatches", "gate_pass_counters",   // 114 (owner 2026-12-18 11:18): dispatch records + gate pass numbers
   "stock_save_requests",   // 116 (owner 2026-12-21 18:36): retry keys of atomic Inward / BOM issue / Pending fulfil
+  "item_import_batches", "item_import_batch_rows",   // 122 (owner 2027-01-01 15:37): Item Master sheet imports + previous values (undo)
   "purchase_orders", "roles", "settings", "stock_movements", "users", "vendors",
 ]);
 
@@ -61,7 +62,8 @@ export const EXPECTED_TABLES = Object.freeze([
 // mt_emergency_imports (100): which Google Sheet emergency lines were already imported.
 // machine_dispatches / gate_pass_counters (114): optional until 114 is applied (Live before promotion).
 // stock_save_requests (116): optional until 116 is applied.
-export const OPTIONAL_TABLES = Object.freeze(["db_backup_runs", "mt_emergency_imports", "machine_dispatches", "gate_pass_counters", "stock_save_requests"]);
+// item_import_batches / item_import_batch_rows (122): optional until 122 is applied.
+export const OPTIONAL_TABLES = Object.freeze(["db_backup_runs", "mt_emergency_imports", "machine_dispatches", "gate_pass_counters", "stock_save_requests", "item_import_batches", "item_import_batch_rows"]);
 const isRequired = (t) => !OPTIONAL_TABLES.includes(t);
 
 // Parents before children, for a restore (rows reference these by id).

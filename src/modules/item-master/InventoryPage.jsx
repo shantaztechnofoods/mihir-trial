@@ -1,6 +1,6 @@
 // src/modules/inventory/InventoryPage.jsx — moved verbatim from the former single-file src/App.jsx
 // (module-folder split, 2026-11-04). Behaviour is unchanged; see this folder's README.md.
-import React, { useState, useEffect, useRef, useMemo, useDeferredValue, startTransition } from "react";
+import React, { useState, useEffect, useRef, useMemo, useDeferredValue, startTransition, lazy, Suspense } from "react";
 import { useRowMotion } from "../../shared/motion/useRowMotion.js";
 import { LeadIcon, Glyph } from "../../shared/components/LeadIcon.jsx";
 import { useProgressiveCount } from "../../shared/components/useProgressiveCount.js";
@@ -28,6 +28,10 @@ import { PageToastLive } from "../../shared/ui/PageToast.jsx";   // 2026-12-17: 
 import { qtyProblem, qtyStepFor } from "../../shared/qtyRules.js";   // 2026-12-31 (bug hunt C)
 import { toast as appToast } from "../../shared/ui/toast.js";   // hunt A7 (2026-12-25): in-app message instead of window.alert
 import { itemMasterTransferAllowed } from "./itemMasterAccess.js";
+import { importWithReload } from "../../utils/lazyImport.js";
+import { createItemImportHandlers } from "./importHandlers.js";
+// 2027-01-01 (owner 15:16–15:37): Admin "Export sheet" / "Import sheet" — own lazy chunk, loaded on first tap.
+const ItemSheetDialog = lazy(() => importWithReload(() => import("./ItemSheetIO.jsx")));
 
 // ─── QUICK STOCK MODAL ───────────────────────────────────────────────────────
 
@@ -441,7 +445,7 @@ const ItemMasterRow = React.memo(function ItemMasterRow({ item, idleDays = null,
   );
 });
 
-export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null, canClearDemoData = false }) {
+export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], inwardLog = [], outwardLog = [], pendingLog = [], bomDefs = {}, machineLog = [], onLogAudit = () => {}, canDo = () => true, vendorList = [], onCreateItem, onUpdateItem, onDeleteItem, onDeleteBOM, onBulkAddItems, onCorrectStock = null, archivedItems = [], onRestoreItem = null, currentUser = null, setArchivedItems = null, canClearDemoData = false }) {
   const [search,        setSearch]        = useState("");
   // Search input ref so we can auto-focus on page mount (Tally-style: land
   // the cursor in search so the operator types straight away). Same pattern
@@ -458,6 +462,10 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
   const [importBusy,    setImportBusy]    = useState(false);
   const importBusyRef = useRef(false);
   const [showClearDemo, setShowClearDemo] = useState(false);
+  const [sheetDialog,   setSheetDialog]   = useState(null);   // "export" | "import" (Admin sheet import / export)
+  // 2027-01-01 (owner 15:16–15:37): Admin sheet import / export writes (own in-flight lock; DB 122 checks the role again).
+  const { handleApplyItemImport, handleUndoItemImport, handleListItemImports, itemSheetAllowed } =
+    createItemImportHandlers({ canDo, currentUser, items, logAudit: onLogAudit, setItems, setArchivedItems });
   const [toast,         setToast]         = useState(null);
   const [lastAddedCode, setLastAddedCode] = useState(null);
   const [selectedItem,  setSelectedItem]  = useState(null);
@@ -603,7 +611,8 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
       if (listCat !== "all" && i.category !== listCat)    return false;
       if (q && !i.name.toLowerCase().includes(q) && !i.code.toLowerCase().includes(q) &&
                !(i.vendor   || "").toLowerCase().includes(q) &&
-               !(i.location || "").toLowerCase().includes(q)) return false;
+               !(i.location || "").toLowerCase().includes(q) &&
+               !(i.nickname || "").toLowerCase().includes(q)) return false;   // 2027-01-01: Nickname is searchable too
       return true;
     });
   }, [allItems, deferredSearch, listStatus, listCat, idleByKey]);
@@ -780,6 +789,14 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, "Items");
           XLSX.writeFile(wb, `item-master-${localIsoDate()}.xlsx`);
         }}><LeadIcon e="⬇️" />Export</Btn>}
+        {/* 2027-01-01 (owner 15:16–15:37): Admin only (Super Admin / Admin, never a store login). The old Export /
+            Import Items buttons above and below are unchanged. */}
+        {itemSheetAllowed && (
+          <>
+            <Btn variant="ghost" size="sm" onClick={() => setSheetDialog("export")}>Export sheet</Btn>
+            <Btn variant="ghost" size="sm" onClick={() => setSheetDialog("import")}>Import sheet</Btn>
+          </>
+        )}
         {canDo("inventory","add") && itemMasterTransferAllowed(canDo) && (
           <button onClick={() => setShowImport(true)} disabled={importBusy} aria-busy={importBusy}
                   className="text-xs font-bold px-3 py-1.5 rounded-lg border border-slate-200 text-slate-500 hover:text-slate-900 hover:border-slate-300 transition-all flex items-center gap-1.5">
@@ -1047,6 +1064,14 @@ export function InventoryPage({ items, setItems, handleUpdateStock, pos = [], in
           }}
           onClose={() => { if (!importBusyRef.current) setShowImport(false); }}
         />
+        </SafeBoundary>
+      )}
+      {sheetDialog && itemSheetAllowed && (
+        <SafeBoundary name="item-sheet-io" overlay message="Something went wrong, close and try again" onClose={() => setSheetDialog(null)}>
+          <Suspense fallback={null}>
+            <ItemSheetDialog mode={sheetDialog} items={items} tableItems={sorted} archivedItems={archivedItems} onApply={handleApplyItemImport} onUndo={handleUndoItemImport}
+                             onListImports={handleListItemImports} onClose={() => setSheetDialog(null)} onDone={appToast.info} />
+          </Suspense>
         </SafeBoundary>
       )}
       {showPriceChanges && canDo("pipeline","approve") && (

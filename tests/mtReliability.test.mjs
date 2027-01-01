@@ -12,7 +12,9 @@ import { readFileSync } from "node:fs";
 import { settleSave, isBusyResult, showOwnToast } from "../src/modules/machine-tracker/mtReliability.js";
 import { BUSY_RESULT } from "../src/utils/inFlight.js";
 
-const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8");
+// 2027-01-01: the Delete / Pull back / Sender Undo windows moved verbatim into MtRareSheets.jsx (MT chunk budget) — read both
+const page = readFileSync(new URL("../src/modules/machine-tracker/MachinePage.jsx", import.meta.url), "utf8")
+  + readFileSync(new URL("../src/modules/machine-tracker/MtRareSheets.jsx", import.meta.url), "utf8");
 
 // A tiny React-like state + manual clock.
 const harness = () => {

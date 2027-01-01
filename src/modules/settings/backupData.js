@@ -32,6 +32,8 @@ export const BACKUP_TABLES = [
   { key: "erp_audit",     table: "audit_log",        label: "Audit trail" },
   { key: "item_history",           table: "item_history",           label: "Item history" },
   { key: "stock_movements",        table: "stock_movements",        label: "Stock movements" },
+  { key: "item_import_batches",    table: "item_import_batches",    label: "Item sheet imports" },      // 122 (owner 2027-01-01)
+  { key: "item_import_batch_rows", table: "item_import_batch_rows", label: "Item sheet import rows" },
   { key: "handover_events",        table: "handover_events",        label: "Machine hand-overs" },
   { key: "pending_handover_items", table: "pending_handover_items", label: "Hand-over pending items" },
   { key: "pending_item_receipts",  table: "pending_item_receipts",  label: "Pending item receipts" },

@@ -28,7 +28,8 @@ test("#7: the Departments Called ✕ and the report ✕ are 44 × 44 on a phone"
   assert.match(MP(), /onClick=\{\(\) => setShowCalled\(false\)\} aria-label="Close" data-called-close/);
   const css = phone();
   assert.match(css, /\.mt-premium \[data-called-close\],\s*\.mt-premium button\[aria-label="Close report"\] \{\s*min-width: 44px !important; min-height: 44px !important;/);
-  assert.equal((MP().match(/aria-label="Close report"/g) || []).length, 2, "both report viewers");
+  // 2027-01-01: both report viewers moved verbatim into MtRareSheets.jsx (MT chunk budget), still inside the .mt-premium root
+  assert.equal(((MP() + readSrc("src/modules/machine-tracker/MtRareSheets.jsx")).match(/aria-label="Close report"/g) || []).length, 2, "both report viewers");
 });
 
 test("#9: the Completed jobs disclosure is 44px tall on a phone", () => {

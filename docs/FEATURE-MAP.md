@@ -348,6 +348,27 @@ Paths below are relative to `src/` unless they start with `supabase/`, `scripts/
 
 * **Item table/cards** (`InventoryPage`, `InventoryPage.jsx`) with search by code, name, vendor and **location** `:591`, category filter `:881`,
   sortable columns incl. Location `:731`, Clear filters `:897`.
+* **Nickname + Admin Export sheet / Import sheet** (2027-01-01, owner 15:16–15:37 "अब Implementation शुरू करो। पहले सिर्फ TRIAL में पूरा सिस्टम बनाओ"; migration 122):
+  every item may have a **Nickname** (`items.nickname`, the name the company uses; unique case / space-insensitive via index
+  `items_nickname_norm_key`; `items.id` / `items.code` stay the stable ids, so a nickname rename never breaks history / BOM / PO).
+  Item Master header (Super Admin / Admin only, never a store login — `isItemSheetAdmin` + `itemMasterTransferAllowed`): **Export sheet**
+  (`ItemSheetExportDialog`, `ItemSheetIO.jsx`): tick any columns (Nickname always first), existing items with data or a blank template,
+  all items or only the table's rows, **saved templates** (this browser). A data export carries a hidden `_erp_export` sheet (stock at
+  export) for the stale-file guard. **Import sheet** (`ItemSheetImportWizard`): .xlsx / .xls / .csv, first sheet, header row auto-found
+  and changeable, fuzzy auto-mapping the admin must see, change and **confirm** every time, match key Nickname (Item Name / Code shown
+  "coming later"); preview **New · Update · Errors · Warnings · No change** with old → new per field, virtualized list (5000 rows),
+  inline **Edit** / **Skip row** / **Mark as same** (near-duplicates like "SS Bolt 10" vs "ss bolt-10" and items with the same name but no
+  nickname yet warn in yellow), duplicates in the file = every occurrence an error, **Download problem rows**; stale warning when the
+  stock changed after the file was exported. Rules (`itemSheetIO.js` `buildImportPlan`): new nickname → new item (empty stock → 0, empty
+  unit blank, code = the file's Code else the nickname — never invented); existing item: only mapped non-empty cells that differ change,
+  an empty cell never changes anything, a Code never changes an existing item's code. Apply = `handleApplyItemImport`
+  (`importHandlers.js`, created in `InventoryPage`; work in lazy `importApply.js`): Supabase `item_import_stage` (2000-row chunks, retry-safe) + `item_import_commit` (ONE transaction,
+  compare-and-set on stock, item_history + stock_movements "Opening stock" / "Stock correction (import)", audit `stock_import_correction`
+  + `item_import_applied`); local mode `applyPlanLocal`. **Undo import** within 24 hours (`handleUndoItemImport`, `item_import_undo`):
+  restores every previous value exactly, archives (never deletes) items the import created, refuses and changes nothing when an item
+  changed after the import; audit `item_import_undone`. Recent imports list: `handleListItemImports`. The old **Export** and
+  **Import Items** buttons are unchanged. Search also matches the nickname; the item popup shows it. Tests: `tests/itemSheetIO.test.mjs`,
+  `tests/db/122_item_nickname_import_tests.sql`, `tests/e2e/item-sheet-io.mjs`.
 * **Metric cards** `:772-790`: Total SKUs, **Critical**, **Low Stock**, Safe, **Idle stock**.
 * **Idle stock** (show-only, never blocks anything; owner approved 5 Dec 2026): an item with stock > 0 and **no inward or outward
   movement for 90+ days** (never moved → counted from its created date, `items.created_at`). Rule in `utils/idleStock.js`

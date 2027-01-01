@@ -101,6 +101,19 @@ const SHELL_CALL_SRC = [
   "  };",
   "}",
 ];
+// E2: the only allowed code of a lazy wrapper file (followed by one or more `export const X = sheet("X");` lines)
+const LAZY_SHEET_SRC = [
+  "const load = () => import(\"./<FILE>\");",
+  "let Mod = null;",
+  "load().then((m) => { Mod = m; }).catch(() => null);",
+  "function sheet(name) {",
+  "  const Lazy = lazy(() => (Mod ? Promise.resolve(Mod) : importWithReload(load)).then((m) => ({ default: m[name] })));",
+  "  return function LazySheet(props) {",
+  "    const [C] = useState(() => (Mod && Mod[name]) || Lazy);",
+  "    return <SafeBoundary name={`lazy-sheet-${name}`} label=\"this window\"><Suspense fallback={null}><C {...props} /></Suspense></SafeBoundary>;",
+  "  };",
+  "}",
+];
 const CALL_PAIRS = /^"[a-z][\w-]*\.[A-Za-z][\w$]*"\s*:\s*[A-Za-z_$][\w$]*(\s*,\s*"[a-z][\w-]*\.[A-Za-z][\w$]*"\s*:\s*[A-Za-z_$][\w$]*)*\s*,?$/;
 const CALL_PAIR_LINE = /^\s*"[a-z][\w-]*\.[A-Za-z][\w$]*"\s*:\s*[A-Za-z_$][\w$]*\s*,?\s*$/;
 const IDS_LINE = /^\s*[A-Za-z_$][\w$]*(\s*,\s*[A-Za-z_$][\w$]*)*\s*,?\s*$/;
@@ -248,6 +261,26 @@ function moveMode(baseSha) {
   const COMP_HEAD = /^export function ([A-Z][\w$]*)\(\{ ([A-Za-z_$][\w$]*(?:, [A-Za-z_$][\w$]*)*) \}\) \{$/;
   const CALL_SITE = /^(\s*)\{([A-Za-z_$][\w$]*) && <([A-Z][\w$]*)((?: [A-Za-z_$][\w$]*=\{[A-Za-z_$][\w$]*\})+) \/>\}$/;
   const comps = new Map(), extractions = [], extractBad = [], excuse = [];
+  // E2. Lazy-loaded extraction (2027-01-01, MT page chunk size budget): the extracted components may instead be
+  // reached through a NEW module-local `<name>Lazy.jsx` wrapper whose code lines are EXACTLY LAZY_SHEET_SRC below
+  // (fixed text; only the target file name and the list of exported names vary, and every exported name must be a
+  // component extracted into that target file, exported under the same name). The wrapper's lines are wiring (not
+  // counted in A); the call site may then sit in a file that imports the wrapper instead of the component file.
+  const lazyWrappers = [];
+  for (const x of addedInfo.filter(moduleLocal)) {
+    if (!/Lazy\.jsx$/.test(x.f)) continue;
+    const ls = codeLinesOf(readHead(x.f)).map((l) => l.trimEnd()).filter((l) => l.trim() && !isComment(l));
+    const t = (ls[0] || "").match(/^const load = \(\) => import\("\.\/([\w.-]+\.jsx)"\);$/);
+    if (!t) continue;
+    const names = [];
+    let k = LAZY_SHEET_SRC.length;
+    for (; k < ls.length; k++) { const m = ls[k].match(/^export const ([A-Z][\w$]*) = sheet\("([A-Z][\w$]*)"\);$/); if (!m || m[1] !== m[2]) break; names.push(m[1]); }
+    const fixedOk = JSON.stringify(ls.slice(0, LAZY_SHEET_SRC.length)) === JSON.stringify(LAZY_SHEET_SRC.map((l) => l.replace("<FILE>", t[1])));
+    if (!fixedOk || k !== ls.length || !names.length) { extractBad.push(`${x.f}: lazy wrapper does not match the fixed LAZY_SHEET_SRC shape`); continue; }
+    const target = path.posix.join(path.posix.dirname(x.f), t[1]);
+    lazyWrappers.push({ f: x.f, target, names });
+    extractWiring.set(x.f, [...(extractWiring.get(x.f) || []), ...ls]);
+  }
   for (const x of addedInfo.filter(moduleLocal)) {
     const ls = codeLinesOf(readHead(x.f)).map((l) => l.trimEnd());
     let found = 0;
@@ -279,7 +312,8 @@ function moveMode(baseSha) {
       const sameNames = pairs.every((p) => p && p[1] === p[2]);
       const names = pairs.map((p) => p && p[1]);
       const sameList = JSON.stringify([...names].sort()) === JSON.stringify([...c.props].sort());
-      const imports = importersOf(c.file).includes(g);
+      const imports = importersOf(c.file).includes(g)
+        || lazyWrappers.some((w) => w.target === c.file && w.names.includes(m[3]) && importersOf(w.f).includes(g));
       if (!sameNames || !sameList || !imports) { extractBad.push(`${g}: call site of ${m[3]} ${!imports ? "is in a file that does not import it" : !sameNames ? "passes a prop under another name" : "passes other props than the component takes"}`); continue; }
       c.sites++;
       extractWiring.set(g, [...(extractWiring.get(g) || []), l]);
@@ -358,6 +392,11 @@ function moveMode(baseSha) {
   for (const b of extractBad) say2(`- BAD: ${b}`);
   if (!extractions.length && !extractBad.length) say2(`- none`);
   for (const e of extractions) say2(`- ${e}`);
+  for (const w of lazyWrappers) {
+    const bad = w.names.filter((n) => !comps.has(n) || comps.get(n).file !== w.target);
+    if (bad.length) { good = false; say2(`- BAD: ${w.f}: exports ${bad.join(", ")}, not components extracted into ${w.target}`); }
+    else say2(`- lazy wrapper ${w.f} → ${w.target} (${w.names.join(", ")}): fixed LAZY_SHEET_SRC shape, taken out of A as wiring`);
+  }
   if (extractions.length) say2(`- wiring taken out of A: each component's \`export function Name({ … }) {\` / \`}\` (and \`return (\` / \`);\` for a JSX block), each call site, and the old wrapper pair on the base side`);
   say2();
   say2(`**Result: ${good ? "PURE MOVE — every code line accounted for" : "FAILED — see above"}**`);
@@ -367,7 +406,7 @@ function moveMode(baseSha) {
 
 // Lines that carry code: not part of an import statement, and not a one-line re-export
 // `export { a, b } from "./x.js";` (a binding like an import — no logic; module-move mode only).
-const REEXPORT = /^export \{[^}]*\} from ["'][^"']+["'];?\s*(\/\/.*)?$/;
+const REEXPORT = /^export \{[^}]*\} from ["'][^"']+["'];?(\s*\/\*(?:(?!\*\/).)*\*\/)*\s*(\/\/.*)?$/;   // 2027-01-01: a trailing /* … */ comment too
 function codeLinesOf(code) {
   return nonImportLines(code).filter((l) => !REEXPORT.test(l));
 }
