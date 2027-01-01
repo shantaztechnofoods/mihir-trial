@@ -1,5 +1,5 @@
 -- 121 rollback — DOCUMENTATION ONLY, never run it yourself (CLAUDE.md §5): puts back the 103 bodies of
--- correct_critical_serial / add_critical_serial (Admin / Super Admin only) and drops store_raise_pending_item() + store_part_serial_editor().
+-- correct_critical_serial / add_critical_serial (Admin / Super Admin only) and drops the three store-desk SELECT policies, store_raise_pending_item() and store_part_serial_editor().
 BEGIN;
 
 CREATE OR REPLACE FUNCTION public.correct_critical_serial(
@@ -249,6 +249,9 @@ $fn$;
 REVOKE ALL ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.add_critical_serial(bigint, bigint, text, text, text) TO authenticated;
 
+DROP POLICY IF EXISTS machine_select_store_desk ON public.machine_log;
+DROP POLICY IF EXISTS handover_events_select_store_desk ON public.handover_events;
+DROP POLICY IF EXISTS pending_handover_items_select_store_desk ON public.pending_handover_items;
 DROP FUNCTION IF EXISTS public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text);
 DROP FUNCTION IF EXISTS public.store_part_serial_editor();
 

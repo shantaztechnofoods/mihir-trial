@@ -35,6 +35,11 @@ const extra = () => {
   localStorage.setItem("erp_pending_handover_items", JSON.stringify(jobs));
   const ms = JSON.parse(localStorage.getItem("erp_machines") || "[]");
   const m3 = ms.find((x) => x.id === 3); if (m3) { m3.holdActive = true; m3.holdReason = "Motor bracket not fitting"; m3.holdAt = h(1); }
+  // 2027-01-01 (owner 12:11): SN-104 is assembled on its rack, its Mechanical hand-over parked (release required)
+  const m4 = ms.find((x) => x.id === 4); if (m4) m4.pendingHandoverId = 24;
+  const hos = JSON.parse(localStorage.getItem("erp_handovers") || "[]");
+  hos.push({ id: 24, machineId: 4, bomKey: "M-10", serialNo: "SN-104", fromDepartment: "Assembly", toDepartment: "Mechanical", status: "pending", sentAt: h(1), acceptTimeoutMinutes: 120, releaseRequired: true });
+  localStorage.setItem("erp_handovers", JSON.stringify(hos));
   ms.push({ id: 7, bomKey: "M-10", bomLabel: "Kneading Machine 10kg", serialNo: "SN-107", stage: "BOM Issued", status: "active", currentDepartment: "BOM Issued", rackSlot: "M-10-1#2", departmentEnteredAt: h(6), createdDate: "30 Dec 2026", history: [] });
   localStorage.setItem("erp_machines", JSON.stringify(ms));
   const items = JSON.parse(localStorage.getItem("erp_items") || "{}");
@@ -166,6 +171,9 @@ for (const [W, H] of [[390, 844], [1366, 900]]) {
   ok(`${W}: b. Electrical shows the hold reason`, /ON HOLD · Motor bracket not fitting/.test(await p.locator('[data-store-machine="3"]').innerText().catch(() => "")));
   await p.locator('[data-store-dept="Rack"]').click(); await settle(p, 400);
   ok(`${W}: b. Rack shows the rack machine with its slot`, /On the rack · slot M-10-1#2/.test(await p.locator('[data-store-machine="7"]').innerText().catch(() => "")));
+  // f. owner 12:11: an assembled rack machine reads "Assembled" for the store (Live showed EMPTY — DB 121 read policies)
+  const slot = await p.evaluate(() => { const el = document.querySelector('[data-mt-rack-section] [data-slot][data-serial="SN-104"]'); return el ? { st: el.getAttribute("data-slot-state"), t: el.innerText.replace(/\s+/g, " ") } : null; });
+  ok(`${W}: f. Production Rack View shows SN-104 as Assembled for the store`, !!slot && slot.st === "assembled" && /Assembled/.test(slot.t), JSON.stringify(slot));
   // e.
   const prod = await visibleButtons(p, /^(Accept into|✓ Accept|Finish|Put on hold|Report Issue|Change stage|Send to|Release)/);
   ok(`${W}: e. no production action button`, prod.length === 0, JSON.stringify(prod));

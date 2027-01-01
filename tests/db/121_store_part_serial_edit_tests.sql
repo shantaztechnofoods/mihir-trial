@@ -114,4 +114,23 @@ SELECT pg_temp.chk('negative qty refused', pg_temp.as_user(:SH,$q$SELECT public.
 SELECT pg_temp.chk('RLS unchanged: the store still cannot insert a fault row directly', pg_temp.as_user(:SH,$q$INSERT INTO public.pending_handover_items (machine_id, raised_in_department, raised_by, description, assigned_department, kind) VALUES (401,'Stores','b1190000-0000-0000-0000-000000000005','direct try','Mechanical','fault')$q$) <> '00000');
 SELECT pg_temp.chk('only the 2 store jobs were written', (SELECT count(*) = 2 FROM public.pending_handover_items WHERE machine_id IN (401,402,403)));
 
+-- ── 5. READ access for the store desk (owner 12:11: assembled rack machines looked EMPTY for the store) ─────────
+-- 404: Assembly machine on rack slot M-20-1#1 whose Mechanical hand-over is parked (release required, not released).
+INSERT INTO public.machine_log (id,issue_id,bom_key,bom_label,serial_no,stage,status,created_date,history,current_department,rack_slot) VALUES
+ (404,9404,'M-20','K','SN-M20-1404','Assembly','active',current_date,'[]','Assembly','M-20-1#1');
+INSERT INTO public.handover_events (id, machine_id, bom_key, from_department, to_department, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes, status, release_required)
+ VALUES (94040, 404, 'M-20', 'Assembly', 'Mechanical', :ADM, 60, 60, 120, 'pending', true);
+INSERT INTO public.pending_handover_items (machine_id, raised_in_department, description, assigned_department, kind) VALUES (404,'Assembly','Wire the lamp','Assembly','owed');
+SELECT pg_temp.chk('store sees the Assembly machine', pg_temp.q_user(:SH, $q$SELECT count(*)::text FROM public.machine_log WHERE id = 404$q$) = '1');
+SELECT pg_temp.chk('store sees its parked rack hand-over', pg_temp.q_user(:SH, $q$SELECT count(*)::text FROM public.handover_events WHERE machine_id = 404 AND status = 'pending' AND release_required$q$) = '1');
+SELECT pg_temp.chk('store sees the open job on it', pg_temp.q_user(:SH, $q$SELECT count(*)::text FROM public.pending_handover_items WHERE machine_id = 404$q$) = '1');
+SELECT pg_temp.chk('store sees machines of every department', pg_temp.q_user(:SH, $q$SELECT count(*)::text FROM public.machine_log WHERE id IN (401,402,403,404)$q$) = '4');
+SELECT pg_temp.chk('store still cannot UPDATE the machine', pg_temp.as_user(:SH, $q$UPDATE public.machine_log SET stage = 'Mechanical', current_department = 'Mechanical' WHERE id = 404$q$) <> '00000' OR (SELECT stage = 'Assembly' FROM public.machine_log WHERE id = 404));
+SELECT pg_temp.chk('store still cannot UPDATE the hand-over', pg_temp.as_user(:SH, $q$UPDATE public.handover_events SET status = 'accepted' WHERE id = 94040$q$) <> '00000' OR (SELECT status = 'pending' FROM public.handover_events WHERE id = 94040));
+SELECT pg_temp.chk('store still cannot INSERT a hand-over', pg_temp.as_user(:SH, $q$INSERT INTO public.handover_events (machine_id, bom_key, from_department, to_department, sent_by, expected_duration_minutes, actual_duration_minutes, accept_timeout_minutes, status) VALUES (404,'M-20','Assembly','Mechanical','b1190000-0000-0000-0000-000000000005',60,60,120,'pending')$q$) <> '00000');
+SELECT pg_temp.chk('store still cannot DELETE the machine', pg_temp.as_user(:SH, $q$DELETE FROM public.machine_log WHERE id = 404$q$) <> '00000' OR (SELECT count(*) = 1 FROM public.machine_log WHERE id = 404));
+SELECT pg_temp.chk('Production (Assembly) does NOT gain other departments', pg_temp.q_user(:PRD, $q$SELECT count(*)::text FROM public.machine_log WHERE id = 401$q$) = '0');
+SELECT pg_temp.chk('Purchase does NOT gain machine read', pg_temp.q_user(:PUR, $q$SELECT count(*)::text FROM public.machine_log WHERE id = 404$q$) = '0');
+SELECT pg_temp.chk('disabled store sees nothing', pg_temp.q_user(:DIS, $q$SELECT count(*)::text FROM public.machine_log WHERE id = 404$q$) = '0');
+
 SELECT CASE WHEN bool_and(ok) THEN 'ALL ' || count(*) || ' PASSED' ELSE 'FAILED: ' || string_agg(name, ' | ') FILTER (WHERE NOT ok) END FROM t_results;

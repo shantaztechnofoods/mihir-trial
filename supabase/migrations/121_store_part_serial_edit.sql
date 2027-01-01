@@ -1,5 +1,5 @@
 -- ════════════════════════════════════════════════════════════════════════════
--- 121 — The store may correct / add PART serial numbers (critical parts) and add a pending job
+-- 121 — The store may see every department, correct / add PART serial numbers (critical parts) and add a pending job
 -- ════════════════════════════════════════════════════════════════════════════
 -- Owner, chat 2027-01-01 10:34: "सीरियल भी देख सकना चाहिए वो ... तो सीरियल में एडिट भी कर सकना
 -- चाहिए। ठीक है, वो पुराने गलत डाले थे ना, वो नए वाले उनसे डलवाऊंगा तो वो भी कर सकना चाहिए।"
@@ -23,10 +23,19 @@
 --    (1000 chars at most), qty >= 0. Returns the new row (jsonb). The app writes its usual
 --    pending_item_raised audit row after it, as for every other job. The RLS insert policies are NOT
 --    changed: this is the only new way in, and only for a Stores-side login.
+-- 4. READ ACCESS WIDENED for the store (owner 09:54 "हर डिपार्टमेंट का ... देख सकेगा"; 12:11 "पीयूष के आईडी खोला ...
+--    जो रैक असेंबल हो चुके हैं वो दिख नहीं रहे"). On Live a Store Manager (no department) could not SELECT a machine
+--    in Assembly / Mechanical / ... or its hand-overs (machine_select / handover_events_select_authenticated are
+--    department-scoped), so an Assembled rack machine showed EMPTY in the Production Rack View and the store desk
+--    tiles were empty. Three NEW permissive SELECT-only policies for a store_part_serial_editor() caller:
+--      machine_select_store_desk ON machine_log, handover_events_select_store_desk ON handover_events,
+--      pending_handover_items_select_store_desk ON pending_handover_items (receipts follow through their own policy).
+--    READ ONLY: no INSERT / UPDATE / DELETE policy is added or changed; every existing policy is left as it is.
+--    This is an RLS change (CLAUDE.md §5) — it needs the owner's / a human review before it is applied.
 -- NOT changed: change_machine_serial (the machine's MAIN serial, BOM, identity) stays
 -- Admin / Super Admin only; machine_log_update_guard is untouched.
--- Additive: two new functions + two function bodies replaced. No table, policy or trigger
--- change; no row is changed by applying this file.
+-- Additive: two new functions + two function bodies replaced + three new SELECT-only policies. No table or trigger
+-- change, no existing policy changed; no row is changed by applying this file.
 -- Guard: aborts, applying nothing, when 103 is not applied (critical_serial_holder missing).
 -- Rollback (documentation only, never run): 121_store_part_serial_edit_rollback.sql
 -- Tests: tests/db/121_store_part_serial_edit_tests.sql, tests/storeDeskDepts.test.mjs
@@ -353,5 +362,16 @@ END;
 $fn$;
 REVOKE ALL ON FUNCTION public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.store_raise_pending_item(bigint, text, text, text, text, text, numeric, text) TO authenticated;
+
+-- 4. Read access for the store desk (see the header). SELECT only; OR-ed with the existing policies.
+DROP POLICY IF EXISTS machine_select_store_desk ON public.machine_log;
+CREATE POLICY machine_select_store_desk ON public.machine_log
+  FOR SELECT TO authenticated USING ((SELECT public.store_part_serial_editor()));
+DROP POLICY IF EXISTS handover_events_select_store_desk ON public.handover_events;
+CREATE POLICY handover_events_select_store_desk ON public.handover_events
+  FOR SELECT TO authenticated USING ((SELECT public.store_part_serial_editor()));
+DROP POLICY IF EXISTS pending_handover_items_select_store_desk ON public.pending_handover_items;
+CREATE POLICY pending_handover_items_select_store_desk ON public.pending_handover_items
+  FOR SELECT TO authenticated USING ((SELECT public.store_part_serial_editor()));
 
 COMMIT;

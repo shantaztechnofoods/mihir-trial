@@ -196,6 +196,19 @@ test("store Add pending: DB 121 function, handler route, off-reason until the da
   assert.match(mig, /SECURITY DEFINER\s+SET search_path = public, pg_temp\s+AS \$fn\$\s+DECLARE\s+v_uid  uuid := auth\.uid\(\);\s+v_m    record;/);
   assert.match(mig, /v_kind NOT IN \('fault', 'owed'\)/);
   assert.match(mig, /\(v_m\.id, NULL, 'Stores', v_uid,/);
-  assert.ok(!/ALTER POLICY|CREATE POLICY|DROP POLICY/.test(mig), "no RLS policy change");
+  assert.ok(!/ALTER POLICY/.test(mig), "no existing RLS policy changed (only new SELECT policies, below)");
   assert.match(mig, /REVOKE ALL ON FUNCTION public\.store_raise_pending_item\(bigint, text, text, text, text, text, numeric, text\) FROM PUBLIC, anon;/);
+});
+
+// 2027-01-01 (owner 12:11 "पीयूष के आईडी खोला ... जो रैक असेंबल हो चुके हैं वो दिख नहीं रहे"): read-only policies for the store.
+test("migration 121: SELECT-only store-desk policies on machine_log / handover_events / pending_handover_items; no write policy", () => {
+  const mig = read("supabase/migrations/121_store_part_serial_edit.sql");
+  for (const [pol, tbl] of [["machine_select_store_desk", "machine_log"], ["handover_events_select_store_desk", "handover_events"], ["pending_handover_items_select_store_desk", "pending_handover_items"]]) {
+    assert.match(mig, new RegExp(`CREATE POLICY ${pol} ON public\\.${tbl}\\s+FOR SELECT TO authenticated USING \\(\\(SELECT public\\.store_part_serial_editor\\(\\)\\)\\);`), pol);
+  }
+  assert.equal((mig.match(/CREATE POLICY/g) || []).length, 3, "only the three SELECT policies");
+  assert.ok(!/CREATE POLICY[^;]*FOR (INSERT|UPDATE|DELETE|ALL)/.test(mig), "read only");
+  assert.ok(!/ALTER POLICY/.test(mig), "no existing policy changed");
+  const rb = read("supabase/migrations/121_store_part_serial_edit_rollback.sql");
+  assert.match(rb, /DROP POLICY IF EXISTS machine_select_store_desk ON public\.machine_log;/);
 });
