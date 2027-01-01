@@ -583,7 +583,7 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
           </div>
           <TcStepper active={stage === "edit" ? 0 : 1} />
           <button type="button" aria-label="Close" onClick={closeAsk}
-                  className="text-slate-600 hover:text-slate-900 text-xl leading-none px-1 transition-colors">✕</button>
+                  className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-slate-600 hover:text-slate-900 text-xl leading-none px-1 transition-colors">✕</button>
         </header>
         <TcJoinedBanner members={trialGroup} />
 
@@ -625,10 +625,14 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
             </button>
           </footer>
         ) : stage === "edit" && phone ? (
-          <footer data-tc-nav className="px-4 pt-3 border-t border-slate-200 bg-white flex-shrink-0 space-y-2">
-            <div className="grid grid-cols-2 gap-2">
+          <footer data-tc-nav className="px-4 pt-3 pb-3 border-t border-slate-200 bg-white flex-shrink-0">{/* 2027-01-01 (owner 11:35): ONE footer row — Back · Save · Next; the header ✕ closes */}
+            <div className="grid grid-cols-[1fr_auto_1.4fr] gap-2">
               <button type="button" onClick={() => goStep(pStep - 1)} disabled={busy || pStep === 0} data-tc-back
                       className={TC_BTN_GHOST + " !py-3 !text-[15px]"}>← Back</button>
+              {pStep < pSteps.length - 1 ? (
+                <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-save aria-label="Preview Certificate & Save"
+                        className={TC_BTN_GHOST + " !py-3 !px-3 !text-[14px]"}>Save</button>
+              ) : <span aria-hidden="true" />}
               {pStep < pSteps.length - 1 ? (
                 <button type="button" onClick={() => goStep(pStep + 1)} disabled={busy} data-tc-next
                         className={TC_BTN_PRIMARY + " !py-3 !text-[15px]"} style={{ color: "#fff" }}>
@@ -638,17 +642,6 @@ export function TrialCertificateModal({ machine, nowTick, workflow, busy, onClos
                 <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-next
                         className={TC_BTN_PRIMARY + " !py-3 !text-[15px]"} style={{ color: "#fff" }}>
                   Preview Certificate →
-                </button>
-              )}
-            </div>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => !busy && onClose()} disabled={busy} className={TC_BTN_GHOST + " !border-0 !px-2"}>
-                Cancel
-              </button>
-              {pStep < pSteps.length - 1 && (
-                <button type="button" onClick={() => showStage("preview")} disabled={busy} data-tc-save
-                        className={TC_BTN_GHOST + " ml-auto"}>
-                  {"Preview Certificate & Save"}
                 </button>
               )}
             </div>

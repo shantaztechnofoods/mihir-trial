@@ -40,8 +40,13 @@ const f0 = await fit(); ok("phone: Details step — no sideways scroll", f0.page
 const navOk = await nextBtn.evaluate((el) => { const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return { h: r.height, inView: r.bottom <= window.innerHeight + 1, hit: !!hit && (hit === el || el.contains(hit)) }; });
 ok("phone: Next button is big, on screen and tappable", navOk.h >= 44 && navOk.inView && navOk.hit, JSON.stringify(navOk));
-ok("phone: Back, Cancel and Preview Certificate & Save always in the footer", await p.locator("[data-tc-back]").count() === 1
-  && await p.getByRole("button", { name: "Cancel" }).count() === 1 && await p.locator("[data-tc-save]").isVisible());
+// 2027-01-01 (owner 11:35 "ट्रायल वाला ... लेंदी और क्रिटिकल लग रहा है"): ONE footer row — Back · Save (= Preview Certificate & Save) · Next;
+// the header ✕ closes (it keeps the draft), so the footer has no second Cancel row.
+const footRow = await p.evaluate(() => { const f = document.querySelector("[data-tc-nav]"); const bs = f ? [...f.querySelectorAll("button")].filter((b) => b.getBoundingClientRect().height > 0) : [];
+  return { n: bs.length, tops: [...new Set(bs.map((b) => Math.round(b.getBoundingClientRect().top)))].length, h: f ? Math.round(f.getBoundingClientRect().height) : 0 }; });
+ok("phone: Back, Save (Preview Certificate & Save) and Next in ONE footer row; ✕ closes", await p.locator("[data-tc-back]").count() === 1
+  && await p.getByRole("button", { name: "Preview Certificate & Save" }).isVisible() && footRow.tops === 1 && footRow.n === 3
+  && await p.locator(".tc-form header [aria-label=Close]").evaluate((e) => { const r = e.getBoundingClientRect(); return r.width >= 44 && r.height >= 44; }), JSON.stringify(footRow));
 
 const vals = {};
 for (const [n, s] of [[1, "speed1"], [2, "speed2"], [3, "speed3"]]) {

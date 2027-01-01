@@ -71,7 +71,9 @@ for (const step of ["Speed 1", "Speed 2", "Speed 3", "Bhakhri"]) {
   const cnt = await boxes.count();
   const empty = await boxes.evaluateAll((els) => els.every((e) => e.value === ""));
   ok(`${step}: every result box starts EMPTY (never auto-filled)`, cnt === 10 && empty, String(cnt));
-  ok(`${step}: the cursor is already in the first box`, await active() === await boxes.first().getAttribute("data-tc-field"), await active());
+  // 2027-01-01 (owner 11:35): a step opened by a TAP (Next) never pops the keyboard; the keyboard's own Next carries the cursor on
+  if (step === "Speed 1") { ok(`${step}: opened by a tap — no box grabs the keyboard`, await active() === "", await active()); await tap(boxes.first()); }
+  else ok(`${step}: typing on with the keyboard's Next — the cursor is already in the first box`, await active() === await boxes.first().getAttribute("data-tc-field"), await active());
   for (let i = 0; i < cnt; i++) {
     const path = await active(); const v = `${step.length}${i}.5`;
     await p.keyboard.type(v); vals[path] = v; n.typed++;
@@ -81,6 +83,9 @@ for (const step of ["Speed 1", "Speed 2", "Speed 3", "Bhakhri"]) {
   if (SHOTS && step === "Speed 1") await p.screenshot({ path: `${SHOTS}/trial-report-speed2-390.png` }).catch(() => {});
 }
 ok("after the last Bhakhri box, Next brings Check points by itself", await title() === "Check points", await title());
+const checksH = await p.evaluate(() => { const c = document.querySelector(".tc-form [data-tc-phone-checks]"); return c ? Math.round(c.getBoundingClientRect().height) : 0; });
+console.log(`CHECKS  check-point list height=${checksH}px (${(checksH / 844).toFixed(2)} screens at 390 × 844)`);
+ok("Check points: the whole list fits in about one and a half screens (big tiles, ≥ 44 px)", checksH > 0 && checksH <= 1270 && await p.evaluate(() => [...document.querySelectorAll(".tc-form [data-tc-phone-checks] label")].every((l) => l.getBoundingClientRect().height >= 44)), String(checksH));
 const cbs = p.locator('.tc-form [data-tc-phone-checks] input[type=checkbox]');
 const nums = p.locator('.tc-form [data-tc-phone-checks] input[inputmode=decimal]');
 ok("Check points: every tick and number starts empty", await cbs.evaluateAll((els) => els.every((e) => !e.checked)) && await nums.evaluateAll((els) => els.every((e) => e.value === "")));
@@ -140,9 +145,10 @@ ok("whole job: the worker typed every one of the 50 results", n.typed === 50, St
 await openFinish(0);
 await upload(); await p.locator("[data-tv-continue]").click(); await settle(p, 400);
 await nextBtn.click(); await settle(p, 400);
+await p.locator('[data-tc-field="khakhraMode.speed1.mainFrq"]').click();   // 2027-01-01: a tapped step does not grab the keyboard — the worker taps the box
 await p.keyboard.type("44.4"); await settle(p, 300);
-await p.locator("[data-tc-nav]").getByRole("button", { name: "Cancel" }).click(); await settle(p, 600);
-ok("Cancel closes the form", await p.locator(".tc-form[data-tc-fill]").count() === 0);
+await p.locator(".tc-form header [aria-label=Close]").click(); await settle(p, 600);   // 2027-01-01: one footer row; the header ✕ closes
+ok("✕ closes the form", await p.locator(".tc-form[data-tc-fill]").count() === 0);
 await openFinish(0); await p.locator("[data-tv-continue]").waitFor({ timeout: 8000 }).catch(() => {});
 if (await p.locator("[data-tv-continue]").isEnabled().catch(() => false)) await p.locator("[data-tv-continue]").click();
 await settle(p, 500);
@@ -160,7 +166,7 @@ ok("Confirm without a signer: back on Sign, the error sits under each empty box"
   && await p.locator('[data-tc-err="name"]').isVisible() && await p.locator('[data-tc-err="signature"]').isVisible());
 await p.locator("[data-tc-main-name]").fill("Ravi");
 ok("typing the name clears its own error", await p.locator('[data-tc-err="name"]').count() === 0 || !(await p.locator('[data-tc-err="name"]').isVisible()));
-await p.locator("[data-tc-nav]").getByRole("button", { name: "Cancel" }).click(); await settle(p, 500);
+await p.locator(".tc-form header [aria-label=Close]").click(); await settle(p, 500);
 
 // ── 3. laptop: the form is unchanged (no phone helpers, no name filled in) ──────────────────
 await p.setViewportSize({ width: 1366, height: 900 }); await settle(p, 700);
