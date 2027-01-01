@@ -85,6 +85,7 @@ import { trialTimeOf } from "./trialGroupHandlers.js";   // 2026-12-16 (owner): 
 import { joinedGroupWaitMessage } from "./machineJoinView.js"; import { hasFreshGroup, ensureGroupMembers, withGroupMembers } from "./groupMembersCache.js";   // 2026-12-21 (owner 12-18 19:08): a joined group goes to Ready only when every machine is accepted in Trial
 import { TrialGroupBadge } from "./TrialGroupControls.jsx";   // 2026-12-21 13:36 (owner): the joined line on the My work cards too
 import { joinedCardReducer, joinedCardElement } from "./JoinedGroupCard.jsx"; import { memberHidesReadyFinish, mergedGroupOf } from "./machineJoinView.js";   // 2026-12-21 13:42 (owner): one card per join group in Active Builds
+import { joinedAcceptList } from "./machineJoinView.js";   // 2027-01-01 (owner 13:13): a joined set handed to a department is ONE card in "To accept" too
 import { DispatchButton, DispatchPanel, isDispatched, mayDispatch, openDispatchSheet } from "./dispatchLazy.jsx";   // 2026-12-18 (owner 11:18, item 11): Dispatch + gate pass after Ready (migration 114)
 import { ReadyCard } from "./ReadyCard.jsx"; import { claimReadyCard, releaseReadyCard } from "../../shared/readyCardClaim.js"; import { whenAppreciationGone } from "./readyCardFacts.js";   // 2026-12-16 10:26 (owner): ONE Machine Ready card replaces the two Ready toasts
 import { holdBlockMsg, releaseReasonError, mayReleaseHold } from "../../utils/holdRule.js";
@@ -2367,7 +2368,7 @@ export function MachinePage({ machineLog, outwardLog = [], onIssuePendingPart = 
                           {m && <DeptRemarksLazy mid={m.id} hold={holdInfo(m, allUsers)} jobs={openJobsOf(m)} remarks={remarksOf(m)} users={allUsers} now={nowTick} fmt={formatDuration} onOpen={() => setJobsSheet(m.id)} />}{/* 2026-12-31 (owner 11:32): Remarks / Problems in plain words, phone only */}
                         </Card>
                       );
-                    })}
+                    }).reduce(joinedCardReducer(joinedAcceptList(toAccept, machineOf)), []).map(joinedCardElement({ bomDefs }))}{/* 2027-01-01 (owner 13:13): a joined set is ONE card in To accept; each member keeps its own Accept */}
                   </div>
                 </Section>
               )}
