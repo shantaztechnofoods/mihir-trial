@@ -291,6 +291,11 @@
    "raw": 1876,
    "gz": 1444
   },
+  "chunk:rackTake": {
+   "kind": "shared",
+   "raw": 1694,
+   "gz": 1400
+  },
   "chunk:react-vendor": {
    "kind": "vendor",
    "raw": 229310,
@@ -665,6 +670,11 @@
    "kind": "page",
    "raw": 2719,
    "gz": 1983
+  },
+  "src/modules/machine-tracker/takeFromRack.js": {
+   "kind": "page",
+   "raw": 3510,
+   "gz": 2220
   },
   "src/modules/order-pipeline/POModal.jsx": {
    "kind": "page",

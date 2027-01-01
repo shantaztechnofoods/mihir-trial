@@ -91,6 +91,9 @@ await login(p, "mech", "mech123"); await gotoMT(p);
 const staff = await p.evaluate(() => ({
   dash: !!document.querySelector("[data-staff-dashboard]"), nav: !!document.querySelector("[data-mt-nav]"),
   report: !!document.querySelector("[data-card-report]"), rack: !!document.querySelector(".rack-shelf"),
+  // 2027-01-01 (owner 11:35 / 12:13): Mechanical's rack IS the Production Rack View (named "On the rack for you"), no Fill Rack
+  rackIsTheirs: !!document.querySelector("[data-mt-rack-section][data-staff-section='On the rack for you']"),
+  fillShown: [...document.querySelectorAll("[data-rack-fill]")].some((b) => b.getBoundingClientRect().height > 0),
   sn101: document.body.innerText.includes("SN-101"), sn102: document.body.innerText.includes("SN-102"),
   sn103: document.body.innerText.includes("SN-103"),
   // 2026-11-03 (owner-approved) — a machine still on the rack for Mechanical shows ONLY in "On the rack for you".
@@ -100,7 +103,7 @@ const staff = await p.evaluate(() => ({
   smallButtons: [...document.querySelectorAll("[data-staff-dashboard] button")].filter((b) => b.getBoundingClientRect().height < 44).length,
   hscroll: document.documentElement.scrollWidth > innerWidth + 2,
 }));
-ok("staff sees the department dashboard, not the admin tracker", staff.dash && !staff.nav && !staff.rack);
+ok("staff sees the department dashboard, not the admin tracker (Mechanical: its own rack view, no Fill Rack)", staff.dash && !staff.nav && (!staff.rack || (staff.rackIsTheirs && !staff.fillShown)));
 ok("staff sees only Mechanical machines + the released hand-over (+ its rack machine, only under On the rack)", staff.sn101 && staff.sn102 && !staff.sn103 && staff.sn104 && staff.sn104RackOnly);
 ok("staff has no machine report button", !staff.report);
 ok("all staff buttons are touch-sized (≥44px), no horizontal scroll", staff.smallButtons === 0 && !staff.hscroll);

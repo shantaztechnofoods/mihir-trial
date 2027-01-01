@@ -16,7 +16,8 @@ export const rackBackStep = (m, step) => (step && step.kind === "finish" && goes
 
 /** The "Sent on" row of the sender: a rack-parked hand-over waits on the rack for the next department. */
 export function sentOnText(m, h, awaitingRelease) {
-  if (h && awaitingRelease) return `On rack ${m && m.rackSlot ? slotLabel(m.rackSlot) : ""} — waiting for ${h.toDepartment}`.replace("rack  —", "rack —");
+  // 2027-01-01 (owner 12:08, Live): "मार्क असेंबल करेगा वहां पे तो वो रैक में ही जाएगा" — a machine put back on its rack is ON THE RACK, assembled, not sent
+  if (h && awaitingRelease) return `On rack ${m && m.rackSlot ? slotLabel(m.rackSlot) : ""} — assembled`.replace("rack  —", "rack —");
   return `→ ${h ? h.toDepartment : ""} · awaiting accept`;
 }
 

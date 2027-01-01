@@ -131,3 +131,4 @@ mt-ready-login 30
 mt-tap-restyle 35
 bell-offline 25
 mt-part-from-store 20
+mech-take-from-rack 60
