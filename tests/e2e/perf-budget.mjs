@@ -55,8 +55,11 @@ await p.waitForTimeout(600);
 ok("search still finds items from the whole list", (await p.locator("tbody tr", { hasText: "part 199" }).count()) > 0);
 // xlsx is loaded on demand: the Item Master Export button still downloads a sheet
 {
+  // owner 2027-01-01 18:11: ONE Export — the admin picks "Full item list" (the old Export file) in the Export dialog
   const exp = p.locator(".page-header button", { hasText: "Export" }).first();
-  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 15000 }).catch(() => null), exp.click()]);
+  await exp.click();
+  await p.locator('[data-testid="item-export-preset-full"]').click({ timeout: 8000 });
+  const [dl] = await Promise.all([p.waitForEvent("download", { timeout: 15000 }).catch(() => null), p.locator('[data-testid="item-export-run"]').click()]);
   ok("Item Master Export downloads an .xlsx (xlsx loaded on demand)", !!dl && /\.xlsx$/.test(dl.suggestedFilename()), dl ? dl.suggestedFilename() : "no download");
 }
 // 3. History & Reports with 5,000 audit rows

@@ -29,6 +29,8 @@ Item Master: the item list, quick stock change, item detail with history, add / 
 | `importHandlers.js` | `createItemImportHandlers(shell)`, called by `InventoryPage` (App.jsx passes `currentUser` + `setArchivedItems`; own in-flight lock): `handleApplyItemImport` (Supabase: `item_import_stage` + `item_import_commit`, one transaction; local: `applyPlanLocal`), `handleUndoItemImport` (24 hours, whole import), `handleListItemImports`. Admin only (Super Admin / Admin, never a store login) |
 | `importApply.js` | lazy chunk: the apply / undo work (`applyItemImport`, `undoItemImport`) that `importHandlers.js` loads on demand, so the page chunk stays small |
 | `ItemSheetIO.jsx` + `item-sheet-io.css` | lazy chunk: `ItemSheetExportDialog` (tick columns, with data or blank template, saved templates) and `ItemSheetImportWizard` (file → header row + mapping the admin must confirm → virtualized preview with inline fix / skip / Mark as same, problem rows download → apply → Undo) |
+| `ItemExportDialog.jsx` + `item-export.css` (2027-01-01 owner 18:08–18:11) | lazy chunk: the ONE Export dialog (was `ItemSheetExportDialog` in `ItemSheetIO.jsx`): presets Stock / Minimum stock / Full item list (old Export) / Blank template, saved templates, folded Choose columns, one Download Excel |
+| `itemExportPresets.js` (2027-01-01 owner 18:08–18:11) | pure: `EXPORT_PRESETS`, `exportPresetsFor(canSheet)`, `fullItemListRows` (the old Export columns) |
 
 `index.js` is the public surface — the app shell imports only from it: `InventoryPage`.
 `itemImport.js` (Excel parsing / item-code generation) moved here from `src/utils/` — only Item Master uses it.
@@ -68,3 +70,5 @@ Browser suites: `store-audit`, `perf-budget`, `no-delete`.
 ## Replace this module in the Live ERP
 Copy this whole folder over `src/modules/item-master/` in Live. If Live's App.jsx already calls
 `createItemMasterHandlers(shell)` with the same names, nothing else is needed.
+
+**ONE Export + ONE Import** (owner 2027-01-01 18:08–18:11): the header has one **Export** and one **Import**. Admin Export opens `ItemSheetExportDialog` with presets (Stock, Minimum stock, Full item list = the old Export file, Blank template, saved templates) and a folded **Choose columns**; other logins keep the old one-tap Export. Admin Import opens `ItemSheetImportWizard` (compact **Columns look right?** check → **Check and save** with a plain summary line, problem rows first, **Save**) with an **Old format import** link to `ItemImportModal`; a non-admin login with item add opens `ItemImportModal` directly. Helpers `EXPORT_PRESETS`, `exportPresetsFor`, `fullItemListRows`, `mappingSummary`, `importSummaryLine`, `pinProblemRows` in `itemSheetIO.js`.

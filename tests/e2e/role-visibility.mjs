@@ -123,7 +123,7 @@ const E = [
   // Item Master [3, 14, 17, 18, 82]
   ["items.price-changes", "Item Master", /^Price changes$/],
   ["items.export", "Item Master", /^Export$/],
-  ["items.import", "Item Master", /^Import Items$/],
+  ["items.import", "Item Master", /^Import$/],   // owner 2027-01-01 18:11: ONE Import (was "Import Items")
   ["items.clear-demo-data", "Item Master", /Clear Demo Data$/],
   ["items.add-item", "Item Master", /^\+ Add Item$/],
   ["items.idle-stock", "Item Master", /^Idle stock/],

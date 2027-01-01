@@ -79,7 +79,10 @@ await p.getByRole("button", { name: /Save Changes/ }).click(); await p.waitForTi
 ok("an unused item's code can still be changed", (await allCodes()).includes("NUT-M10") && !(await allCodes()).includes("NUT-M8"));
 
 // ── Export button downloads ──
-const [dl1] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }).catch(() => null), p.getByRole("button", { name: "Export", exact: true }).first().click()]);
+// owner 2027-01-01 18:11: ONE Export — admin picks "Full item list" (the old Export file) in the Export dialog
+await p.getByRole("button", { name: "Export", exact: true }).first().click();
+await p.locator('[data-testid="item-export-preset-full"]').click({ timeout: 8000 });
+const [dl1] = await Promise.all([p.waitForEvent("download", { timeout: 5000 }).catch(() => null), p.locator('[data-testid="item-export-run"]').click()]);
 ok("Item Master Export downloads a file", !!dl1 && /item-master/.test(dl1.suggestedFilename()), dl1 ? dl1.suggestedFilename() : "no download");
 
 // ── Inward: decimal qty + auto-fulfill audit ──
